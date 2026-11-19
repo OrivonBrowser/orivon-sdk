@@ -166,7 +166,7 @@ async function testEntry (project: Project, planned: Planned, wanted: string | u
     out(words.testTypeUnknown(id, raw['type'], nameOf(project.target)))
     tally.failures += 1
   } else if (hosting === 'component') {
-    out(words.testComponent(id))
+    out(words.testComponent(id, project.target.developerMode === true))
   } else if (hosting !== 'page') {
     out(words.testNothingToRun(id, hosting === 'none' ? 'extension' : hosting))
   } else if (typeof raw['entry'] !== 'string') {

@@ -48,7 +48,7 @@ async function until (found: () => boolean): Promise<void> {
   }
 }
 
-describe('dev --no-watch in an Orivon that has Developer mode', () => {
+describe('dev --no-watch in an Orivon that has Unpacked integrations', () => {
   it('prints the bundle hash and the steps that load the folder, with the absolute path of the site', async () => {
     const root = pagesCopy()
     const hash = await hashOf(root)
@@ -57,7 +57,7 @@ describe('dev --no-watch in an Orivon that has Developer mode', () => {
     expect(ran).toEqual({ code: 0, out: [words.devHash(hash), ...words.devSteps(join(root, 'site'))], err: [] })
     expect(ran.out[0]).toBe(`Bundle ${hash}`)
     expect(ran.out[1]).toBe('In Orivon: Settings > Developer, turn on "Unpacked integrations" (once).')
-    expect(ran.out[2]).toBe(`Then Settings > Integrations > Unpacked > Add folder... and choose ${join(root, 'site')}.`)
+    expect(ran.out[2]).toBe(`Then Integrations > Unpacked > Add folder... and choose ${join(root, 'site')}.`)
   })
 
   it('writes the declared files first, as hash does, and says which', async () => {
@@ -85,25 +85,32 @@ describe('dev --no-watch in an Orivon that has Developer mode', () => {
   })
 })
 
-describe('dev in an Orivon that has no Developer mode', () => {
+describe('dev in an Orivon that has no Unpacked integrations', () => {
   it('prints the hash, says why there is no folder to load, and gives the from-source recipe and its steps', async () => {
     const root = pagesCopy()
-    const ran = await runDev(root, ['--no-watch'], { table: [WITHOUT_MODE] })
+    const ran = await runDev(root, ['--no-watch'], { table: [{ ...WITHOUT_MODE, orivonVersion: '0.1.0' }] })
     expect(ran.code).toBe(0)
     expect(ran.err).toEqual([])
-    expect(ran.out.slice(0, 2)).toEqual([words.devHash(await hashOf(root)), words.devNoDeveloperMode(nameOf(WITHOUT_MODE))])
+    expect(ran.out.slice(0, 2)).toEqual([words.devHash(await hashOf(root)), words.devNoUnpacked(nameOf({ ...WITHOUT_MODE, orivonVersion: '0.1.0' }), true)])
+    expect(ran.out[1]).toBe('the targeted Orivon 0.1.0 has no Unpacked integrations, so it cannot load a folder: run Orivon from source with the recipe below instead.')
     const recipe = JSON.parse(ran.out[2] ?? '') as Record<string, unknown>
     expect(recipe).toMatchObject({ id: 'acme-names', eth: 'acme-names.eth', site: join(root, 'site'), manifest: 'orivon.json' })
     expect(recipe['port']).toBeGreaterThanOrEqual(8900)
     expect(recipe['port']).toBeLessThanOrEqual(8999)
     expect(ran.out.slice(3)).toEqual(words.devFromSource('acme-names'))
-    expect(ran.out.join('\n')).not.toContain('Unpacked')
+    expect(ran.out.join('\n')).not.toContain('In Orivon:')
   })
 
-  it('treats an entry synced before the field existed as one with no Developer mode', async () => {
+  it('says plainly that no released Orivon runs integrations yet when the synced commit is no release', async () => {
+    const ran = await runDev(pagesCopy(), ['--no-watch'], { table: [{ ...WITHOUT_MODE, orivonVersion: null }] })
+    expect(ran.out[1]).toBe(`${nameOf({ ...WITHOUT_MODE, orivonVersion: null })} is no release, and no released Orivon runs integrations yet: run Orivon from source with the recipe below to load a folder.`)
+    expect(ran.out[1]).toContain('the targeted Orivon at ')
+  })
+
+  it('treats an entry synced before the field existed as one with no Unpacked integrations', async () => {
     const old = structuredClone(REAL) as Partial<typeof REAL>
     delete old.developerMode
-    expect((await runDev(pagesCopy(), ['--no-watch'], { table: [old as typeof REAL] })).out[1]).toBe(words.devNoDeveloperMode(nameOf(old as typeof REAL)))
+    expect((await runDev(pagesCopy(), ['--no-watch'], { table: [old as typeof REAL] })).out[1]).toBe(words.devNoUnpacked(nameOf(old as typeof REAL), old.orivonVersion !== null))
   })
 })
 

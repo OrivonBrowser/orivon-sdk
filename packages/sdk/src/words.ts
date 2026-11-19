@@ -159,12 +159,29 @@ export const hintNoGit = (): string => `${CONFIG_FILE} has no listing.git: a pro
 export const hintUsesOnly = (at: string, id: string): string => `${at} (${id}) asks the browser for codes and reaches no server of its own: it is eligible for Level 4`
 export const HINT_NOT_A_RATING = 'These hints are not a rating: the level comes from a Web3 Score provider\'s own file, and the integration\'s declaration is never read for it. With no rating the integration reads "Integration not rated".'
 
+// --- loading a folder in Orivon ---------------------------------------------------------------------------
+
+/** The words of the browser's own screens that the steps name: one edit here when a screen is renamed. */
+export const ORIVON_SETTING_PATH = 'Settings > Developer'
+export const ORIVON_SETTING = 'Unpacked integrations'
+export const ORIVON_UNPACKED_VIEW = 'Integrations > Unpacked'
+export const ORIVON_ADD_FOLDER = 'Add folder...'
+export const ORIVON_RELOAD = 'Reload'
+export const ORIVON_CARD_HASH_LABEL = 'Bundle'
+
+/** What a person does in an Orivon that loads a folder, as one clause. */
+export const LOAD_FOLDER = `turn on "${ORIVON_SETTING}" (${ORIVON_SETTING_PATH}), then ${ORIVON_UNPACKED_VIEW} > ${ORIVON_ADD_FOLDER}`
+/** What is true of an Orivon that does not, as one clause. */
+export const NO_UNPACKED = 'the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps'
+
 // --- the report of check ------------------------------------------------------------------------------------
 
 export const findingLine = (finding: { level: string, file: string, what: string }): string => `${finding.level} ${finding.file}: ${finding.what}`
 export const summary = (integrations: number, types: readonly string[], codes: readonly string[], problems: number, warnings: number): string =>
   `${String(integrations)} integrations · ${list(types, 'no types')} · ${list(codes, 'no codes')} · ${String(problems)} problems, ${String(warnings)} warnings`
-export const CLOSING = 'The browser\'s install plan runs more checks: load the folder in Developer mode to see its verdict.'
+/** The last line of `check`: where the install plan's own verdict is seen, in the words of whether the targeted Orivon loads a folder. */
+export const closing = (developerMode: boolean): string =>
+  `The browser's install plan runs more checks${developerMode ? `: ${LOAD_FOLDER}, to see its verdict` : `, and ${NO_UNPACKED}`}.`
 
 // --- doctor ---------------------------------------------------------------------------------------------------
 
@@ -182,7 +199,7 @@ export const doctorGitMissing = 'not found: init, listing and the reproduce line
 export const doctorKubo = 'Kubo'
 export const doctorKuboMissing = 'optional, not found: pack --kubo cross-checks a CID with it'
 export const doctorOrivon = 'Orivon'
-export const doctorOrivonMissing = 'not found: Developer mode needs it (set ORIVON_APP, put orivon on PATH, or set ORIVON_MVP_ROOT)'
+export const doctorOrivonMissing = 'not found: loading a folder needs it (set ORIVON_APP, put orivon on PATH, or set ORIVON_MVP_ROOT)'
 export const doctorOrivonAt = (source: string, path: string): string => `${path} (from ${source})`
 export const doctorSynced = 'Synced Orivon'
 export const doctorSyncedAt = (commit: string, version: string | null): string => (version === null ? `Orivon at ${commit.slice(0, 9)} (no release)` : `Orivon ${version} (${commit.slice(0, 9)})`)
@@ -244,7 +261,8 @@ export const testUnknownCode = (code: string, codes: readonly string[]): string 
 export const testCodeLine = (id: string, code: string, passed: number, skipped: number): string => `${id} · ${code}: ${String(passed)} vectors passed, ${String(skipped)} skipped`
 export const testNoStandard = (id: string, code: string): string => `${id} · ${code}: no standard of that code is held here to test it against, skipped`
 export const testNoCodes = (id: string): string => `${id}: its page loads, and it provides no code to test`
-export const testComponent = (id: string): string => `${id}: component, load it in Developer mode to test it`
+export const testComponent = (id: string, developerMode: boolean): string =>
+  `${id}: component, ${developerMode ? `${LOAD_FOLDER}, to test it` : `which only the browser runs, and ${NO_UNPACKED}`}`
 export const testNothingToRun = (id: string, hosting: string): string => `${id}: ${hosting}, nothing to run`
 export const testNoPage = (id: string): string => `${id}: it is hosted as a page and names no entry to load`
 export const testTypeUnknown = (id: string, type: unknown, target: string): string => `${id}: type ${shown(type)} is not one ${target} knows, so there is nothing to run`
@@ -258,14 +276,6 @@ export const TEST_SKIPPED_NOTE = 'Skipped vectors are the ones that need the rea
 
 // --- dev --------------------------------------------------------------------------------------------------------
 
-/** The words of the browser's own screens that the steps name: one edit here when a screen is renamed. */
-export const ORIVON_SETTING_PATH = 'Settings > Developer'
-export const ORIVON_SETTING = 'Unpacked integrations'
-export const ORIVON_UNPACKED_VIEW = 'Settings > Integrations > Unpacked'
-export const ORIVON_ADD_FOLDER = 'Add folder...'
-export const ORIVON_RELOAD = 'Reload'
-export const ORIVON_CARD_HASH_LABEL = 'Bundle'
-
 export const devHash = (bundleHash: string): string => `${ORIVON_CARD_HASH_LABEL} ${bundleHash}`
 export const devSteps = (site: string): string[] => [
   `In Orivon: ${ORIVON_SETTING_PATH}, turn on "${ORIVON_SETTING}" (once).`,
@@ -273,7 +283,9 @@ export const devSteps = (site: string): string[] => [
   `The card's line "${ORIVON_CARD_HASH_LABEL} sha256:..." must show the hash above; after an edit here, press ${ORIVON_RELOAD} there.`,
   'A code you define yourself must end in @ the host the card shows while the folder is loaded; set it to your site\'s host before you publish.'
 ]
-export const devNoDeveloperMode = (target: string): string => `${target} has no Developer mode, so it cannot load a folder: run Orivon from source with the recipe below instead.`
+export const devNoUnpacked = (target: string, released: boolean): string => released
+  ? `${target} has no Unpacked integrations, so it cannot load a folder: run Orivon from source with the recipe below instead.`
+  : `${target} is no release, and no released Orivon runs integrations yet: run Orivon from source with the recipe below to load a folder.`
 export const ORIVON_REPOSITORY = 'https://github.com/OrivonBrowser/orivon-mvp'
 export const ORIVON_PORTS_REPOSITORY = 'https://github.com/OrivonBrowser/orivon-ports'
 export const devFromSource = (id: string): string[] => [

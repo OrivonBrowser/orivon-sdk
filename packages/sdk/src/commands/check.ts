@@ -77,20 +77,20 @@ export function checkManifest (input: CheckInput): CheckResult {
   return { findings, integrations: declared.length, types, codes: codesOf(manifest, raws) }
 }
 
-function report (io: Io, findings: readonly Finding[], result?: CheckResult): number {
+/** `findings` as lines; with a `result`, the summary and the closing line, which name what the targeted Orivon (`developerMode`: it loads a folder) lets the developer do next. */
+function report (io: Io, findings: readonly Finding[], result?: CheckResult, developerMode = false): number {
   for (const finding of findings) io.out(words.findingLine(finding))
   if (result === undefined) return findings.some((finding) => finding.level === 'problem') ? 1 : 0
   const problems = countOf(findings, 'problem')
   if (findings.some((finding) => finding.level === 'hint')) io.out(words.HINT_NOT_A_RATING)
   io.out(words.summary(result.integrations, result.types, result.codes, problems, countOf(findings, 'warning')))
-  io.out(words.CLOSING)
+  io.out(words.closing(developerMode))
   return problems > 0 ? 1 : 0
 }
 
-export async function run (parsed: Parsed, io: Io): Promise<number> {
+export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry[] = loadCompat()): Promise<number> {
   const loaded = loadConfig(io.cwd, parsed.values['config'])
   if (loaded.config === undefined) return report(io, loaded.findings)
-  const entries = loadCompat()
   const wanted = parsed.values['target']
   const target = findTarget(entries, wanted ?? loaded.config.orivon)
   if (target === undefined) {
@@ -104,5 +104,5 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
   const read = readManifest(site, loaded.config.site)
   if (!isFields(read.manifest)) return report(io, read.problems)
   const result = checkManifest({ manifest: read.manifest, site, config: loaded.config, entries, target, scoreHints: parsed.switches.has('score-hints') })
-  return report(io, [...read.problems, ...result.findings], result)
+  return report(io, [...read.problems, ...result.findings], result, target.developerMode === true)
 }

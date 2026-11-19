@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { main } from '../src/main.ts'
 import * as words from '../src/words.ts'
-import { FIXTURES } from './support.ts'
+import { FIXTURES, REAL } from './support.ts'
 
 const CLI = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
 
@@ -52,7 +52,7 @@ describe('the orivon-sdk file', () => {
   it('re-runs itself with the flag the standards package needs, and ends with the code of the command', () => {
     const good = node('check', '--config', 'good/orivon-sdk.json')
     expect(good.stderr).toBe('')
-    expect(good.stdout).toContain(words.CLOSING)
+    expect(good.stdout).toContain(words.closing(REAL.developerMode === true))
     expect(good.status).toBe(0)
     expect(node('check', '--config', 'bad/orivon-sdk.json').status).toBe(1)
     expect(node('nonsense').status).toBe(2)

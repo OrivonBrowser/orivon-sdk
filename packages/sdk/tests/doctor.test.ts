@@ -44,7 +44,7 @@ describe.skipIf(process.platform === 'win32')('doctorChecks with a fake PATH', (
     expect(rowOf(checks, words.doctorKubo)).toEqual({ level: 'warn', what: words.doctorKubo, detail: words.doctorKuboMissing })
     expect(rowOf(checks, words.doctorOrivon)).toEqual({ level: 'warn', what: words.doctorOrivon, detail: words.doctorOrivonMissing })
     expect(words.doctorKuboMissing).toContain('optional, not found')
-    expect(words.doctorOrivonMissing).toContain('not found: Developer mode needs it')
+    expect(words.doctorOrivonMissing).toContain('not found: loading a folder needs it')
   })
 
   it('finds Orivon by ORIVON_APP first, then the PATH, then ORIVON_MVP_ROOT, and only where the path exists', () => {

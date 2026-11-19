@@ -67,9 +67,26 @@ describe('check run', () => {
   it('prints the summary and the closing line for the good site and exits 0', async () => {
     const { io, out, err } = capture(FIXTURES)
     expect(await run(parsed({ config: 'good/orivon-sdk.json' }), io)).toBe(0)
-    expect(out).toEqual([words.summary(1, ['name-resolution'], ['IPFS_0_1', 'NAMES_0_1'], 0, 0), words.CLOSING])
+    expect(out).toEqual([words.summary(1, ['name-resolution'], ['IPFS_0_1', 'NAMES_0_1'], 0, 0), words.closing(REAL.developerMode === true)])
     expect(err).toEqual([])
-    expect(words.CLOSING).toBe('The browser\'s install plan runs more checks: load the folder in Developer mode to see its verdict.')
+  })
+
+  it('closes with the steps that show the install plan\'s verdict when the targeted Orivon loads a folder, in the browser\'s own words', async () => {
+    const { io, out } = capture(FIXTURES)
+    expect(await run(parsed({ config: 'good/orivon-sdk.json' }), io, [{ ...REAL, developerMode: true }])).toBe(0)
+    expect(out.at(-1)).toBe('The browser\'s install plan runs more checks: turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to see its verdict.')
+  })
+
+  it('closes by saying the targeted Orivon has no Unpacked integrations, and where the from-source steps are, when it has none or does not say', async () => {
+    const said = 'The browser\'s install plan runs more checks, and the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps.'
+    const none = capture(FIXTURES)
+    expect(await run(parsed({ config: 'good/orivon-sdk.json' }), none.io, [{ ...REAL, developerMode: false }])).toBe(0)
+    expect(none.out.at(-1)).toBe(said)
+    const old = { ...REAL } as Partial<typeof REAL>
+    delete old.developerMode
+    const silent = capture(FIXTURES)
+    await run(parsed({ config: 'good/orivon-sdk.json' }), silent.io, [old as typeof REAL])
+    expect(silent.out.at(-1)).toBe(said)
   })
 
   it('formats the summary as the manifest shows it', () => {
@@ -84,7 +101,7 @@ describe('check run', () => {
     expect(lines.length).toBeGreaterThan(40)
     expect(lines.every((line) => line.startsWith(`problem ${MANIFEST_PATH}: `) || line.startsWith(`warning ${MANIFEST_PATH}: `))).toBe(true)
     expect(out.at(-2)).toMatch(/^8 integrations · .* · \d+ problems, 4 warnings$/)
-    expect(out.at(-1)).toBe(words.CLOSING)
+    expect(out.at(-1)).toBe(words.closing(REAL.developerMode === true))
   })
 
   it('exits 0 when there are warnings and no problem', async () => {
@@ -136,7 +153,7 @@ describe('check run', () => {
       `hint ${MANIFEST_PATH}: ${words.hintUsesOnly('integrations[0]', 'acme-names')}`,
       words.HINT_NOT_A_RATING,
       words.summary(1, ['name-resolution'], ['IPFS_0_1', 'NAMES_0_1'], 0, 0),
-      words.CLOSING
+      words.closing(REAL.developerMode === true)
     ])
   })
 })

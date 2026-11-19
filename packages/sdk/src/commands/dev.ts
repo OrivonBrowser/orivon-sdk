@@ -1,5 +1,5 @@
 // `orivon-sdk dev`: the bundle hash kept fresh while the site folder changes, with the steps that load the folder in
-// Orivon and the hash its Unpacked card must show; or, for an Orivon with no Developer mode, the from-source recipe.
+// Orivon and the hash its Unpacked card must show; or, for an Orivon with no Unpacked integrations, the from-source recipe.
 import { watch } from 'node:fs'
 import { createServer } from 'node:net'
 import type { CommandSpec, Parsed } from '../args.ts'
@@ -16,7 +16,7 @@ import * as words from '../words.ts'
 export const spec: CommandSpec = { values: ['config'], switches: ['no-watch', 'recipe'] }
 
 export interface DevOptions {
-  /** The compatibility table that says whether the targeted Orivon has Developer mode; the one the package ships by default. */
+  /** The compatibility table that says whether the targeted Orivon loads a folder; the one the package ships by default. */
   table?: readonly CompatEntry[]
   /** How long the folder must be quiet before it is hashed again; 300 ms by default. */
   debounceMs?: number
@@ -124,7 +124,7 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
     }
     if (!recipeOnly) {
       io.out(words.devHash(first.declaration.bundleHash))
-      io.out(words.devNoDeveloperMode(nameOf(target)))
+      io.out(words.devNoUnpacked(nameOf(target), target.orivonVersion !== null))
     }
     io.out(recipe.text)
     for (const line of words.devFromSource(recipe.id)) {

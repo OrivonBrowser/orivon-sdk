@@ -11,10 +11,12 @@ wrong, in the words the browser's loader uses where it has them. After the findi
 
 ```
 1 integrations · name-resolution · IPFS_0_1, NAMES_0_1 · 0 problems, 0 warnings
-The browser's install plan runs more checks: load the folder in Developer mode to see its verdict.
+The browser's install plan runs more checks, and the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps.
 ```
 
-and the exit code is 1 when there is a problem. The checks:
+and the exit code is 1 when there is a problem. The last line follows the Orivon the check targets. One that loads a folder
+(`developerMode` in the compatibility table) gets `The browser's install plan runs more checks: turn on "Unpacked
+integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to see its verdict.` The checks:
 
 - **The manifest file:** missing, not UTF-8, not valid JSON (with the line and column), not an object.
 - **The root:** `orivonApiVersion` is 0, `id` is a package name, `name`, `version`, `entry` exists in the site,
@@ -48,7 +50,7 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | Node accepts `--experimental-transform-types` | the flag the SDK re-runs itself with is refused (fail) |
 | git | not on the PATH (warn) |
 | Kubo | not on the PATH (warn) |
-| Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT` (warn: Developer mode needs it) |
+| Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT` (warn: loading a folder needs it) |
 | Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and its release version, if any |
 | Project | in a folder with an `orivon-sdk.json`, the file has problems (fail); without one the project checks are skipped |
 | Vendored runtime | in a project folder, `site/vendor/orivon-integration.js` differs from the SDK's own copy (warn) |
@@ -148,7 +150,8 @@ acme-names · NAMES_0_3: 1 vectors passed, 1 skipped
 
 - **Which entries and codes:** an entry is page-hosted when it declares `hosting: "page"` or its type is by default in
   the targeted Orivon's compatibility entry. Its codes are the kind its type serves plus its `codes`, as the browser's
-  install derives them. A `component` entry prints `<id>: component, load it in Developer mode to test it`, a `data`
+  install derives them. A `component` entry prints what loads it (`<id>: component, turn on "Unpacked integrations" (Settings > Developer), then
+  Integrations > Unpacked > Add folder..., to test it`, or, for an Orivon with no Unpacked integrations, that it has none), a `data`
   entry `<id>: data, nothing to run`; a type the target does not know says so.
 - **A failure** prints exactly the line the browser prints, `[integrations] <name> failed its tests for <code>: <fn>
   <reason>`, and the exit code is 1. So does an entry whose scripts throw at load: the line names the script, and the
@@ -166,7 +169,7 @@ the folder into Orivon:
 ```
 Bundle sha256:<64 hex>
 In Orivon: Settings > Developer, turn on "Unpacked integrations" (once).
-Then Settings > Integrations > Unpacked > Add folder... and choose <absolute site path>.
+Then Integrations > Unpacked > Add folder... and choose <absolute site path>.
 The card's line "Bundle sha256:..." must show the hash above; after an edit here, press Reload there.
 A code you define yourself must end in @ the host the card shows while the folder is loaded; set it to your site's host before you publish.
 ```
@@ -178,6 +181,7 @@ the hash differs, until Ctrl-C; a problem in the folder is printed and the watch
   path and its three steps: the package name's last label as `id`, a free port between 8900 and 8999, `<id>.eth`, the
   absolute site folder and `orivon.json`. The JSON goes to the standard output and the steps to the standard error, so
   `dev --recipe > recipe.json` holds the recipe alone.
-- **No Developer mode:** when the compatibility table says the targeted Orivon has none (`developerMode` is `false`,
-  read from the synced commit), `dev` says so and prints the recipe and the from-source steps in place of the
-  Developer-mode ones, on the standard output, and still watches.
+- **No Unpacked integrations:** when the compatibility table says the targeted Orivon has none (`developerMode` is
+  `false`, read from the synced commit), `dev` says so and prints the recipe and the from-source steps in place of the
+  steps above, on the standard output, and still watches. When the targeted commit is no release it adds that no
+  released Orivon runs integrations yet.

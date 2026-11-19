@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import * as words from '../src/words.ts'
 import { orList, shown } from '../src/words.ts'
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url))
@@ -33,6 +34,25 @@ describe('words.ts', () => {
     expect(orList(['a'])).toBe('"a"')
     expect(orList(['a', 'b'])).toBe('"a" or "b"')
     expect(orList(['a', 'b', 'c'])).toBe('"a", "b" or "c"')
+  })
+})
+
+describe('what the command line calls loading a folder', () => {
+  it('never says "Developer mode": Settings > Developer has a row of that name that is set from outside the browser and loads nothing', () => {
+    const said = [
+      ...Object.values(words).filter((value): value is string => typeof value === 'string'),
+      ...words.HELP_ROWS.flat(),
+      words.closing(true), words.closing(false), words.testComponent('x', true), words.testComponent('x', false),
+      words.devNoUnpacked('t', true), words.devNoUnpacked('t', false), ...words.devSteps('site')
+    ]
+    expect(said.length).toBeGreaterThan(40)
+    expect(said.filter((text) => text.includes('Developer mode'))).toEqual([])
+  })
+
+  it('names the screens of the browser as they read: the setting, then the view and its button', () => {
+    expect(words.LOAD_FOLDER).toBe('turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder...')
+    expect(words.closing(true)).toContain(words.LOAD_FOLDER)
+    expect(words.devSteps('site').join('\n')).toContain('turn on "Unpacked integrations"')
   })
 })
 
