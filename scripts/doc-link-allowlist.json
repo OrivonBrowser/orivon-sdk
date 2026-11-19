@@ -1,0 +1,18 @@
+{
+  "paths": [
+    { "path": "docs/architecture/integrations.md", "reason": "the normative page for integration types, entries and their grants; the SDK copies its types, not the page" },
+    { "path": "docs/architecture/integration-hosting.md", "reason": "the normative page for how a page, a component and data are hosted and sealed" },
+    { "path": "docs/architecture/bundle-hash.md", "reason": "the normative rules of the bundle hash and the names a bundle may not hold; the SDK copies the code, not the page" },
+    { "path": "docs/architecture/catalogue-feed.md", "reason": "the normative format of a catalogue feed, which the SDK does not copy" },
+    { "path": "docs/architecture/standard-boundary-module.md", "reason": "the normative page for a Standard module and its boundary, of which the SDK copies the modules and not the page" },
+    { "path": "docs/architecture/web3-score-provider.md", "reason": "the normative page for what a Web3 Score provider rates and how a level caps a page" },
+    { "path": "src/shim/wasi-p2/jco-output.ts", "reason": "the command that transpiles a component, quoted by name in hosting.md" },
+    { "path": "src/main/integration-host/host-console.ts", "reason": "where the relay budget constants live; debugging.md names them" },
+    { "path": "src/main/integration-host/lifetime-manager.ts", "reason": "where the Failing line and its three strikes are written; debugging.md quotes the line" },
+    { "path": "src/main/integration-host/host-view.ts", "reason": "where the renderer-died line is written; debugging.md quotes the line" },
+    { "path": "src/main/integrations/conformance-at-install.ts", "reason": "where the failed-tests line is written; debugging.md quotes the line" },
+    { "path": "src/main/integrations/install-refusals.ts", "reason": "the words of every install refusal; debugging.md quotes the common ones" },
+    { "path": "src/broker/transport/dispatch/use.ts", "reason": "where the use-failed line is written; debugging.md quotes the line" },
+    { "path": "src/renderer/pages/integrations/model.ts", "reason": "the words of the Health states on the Integrations page; debugging.md lists them" }
+  ]
+}

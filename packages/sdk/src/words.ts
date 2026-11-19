@@ -23,7 +23,8 @@ const list = (items: readonly string[], none: string): string => (items.length =
 
 // --- the command line ---------------------------------------------------------------------------------------
 
-const HELP_ROWS: readonly (readonly [string, string])[] = [
+/** Each command's usage and what it does, as `help` prints them; docs/cli.md carries both and a test keeps the two equal. */
+export const HELP_ROWS: readonly (readonly [string, string])[] = [
   ['init <dir> --template <name> [--package <id>] [--name <text>] [--namespace <.tld>] [--codes <CODE>]', 'write a new project from a template, hashed and ready to check'],
   ['check [--target <commit|version>] [--score-hints] [--config <path>]', 'read the manifest the way the browser does and say what it refuses'],
   ['doctor [--config <path>]', 'check this computer and this project folder'],
