@@ -11,7 +11,7 @@ sources and never written twice.
 
 ## In this repository today
 
-**The skeleton, the sync tool, `@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, the eight commands and the first template.**
+**The skeleton, the sync tool, `@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, the eight commands and eight templates.**
 Workspaces, tooling, licences, guards and CI, plus `npm run sync`, which copies the files Orivon owns from one of its commits
 and records each with a hash in [`SOURCE.json`](SOURCE.json); [`scripts/sync/manifest.ts`](scripts/sync/manifest.ts)
 lists what is copied and from where. It copies the capability API and the integration types, shipped as
@@ -24,8 +24,7 @@ its tests import, a Node test host that loads a site folder and runs the officia
 `@orivon/sdk` package holds the command line: `orivon-sdk init`, `check`, `doctor`, `hash`, `pack`, `listing`, `test` and
 `dev`. `hash` and `pack` compute with the browser's own bundle hash, copied from Orivon, and with the importer Kubo's CIDs
 are checked against; `listing` asks the Store's own reader, copied from the Store site, whether it would show the draft.
-`templates/name-resolution` is the one template so far: a working resolver for one top-level domain, which
-`npm run smoke` takes through the whole path.
+`npm run smoke` takes each of the eight templates through the whole path (see Templates below).
 
 Synced from Orivon at 389060ba5 (no release)
 
@@ -45,7 +44,25 @@ orivon-sdk listing                   # out/listing.draft.json, read back by the 
 ```
 
 Then, in Orivon's Store, the publish page takes the `site/` folder and the draft's fields. Not here yet: a published package
-(`npm i -g` is the plan, not a command you can run), the other templates and the developer docs.
+(`npm i -g` is the plan, not a command you can run) and the developer docs.
+
+## Templates
+
+`orivon-sdk init <folder> --template <name>` writes one of these. Each is a working project with its own test, README and licence.
+
+| Template | What you get |
+|---|---|
+| `name-resolution` | a resolver for one top-level domain, answering `NAMES_0_3` from a table |
+| `protocol` | a `[scheme]://` served from a table of pages (`PROTOCOL_0_1`), with the ways to fetch from further away |
+| `tunnel` | a tunnel for `tcp` that relays through the sockets the browser grants it |
+| `network-node` | an Ethereum node answering the read group of `ETH_NET_0_1` from a fixed table, ready to point at a real server |
+| `web3-score` | a Web3 Score provider as data: `provider.json` and two sample verdicts, no code |
+| `catalogue` | a feed of integrations as data: `catalogue.json` with two entries, no code |
+| `search` | a search engine for the address bar as data: an address with `%s`, and an optional suggest address |
+| `component-rust` | a `NAMES_0_3` resolver written in Rust as a WebAssembly component, with the build script and the jco step |
+
+The first seven are plain JavaScript or JSON with no build. `component-rust` needs a Rust toolchain and jco, which its README
+names with their versions; `npm run smoke` skips its build and checks that `check` reports only the module the build would write.
 
 | Command | What it does |
 |---|---|
@@ -71,7 +88,7 @@ orivon-sdk/
   packages/standards/     @orivon/standards    MIT  today: official codes, conformance runner, validator, generated types and compatibility table
   packages/integration/   @orivon/integration  MIT  today: the page runtime (one JavaScript file) and the Node test host
   packages/sdk/           @orivon/sdk          BSL  today: the orivon-sdk command line, with init, check, doctor, hash, pack, listing, test and dev
-  templates/              one starter per integration type (MIT); today: name-resolution
+  templates/              one starter per integration type (MIT); today: name-resolution, protocol, tunnel, network-node, web3-score, catalogue, search, component-rust
   docs/                   developer documentation
   skills/                 a Claude Code skill for writing an integration
   scripts/                today: the sync tool and the guards, each with its tests

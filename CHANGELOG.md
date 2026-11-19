@@ -79,6 +79,12 @@ All notable changes to this repository are recorded here. The format follows
   working resolver for one top-level domain, with its own test, README and licence.
 - `npm run smoke` runs every template through `init`, `check`, `test`, `hash --check`, `pack` and `listing` and the
   project's own tests, and compares the packed CID with the `smoke.cid` the template freezes; CI runs it in the guards job.
+- Seven more templates, each taken through the smoke with its packed CID frozen: `protocol` (`PROTOCOL_0_1` for one scheme, from a
+  table of pages), `tunnel` (`provideTunnel` relaying over `host.net.connect`), `network-node` (the read group of `ETH_NET_0_1`,
+  answering from a fixed table), `web3-score` (a provider folder with two sample verdicts), `catalogue` (a feed of two entries),
+  `search` (an address with `%s`, and an optional suggest address) and `component-rust` (a `NAMES_0_3` resolver as a Rust
+  component, with the build script, the jco step and the WIT). A template may freeze `smoke.expectCheck`, which makes the smoke
+  expect exactly one problem from `check`, naming that text: the component template uses it for the module the smoke does not build.
 
 ### Changed
 
