@@ -38,7 +38,8 @@ prints the module's SHA-256. Then:
 2. `orivon-sdk hash`, which lists the new files in `assets[]` and writes the bundle hash.
 3. `orivon-sdk check`, which reads `module`, `hash` and `export` as the browser does and holds the module to its hash.
 
-Commit `Cargo.lock` after the first build, so the next build is the same one. Until the module is built, `orivon-sdk check` ends with one
+Commit `Cargo.lock` after the first build, so the next build is the same one: with that lock file and the versions above, the module does
+not depend on the folder it is built in. Until the module is built, `orivon-sdk check` ends with one
 problem that names `logic/names.wasm`: that is expected, and it is the only one.
 
 ## The shape of a component
