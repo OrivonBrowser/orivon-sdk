@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanFiles, lines, makeTree, removeTrees, syncedFiles } from './fixture.ts'
 import { REPO_ROOT } from './lib.ts'
+import { makeRepository } from './sync/git-fixture.ts'
 
 afterEach(removeTrees)
 
@@ -33,9 +34,12 @@ const BAD: readonly (readonly [string, Record<string, string>, string])[] = [
   ['check-ambient', { 'packages/contracts/globals.d.ts': "import type { Orivon } from './src/index.ts'\nexport type { Orivon }\n" }, 'packages/contracts/globals.d.ts']
 ]
 
+// check-public-words reads the files git tracks, so its tree is a repository.
+const treeFor = (guard: string, files: Record<string, string>): Promise<string> => (guard === 'check-public-words' ? makeRepository(files) : makeTree(files))
+
 describe.each(BAD)('%s', (guard, bad, where) => {
   it('exits 0 on a clean tree', async () => {
-    const result = await exitOf(guard, await makeTree(cleanFiles()))
+    const result = await exitOf(guard, await treeFor(guard, cleanFiles()))
     expect(result).toEqual({ code: 0, out: `${guard.replace('check-', 'check:')}: ok\n` })
   })
 
@@ -47,7 +51,7 @@ describe.each(BAD)('%s', (guard, bad, where) => {
   })
 
   it('exits 1 and names the violation on a bad tree', async () => {
-    const result = await exitOf(guard, await makeTree({ ...cleanFiles(), ...bad }))
+    const result = await exitOf(guard, await treeFor(guard, { ...cleanFiles(), ...bad }))
     expect(result.code).toBe(1)
     expect(result.out).toContain(where)
   })

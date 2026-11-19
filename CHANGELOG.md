@@ -58,7 +58,8 @@ All notable changes to this repository are recorded here. The format follows
 
 - `check:public-words` reads its list of words from `.private-words.json` at the root (ignored by
   git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, never from the tree, and fails when there
-  is none; CI writes the file from the repository secret `PRIVATE_WORDS`.
+  is none; CI writes the file from the repository secret `PRIVATE_WORDS`. It reads every file git
+  tracks, not only the pages; a hit in a synced copy is a warning that fails with `--strict`.
 - `check:size` and `check:comments` leave to the side that writes them only the paths the manifest
   yields and the two generated files, never a path `SOURCE.json` happens to list. `check:synced`
   compares the keys of `SOURCE.json` with what the manifest yields for its commit and names a key

@@ -85,10 +85,12 @@ this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains. `check:sync
 and a copy with no key both fail, and it rebuilds the two generated files from the copies and fails when
 the committed bytes differ. `check:size` and `check:comments` skip only the paths the manifest yields.
 
-`check:public-words` reads its list of words from `.private-words.json` at the repository root (ignored by
-git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, and fails when there is none: the list would
-name what it keeps out, so it is never in the tree, and CI writes it from the repository secret
-`PRIVATE_WORDS`.
+`check:public-words` reads every file git tracks, in a clone of the repository, for each word of its list.
+The list is `.private-words.json` at the repository root (ignored by git) or the file
+`ORIVON_SDK_PRIVATE_WORDS` names, and the guard fails when there is none: the list would name what it
+keeps out, so it is never in the tree, and CI writes it from the repository secret `PRIVATE_WORDS`. A hit in
+a copy taken from Orivon is printed as a warning, since the fix is on the Orivon side or in a re-sync from the
+public repository, and fails only with `--strict`, which the release runs.
 
 Refreshing the copies taken from Orivon is `npm run sync -- <orivon checkout> --commit <sha>`.
 Before a release, `node scripts/check-synced.ts --against <orivon checkout>` rebuilds them from the

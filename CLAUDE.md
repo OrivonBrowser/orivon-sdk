@@ -12,7 +12,7 @@ agent.
 | `packages/standards/README.md` | the official codes, the conformance runner and the two generated files (`generated/codes.ts`, `generated/compat.json`) |
 | `packages/integration/README.md` | the page runtime, its types and the Node test host |
 | `packages/sdk/README.md` | the command line: its commands, the project file `orivon-sdk.json`, the exit codes and where each rule lives |
-| `.private-words.json` (untracked, see Rule 1) | writing a page under `docs/`, `templates/` or `skills/`, or a README |
+| `.private-words.json` (untracked, see Rule 1) | writing any tracked file: a page, a template, code |
 | `SECURITY.md` | touching anything that reads a file, runs a process or handles an address |
 
 This repository is the developer half of Orivon's integrations. The browser, the capability API
@@ -40,9 +40,10 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
 
 ## Rules
 
-1. **Nothing private in `docs/`, `templates/`, `skills/` or any README.** This repository is
-   published as it is; `npm run check:public-words` reads those places for each word of a list and
-   fails with file and line. The list is never in the tree, because it would name what it keeps
+1. **Nothing private in any file this repository tracks.** It is published as it is;
+   `npm run check:public-words` reads every file git tracks for each word of a list and fails with
+   file and line. A hit in a copy taken from Orivon is a warning, since only Orivon can fix it, and
+   fails with `--strict`, which the release runs. The list is never in the tree, because it would name what it keeps
    out: it is `.private-words.json` at the repository root (ignored by git) or the file named by
    `ORIVON_SDK_PRIVATE_WORDS`, and CI writes it from the repository secret `PRIVATE_WORDS`. A guard
    that finds no list fails, it never passes. A word that is public after all comes off the list
