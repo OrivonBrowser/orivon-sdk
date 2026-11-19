@@ -4,9 +4,10 @@
     "vitest.config.ts",
     "scripts/**/*.ts",
     "packages/*/src/**/*.ts",
+    "packages/*/generated/**/*.ts",
     "packages/*/*.ts",
     "packages/*/tests/**/*.ts",
     "templates/**/*.ts"
   ],
-  "exclude": ["**/node_modules", "out", "dist"]
+  "exclude": ["**/node_modules", "out", "dist", "scripts/sync/compat-inputs", "packages/standards"]
 }

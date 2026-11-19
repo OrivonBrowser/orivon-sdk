@@ -5,13 +5,16 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
 import { isInvokedDirectly, REPO_ROOT } from './lib.ts'
-import { archiveFiles, orivonVersionOf, resolveCommit } from './sync/archive.ts'
+import { archiveFiles, nearestTag, orivonVersionOf, resolveCommit } from './sync/archive.ts'
 import { addSyncedLine, syncedLine } from './sync/changelog.ts'
+import { COMPAT_FILE } from './sync/gen-compat.ts'
+import { generate } from './sync/generate.ts'
+import type { GeneratedFile } from './sync/generate.ts'
 import { MANIFEST, manifestProblems } from './sync/manifest.ts'
 import type { SyncEntry } from './sync/manifest.ts'
 import { archivePaths, buildPlan, planViolations } from './sync/plan.ts'
 import { COMPAT_PAGES, compatLine, withCompatLine } from './sync/readme-line.ts'
-import { parseSourceFile, readSourceText, REPOSITORY, serializeSourceFile, shortSha, SOURCE_FILE } from './sync/source-file.ts'
+import { parseSourceFile, readSourceText, REPOSITORY, serializeSourceFile, sha256, shortSha, SOURCE_FILE } from './sync/source-file.ts'
 import type { SourceFile } from './sync/source-file.ts'
 import { PURITY_ADVICE, describeViolation } from './sync/purity.ts'
 import { SyncError } from './sync/sync-error.ts'
@@ -24,6 +27,8 @@ export interface SyncOptions {
   root?: string
   manifest?: readonly SyncEntry[]
   compatPages?: readonly string[]
+  /** Write the generated files too. On by default; a test of the copying alone turns it off. */
+  generated?: boolean
   now?: () => Date
 }
 
@@ -31,6 +36,7 @@ export interface SyncResult {
   commit: string
   orivonVersion: string
   files: { to: string, status: 'new' | 'changed' | 'same' }[]
+  generated: { to: string, status: 'new' | 'changed' | 'same' }[]
   removed: string[]
   dryRun: boolean
 }
@@ -68,6 +74,10 @@ async function readBytes (path: string): Promise<Buffer | undefined> {
   })
 }
 
+function statusOf (current: Buffer | undefined, wanted: Buffer): 'new' | 'changed' | 'same' {
+  return current === undefined ? 'new' : current.equals(wanted) ? 'same' : 'changed'
+}
+
 function inside (root: string, path: string): string {
   const full = resolve(root, path)
   if (!full.startsWith(`${resolve(root)}${sep}`)) throw new SyncError(`${path} is outside the repository`)
@@ -99,7 +109,7 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
   const commit = await resolveCommit(options.checkout, options.commit)
   const archived = await archiveFiles(options.checkout, commit, [...archivePaths(manifest), 'package.json'])
   const orivonVersion = orivonVersionOf(archived)
-  const planned = buildPlan(archived, manifest)
+  const planned = buildPlan(archived, manifest, commit)
 
   const violations = planViolations(planned)
   if (violations.length > 0) {
@@ -111,11 +121,43 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
   const files: SyncResult['files'] = []
   for (const file of planned) {
     const current = await readBytes(inside(root, file.to))
-    files.push({ to: file.to, status: current === undefined ? 'new' : current.equals(file.here) ? 'same' : 'changed' })
+    files.push({ to: file.to, status: statusOf(current, file.here) })
   }
   const kept = new Set(planned.map((file) => file.to))
   const removed = Object.keys(before?.files ?? {}).filter((path) => !kept.has(path)).sort()
-  const result: SyncResult = { commit, orivonVersion, files, removed, dryRun }
+
+  const tag = options.generated === false ? null : await nearestTag(options.checkout, commit)
+  const previousCompat = options.generated === false ? undefined : (await readBytes(inside(root, COMPAT_FILE)))?.toString('utf8')
+  const generatedFor = (syncedAt: string): GeneratedFile[] => (options.generated === false
+    ? []
+    : generate(new Map(planned.map((file) => [file.to, file.here])), { commit, orivonVersion, tag, syncedAt }, previousCompat))
+  const sourceFor = (syncedAt: string, generated: readonly GeneratedFile[]): SourceFile => ({
+    repository: REPOSITORY,
+    commit,
+    orivonVersion,
+    syncedAt,
+    files: Object.fromEntries(planned.map((file) => [file.to, { from: file.from, upstream: file.upstreamHash, here: file.hereHash }])),
+    generated: Object.fromEntries(generated.map((file) => [file.path, sha256(file.text)]))
+  })
+
+  // The time moves only with the content, so syncing twice leaves one diff. The compat entry holds the time too, so
+  // the content is tried with the earlier time first.
+  const now = (options.now?.() ?? new Date()).toISOString()
+  let generated = generatedFor(now)
+  let source = sourceFor(now, generated)
+  if (before !== undefined) {
+    const held = generatedFor(before.syncedAt)
+    if (serializeSourceFile(sourceFor(before.syncedAt, held)) === serializeSourceFile(before)) {
+      generated = held
+      source = before
+    }
+  }
+  const generatedStatus: SyncResult['generated'] = []
+  for (const file of generated) {
+    const current = await readBytes(inside(root, file.path))
+    generatedStatus.push({ to: file.path, status: statusOf(current, Buffer.from(file.text)) })
+  }
+  const result: SyncResult = { commit, orivonVersion, files, generated: generatedStatus, removed, dryRun }
   if (dryRun) return result
 
   for (const [index, file] of planned.entries()) {
@@ -124,18 +166,11 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
     if (files[index]?.status !== 'same') await writeFile(target, file.here)
   }
   for (const path of removed) await rm(inside(root, path), { force: true })
-
-  const source: SourceFile = {
-    repository: REPOSITORY,
-    commit,
-    orivonVersion,
-    syncedAt: (options.now?.() ?? new Date()).toISOString(),
-    files: Object.fromEntries(planned.map((file) => [file.to, { from: file.from, upstream: file.upstreamHash, here: file.hereHash }])),
-    generated: before?.generated ?? {}
+  for (const [index, file] of generated.entries()) {
+    const target = inside(root, file.path)
+    await mkdir(dirname(target), { recursive: true })
+    if (generatedStatus[index]?.status !== 'same') await writeFile(target, file.text)
   }
-  // The time moves only with the content, so syncing twice leaves one diff.
-  const unchanged = before !== undefined && serializeSourceFile({ ...source, syncedAt: before.syncedAt }) === serializeSourceFile(before)
-  if (unchanged) source.syncedAt = before.syncedAt
   await writeFile(join(root, SOURCE_FILE), serializeSourceFile(source))
 
   const line = compatLine(orivonVersion, commit)
@@ -149,9 +184,11 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
 export function summarize (result: SyncResult): string {
   const count = (status: string): number => result.files.filter((entry) => entry.status === status).length
   const head = `${result.dryRun ? 'Dry run, nothing written: would sync' : 'Synced'} ${String(result.files.length)} files from Orivon ${shortSha(result.commit)} (${result.orivonVersion}): ` +
-    `${String(count('new'))} new, ${String(count('changed'))} changed, ${String(count('same'))} unchanged, ${String(result.removed.length)} removed`
+    `${String(count('new'))} new, ${String(count('changed'))} changed, ${String(count('same'))} unchanged, ${String(result.removed.length)} removed; ` +
+    `${String(result.generated.filter((entry) => entry.status !== 'same').length)} of ${String(result.generated.length)} generated files rewritten`
   const rows = [
     ...result.files.filter((entry) => entry.status !== 'same').map((entry) => `  ${entry.status}: ${entry.to}`),
+    ...result.generated.filter((entry) => entry.status !== 'same').map((entry) => `  generated ${entry.status}: ${entry.to}`),
     ...result.removed.map((path) => `  removed: ${path}`)
   ]
   return [head, ...rows].join('\n')

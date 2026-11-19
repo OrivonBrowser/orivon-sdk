@@ -2,7 +2,7 @@
 // check:version against SOURCE.json and rewritten by the sync tool.
 import { shortSha } from './source-file.ts'
 
-export const COMPAT_PAGES = ['README.md', 'packages/contracts/README.md'] as const
+export const COMPAT_PAGES = ['README.md', 'packages/contracts/README.md', 'packages/standards/README.md'] as const
 
 const COMPAT_LINE = /^Synced from Orivon \S+ \([0-9a-f]{7,40}\)[ \t]*$/m
 

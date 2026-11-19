@@ -4,11 +4,13 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkAgainst, checkSynced } from './check-synced.ts'
-import { cleanFiles, makeTree, removeTrees } from './fixture.ts'
+import { cleanFiles, FIXTURE_COMMIT, makeTree, removeTrees } from './fixture.ts'
 import { REPO_ROOT } from './lib.ts'
 import { runSync } from './sync-from-orivon.ts'
-import { commitFiles, makeCheckout } from './sync/git-fixture.ts'
-import { serializeSourceFile } from './sync/source-file.ts'
+import { COMPAT_FILE } from './sync/gen-compat.ts'
+import { commitFiles, git, makeCheckout } from './sync/git-fixture.ts'
+import { orivonTree } from './sync/orivon-fixture.ts'
+import { serializeSourceFile, sha256 } from './sync/source-file.ts'
 import type { SourceFile } from './sync/source-file.ts'
 
 afterEach(removeTrees)
@@ -28,7 +30,7 @@ describe('checkSynced', () => {
 
   it('fails on one byte of this repository\'s own copies, tried on a temporary copy of them', async () => {
     const root = await makeTree({})
-    for (const path of ['SOURCE.json', 'packages/contracts/src', 'packages/contracts/surface.txt', 'packages/contracts/wit']) {
+    for (const path of ['SOURCE.json', 'packages/contracts/src', 'packages/contracts/surface.txt', 'packages/contracts/wit', 'packages/standards/src', 'packages/standards/generated', 'scripts/sync/compat-inputs']) {
       await cp(join(REPO_ROOT, path), join(root, path), { recursive: true })
     }
     expect(await checkSynced(root)).toEqual([])
@@ -66,20 +68,71 @@ describe('checkSynced', () => {
   })
 })
 
-const ORIVON = {
-  'package.json': JSON.stringify({ version: '0.4.0' }),
-  'src/contracts/index.ts': "export type { A } from './a.js'\n",
-  'src/contracts/a.ts': 'export type A = string\n',
-  'test/app-behaviours/contracts-surface.txt': '== a.ts\n',
-  'resources/wit/orivon-integration.wit': 'package orivon:integration\n'
-}
+describe('checkSynced: generated files', () => {
+  const CODES = 'packages/standards/generated/codes.ts'
+
+  async function withSource (change: (source: SourceFile) => SourceFile, extra: Record<string, string> = {}): Promise<string> {
+    const files = cleanFiles()
+    const parsed = JSON.parse(files['SOURCE.json'] as string) as SourceFile
+    return makeTree({ ...files, ...extra, 'SOURCE.json': serializeSourceFile(change(parsed)) })
+  }
+
+  it('fails when a generated file is edited by hand, naming it', async () => {
+    const files = cleanFiles()
+    expect(await checkSynced(await makeTree({ ...files, [CODES]: `${files[CODES]}// edited\n` }))).toEqual([
+      { file: CODES, what: expect.stringContaining('a generated file is never edited by hand') }
+    ])
+    expect(await checkSynced(await makeTree({ ...files, [COMPAT_FILE]: '{ "entries": [] }\n' }))).toEqual([
+      { file: COMPAT_FILE, what: expect.stringContaining('differs from SOURCE.json') }
+    ])
+  })
+
+  it('fails when a generated file is missing, or SOURCE.json has no hash for it', async () => {
+    const files = cleanFiles()
+    delete files[CODES]
+    expect(await checkSynced(await makeTree(files))).toEqual([{ file: CODES, what: expect.stringContaining('is listed in SOURCE.json but missing') }])
+    const unrecorded = await withSource((source) => ({ ...source, generated: {} }))
+    expect(await checkSynced(unrecorded)).toEqual([
+      { file: 'SOURCE.json', what: expect.stringContaining(`no "generated" hash for ${CODES}`) },
+      { file: 'SOURCE.json', what: expect.stringContaining(`no "generated" hash for ${COMPAT_FILE}`) }
+    ])
+  })
+
+  it('fails when a generated file and its hash were edited together: it is not what the generator writes', async () => {
+    const files = cleanFiles()
+    const edited = `${files[CODES]}// edited\n`
+    const root = await withSource((source) => ({ ...source, generated: { ...source.generated, [CODES]: sha256(edited) } }), { [CODES]: edited })
+    expect(await checkSynced(root)).toEqual([{ file: CODES, what: expect.stringContaining('is not what the generator writes from the synced files and the recorded Orivon sources') }])
+  })
+
+  it('fails when a recorded Orivon source was edited with its hash, since the compat table no longer follows from it', async () => {
+    const files = cleanFiles()
+    const edited = (files[PLAN] as string).replace("'page', 'component'", "'page'")
+    const root = await withSource((source) => ({ ...source, files: { ...source.files, [PLAN]: { ...source.files[PLAN]!, here: sha256(edited) } } }), { [PLAN]: edited })
+    expect(await checkSynced(root)).toEqual([{ file: COMPAT_FILE, what: expect.stringContaining('is not what the generator writes') }])
+  })
+
+  it('says what is wrong when a recorded source has a shape the generator does not know, or the entry of the commit is gone', async () => {
+    const files = cleanFiles()
+    const broken = (files[PLAN] as string).replace('const RUNNABLE', 'const OTHER')
+    const root = await withSource((source) => ({ ...source, files: { ...source.files, [PLAN]: { ...source.files[PLAN]!, here: sha256(broken) } } }), { [PLAN]: broken })
+    expect(await checkSynced(root)).toEqual([{ file: COMPAT_FILE, what: expect.stringContaining('cannot be rebuilt: src/main/integrations/install-plan.ts: has no `const RUNNABLE`') }])
+    const other = JSON.stringify({ entries: [{ commit: 'b'.repeat(40), syncedAt: 'x' }] })
+    const moved = await withSource((source) => ({ ...source, generated: { ...source.generated, [COMPAT_FILE]: sha256(other) } }), { [COMPAT_FILE]: other })
+    expect(await checkSynced(moved)).toEqual([{ file: COMPAT_FILE, what: expect.stringContaining(`has no entry for ${FIXTURE_COMMIT}`) }])
+  })
+})
+
+const ORIVON = orivonTree('0.4.0')
+const CAPABILITY = 'packages/contracts/src/capability-api.ts'
+const PLAN = `scripts/sync/compat-inputs/${FIXTURE_COMMIT.slice(0, 9)}/install-plan.ts`
 
 describe('checkAgainst', () => {
   it('rebuilds the copies from the recorded commit and finds no difference, whatever the checkout holds since', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const root = await makeTree({})
     await runSync({ checkout, root, compatPages: [] })
-    await commitFiles(checkout, { 'src/contracts/a.ts': 'export type A = number\n' })
+    await commitFiles(checkout, { 'src/contracts/capability-api.ts': 'export type A = number\n' })
     expect(await checkAgainst(root, checkout)).toEqual([])
   })
 
@@ -87,9 +140,9 @@ describe('checkAgainst', () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const root = await makeTree({})
     await runSync({ checkout, root, compatPages: [] })
-    await writeFile(join(root, 'packages/contracts/src/a.ts'), 'export type A = number\n')
+    await writeFile(join(root, CAPABILITY), 'export type A = number\n')
     const found = await checkAgainst(root, checkout)
-    expect(found).toEqual([{ file: 'packages/contracts/src/a.ts', what: expect.stringContaining('is not byte for byte what src/contracts/a.ts at ') }])
+    expect(found).toEqual([{ file: CAPABILITY, what: expect.stringContaining('is not byte for byte what src/contracts/capability-api.ts at ') }])
   })
 
   it('names a record that disagrees with the commit, a missing copy and a version that moved', async () => {
@@ -97,7 +150,7 @@ describe('checkAgainst', () => {
     const root = await makeTree({})
     await runSync({ checkout, root, compatPages: [] })
     const parsed = JSON.parse(await readFile(join(root, 'SOURCE.json'), 'utf8')) as SourceFile
-    const stale = { ...parsed, orivonVersion: '9.9.9', files: { ...parsed.files, 'packages/contracts/src/gone.ts': parsed.files['packages/contracts/src/a.ts']! } }
+    const stale = { ...parsed, orivonVersion: '9.9.9', files: { ...parsed.files, 'packages/contracts/src/gone.ts': parsed.files[CAPABILITY]! } }
     delete (stale.files as Record<string, unknown>)['packages/contracts/surface.txt']
     await writeFile(join(root, 'SOURCE.json'), serializeSourceFile(stale))
     expect(await checkAgainst(root, checkout)).toEqual([
@@ -105,6 +158,17 @@ describe('checkAgainst', () => {
       { file: 'packages/contracts/surface.txt', what: expect.stringContaining('is copied from test/app-behaviours/contracts-surface.txt') },
       { file: 'packages/contracts/src/gone.ts', what: expect.stringContaining('no longer yields it') }
     ])
+  })
+
+  it('finds the tag the checkout gives the commit now, and the generated files rebuilt from its sources', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const root = await makeTree({})
+    await runSync({ checkout, root, compatPages: [] })
+    expect(await checkAgainst(root, checkout)).toEqual([])
+    git(checkout, 'tag', 'v0.4.1')
+    expect(await checkAgainst(root, checkout)).toEqual([{ file: COMPAT_FILE, what: expect.stringContaining('(its tag is v0.4.1)') }])
+    await writeFile(join(root, 'packages/standards/generated/codes.ts'), 'export {}\n')
+    expect((await checkAgainst(root, checkout)).map((problem) => problem.file)).toEqual(['packages/standards/generated/codes.ts', COMPAT_FILE])
   })
 
   it('says so when the checkout lacks the recorded commit', async () => {

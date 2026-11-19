@@ -9,6 +9,7 @@ agent.
 | `CONTRIBUTING.md` | changing a template, a doc, a guard or the command line |
 | `scripts/lib.ts` and the `scripts/check-*.ts` beside it | adding or changing a guard |
 | `scripts/sync/manifest.ts` | what is synced and from where: changing a copied file's source, or adding one |
+| `packages/standards/README.md` | the official codes, the conformance runner and the two generated files (`generated/codes.ts`, `generated/compat.json`) |
 | `.private-words.json` (untracked, see Rule 1) | writing a page under `docs/`, `templates/` or `skills/`, or a README |
 | `SECURITY.md` | touching anything that reads a file, runs a process or handles an address |
 
@@ -18,10 +19,13 @@ never a second copy.
 
 ## The load-bearing rule
 
-**A synced directory is never edited by hand.** Where this repository carries a file taken from
-Orivon, `SOURCE.json` lists it and `scripts/sync/manifest.ts` says where it comes from; the only
-change is `npm run sync -- <orivon checkout> --commit <sha>`, and the commit is a sha, never a
-branch name. If Orivon's file is wrong, the fix belongs in Orivon: write the owner a prompt for the
+**A synced directory is never edited by hand, and neither is a generated file.** Where this
+repository carries a file taken from Orivon, `SOURCE.json` lists it and `scripts/sync/manifest.ts`
+says where it comes from; the only change is `npm run sync -- <orivon checkout> --commit <sha>`, and
+the commit is a sha, never a branch name. The sync then writes `packages/standards/generated/codes.ts`
+and `compat.json` from the copies (`scripts/sync/gen-code-types.ts`, `gen-compat.ts`), and
+`check:synced` rebuilds both and fails on a difference. The generators read Orivon's TypeScript with
+the compiler's parser and stop the sync, naming what changed, when a shape they rely on has moved. If Orivon's file is wrong, the fix belongs in Orivon: write the owner a prompt for the
 Orivon side saying what is wrong and why, and leave the synced file as it is. A hand edit survives
 until the next sync and then silently disappears, and `npm run check:synced` fails on it at once.
 The compatibility line `Synced from Orivon <version> (<short sha>)` in `README.md` and in
@@ -55,7 +59,10 @@ Node 22.18 or newer runs the TypeScript directly by stripping its types. Two con
 - **Relative imports carry the `.ts` extension**: `import { walk } from './lib.ts'`.
 - **No TypeScript that needs code generation**: no `enum`, no `namespace`, no parameter
   properties, no decorators. Use string-literal unions and plain assignment; `tsc` refuses the
-  rest (`erasableSyntaxOnly`).
+  rest (`erasableSyntaxOnly`). One exception, for a file nobody here may edit:
+  `packages/standards` is checked by its own `tsconfig.json` without that rule, because two of
+  Orivon's files declare parameter properties, and it runs under vitest, or under Node with
+  `--experimental-transform-types`, until Orivon's files change.
 
 The packages are emitted to plain JavaScript only when a release is cut, never in a normal change.
 

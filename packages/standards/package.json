@@ -3,6 +3,27 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The official integration codes, their attributes and their compatibility data",
-  "license": "MIT"
+  "description": "The official integration codes, their conformance runner and the compatibility data",
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "default": "./index.ts"
+    },
+    "./codes": {
+      "types": "./generated/codes.ts",
+      "default": "./generated/codes.ts"
+    },
+    "./compat": "./generated/compat.json"
+  },
+  "files": [
+    "index.ts",
+    "src",
+    "generated",
+    "README.md"
+  ],
+  "dependencies": {
+    "@orivon/contracts": "0.0.0"
+  }
 }

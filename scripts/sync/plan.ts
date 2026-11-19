@@ -5,7 +5,7 @@ import { isDirectoryTarget, isGlob, packageOf } from './manifest.ts'
 import type { SyncEntry } from './manifest.ts'
 import { isCodeFile, purityViolations } from './purity.ts'
 import type { Violation } from './purity.ts'
-import { sha256 } from './source-file.ts'
+import { sha256, shortSha } from './source-file.ts'
 import { SyncError } from './sync-error.ts'
 import { applyTransforms } from './transform.ts'
 
@@ -29,9 +29,13 @@ function globPattern (from: string): RegExp {
   return new RegExp(`^${escaped}$`)
 }
 
-function expandEntry (entry: SyncEntry, files: ReadonlyMap<string, Buffer>): { from: string, to: string }[] {
+function expandEntry (entry: SyncEntry, files: ReadonlyMap<string, Buffer>, commit: string | undefined): { from: string, to: string }[] {
   if (!isGlob(entry.from)) {
     if (!files.has(entry.from)) throw new SyncError(`"${entry.from}" is not in the Orivon commit`)
+    if (entry.recordedInput === true) {
+      if (commit === undefined) throw new SyncError(`"${entry.from}" is a recorded input, which lands in a directory named for the commit: the plan needs the commit`)
+      return [{ from: entry.from, to: `${entry.to}${shortSha(commit)}/${basename(entry.from)}` }]
+    }
     return [{ from: entry.from, to: isDirectoryTarget(entry.to) ? `${entry.to}${basename(entry.from)}` : entry.to }]
   }
   const pattern = globPattern(entry.from)
@@ -49,11 +53,11 @@ function decode (bytes: Buffer, from: string): string {
   }
 }
 
-/** Every file the manifest copies from `files`, sorted by destination. */
-export function buildPlan (files: ReadonlyMap<string, Buffer>, manifest: readonly SyncEntry[]): PlannedFile[] {
+/** Every file the manifest copies from `files` at `commit`, sorted by destination. */
+export function buildPlan (files: ReadonlyMap<string, Buffer>, manifest: readonly SyncEntry[], commit?: string): PlannedFile[] {
   const planned = new Map<string, PlannedFile>()
   for (const entry of manifest) {
-    for (const { from, to } of expandEntry(entry, files)) {
+    for (const { from, to } of expandEntry(entry, files, commit)) {
       const upstream = files.get(from) as Buffer
       const earlier = planned.get(to)
       if (earlier !== undefined) throw new SyncError(`"${from}" and "${earlier.from}" both land on ${to}`)

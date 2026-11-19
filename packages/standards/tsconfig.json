@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    // call-shape.ts and wasm-limits.ts are copied from Orivon and declare constructor parameter properties, which Node's
+    // type stripping cannot run; the fix is Orivon's, and until it lands this package is checked without the rule.
+    "erasableSyntaxOnly": false
+  },
+  "include": ["index.ts", "src/**/*.ts", "generated/**/*.ts", "tests/**/*.ts"]
+}

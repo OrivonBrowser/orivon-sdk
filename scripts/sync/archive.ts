@@ -43,6 +43,12 @@ export async function resolveCommit (checkout: string, commit?: string): Promise
   return git(checkout, ['rev-parse', 'HEAD'])
 }
 
+/** The nearest `v*` tag reachable from `commit`, or null when the checkout has none (a shallow clone has no tags to find). */
+export async function nearestTag (checkout: string, commit: string): Promise<string | null> {
+  const tag = await git(checkout, ['describe', '--tags', '--abbrev=0', '--match', 'v*', commit]).catch(() => '')
+  return tag === '' ? null : tag
+}
+
 function finished (child: ChildProcess, name: string): Promise<string> {
   return new Promise((resolve, reject) => {
     let stderr = ''

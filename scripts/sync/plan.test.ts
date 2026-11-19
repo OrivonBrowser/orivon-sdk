@@ -54,6 +54,25 @@ describe('buildPlan', () => {
   })
 })
 
+describe('buildPlan: a recorded input', () => {
+  const entry: SyncEntry = { from: 'src/main/plan.ts', to: 'scripts/sync/records/', transforms: [], recordedInput: true }
+  const files = new Map([['src/main/plan.ts', bytes("import { a } from '../a.js'\n")]])
+
+  it('lands in a directory named for the short commit, as it is, belonging to no package', () => {
+    const [file] = buildPlan(files, [entry], 'abcdef0123456789abcdef0123456789abcdef01')
+    expect(file).toMatchObject({ from: 'src/main/plan.ts', to: 'scripts/sync/records/abcdef012/plan.ts', package: undefined })
+    expect(file?.here.toString()).toBe("import { a } from '../a.js'\n")
+  })
+
+  it('is never read for purity, whatever it imports', () => {
+    expect(planViolations(buildPlan(files, [entry], 'abcdef0123456789abcdef0123456789abcdef01'))).toEqual([])
+  })
+
+  it('needs the commit to name its directory', () => {
+    expect(() => buildPlan(files, [entry])).toThrow(/needs the commit/)
+  })
+})
+
 describe('archivePaths', () => {
   it('names the directory of a glob and the file of a plain entry, once each', () => {
     expect(archivePaths([...ENTRIES, { from: 'src/contracts/*.json', to: 'packages/contracts/data/', transforms: [] }])).toEqual(['src/contracts', 'notes/surface.txt'])

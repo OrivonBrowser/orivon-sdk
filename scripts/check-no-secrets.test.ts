@@ -37,6 +37,15 @@ describe('checkNoSecrets', () => {
     ])
   })
 
+  it('accepts the line that pins an official module to its digest, and nothing else shaped like a credential', async () => {
+    const digest = 'ab'.repeat(32)
+    const root = await makeTree({ 'official.ts': `export const PINS = {\n  PASSWORD_0_1: '${digest}',\n  ETH_NET_0_2: '${digest}'\n}\n` })
+    expect(await checkNoSecrets(root)).toEqual([])
+    for (const leak of [`  PASSWORD_0_1: '${'ab'.repeat(31)}',`, `  PASSWORD_0_1: '${digest}' + x`, `  PASSWORD: '${digest}',`, `  password: '${digest}',`, `  PASSWORD_0_1: '${'AB'.repeat(32)}',`]) {
+      expect((await checkNoSecrets(await makeTree({ 'leak.ts': `${leak}\n` }))).length, leak).toBe(1)
+    }
+  })
+
   it('reads files git would ignore, but not dependencies', async () => {
     const leak = `PRIVATE_KEY=0x${'cd'.repeat(32)}`
     const root = await makeTree({ '.env': leak, 'node_modules/p/x.txt': leak })

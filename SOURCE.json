@@ -2,7 +2,7 @@
   "repository": "https://github.com/OrivonBrowser/orivon-mvp",
   "commit": "389060ba561628c69193938436fd8c4dd0a0ecdf",
   "orivonVersion": "0.0.0",
-  "syncedAt": "2026-11-19T15:40:18.382Z",
+  "syncedAt": "2026-11-19T16:09:03.159Z",
   "files": {
     "packages/contracts/src/account-descriptors.ts": {
       "from": "src/contracts/account-descriptors.ts",
@@ -108,7 +108,265 @@
       "from": "resources/wit/orivon-integration.wit",
       "upstream": "sha256:f99da76eb520c411e41062a6dbb4b883731a54b2caf6755606c99286bf53a255",
       "here": "sha256:f99da76eb520c411e41062a6dbb4b883731a54b2caf6755606c99286bf53a255"
+    },
+    "packages/standards/src/call-shape.ts": {
+      "from": "src/standards/call-shape.ts",
+      "upstream": "sha256:c08eea6853ec9628c80d89f7179d3a0968131a00b76baa617d89c749f8bcd585",
+      "here": "sha256:af4870ea436b94afd64a7dad38fa6cfa1dfe795534b355c991879fbff6710e39"
+    },
+    "packages/standards/src/canonical-json.ts": {
+      "from": "src/standards/canonical-json.ts",
+      "upstream": "sha256:95b616b0be1fba59f7aa8e2402fb5eecac236006b45483e5cf9ccf2554df09cd",
+      "here": "sha256:95b616b0be1fba59f7aa8e2402fb5eecac236006b45483e5cf9ccf2554df09cd"
+    },
+    "packages/standards/src/conformance.ts": {
+      "from": "src/standards/conformance.ts",
+      "upstream": "sha256:7a4c76100dde877dee9685d0eb0c8f455e14478259640661e8b9dfdc8df53415",
+      "here": "sha256:d220d09e1890433635452c888d897ff24cd758e92a90c9b68c4e64ac271e6f54"
+    },
+    "packages/standards/src/decoders/hidden-characters.ts": {
+      "from": "src/standards/decoders/hidden-characters.ts",
+      "upstream": "sha256:e6e7762d68c9f27664e2ecc9b2dc2c1e6de9a632df77702ec84b20498fdd09bb",
+      "here": "sha256:e6e7762d68c9f27664e2ecc9b2dc2c1e6de9a632df77702ec84b20498fdd09bb"
+    },
+    "packages/standards/src/floors.ts": {
+      "from": "src/standards/floors.ts",
+      "upstream": "sha256:a67891c51cb1052e517fbe00c20b509caeb2bddbeae047c6d0459526d48adf99",
+      "here": "sha256:a67891c51cb1052e517fbe00c20b509caeb2bddbeae047c6d0459526d48adf99"
+    },
+    "packages/standards/src/meter.ts": {
+      "from": "src/standards/meter.ts",
+      "upstream": "sha256:332ae18addd1bf6905d014561ef7f839766d8d27318b3b5ca1deea1466afdf6b",
+      "here": "sha256:c5098d6544592ce8769a4693ab188300aa0f8270d77b99b94cd3e439e7da4298"
+    },
+    "packages/standards/src/module-format.ts": {
+      "from": "src/standards/module-format.ts",
+      "upstream": "sha256:d91182962ed828d029fffa1155dc2db5096580e88611d6ac6f9ad3297c22fd7f",
+      "here": "sha256:af6ab96a0c89c78522195a1e68f1cbcae62a6a32ee5504b1188b4de69644071c"
+    },
+    "packages/standards/src/official/account-0-1.json": {
+      "from": "src/standards/official/account-0-1.json",
+      "upstream": "sha256:c9d95960616dcfca36215f020ce134356a6060dfec06fd6c0c8f8385f5d101df",
+      "here": "sha256:c9d95960616dcfca36215f020ce134356a6060dfec06fd6c0c8f8385f5d101df"
+    },
+    "packages/standards/src/official/address-list-0-1.json": {
+      "from": "src/standards/official/address-list-0-1.json",
+      "upstream": "sha256:813b449710948337ba6c4b9e5b3ff23dd6f90c1a7abd7d9f2065cb0b593387cb",
+      "here": "sha256:813b449710948337ba6c4b9e5b3ff23dd6f90c1a7abd7d9f2065cb0b593387cb"
+    },
+    "packages/standards/src/official/boltz-net-0-1.json": {
+      "from": "src/standards/official/boltz-net-0-1.json",
+      "upstream": "sha256:7d84f19d151817aa05aef71c3a08dbfc5c8dbe101c5163189425b89cfe2017e4",
+      "here": "sha256:7d84f19d151817aa05aef71c3a08dbfc5c8dbe101c5163189425b89cfe2017e4"
+    },
+    "packages/standards/src/official/btc-0-1.json": {
+      "from": "src/standards/official/btc-0-1.json",
+      "upstream": "sha256:92b10300b657eaa6df10b13a882383110f2ba94e8a4e1d39146ce0d4fc2918ee",
+      "here": "sha256:92b10300b657eaa6df10b13a882383110f2ba94e8a4e1d39146ce0d4fc2918ee"
+    },
+    "packages/standards/src/official/btc-net-0-1.json": {
+      "from": "src/standards/official/btc-net-0-1.json",
+      "upstream": "sha256:36ae00db8c3496e8142a5c8350fcfcf4ccdc182710098c67551e4c935a17c07f",
+      "here": "sha256:36ae00db8c3496e8142a5c8350fcfcf4ccdc182710098c67551e4c935a17c07f"
+    },
+    "packages/standards/src/official/btc-price-0-1.json": {
+      "from": "src/standards/official/btc-price-0-1.json",
+      "upstream": "sha256:83b1b20a1daa40ab0b8023345b0bd696f78a4f8efd516f0c5d0459cfd53a15ec",
+      "here": "sha256:83b1b20a1daa40ab0b8023345b0bd696f78a4f8efd516f0c5d0459cfd53a15ec"
+    },
+    "packages/standards/src/official/crypto-access-0-1.json": {
+      "from": "src/standards/official/crypto-access-0-1.json",
+      "upstream": "sha256:625c26c47475bbbeda2c1f5b72017e349585e18c89029bf1d58b573602e81f70",
+      "here": "sha256:625c26c47475bbbeda2c1f5b72017e349585e18c89029bf1d58b573602e81f70"
+    },
+    "packages/standards/src/official/crypto-rules-0-1.json": {
+      "from": "src/standards/official/crypto-rules-0-1.json",
+      "upstream": "sha256:1559208c9b50de02f024c76e3b7323886980d987c0049a916ef19ba675abdf51",
+      "here": "sha256:1559208c9b50de02f024c76e3b7323886980d987c0049a916ef19ba675abdf51"
+    },
+    "packages/standards/src/official/data-gathering-0-1.json": {
+      "from": "src/standards/official/data-gathering-0-1.json",
+      "upstream": "sha256:d89f444dd5ab5c952afd0062e72874712aacf3183d56263c00b760720e0b2fed",
+      "here": "sha256:d89f444dd5ab5c952afd0062e72874712aacf3183d56263c00b760720e0b2fed"
+    },
+    "packages/standards/src/official/eth-0-1.json": {
+      "from": "src/standards/official/eth-0-1.json",
+      "upstream": "sha256:a73d33762c2a4575238cff6e00b3676bf6b694675a4f6eec7aa290bd83c996b8",
+      "here": "sha256:a73d33762c2a4575238cff6e00b3676bf6b694675a4f6eec7aa290bd83c996b8"
+    },
+    "packages/standards/src/official/eth-net-0-1.json": {
+      "from": "src/standards/official/eth-net-0-1.json",
+      "upstream": "sha256:330c100c7cd905411b50f48fb3ef557879d663aeaa8cb2de8951d8307fd19b29",
+      "here": "sha256:330c100c7cd905411b50f48fb3ef557879d663aeaa8cb2de8951d8307fd19b29"
+    },
+    "packages/standards/src/official/eth-price-0-1.json": {
+      "from": "src/standards/official/eth-price-0-1.json",
+      "upstream": "sha256:5916d042b741f77e7a2df1a7e316d0dbebc86d02446b7f678797601029fceadd",
+      "here": "sha256:5916d042b741f77e7a2df1a7e316d0dbebc86d02446b7f678797601029fceadd"
+    },
+    "packages/standards/src/official/ethfs-0-1.json": {
+      "from": "src/standards/official/ethfs-0-1.json",
+      "upstream": "sha256:44e45a1a8388b80ce64f6f689db16fd4cb5543b06472e37b4c228aab7e92c619",
+      "here": "sha256:44e45a1a8388b80ce64f6f689db16fd4cb5543b06472e37b4c228aab7e92c619"
+    },
+    "packages/standards/src/official/facilitator-0-1.json": {
+      "from": "src/standards/official/facilitator-0-1.json",
+      "upstream": "sha256:db0009d614820ec528ac6c60ebb25634638b8e35d38764bf7a679f169272dd23",
+      "here": "sha256:db0009d614820ec528ac6c60ebb25634638b8e35d38764bf7a679f169272dd23"
+    },
+    "packages/standards/src/official/gnosis-net-0-1.json": {
+      "from": "src/standards/official/gnosis-net-0-1.json",
+      "upstream": "sha256:b5700265e89c786a284e420adcabd29f40da240f470f7da060b38a968003c3dd",
+      "here": "sha256:b5700265e89c786a284e420adcabd29f40da240f470f7da060b38a968003c3dd"
+    },
+    "packages/standards/src/official/index.ts": {
+      "from": "src/standards/official/index.ts",
+      "upstream": "sha256:0248808a09683ab337ed495ba30f5435f0becba3c3801424517b7840b9e8583e",
+      "here": "sha256:d689b2540a63507c39aa46006744831d8502ea42ce66bc44d9dcc379816d62a7"
+    },
+    "packages/standards/src/official/integration-list-0-1.json": {
+      "from": "src/standards/official/integration-list-0-1.json",
+      "upstream": "sha256:7d3acf93028ef8190cf2722e73543d03b48013e729a5005a96dde211bd180d1a",
+      "here": "sha256:7d3acf93028ef8190cf2722e73543d03b48013e729a5005a96dde211bd180d1a"
+    },
+    "packages/standards/src/official/ipfs-0-1.json": {
+      "from": "src/standards/official/ipfs-0-1.json",
+      "upstream": "sha256:40507f10c07a7cf42ca19f4930ac4e06af77f99874cc1f8780fc18e8a3fbb321",
+      "here": "sha256:40507f10c07a7cf42ca19f4930ac4e06af77f99874cc1f8780fc18e8a3fbb321"
+    },
+    "packages/standards/src/official/ipfs-0-2.json": {
+      "from": "src/standards/official/ipfs-0-2.json",
+      "upstream": "sha256:04fab8045b35095e87aaaba894f126858b027a0966750d5f68b5d5ac13b35c65",
+      "here": "sha256:04fab8045b35095e87aaaba894f126858b027a0966750d5f68b5d5ac13b35c65"
+    },
+    "packages/standards/src/official/llm-0-1.json": {
+      "from": "src/standards/official/llm-0-1.json",
+      "upstream": "sha256:b19da0970c2e51a511db22482e2b503422099f56b67d45908a4f40ea19d93ea5",
+      "here": "sha256:b19da0970c2e51a511db22482e2b503422099f56b67d45908a4f40ea19d93ea5"
+    },
+    "packages/standards/src/official/names-0-1.json": {
+      "from": "src/standards/official/names-0-1.json",
+      "upstream": "sha256:08bc7a43f850e5c83cd0efbaa5e999127273515d5357086d66877d6bef7aac25",
+      "here": "sha256:08bc7a43f850e5c83cd0efbaa5e999127273515d5357086d66877d6bef7aac25"
+    },
+    "packages/standards/src/official/names-0-2.json": {
+      "from": "src/standards/official/names-0-2.json",
+      "upstream": "sha256:aa7d8f5794e62045307e75cf5c5c6d6a148d35e31eb32505ff4e9df53d0cfadd",
+      "here": "sha256:aa7d8f5794e62045307e75cf5c5c6d6a148d35e31eb32505ff4e9df53d0cfadd"
+    },
+    "packages/standards/src/official/names-0-3.json": {
+      "from": "src/standards/official/names-0-3.json",
+      "upstream": "sha256:a66d0ade8d445db6f252f31156fc38b41b100a322aaf43c917e5c357262a153a",
+      "here": "sha256:a66d0ade8d445db6f252f31156fc38b41b100a322aaf43c917e5c357262a153a"
+    },
+    "packages/standards/src/official/names-pay-0-1.json": {
+      "from": "src/standards/official/names-pay-0-1.json",
+      "upstream": "sha256:1c7e5d0440ec1f35a9d00240e0b25c5d6d8f1d3c4d0685334b387139f3b1896c",
+      "here": "sha256:1c7e5d0440ec1f35a9d00240e0b25c5d6d8f1d3c4d0685334b387139f3b1896c"
+    },
+    "packages/standards/src/official/nostr-0-1.json": {
+      "from": "src/standards/official/nostr-0-1.json",
+      "upstream": "sha256:d89bf21cfba7159452243e582f25ec5c7551e197733f3081881fffb15cd0f34f",
+      "here": "sha256:d89bf21cfba7159452243e582f25ec5c7551e197733f3081881fffb15cd0f34f"
+    },
+    "packages/standards/src/official/password-0-1.json": {
+      "from": "src/standards/official/password-0-1.json",
+      "upstream": "sha256:c6d2ff594685f273694ae1f3265f3181855cd57b6e9e23522f60a7e9666ba0f3",
+      "here": "sha256:c6d2ff594685f273694ae1f3265f3181855cd57b6e9e23522f60a7e9666ba0f3"
+    },
+    "packages/standards/src/official/pay-0-1.json": {
+      "from": "src/standards/official/pay-0-1.json",
+      "upstream": "sha256:6d353a934434935055d310bf1c6520c883e8d273d58d11e42bf8f5e605a5d98a",
+      "here": "sha256:6d353a934434935055d310bf1c6520c883e8d273d58d11e42bf8f5e605a5d98a"
+    },
+    "packages/standards/src/official/protocol-0-1.json": {
+      "from": "src/standards/official/protocol-0-1.json",
+      "upstream": "sha256:27f43fd747b796e1b3b2592fafb625fe51b77d1a64b0f6a125f8815cb78a0cea",
+      "here": "sha256:27f43fd747b796e1b3b2592fafb625fe51b77d1a64b0f6a125f8815cb78a0cea"
+    },
+    "packages/standards/src/official/swarm-0-1.json": {
+      "from": "src/standards/official/swarm-0-1.json",
+      "upstream": "sha256:cd25e24bea339df9b9cb6e43dfecffec87e42da847dcf440182cdceab69680d9",
+      "here": "sha256:cd25e24bea339df9b9cb6e43dfecffec87e42da847dcf440182cdceab69680d9"
+    },
+    "packages/standards/src/official/swarm-0-2.json": {
+      "from": "src/standards/official/swarm-0-2.json",
+      "upstream": "sha256:0252dab68fe477790d70fbb309e78dee33e0ea0be0baeb18dcc7a9c6e607c76e",
+      "here": "sha256:0252dab68fe477790d70fbb309e78dee33e0ea0be0baeb18dcc7a9c6e607c76e"
+    },
+    "packages/standards/src/official/thornode-net-0-1.json": {
+      "from": "src/standards/official/thornode-net-0-1.json",
+      "upstream": "sha256:6d414b5fcc51720a730808d1059287a95bf1c53129b061f778453b0d39c2c89d",
+      "here": "sha256:6d414b5fcc51720a730808d1059287a95bf1c53129b061f778453b0d39c2c89d"
+    },
+    "packages/standards/src/official/web-fetch-0-1.json": {
+      "from": "src/standards/official/web-fetch-0-1.json",
+      "upstream": "sha256:1e862ae577b93719ce9e9ccfddb474806575e87ffa78bedb620b1643d93e8900",
+      "here": "sha256:1e862ae577b93719ce9e9ccfddb474806575e87ffa78bedb620b1643d93e8900"
+    },
+    "packages/standards/src/official/web3-score-0-1.json": {
+      "from": "src/standards/official/web3-score-0-1.json",
+      "upstream": "sha256:b533e11f02b829d630fd43cccb6774eb8965835c851ca9b7ab39497c5440e29c",
+      "here": "sha256:b533e11f02b829d630fd43cccb6774eb8965835c851ca9b7ab39497c5440e29c"
+    },
+    "packages/standards/src/official/widgets-0-1.json": {
+      "from": "src/standards/official/widgets-0-1.json",
+      "upstream": "sha256:bcce624b916d251e205e647ae9d637cc9832fa7aea3ab3efe06fb78e07ede228",
+      "here": "sha256:bcce624b916d251e205e647ae9d637cc9832fa7aea3ab3efe06fb78e07ede228"
+    },
+    "packages/standards/src/registry.ts": {
+      "from": "src/standards/registry.ts",
+      "upstream": "sha256:0514a4a578f03e0fe72004cfaa4ec6fb3095939fd8900e8709c1d8b8a1dd1fbd",
+      "here": "sha256:0001c01cf1faac15aea5b6dc82e5f6f24512f46d8defbb9a5a630912031eb136"
+    },
+    "packages/standards/src/standard-code.ts": {
+      "from": "src/broker/policy/standard-code.ts",
+      "upstream": "sha256:74afb028d858df47a3274d795478ea609e4c0a02a9d7603567da9e635ddab69d",
+      "here": "sha256:74afb028d858df47a3274d795478ea609e4c0a02a9d7603567da9e635ddab69d"
+    },
+    "packages/standards/src/type-spec.ts": {
+      "from": "src/standards/type-spec.ts",
+      "upstream": "sha256:f0e794a0fd3cc11e22c21e791279e9cbbeac0cfa0abc1a8047cdd3f41d644069",
+      "here": "sha256:6bd0bdf00b3da0e50bd6928174193cee5a7ec10a3af37e7aa6600d6926eb6287"
+    },
+    "packages/standards/src/validate-decoder.ts": {
+      "from": "src/standards/validate-decoder.ts",
+      "upstream": "sha256:aba66d43e2060dd6b68701b11c2737c9cb3141b35476a273fdad3460db9e0b03",
+      "here": "sha256:6434edf4d0040ef51ff52ac318a246fc9078fbc9860e2df48e5c368d22132f95"
+    },
+    "packages/standards/src/validate-meter.ts": {
+      "from": "src/standards/validate-meter.ts",
+      "upstream": "sha256:3a1eb4f637b7d502742a36cd94623dc0e63574efa9ece39daa46862df16450c1",
+      "here": "sha256:a647318f77242db8e0b1ed696feb4e8734700c41efcbb00377b46d3f284d8513"
+    },
+    "packages/standards/src/validate-module.ts": {
+      "from": "src/standards/validate-module.ts",
+      "upstream": "sha256:f108d200d3d7f2a88f781056250546bcc1360423aff0fd1aaf08f3d09dd46586",
+      "here": "sha256:b6a239b76de243e3f4bf1b32fd1c997d6bef38753e9d148e1d32a402d333408a"
+    },
+    "packages/standards/src/validate-support.ts": {
+      "from": "src/standards/validate-support.ts",
+      "upstream": "sha256:a0a3eaa0902851d2bccd8e53900c2166a0e84b5b8443d589786c969f3d479b7a",
+      "here": "sha256:a0a3eaa0902851d2bccd8e53900c2166a0e84b5b8443d589786c969f3d479b7a"
+    },
+    "packages/standards/src/wasm-limits.ts": {
+      "from": "src/standards/wasm-limits.ts",
+      "upstream": "sha256:63c378658995902a21ee79458a9ef211989f34ce9bdcc732a99b136208981ccf",
+      "here": "sha256:447e9cd36a552e94cd95ed62a9858d5393b2c0a374d1ef328e1fd907e752b1ff"
+    },
+    "scripts/sync/compat-inputs/389060ba5/install-plan.ts": {
+      "from": "src/main/integrations/install-plan.ts",
+      "upstream": "sha256:04317fee51752e895a7bab5661efccf8ff790f9fcbc47eb2460b39548b4e41d5",
+      "here": "sha256:04317fee51752e895a7bab5661efccf8ff790f9fcbc47eb2460b39548b4e41d5"
+    },
+    "scripts/sync/compat-inputs/389060ba5/integrations.ts": {
+      "from": "src/loader/manifest/integrations.ts",
+      "upstream": "sha256:f3fd13aa42a52254ab28d0a0b75cb1840c711c03435967a53ae0ee5eed44887c",
+      "here": "sha256:f3fd13aa42a52254ab28d0a0b75cb1840c711c03435967a53ae0ee5eed44887c"
     }
   },
-  "generated": {}
+  "generated": {
+    "packages/standards/generated/codes.ts": "sha256:5b051a25c152585aa256a774f1005cc30b50471c4136a690d260fdcc4a2b0c56",
+    "packages/standards/generated/compat.json": "sha256:05269c771a0e045b6585ffe0a188fe44a6541a5b3c54b18ee99563c2d6d82beb"
+  }
 }

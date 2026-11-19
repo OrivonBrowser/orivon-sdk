@@ -11,12 +11,15 @@ sources and never written twice.
 
 ## In this repository today
 
-**The skeleton, the sync tool and `@orivon/contracts`.** Workspaces, tooling, licences, guards and
-CI, plus `npm run sync`, which copies the files Orivon owns from one of its commits and records each
-with a hash in [`SOURCE.json`](SOURCE.json); [`scripts/sync/manifest.ts`](scripts/sync/manifest.ts)
-lists what is copied and from where. The first thing it copies is the capability API and the
-integration types, shipped as `@orivon/contracts`. The other three packages are empty stubs and no
-command below exists yet; they land step by step, each as its own change.
+**The skeleton, the sync tool, `@orivon/contracts` and `@orivon/standards`.** Workspaces, tooling,
+licences, guards and CI, plus `npm run sync`, which copies the files Orivon owns from one of its commits
+and records each with a hash in [`SOURCE.json`](SOURCE.json); [`scripts/sync/manifest.ts`](scripts/sync/manifest.ts)
+lists what is copied and from where. It copies the capability API and the integration types, shipped as
+`@orivon/contracts`, and the official Standard modules with their conformance runner and validator,
+shipped as `@orivon/standards`. After copying, the sync writes two files from them in
+`packages/standards/generated/`: a TypeScript type for every official code, and a compatibility table
+that says which integration types, hostings and codes each synced Orivon runs. The other two packages
+are empty stubs and no command below exists yet; they land step by step, each as its own change.
 
 Synced from Orivon 0.0.0 (389060ba5)
 
@@ -42,7 +45,7 @@ orivon-sdk listing                   # out/listing.draft.json, read back by the 
 ```
 orivon-sdk/
   packages/contracts/     @orivon/contracts    MIT  today: the capability API and integration types, synced from Orivon
-  packages/standards/     @orivon/standards    MIT  today: stub. Official codes, attributes, compatibility data
+  packages/standards/     @orivon/standards    MIT  today: official codes, conformance runner, validator, generated types and compatibility table
   packages/integration/   @orivon/integration  MIT  today: stub. Page runtime and Node test host
   packages/sdk/           @orivon/sdk          BSL  today: stub. The orivon-sdk command line
   templates/              one starter per integration type (MIT)
@@ -74,7 +77,8 @@ npm run typecheck && npm test && npm run check
 `npm run check` runs every guard in turn and stops at the first failure: `check:size`,
 `check:comments`, `check:no-secrets`, `check:public-words`, `check:version`, `check:synced`,
 `check:pure` and `check:ambient`. Node 22.18 or newer is the requirement; there is no build step for
-this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains.
+this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains. `check:synced` also rebuilds the
+two generated files from the copies and fails when the committed bytes differ.
 
 `check:public-words` reads its list of words from `.private-words.json` at the repository root (ignored by
 git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, and fails when there is none: the list would

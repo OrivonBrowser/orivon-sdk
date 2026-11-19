@@ -1,0 +1,19 @@
+  NAMES_0_3: {
+    resolve: {
+      args: [name: string]
+      result: {
+        ownerDefault: { type: string, value: string } | null
+        records: readonly {
+          type: 'contentHash' | 'ipfs' | 'bzz' | 'arw' | 'magnet' | 'ethfs' | 'web3' | 'https' | 'http' | 'ddoc' | 'ipv4' | 'ipv6'
+          value: string
+        }[]
+        provenance: { by: string, proven: boolean, block?: number }
+      }
+    }
+  }
+  NAMES_0_3: {
+    kind: 'name-resolution',
+    functions: {
+      resolve: { group: 'resolve', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false }
+    }
+  }

@@ -2,6 +2,10 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { generate } from './sync/generate.ts'
+import { MANIFEST } from './sync/manifest.ts'
+import { orivonTree } from './sync/orivon-fixture.ts'
+import { buildPlan } from './sync/plan.ts'
 import { compatLine } from './sync/readme-line.ts'
 import { REPOSITORY, serializeSourceFile, sha256 } from './sync/source-file.ts'
 
@@ -31,21 +35,38 @@ export function lines (count: number, text = 'x'): string {
 
 export const FIXTURE_COMMIT = 'a'.repeat(40)
 export const FIXTURE_ORIVON_VERSION = '1.2.3'
+export const FIXTURE_TAG = 'v1.2.0'
+export const FIXTURE_SYNCED_AT = '2026-01-01T00:00:00.000Z'
 
-/** The contracts package as a sync leaves it: two copies, the snapshot, the globals and SOURCE.json that matches them. */
+const GLOBALS = "import type { Orivon, OrivonIntegrationHost } from './src/index.ts'\n\ndeclare global {\n  interface Window {\n    readonly orivon?: Orivon\n    readonly orivonIntegration?: OrivonIntegrationHost\n  }\n}\n"
+
+let cached: Record<string, string> | undefined
+
+/**
+ * What the sync leaves in a repository, made by the sync's own functions from the small Orivon of `orivon-fixture.ts`:
+ * the copies the manifest lists, both generated files, the globals and the SOURCE.json that matches them all.
+ */
 export function syncedFiles (): Record<string, string> {
-  const copies: Record<string, string> = {
-    'packages/contracts/src/capability-api.ts': '// A page reaches this as window.orivon, and window.open is not ours.\nexport interface Orivon { readonly version: 0 }\n',
-    'packages/contracts/src/integration-host.ts': "// A host document reaches this as `window.orivonIntegration`.\nimport type { Orivon } from './capability-api.ts'\nexport interface OrivonIntegrationHost { readonly orivon: Orivon }\n",
-    'packages/contracts/surface.txt': '== capability-api.ts\nexport interface Orivon {\n  readonly version: 0\n}\n== integration-host.ts\nexport interface OrivonIntegrationHost {\n}\n'
+  if (cached === undefined) {
+    const tree = new Map(Object.entries(orivonTree(FIXTURE_ORIVON_VERSION)).map(([path, text]): [string, Buffer] => [path, Buffer.from(text)]))
+    const planned = buildPlan(tree, MANIFEST, FIXTURE_COMMIT)
+    const generated = generate(new Map(planned.map((file) => [file.to, file.here])), { commit: FIXTURE_COMMIT, orivonVersion: FIXTURE_ORIVON_VERSION, tag: FIXTURE_TAG, syncedAt: FIXTURE_SYNCED_AT }, undefined)
+    const source = {
+      repository: REPOSITORY,
+      commit: FIXTURE_COMMIT,
+      orivonVersion: FIXTURE_ORIVON_VERSION,
+      syncedAt: FIXTURE_SYNCED_AT,
+      files: Object.fromEntries(planned.map((file) => [file.to, { from: file.from, upstream: file.upstreamHash, here: file.hereHash }])),
+      generated: Object.fromEntries(generated.map((file) => [file.path, sha256(file.text)]))
+    }
+    cached = {
+      ...Object.fromEntries(planned.map((file) => [file.to, file.here.toString('utf8')])),
+      ...Object.fromEntries(generated.map((file) => [file.path, file.text])),
+      'packages/contracts/globals.d.ts': GLOBALS,
+      'SOURCE.json': serializeSourceFile(source)
+    }
   }
-  const files = Object.fromEntries(Object.entries(copies).map(([path, text]) => [path, { from: `up/${path}`, upstream: sha256(text), here: sha256(text) }]))
-  const source = { repository: REPOSITORY, commit: FIXTURE_COMMIT, orivonVersion: FIXTURE_ORIVON_VERSION, syncedAt: '2026-01-01T00:00:00.000Z', files, generated: {} }
-  return {
-    ...copies,
-    'packages/contracts/globals.d.ts': "import type { Orivon, OrivonIntegrationHost } from './src/index.ts'\n\ndeclare global {\n  interface Window {\n    readonly orivon?: Orivon\n    readonly orivonIntegration?: OrivonIntegrationHost\n  }\n}\n",
-    'SOURCE.json': serializeSourceFile(source)
-  }
+  return { ...cached }
 }
 
 /** A SOURCE.json that lists `paths` as copies, for a test of a guard that must leave those alone. */
@@ -69,6 +90,7 @@ export function cleanFiles (): Record<string, string> {
     '.private-words.json': JSON.stringify({ _why: 'test', words: ['hidden-thing'] }),
     'README.md': `# A page\n\nNothing to hide.\n\n${line}\n`,
     'packages/contracts/README.md': `# Contracts\n\n${line}\n`,
+    'packages/standards/README.md': `# Standards\n\n${line}\n`,
     'scripts/ok.ts': '// Says why.\nexport const ok = true\n'
   }
 }

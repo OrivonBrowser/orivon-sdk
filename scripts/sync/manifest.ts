@@ -1,7 +1,8 @@
 // What the sync tool copies from Orivon, and where each file lands. One entry
-// per source: S2 adds its own entries here and changes nothing else.
+// per source; a file Orivon has and this repository does not take is listed in
+// NOT_SYNCED with the reason.
 
-export type TransformName = 'tsSpecifiers' | 'jsonAttributes'
+export type TransformName = 'tsSpecifiers' | 'jsonAttributes' | 'contractsPackage' | 'standardCodeSibling'
 
 export interface SyncEntry {
   /** A path in the Orivon checkout. The last segment may hold `*`; it then matches the files directly in that directory. */
@@ -11,12 +12,59 @@ export interface SyncEntry {
   transforms: readonly TransformName[]
   /** The workspace directory under `packages/` the files belong to. Defaults to the one `to` is inside. */
   package?: string
+  /**
+   * The file is kept only as the input of a generator, so the generated file can be rebuilt with no Orivon checkout. It
+   * lands in a directory named for the short commit under `to` (a directory), belongs to no package and is not read
+   * for purity: it is Orivon's source as it is, never run here.
+   */
+  recordedInput?: true
+}
+
+/** Where the generators' recorded Orivon sources land, one directory per synced commit. */
+export const COMPAT_INPUTS_DIR = 'scripts/sync/compat-inputs/'
+
+// The module specifiers are rewritten while they still read `.js`, so the two package-level transforms run before
+// `tsSpecifiers`, which would turn `'../contracts/index.js'` into a path outside this package.
+const STANDARDS_SOURCE = ['contractsPackage', 'standardCodeSibling', 'tsSpecifiers', 'jsonAttributes'] as const
+
+function standardsFile (from: string, to: string): SyncEntry {
+  return { from: `src/standards/${from}`, to: `packages/standards/src/${to}`, transforms: STANDARDS_SOURCE }
 }
 
 export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/contracts/*.ts', to: 'packages/contracts/src/', transforms: ['tsSpecifiers'] },
   { from: 'test/app-behaviours/contracts-surface.txt', to: 'packages/contracts/surface.txt', transforms: [] },
-  { from: 'resources/wit/orivon-integration.wit', to: 'packages/contracts/wit/orivon-integration.wit', transforms: [] }
+  { from: 'resources/wit/orivon-integration.wit', to: 'packages/contracts/wit/orivon-integration.wit', transforms: [] },
+  ...['module-format', 'type-spec', 'floors', 'call-shape', 'conformance', 'canonical-json', 'validate-module', 'validate-support',
+    'validate-decoder', 'validate-meter', 'wasm-limits', 'registry', 'meter'].map((name) => standardsFile(`${name}.ts`, '')),
+  standardsFile('decoders/hidden-characters.ts', 'decoders/'),
+  { from: 'src/broker/policy/standard-code.ts', to: 'packages/standards/src/standard-code.ts', transforms: STANDARDS_SOURCE },
+  { from: 'src/standards/official/*.json', to: 'packages/standards/src/official/', transforms: [] },
+  standardsFile('official/index.ts', 'official/'),
+  { from: 'src/main/integrations/install-plan.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/loader/manifest/integrations.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true }
+]
+
+const REACHES_STATE = 'reaches broker or protocols state'
+const NOT_NEEDED = 'not used by the conformance runner, the validator or the registry'
+
+/** Orivon files next to the synced ones that this repository leaves alone, each with why. */
+export const NOT_SYNCED: readonly { path: string, why: string }[] = [
+  { path: 'src/standards/risk-table.ts', why: REACHES_STATE },
+  { path: 'src/standards/call-context.ts', why: REACHES_STATE },
+  { path: 'src/standards/record-identity.ts', why: REACHES_STATE },
+  { path: 'src/standards/record-types/', why: REACHES_STATE },
+  { path: 'src/standards/schemes/', why: REACHES_STATE },
+  { path: 'src/standards/agent-modes.ts', why: REACHES_STATE },
+  { path: 'src/standards/call-view.ts', why: NOT_NEEDED },
+  { path: 'src/standards/call-words.ts', why: NOT_NEEDED },
+  { path: 'src/standards/module-diff.ts', why: NOT_NEEDED },
+  { path: 'src/standards/net-need.ts', why: NOT_NEEDED },
+  { path: 'src/standards/record-type.ts', why: NOT_NEEDED },
+  { path: 'src/standards/decoders/call-payloads.ts', why: NOT_NEEDED },
+  { path: 'src/standards/decoders/ipfs-store.ts', why: NOT_NEEDED },
+  { path: 'src/standards/decoders/swarm-publish.ts', why: NOT_NEEDED },
+  { path: 'src/standards/decoders/types.ts', why: NOT_NEEDED }
 ]
 
 export function isGlob (from: string): boolean {
@@ -52,7 +100,11 @@ export function manifestProblems (manifest: readonly SyncEntry[] = MANIFEST): st
     if (entry.from.includes('..') || entry.to.includes('..') || entry.from.startsWith('/') || entry.to.startsWith('/')) {
       problems.push(`${where}: paths are relative and stay inside their tree`)
     }
-    if (packageOf(entry) === undefined) problems.push(`${where}: \`to\` is outside packages/ and names no \`package\``)
+    if (entry.recordedInput === true) {
+      if (isGlob(entry.from) || !isDirectoryTarget(entry.to)) problems.push(`${where}: a recorded input is one file and needs a directory \`to\``)
+    } else if (packageOf(entry) === undefined) {
+      problems.push(`${where}: \`to\` is outside packages/ and names no \`package\``)
+    }
   }
   return problems
 }

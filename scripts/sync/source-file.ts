@@ -97,9 +97,9 @@ export async function readSourceText (root: string): Promise<string | undefined>
   return readFile(join(root, SOURCE_FILE), 'utf8').catch(() => undefined)
 }
 
-/** The repository paths SOURCE.json lists; none when it is missing or unreadable, which check:synced reports. */
+/** The repository paths SOURCE.json lists, copies and generated files alike; none when it is missing or unreadable, which check:synced reports. */
 export async function recordedPaths (root: string): Promise<Set<string>> {
   const text = await readSourceText(root)
   const parsed = text === undefined ? undefined : parseSourceFile(text)
-  return new Set(parsed !== undefined && 'source' in parsed ? Object.keys(parsed.source.files) : [])
+  return new Set(parsed !== undefined && 'source' in parsed ? [...Object.keys(parsed.source.files), ...Object.keys(parsed.source.generated)] : [])
 }

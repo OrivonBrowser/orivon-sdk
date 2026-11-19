@@ -1,0 +1,522 @@
+{
+  "entries": [
+    {
+      "commit": "389060ba561628c69193938436fd8c4dd0a0ecdf",
+      "orivonVersion": "0.0.0",
+      "tag": "v0.1.0",
+      "syncedAt": "2026-11-19T16:09:03.159Z",
+      "runnable": {
+        "account": [
+          "page"
+        ],
+        "crypto": [
+          "page"
+        ],
+        "address-list": [
+          "page"
+        ],
+        "payment": [
+          "page"
+        ],
+        "network-node": [
+          "page",
+          "component"
+        ],
+        "tunnel": [
+          "page"
+        ],
+        "name-resolution": [
+          "page",
+          "component"
+        ],
+        "data-gathering": [
+          "page"
+        ],
+        "web3-score": [
+          "data"
+        ],
+        "extension": [
+          "none"
+        ],
+        "library": [
+          "component"
+        ],
+        "standard": [
+          "data"
+        ],
+        "catalogue": [
+          "data"
+        ],
+        "dashboard": [
+          "page"
+        ],
+        "search": [
+          "data"
+        ],
+        "link-scheme": [
+          "page"
+        ],
+        "ai-agent": [
+          "page"
+        ],
+        "protocol": [
+          "page",
+          "component"
+        ]
+      },
+      "defaultHosting": {
+        "account": "page",
+        "crypto": "page",
+        "address-list": "page",
+        "payment": "page",
+        "network-node": "page",
+        "tunnel": "page",
+        "name-resolution": "page",
+        "data-gathering": "data-when-no-entry-or-module",
+        "web3-score": "data",
+        "extension": null,
+        "library": "component",
+        "standard": "data",
+        "catalogue": "data",
+        "dashboard": "page",
+        "search": "data",
+        "link-scheme": "page",
+        "ai-agent": "page",
+        "protocol": "page"
+      },
+      "integrationTypes": [
+        "account",
+        "crypto",
+        "address-list",
+        "payment",
+        "network-node",
+        "tunnel",
+        "name-resolution",
+        "data-gathering",
+        "web3-score",
+        "extension",
+        "library",
+        "standard",
+        "catalogue",
+        "dashboard",
+        "search",
+        "link-scheme",
+        "ai-agent",
+        "protocol"
+      ],
+      "officialCodes": [
+        "ACCOUNT_0_1",
+        "ADDRESS_LIST_0_1",
+        "BOLTZ_NET_0_1",
+        "BTC_0_1",
+        "BTC_NET_0_1",
+        "BTC_PRICE_0_1",
+        "CRYPTO_ACCESS_0_1",
+        "CRYPTO_RULES_0_1",
+        "DATA_GATHERING_0_1",
+        "ETHFS_0_1",
+        "ETH_0_1",
+        "ETH_NET_0_1",
+        "ETH_PRICE_0_1",
+        "FACILITATOR_0_1",
+        "GNOSIS_NET_0_1",
+        "INTEGRATION_LIST_0_1",
+        "IPFS_0_1",
+        "IPFS_0_2",
+        "LLM_0_1",
+        "NAMES_0_1",
+        "NAMES_0_2",
+        "NAMES_0_3",
+        "NAMES_PAY_0_1",
+        "NOSTR_0_1",
+        "PASSWORD_0_1",
+        "PAY_0_1",
+        "PROTOCOL_0_1",
+        "SWARM_0_1",
+        "SWARM_0_2",
+        "THORNODE_NET_0_1",
+        "WEB3_SCORE_0_1",
+        "WEB_FETCH_0_1",
+        "WIDGETS_0_1"
+      ],
+      "limits": {
+        "integration": {
+          "declarations": 16,
+          "iconBytes": 65536,
+          "idLength": 40,
+          "nameLength": 60,
+          "standards": 16,
+          "widgets": 8
+        },
+        "use": {
+          "codesPerCall": 8,
+          "callPayloadBytes": 1048576,
+          "resultBytes": 4194304,
+          "maxCallMs": 60000,
+          "inFlightPerCode": 16,
+          "streamIdleMs": 60000,
+          "maxStreamMs": 900000,
+          "streamItemBytes": 65536,
+          "streamTotalBytes": 16777216
+        }
+      },
+      "integrationShape": {
+        "base": [
+          {
+            "name": "id",
+            "required": true
+          },
+          {
+            "name": "name",
+            "required": true
+          },
+          {
+            "name": "hosting",
+            "required": false,
+            "values": [
+              "page",
+              "component",
+              "data"
+            ]
+          },
+          {
+            "name": "entry",
+            "required": false
+          },
+          {
+            "name": "module",
+            "required": false
+          },
+          {
+            "name": "hash",
+            "required": false
+          },
+          {
+            "name": "export",
+            "required": false
+          },
+          {
+            "name": "onTheFly",
+            "required": false
+          },
+          {
+            "name": "background",
+            "required": false
+          },
+          {
+            "name": "uses",
+            "required": false
+          },
+          {
+            "name": "panel",
+            "required": false
+          },
+          {
+            "name": "icon",
+            "required": false
+          }
+        ],
+        "types": {
+          "account": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "account"
+              ]
+            },
+            {
+              "name": "descriptors",
+              "required": true
+            },
+            {
+              "name": "hid",
+              "required": false
+            }
+          ],
+          "crypto": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "crypto"
+              ]
+            },
+            {
+              "name": "codes",
+              "required": true
+            }
+          ],
+          "address-list": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "address-list"
+              ]
+            },
+            {
+              "name": "codes",
+              "required": true
+            }
+          ],
+          "payment": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "payment"
+              ]
+            },
+            {
+              "name": "legs",
+              "required": true
+            }
+          ],
+          "network-node": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "network-node"
+              ]
+            },
+            {
+              "name": "codes",
+              "required": true
+            },
+            {
+              "name": "local",
+              "required": false
+            },
+            {
+              "name": "runner",
+              "required": false
+            }
+          ],
+          "tunnel": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "tunnel"
+              ]
+            },
+            {
+              "name": "kinds",
+              "required": true,
+              "values": [
+                "tcp",
+                "udp"
+              ]
+            }
+          ],
+          "name-resolution": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "name-resolution"
+              ]
+            },
+            {
+              "name": "namespaces",
+              "required": true
+            },
+            {
+              "name": "codes",
+              "required": false
+            },
+            {
+              "name": "contracts",
+              "required": false
+            }
+          ],
+          "data-gathering": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "data-gathering"
+              ]
+            },
+            {
+              "name": "records",
+              "required": true
+            },
+            {
+              "name": "endpoint",
+              "required": false
+            }
+          ],
+          "web3-score": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "web3-score"
+              ]
+            },
+            {
+              "name": "address",
+              "required": true
+            },
+            {
+              "name": "outputs",
+              "required": false
+            }
+          ],
+          "extension": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "extension"
+              ]
+            },
+            {
+              "name": "crx",
+              "required": true
+            },
+            {
+              "name": "hash",
+              "required": true
+            }
+          ],
+          "library": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "library"
+              ]
+            },
+            {
+              "name": "library",
+              "required": true
+            },
+            {
+              "name": "module",
+              "required": true
+            },
+            {
+              "name": "hash",
+              "required": true
+            }
+          ],
+          "standard": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "standard"
+              ]
+            },
+            {
+              "name": "code",
+              "required": true
+            },
+            {
+              "name": "module",
+              "required": true
+            },
+            {
+              "name": "hash",
+              "required": true
+            }
+          ],
+          "catalogue": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "catalogue"
+              ]
+            },
+            {
+              "name": "feed",
+              "required": true
+            }
+          ],
+          "dashboard": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "dashboard"
+              ]
+            }
+          ],
+          "search": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "search"
+              ]
+            },
+            {
+              "name": "url",
+              "required": true
+            },
+            {
+              "name": "suggest",
+              "required": false
+            }
+          ],
+          "link-scheme": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "link-scheme"
+              ]
+            },
+            {
+              "name": "schemes",
+              "required": true
+            }
+          ],
+          "ai-agent": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "ai-agent"
+              ]
+            },
+            {
+              "name": "panel",
+              "required": true
+            }
+          ],
+          "protocol": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "protocol"
+              ]
+            },
+            {
+              "name": "net",
+              "required": false
+            },
+            {
+              "name": "schemes",
+              "required": true
+            },
+            {
+              "name": "followsNames",
+              "required": false
+            },
+            {
+              "name": "loadingScreen",
+              "required": false
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

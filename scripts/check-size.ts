@@ -1,6 +1,7 @@
 // No source file over 500 lines, no test over 800, no README over 12 KB: a file
-// that long has stopped being one thing. A copy taken from Orivon is measured
-// where it is written; here it could only be answered by editing it.
+// that long has stopped being one thing. A copy taken from Orivon, and a file
+// generated from one, is measured where it is written; here it could only be
+// answered by editing it.
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isInvokedDirectly, readText, report, rootFromArgv, walk } from './lib.ts'

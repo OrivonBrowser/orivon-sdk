@@ -1,0 +1,66 @@
+  LLM_0_1: {
+    models: {
+      args: []
+      result: readonly {
+        id: string
+        name: string
+        contextTokens: number
+        outputTokens: number
+        tools: boolean
+        images: boolean
+      }[]
+    }
+    respond: {
+      args: [request: {
+        model?: string
+        instructions?: string
+        input: readonly {
+          role: 'user' | 'assistant' | 'tool'
+          parts: readonly {
+            type: 'text' | 'image' | 'toolCall'
+            text?: string
+            mediaType?: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
+            data?: Uint8Array
+            id?: string
+            name?: string
+            arguments?: string
+          }[]
+          toolCallId?: string
+        }[]
+        tools?: readonly { name: string, description: string, parameters: string }[]
+        maxOutputTokens?: number
+        conversationId?: string
+      }]
+      stream: {
+        item: {
+          type: 'text' | 'reasoning' | 'toolCall' | 'usage'
+          text?: string
+          id?: string
+          name?: string
+          arguments?: string
+          usage?: {
+            inputTokens: number
+            outputTokens: number
+            cachedInputTokens?: number
+            reasoningTokens?: number
+          }
+        }
+        final: {
+          stopReason: 'end' | 'tool' | 'length' | 'refused' | 'cancelled'
+          usage: {
+            inputTokens: number
+            outputTokens: number
+            cachedInputTokens?: number
+            reasoningTokens?: number
+          }
+        }
+      }
+    }
+  }
+  LLM_0_1: {
+    kind: 'network-node',
+    functions: {
+      models: { group: 'respond', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      respond: { group: 'respond', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: true }
+    }
+  }

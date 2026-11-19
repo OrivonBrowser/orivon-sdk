@@ -1,0 +1,117 @@
+// Writes packages/standards/generated/compat.json: for each Orivon commit this
+// repository was synced from, which integration types, hostings and codes that
+// Orivon runs and the limits and shapes it enforces. The file only grows, one
+// entry per commit, so a tool can tell what an older Orivon accepted.
+import { DATA_WHEN_NO_CODE, readHostingRule, readRunnable } from './compat-sources.ts'
+import type { HostingRule } from './compat-sources.ts'
+import { readContractConstants, readIntegrationShape } from './compat-contracts.ts'
+import type { ContractConstants, IntegrationShape, SourceText } from './compat-contracts.ts'
+import { fail } from './ts-source.ts'
+import { SyncError } from './sync-error.ts'
+
+export const COMPAT_FILE = 'packages/standards/generated/compat.json'
+
+export interface CompatEntry {
+  commit: string
+  orivonVersion: string
+  /** The nearest `v*` tag reachable from the commit, or null when there is none. */
+  tag: string | null
+  syncedAt: string
+  /** The hostings the build runs for each type; `none` is a type that runs as a browser extension, and an empty list a type it does not run. */
+  runnable: Record<string, string[]>
+  /** How a declaration that names no hosting is hosted, by type; null for the type that has none. */
+  defaultHosting: Record<string, string | null>
+  integrationTypes: string[]
+  officialCodes: string[]
+  limits: ContractConstants['limits']
+  integrationShape: IntegrationShape
+}
+
+export interface CompatInputs {
+  commit: string
+  orivonVersion: string
+  tag: string | null
+  syncedAt: string
+  /** The contracts' source files, as written in this repository. */
+  contracts: readonly SourceText[]
+  installPlan: string
+  manifestLoader: string
+  officialCodes: readonly string[]
+}
+
+const HOSTING_NONE = 'none'
+
+function hostingsIn (shape: IntegrationShape): string[] {
+  const hosting = shape.base.find((property) => property.name === 'hosting')?.values
+  return hosting ?? fail('packages/contracts/src/integrations.ts', 'IntegrationBase has no `hosting` that is a union of string literals')
+}
+
+function runnableTable (source: Record<string, string[]>, types: readonly string[], hostings: readonly string[]): Record<string, string[]> {
+  for (const [type, list] of Object.entries(source)) {
+    if (!types.includes(type)) return fail('src/main/integrations/install-plan.ts', `RUNNABLE names the type "${type}", which INTEGRATION_TYPES does not list`)
+    const unknown = list.filter((hosting) => hosting !== HOSTING_NONE && !hostings.includes(hosting))
+    if (unknown.length > 0) return fail('src/main/integrations/install-plan.ts', `RUNNABLE.${type} lists "${unknown.join('", "')}", which IntegrationHosting does not name`)
+  }
+  return Object.fromEntries(types.map((type) => [type, source[type] ?? []]))
+}
+
+function hostingTable (rule: HostingRule, types: readonly string[], hostings: readonly string[]): Record<string, string | null> {
+  for (const [type, hosting] of Object.entries(rule.byType)) {
+    if (!types.includes(type)) return fail('src/loader/manifest/integrations.ts', `effectiveHosting has a case for "${type}", which INTEGRATION_TYPES does not list`)
+    if (hosting !== DATA_WHEN_NO_CODE && !hostings.includes(hosting)) return fail('src/loader/manifest/integrations.ts', `effectiveHosting returns "${hosting}", which IntegrationHosting does not name`)
+  }
+  if (!hostings.includes(rule.fallback)) return fail('src/loader/manifest/integrations.ts', `effectiveHosting defaults to "${rule.fallback}", which IntegrationHosting does not name`)
+  return Object.fromEntries(types.map((type) => [type, type === 'extension' ? null : rule.byType[type] ?? rule.fallback]))
+}
+
+/** The entry for one commit, read from the sources the sync recorded. */
+export function compatEntry (inputs: CompatInputs): CompatEntry {
+  const constants = readContractConstants(inputs.contracts)
+  const shape = readIntegrationShape(inputs.contracts, constants.integrationTypes)
+  const hostings = hostingsIn(shape)
+  return {
+    commit: inputs.commit,
+    orivonVersion: inputs.orivonVersion,
+    tag: inputs.tag,
+    syncedAt: inputs.syncedAt,
+    runnable: runnableTable(readRunnable(inputs.installPlan), constants.integrationTypes, hostings),
+    defaultHosting: hostingTable(readHostingRule(inputs.manifestLoader), constants.integrationTypes, hostings),
+    integrationTypes: constants.integrationTypes,
+    officialCodes: [...inputs.officialCodes].sort(),
+    limits: constants.limits,
+    integrationShape: shape
+  }
+}
+
+function isEntry (value: unknown): value is CompatEntry {
+  const entry = value as Partial<CompatEntry> | null
+  return typeof entry === 'object' && entry !== null && typeof entry.commit === 'string' && typeof entry.syncedAt === 'string'
+}
+
+/** The entries of an existing compat.json, or a sentence on what is wrong with it. */
+export function parseCompat (text: string): CompatEntry[] {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new SyncError(`${COMPAT_FILE} is not valid JSON: restore it from git`)
+  }
+  const entries = (data as { entries?: unknown } | null)?.entries
+  if (!Array.isArray(entries) || !entries.every(isEntry)) throw new SyncError(`${COMPAT_FILE} is not { "entries": [ { "commit", "syncedAt", ... } ] }: restore it from git`)
+  return entries
+}
+
+/** `previous` with `entry` in place of any entry of the same commit, ordered by when each was synced; the other entries are kept as they were. */
+export function withEntry (previous: readonly CompatEntry[], entry: CompatEntry): CompatEntry[] {
+  const kept = previous.filter((other) => other.commit !== entry.commit)
+  return [...kept, entry].map((value, index) => ({ value, index })).sort((a, b) => a.value.syncedAt.localeCompare(b.value.syncedAt) || a.index - b.index).map(({ value }) => value)
+}
+
+export function serializeCompat (entries: readonly CompatEntry[]): string {
+  return `${JSON.stringify({ entries }, null, 2)}\n`
+}
+
+/** The text of compat.json after adding the entry for `inputs`' commit to `previousText` (the file as it is now, if there is one). */
+export function generateCompat (inputs: CompatInputs, previousText: string | undefined): string {
+  return serializeCompat(withEntry(previousText === undefined ? [] : parseCompat(previousText), compatEntry(inputs)))
+}

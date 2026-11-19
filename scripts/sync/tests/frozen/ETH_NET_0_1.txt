@@ -1,0 +1,179 @@
+  ETH_NET_0_1: {
+    chainId: {
+      args: []
+      result: number
+    }
+    blockNumber: {
+      args: []
+      result: number
+    }
+    getBalance: {
+      args: [address: string, block?: string]
+      result: string
+    }
+    getTransactionCount: {
+      args: [address: string, block?: string]
+      result: number
+    }
+    getCode: {
+      args: [address: string, block?: string]
+      result: Uint8Array
+    }
+    getStorageAt: {
+      args: [address: string, slot: string, block?: string]
+      result: Uint8Array
+    }
+    call: {
+      args: [transaction: {
+        from?: string
+        to?: string
+        gas?: number
+        gasPrice?: string
+        maxFeePerGas?: string
+        maxPriorityFeePerGas?: string
+        value?: string
+        data?: Uint8Array
+        nonce?: number
+      }, block?: string, options?: { ccipRead?: boolean }]
+      result: { data: Uint8Array | null, revert: Uint8Array | null, offchainLookup: Uint8Array | null }
+    }
+    estimateGas: {
+      args: [transaction: {
+        from?: string
+        to?: string
+        gas?: number
+        gasPrice?: string
+        maxFeePerGas?: string
+        maxPriorityFeePerGas?: string
+        value?: string
+        data?: Uint8Array
+        nonce?: number
+      }, block?: string]
+      result: number
+    }
+    gasPrice: {
+      args: []
+      result: string
+    }
+    maxPriorityFeePerGas: {
+      args: []
+      result: string
+    }
+    feeHistory: {
+      args: [blockCount: number, newestBlock: string, rewardPercentiles?: readonly number[]]
+      result: {
+        oldestBlock: number
+        baseFeePerGas: readonly string[]
+        gasUsedRatio: readonly number[]
+        reward: readonly (readonly string[])[] | null
+      }
+    }
+    getBlock: {
+      args: [block: string]
+      result: {
+        number: number
+        hash: string
+        parentHash: string
+        timestamp: number
+        gasLimit: number
+        gasUsed: number
+        baseFeePerGas: string | null
+        miner: string
+        transactions: readonly string[]
+      } | null
+    }
+    getTransaction: {
+      args: [hash: string]
+      result: {
+        hash: string
+        blockHash: string | null
+        blockNumber: number | null
+        from: string
+        to: string | null
+        nonce: number
+        value: string
+        gas: number
+        gasPrice: string | null
+        maxFeePerGas: string | null
+        maxPriorityFeePerGas: string | null
+        input: Uint8Array
+        type: number
+      } | null
+    }
+    getTransactionReceipt: {
+      args: [hash: string]
+      result: {
+        transactionHash: string
+        blockHash: string
+        blockNumber: number
+        status: number | null
+        gasUsed: number
+        effectiveGasPrice: string
+        contractAddress: string | null
+        logs: readonly {
+          address: string
+          topics: readonly string[]
+          data: Uint8Array
+          blockNumber: number
+          transactionHash: string
+          logIndex: number
+          removed: boolean
+        }[]
+      } | null
+    }
+    getLogs: {
+      args: [filter: {
+        fromBlock: string
+        toBlock: string
+        address?: readonly string[]
+        topics?: readonly (string | null)[]
+      }]
+      result: readonly {
+        address: string
+        topics: readonly string[]
+        data: Uint8Array
+        blockNumber: number
+        transactionHash: string
+        logIndex: number
+        removed: boolean
+      }[]
+    }
+    getProof: {
+      args: [address: string, storageKeys: readonly string[], block?: string]
+      result: {
+        address: string
+        balance: string
+        nonce: number
+        codeHash: string
+        storageHash: string
+        accountProof: readonly Uint8Array[]
+        storageProof: readonly { key: string, value: string, proof: readonly Uint8Array[] }[]
+      }
+    }
+    sendRawTransaction: {
+      args: [transaction: Uint8Array]
+      result: string
+    }
+  }
+  ETH_NET_0_1: {
+    kind: 'network-node',
+    functions: {
+      chainId: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      blockNumber: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      getBalance: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      getTransactionCount: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      getCode: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      getStorageAt: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      call: { group: 'read', deadlineMs: 50000, coreAnswered: false, browserOnly: false, stream: false },
+      estimateGas: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      gasPrice: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      maxPriorityFeePerGas: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      feeHistory: { group: 'read', deadlineMs: 20000, coreAnswered: false, browserOnly: false, stream: false },
+      getBlock: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      getTransaction: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      getTransactionReceipt: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      getLogs: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      getProof: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      sendRawTransaction: { group: 'broadcast', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false }
+    }
+  }

@@ -1,13 +1,15 @@
 // A copy of an Orivon file is never edited here, so every one must hash to what
 // SOURCE.json recorded when the sync wrote it, and nothing may sit among them
-// that the sync did not write. With `--against <orivon checkout>` the copies are
-// also rebuilt from the commit SOURCE.json names and compared byte for byte:
-// the local release checklist, since CI has no Orivon checkout.
+// that the sync did not write; the generated files are rebuilt from the copies
+// and compared byte for byte. With `--against <orivon checkout>` the copies are
+// also rebuilt from the commit SOURCE.json names: the local release checklist,
+// since CI has no Orivon checkout.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isInvokedDirectly, report, rootFromArgv, walk } from './lib.ts'
 import type { Problem } from './lib.ts'
-import { archiveFiles, orivonVersionOf } from './sync/archive.ts'
+import { archiveFiles, nearestTag, orivonVersionOf } from './sync/archive.ts'
+import { generatedAgainst, generatedProblems } from './sync/check-generated.ts'
 import { MANIFEST, syncedDirectories } from './sync/manifest.ts'
 import type { SyncEntry } from './sync/manifest.ts'
 import { archivePaths, buildPlan } from './sync/plan.ts'
@@ -59,13 +61,14 @@ export async function checkSynced (root: string, options: SyncedOptions = {}): P
       }
     }
   }
+  if (/^[0-9a-f]{40}$/.test(source.commit)) problems.push(...await generatedProblems(root, source))
   return problems
 }
 
 async function rebuild (checkout: string, source: SourceFile, manifest: readonly SyncEntry[]): Promise<{ plan: PlannedFile[], version: string } | Problem> {
   try {
     const archived = await archiveFiles(checkout, source.commit, [...archivePaths(manifest), 'package.json'])
-    return { version: orivonVersionOf(archived), plan: buildPlan(archived, manifest) }
+    return { version: orivonVersionOf(archived), plan: buildPlan(archived, manifest, source.commit) }
   } catch (error) {
     if (!(error instanceof SyncError)) throw error
     return { file: SOURCE_FILE, what: `cannot be checked against ${source.commit}: ${error.message}` }
@@ -99,6 +102,7 @@ export async function checkAgainst (root: string, checkout: string, options: Syn
     if (bytes === undefined || !bytes.equals(file.here)) problems.push({ file: file.to, what: `is not byte for byte what ${file.from} at ${source.commit} becomes: ${RESYNC}` })
   }
   for (const path of recorded) problems.push({ file: path, what: `is in ${SOURCE_FILE} but ${source.commit} no longer yields it: ${RESYNC}` })
+  problems.push(...await generatedAgainst(root, source, new Map(plan.map((file) => [file.to, file.here])), version, await nearestTag(checkout, source.commit)))
   return problems
 }
 

@@ -61,6 +61,8 @@ describe('checkVersion', () => {
       ])
       const other = await makeTree({ ...cleanFiles(), 'packages/contracts/README.md': '# C\n\nSynced from Orivon 9.9.9 (aaaaaaaaa)\n' })
       expect((await checkVersion(other)).map((problem) => problem.file)).toEqual(['packages/contracts/README.md'])
+      const standards = await makeTree({ ...cleanFiles(), 'packages/standards/README.md': '# S\n\nSynced from Orivon 1.2.3 (ccccccccc)\n' })
+      expect((await checkVersion(standards)).map((problem) => problem.file)).toEqual(['packages/standards/README.md'])
     })
 
     it('fails when a page has no such line', async () => {

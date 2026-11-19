@@ -29,14 +29,25 @@ All notable changes to this repository are recorded here. The format follows
   imports only siblings in its package, or `@orivon/contracts`) and `check:ambient` (the globals
   match what the contracts say). `check:version` also compares the compatibility line of the READMEs
   with `SOURCE.json`.
+- `@orivon/standards`: the official Standard modules (33 JSON files and their registry), the pure
+  conformance runner, the module validator and the grammar of codes, synced from Orivon with two new
+  specifier transforms (`contractsPackage`, `standardCodeSibling`), and a hand-written `index.ts`.
+- Two generated files in `packages/standards/generated/`, written by the sync after copying: `codes.ts`
+  (one TypeScript type per official code, and `CODE_META`) and `compat.json` (for each synced Orivon
+  commit, which integration types, hostings and codes it runs, its limits and the shape of each
+  integration type), with the two Orivon sources the table is read from recorded under
+  `scripts/sync/compat-inputs/`. `check:synced` rebuilds both and fails on a hand edit.
 
 ### Changed
 
 - `check:public-words` reads its list of words from `.private-words.json` at the root (ignored by
   git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, never from the tree, and fails when there
   is none; CI writes the file from the repository secret `PRIVATE_WORDS`.
-- `check:size` and `check:comments` leave the files `SOURCE.json` lists to the side that writes
-  them.
+- `check:size` and `check:comments` leave the files `SOURCE.json` lists, copies and generated files
+  alike, to the side that writes them.
+- The compatibility line of the READMEs is also written to `packages/standards/README.md`.
+- `packages/standards` is typechecked by its own `tsconfig.json`, without `erasableSyntaxOnly`, and
+  left out of the root one: two files copied from Orivon declare constructor parameter properties.
 
 ### Synced from Orivon
 

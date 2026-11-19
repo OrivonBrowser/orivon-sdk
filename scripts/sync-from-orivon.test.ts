@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { makeTree, removeTrees } from './fixture.ts'
 import { REPO_ROOT, walk } from './lib.ts'
 import { parseArgs, runSync, summarize } from './sync-from-orivon.ts'
-import { commitFiles, makeCheckout } from './sync/git-fixture.ts'
-import { MANIFEST } from './sync/manifest.ts'
+import { COMPAT_FILE, parseCompat } from './sync/gen-compat.ts'
+import { git, commitFiles, makeCheckout } from './sync/git-fixture.ts'
+import { orivonTree } from './sync/orivon-fixture.ts'
 import { parseSourceFile, sha256 } from './sync/source-file.ts'
 import type { SourceFile } from './sync/source-file.ts'
 import { SyncError } from './sync/sync-error.ts'
@@ -17,21 +18,25 @@ afterEach(removeTrees)
 const NOW = (): Date => new Date('2026-03-04T05:06:07.000Z')
 const LATER = (): Date => new Date('2026-09-09T09:09:09.000Z')
 
-const ORIVON = {
-  'package.json': JSON.stringify({ version: '0.4.0' }),
-  'src/contracts/index.ts': "export type { A } from './a.js'\n",
+const ORIVON: Record<string, string> = {
+  ...orivonTree('0.4.0'),
+  'src/contracts/index.ts': "export type { A } from './a.js'\nexport { INTEGRATION_TYPES } from './integrations.js'\n",
   'src/contracts/a.ts': 'export type A = string\n',
   'src/contracts/tests/a.test.ts': "import x from 'vitest'\n",
-  'src/contracts/README.md': 'not copied\n',
-  'test/app-behaviours/contracts-surface.txt': '== a.ts\nexport type A = string\n',
-  'resources/wit/orivon-integration.wit': 'package orivon:integration\n'
+  'src/contracts/README.md': 'not copied\n'
 }
+
+const SYNCED = (result: { files: { to: string, status: string }[] }, prefix: string): string[] =>
+  result.files.filter((entry) => entry.to.startsWith(prefix)).map((entry) => `${entry.status} ${entry.to}`)
 
 const SDK = {
   'CHANGELOG.md': '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- Something.\n',
   'README.md': '# SDK\n\nSynced from Orivon 0.0.0 (0000000)\n',
-  'packages/contracts/README.md': '# Contracts\n\nSynced from Orivon 0.0.0 (0000000)\n'
+  'packages/contracts/README.md': '# Contracts\n\nSynced from Orivon 0.0.0 (0000000)\n',
+  'packages/standards/README.md': '# Standards\n\nSynced from Orivon 0.0.0 (0000000)\n'
 }
+const PAGES = ['CHANGELOG.md', 'README.md', 'packages/contracts/README.md', 'packages/standards/README.md']
+const GENERATED = ['packages/standards/generated/codes.ts', 'packages/standards/generated/compat.json']
 
 async function sourceOf (root: string): Promise<SourceFile> {
   const parsed = parseSourceFile(await readFile(join(root, 'SOURCE.json'), 'utf8'))
@@ -40,39 +45,49 @@ async function sourceOf (root: string): Promise<SourceFile> {
 }
 
 describe('runSync', () => {
-  it('copies the manifest files, transformed, and records them, the changelog and the compatibility lines', async () => {
+  it('copies the manifest files, transformed, and records them, the generated files, the changelog and the compatibility lines', async () => {
     const { root: checkout, commit } = await makeCheckout(ORIVON)
+    git(checkout, 'tag', 'v0.3.0')
     const root = await makeTree(SDK)
     const result = await runSync({ checkout, root, now: NOW })
+    const short = commit.slice(0, 9)
     expect(result).toMatchObject({ commit, orivonVersion: '0.4.0', removed: [], dryRun: false })
-    expect(result.files.map((entry) => `${entry.status} ${entry.to}`)).toEqual([
-      'new packages/contracts/src/a.ts',
-      'new packages/contracts/src/index.ts',
-      'new packages/contracts/surface.txt',
-      'new packages/contracts/wit/orivon-integration.wit'
-    ])
-    expect(await readFile(join(root, 'packages/contracts/src/index.ts'), 'utf8')).toBe("export type { A } from './a.ts'\n")
-    expect((await walk(join(root, 'packages/contracts/src'))).sort()).toEqual(['a.ts', 'index.ts'])
+    expect(result.files.every((entry) => entry.status === 'new')).toBe(true)
+    expect(SYNCED(result, 'packages/contracts/')).toContain('new packages/contracts/src/a.ts')
+    expect(result.generated).toEqual(GENERATED.map((to) => ({ to, status: 'new' })))
+    expect(await readFile(join(root, 'packages/contracts/src/index.ts'), 'utf8')).toBe("export type { A } from './a.ts'\nexport { INTEGRATION_TYPES } from './integrations.ts'\n")
+    expect((await walk(join(root, 'packages/contracts/src'))).sort()).toEqual(['a.ts', 'capability-api.ts', 'index.ts', 'integration-host.ts', 'integration-protocols.ts', 'integrations.ts', 'standards.ts'])
+    expect(await readFile(join(root, 'packages/standards/src/registry.ts'), 'utf8')).toBe(
+      "import { satisfiesCode } from './standard-code.ts'\nimport { USE_LIMITS } from '@orivon/contracts'\nimport { type_spec } from './type-spec.ts'\nexport const registry = [satisfiesCode, USE_LIMITS, type_spec]\n"
+    )
+    expect(await readFile(join(root, 'packages/standards/src/official/index.ts'), 'utf8')).toContain("import names from './names-0-1.json' with { type: 'json' }")
+    expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/install-plan.ts`), 'utf8')).toBe(ORIVON['src/main/integrations/install-plan.ts'])
+    expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/integrations.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/integrations.ts'])
     const source = await sourceOf(root)
-    expect(source).toMatchObject({ repository: 'https://github.com/OrivonBrowser/orivon-mvp', commit, orivonVersion: '0.4.0', syncedAt: '2026-03-04T05:06:07.000Z', generated: {} })
+    expect(source).toMatchObject({ repository: 'https://github.com/OrivonBrowser/orivon-mvp', commit, orivonVersion: '0.4.0', syncedAt: '2026-03-04T05:06:07.000Z' })
     expect(source.files['packages/contracts/src/index.ts']).toEqual({
       from: 'src/contracts/index.ts',
-      upstream: sha256("export type { A } from './a.js'\n"),
-      here: sha256("export type { A } from './a.ts'\n")
+      upstream: sha256("export type { A } from './a.js'\nexport { INTEGRATION_TYPES } from './integrations.js'\n"),
+      here: sha256("export type { A } from './a.ts'\nexport { INTEGRATION_TYPES } from './integrations.ts'\n")
     })
-    expect(await readFile(join(root, 'CHANGELOG.md'), 'utf8')).toContain(`### Synced from Orivon\n\n- Synced from Orivon ${commit.slice(0, 9)} (0.4.0)\n`)
-    expect(await readFile(join(root, 'README.md'), 'utf8')).toContain(`Synced from Orivon 0.4.0 (${commit.slice(0, 9)})`)
-    expect(await readFile(join(root, 'packages/contracts/README.md'), 'utf8')).toContain(`Synced from Orivon 0.4.0 (${commit.slice(0, 9)})`)
+    expect(Object.keys(source.generated)).toEqual(GENERATED)
+    for (const path of GENERATED) expect(source.generated[path]).toBe(sha256(await readFile(join(root, path), 'utf8')))
+    const [entry] = parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))
+    expect(entry).toMatchObject({ commit, orivonVersion: '0.4.0', tag: 'v0.3.0', syncedAt: '2026-03-04T05:06:07.000Z' })
+    expect(entry?.runnable['name-resolution']).toEqual(['page', 'component'])
+    expect(await readFile(join(root, 'CHANGELOG.md'), 'utf8')).toContain(`### Synced from Orivon\n\n- Synced from Orivon ${short} (0.4.0)\n`)
+    for (const page of PAGES.slice(1)) expect(await readFile(join(root, page), 'utf8')).toContain(`Synced from Orivon 0.4.0 (${short})`)
   })
 
   it('leaves every byte alone when synced again at the same commit', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const root = await makeTree(SDK)
     await runSync({ checkout, root, now: NOW })
-    const before = await Promise.all(['SOURCE.json', 'CHANGELOG.md', 'README.md'].map((file) => readFile(join(root, file), 'utf8')))
+    const watched = ['SOURCE.json', 'CHANGELOG.md', 'README.md', ...GENERATED]
+    const before = await Promise.all(watched.map((file) => readFile(join(root, file), 'utf8')))
     const again = await runSync({ checkout, root, now: LATER })
-    expect(again.files.every((entry) => entry.status === 'same')).toBe(true)
-    expect(await Promise.all(['SOURCE.json', 'CHANGELOG.md', 'README.md'].map((file) => readFile(join(root, file), 'utf8')))).toEqual(before)
+    expect([...again.files, ...again.generated].every((entry) => entry.status === 'same')).toBe(true)
+    expect(await Promise.all(watched.map((file) => readFile(join(root, file), 'utf8')))).toEqual(before)
   })
 
   it('restores a hand-edited copy and does not repeat the changelog line', async () => {
@@ -87,40 +102,45 @@ describe('runSync', () => {
     expect(await readFile(join(root, 'CHANGELOG.md'), 'utf8')).toBe(changelog)
   })
 
-  it('follows a new commit: a changed file, a new one, a removed one, a second changelog line', async () => {
-    const { root: checkout } = await makeCheckout(ORIVON)
+  it('follows a new commit: a changed file, a new one, a removed one, a second changelog line and a second compat entry', async () => {
+    const { root: checkout, commit: first } = await makeCheckout(ORIVON)
     const root = await makeTree(SDK)
     await runSync({ checkout, root, now: NOW })
+    const entryBefore = parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]
     execFileSync('git', ['rm', '-q', 'src/contracts/a.ts'], { cwd: checkout })
     const next = await commitFiles(checkout, {
       'src/contracts/b.ts': 'export type B = number\n',
-      'src/contracts/index.ts': "export type { B } from './b.js'\n",
+      'src/contracts/index.ts': "export type { B } from './b.js'\nexport { INTEGRATION_TYPES } from './integrations.js'\n",
       'package.json': JSON.stringify({ version: '0.5.0' })
     })
     const result = await runSync({ checkout, root, now: LATER })
-    expect(result.files.map((entry) => `${entry.status} ${entry.to}`)).toEqual([
-      'new packages/contracts/src/b.ts',
-      'changed packages/contracts/src/index.ts',
-      'same packages/contracts/surface.txt',
-      'same packages/contracts/wit/orivon-integration.wit'
+    expect(SYNCED(result, 'packages/contracts/src/')).toEqual(expect.arrayContaining(['new packages/contracts/src/b.ts', 'changed packages/contracts/src/index.ts', 'same packages/contracts/src/integrations.ts']))
+    expect(result.removed).toEqual([
+      'packages/contracts/src/a.ts',
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/install-plan.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/integrations.ts`
     ])
-    expect(result.removed).toEqual(['packages/contracts/src/a.ts'])
-    expect((await walk(join(root, 'packages/contracts/src'))).sort()).toEqual(['b.ts', 'index.ts'])
+    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([`${next.slice(0, 9)}/install-plan.ts`, `${next.slice(0, 9)}/integrations.ts`])
     expect(await sourceOf(root)).toMatchObject({ commit: next, orivonVersion: '0.5.0', syncedAt: '2026-09-09T09:09:09.000Z' })
     const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8')
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
-    expect(summarize(result)).toContain('1 new, 1 changed, 2 unchanged, 1 removed')
+    expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
+    expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
+    expect(summarize(result)).toMatch(/3 new, 1 changed, \d+ unchanged, 3 removed; 1 of 2 generated files rewritten/)
   })
 
-  it('records a new commit but adds no changelog line when no file changed', async () => {
+  it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const root = await makeTree(SDK)
     await runSync({ checkout, root, now: NOW })
-    const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8')
     const next = await commitFiles(checkout, { 'docs/unrelated.md': 'x\n' })
-    await runSync({ checkout, root, now: LATER })
+    const result = await runSync({ checkout, root, now: LATER })
     expect((await sourceOf(root)).commit).toBe(next)
-    expect(await readFile(join(root, 'CHANGELOG.md'), 'utf8')).toBe(changelog)
+    expect(result.files.filter((entry) => entry.status !== 'same').map((entry) => entry.to)).toEqual([
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/install-plan.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/integrations.ts`
+    ])
+    expect(result.generated.map((entry) => entry.status)).toEqual(['same', 'changed'])
   })
 
   it('writes nothing in a dry run, and says what it would do', async () => {
@@ -129,8 +149,9 @@ describe('runSync', () => {
     const result = await runSync({ checkout, root, dryRun: true })
     expect(result.dryRun).toBe(true)
     expect(result.files.every((entry) => entry.status === 'new')).toBe(true)
-    expect((await walk(root)).sort()).toEqual(['CHANGELOG.md', 'README.md', 'packages/contracts/README.md'])
-    expect(summarize(result)).toMatch(/^Dry run, nothing written: would sync 4 files from Orivon \w{9} \(0\.4\.0\): 4 new/)
+    expect(result.generated.map((entry) => entry.status)).toEqual(['new', 'new'])
+    expect((await walk(root)).sort()).toEqual(PAGES)
+    expect(summarize(result)).toMatch(/^Dry run, nothing written: would sync \d+ files from Orivon \w{9} \(0\.4\.0\): \d+ new, 0 changed, 0 unchanged, 0 removed; 2 of 2 generated files rewritten/)
   })
 
   it('aborts on an import that leaves the package, naming the file, the specifier and the Orivon side', async () => {
@@ -141,7 +162,26 @@ describe('runSync', () => {
     expect(failure?.message).toContain('packages/contracts/src/a.ts:1: imports "node:fs"')
     expect(failure?.message).toContain('(Orivon: src/contracts/a.ts)')
     expect(failure?.message).toContain('the fix belongs to the Orivon side; never edit a synced file here')
-    expect((await walk(root)).sort()).toEqual(['CHANGELOG.md', 'README.md', 'packages/contracts/README.md'])
+    expect((await walk(root)).sort()).toEqual(PAGES)
+  })
+
+  it.each([false, true])('stops on a source it cannot read as the generator expects, naming the file and what changed, writing nothing (dry run %s)', async (dryRun) => {
+    const changed = ORIVON['src/main/integrations/install-plan.ts']!.replace('= {', '= makeTable({').replace('\n}\n', '\n})\n')
+    const { root: checkout } = await makeCheckout({ ...ORIVON, 'src/main/integrations/install-plan.ts': changed })
+    const root = await makeTree(SDK)
+    const failure = await runSync({ checkout, root, dryRun }).then(() => undefined, (error: unknown) => error as Error)
+    expect(failure).toBeInstanceOf(SyncError)
+    expect(failure?.message).toContain('src/main/integrations/install-plan.ts: RUNNABLE is not an object literal')
+    expect((await walk(root)).sort()).toEqual(PAGES)
+  })
+
+  it('writes no generated file and records none when told not to', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const root = await makeTree(SDK)
+    const result = await runSync({ checkout, root, generated: false, now: NOW })
+    expect(result.generated).toEqual([])
+    expect((await sourceOf(root)).generated).toEqual({})
+    expect((await walk(root)).filter((file) => file.startsWith('packages/standards/generated'))).toEqual([])
   })
 
   it('refuses a dirty checkout without --commit and copies the named commit with it', async () => {
@@ -153,17 +193,14 @@ describe('runSync', () => {
     expect(await readFile(join(root, 'packages/contracts/src/a.ts'), 'utf8')).toBe('export type A = string\n')
   })
 
-  it('copies only what the manifest lists: no README or test of the contracts directory', async () => {
-    const { root: checkout } = await makeCheckout(ORIVON)
+  it('copies only what the manifest lists: no README or test of the contracts directory, no standards file it leaves out', async () => {
+    const { root: checkout } = await makeCheckout({ ...ORIVON, 'src/standards/risk-table.ts': 'export {}\n', 'src/standards/schemes/index.ts': 'export {}\n' })
     const root = await makeTree({})
-    await runSync({ checkout, root, manifest: MANIFEST, compatPages: [] })
-    expect((await walk(root)).sort()).toEqual([
-      'SOURCE.json',
-      'packages/contracts/src/a.ts',
-      'packages/contracts/src/index.ts',
-      'packages/contracts/surface.txt',
-      'packages/contracts/wit/orivon-integration.wit'
-    ])
+    await runSync({ checkout, root, compatPages: [] })
+    const written = await walk(root)
+    expect(written).toEqual(expect.arrayContaining(['SOURCE.json', 'packages/contracts/src/a.ts', 'packages/standards/src/registry.ts', ...GENERATED]))
+    expect(written.filter((file) => /README|\.test\.|risk-table|schemes/.test(file))).toEqual([])
+    expect(written.filter((file) => !/^(?:SOURCE\.json|packages\/(?:contracts|standards)\/|scripts\/sync\/compat-inputs\/)/.test(file))).toEqual([])
   })
 })
 
