@@ -70,6 +70,15 @@ describe('the pages a developer reads', () => {
     for (const page of pages) expect(await read(page), page).not.toMatch(/developer mode/i)
   })
 
+  it('quote the lines of the command line with their count in its own number and the hash line as the card writes it', async () => {
+    const pages = (await walk(REPO_ROOT)).filter((file) => /^(?:README\.md|docs\/.+\.md|skills\/.+\.md|packages\/[^/]+\/README\.md|templates\/[^/]+\/README\.md)$/.test(file))
+    for (const page of pages) {
+      const text = await read(page)
+      expect(text, page).not.toMatch(/(?<![\w.])1 (?:integrations|problems|warnings|failures|vectors|codes|files|bytes|blocks)\b/)
+      expect(text, page).not.toContain('bundle sha256:')
+    }
+  })
+
   it('say, in the README of the skill, where the folder is after an install of the command line and that its links work outside the repository', async () => {
     const text = await read('skills/orivon-integration/README.md')
     expect(text).toContain('`$(npm root -g)/@orivon/sdk/skills/orivon-integration`')

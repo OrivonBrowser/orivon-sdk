@@ -64,9 +64,10 @@ integration types, the official codes, the limits (`INTEGRATION_LIMITS`, `USE_LI
 when the contracts have it, and `manifestBytes`, the most bytes a manifest may have) and `integrationShape` (each type's properties, which are required, and the
 literal values of `hosting`, `kinds` and any other property typed as a union of strings), `manifestShape` (the
 same for the manifest's own root properties, with `required`), and the names Orivon keeps for itself:
-`reservedTopLevelDomains`, `reservedSchemes` and `reservedSchemePrefixes`; and `developerMode`, whether that
+`reservedTopLevelDomains`, `reservedSchemes`, `reservedSchemePrefixes` and `reservedTwoLetterLabels` (the two-letter
+labels ISO 3166-1 holds, read from Orivon's `src/protocols/iso-3166-codes.ts`); and `developerMode`, whether that
 Orivon can load an integration from a folder on the computer (the sync records whether `src/main/unpacked/` exists
-at the commit). The four Orivon sources that state `runnable`, the default hosting, the reserved names and the
+at the commit). The five Orivon sources that state `runnable`, the default hosting, the reserved names, the two-letter labels and the
 manifest size limit are recorded under
 `scripts/sync/compat-inputs/<short sha>/` and read with the TypeScript parser; when any changes shape
 the sync stops and says what changed, so the table never holds a guess.

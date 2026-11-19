@@ -127,4 +127,10 @@ describe('the pages that name what the repository holds', () => {
     expect(sentence).toMatch(/^For (?:(?!\. ).)+\.$/)
     expect(next).toBe('')
   })
+
+  it('name in the README of the standards the five Orivon sources of a compat entry and the two-letter labels it records', async () => {
+    const text = (await read('packages/standards/README.md')).replace(/\s+/g, ' ')
+    expect(text).toContain('`reservedTwoLetterLabels` (the two-letter labels ISO 3166-1 holds, read from Orivon\'s `src/protocols/iso-3166-codes.ts`)')
+    expect(text).toContain('The five Orivon sources')
+  })
 })

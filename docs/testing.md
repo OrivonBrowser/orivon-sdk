@@ -7,11 +7,11 @@ For a developer testing an integration before it meets the browser, this page co
 `test` loads each page-hosted entry of the manifest in Node through `@orivon/integration`'s test host and runs the official vectors of every code the entry provides, in the browser's own way: its rules for `provide`, its argument checks and its runner. The browser runs the same vectors when it installs an integration, so a vector that passes here passes there. The host's `use` is granted nothing, as at install.
 
 ```
-names · NAMES_0_3: 1 vectors passed, 1 skipped
-1 integrations · 1 codes tested · 1 vectors passed, 1 skipped · 0 failures
+names · NAMES_0_3: 1 vector passed, 1 skipped
+1 integration · 1 code tested · 1 vector passed, 1 skipped · 0 failures
 ```
 
-A failure prints the line the browser prints and exits 1: `[integrations] <name> failed its tests for <code>: <function> <reason>`. A script that throws while the page loads is a failure too, and the line names the script. `--code` keeps one code, `--entry` one integration. A `component` entry says to load it in Orivon, and a `data` entry prints `data, nothing to run`. What each line means is in [`packages/sdk/commands.md`](../packages/sdk/commands.md).
+A failure prints the line the browser prints and exits 1: `[integrations] <name> failed its tests for <code>: <function> <reason>`. A script that throws while the page loads is a failure too, and the line names the script. `--code` keeps one code, `--entry` one integration. A `component` entry says that only the browser runs it, with the steps that load the folder there (or that the Orivon this SDK is synced to has no Unpacked integrations), and a `data` entry prints `data, nothing to run`. What each line means is in [`packages/sdk/commands.md`](../packages/sdk/commands.md).
 
 The official vectors are thin: a resolver has two, and one needs the real network. Passing them shows that your page loads, provides what the Standard defines and answers well-formed calls; it does not show that your answers are right. The assertions about your own data belong in a test of your own.
 

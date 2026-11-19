@@ -182,6 +182,10 @@ All notable changes to this repository are recorded here. The format follows
   the project file example and say it is optional; the exit code 2 of `packages/sdk/README.md` also covers an unknown
   target; `docs/publishing.md` gives the `reproduce` line as the listing writes it; `packages/sdk/README.md` and
   `packages/standards/README.md` open with who they are for.
+- The command lines the pages quote follow the CLI's words: counts in the noun's own number (`1 integration`, `1 vector`),
+  `Bundle sha256:...` as the card labels it, and a component or a `check` that says which steps load the folder, or that the
+  Orivon this SDK is synced to has no Unpacked integrations; `packages/standards/README.md` names the compat entry's
+  `reservedTwoLetterLabels` and its five recorded Orivon sources; `check:synced` says "Unpacked integrations present".
 
 ### Synced from Orivon
 

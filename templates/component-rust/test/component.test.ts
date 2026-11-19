@@ -4,8 +4,8 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-// A component cannot run in Node: `orivon-sdk test` says so, and the browser runs the official vectors when it installs the folder in
-// Developer mode. What can be held here is that the manifest, the Rust source and the build output agree with one another.
+// A component cannot run in Node: `orivon-sdk test` says so, and the browser runs the official vectors when it installs the folder as an
+// unpacked integration. What can be held here is that the manifest, the Rust source and the build output agree with one another.
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SITE = join(ROOT, 'site')
 const entry = JSON.parse(readFileSync(join(SITE, '.well-known', 'orivon.json'), 'utf8')).integrations[0]

@@ -36,7 +36,7 @@ t.close()
 - **A result's shape.** The test host returns your answer as given. The browser checks it against the Standard and turns a wrong shape into `invalid`. Assert it with `checkResult(spec, answer)` from `@orivon/standards`, and `createOfficialRegistry().lookup(code)` for the spec.
 - **A sealed page.** Node does not refuse `fetch`, a WebSocket or another origin, and has no DOM: a script can pass here and fail in the browser. Read the script for both.
 - **Time and limits.** Deadlines fire only with `deadlineMs`; the browser's host, call and progress limits do not apply.
-- **A component.** There is no host for WebAssembly components here: `test` says to load it in Orivon.
+- **A component.** There is no host for WebAssembly components here: `test` says that only the browser runs it, and how to load the folder there.
 - **The network.** `test --live` runs the vectors marked live. Run them before a release, never in a gate that must always pass.
 
 ## When a vector fails
