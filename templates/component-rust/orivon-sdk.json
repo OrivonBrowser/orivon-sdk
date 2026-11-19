@@ -1,0 +1,11 @@
+{
+  "sdk": 1,
+  "site": "site",
+  "out": "out",
+  "listing": {
+    "title": "{{name}}",
+    "description": "Resolves {{namespace}} names to the records of a table, in a WebAssembly component.",
+    "git": "https://example.com/replace-with-your-repository.git",
+    "license": "MIT"
+  }
+}

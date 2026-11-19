@@ -1,0 +1,89 @@
+# {{name}}
+
+A name resolver for Orivon that runs as a WebAssembly component written in Rust: it answers `NAMES_0_3` for the names under `{{namespace}}`
+from a table you edit. The package is `{{package}}`. The browser runs the module sealed in a host of its own: it has no page and no
+sockets, and it asks for nothing but the codes the manifest lists.
+
+A component is hand work: a page needs no build and a component needs a Rust toolchain and jco. Take this template when the logic must run
+as compiled code (a heavy parser, a proof check, a library you already have in Rust); take `name-resolution` for a table.
+
+## What to edit
+
+| File | What it holds |
+|---|---|
+| `src/lib.rs` | the table, and the call: `provider.call(code, function, args, context)` answers `resolve` |
+| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `namespaces`, `module`, `hash` and `export` |
+| `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
+| `wit/orivon-integration.wit` | the world the component implements, a copy of the one in `@orivon/contracts`: do not edit it |
+| `build.sh`, `transpile.mjs` | the build; every path comes from the environment |
+
+Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them.
+
+## Build it
+
+The versions this template was built and checked with: Rust 1.98.1 with the `wasm32-wasip2` target, `wit-bindgen` 0.57.1 (pinned in
+`Cargo.toml`) and `@bytecodealliance/jco-transpile` 0.15.0. Newer ones may work; if the browser refuses the glue, go back to these.
+
+```
+rustup target add wasm32-wasip2
+mkdir ~/orivon-jco && (cd ~/orivon-jco && npm init -y && npm install @bytecodealliance/jco-transpile@0.15.0)
+ORIVON_JCO_DIR=~/orivon-jco OUT_DIR=site/logic sh build.sh
+```
+
+`build.sh` reads `ORIVON_JCO_DIR` and `OUT_DIR` from the environment, and `RUSTUP_HOME`, `CARGO_HOME` and `CARGO_TARGET_DIR` when your
+toolchain or its output live elsewhere. It writes `site/logic/names.wasm` and the jco output beside it in `site/logic/names.p2/`, and
+prints the module's SHA-256. Then:
+
+1. Put that digest in `hash` of the entry in `site/.well-known/orivon.json`. It is the hash of the module alone.
+2. `orivon-sdk hash`, which lists the new files in `assets[]` and writes the bundle hash.
+3. `orivon-sdk check`, which reads `module`, `hash` and `export` as the browser does and holds the module to its hash.
+
+Commit `Cargo.lock` after the first build, so the next build is the same one. Until the module is built, `orivon-sdk check` ends with one
+problem that names `logic/names.wasm`: that is expected, and it is the only one.
+
+## The shape of a component
+
+The component exports `orivon:integration/provider`, whose one function `call(code, function, args, context)` returns a value or a failure,
+and it imports `orivon:integration/uses` (to ask for a code on its own grants) and `orivon:integration/progress`. A failure of any kind
+reaches the asker as `unavailable`. WIT has no recursive types, so a value is a table of nodes (`nothing`, `boolean`, `integer`,
+`number`, `text`, `bytes`, `array-of` and `object-of`) and a root index: a container lists its members by index, and every node but the
+root is listed exactly once, by a container at a lower index. A table that breaks that is refused `invalid` before it is read. `src/lib.rs`
+builds the answer of `resolve` that way, and `Table::reserve` is what keeps the order.
+
+Where the files sit matters: the module is a `.wasm` file of the bundle, and jco's output is beside it, in a folder of the module's name
+and `.p2` (`logic/names.wasm` and `logic/names.p2/names.js`, with the core modules). The install refuses a component whose module is not the
+file its declaration names, whose glue is not jco's output, that lowers an import the host answers asynchronously as a synchronous one,
+that names a core module the site does not publish, or that names sockets or `http`.
+
+`transpile.mjs` names the imports and the export that suspend, which the browser answers later (the JSPI lists in it). They must match the
+browser's own lists in its `jco-output.ts`: a component built with a shorter list receives a promise where it expects a value. A component
+that also exports `orivon:integration/background#run` adds that selector to the export list.
+
+A name resolver is a logic type: it has no network and no way out but the codes in `uses`. A component of a type that reaches the network
+(a network node) is given sockets by the browser, never its own.
+
+## Testing
+
+`orivon-sdk test` cannot run a component in Node, and says so: `names: component, load it in Developer mode to test it`. In Developer mode
+the install runs the official vectors of `NAMES_0_3` in a host of its own, before the person is asked. `test/component.test.ts` holds what can
+be held here: that the manifest, `src/lib.rs` and the build output agree. It runs with vitest alone: `npm install --save-dev vitest`, then
+`npx vitest run`; the check of the built module is skipped until there is one.
+
+## Load it in Orivon
+
+In Orivon, Settings > Developer, turn on "Unpacked integrations" once. Build first, so `site/logic/` holds the module and its output, then
+Settings > Integrations > Unpacked > Add folder... and choose `site/`. The card shows the bundle hash, which must equal the one `orivon-sdk dev`
+prints. After an edit to the Rust, rebuild, update `hash`, run `orivon-sdk hash` and press Reload there.
+
+## Publish it
+
+Put the project in a public git host first: a provider reads the source from `listing.git`, and an integration with none is rated Level 1
+at most. Commit the built module and its output with the release, or say how to rebuild them: the draft's `reproduce` line checks the tag
+out, and a component nobody can rebuild is hard to trust. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and
+`orivon-sdk listing`, and in the Store's publish page pick the `site/` folder and paste the draft's fields.
+
+## Licence
+
+The files this template wrote are MIT-licensed (`LICENSE`). `wit-bindgen`, which `Cargo.toml` pulls in, is licensed Apache-2.0 WITH
+LLVM-exception or MIT, and jco has its own: read them before you ship a build. Your own additions are yours: change the licence, and
+`listing.license`, to the one you choose.

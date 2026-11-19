@@ -1,0 +1,19 @@
+{
+  "name": "component-rust",
+  "description": "A name resolver as a Rust WebAssembly component, answering NAMES_0_3 from a table you edit.",
+  "prompts": [
+    { "key": "package", "label": "Package name", "default": "com.acme.rustnames", "hint": "a package name such as com.example.names" },
+    { "key": "name", "label": "Display name", "default": "Acme Rust names", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" },
+    { "key": "namespace", "label": "Top-level domain to resolve", "default": ".acme", "pattern": "^\\.[a-z0-9-]{1,63}$", "hint": "a dot and a lower-case label such as .acme" }
+  ],
+  "placeholders": [
+    "orivon-sdk.json",
+    "README.md",
+    "site/.well-known/orivon.json",
+    "site/index.html",
+    "src/lib.rs",
+    "test/component.test.ts"
+  ],
+  "vendor": [],
+  "smoke": { "cid": "bafybeiaroumjnedsvvfqlrvsotdg5dgh6c4lxbn65he632afnz7ro4avpa", "expectCheck": "logic/names.wasm" }
+}

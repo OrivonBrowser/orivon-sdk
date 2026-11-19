@@ -1,0 +1,23 @@
+{
+  "orivonApiVersion": 0,
+  "id": "{{package}}",
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "capabilities": {},
+  "integrations": [
+    {
+      "type": "name-resolution",
+      "id": "names",
+      "name": "{{name}}",
+      "hosting": "component",
+      "namespaces": ["{{namespace}}"],
+      "codes": ["NAMES_0_3"],
+      "module": "logic/names.wasm",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "export": "orivon:integration/provider",
+      "icon": "icon.svg",
+      "onTheFly": true
+    }
+  ]
+}
