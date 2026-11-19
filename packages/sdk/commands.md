@@ -51,7 +51,8 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | Node accepts `--experimental-transform-types` | the flag the SDK re-runs itself with is refused (fail) |
 | git | not on the PATH (warn) |
 | Kubo | not on the PATH (warn) |
-| Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT` (warn: loading a folder needs it) |
+| Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT` (warn: loading a folder needs it); found, its version is read and compared with the newest synced Orivon, and a warn says it is older or not readable. A source checkout gives its `package.json` version and whether `src/main/unpacked/` exists; an app gives `resources/app/package.json` beside the program (a link is followed), and says the version is not readable there when it is absent. Against a synced commit that is no release only a checkout without `src/main/unpacked/` is older |
+| Unpacked integrations | the newest synced Orivon has none, or does not say (warn: the synced Orivon has no Unpacked integrations, `dev` prints the from-source steps); otherwise the steps that turn the setting on |
 | Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and its release version, if any |
 | Project | in a folder with an `orivon-sdk.json`, the file has problems (fail); without one the project checks are skipped |
 | Vendored runtime | in a project folder, `site/vendor/orivon-integration.js` differs from the SDK's own copy (warn) |

@@ -1,12 +1,12 @@
 // `orivon-sdk doctor`: what this computer and this project folder have and lack, one row each.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { accessSync, constants, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
-import { loadCompat } from '../compat.ts'
+import { compareVersions, labelOf, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
 import { loadConfig } from '../config.ts'
 import type { Io } from '../main.ts'
@@ -101,19 +101,85 @@ function versionOf (command: string, args: string[], env: NodeJS.ProcessEnv): st
   return run.error !== undefined || run.status !== 0 ? undefined : run.stdout.trim().split('\n')[0]
 }
 
-function orivonCheck (env: NodeJS.ProcessEnv): Check {
+interface FoundOrivon {
+  source: 'ORIVON_APP' | 'PATH' | 'ORIVON_MVP_ROOT'
+  path: string
+}
+
+/** The Orivon this computer would use, in the order `dev` and a person look: `ORIVON_APP`, a program on the PATH, then a source checkout. */
+function locateOrivon (env: NodeJS.ProcessEnv): FoundOrivon | undefined {
   const app = env['ORIVON_APP']
   const root = env['ORIVON_MVP_ROOT']
   const onPath = findOnPath('orivon', env)
-  if (app !== undefined && app !== '' && existsSync(app)) return ok(words.doctorOrivon, words.doctorOrivonAt('ORIVON_APP', app))
-  if (onPath !== undefined) return ok(words.doctorOrivon, words.doctorOrivonAt('PATH', onPath))
-  if (root !== undefined && root !== '' && existsSync(root)) return ok(words.doctorOrivon, words.doctorOrivonAt('ORIVON_MVP_ROOT', root))
-  return warn(words.doctorOrivon, words.doctorOrivonMissing)
+  if (app !== undefined && app !== '' && existsSync(app)) return { source: 'ORIVON_APP', path: app }
+  if (onPath !== undefined) return { source: 'PATH', path: onPath }
+  if (root !== undefined && root !== '' && existsSync(root)) return { source: 'ORIVON_MVP_ROOT', path: root }
+  return undefined
+}
+
+const versionIn = (file: string): string | undefined => {
+  try {
+    const version = (JSON.parse(readFileSync(file, 'utf8')) as { version?: unknown }).version
+    return typeof version === 'string' && version !== '' ? version : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** `path` with its links followed, so a program linked onto the PATH is looked for beside the program itself. */
+const resolved = (path: string): string => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return path
+  }
+}
+
+const isFolder = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/** What can be read of an Orivon: a source checkout's `package.json` version and whether `src/main/unpacked/` is there, or an app's `resources/app/package.json` beside its program. */
+function readOrivon (found: FoundOrivon): { version: string | undefined, hasUnpacked: boolean | undefined, looked: string } {
+  if (found.source === 'ORIVON_MVP_ROOT') return { version: versionIn(join(found.path, 'package.json')), hasUnpacked: isFolder(join(found.path, 'src', 'main', 'unpacked')), looked: 'package.json' }
+  const real = resolved(found.path)
+  const beside = isFolder(real) ? real : dirname(real)
+  return { version: versionIn(join(beside, 'resources', 'app', 'package.json')), hasUnpacked: undefined, looked: 'resources/app/package.json' }
+}
+
+/** The row for the Orivon found, compared with the newest one this SDK is synced to: `warn` when it is older or its version cannot be read. */
+function orivonCheck (env: NodeJS.ProcessEnv, newest: CompatEntry | undefined): Check {
+  const found = locateOrivon(env)
+  if (found === undefined) return warn(words.doctorOrivon, words.doctorOrivonMissing)
+  const at = words.doctorOrivonAt(found.source, found.path)
+  if (newest === undefined) return ok(words.doctorOrivon, at)
+  const seen = readOrivon(found)
+  const synced = labelOf(newest)
+  if (seen.version === undefined) return warn(words.doctorOrivon, words.doctorOrivonUnreadable(at, seen.looked, synced))
+  if (newest.orivonVersion === null) {
+    return newest.developerMode === true && seen.hasUnpacked === false
+      ? warn(words.doctorOrivon, words.doctorOrivonNoUnpackedFolder(at, seen.version, synced))
+      : ok(words.doctorOrivon, words.doctorOrivonNotCompared(at, seen.version, synced))
+  }
+  const order = compareVersions(seen.version, newest.orivonVersion)
+  if (order === undefined) return warn(words.doctorOrivon, words.doctorOrivonNoOrder(at, seen.version, synced))
+  return order < 0 ? warn(words.doctorOrivon, words.doctorOrivonOlder(at, seen.version, synced)) : ok(words.doctorOrivon, words.doctorOrivonVersion(at, seen.version))
 }
 
 function syncedCheck (entries: readonly CompatEntry[]): Check {
   const newest = entries.at(-1)
   return newest === undefined ? fail(words.doctorSynced, words.doctorSyncedNone) : ok(words.doctorSynced, words.doctorSyncedAt(newest.commit, newest.orivonVersion))
+}
+
+/** Whether the newest synced Orivon loads a folder: if it does not, `dev` prints the from-source steps in place of the screens. */
+function unpackedCheck (entries: readonly CompatEntry[]): Check[] {
+  const newest = entries.at(-1)
+  if (newest === undefined) return []
+  return [newest.developerMode === true ? ok(words.doctorUnpacked, words.doctorUnpackedOn) : warn(words.doctorUnpacked, words.doctorUnpackedOff)]
 }
 
 const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex')
@@ -149,8 +215,9 @@ export function doctorChecks (input: DoctorInput): Check[] {
     ...nodeTypeChecks(input.env),
     git === undefined ? warn(words.doctorGit, words.doctorGitMissing) : ok(words.doctorGit, git),
     kubo === undefined ? warn(words.doctorKubo, words.doctorKuboMissing) : ok(words.doctorKubo, kubo),
-    orivonCheck(input.env),
+    orivonCheck(input.env, input.entries.at(-1)),
     syncedCheck(input.entries),
+    ...unpackedCheck(input.entries),
     ...projectChecks(input)
   ]
 }
