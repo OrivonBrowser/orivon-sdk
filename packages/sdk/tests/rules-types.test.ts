@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { problem, warning } from '../src/findings.ts'
+import { nameOf } from '../src/compat.ts'
 import { entryShapeRule, typeOf } from '../src/integration-shape.ts'
 import { codesKnownRule, compatRules, hostingRule } from '../src/rules/compat.ts'
 import { codesRule, namespacesRule, schemesRule, tunnelKindsRule, typeRules } from '../src/rules/types.ts'
@@ -109,7 +110,7 @@ describe('entryShapeRule and typeOf', () => {
     expect(named(3).found).toEqual(bad(words.typeMissing(AT, 3)))
     const old = olderEntry()
     old.integrationTypes = old.integrationTypes.filter((type) => type !== 'protocol')
-    expect(typeOf(context(ctx.manifest, {}, { target: old, table: [old, REAL] }), AT, { type: 'protocol' }).found).toEqual(bad(words.typeUnknownToTarget(AT, 'protocol', `the targeted Orivon (${old.tag ?? ''})`)))
+    expect(typeOf(context(ctx.manifest, {}, { target: old, table: [old, REAL] }), AT, { type: 'protocol' }).found).toEqual(bad(words.typeUnknownToTarget(AT, 'protocol', nameOf(old))))
   })
 
   it('refuses a field nobody knows and warns of one only another Orivon knows', () => {
@@ -118,7 +119,7 @@ describe('entryShapeRule and typeOf', () => {
     expect(newer).toEqual(bad(words.unknownField(AT, 'colour')))
     const old = olderEntry()
     const found = entryShapeRule(entryOf(withRoot((manifest) => { manifest['integrations'] = [entry] }, {}, { target: old, table: [old, REAL] })))
-    expect(found).toEqual([warning(MANIFEST_PATH, words.fieldNewerThanTarget(AT, 'loadingScreen', `the targeted Orivon (${old.tag ?? ''})`)), problem(MANIFEST_PATH, words.unknownField(AT, 'colour'))])
+    expect(found).toEqual([warning(MANIFEST_PATH, words.fieldNewerThanTarget(AT, 'loadingScreen', nameOf(old))), problem(MANIFEST_PATH, words.unknownField(AT, 'colour'))])
   })
 
   it('names a missing required member and a word outside the list of its member', () => {
@@ -131,11 +132,11 @@ describe('entryShapeRule and typeOf', () => {
 describe('hostingRule and codesKnownRule', () => {
   it('refuses a hosting the target does not run for the type, by what is declared or by default', () => {
     const hostingFindings = (fields: Record<string, unknown>): ReturnType<typeof hostingRule> => hostingRule(withEntry(replaced(fields)))
-    expect(hostingFindings({ type: 'protocol', schemes: ['web3'], hosting: 'data' })).toEqual(bad(words.hostingNotRun(AT, 'protocol', 'data', ['page', 'component'], `the targeted Orivon (${REAL.tag ?? ''})`)))
-    expect(hostingFindings({ type: 'web3-score', address: 'x.eth', hosting: 'page' })).toEqual(bad(words.hostingNotRun(AT, 'web3-score', 'page', ['data'], `the targeted Orivon (${REAL.tag ?? ''})`)))
+    expect(hostingFindings({ type: 'protocol', schemes: ['web3'], hosting: 'data' })).toEqual(bad(words.hostingNotRun(AT, 'protocol', 'data', ['page', 'component'], nameOf(REAL))))
+    expect(hostingFindings({ type: 'web3-score', address: 'x.eth', hosting: 'page' })).toEqual(bad(words.hostingNotRun(AT, 'web3-score', 'page', ['data'], nameOf(REAL))))
     expect(hostingFindings({ type: 'protocol', schemes: ['web3'] })).toEqual([])
     expect(hostingFindings({ type: 'data-gathering', records: ['arw'], entry: 'g.html' })).toEqual([])
-    expect(hostingFindings({ type: 'data-gathering', records: ['arw'] })).toEqual(bad(words.hostingNotRun(AT, 'data-gathering', 'data', ['page'], `the targeted Orivon (${REAL.tag ?? ''})`)))
+    expect(hostingFindings({ type: 'data-gathering', records: ['arw'] })).toEqual(bad(words.hostingNotRun(AT, 'data-gathering', 'data', ['page'], nameOf(REAL))))
     expect(hostingFindings({ type: 'extension', crx: 'e.crx', hash: '0'.repeat(64) })).toEqual([])
   })
 
@@ -143,10 +144,10 @@ describe('hostingRule and codesKnownRule', () => {
     const old = olderEntry()
     const options = { target: old, table: [old, REAL] }
     const uses = (code: string): ReturnType<typeof codesKnownRule> => codesKnownRule(withEntry((entry) => { entry['uses'] = [{ code, why: 'x' }] }, {}, options))
-    expect(uses('LLM_0_1')).toEqual(bad(words.codeUnknownToTarget(`${AT}.uses[0].code`, 'LLM_0_1', `the targeted Orivon (${old.tag ?? ''})`)))
+    expect(uses('LLM_0_1')).toEqual(bad(words.codeUnknownToTarget(`${AT}.uses[0].code`, 'LLM_0_1', nameOf(old))))
     expect(uses('IPFS_0_1')).toEqual([])
     expect(uses('NOPE_0_1')).toEqual([])
-    expect(codesKnownRule(withEntry((entry) => { entry['codes'] = ['LLM_0_1'] }, {}, options))).toEqual(bad(words.codeUnknownToTarget(`${AT}.codes[0]`, 'LLM_0_1', `the targeted Orivon (${old.tag ?? ''})`)))
+    expect(codesKnownRule(withEntry((entry) => { entry['codes'] = ['LLM_0_1'] }, {}, options))).toEqual(bad(words.codeUnknownToTarget(`${AT}.codes[0]`, 'LLM_0_1', nameOf(old))))
   })
 
   it('runs both from compatRules', () => {

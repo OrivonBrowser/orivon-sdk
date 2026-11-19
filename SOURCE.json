@@ -1,8 +1,9 @@
 {
   "repository": "https://github.com/OrivonBrowser/orivon-mvp",
   "commit": "389060ba561628c69193938436fd8c4dd0a0ecdf",
-  "orivonVersion": "0.0.0",
-  "syncedAt": "2026-11-19T18:43:18.158Z",
+  "orivonVersion": null,
+  "published": false,
+  "syncedAt": "2026-11-19T19:07:44.306Z",
   "files": {
     "packages/contracts/src/account-descriptors.ts": {
       "from": "src/contracts/account-descriptors.ts",
@@ -402,6 +403,6 @@
   },
   "generated": {
     "packages/standards/generated/codes.ts": "sha256:5b051a25c152585aa256a774f1005cc30b50471c4136a690d260fdcc4a2b0c56",
-    "packages/standards/generated/compat.json": "sha256:f1d0c319af941b6e04d193bb94f2a1f7f28a90909d7d19b7993bd4b0369d3b0a"
+    "packages/standards/generated/compat.json": "sha256:acca8f929ad23639c323f7778d5e7fdac14b39e066cf8d0973db5b25e71ba165"
   }
 }

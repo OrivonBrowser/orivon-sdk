@@ -113,7 +113,7 @@ function orivonCheck (env: NodeJS.ProcessEnv): Check {
 
 function syncedCheck (entries: readonly CompatEntry[]): Check {
   const newest = entries.at(-1)
-  return newest === undefined ? fail(words.doctorSynced, words.doctorSyncedNone) : ok(words.doctorSynced, words.doctorSyncedAt(newest.commit, newest.tag, newest.orivonVersion))
+  return newest === undefined ? fail(words.doctorSynced, words.doctorSyncedNone) : ok(words.doctorSynced, words.doctorSyncedAt(newest.commit, newest.orivonVersion))
 }
 
 const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex')

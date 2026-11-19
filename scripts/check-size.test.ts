@@ -47,12 +47,22 @@ describe('checkSize', () => {
     expect(await checkSize(root)).toEqual([])
   })
 
-  it('leaves a file SOURCE.json lists to the side that writes it, and holds a hand-written twin to the limit', async () => {
+  it('leaves a file the manifest yields, and a generated one, to the side that writes it', async () => {
     const root = await makeTree({
-      'SOURCE.json': sourceListing(['packages/p/src/copy.ts']),
-      'packages/p/src/copy.ts': lines(SOURCE_LIMIT + 50),
-      'packages/p/src/mine.ts': lines(SOURCE_LIMIT + 50)
+      'packages/contracts/src/copy.ts': lines(SOURCE_LIMIT + 50),
+      'packages/standards/src/registry.ts': lines(SOURCE_LIMIT + 50),
+      'packages/standards/generated/codes.ts': lines(SOURCE_LIMIT + 50),
+      'packages/contracts/src/mine.test.ts': lines(SOURCE_LIMIT + 50)
     })
-    expect((await checkSize(root)).map((p) => p.file)).toEqual(['packages/p/src/mine.ts'])
+    expect(await checkSize(root)).toEqual([])
+  })
+
+  it('holds a hand-written file to the limit although SOURCE.json lists it', async () => {
+    const root = await makeTree({
+      'SOURCE.json': sourceListing(['packages/p/src/mine.ts', 'packages/p/README.md']),
+      'packages/p/src/mine.ts': lines(SOURCE_LIMIT + 50),
+      'packages/p/README.md': 'x'.repeat(README_LIMIT_BYTES + 1)
+    })
+    expect((await checkSize(root)).map((p) => p.file)).toEqual(['packages/p/README.md', 'packages/p/src/mine.ts'])
   })
 })

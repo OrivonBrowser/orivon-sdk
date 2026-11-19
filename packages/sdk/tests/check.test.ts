@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkManifest, run } from '../src/commands/check.ts'
+import { knownTargets } from '../src/compat.ts'
 import type { Io } from '../src/main.ts'
 import { hint } from '../src/findings.ts'
 import { MANIFEST_PATH, diskSite } from '../src/site.ts'
@@ -107,16 +108,16 @@ describe('check run', () => {
 
   it('targets the Orivon --target names, or the project file does, and refuses one it holds no entry for', async () => {
     const { io, out, err } = capture(FIXTURES)
-    expect(await run(parsed({ config: 'good/orivon-sdk.json', target: REAL.tag as string }), io)).toBe(0)
+    expect(await run(parsed({ config: 'good/orivon-sdk.json', target: REAL.commit.slice(0, 9) }), io)).toBe(0)
     expect(out[0]).toContain('integrations')
     const unknown = capture(FIXTURES)
     expect(await run(parsed({ config: 'good/orivon-sdk.json', target: 'v9.9.9' }), unknown.io)).toBe(2)
-    expect(unknown.err).toEqual([words.usageError(words.unknownTarget('v9.9.9', [REAL.tag as string]))])
+    expect(unknown.err).toEqual([words.usageError(words.unknownTarget('v9.9.9', knownTargets([REAL])))])
     const folder = copyOfGood()
     writeFileSync(join(folder, 'orivon-sdk.json'), '{ "sdk": 1, "orivon": "v9.9.9" }')
     const configured = capture(folder)
     expect(await run(parsed(), configured.io)).toBe(1)
-    expect(configured.out).toEqual([`problem orivon-sdk.json: ${words.configOrivon('v9.9.9', [REAL.tag as string])}`])
+    expect(configured.out).toEqual([`problem orivon-sdk.json: ${words.configOrivon('v9.9.9', knownTargets([REAL]))}`])
     expect(err).toEqual([])
   })
 

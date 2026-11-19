@@ -2,36 +2,74 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { makeTree, removeTrees } from '../fixture.ts'
-import { archiveFiles, nearestTag, orivonVersionOf, resolveCommit } from './archive.ts'
-import { commitFiles, git, makeCheckout } from './git-fixture.ts'
+import { archiveFiles, isPublished, orivonVersionOf, resolveCommit } from './archive.ts'
+import { commitFiles, git, makeCheckout, setPublic } from './git-fixture.ts'
 import { SyncError } from './sync-error.ts'
 
 afterEach(removeTrees)
 
 const FILES = {
-  'package.json': JSON.stringify({ version: '1.2.3' }),
+  'package.json': JSON.stringify({ version: '9.9.9' }),
   'src/contracts/a.ts': 'export const a = 1\n',
   'src/contracts/tests/a.test.ts': 'test\n',
   'docs/readme.md': 'text\n'
 }
 
-describe('nearestTag', () => {
-  it('is null for a checkout with no v* tag, and for a tag that does not start with v', async () => {
+describe('orivonVersionOf', () => {
+  it('is the version of the release tag on exactly this commit, with the v dropped', async () => {
     const { root, commit } = await makeCheckout(FILES)
-    expect(await nearestTag(root, commit)).toBeNull()
-    git(root, 'tag', 'release-1')
-    expect(await nearestTag(root, commit)).toBeNull()
+    git(root, 'tag', 'v0.4.1')
+    expect(await orivonVersionOf(root, commit)).toBe('0.4.1')
+    const { root: pre, commit: candidate } = await makeCheckout(FILES, { tag: 'v1.0.0-rc.1' })
+    expect(await orivonVersionOf(pre, candidate)).toBe('1.0.0-rc.1')
   })
 
-  it('is the nearest v* tag reachable from the commit, not a tag the commit does not reach', async () => {
+  it('is null for a commit after a tag, whatever package.json says, and for a checkout with no tag', async () => {
+    const { root, commit } = await makeCheckout(FILES)
+    expect(await orivonVersionOf(root, commit)).toBeNull()
+    git(root, 'tag', 'v0.1.0')
+    const later = await commitFiles(root, { 'docs/readme.md': 'later\n' })
+    expect(await orivonVersionOf(root, later)).toBeNull()
+    expect(await orivonVersionOf(root, commit)).toBe('0.1.0')
+  })
+
+  it('ignores a tag that is not v followed by a semantic version', async () => {
+    const { root, commit } = await makeCheckout(FILES)
+    for (const tag of ['release-1', 'v0.1', 'vNext', '0.2.0']) git(root, 'tag', tag)
+    expect(await orivonVersionOf(root, commit)).toBeNull()
+  })
+
+  it('refuses a commit that carries two release tags, naming both', async () => {
     const { root, commit } = await makeCheckout(FILES)
     git(root, 'tag', 'v0.1.0')
-    const next = await commitFiles(root, { 'docs/readme.md': 'next\n' })
-    git(root, 'tag', 'v0.2.0')
-    const later = await commitFiles(root, { 'docs/readme.md': 'later\n' })
-    expect(await nearestTag(root, commit)).toBe('v0.1.0')
-    expect(await nearestTag(root, next)).toBe('v0.2.0')
-    expect(await nearestTag(root, later)).toBe('v0.2.0')
+    git(root, 'tag', '-a', '-m', 'second', 'v0.1.1')
+    await expect(orivonVersionOf(root, commit)).rejects.toThrow(/more than one release tag \(v0.1.0, v0.1.1\)/)
+  })
+})
+
+describe('isPublished', () => {
+  it('is true for a commit the remote main holds or has moved past, false for one ahead of it', async () => {
+    const { root, commit } = await makeCheckout(FILES)
+    expect(await isPublished(root, commit, 'origin')).toBe(true)
+    const ahead = await commitFiles(root, { 'docs/readme.md': 'ahead\n' })
+    expect(await isPublished(root, ahead, 'origin')).toBe(false)
+    setPublic(root, ahead)
+    expect(await isPublished(root, commit, 'origin')).toBe(true)
+    expect(await isPublished(root, ahead, 'origin')).toBe(true)
+  })
+
+  it('is false when the checkout holds no main of that remote, and follows the remote name it is given', async () => {
+    const { root, commit } = await makeCheckout(FILES, { published: false })
+    expect(await isPublished(root, commit, 'origin')).toBe(false)
+    setPublic(root, commit, 'public')
+    expect(await isPublished(root, commit, 'origin')).toBe(false)
+    expect(await isPublished(root, commit, 'public')).toBe(true)
+  })
+
+  it('does not take a side branch of the remote for its main', async () => {
+    const { root, commit } = await makeCheckout(FILES, { published: false })
+    git(root, 'update-ref', 'refs/remotes/origin/feature', commit)
+    expect(await isPublished(root, commit, 'origin')).toBe(false)
   })
 })
 
@@ -74,13 +112,5 @@ describe('archiveFiles', () => {
   it('names git when a path is not in the commit', async () => {
     const { root, commit } = await makeCheckout(FILES)
     await expect(archiveFiles(root, commit, ['src/missing'])).rejects.toThrow(/git archive failed.*did not match/)
-  })
-})
-
-describe('orivonVersionOf', () => {
-  it('reads the version of the archived package.json and refuses a missing one', () => {
-    expect(orivonVersionOf(new Map([['package.json', Buffer.from('{"version":"0.3.1"}')]]))).toBe('0.3.1')
-    expect(() => orivonVersionOf(new Map())).toThrow(SyncError)
-    expect(() => orivonVersionOf(new Map([['package.json', Buffer.from('{}')]]))).toThrow(/version/)
   })
 })

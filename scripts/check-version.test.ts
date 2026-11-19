@@ -54,6 +54,24 @@ describe('checkVersion', () => {
       expect(await checkVersion(await makeTree(cleanFiles()))).toEqual([])
     })
 
+    it('names a commit that is no release by its commit, and refuses the released form of it', async () => {
+      const files = cleanFiles()
+      const source = JSON.parse(files['SOURCE.json'] as string) as Record<string, unknown>
+      const unreleased = `${JSON.stringify({ ...source, orivonVersion: null }, null, 2)}\n`
+      const line = compatLine(null, FIXTURE_COMMIT)
+      expect(line).toBe('Synced from Orivon at aaaaaaaaa (no release)')
+      const root = await makeTree({
+        ...files,
+        'SOURCE.json': unreleased,
+        'README.md': `# A page\n\n${line}\n`,
+        'packages/contracts/README.md': `# C\n\n${line}\n`,
+        'packages/standards/README.md': `# S\n\n${line}\n`
+      })
+      expect(await checkVersion(root)).toEqual([])
+      const stale = await makeTree({ ...files, 'SOURCE.json': unreleased })
+      expect((await checkVersion(stale)).map((problem) => problem.file)).toEqual(['README.md', 'packages/contracts/README.md', 'packages/standards/README.md'])
+    })
+
     it('fails when a page says another commit or version', async () => {
       const root = await makeTree({ ...cleanFiles(), 'README.md': '# A page\n\nSynced from Orivon 1.2.3 (bbbbbbbbb)\n' })
       expect(await checkVersion(root)).toEqual([

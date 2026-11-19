@@ -6,7 +6,7 @@ import { applyTransforms } from './transform.ts'
 import { SyncError } from './sync-error.ts'
 
 const tree = orivonTree()
-const ts = (path: string): SourceText => ({ path: `packages/contracts/src/${path}`, text: applyTransforms(tree[`src/contracts/${path}`] as string, ['tsSpecifiers']) })
+const ts = (path: string): SourceText => ({ path: `packages/contracts/src/${path}`, text: applyTransforms(tree[`src/contracts/${path}`] as string, ['tsSpecifiers'], { from: `src/contracts/${path}`, to: `packages/contracts/src/${path}` }) })
 const FILES = ['integrations.ts', 'integration-protocols.ts', 'standards.ts'].map(ts)
 const TYPES = ['name-resolution', 'tunnel', 'extension', 'data-gathering', 'protocol']
 

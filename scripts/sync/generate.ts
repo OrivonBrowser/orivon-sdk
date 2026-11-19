@@ -20,8 +20,8 @@ export interface GeneratedFile {
 
 export interface GenerateMeta {
   commit: string
-  orivonVersion: string
-  tag: string | null
+  orivonVersion: string | null
+  published: boolean
   syncedAt: string
   /** Whether the commit has Developer mode: only a checkout of Orivon can say, so a rebuild with none keeps what the compat entry of the commit recorded. */
   developerMode?: boolean

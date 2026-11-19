@@ -23,7 +23,7 @@ JavaScript and does not need that. Node 22.18 or newer is required.
 
 | Command | What it does |
 |---|---|
-| `check [--target <commit\|tag>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
+| `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `hash [--check] [--config <path>]` | Writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash. With `--check` it writes nothing and fails when either file is stale. |
 | `pack [--kubo] [--config <path>]` | Writes the site folder as a CAR file in the out folder and prints its CID and the package hash. With `--kubo` it asks Kubo for the CID too. |
@@ -61,7 +61,7 @@ relative to the file.
 | `sdk` | Required. Exactly `1`. |
 | `site` | The folder holding `.well-known/orivon.json`. Default `site`. |
 | `out` | Where `pack` writes. Default `out`; it must not be inside the site folder. |
-| `orivon` | The Orivon `check` targets by default: a commit prefix or a tag the compatibility table holds. Default the newest. |
+| `orivon` | What `check` targets by default: a commit prefix or a release version the compatibility table holds. Default the newest. |
 | `listing` | The fields only the publisher can write: `title`, `description`, `git`, `reproduce`, `license`, `picture`, `screenshots`. |
 
 A key not in the table is a problem; a missing file is a problem that says how to write one.

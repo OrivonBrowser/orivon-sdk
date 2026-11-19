@@ -23,6 +23,71 @@ describe('specifiersOf', () => {
     ])
   })
 
+  it('finds an import inside a template substitution, an import type and the forms a shape-matching reader misses', () => {
+    const text = [
+      "import {",
+      '  a',
+      "} from './multi.ts'",
+      "import './side.ts'",
+      "const lazy = import('./lazy.ts')",
+      "const t = `${await import('node:fs')}`",
+      "import x = require('./required.ts')",
+      "type T = typeof import('./typed.ts')",
+      "export * as ns from './ns.ts'",
+      "import type { B } from './b.ts'",
+      'const r = require(`./tpl.ts`)'
+    ].join('\n')
+    expect(specifiersOf(text)).toEqual([
+      { specifier: './multi.ts', line: 3 },
+      { specifier: './side.ts', line: 4 },
+      { specifier: './lazy.ts', line: 5 },
+      { specifier: 'node:fs', line: 6 },
+      { specifier: './required.ts', line: 7 },
+      { specifier: './typed.ts', line: 8 },
+      { specifier: './ns.ts', line: 9 },
+      { specifier: './b.ts', line: 10 },
+      { specifier: './tpl.ts', line: 11 }
+    ])
+  })
+
+  it('reads the code after a regular expression that holds a comment opener', () => {
+    expect(specifiersOf("const r = /[/*]/\nconst lazy = import('node:fs')\n")).toEqual([{ specifier: 'node:fs', line: 2 }])
+    expect(specifiersOf("const r = /[/*]/\nimport x from 'electron'\n")).toEqual([{ specifier: 'electron', line: 2 }])
+  })
+
+  it('finds the path and types directives of a triple-slash reference, and not lib or one below the first statement', () => {
+    const text = [
+      '/// <reference path="../../x" />',
+      '/// <reference path="sibling.d.ts" />',
+      '/// <reference types="node" />',
+      '/// <reference lib="dom" />',
+      "import a from './a.ts'",
+      '/// <reference path="../late" />',
+      ''
+    ].join('\n')
+    expect(specifiersOf(text)).toEqual([
+      { specifier: '../../x', line: 1 },
+      { specifier: './sibling.d.ts', line: 2 },
+      { specifier: 'node', line: 3 },
+      { specifier: './a.ts', line: 5 }
+    ])
+  })
+
+  it('ignores an unstarred block comment, a template literal and a string that quote an import', () => {
+    const text = [
+      '/*',
+      "import x from 'node:fs'",
+      "export { y } from 'electron'",
+      '*/',
+      'const t = `',
+      "import z from 'node:os'",
+      "const w = require('node:net')",
+      '`',
+      "const s = 'import q from \"node:dns\"'"
+    ].join('\n')
+    expect(specifiersOf(text)).toEqual([])
+  })
+
   it('ignores a comment, a string that quotes an import, import.meta and a property named from', () => {
     const text = [
       "// import x from 'node:fs'",
@@ -73,6 +138,26 @@ describe('purityViolations', () => {
     expect(describeViolation(found[0]!)).toBe(
       'packages/contracts/src/a.ts:2: imports "node:fs", which is a module outside the package (a node: module, a third-party package or another @orivon package)'
     )
+  })
+})
+
+describe('purityViolations: what the parser sees that a text reader does not', () => {
+  const pkg = 'contracts'
+  const file = 'packages/contracts/src/a.ts'
+
+  it('names a triple-slash reference that leaves the package, and one that names a package', () => {
+    expect(purityViolations(file, '/// <reference path="../../x" />\n', pkg).map((found) => found.why)).toEqual(['leaves packages/contracts/'])
+    expect(purityViolations(file, '/// <reference types="node" />\n', pkg)).toEqual([expect.objectContaining({ specifier: 'node', line: 1 })])
+    expect(purityViolations(file, '/// <reference path="./b.d.ts" />\n', pkg)).toEqual([])
+  })
+
+  it('names a dynamic import that follows a regular expression holding a comment opener', () => {
+    expect(purityViolations(file, "const r = /[/*]/\nconst lazy = import('node:fs')\n", pkg)).toEqual([expect.objectContaining({ specifier: 'node:fs', line: 2 })])
+  })
+
+  it('names a computed import and an import inside a template substitution', () => {
+    const found = purityViolations(file, "const t = `${require('node:fs')}`\nconst x = import(name)\n", pkg)
+    expect(found.map((violation) => violation.specifier)).toEqual(['node:fs', '<computed>'])
   })
 })
 

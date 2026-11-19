@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { MANIFEST } from './manifest.ts'
 import { applyTransforms, contractsPackage, jsonAttributes, standardCodeSibling, tsSpecifiers } from './transform.ts'
+import type { TransformContext } from './transform.ts'
+
+const STANDARDS: TransformContext = { from: 'src/standards/x.ts', to: 'packages/standards/src/x.ts' }
+const POLICY: TransformContext = { from: 'src/broker/policy/x.ts', to: 'packages/standards/src/x.ts' }
 
 describe('tsSpecifiers', () => {
   it('rewrites the specifier of an import, a type import and an export from', () => {
@@ -31,17 +35,50 @@ describe('tsSpecifiers', () => {
     expect(tsSpecifiers("import { y } from '../y.js'\n")).toBe("import { y } from '../y.ts'\n")
   })
 
-  it('changes nothing in a comment, a string or a statement that is not an import', () => {
+  it('rewrites a side-effect import, a dynamic import and an import type, which a shape-matching reader misses', () => {
+    const before = [
+      "import './side-effect.js'",
+      "const lazy = import('./lazy.js')",
+      "type T = typeof import('./typed.js')",
+      "import x = require('./required.js')",
+      ''
+    ].join('\n')
+    expect(tsSpecifiers(before)).toBe([
+      "import './side-effect.ts'",
+      "const lazy = import('./lazy.ts')",
+      "type T = typeof import('./typed.ts')",
+      "import x = require('./required.ts')",
+      ''
+    ].join('\n'))
+  })
+
+  it('changes nothing in a comment, a string, a template literal or a statement that is not an import', () => {
     const same = [
       "// import { a } from './a.js'",
-      " * export { b } from './b.js'",
+      "/*",
+      "import { b } from './b.js'",
+      " export { c } from './c.js'",
+      '*/',
       "const note = \"import x from './x.js'\"",
-      "const lazy = import('./lazy.js')",
-      "import './side-effect.js'",
+      "const text = `",
+      "import y from './y.js'",
+      "export * from './z.js'",
+      '`',
       "export const x = 1 // from './x.js'",
+      "const o = { from: './o.js' }",
       ''
     ].join('\n')
     expect(tsSpecifiers(same)).toBe(same)
+  })
+
+  it('reads the code after a regular expression that holds a comment opener, a quote or a bracket', () => {
+    expect(tsSpecifiers("const r = /[/*]/\nimport a from './a.js'\nconst q = /['\"]/\nimport b from './b.js'\n")).toBe(
+      "const r = /[/*]/\nimport a from './a.ts'\nconst q = /['\"]/\nimport b from './b.ts'\n"
+    )
+  })
+
+  it('rewrites an import inside a template substitution, and keeps the quote style', () => {
+    expect(tsSpecifiers("const t = `${await import('./a.js')}`\nimport \"./b.js\"\n")).toBe("const t = `${await import('./a.ts')}`\nimport \"./b.ts\"\n")
   })
 
   it('is idempotent and keeps every other byte, line ending and trailing space', () => {
@@ -74,6 +111,20 @@ describe('jsonAttributes', () => {
     expect(jsonAttributes(same)).toBe(same)
   })
 
+  it('leaves a dynamic import, a template literal and an unstarred block comment alone', () => {
+    const same = [
+      "const lazy = import('./lazy.json')",
+      "/*",
+      "import d from './d.json'",
+      '*/',
+      "const t = `",
+      "import e from './e.json'",
+      '`',
+      ''
+    ].join('\n')
+    expect(jsonAttributes(same)).toBe(same)
+  })
+
   it('is idempotent', () => {
     const once = jsonAttributes("import data from './data.json'\n")
     expect(jsonAttributes(once)).toBe(once)
@@ -81,51 +132,74 @@ describe('jsonAttributes', () => {
 })
 
 describe('contractsPackage', () => {
-  it('names the contracts package for the index at any depth, in imports and exports', () => {
-    const before = [
+  it('names the contracts package for the index, wherever the file sits, in imports and exports', () => {
+    expect(contractsPackage([
       "import { USE_LIMITS } from '../contracts/index.js'",
-      "import type { Section } from '../../contracts/index.js'",
-      "export type { X } from '../../../contracts/index.js'",
-      'import type { Y } from "../contracts/index.js"'
-    ].join('\n')
-    expect(contractsPackage(before)).toBe([
+      "export type { X } from '../contracts/index.js'",
+      'import type { Y } from "../contracts/index.js"',
+      "type Z = import('../contracts/index.js').Z",
+      ''
+    ].join('\n'), STANDARDS)).toBe([
       "import { USE_LIMITS } from '@orivon/contracts'",
-      "import type { Section } from '@orivon/contracts'",
       "export type { X } from '@orivon/contracts'",
-      'import type { Y } from "@orivon/contracts"'
+      'import type { Y } from "@orivon/contracts"',
+      "type Z = import('@orivon/contracts').Z",
+      ''
     ].join('\n'))
+    expect(contractsPackage("import type { Section } from '../../contracts/index.js'\n", POLICY)).toBe("import type { Section } from '@orivon/contracts'\n")
+    expect(contractsPackage("import { a } from '../../contracts/index.js'\n", { from: 'src/standards/deep/x.ts', to: 'packages/standards/src/deep/x.ts' })).toBe("import { a } from '@orivon/contracts'\n")
+  })
+
+  it('maps the same file to the same package from two depths, and leaves a specifier that resolves anywhere else for the gate', () => {
+    expect(contractsPackage("import { a } from '../contracts/index.js'\n", STANDARDS)).toBe("import { a } from '@orivon/contracts'\n")
+    expect(contractsPackage("import { a } from '../../contracts/index.js'\n", POLICY)).toBe("import { a } from '@orivon/contracts'\n")
+    const elsewhere = [
+      "import { a } from '../../contracts/index.js'",
+      "import { b } from '../contracts/index.js'"
+    ]
+    expect(contractsPackage(elsewhere[0] as string, STANDARDS)).toBe(elsewhere[0])
+    expect(contractsPackage(elsewhere[1] as string, { from: 'src/standards/decoders/x.ts', to: 'packages/standards/src/decoders/x.ts' })).toBe(elsewhere[1])
+    expect(contractsPackage(elsewhere[1] as string, POLICY)).toBe(elsewhere[1])
   })
 
   it('reaches the closing line of a multi-line list', () => {
-    expect(contractsPackage("import type {\n  A,\n  B\n} from '../contracts/index.js'\n")).toBe("import type {\n  A,\n  B\n} from '@orivon/contracts'\n")
+    expect(contractsPackage("import type {\n  A,\n  B\n} from '../contracts/index.js'\n", STANDARDS)).toBe("import type {\n  A,\n  B\n} from '@orivon/contracts'\n")
   })
 
-  it('leaves another contracts file, a sibling, a comment and a string alone', () => {
+  it('leaves another contracts file, a sibling, a comment, a template and a string alone', () => {
     const same = [
       "import { a } from '../contracts/limits.js'",
       "import { b } from './contracts/index.js'",
       "import { c } from '../contracts/index.ts'",
       "// import { d } from '../contracts/index.js'",
       "const note = \"import x from '../contracts/index.js'\"",
+      "const t = `",
+      "import y from '../contracts/index.js'",
+      '`',
       ''
     ].join('\n')
-    expect(contractsPackage(same)).toBe(same)
+    expect(contractsPackage(same, STANDARDS)).toBe(same)
   })
 
   it('is idempotent', () => {
-    const once = contractsPackage("import { a } from '../contracts/index.js'\n")
-    expect(contractsPackage(once)).toBe(once)
+    const once = contractsPackage("import { a } from '../contracts/index.js'\n", STANDARDS)
+    expect(contractsPackage(once, STANDARDS)).toBe(once)
   })
 })
 
 describe('standardCodeSibling', () => {
   it('turns the broker policy path into a sibling .ts, whatever else the statement lists', () => {
-    expect(standardCodeSibling("import { isGroupId, parseStandardCode } from '../broker/policy/standard-code.js'\n")).toBe("import { isGroupId, parseStandardCode } from './standard-code.ts'\n")
-    expect(standardCodeSibling("import {\n  a,\n  b\n} from '../broker/policy/standard-code.js'\n")).toBe("import {\n  a,\n  b\n} from './standard-code.ts'\n")
-    expect(standardCodeSibling("export { a } from '../broker/policy/standard-code.js'\n")).toBe("export { a } from './standard-code.ts'\n")
+    expect(standardCodeSibling("import { isGroupId, parseStandardCode } from '../broker/policy/standard-code.js'\n", STANDARDS)).toBe("import { isGroupId, parseStandardCode } from './standard-code.ts'\n")
+    expect(standardCodeSibling("import {\n  a,\n  b\n} from '../broker/policy/standard-code.js'\n", STANDARDS)).toBe("import {\n  a,\n  b\n} from './standard-code.ts'\n")
+    expect(standardCodeSibling("export { a } from '../broker/policy/standard-code.js'\n", STANDARDS)).toBe("export { a } from './standard-code.ts'\n")
   })
 
-  it('leaves another broker file, a deeper path, a comment and a string alone', () => {
+  it('resolves the specifier against the file, so a file one folder deeper reaches the sibling from where it will sit', () => {
+    const deeper: TransformContext = { from: 'src/standards/decoders/h.ts', to: 'packages/standards/src/decoders/h.ts' }
+    expect(standardCodeSibling("import { a } from '../../broker/policy/standard-code.js'\n", deeper)).toBe("import { a } from '../standard-code.ts'\n")
+  })
+
+  it('leaves another broker file, a path that resolves elsewhere, a comment and a string alone', () => {
     const same = [
       "import { a } from '../broker/policy/address.js'",
       "import { b } from '../../broker/policy/standard-code.js'",
@@ -133,7 +207,7 @@ describe('standardCodeSibling', () => {
       "const note = \"from '../broker/policy/standard-code.js'\"",
       ''
     ].join('\n')
-    expect(standardCodeSibling(same)).toBe(same)
+    expect(standardCodeSibling(same, STANDARDS)).toBe(same)
   })
 })
 
@@ -147,7 +221,7 @@ describe('applyTransforms', () => {
       "import module from './official/x.json'",
       ''
     ].join('\n')
-    expect(applyTransforms(before, entry.transforms)).toBe([
+    expect(applyTransforms(before, entry.transforms, { from: entry.from, to: 'packages/standards/src/registry.ts' })).toBe([
       "import { satisfiesCode } from './standard-code.ts'",
       "import { USE_LIMITS } from '@orivon/contracts'",
       "import { a } from './floors.ts'",
@@ -158,7 +232,7 @@ describe('applyTransforms', () => {
 
   it('applies each named transform in order and none for an empty list', () => {
     const before = "import a from './a.js'\nimport d from './d.json'\n"
-    expect(applyTransforms(before, [])).toBe(before)
-    expect(applyTransforms(before, ['tsSpecifiers', 'jsonAttributes'])).toBe("import a from './a.ts'\nimport d from './d.json' with { type: 'json' }\n")
+    expect(applyTransforms(before, [], STANDARDS)).toBe(before)
+    expect(applyTransforms(before, ['tsSpecifiers', 'jsonAttributes'], STANDARDS)).toBe("import a from './a.ts'\nimport d from './d.json' with { type: 'json' }\n")
   })
 })

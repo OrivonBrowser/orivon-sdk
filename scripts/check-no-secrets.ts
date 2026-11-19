@@ -19,9 +19,15 @@ export const PATTERNS: readonly (readonly [string, RegExp])[] = [
   ['assigned credential', /(?:api[_-]?key|secret|passwd|password|token)\w*["']?\s*[:=]\s*["'][^"'\s{}$]{16,}["']/i]
 ]
 
-// A line of the table that pins each official standard module to its SHA-256, as Orivon writes it and the sync copies it:
-// `PASSWORD_0_1: '<64 hex>',`. The code names a module and the digest is public, though the pattern above reads the name.
+// The table that pins each official standard module to its SHA-256 is the one place a line like
+// `PASSWORD_0_1: '<64 hex>',` is no credential: the code names a module and the digest is public. The exemption
+// covers that line shape, in that file, for the assigned-credential pattern alone.
+const PIN_FILE = 'packages/standards/src/official/index.ts'
 const MODULE_PIN = /^\s*[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_\d+_\d+: '[0-9a-f]{64}',?\s*$/
+
+function isModulePin (file: string, what: string, line: string): boolean {
+  return file === PIN_FILE && what === 'assigned credential' && MODULE_PIN.test(line)
+}
 
 export async function checkNoSecrets (root: string): Promise<Problem[]> {
   const problems: Problem[] = []
@@ -30,7 +36,7 @@ export async function checkNoSecrets (root: string): Promise<Problem[]> {
     if (text === undefined) continue
     text.split('\n').forEach((line, index) => {
       for (const [what, pattern] of PATTERNS) {
-        if (pattern.test(line) && !MODULE_PIN.test(line)) problems.push({ file, line: index + 1, what: `looks like a ${what}: remove it and rotate the credential` })
+        if (pattern.test(line) && !isModulePin(file, what, line)) problems.push({ file, line: index + 1, what: `looks like a ${what}: remove it and rotate the credential` })
       }
     })
   }

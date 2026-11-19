@@ -3,11 +3,41 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      all_systems:
+        description: Also run the typecheck and the tests on Windows and macOS (once per release)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  # Windows and macOS are not run on every push: Actions minutes are shared across the account's
+  # private repositories. A manual run with all_systems adds them to the matrix.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.all_systems && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        node: ['22.18', '24']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test
+
+  # The guards run once, on one system: they read the repository, not the platform.
   check:
     runs-on: ubuntu-latest
     steps:
@@ -20,10 +50,6 @@ jobs:
 
       - run: npm ci
 
-      - run: npm run typecheck
-
-      - run: npm test
-
       # One step per guard, so the log names the gate that failed.
       - run: npm run check:size
       - run: npm run check:comments
@@ -35,6 +61,7 @@ jobs:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
       - run: npm run check:public-words
       - run: npm run check:version
+      - run: npm run check:licence-files
       - run: npm run check:synced
       - run: npm run check:pure
       - run: npm run check:ambient

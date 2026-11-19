@@ -1,11 +1,11 @@
 // From the files archived at a commit to the files to write, with no I/O: the
 // manifest's entries expanded, their transforms applied, the result hashed.
 import { basename, dirname } from 'node:path'
-import { isDirectoryTarget, isGlob, packageOf } from './manifest.ts'
+import { globPattern, isGlob, packageOf, plainTarget } from './manifest.ts'
 import type { SyncEntry } from './manifest.ts'
 import { isCodeFile, purityViolations } from './purity.ts'
 import type { Violation } from './purity.ts'
-import { sha256, shortSha } from './source-file.ts'
+import { sha256 } from './source-file.ts'
 import { SyncError } from './sync-error.ts'
 import { applyTransforms } from './transform.ts'
 
@@ -24,19 +24,13 @@ export function archivePaths (manifest: readonly SyncEntry[]): string[] {
   return [...new Set(manifest.map((entry) => (isGlob(entry.from) ? dirname(entry.from) : entry.from)))]
 }
 
-function globPattern (from: string): RegExp {
-  const escaped = basename(from).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')
-  return new RegExp(`^${escaped}$`)
-}
-
 function expandEntry (entry: SyncEntry, files: ReadonlyMap<string, Buffer>, commit: string | undefined): { from: string, to: string }[] {
   if (!isGlob(entry.from)) {
     if (!files.has(entry.from)) throw new SyncError(`"${entry.from}" is not in the Orivon commit`)
-    if (entry.recordedInput === true) {
-      if (commit === undefined) throw new SyncError(`"${entry.from}" is a recorded input, which lands in a directory named for the commit: the plan needs the commit`)
-      return [{ from: entry.from, to: `${entry.to}${shortSha(commit)}/${basename(entry.from)}` }]
+    if (entry.recordedInput === true && commit === undefined) {
+      throw new SyncError(`"${entry.from}" is a recorded input, which lands in a directory named for the commit: the plan needs the commit`)
     }
-    return [{ from: entry.from, to: isDirectoryTarget(entry.to) ? `${entry.to}${basename(entry.from)}` : entry.to }]
+    return [{ from: entry.from, to: plainTarget(entry, commit ?? '') }]
   }
   const pattern = globPattern(entry.from)
   const directory = dirname(entry.from)
@@ -61,7 +55,7 @@ export function buildPlan (files: ReadonlyMap<string, Buffer>, manifest: readonl
       const upstream = files.get(from) as Buffer
       const earlier = planned.get(to)
       if (earlier !== undefined) throw new SyncError(`"${from}" and "${earlier.from}" both land on ${to}`)
-      const here = entry.transforms.length === 0 ? upstream : Buffer.from(applyTransforms(decode(upstream, from), entry.transforms))
+      const here = entry.transforms.length === 0 ? upstream : Buffer.from(applyTransforms(decode(upstream, from), entry.transforms, { from, to }))
       if (here.includes(13)) {
         throw new SyncError(`${to} would hold a carriage return, and this repository keeps LF (.gitattributes), so its hash would not hold after a commit`)
       }

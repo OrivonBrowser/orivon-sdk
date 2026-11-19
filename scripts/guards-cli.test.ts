@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanFiles, lines, makeTree, removeTrees } from './fixture.ts'
+import { cleanFiles, lines, makeTree, removeTrees, syncedFiles } from './fixture.ts'
 import { REPO_ROOT } from './lib.ts'
+import { makeRepository } from './sync/git-fixture.ts'
 
 afterEach(removeTrees)
 
@@ -27,19 +28,31 @@ const BAD: readonly (readonly [string, Record<string, string>, string])[] = [
   ['check-no-secrets', { 'a.txt': `PRIVATE_KEY=0x${'ef'.repeat(32)}` }, 'a.txt:1'],
   ['check-public-words', { 'README.md': 'a hidden-thing\n' }, 'README.md:1'],
   ['check-version', { 'packages/sdk/package.json': JSON.stringify({ version: '9.9.9' }) }, 'packages/sdk/package.json'],
+  ['check-licence-files', { 'packages/contracts/LICENSE': 'changed\n' }, 'packages/contracts/LICENSE'],
   ['check-synced', { 'packages/contracts/src/capability-api.ts': 'export {}\n' }, 'packages/contracts/src/capability-api.ts'],
+  ['check-published', { 'SOURCE.json': syncedFiles(false)['SOURCE.json'] as string }, 'records published: false'],
   ['check-pure', { 'packages/contracts/src/capability-api.ts': "import fs from 'node:fs'\n" }, 'packages/contracts/src/capability-api.ts:1'],
   ['check-ambient', { 'packages/contracts/globals.d.ts': "import type { Orivon } from './src/index.ts'\nexport type { Orivon }\n" }, 'packages/contracts/globals.d.ts']
 ]
 
+// check-public-words reads the files git tracks, so its tree is a repository.
+const treeFor = (guard: string, files: Record<string, string>): Promise<string> => (guard === 'check-public-words' ? makeRepository(files) : makeTree(files))
+
 describe.each(BAD)('%s', (guard, bad, where) => {
   it('exits 0 on a clean tree', async () => {
-    const result = await exitOf(guard, await makeTree(cleanFiles()))
+    const result = await exitOf(guard, await treeFor(guard, cleanFiles()))
     expect(result).toEqual({ code: 0, out: `${guard.replace('check-', 'check:')}: ok\n` })
   })
 
+  it('exits 1 and names the missing package.json when the root is not a repository, never ok', async () => {
+    const root = await makeTree({})
+    const result = await exitOf(guard, join(root, 'nonexistent'))
+    expect(result.code).toBe(1)
+    expect(result.out).toContain(join(root, 'nonexistent', 'package.json'))
+  })
+
   it('exits 1 and names the violation on a bad tree', async () => {
-    const result = await exitOf(guard, await makeTree({ ...cleanFiles(), ...bad }))
+    const result = await exitOf(guard, await treeFor(guard, { ...cleanFiles(), ...bad }))
     expect(result.code).toBe(1)
     expect(result.out).toContain(where)
   })
@@ -66,18 +79,27 @@ describe('check-public-words without its list', () => {
   })
 })
 
+// Guards that belong to a release, not to every change: development syncs from a commit the public repository does not
+// hold yet on purpose, so these run first in the release workflow and nowhere else.
+const RELEASE_ONLY = ['check:published']
+
+async function everyDayGuards (): Promise<{ scripts: Record<string, string>, names: string[] }> {
+  const scripts = (JSON.parse(await readFile(join(REPO_ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts
+  return { scripts, names: Object.keys(scripts).filter((name) => name.startsWith('check:') && !RELEASE_ONLY.includes(name)) }
+}
+
 describe('npm run check', () => {
-  it('chains every check:* script of package.json, in file order', async () => {
-    const scripts = (JSON.parse(await readFile(join(REPO_ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts
-    const guards = Object.keys(scripts).filter((name) => name.startsWith('check:'))
-    expect(guards.length).toBeGreaterThanOrEqual(BAD.length)
-    expect(scripts['check']?.split(' && ')).toEqual(guards.map((name) => `npm run ${name}`))
+  it('chains every check:* script of package.json but the release-only ones, in file order', async () => {
+    const { scripts, names } = await everyDayGuards()
+    expect(names.length + RELEASE_ONLY.length).toBeGreaterThanOrEqual(BAD.length)
+    expect(scripts['check']?.split(' && ')).toEqual(names.map((name) => `npm run ${name}`))
+    for (const name of RELEASE_ONLY) expect(scripts[name], name).toBeDefined()
   })
 
-  it('has a step of its own in CI for each check:* script', async () => {
-    const scripts = (JSON.parse(await readFile(join(REPO_ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts
+  it('has a step of its own in CI for each of those, and none for a release-only guard', async () => {
+    const { names } = await everyDayGuards()
     const workflow = await readFile(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
     const steps = [...workflow.matchAll(/^\s*- run: npm run (check:[\w-]+)\s*$/gm)].map((match) => match[1])
-    expect(steps).toEqual(Object.keys(scripts).filter((name) => name.startsWith('check:')))
+    expect(steps).toEqual(names)
   })
 })

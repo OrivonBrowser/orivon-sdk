@@ -4,10 +4,15 @@ import { shortSha } from './source-file.ts'
 
 export const COMPAT_PAGES = ['README.md', 'packages/contracts/README.md', 'packages/standards/README.md'] as const
 
-const COMPAT_LINE = /^Synced from Orivon \S+ \([0-9a-f]{7,40}\)[ \t]*$/m
+const COMPAT_LINE = /^Synced from Orivon (?:\S+ \([0-9a-f]{7,40}\)|at [0-9a-f]{7,40} \(no release\))[ \t]*$/m
 
-export function compatLine (orivonVersion: string, commit: string): string {
-  return `Synced from Orivon ${orivonVersion} (${shortSha(commit)})`
+/** How a page names the Orivon the copies came from: its version when the commit is a release, else its commit. */
+export function orivonLabel (orivonVersion: string | null, commit: string): string {
+  return orivonVersion === null ? `Orivon at ${shortSha(commit)} (no release)` : `Orivon ${orivonVersion}`
+}
+
+export function compatLine (orivonVersion: string | null, commit: string): string {
+  return `Synced from ${orivonLabel(orivonVersion, commit)}${orivonVersion === null ? '' : ` (${shortSha(commit)})`}`
 }
 
 /** The page's compatibility line, or undefined when it has none. */

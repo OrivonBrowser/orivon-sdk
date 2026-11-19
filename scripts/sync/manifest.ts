@@ -2,6 +2,9 @@
 // per source; a file Orivon has and this repository does not take is listed in
 // NOT_SYNCED with the reason.
 
+import { posix } from 'node:path'
+import { shortSha } from './source-file.ts'
+
 export type TransformName = 'tsSpecifiers' | 'jsonAttributes' | 'contractsPackage' | 'standardCodeSibling'
 
 export interface SyncEntry {
@@ -79,6 +82,41 @@ export function isGlob (from: string): boolean {
 
 export function isDirectoryTarget (to: string): boolean {
   return to.endsWith('/')
+}
+
+/** The pattern a glob entry's last segment stands for, matched against the names of the files directly in its directory. */
+export function globPattern (from: string): RegExp {
+  const escaped = posix.basename(from).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')
+  return new RegExp(`^${escaped}$`)
+}
+
+/** Where a plain (not glob) entry lands; a recorded input lands in a directory named for the commit. */
+export function plainTarget (entry: SyncEntry, commit: string): string {
+  const name = posix.basename(entry.from)
+  if (entry.recordedInput === true) return `${entry.to}${shortSha(commit)}/${name}`
+  return isDirectoryTarget(entry.to) ? `${entry.to}${name}` : entry.to
+}
+
+/** The paths the manifest yields without reading Orivon: the target of each plain entry, for a sync of `commit`. */
+export function plainTargets (commit: string, manifest: readonly SyncEntry[] = MANIFEST): string[] {
+  return manifest.filter((entry) => !isGlob(entry.from)).map((entry) => plainTarget(entry, commit)).sort()
+}
+
+function yields (entry: SyncEntry, path: string, commit: string | undefined): boolean {
+  if (isGlob(entry.from)) return `${posix.dirname(path)}/` === entry.to && globPattern(entry.from).test(posix.basename(path))
+  if (commit !== undefined) return plainTarget(entry, commit) === path
+  if (entry.recordedInput !== true) return plainTarget(entry, '') === path
+  const name = posix.basename(entry.from)
+  return path.startsWith(entry.to) && /^[0-9a-f]{9}$/.test(posix.dirname(path.slice(entry.to.length))) && posix.basename(path) === name
+}
+
+/**
+ * Whether the manifest yields `path`: it is the target of a plain entry, or a file a glob entry would put in its
+ * directory. Without a `commit`, a recorded input of any commit counts. The one function every guard asks, so that
+ * what one calls a synced file the others call so too.
+ */
+export function manifestYields (path: string, commit?: string, manifest: readonly SyncEntry[] = MANIFEST): boolean {
+  return manifest.some((entry) => yields(entry, path, commit))
 }
 
 /** The workspace directory name an entry belongs to, or undefined when neither `package` nor `to` names one. */

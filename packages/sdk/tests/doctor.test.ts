@@ -76,8 +76,8 @@ describe('doctorChecks', () => {
     expect(rowOf(checks, words.doctorNodeFlag)).toEqual({ level: 'ok', what: words.doctorNodeFlag, detail: words.doctorNodeFlagOk })
   })
 
-  it('names the synced commit with its tag and version', () => {
-    expect(rowOf(doctorChecks(input({ PATH: folder() })), words.doctorSynced)).toEqual({ level: 'ok', what: words.doctorSynced, detail: words.doctorSyncedAt(REAL.commit, REAL.tag, REAL.orivonVersion) })
+  it('names the synced commit with its release version, or as no release', () => {
+    expect(rowOf(doctorChecks(input({ PATH: folder() })), words.doctorSynced)).toEqual({ level: 'ok', what: words.doctorSynced, detail: words.doctorSyncedAt(REAL.commit, REAL.orivonVersion) })
     expect(rowOf(doctorChecks(input({ PATH: folder() }, { entries: [] })), words.doctorSynced)?.level).toBe('fail')
   })
 

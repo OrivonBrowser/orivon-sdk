@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMPAT_INPUTS_DIR, MANIFEST, NOT_SYNCED, isGlob, manifestProblems, packageOf, packageOfPath, syncedDirectories } from './manifest.ts'
+import { COMPAT_INPUTS_DIR, MANIFEST, NOT_SYNCED, globPattern, isGlob, manifestProblems, manifestYields, packageOf, packageOfPath, plainTargets, syncedDirectories } from './manifest.ts'
 
 describe('MANIFEST', () => {
   it('lists the contracts, their surface snapshot and the WIT file', () => {
@@ -104,5 +104,44 @@ describe('manifestProblems', () => {
       'entry "a/*.ts": a recorded input is one file and needs a directory `to`',
       'entry "a/b.ts": a recorded input is one file and needs a directory `to`'
     ])
+  })
+})
+
+describe('manifestYields and plainTargets', () => {
+  const COMMIT = 'abcdef0123456789abcdef0123456789abcdef01'
+
+  it('turns a glob into a pattern on the names directly in its directory', () => {
+    expect(globPattern('src/contracts/*.ts').test('index.ts')).toBe(true)
+    expect(globPattern('src/contracts/*.ts').test('index.d.ts')).toBe(true)
+    expect(globPattern('src/contracts/*.ts').test('indexXts')).toBe(false)
+    expect(globPattern('a/*.json').test('x.json.bak')).toBe(false)
+  })
+
+  it('lists the target of each plain entry, a recorded input under the directory of the commit', () => {
+    const targets = plainTargets(COMMIT)
+    expect(targets).toContain('packages/contracts/surface.txt')
+    expect(targets).toContain('packages/standards/src/registry.ts')
+    expect(targets).toContain(`${COMPAT_INPUTS_DIR}abcdef012/install-plan.ts`)
+    expect(targets.some((path) => path.includes('*'))).toBe(false)
+    expect(targets).toEqual([...targets].sort())
+  })
+
+  it('yields the plain targets and what a glob would put in its directory, and nothing else', () => {
+    expect(manifestYields('packages/contracts/surface.txt')).toBe(true)
+    expect(manifestYields('packages/contracts/src/anything.ts')).toBe(true)
+    expect(manifestYields('packages/standards/src/official/anything.json')).toBe(true)
+    expect(manifestYields('packages/contracts/src/anything.json')).toBe(false)
+    expect(manifestYields('packages/contracts/src/deep/anything.ts')).toBe(false)
+    expect(manifestYields('packages/contracts/globals.d.ts')).toBe(false)
+    expect(manifestYields('scripts/ok.ts')).toBe(false)
+  })
+
+  it('reads a recorded input as the file of one commit, or of any commit when none is asked', () => {
+    expect(manifestYields(`${COMPAT_INPUTS_DIR}abcdef012/install-plan.ts`, COMMIT)).toBe(true)
+    expect(manifestYields(`${COMPAT_INPUTS_DIR}000000000/install-plan.ts`, COMMIT)).toBe(false)
+    expect(manifestYields(`${COMPAT_INPUTS_DIR}000000000/install-plan.ts`)).toBe(true)
+    expect(manifestYields(`${COMPAT_INPUTS_DIR}abcdef012/other.ts`)).toBe(false)
+    expect(manifestYields(`${COMPAT_INPUTS_DIR}not-a-sha/install-plan.ts`)).toBe(false)
+    expect(manifestYields(`${COMPAT_INPUTS_DIR}install-plan.ts`)).toBe(false)
   })
 })

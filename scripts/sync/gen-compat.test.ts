@@ -11,11 +11,11 @@ const COMMIT = 'c'.repeat(40)
 const INPUTS: CompatInputs = {
   commit: COMMIT,
   orivonVersion: '1.2.3',
-  tag: 'v1.2.0',
+  published: true,
   syncedAt: '2026-05-05T00:00:00.000Z',
   contracts: ['integrations.ts', 'integration-protocols.ts', 'standards.ts', 'manifest.ts'].map((name) => ({
     path: `packages/contracts/src/${name}`,
-    text: applyTransforms(tree[`src/contracts/${name}`] as string, ['tsSpecifiers'])
+    text: applyTransforms(tree[`src/contracts/${name}`] as string, ['tsSpecifiers'], { from: `src/contracts/${name}`, to: `packages/contracts/src/${name}` })
   })),
   installPlan: INSTALL_PLAN,
   manifestLoader: MANIFEST_LOADER,
@@ -39,10 +39,10 @@ function failureOf (run: () => unknown): string {
 describe('compatEntry', () => {
   const entry = compatEntry(INPUTS)
 
-  it('holds the commit, the version, the tag and the time as given, in the order a reader looks for them', () => {
-    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'tag', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'reservedTopLevelDomains', 'reservedSchemes', 'reservedSchemePrefixes', 'developerMode'])
-    expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', tag: 'v1.2.0', syncedAt: '2026-05-05T00:00:00.000Z' })
-    expect(compatEntry({ ...INPUTS, tag: null }).tag).toBeNull()
+  it('holds the commit, the version, whether it is published and the time as given, in the order a reader looks for them', () => {
+    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'reservedTopLevelDomains', 'reservedSchemes', 'reservedSchemePrefixes', 'developerMode'])
+    expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', published: true, syncedAt: '2026-05-05T00:00:00.000Z' })
+    expect(compatEntry({ ...INPUTS, orivonVersion: null, published: false })).toMatchObject({ orivonVersion: null, published: false })
   })
 
   it('says which hostings each type runs, with an empty list for a type the build does not run', () => {
@@ -123,8 +123,16 @@ describe('withEntry', () => {
 
   it('replaces the entry of the same commit, in the place its time gives', () => {
     const entries = [at('1'.repeat(40), '2026-01-01T00:00:00.000Z'), at('2'.repeat(40), '2026-02-01T00:00:00.000Z')]
-    const replaced = withEntry(entries, at('1'.repeat(40), '2026-03-01T00:00:00.000Z', { tag: 'v9.9.9' }))
-    expect(replaced.map((entry) => [entry.commit.slice(0, 1), entry.tag])).toEqual([['2', 'v1.2.0'], ['1', 'v9.9.9']])
+    const replaced = withEntry(entries, at('1'.repeat(40), '2026-03-01T00:00:00.000Z', { orivonVersion: '9.9.9' }))
+    expect(replaced.map((entry) => [entry.commit.slice(0, 1), entry.orivonVersion])).toEqual([['2', '1.2.3'], ['1', '9.9.9']])
+  })
+
+  it('drops every unpublished entry when the new one is published, and keeps them while it is not', () => {
+    const open = at('1'.repeat(40), '2026-01-01T00:00:00.000Z', { published: false })
+    const public1 = at('2'.repeat(40), '2026-02-01T00:00:00.000Z')
+    const ahead = at('3'.repeat(40), '2026-03-01T00:00:00.000Z', { published: false })
+    expect(withEntry([open, public1], at('4'.repeat(40), '2026-04-01T00:00:00.000Z')).map((entry) => entry.commit.slice(0, 1))).toEqual(['2', '4'])
+    expect(withEntry([open, public1], ahead).map((entry) => entry.commit.slice(0, 1))).toEqual(['1', '2', '3'])
   })
 
   it('orders by the time each was synced, and keeps the file order for equal times', () => {
@@ -149,6 +157,12 @@ describe('generateCompat', () => {
   it('round-trips through its own reader', () => {
     const entries = [compatEntry(INPUTS)]
     expect(parseCompat(serializeCompat(entries))).toEqual(entries)
+  })
+
+  it('reads an entry that does not say it is published as unpublished', () => {
+    const { published: _published, ...old } = compatEntry(INPUTS)
+    const [entry] = parseCompat(JSON.stringify({ entries: [old] }))
+    expect(entry?.published).toBe(false)
   })
 
   it('refuses a file that is not what it writes, saying to restore it', () => {

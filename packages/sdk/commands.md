@@ -50,7 +50,7 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | git | not on the PATH (warn) |
 | Kubo | not on the PATH (warn, it is optional) |
 | Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT` (warn: Developer mode needs it) |
-| Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit, version and tag |
+| Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and the release version, or that the commit is no release |
 | Project | in a folder with an `orivon-sdk.json`, the file has problems (fail); without one the row says the project checks are skipped |
 | Vendored runtime | in a project folder, once this repository holds the page runtime: `site/vendor/orivon-integration.js` differs from it (warn); the row is left out until then |
 | `out/` writable | in a project folder, the output folder cannot be written (fail) |

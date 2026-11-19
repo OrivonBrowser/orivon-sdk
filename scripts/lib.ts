@@ -1,6 +1,6 @@
 // The shared parts of every guard: finding files, one problem shape, one report.
 import { readdir, readFile } from 'node:fs/promises'
-import { realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -20,13 +20,7 @@ export interface WalkOptions {
   skip?: RegExp
 }
 
-/**
- * Every regular file under `dir`, as paths relative to it with forward
- * slashes, sorted. Symlinks are ignored, so a link cannot loop the walk or
- * lead it out of the tree. A missing `dir` has no files.
- */
-export async function walk (dir: string, options: WalkOptions = {}): Promise<string[]> {
-  const skip = options.skip ?? DEFAULT_SKIP
+async function traverse (dir: string, skip: RegExp | undefined, links: string[] | undefined): Promise<string[]> {
   const found: string[] = []
   async function visit (relative: string): Promise<void> {
     let entries
@@ -39,8 +33,10 @@ export async function walk (dir: string, options: WalkOptions = {}): Promise<str
     }
     for (const entry of entries) {
       const path = relative === '' ? entry.name : `${relative}/${entry.name}`
-      if (entry.isDirectory()) {
-        if (!skip.test(entry.name)) await visit(path)
+      if (entry.isSymbolicLink()) {
+        links?.push(path)
+      } else if (entry.isDirectory()) {
+        if (skip === undefined || !skip.test(entry.name)) await visit(path)
       } else if (entry.isFile()) {
         found.push(path)
       }
@@ -48,6 +44,30 @@ export async function walk (dir: string, options: WalkOptions = {}): Promise<str
   }
   await visit('')
   return found.sort()
+}
+
+/**
+ * Every regular file under `dir`, as paths relative to it with forward
+ * slashes, sorted. Symlinks are ignored, so a link cannot loop the walk or
+ * lead it out of the tree. A missing `dir` has no files.
+ */
+export async function walk (dir: string, options: WalkOptions = {}): Promise<string[]> {
+  return traverse(dir, options.skip ?? DEFAULT_SKIP, undefined)
+}
+
+export interface Tree {
+  files: string[]
+  symlinks: string[]
+}
+
+/**
+ * Everything under `dir` with no directory skipped: for a directory the sync owns, a file in `out/` or a link is as
+ * much a hand edit as any other. Symlinks are listed and never followed.
+ */
+export async function walkTree (dir: string): Promise<Tree> {
+  const symlinks: string[] = []
+  const files = await traverse(dir, undefined, symlinks)
+  return { files, symlinks: symlinks.sort() }
 }
 
 /** The file as UTF-8 text, or undefined when it holds a NUL byte: a binary file no text guard reads. */
@@ -83,8 +103,20 @@ export function isInvokedDirectly (metaUrl: string): boolean {
   }
 }
 
-/** The directory a guard checks: its first argument, or this repository. */
+/** Why `root` is not a repository root, or undefined: a guard that finds nothing where it looked would report ok. */
+export function rootProblem (root: string): string | undefined {
+  const marker = join(root, 'package.json')
+  return existsSync(marker) ? undefined : `${marker} does not exist: pass the repository root`
+}
+
+/** The directory a guard checks: its first argument, or this repository. A guard run on anything else stops with exit 1. */
 export function rootFromArgv (argv: readonly string[] = process.argv): string {
   const given = argv[2]
-  return given === undefined ? REPO_ROOT : resolve(given)
+  const root = given === undefined ? REPO_ROOT : resolve(given)
+  const problem = rootProblem(root)
+  if (problem !== undefined) {
+    process.stderr.write(`${problem}\n`)
+    process.exit(1)
+  }
+  return root
 }

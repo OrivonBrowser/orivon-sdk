@@ -1,7 +1,9 @@
 // Writes packages/standards/generated/compat.json: for each Orivon commit this
 // repository was synced from, which integration types, hostings and codes that
-// Orivon runs and the limits and shapes it enforces. The file only grows, one
-// entry per commit, so a tool can tell what an older Orivon accepted.
+// Orivon runs and the limits and shapes it enforces. The file grows one entry
+// per commit, so a tool can tell what an older Orivon accepted; an entry for a
+// commit not yet public is dropped once a sync lands on a public one, because
+// no release ever ran it.
 import { DATA_WHEN_NO_CODE, readBundleEntries, readHostingRule, readManifestBytes, readReservedNames, readRunnable } from './compat-sources.ts'
 import type { HostingRule } from './compat-sources.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape } from './compat-contracts.ts'
@@ -16,9 +18,10 @@ export const DEVELOPER_MODE_DIR = 'src/main/unpacked/'
 
 export interface CompatEntry {
   commit: string
-  orivonVersion: string
-  /** The nearest `v*` tag reachable from the commit, or null when there is none. */
-  tag: string | null
+  /** The version of the exact `v*` tag at the commit, or null when the commit is no release. */
+  orivonVersion: string | null
+  /** Whether the commit was reachable from the public repository's main when it was synced. */
+  published: boolean
   syncedAt: string
   /** The hostings the build runs for each type; `none` is a type that runs as a browser extension, and an empty list a type it does not run. */
   runnable: Record<string, string[]>
@@ -42,8 +45,8 @@ export interface CompatEntry {
 
 export interface CompatInputs {
   commit: string
-  orivonVersion: string
-  tag: string | null
+  orivonVersion: string | null
+  published: boolean
   syncedAt: string
   /** The contracts' source files, as written in this repository. */
   contracts: readonly SourceText[]
@@ -91,7 +94,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
   return {
     commit: inputs.commit,
     orivonVersion: inputs.orivonVersion,
-    tag: inputs.tag,
+    published: inputs.published,
     syncedAt: inputs.syncedAt,
     runnable: runnableTable(readRunnable(inputs.installPlan), constants.integrationTypes, hostings),
     defaultHosting: hostingTable(readHostingRule(inputs.manifestLoader), constants.integrationTypes, hostings),
@@ -112,7 +115,7 @@ function isEntry (value: unknown): value is CompatEntry {
   return typeof entry === 'object' && entry !== null && typeof entry.commit === 'string' && typeof entry.syncedAt === 'string'
 }
 
-/** The entries of an existing compat.json, or a sentence on what is wrong with it. */
+/** The entries of an existing compat.json, or a sentence on what is wrong with it. An entry that does not say it is published is not. */
 export function parseCompat (text: string): CompatEntry[] {
   let data: unknown
   try {
@@ -122,12 +125,15 @@ export function parseCompat (text: string): CompatEntry[] {
   }
   const entries = (data as { entries?: unknown } | null)?.entries
   if (!Array.isArray(entries) || !entries.every(isEntry)) throw new SyncError(`${COMPAT_FILE} is not { "entries": [ { "commit", "syncedAt", ... } ] }: restore it from git`)
-  return entries
+  return entries.map((entry) => ({ ...entry, published: entry.published === true }))
 }
 
-/** `previous` with `entry` in place of any entry of the same commit, ordered by when each was synced; the other entries are kept as they were. */
+/**
+ * `previous` with `entry` in place of any entry of the same commit, ordered by when each was synced; the other entries
+ * are kept as they were, except that a published `entry` drops every entry that is not published.
+ */
 export function withEntry (previous: readonly CompatEntry[], entry: CompatEntry): CompatEntry[] {
-  const kept = previous.filter((other) => other.commit !== entry.commit)
+  const kept = previous.filter((other) => other.commit !== entry.commit && (!entry.published || other.published === true))
   return [...kept, entry].map((value, index) => ({ value, index })).sort((a, b) => a.value.syncedAt.localeCompare(b.value.syncedAt) || a.index - b.index).map(({ value }) => value)
 }
 

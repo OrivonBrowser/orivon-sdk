@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto'
 import { createTestHost, loadEntry, runCodeVectors } from '@orivon/integration/test-host'
 import { OFFICIAL_MODULES } from '@orivon/standards'
 import { describe, expect, it } from 'vitest'
+import { loadCompat, nameOf } from '../src/compat.ts'
+import type { CompatEntry } from '../src/compat.ts'
 import * as words from '../src/words.ts'
 import { MANIFEST, BASE_MANIFEST } from './bundle-fixtures.ts'
 import { project, run, temporary } from './bundle-support.ts'
@@ -190,7 +192,7 @@ describe('test on entries that have no page to run', () => {
     const ran = await run(root, NO_ENV, 'test')
     expect(ran.code).toBe(1)
     expect(ran.out[0]).toBe(words.testNoPage('no-page'))
-    expect(ran.out[1]).toMatch(/^odd: type "telepathy" is not one the targeted Orivon \(v[\d.]+\) knows/)
+    expect(ran.out[1]).toBe(words.testTypeUnknown('odd', 'telepathy', nameOf(loadCompat().at(-1) as CompatEntry)))
   })
 
   it('fails a manifest that declares nothing to test, and a project that is not one', async () => {

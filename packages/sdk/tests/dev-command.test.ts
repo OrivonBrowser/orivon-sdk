@@ -2,7 +2,7 @@ import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseArgs } from '../src/args.ts'
-import { nameOf } from '../src/compat.ts'
+import { knownTargets, nameOf } from '../src/compat.ts'
 import { run as dev, spec } from '../src/commands/dev.ts'
 import type { DevOptions } from '../src/commands/dev.ts'
 import * as words from '../src/words.ts'
@@ -81,7 +81,7 @@ describe('dev --no-watch in an Orivon that has Developer mode', () => {
     writeFileSync(join(root, 'orivon-sdk.json'), '{"sdk": 1, "orivon": "v9.9.9"}\n')
     const ran = await runDev(root, ['--no-watch'], { table: [WITH_MODE] })
     expect(ran.code).toBe(1)
-    expect(ran.out.at(-1)).toBe(`problem orivon-sdk.json: ${words.configOrivon('v9.9.9', [WITH_MODE.tag ?? WITH_MODE.commit.slice(0, 9)])}`)
+    expect(ran.out.at(-1)).toBe(`problem orivon-sdk.json: ${words.configOrivon('v9.9.9', knownTargets([WITH_MODE]))}`)
   })
 })
 

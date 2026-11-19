@@ -4,7 +4,7 @@
 // except the tag, which `--against` looks up again.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { walk } from '../lib.ts'
+import { walkTree } from '../lib.ts'
 import type { Problem } from '../lib.ts'
 import { COMPAT_FILE, parseCompat } from './gen-compat.ts'
 import { OFFICIAL_DIR } from './gen-code-types.ts'
@@ -26,7 +26,7 @@ async function inputsOnDisk (root: string, commit: string): Promise<Map<string, 
   const directories = [OFFICIAL_DIR, 'packages/contracts/src/', 'packages/sdk/src/synced/', `${COMPAT_INPUTS_DIR}${shortSha(commit)}/`]
   const files = new Map<string, Buffer>()
   for (const directory of directories) {
-    for (const file of await walk(join(root, directory))) {
+    for (const file of (await walkTree(join(root, directory))).files) {
       const bytes = await readBytes(root, `${directory}${file}`)
       if (bytes !== undefined) files.set(`${directory}${file}`, bytes)
     }
@@ -34,12 +34,12 @@ async function inputsOnDisk (root: string, commit: string): Promise<Map<string, 
   return files
 }
 
-/** The tag the compat entry of `commit` records; undefined when the file has no such entry. */
-function recordedTag (compat: string, commit: string): string | null | undefined {
+/** Whether compat.json holds an entry for `commit`. */
+function hasEntry (compat: string, commit: string): boolean {
   try {
-    return parseCompat(compat).find((entry) => entry.commit === commit)?.tag
+    return parseCompat(compat).some((entry) => entry.commit === commit)
   } catch {
-    return undefined
+    return false
   }
 }
 
@@ -56,6 +56,9 @@ export async function generatedProblems (root: string, source: SourceFile): Prom
   const disk = await onDisk(root, GENERATED_FILES)
   const problems: Problem[] = []
   const sound: string[] = []
+  for (const path of Object.keys(source.generated)) {
+    if (!(GENERATED_FILES as readonly string[]).includes(path)) problems.push({ file: SOURCE_FILE, what: `lists "${path}" under "generated", which no generator writes: remove the entry, or ${RESYNC}` })
+  }
   for (const path of GENERATED_FILES) {
     const recorded = source.generated[path]
     const bytes = disk.get(path)
@@ -66,10 +69,9 @@ export async function generatedProblems (root: string, source: SourceFile): Prom
   }
   if (sound.length < GENERATED_FILES.length) return problems
   const compat = disk.get(COMPAT_FILE)?.toString('utf8') ?? ''
-  const tag = recordedTag(compat, source.commit)
-  if (tag === undefined) return [...problems, { file: COMPAT_FILE, what: `has no entry for ${source.commit}, the commit ${SOURCE_FILE} names: ${RESYNC}` }]
+  if (!hasEntry(compat, source.commit)) return [...problems, { file: COMPAT_FILE, what: `has no entry for ${source.commit}, the commit ${SOURCE_FILE} names: ${RESYNC}` }]
   try {
-    const rebuilt = generate(await inputsOnDisk(root, source.commit), { commit: source.commit, orivonVersion: source.orivonVersion, tag, syncedAt: source.syncedAt }, compat)
+    const rebuilt = generate(await inputsOnDisk(root, source.commit), { commit: source.commit, orivonVersion: source.orivonVersion, published: source.published, syncedAt: source.syncedAt }, compat)
     return [...problems, ...differences(rebuilt, disk, `is not what the generator writes from the synced files and the recorded Orivon sources: ${RESYNC}`)]
   } catch (error) {
     if (!(error instanceof SyncError)) throw error
@@ -77,19 +79,19 @@ export async function generatedProblems (root: string, source: SourceFile): Prom
   }
 }
 
-/** With an Orivon checkout: the generated files rebuilt from the files its commit yields, the tag looked up there again. */
+/** With an Orivon checkout: the generated files rebuilt from the files its commit yields, the version, the published flag and whether Developer mode is there looked up again. */
 export async function generatedAgainst (
   root: string,
   source: SourceFile,
   plan: ReadonlyMap<string, Buffer>,
-  version: string,
-  tag: string | null
+  found: { version: string | null, published: boolean, developerMode: boolean }
 ): Promise<Problem[]> {
   const disk = await onDisk(root, GENERATED_FILES)
   try {
     const compat = disk.get(COMPAT_FILE)?.toString('utf8')
-    const rebuilt = generate(plan, { commit: source.commit, orivonVersion: version, tag, syncedAt: source.syncedAt }, compat)
-    return differences(rebuilt, disk, `is not what the generator writes from ${source.commit} of the Orivon checkout (its tag is ${tag ?? 'none'}): ${RESYNC}`)
+    const rebuilt = generate(plan, { commit: source.commit, orivonVersion: found.version, published: found.published, syncedAt: source.syncedAt, developerMode: found.developerMode }, compat)
+    const seen = `its Orivon version is ${found.version ?? 'none'}, published ${String(found.published)}, Developer mode ${found.developerMode ? 'present' : 'absent'}`
+    return differences(rebuilt, disk, `is not what the generator writes from ${source.commit} of the Orivon checkout (${seen}): ${RESYNC}`)
   } catch (error) {
     if (!(error instanceof SyncError)) throw error
     return [{ file: COMPAT_FILE, what: `cannot be rebuilt from ${source.commit}: ${error.message}` }]

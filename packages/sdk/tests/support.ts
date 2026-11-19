@@ -21,7 +21,6 @@ export const REAL: CompatEntry = loadCompat().at(-1) as CompatEntry
 export function olderEntry (): CompatEntry {
   const older = structuredClone(REAL)
   older.commit = 'a'.repeat(40)
-  older.tag = 'v0.0.9'
   older.orivonVersion = '0.0.9'
   older.syncedAt = '2026-01-01T00:00:00.000Z'
   older.officialCodes = older.officialCodes.filter((code) => code !== 'LLM_0_1')
