@@ -80,6 +80,43 @@ describe('a name resolver written with the helper, loaded from its site folder',
     expect(Object.keys(second.provided)).toEqual(['NAMES_0_3'])
   })
 
+  it('runs the classic scripts of one page in a scope of their own, so the same page loads twice in one process', async () => {
+    for (const round of [1, 2]) {
+      const t = start()
+      await loadEntry(SITE, 'classic.html', t.host)
+      const answer = await t.provided['NAMES_0_3']?.['resolve']?.(t.context(), 'shop.acme') as { records: object[] }
+      expect(Object.getPrototypeOf(answer), 'an answer is made of this realm\'s objects').toBe(Object.prototype)
+      expect(Object.getPrototypeOf(answer.records)).toBe(Array.prototype)
+      expect(Object.getPrototypeOf(answer.records[0])).toBe(Object.prototype)
+      expect(t.logs, `round ${String(round)}`).toEqual([{ level: 'warn', text: 'shop.acme asked 1 times, origin shop.acme, seen object,object,function,function,function' }])
+      expect('TABLE' in globalThis || 'SEEN' in globalThis || 'calls' in globalThis).toBe(false)
+      t.close()
+      open = undefined
+    }
+  })
+
+  it('gives the caller a refusal a classic script threw as an Error of this process, with its code', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'orivon-integration-site-'))
+    const t = start()
+    await writeFile(join(dir, 'index.html'), `<script>window.orivonIntegration.provide('NAMES_0_3', {
+      resolve: async () => { throw Object.assign(new Error('no such name'), { code: 'invalid' }) }
+    })</script>`)
+    await loadEntry(dir, 'index.html', t.host)
+    const error = await Promise.resolve(t.provided['NAMES_0_3']?.['resolve']?.(t.context(), 'x')).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(Error)
+    expect(error).toMatchObject({ code: 'invalid', message: 'no such name' })
+  })
+
+  it('hands a script error to the caller as an Error of this process, with the message and the stack the script gave it', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'orivon-integration-site-'))
+    const t = start()
+    await writeFile(join(dir, 'index.html'), '<script>\n  throw new TypeError("no table")\n</script>')
+    const error = await loadEntry(dir, 'index.html', t.host).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(Error)
+    expect(error).toMatchObject({ name: 'TypeError', message: 'no table' })
+    expect((error as Error).stack).toContain(join(dir, 'index.html'))
+  })
+
   it('refuses a script that is not a file of the site', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'orivon-integration-site-'))
     const t = start()

@@ -73,6 +73,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `loadEntry` runs the classic scripts of a page in a `node:vm` scope made for each load (`window`, `orivonIntegration`,
+  `console`, the timers and `URL`), so a page whose scripts declare top-level names loads twice in one process; what
+  such a script provides is answered with arrays, objects and errors of the test process, which the browser's checks read.
 - `check` and the site reader decode a manifest path the way the browser does, so the percent-escaped paths `hash` writes
   (`a%20b.js`) name the files they decode to.
 - `@orivon/sdk` depends on `@orivon/integration`, for the test host.

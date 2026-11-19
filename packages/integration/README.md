@@ -75,7 +75,7 @@ it('passes the official vectors of NAMES_0_3', async () => {
 | Export | What it does |
 |---|---|
 | `createTestHost({ manifest, entryId, answers?, decline?, net?, modules?, debug? })` | The fake browser for one entry of the manifest's `integrations`. |
-| `loadEntry(siteDir, entryPath, host)` | Stands `host` as `window.orivonIntegration`, reads the entry page and runs its `<script>` tags in order. A `type="module"` script is imported from its file, so `./vendor/orivon-integration.js` resolves; a classic script runs in this process. Resolves when every script has settled. |
+| `loadEntry(siteDir, entryPath, host)` | Stands `host` as `window.orivonIntegration`, reads the entry page and runs its `<script>` tags in order. A `type="module"` script is imported from its file, so `./vendor/orivon-integration.js` resolves; the classic scripts of the page run in a `node:vm` scope made for the load, which holds `window`, `orivonIntegration`, `console`, the timers and `URL`, so the same page loads again in one process; what such a script provides is answered with values and errors of this process. Resolves when every script has settled. |
 | `runCodeVectors(t, code, { includeLive?, now? })` | Calls the vectors of `code` on the functions the page provided, with a context as the browser builds it for an install's tests. Returns the runner's report with `code` and `format()`: the line the browser logs for a failure (`[integrations] <name> failed its tests for <code>: <function> <reason>`), or an empty string. |
 | `createFakeUse(registry, { answers?, decline?, browserOnly? })` | The fake `use` alone, for a test that is not about a page. |
 
