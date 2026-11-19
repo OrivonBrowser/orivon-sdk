@@ -42,7 +42,8 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/standards/official/*.json', to: 'packages/standards/src/official/', transforms: [] },
   standardsFile('official/index.ts', 'official/'),
   { from: 'src/main/integrations/install-plan.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
-  { from: 'src/loader/manifest/integrations.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true }
+  { from: 'src/loader/manifest/integrations.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/protocols/reserved-names.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true }
 ]
 
 const REACHES_STATE = 'reaches broker or protocols state'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DATA_WHEN_NO_CODE, readHostingRule, readRunnable } from './compat-sources.ts'
-import { INSTALL_PLAN, MANIFEST_LOADER } from './orivon-fixture.ts'
+import { DATA_WHEN_NO_CODE, readHostingRule, readReservedNames, readRunnable } from './compat-sources.ts'
+import { INSTALL_PLAN, MANIFEST_LOADER, RESERVED_NAMES } from './orivon-fixture.ts'
 import { SyncError } from './sync-error.ts'
 
 function failureOf (run: () => unknown): string {
@@ -121,5 +121,49 @@ describe('readHostingRule', () => {
     expect(failureOf(() => readHostingRule(shared))).toContain('`default` shares a branch with a case')
     const dangling = MANIFEST_LOADER.replace("    default: return 'page'", "    default: return 'page'\n    case 'search':")
     expect(failureOf(() => readHostingRule(dangling))).toContain('effectiveHosting ends with a case that has no body')
+  })
+})
+
+describe('readReservedNames', () => {
+  it('reads the domains with the suffixes of the home networks that have one label, the schemes and the prefixes, each sorted', () => {
+    expect(readReservedNames(RESERVED_NAMES)).toEqual({
+      topLevelDomains: ['alt', 'lan', 'local', 'orivon', 'test'],
+      schemes: ['file', 'http', 'https'],
+      schemePrefixes: ['chrome-', 'orivon']
+    })
+  })
+
+  it('lists a name once however often the source repeats it', () => {
+    const text = RESERVED_NAMES.replace("'test', 'alt', 'orivon',", "'test', 'alt', 'test', 'orivon', 'local',")
+    expect(readReservedNames(text).topLevelDomains).toEqual(['alt', 'lan', 'local', 'orivon', 'test'])
+  })
+
+  it('names the file and the constant that is gone', () => {
+    expect(failureOf(() => readReservedNames(RESERVED_NAMES.replace('const HOME_NETWORK_SUFFIXES', 'const HOME')))).toContain('has no `const HOME_NETWORK_SUFFIXES`')
+    expect(failureOf(() => readReservedNames(RESERVED_NAMES.replace('const RESERVED_TOP_LEVEL_DOMAINS', 'const OTHER')))).toBe(
+      'src/protocols/reserved-names.ts: has no `const RESERVED_TOP_LEVEL_DOMAINS`: the generator in scripts/sync/ has to learn the new shape'
+    )
+    expect(failureOf(() => readReservedNames(RESERVED_NAMES.replace('const RESERVED_SCHEMES', 'const OTHER')))).toContain('has no `const RESERVED_SCHEMES`')
+    expect(failureOf(() => readReservedNames(RESERVED_NAMES.replace('const RESERVED_SCHEME_PREFIXES', 'const OTHER')))).toContain('has no `const RESERVED_SCHEME_PREFIXES`')
+  })
+
+  it('refuses a set that is no longer new Set of one array literal', () => {
+    const list = RESERVED_NAMES.replace("new Set([\n  'test', 'alt', 'orivon',", "makeSet([\n  'test', 'alt', 'orivon',")
+    expect(failureOf(() => readReservedNames(list))).toContain('RESERVED_TOP_LEVEL_DOMAINS is no longer `new Set([...])` of an array literal')
+    const empty = RESERVED_NAMES.replace("new Set(['http', 'https', 'file'])", 'new Set()')
+    expect(failureOf(() => readReservedNames(empty))).toContain('RESERVED_SCHEMES is no longer `new Set([...])` of an array literal (new Set())')
+    const two = RESERVED_NAMES.replace("new Set(['http', 'https', 'file'])", "new Set(['http'], ['https'])")
+    expect(failureOf(() => readReservedNames(two))).toContain('RESERVED_SCHEMES is no longer')
+  })
+
+  it('refuses a member that is not a string literal, and a spread of anything but the one-label suffixes', () => {
+    const named = RESERVED_NAMES.replace("'alt',", 'ALT,')
+    expect(failureOf(() => readReservedNames(named))).toContain('RESERVED_TOP_LEVEL_DOMAINS has a member that is neither a string literal nor `...HOME_NETWORK_SUFFIXES.filter((suffix) => !suffix.includes(\'.\'))` (ALT)')
+    const all = RESERVED_NAMES.replace(".filter((suffix) => !suffix.includes('.'))", '')
+    expect(failureOf(() => readReservedNames(all))).toContain('RESERVED_TOP_LEVEL_DOMAINS has a member that is neither')
+    const spread = RESERVED_NAMES.replace("new Set(['http', 'https', 'file'])", "new Set([...OTHER])")
+    expect(failureOf(() => readReservedNames(spread))).toContain('RESERVED_SCHEMES has a member that is neither a string literal (...OTHER)')
+    const prefixes = RESERVED_NAMES.replace("['orivon', 'chrome-']", "['orivon', PREFIX]")
+    expect(failureOf(() => readReservedNames(prefixes))).toContain('RESERVED_SCHEME_PREFIXES[1] is not made of literals (PREFIX)')
   })
 })

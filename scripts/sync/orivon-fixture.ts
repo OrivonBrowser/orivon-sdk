@@ -1,5 +1,5 @@
 // A small Orivon of the shapes the sync reads, for the tests: the contracts, the
-// two sources the compatibility table is read from, the standards the manifest
+// three sources the compatibility table is read from, the standards the manifest
 // lists and two official modules. Every path is Orivon's own.
 import type { StandardModule } from '../../packages/standards/src/module-format.ts'
 
@@ -109,6 +109,33 @@ const CONTRACTS_STANDARDS = `export const USE_LIMITS = {
 } as const
 `
 
+const CONTRACTS_MANIFEST = `export type ConsentGranularity = 'all-or-nothing' | 'per-capability'
+
+export interface Manifest {
+  readonly orivonApiVersion: 0
+  readonly id: string
+  readonly name: string
+  readonly version: string
+  readonly entry: string
+  readonly assets?: readonly string[]
+  readonly capabilities: Record<string, never>
+  readonly consentGranularity?: ConsentGranularity
+  readonly crossOriginIsolated?: true
+}
+`
+
+export const RESERVED_NAMES = `export const HOME_NETWORK_SUFFIXES: readonly string[] = ['local', 'home.arpa', 'lan']
+
+export const RESERVED_TOP_LEVEL_DOMAINS: ReadonlySet<string> = new Set([
+  'test', 'alt', 'orivon',
+  ...HOME_NETWORK_SUFFIXES.filter((suffix) => !suffix.includes('.'))
+])
+
+export const RESERVED_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'file'])
+
+export const RESERVED_SCHEME_PREFIXES: readonly string[] = ['orivon', 'chrome-']
+`
+
 export const INSTALL_PLAN = `import type { IntegrationType } from '../../contracts/index.js'
 
 /** The hostings this build can run, by type. */
@@ -148,6 +175,7 @@ export function orivonTree (version = '1.2.3'): Record<string, string> {
     'src/contracts/integration-host.ts': "// A host document reaches this as `window.orivonIntegration`.\nimport type { Orivon } from './capability-api.js'\nexport interface OrivonIntegrationHost { readonly orivon: Orivon }\n",
     'src/contracts/integrations.ts': CONTRACTS_INTEGRATIONS,
     'src/contracts/integration-protocols.ts': CONTRACTS_PROTOCOLS,
+    'src/contracts/manifest.ts': CONTRACTS_MANIFEST,
     'src/contracts/standards.ts': CONTRACTS_STANDARDS,
     'test/app-behaviours/contracts-surface.txt': '== capability-api.ts\nexport interface Orivon {\n  readonly version: 0\n}\n== integration-host.ts\nexport interface OrivonIntegrationHost {\n}\n',
     'resources/wit/orivon-integration.wit': 'package orivon:integration\n',
@@ -159,6 +187,7 @@ export function orivonTree (version = '1.2.3'): Record<string, string> {
     'src/standards/official/ask-0-1.json': JSON.stringify(MODULE_STREAM, null, 2),
     'src/standards/official/index.ts': "import { registry } from '../registry.js'\nimport names from './names-0-1.json'\nexport const OFFICIAL = [registry, names]\n",
     'src/main/integrations/install-plan.ts': INSTALL_PLAN,
-    'src/loader/manifest/integrations.ts': MANIFEST_LOADER
+    'src/loader/manifest/integrations.ts': MANIFEST_LOADER,
+    'src/protocols/reserved-names.ts': RESERVED_NAMES
   }
 }

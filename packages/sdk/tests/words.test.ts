@@ -1,0 +1,57 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { orList, shown } from '../src/words.ts'
+
+const SRC = fileURLToPath(new URL('../src/', import.meta.url))
+
+function sources (folder = SRC): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? sources(join(folder, entry.name)) : entry.name.endsWith('.ts') ? [join(folder, entry.name)] : []))
+}
+
+describe('words.ts', () => {
+  it('shows a value the way the browser does: a string quoted and cut, anything else by its kind', () => {
+    expect(shown('a')).toBe('"a"')
+    expect(shown('x'.repeat(101))).toBe(`"${'x'.repeat(100)}...(101 chars)"`)
+    expect(shown(undefined)).toBe('undefined')
+    expect(shown(NaN)).toBe('NaN')
+    expect(shown(null)).toBe('null')
+    expect(shown(5)).toBe('5')
+    expect(shown(false)).toBe('false')
+    expect(shown([1, 2])).toBe('an array of length 2')
+    expect(shown({})).toBe('an object')
+    expect(shown(() => 1)).toBe('a function')
+  })
+
+  it('joins words with a comma and "or"', () => {
+    expect(orList([])).toBe('')
+    expect(orList(['a'])).toBe('"a"')
+    expect(orList(['a', 'b'])).toBe('"a" or "b"')
+    expect(orList(['a', 'b', 'c'])).toBe('"a", "b" or "c"')
+  })
+})
+
+const CALL = /\b(?:out|err|write|problem|warning|hint|fail|ok|warn)\(\s*(?:[A-Za-z_.]+,\s*)?(['"`])((?:\\.|(?!\1).)*)\1/g
+
+/** Whether the line passes a string with words in it to something that prints or reports. */
+function printsWords (text: string): boolean {
+  return [...text.matchAll(CALL)].some((found) => /[A-Za-z]/.test((found[2] ?? '').replace(/\$\{[^}]*\}/g, '').replace(/\\./g, '')))
+}
+
+describe('where the sentences are', () => {
+  it('has no file but words.ts print a sentence, build a finding from one or write to a stream with one', () => {
+    const offenders = sources().filter((file) => !file.endsWith('words.ts')).flatMap((file) => readFileSync(file, 'utf8').split('\n')
+      .map((text, index) => ({ file, line: index + 1, text }))
+      .filter(({ text }) => printsWords(text)))
+    expect(offenders).toEqual([])
+  })
+
+  it('sees a sentence in a call, and not a line that only passes a value on', () => {
+    expect(printsWords('out("hello")')).toBe(true)
+    expect(printsWords('findings.push(problem(file, `is missing ${x}`))')).toBe(true)
+    expect(printsWords('err(`hello ${x}`)')).toBe(true)
+    expect(printsWords('process.stdout.write(`${line}\\n`)')).toBe(false)
+    expect(printsWords('problem(MANIFEST_PATH, words.manifestMissing(a, b))')).toBe(false)
+  })
+})

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compatEntry, generateCompat, parseCompat, serializeCompat, withEntry } from './gen-compat.ts'
 import type { CompatEntry, CompatInputs } from './gen-compat.ts'
-import { INSTALL_PLAN, MANIFEST_LOADER, orivonTree } from './orivon-fixture.ts'
+import { INSTALL_PLAN, MANIFEST_LOADER, RESERVED_NAMES, orivonTree } from './orivon-fixture.ts'
 import { applyTransforms } from './transform.ts'
 import { SyncError } from './sync-error.ts'
 
@@ -13,12 +13,13 @@ const INPUTS: CompatInputs = {
   orivonVersion: '1.2.3',
   tag: 'v1.2.0',
   syncedAt: '2026-05-05T00:00:00.000Z',
-  contracts: ['integrations.ts', 'integration-protocols.ts', 'standards.ts'].map((name) => ({
+  contracts: ['integrations.ts', 'integration-protocols.ts', 'standards.ts', 'manifest.ts'].map((name) => ({
     path: `packages/contracts/src/${name}`,
     text: applyTransforms(tree[`src/contracts/${name}`] as string, ['tsSpecifiers'])
   })),
   installPlan: INSTALL_PLAN,
   manifestLoader: MANIFEST_LOADER,
+  reservedNames: RESERVED_NAMES,
   officialCodes: ['NAMES_0_1', 'ASK_0_1']
 }
 
@@ -36,7 +37,7 @@ describe('compatEntry', () => {
   const entry = compatEntry(INPUTS)
 
   it('holds the commit, the version, the tag and the time as given, in the order a reader looks for them', () => {
-    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'tag', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape'])
+    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'tag', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'reservedTopLevelDomains', 'reservedSchemes', 'reservedSchemePrefixes'])
     expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', tag: 'v1.2.0', syncedAt: '2026-05-05T00:00:00.000Z' })
     expect(compatEntry({ ...INPUTS, tag: null }).tag).toBeNull()
   })
@@ -66,6 +67,17 @@ describe('compatEntry', () => {
     expect(entry.officialCodes).toEqual(['ASK_0_1', 'NAMES_0_1'])
     expect(entry.limits.integration).toEqual({ declarations: 16, nameLength: 60, iconBytes: 65536 })
     expect(entry.integrationShape.types['tunnel']?.find((property) => property.name === 'kinds')?.values).toEqual(['tcp', 'udp'])
+  })
+
+  it('lists the members of the manifest, the reserved top-level domains and the reserved schemes the sources hold', () => {
+    expect(entry.manifestShape.root.map((property) => [property.name, property.required])).toEqual([
+      ['orivonApiVersion', true], ['id', true], ['name', true], ['version', true], ['entry', true], ['assets', false], ['capabilities', true],
+      ['consentGranularity', false], ['crossOriginIsolated', false]
+    ])
+    expect(entry.manifestShape.root.find((property) => property.name === 'consentGranularity')?.values).toEqual(['all-or-nothing', 'per-capability'])
+    expect(entry.reservedTopLevelDomains).toEqual(['alt', 'lan', 'local', 'orivon', 'test'])
+    expect(entry.reservedSchemes).toEqual(['file', 'http', 'https'])
+    expect(entry.reservedSchemePrefixes).toEqual(['chrome-', 'orivon'])
   })
 
   it('stops, naming the source, when the two Orivon files disagree with the contracts', () => {

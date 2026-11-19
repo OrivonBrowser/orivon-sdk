@@ -2,7 +2,7 @@
   "repository": "https://github.com/OrivonBrowser/orivon-mvp",
   "commit": "389060ba561628c69193938436fd8c4dd0a0ecdf",
   "orivonVersion": "0.0.0",
-  "syncedAt": "2026-11-19T16:09:03.159Z",
+  "syncedAt": "2026-11-19T16:54:54.423Z",
   "files": {
     "packages/contracts/src/account-descriptors.ts": {
       "from": "src/contracts/account-descriptors.ts",
@@ -363,10 +363,15 @@
       "from": "src/loader/manifest/integrations.ts",
       "upstream": "sha256:f3fd13aa42a52254ab28d0a0b75cb1840c711c03435967a53ae0ee5eed44887c",
       "here": "sha256:f3fd13aa42a52254ab28d0a0b75cb1840c711c03435967a53ae0ee5eed44887c"
+    },
+    "scripts/sync/compat-inputs/389060ba5/reserved-names.ts": {
+      "from": "src/protocols/reserved-names.ts",
+      "upstream": "sha256:f85161c36142fd82ca7f70fcda593ab833de939dda6847a57fce7a29604e7917",
+      "here": "sha256:f85161c36142fd82ca7f70fcda593ab833de939dda6847a57fce7a29604e7917"
     }
   },
   "generated": {
     "packages/standards/generated/codes.ts": "sha256:5b051a25c152585aa256a774f1005cc30b50471c4136a690d260fdcc4a2b0c56",
-    "packages/standards/generated/compat.json": "sha256:05269c771a0e045b6585ffe0a188fe44a6541a5b3c54b18ee99563c2d6d82beb"
+    "packages/standards/generated/compat.json": "sha256:c002b3131983bad77d80024521e059e5c446d04749ec8e8c4cc86adc8f96c764"
   }
 }

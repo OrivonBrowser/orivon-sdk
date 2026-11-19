@@ -1,0 +1,140 @@
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { checkManifest, run } from '../src/commands/check.ts'
+import type { Io } from '../src/main.ts'
+import { hint } from '../src/findings.ts'
+import { MANIFEST_PATH, diskSite } from '../src/site.ts'
+import * as words from '../src/words.ts'
+import { CONFIG, FIXTURES, REAL, TABLE, context, goodManifest, memorySite, goodFiles } from './support.ts'
+
+function capture (cwd: string): { io: Io, out: string[], err: string[] } {
+  const out: string[] = []
+  const err: string[] = []
+  return { io: { cwd, env: {}, out: (line) => out.push(line), err: (line) => err.push(line) }, out, err }
+}
+
+const parsed = (values: Record<string, string> = {}, ...switches: string[]): Parameters<typeof run>[0] => ({ values, switches: new Set(switches) })
+const folders: string[] = []
+afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }) })
+function copyOfGood (): string {
+  const folder = mkdtempSync(join(tmpdir(), 'orivon-sdk-check-'))
+  folders.push(folder)
+  cpSync(join(FIXTURES, 'good'), folder, { recursive: true })
+  return folder
+}
+
+describe('checkManifest', () => {
+  const input = (manifest = goodManifest(), scoreHints = false): Parameters<typeof checkManifest>[0] => ({ manifest, site: context(manifest).site, config: CONFIG, entries: TABLE, target: REAL, scoreHints })
+
+  it('finds nothing in the good manifest, and counts its integrations, types and codes', () => {
+    expect(checkManifest(input())).toEqual({ findings: [], integrations: 1, types: ['name-resolution'], codes: ['IPFS_0_1', 'NAMES_0_1'] })
+  })
+
+  it('counts an entry that is no object as declared but not as a type, and the standards the root lists as codes', () => {
+    const manifest = goodManifest()
+    manifest['standards'] = ['ETH_0_1']
+    ;(manifest['integrations'] as unknown[]).push('x')
+    const result = checkManifest(input(manifest))
+    expect(result).toMatchObject({ integrations: 2, types: ['name-resolution'], codes: ['ETH_0_1', 'IPFS_0_1', 'NAMES_0_1'] })
+    expect(result.findings.map((finding) => finding.what)).toEqual([words.entryNotObject('integrations[1]', 'x')])
+  })
+
+  it('adds the hints of --score-hints only when asked', () => {
+    const manifest = goodManifest()
+    ;(manifest['integrations'] as Record<string, unknown>[])[0] = { type: 'protocol', id: 'p', name: 'P', schemes: ['web3'], net: [{ server: 'rpc.example.org:443', why: 'x' }] }
+    expect(checkManifest(input(manifest)).findings.filter((finding) => finding.level === 'hint')).toEqual([])
+    expect(checkManifest(input(manifest, true)).findings).toContainEqual(hint(MANIFEST_PATH, words.hintNet('integrations[0]', 'p')))
+  })
+
+  it('hints at Level 1 for a listing with no git, and at Level 4 for an entry that only uses codes', () => {
+    const found = checkManifest({ ...input(goodManifest(), true), config: { sdk: 1, site: 'site', out: 'out' } }).findings
+    expect(found).toEqual([hint(words.CONFIG_FILE, words.hintNoGit()), hint(MANIFEST_PATH, words.hintUsesOnly('integrations[0]', 'acme-names'))])
+  })
+})
+
+describe('check run', () => {
+  it('prints the summary and the closing line for the good site and exits 0', async () => {
+    const { io, out, err } = capture(FIXTURES)
+    expect(await run(parsed({ config: 'good/orivon-sdk.json' }), io)).toBe(0)
+    expect(out).toEqual([words.summary(1, ['name-resolution'], ['IPFS_0_1', 'NAMES_0_1'], 0, 0), words.CLOSING])
+    expect(err).toEqual([])
+    expect(words.CLOSING).toBe('The browser\'s install plan runs more checks: load the folder in Developer mode to see its verdict.')
+  })
+
+  it('formats the summary as the manifest shows it', () => {
+    expect(words.summary(2, ['a', 'b'], ['X_0_1'], 3, 1)).toBe('2 integrations · a, b · X_0_1 · 3 problems, 1 warnings')
+    expect(words.summary(0, [], [], 0, 0)).toBe('0 integrations · no types · no codes · 0 problems, 0 warnings')
+  })
+
+  it('prints one line per finding, problems and warnings, and exits 1 for the bad site', async () => {
+    const { io, out } = capture(FIXTURES)
+    expect(await run(parsed({ config: 'bad/orivon-sdk.json' }), io)).toBe(1)
+    const lines = out.filter((line) => /^(problem|warning) /.test(line))
+    expect(lines.length).toBeGreaterThan(40)
+    expect(lines.every((line) => line.startsWith(`problem ${MANIFEST_PATH}: `) || line.startsWith(`warning ${MANIFEST_PATH}: `))).toBe(true)
+    expect(out.at(-2)).toMatch(/^8 integrations · .* · \d+ problems, 4 warnings$/)
+    expect(out.at(-1)).toBe(words.CLOSING)
+  })
+
+  it('exits 0 when there are warnings and no problem', async () => {
+    const folder = copyOfGood()
+    writeFileSync(join(folder, 'site/extra.txt'), 'x')
+    const { io, out } = capture(folder)
+    expect(await run(parsed(), io)).toBe(0)
+    expect(out[0]).toBe(`warning ${MANIFEST_PATH}: ${words.assetUnlisted('extra.txt')}`)
+  })
+
+  it('says how to make the project file when there is none, and stops', async () => {
+    const { io, out } = capture(tmpdir())
+    expect(await run(parsed({ config: 'nowhere/orivon-sdk.json' }), io)).toBe(1)
+    expect(out).toEqual([`problem nowhere/orivon-sdk.json: ${words.configMissing()}`])
+  })
+
+  it('says the manifest is missing when the site folder has none, and gives the position of a syntax error', async () => {
+    const folder = copyOfGood()
+    const { io, out } = capture(folder)
+    writeFileSync(join(folder, 'orivon-sdk.json'), '{ "sdk": 1, "site": "elsewhere" }')
+    expect(await run(parsed(), io)).toBe(1)
+    expect(out).toEqual([`problem ${MANIFEST_PATH}: ${words.manifestMissing('elsewhere', MANIFEST_PATH)}`])
+    writeFileSync(join(folder, 'site/.well-known/orivon.json'), '{ "id": }')
+    writeFileSync(join(folder, 'orivon-sdk.json'), '{ "sdk": 1 }')
+    const second = capture(folder)
+    expect(await run(parsed(), second.io)).toBe(1)
+    expect(second.out[0]).toMatch(/^problem \.well-known\/orivon\.json: is not valid JSON, at line 1 column 9: /)
+  })
+
+  it('targets the Orivon --target names, or the project file does, and refuses one it holds no entry for', async () => {
+    const { io, out, err } = capture(FIXTURES)
+    expect(await run(parsed({ config: 'good/orivon-sdk.json', target: REAL.tag as string }), io)).toBe(0)
+    expect(out[0]).toContain('integrations')
+    const unknown = capture(FIXTURES)
+    expect(await run(parsed({ config: 'good/orivon-sdk.json', target: 'v9.9.9' }), unknown.io)).toBe(2)
+    expect(unknown.err).toEqual([words.usageError(words.unknownTarget('v9.9.9', [REAL.tag as string]))])
+    const folder = copyOfGood()
+    writeFileSync(join(folder, 'orivon-sdk.json'), '{ "sdk": 1, "orivon": "v9.9.9" }')
+    const configured = capture(folder)
+    expect(await run(parsed(), configured.io)).toBe(1)
+    expect(configured.out).toEqual([`problem orivon-sdk.json: ${words.configOrivon('v9.9.9', [REAL.tag as string])}`])
+    expect(err).toEqual([])
+  })
+
+  it('prints the hints and what they are not, after the findings, with --score-hints', async () => {
+    const { io, out } = capture(FIXTURES)
+    expect(await run(parsed({ config: 'good/orivon-sdk.json' }, 'score-hints'), io)).toBe(0)
+    expect(out).toEqual([
+      `hint ${MANIFEST_PATH}: ${words.hintUsesOnly('integrations[0]', 'acme-names')}`,
+      words.HINT_NOT_A_RATING,
+      words.summary(1, ['name-resolution'], ['IPFS_0_1', 'NAMES_0_1'], 0, 0),
+      words.CLOSING
+    ])
+  })
+})
+
+describe('the good fixture on disk', () => {
+  it('lists the files the rules read', () => {
+    expect(diskSite(join(FIXTURES, 'good/site')).files()).toEqual(Object.keys(goodFiles()).sort())
+    expect(memorySite({}).files()).toEqual([])
+  })
+})

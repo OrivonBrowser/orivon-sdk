@@ -1,0 +1,165 @@
+// `orivon-sdk doctor`: what this computer and this project folder have and lack, one row each.
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import type { CommandSpec, Parsed } from '../args.ts'
+import { loadCompat } from '../compat.ts'
+import type { CompatEntry } from '../compat.ts'
+import { loadConfig } from '../config.ts'
+import type { Io } from '../main.ts'
+import * as words from '../words.ts'
+
+export const spec: CommandSpec = { values: ['config'], switches: [] }
+
+export interface Check {
+  level: 'ok' | 'warn' | 'fail'
+  what: string
+  detail: string
+}
+
+export interface DoctorInput {
+  cwd: string
+  env: NodeJS.ProcessEnv
+  entries: readonly CompatEntry[]
+  /** `--config`, when given. */
+  configPath?: string
+  /** The SDK's own copy of the page runtime, which a project vendors; absent until the runtime package has one. */
+  runtimeCopy?: string
+}
+
+const MIN_NODE = /^>=\s*(\d+)\.(\d+)\.(\d+)$/
+const STRIP_ONLY = 'const answer: number = 42\nconsole.log(answer)\n'
+const NEEDS_TRANSFORM = 'class Point { constructor (public x: number) {} }\nconsole.log(new Point(7).x)\n'
+const FLAGS = ['--experimental-transform-types', '--disable-warning=ExperimentalWarning']
+const RUNTIME_COPY = new URL('../../../integration/src/index.js', import.meta.url)
+
+const ok = (what: string, detail: string): Check => ({ level: 'ok', what, detail })
+const warn = (what: string, detail: string): Check => ({ level: 'warn', what, detail })
+const fail = (what: string, detail: string): Check => ({ level: 'fail', what, detail })
+
+function engineMinimum (): [number, number, number] | undefined {
+  try {
+    const own = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { engines?: { node?: string } }
+    const found = MIN_NODE.exec(own.engines?.node ?? '')
+    return found === null ? undefined : [Number(found[1]), Number(found[2]), Number(found[3])]
+  } catch {
+    return undefined
+  }
+}
+
+function nodeVersionCheck (): Check {
+  const minimum = engineMinimum()
+  const have = /^v(\d+)\.(\d+)\.(\d+)/.exec(process.version)?.slice(1).map(Number) ?? []
+  const older = minimum !== undefined && have.length === 3 && (have[0] ?? 0) * 1e6 + (have[1] ?? 0) * 1e3 + (have[2] ?? 0) < minimum[0] * 1e6 + minimum[1] * 1e3 + minimum[2]
+  return older ? fail(words.doctorNode, words.doctorNodeOld(process.version, (minimum ?? []).join('.'))) : ok(words.doctorNode, process.version)
+}
+
+/** The two rows that run a `.ts` file with this Node: as it is, then with the flag the SDK re-runs itself with. */
+function nodeTypeChecks (env: NodeJS.ProcessEnv): Check[] {
+  const folder = mkdtempSync(join(tmpdir(), 'orivon-sdk-doctor-'))
+  try {
+    const attempt = (source: string, flags: readonly string[]): { passed: boolean, why: string } => {
+      const file = join(folder, 'probe.ts')
+      writeFileSync(file, source)
+      const run = spawnSync(process.execPath, [...flags, file], { env, encoding: 'utf8' })
+      const why = (run.error?.message ?? run.stderr.split('\n').find((line) => /Error/.test(line)) ?? `exit ${String(run.status)}`).trim()
+      return { passed: run.status === 0 && run.stdout.trim().length > 0, why }
+    }
+    const plain = attempt(STRIP_ONLY, [])
+    const flagged = attempt(NEEDS_TRANSFORM, FLAGS)
+    return [
+      plain.passed ? ok(words.doctorNodeTypes, words.doctorNodeTypesOk) : fail(words.doctorNodeTypes, words.doctorNodeTypesFail(plain.why)),
+      flagged.passed ? ok(words.doctorNodeFlag, words.doctorNodeFlagOk) : fail(words.doctorNodeFlag, words.doctorNodeFlagFail(flagged.why))
+    ]
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+/** The path of the program `name` on the PATH of `env`, or undefined. */
+export function findOnPath (name: string, env: NodeJS.ProcessEnv): string | undefined {
+  const extensions = process.platform === 'win32' ? (env['PATHEXT'] ?? '.EXE;.CMD;.BAT').split(';') : ['']
+  for (const folder of (env['PATH'] ?? '').split(delimiter)) {
+    for (const extension of extensions) {
+      const candidate = join(folder, `${name}${extension}`)
+      try {
+        accessSync(candidate, constants.X_OK)
+        if (statSync(candidate).isFile()) return candidate
+      } catch {
+        continue
+      }
+    }
+  }
+  return undefined
+}
+
+function versionOf (command: string, args: string[], env: NodeJS.ProcessEnv): string | undefined {
+  const run = spawnSync(command, args, { env, encoding: 'utf8' })
+  return run.error !== undefined || run.status !== 0 ? undefined : run.stdout.trim().split('\n')[0]
+}
+
+function orivonCheck (env: NodeJS.ProcessEnv): Check {
+  const app = env['ORIVON_APP']
+  const root = env['ORIVON_MVP_ROOT']
+  const onPath = findOnPath('orivon', env)
+  if (app !== undefined && app !== '' && existsSync(app)) return ok(words.doctorOrivon, words.doctorOrivonAt('ORIVON_APP', app))
+  if (onPath !== undefined) return ok(words.doctorOrivon, words.doctorOrivonAt('PATH', onPath))
+  if (root !== undefined && root !== '' && existsSync(root)) return ok(words.doctorOrivon, words.doctorOrivonAt('ORIVON_MVP_ROOT', root))
+  return warn(words.doctorOrivon, words.doctorOrivonMissing)
+}
+
+function syncedCheck (entries: readonly CompatEntry[]): Check {
+  const newest = entries.at(-1)
+  return newest === undefined ? fail(words.doctorSynced, words.doctorSyncedNone) : ok(words.doctorSynced, words.doctorSyncedAt(newest.commit, newest.tag, newest.orivonVersion))
+}
+
+const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex')
+
+function projectChecks (input: DoctorInput): Check[] {
+  const file = resolve(input.cwd, input.configPath ?? words.CONFIG_FILE)
+  if (!existsSync(file)) return [ok(words.doctorProject, words.doctorNoProject(input.configPath ?? words.CONFIG_FILE))]
+  const loaded = loadConfig(input.cwd, input.configPath)
+  if (loaded.config === undefined) return [fail(words.doctorProject, loaded.findings.map((finding) => finding.what).join('; '))]
+  const checks = [ok(words.doctorProject, words.doctorProjectAt(loaded.root))]
+  const vendored = join(loaded.root, loaded.config.site, 'vendor', 'orivon-integration.js')
+  const copy = input.runtimeCopy ?? fileURLToPath(RUNTIME_COPY)
+  if (existsSync(copy)) {
+    if (!existsSync(vendored)) checks.push(ok(words.doctorRuntime, words.doctorRuntimeMissing))
+    else checks.push(sha256(vendored) === sha256(copy) ? ok(words.doctorRuntime, words.doctorRuntimeSame) : warn(words.doctorRuntime, words.doctorRuntimeDiffers))
+  }
+  const out = join(loaded.root, loaded.config.out)
+  try {
+    accessSync(existsSync(out) ? out : dirname(out), constants.W_OK)
+    checks.push(ok(words.doctorOut, words.doctorOutOk(out)))
+  } catch (error) {
+    checks.push(fail(words.doctorOut, words.doctorOutFail(out, (error as Error).message)))
+  }
+  return checks
+}
+
+/** Every row of `doctor`, in the order they print. */
+export function doctorChecks (input: DoctorInput): Check[] {
+  const git = versionOf('git', ['--version'], input.env)
+  const kubo = versionOf('ipfs', ['version'], input.env)
+  return [
+    nodeVersionCheck(),
+    ...nodeTypeChecks(input.env),
+    git === undefined ? warn(words.doctorGit, words.doctorGitMissing) : ok(words.doctorGit, git),
+    kubo === undefined ? warn(words.doctorKubo, words.doctorKuboMissing) : ok(words.doctorKubo, kubo),
+    orivonCheck(input.env),
+    syncedCheck(input.entries),
+    ...projectChecks(input)
+  ]
+}
+
+export async function run (parsed: Parsed, io: Io): Promise<number> {
+  const configPath = parsed.values['config']
+  const checks = doctorChecks({ cwd: io.cwd, env: io.env, entries: loadCompat(), ...(configPath === undefined ? {} : { configPath }) })
+  for (const check of checks) io.out(words.checkLine(check))
+  const count = (level: Check['level']): number => checks.filter((check) => check.level === level).length
+  io.out(words.doctorSummary(checks.length, count('warn'), count('fail')))
+  return count('fail') > 0 ? 1 : 0
+}

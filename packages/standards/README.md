@@ -60,9 +60,11 @@ time synced, and what that Orivon enforces: `runnable` (the hostings it runs for
 empty list for a type it does not run), `defaultHosting` (how a declaration with no `hosting` is hosted), the
 integration types, the official codes, the limits (`INTEGRATION_LIMITS`, `USE_LIMITS`, and `PACKAGE_LIMITS`
 when the contracts have it) and `integrationShape` (each type's properties, which are required, and the
-literal values of `hosting`, `kinds` and any other property typed as a union of strings). The two Orivon
-sources that state `runnable` and the default hosting are recorded under
-`scripts/sync/compat-inputs/<short sha>/` and read with the TypeScript parser; when either changes shape
+literal values of `hosting`, `kinds` and any other property typed as a union of strings), `manifestShape` (the
+same for the manifest's own root properties, with `required`), and the names Orivon keeps for itself:
+`reservedTopLevelDomains`, `reservedSchemes` and `reservedSchemePrefixes`. The three Orivon
+sources that state `runnable`, the default hosting and the reserved names are recorded under
+`scripts/sync/compat-inputs/<short sha>/` and read with the TypeScript parser; when any changes shape
 the sync stops and says what changed, so the table never holds a guess.
 
 ## Validate a module

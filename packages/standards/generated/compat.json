@@ -4,7 +4,7 @@
       "commit": "389060ba561628c69193938436fd8c4dd0a0ecdf",
       "orivonVersion": "0.0.0",
       "tag": "v0.1.0",
-      "syncedAt": "2026-11-19T16:09:03.159Z",
+      "syncedAt": "2026-11-19T16:54:54.423Z",
       "runnable": {
         "account": [
           "page"
@@ -516,7 +516,110 @@
             }
           ]
         }
-      }
+      },
+      "manifestShape": {
+        "root": [
+          {
+            "name": "orivonApiVersion",
+            "required": true
+          },
+          {
+            "name": "id",
+            "required": true
+          },
+          {
+            "name": "name",
+            "required": true
+          },
+          {
+            "name": "version",
+            "required": true
+          },
+          {
+            "name": "entry",
+            "required": true
+          },
+          {
+            "name": "assets",
+            "required": false
+          },
+          {
+            "name": "capabilities",
+            "required": true
+          },
+          {
+            "name": "consentGranularity",
+            "required": false,
+            "values": [
+              "all-or-nothing",
+              "per-capability"
+            ]
+          },
+          {
+            "name": "crossOriginIsolated",
+            "required": false
+          },
+          {
+            "name": "domain",
+            "required": false
+          },
+          {
+            "name": "support",
+            "required": false
+          },
+          {
+            "name": "integrations",
+            "required": false
+          },
+          {
+            "name": "standards",
+            "required": false
+          },
+          {
+            "name": "widgets",
+            "required": false
+          }
+        ]
+      },
+      "reservedTopLevelDomains": [
+        "alt",
+        "arpa",
+        "corp",
+        "example",
+        "home",
+        "internal",
+        "intranet",
+        "invalid",
+        "lan",
+        "local",
+        "localdomain",
+        "localhost",
+        "mail",
+        "orivon",
+        "private",
+        "test"
+      ],
+      "reservedSchemes": [
+        "about",
+        "blob",
+        "chrome",
+        "data",
+        "devtools",
+        "file",
+        "filesystem",
+        "ftp",
+        "http",
+        "https",
+        "javascript",
+        "mailto",
+        "view-source",
+        "ws",
+        "wss"
+      ],
+      "reservedSchemePrefixes": [
+        "chrome-",
+        "orivon"
+      ]
     }
   ]
 }

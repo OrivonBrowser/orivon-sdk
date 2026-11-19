@@ -2,10 +2,10 @@
 // repository was synced from, which integration types, hostings and codes that
 // Orivon runs and the limits and shapes it enforces. The file only grows, one
 // entry per commit, so a tool can tell what an older Orivon accepted.
-import { DATA_WHEN_NO_CODE, readHostingRule, readRunnable } from './compat-sources.ts'
+import { DATA_WHEN_NO_CODE, readHostingRule, readReservedNames, readRunnable } from './compat-sources.ts'
 import type { HostingRule } from './compat-sources.ts'
-import { readContractConstants, readIntegrationShape } from './compat-contracts.ts'
-import type { ContractConstants, IntegrationShape, SourceText } from './compat-contracts.ts'
+import { readContractConstants, readIntegrationShape, readManifestShape } from './compat-contracts.ts'
+import type { ContractConstants, IntegrationShape, ManifestShape, SourceText } from './compat-contracts.ts'
 import { fail } from './ts-source.ts'
 import { SyncError } from './sync-error.ts'
 
@@ -25,6 +25,13 @@ export interface CompatEntry {
   officialCodes: string[]
   limits: ContractConstants['limits']
   integrationShape: IntegrationShape
+  manifestShape: ManifestShape
+  /** The top-level domains no integration may claim as a namespace, without the leading dot. */
+  reservedTopLevelDomains: string[]
+  /** The address schemes the browser means something by. */
+  reservedSchemes: string[]
+  /** A scheme starting with one of these is Orivon's or Chromium's own. */
+  reservedSchemePrefixes: string[]
 }
 
 export interface CompatInputs {
@@ -36,6 +43,7 @@ export interface CompatInputs {
   contracts: readonly SourceText[]
   installPlan: string
   manifestLoader: string
+  reservedNames: string
   officialCodes: readonly string[]
 }
 
@@ -69,6 +77,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
   const constants = readContractConstants(inputs.contracts)
   const shape = readIntegrationShape(inputs.contracts, constants.integrationTypes)
   const hostings = hostingsIn(shape)
+  const reserved = readReservedNames(inputs.reservedNames)
   return {
     commit: inputs.commit,
     orivonVersion: inputs.orivonVersion,
@@ -79,7 +88,11 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     integrationTypes: constants.integrationTypes,
     officialCodes: [...inputs.officialCodes].sort(),
     limits: constants.limits,
-    integrationShape: shape
+    integrationShape: shape,
+    manifestShape: readManifestShape(inputs.contracts),
+    reservedTopLevelDomains: reserved.topLevelDomains,
+    reservedSchemes: reserved.schemes,
+    reservedSchemePrefixes: reserved.schemePrefixes
   }
 }
 

@@ -1,0 +1,133 @@
+// Where a JSON syntax error is. The engine's message names a character position in one Node version and a
+// snippet of the text in another, so the position is found by reading the text with the JSON grammar.
+import * as words from './words.ts'
+
+export interface JsonPosition {
+  line: number
+  column: number
+  reason: string
+}
+
+/** Thrown inside the scan with the offset of the first character that does not fit; `undefined` is the end of the text. */
+class Stop {
+  readonly offset: number
+
+  constructor (offset: number) {
+    this.offset = offset
+  }
+}
+
+const SPACE = /[ \t\n\r]/
+const LITERALS = ['true', 'false', 'null']
+
+class Scan {
+  private at = 0
+  private readonly text: string
+
+  constructor (text: string) {
+    this.text = text
+  }
+
+  run (): number | undefined {
+    try {
+      this.value()
+      this.space()
+      if (this.at < this.text.length) throw new Stop(this.at)
+      return undefined
+    } catch (stop) {
+      if (stop instanceof Stop) return stop.offset
+      throw stop
+    }
+  }
+
+  private space (): void {
+    while (this.at < this.text.length && SPACE.test(this.text.charAt(this.at))) this.at++
+  }
+
+  private peek (): string | undefined {
+    return this.text[this.at]
+  }
+
+  private expect (char: string): void {
+    if (this.peek() !== char) throw new Stop(this.at)
+    this.at++
+  }
+
+  private value (): void {
+    this.space()
+    const char = this.peek()
+    if (char === '{') this.object()
+    else if (char === '[') this.array()
+    else if (char === '"') this.string()
+    else if (char === '-' || (char !== undefined && char >= '0' && char <= '9')) this.number()
+    else this.literal()
+  }
+
+  private object (): void {
+    this.expect('{')
+    this.space()
+    if (this.peek() === '}') { this.at++; return }
+    for (;;) {
+      this.space()
+      this.string()
+      this.space()
+      this.expect(':')
+      this.value()
+      this.space()
+      if (this.peek() === ',') { this.at++; continue }
+      this.expect('}')
+      return
+    }
+  }
+
+  private array (): void {
+    this.expect('[')
+    this.space()
+    if (this.peek() === ']') { this.at++; return }
+    for (;;) {
+      this.value()
+      this.space()
+      if (this.peek() === ',') { this.at++; continue }
+      this.expect(']')
+      return
+    }
+  }
+
+  private string (): void {
+    this.expect('"')
+    for (;;) {
+      const char = this.peek()
+      if (char === undefined || char < ' ') throw new Stop(this.at)
+      this.at++
+      if (char === '"') return
+      if (char !== '\\') continue
+      const escaped = this.peek()
+      if (escaped === 'u') {
+        for (let digit = 1; digit <= 4; digit++) if (!/[0-9a-fA-F]/.test(this.text.charAt(this.at + digit))) throw new Stop(this.at + digit)
+        this.at += 5
+      } else if (escaped !== undefined && '"\\/bfnrt'.includes(escaped)) this.at++
+      else throw new Stop(this.at)
+    }
+  }
+
+  private number (): void {
+    const found = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/.exec(this.text.slice(this.at))
+    if (found === null) throw new Stop(this.at + 1)
+    this.at += found[0].length
+  }
+
+  private literal (): void {
+    const word = LITERALS.find((candidate) => this.text.startsWith(candidate, this.at))
+    if (word === undefined) throw new Stop(this.at)
+    this.at += word.length
+  }
+}
+
+/** The line and column (counted from 1) of the first character of `text` that is not JSON, and why it is not. */
+export function locate (text: string, error: unknown): JsonPosition {
+  const offset = new Scan(text).run()
+  if (offset === undefined) return { line: 1, column: 1, reason: error instanceof Error ? error.message : String(error) }
+  const before = text.slice(0, offset).split('\n')
+  const found = text[offset]
+  return { line: before.length, column: (before.at(-1) ?? '').length + 1, reason: found === undefined ? words.jsonEnd : words.jsonUnexpected(found) }
+}

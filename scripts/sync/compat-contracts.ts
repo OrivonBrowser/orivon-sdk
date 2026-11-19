@@ -23,12 +23,18 @@ export interface IntegrationShape {
   types: Record<string, ShapeProperty[]>
 }
 
+export interface ManifestShape {
+  /** The members of `Manifest`, the root of `/.well-known/orivon.json`, in the order the interface declares them. */
+  root: ShapeProperty[]
+}
+
 export interface ContractConstants {
   integrationTypes: string[]
   limits: { integration: Record<string, number>, use: Record<string, number>, package?: Record<string, number> }
 }
 
 const SHAPE_FILES = ['integrations.ts', 'integration-protocols.ts']
+const MANIFEST_FILE = 'manifest.ts'
 const MAX_ALIAS_DEPTH = 8
 
 function basename (path: string): string {
@@ -59,6 +65,12 @@ export function readContractConstants (files: readonly SourceText[]): ContractCo
       ...(packages === undefined ? {} : { package: numberRecord(packages.initializer, packages.path, 'PACKAGE_LIMITS') })
     }
   }
+}
+
+function aliasesOf (sources: readonly ts.SourceFile[]): Map<string, ts.TypeNode> {
+  const aliases = new Map<string, ts.TypeNode>()
+  for (const source of sources) for (const statement of source.statements) if (ts.isTypeAliasDeclaration(statement)) aliases.set(statement.name.text, statement.type)
+  return aliases
 }
 
 /** The string literals a type is a union of, through parentheses, `readonly`, `[]` and aliases of the same files. */
@@ -98,8 +110,7 @@ function extendsBase (declaration: ts.InterfaceDeclaration): boolean {
 export function readIntegrationShape (files: readonly SourceText[], integrationTypes: readonly string[]): IntegrationShape {
   const sources = files.filter((file) => SHAPE_FILES.includes(basename(file.path))).map((file) => ({ file: file.path, source: parseSource(file.text, file.path) }))
   if (sources.length !== SHAPE_FILES.length) return fail('packages/contracts/src', `needs ${SHAPE_FILES.join(' and ')} to read the integration shapes`)
-  const aliases = new Map<string, ts.TypeNode>()
-  for (const { source } of sources) for (const statement of source.statements) if (ts.isTypeAliasDeclaration(statement)) aliases.set(statement.name.text, statement.type)
+  const aliases = aliasesOf(sources.map(({ source }) => source))
   const interfaces = sources.flatMap(({ file, source }) => source.statements.filter(ts.isInterfaceDeclaration).map((declaration) => ({ file, source, declaration })))
   const base = interfaces.find(({ declaration }) => declaration.name.text === 'IntegrationBase')
   if (base === undefined) return fail('packages/contracts/src/integrations.ts', 'declares no interface IntegrationBase')
@@ -119,4 +130,14 @@ export function readIntegrationShape (files: readonly SourceText[], integrationT
     base: propertiesOf(base.declaration, base.file, base.source, aliases),
     types: Object.fromEntries(integrationTypes.map((type) => [type, types[type] as ShapeProperty[]]))
   }
+}
+
+/** The members of `interface Manifest` in the contracts' manifest.ts, each with whether it is required and the literals a union of strings allows. */
+export function readManifestShape (files: readonly SourceText[]): ManifestShape {
+  const file = files.find((candidate) => basename(candidate.path) === MANIFEST_FILE)
+  if (file === undefined) return fail('packages/contracts/src', `needs ${MANIFEST_FILE} to read the manifest's members`)
+  const source = parseSource(file.text, file.path)
+  const declaration = source.statements.find((statement): statement is ts.InterfaceDeclaration => ts.isInterfaceDeclaration(statement) && statement.name.text === 'Manifest')
+  if (declaration === undefined) return fail(file.path, 'declares no interface Manifest')
+  return { root: propertiesOf(declaration, file.path, source, aliasesOf([source])) }
 }

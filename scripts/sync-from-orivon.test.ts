@@ -56,13 +56,14 @@ describe('runSync', () => {
     expect(SYNCED(result, 'packages/contracts/')).toContain('new packages/contracts/src/a.ts')
     expect(result.generated).toEqual(GENERATED.map((to) => ({ to, status: 'new' })))
     expect(await readFile(join(root, 'packages/contracts/src/index.ts'), 'utf8')).toBe("export type { A } from './a.ts'\nexport { INTEGRATION_TYPES } from './integrations.ts'\n")
-    expect((await walk(join(root, 'packages/contracts/src'))).sort()).toEqual(['a.ts', 'capability-api.ts', 'index.ts', 'integration-host.ts', 'integration-protocols.ts', 'integrations.ts', 'standards.ts'])
+    expect((await walk(join(root, 'packages/contracts/src'))).sort()).toEqual(['a.ts', 'capability-api.ts', 'index.ts', 'integration-host.ts', 'integration-protocols.ts', 'integrations.ts', 'manifest.ts', 'standards.ts'])
     expect(await readFile(join(root, 'packages/standards/src/registry.ts'), 'utf8')).toBe(
       "import { satisfiesCode } from './standard-code.ts'\nimport { USE_LIMITS } from '@orivon/contracts'\nimport { type_spec } from './type-spec.ts'\nexport const registry = [satisfiesCode, USE_LIMITS, type_spec]\n"
     )
     expect(await readFile(join(root, 'packages/standards/src/official/index.ts'), 'utf8')).toContain("import names from './names-0-1.json' with { type: 'json' }")
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/install-plan.ts`), 'utf8')).toBe(ORIVON['src/main/integrations/install-plan.ts'])
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/integrations.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/integrations.ts'])
+    expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/reserved-names.ts`), 'utf8')).toBe(ORIVON['src/protocols/reserved-names.ts'])
     const source = await sourceOf(root)
     expect(source).toMatchObject({ repository: 'https://github.com/OrivonBrowser/orivon-mvp', commit, orivonVersion: '0.4.0', syncedAt: '2026-03-04T05:06:07.000Z' })
     expect(source.files['packages/contracts/src/index.ts']).toEqual({
@@ -118,15 +119,16 @@ describe('runSync', () => {
     expect(result.removed).toEqual([
       'packages/contracts/src/a.ts',
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/install-plan.ts`,
-      `scripts/sync/compat-inputs/${first.slice(0, 9)}/integrations.ts`
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/integrations.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved-names.ts`
     ])
-    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([`${next.slice(0, 9)}/install-plan.ts`, `${next.slice(0, 9)}/integrations.ts`])
+    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([`${next.slice(0, 9)}/install-plan.ts`, `${next.slice(0, 9)}/integrations.ts`, `${next.slice(0, 9)}/reserved-names.ts`])
     expect(await sourceOf(root)).toMatchObject({ commit: next, orivonVersion: '0.5.0', syncedAt: '2026-09-09T09:09:09.000Z' })
     const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8')
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/3 new, 1 changed, \d+ unchanged, 3 removed; 1 of 2 generated files rewritten/)
+    expect(summarize(result)).toMatch(/4 new, 1 changed, \d+ unchanged, 4 removed; 1 of 2 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -138,7 +140,8 @@ describe('runSync', () => {
     expect((await sourceOf(root)).commit).toBe(next)
     expect(result.files.filter((entry) => entry.status !== 'same').map((entry) => entry.to)).toEqual([
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/install-plan.ts`,
-      `scripts/sync/compat-inputs/${next.slice(0, 9)}/integrations.ts`
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/integrations.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved-names.ts`
     ])
     expect(result.generated.map((entry) => entry.status)).toEqual(['same', 'changed'])
   })

@@ -27,13 +27,14 @@ describe('MANIFEST', () => {
     expect(standards.find((entry) => entry.from === 'src/standards/official/*.json')).toMatchObject({ to: 'packages/standards/src/official/', transforms: [] })
   })
 
-  it('records the two sources the compatibility table is read from, per commit, outside any package', () => {
+  it('records the three sources the compatibility table is read from, per commit, outside any package', () => {
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true)
     expect(recorded.map((entry) => [entry.from, entry.to])).toEqual([
       ['src/main/integrations/install-plan.ts', COMPAT_INPUTS_DIR],
-      ['src/loader/manifest/integrations.ts', COMPAT_INPUTS_DIR]
+      ['src/loader/manifest/integrations.ts', COMPAT_INPUTS_DIR],
+      ['src/protocols/reserved-names.ts', COMPAT_INPUTS_DIR]
     ])
-    expect(recorded.map((entry) => packageOf(entry))).toEqual([undefined, undefined])
+    expect(recorded.map((entry) => packageOf(entry))).toEqual([undefined, undefined, undefined])
   })
 
   it('can be run, and owns the directories of the copies and of the recorded sources', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readContractConstants, readIntegrationShape } from './compat-contracts.ts'
+import { readContractConstants, readIntegrationShape, readManifestShape } from './compat-contracts.ts'
 import type { SourceText } from './compat-contracts.ts'
 import { orivonTree } from './orivon-fixture.ts'
 import { applyTransforms } from './transform.ts'
@@ -118,5 +118,34 @@ describe('readIntegrationShape', () => {
     expect(failureOf(() => readIntegrationShape(FILES.slice(0, 1), TYPES))).toContain('needs integrations.ts and integration-protocols.ts')
     const noBase = changed('integrations.ts', (text) => text.replace('export interface IntegrationBase', 'export interface Base'))
     expect(failureOf(() => readIntegrationShape(noBase, TYPES))).toContain('declares no interface IntegrationBase')
+  })
+})
+
+describe('readManifestShape', () => {
+  const MANIFEST = ts('manifest.ts')
+
+  it('records every member of Manifest in order, whether it is required, and the literals of a union read through its alias', () => {
+    expect(readManifestShape([MANIFEST]).root).toEqual([
+      { name: 'orivonApiVersion', required: true },
+      { name: 'id', required: true },
+      { name: 'name', required: true },
+      { name: 'version', required: true },
+      { name: 'entry', required: true },
+      { name: 'assets', required: false },
+      { name: 'capabilities', required: true },
+      { name: 'consentGranularity', required: false, values: ['all-or-nothing', 'per-capability'] },
+      { name: 'crossOriginIsolated', required: false }
+    ])
+  })
+
+  it('finds the file among the others, and names what is missing', () => {
+    expect(readManifestShape([...FILES, MANIFEST]).root).toHaveLength(9)
+    expect(failureOf(() => readManifestShape(FILES))).toContain("needs manifest.ts to read the manifest's members")
+    expect(failureOf(() => readManifestShape([{ ...MANIFEST, text: MANIFEST.text.replace('interface Manifest', 'interface Other') }]))).toContain('declares no interface Manifest')
+  })
+
+  it('refuses a member that is not a typed property', () => {
+    const method = { ...MANIFEST, text: MANIFEST.text.replace('readonly id: string', 'id (): string') }
+    expect(failureOf(() => readManifestShape([method]))).toContain('interface Manifest has a member that is not a typed property (id (): string)')
   })
 })

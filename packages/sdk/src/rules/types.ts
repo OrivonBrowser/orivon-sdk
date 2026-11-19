@@ -1,0 +1,92 @@
+// The rules that belong to one integration type: the namespaces of a name resolver, the codes of a type that
+// provides codes, the schemes of a protocol or a link scheme, and the kinds a tunnel carries.
+import { parseStandardCode } from '@orivon/standards'
+import { problem } from '../findings.ts'
+import type { Finding } from '../findings.ts'
+import { MANIFEST_PATH } from '../site.ts'
+import * as words from '../words.ts'
+import { definitionRule, kindOf } from './codes.ts'
+import type { EntryContext } from './context.ts'
+
+const NAMESPACE = /^(?:\.[a-z0-9-]{1,63}|\*)$/
+const PROTOCOL_SCHEME = /^[a-z][a-z0-9]{0,30}$/
+const LINK_SCHEME = /^[a-z][a-z0-9+.-]*$/
+/** The kind of module whose codes each type provides, by what the contracts say of its `codes`. A code of kind `core` is the browser's own. */
+const CODES_OF_KIND: Readonly<Record<string, string>> = {
+  crypto: 'crypto',
+  'address-list': 'crypto',
+  'network-node': 'network-node',
+  'name-resolution': 'name-resolution'
+}
+
+/** The strings of a list written at `key`, each with its position, or the findings that say it is not a list of distinct strings. */
+function stringItems (ec: EntryContext, key: string): { items: { value: string, at: string }[], found: Finding[] } {
+  const value = ec.raw[key]
+  const field = `${ec.at}.${key}`
+  if (value === undefined) return { items: [], found: [] }
+  if (!Array.isArray(value)) return { items: [], found: [problem(MANIFEST_PATH, words.mustBeArray(field, value))] }
+  const items: { value: string, at: string }[] = []
+  const found: Finding[] = []
+  value.forEach((item: unknown, index) => {
+    const at = `${field}[${String(index)}]`
+    if (typeof item !== 'string') found.push(problem(MANIFEST_PATH, words.mustBeString(at, item)))
+    else if (items.some((earlier) => earlier.value === item)) found.push(problem(MANIFEST_PATH, words.listRepeats(field, item)))
+    else items.push({ value: item, at })
+  })
+  return { items, found }
+}
+
+export function namespacesRule (ec: EntryContext): Finding[] {
+  const { items, found } = stringItems(ec, 'namespaces')
+  const reserved = ec.ctx.target.reservedTopLevelDomains
+  for (const { value, at } of items) {
+    if (!NAMESPACE.test(value)) found.push(problem(MANIFEST_PATH, words.namespaceGrammar(at, value)))
+    else if (value !== '*' && reserved.includes(value.slice(1))) found.push(problem(MANIFEST_PATH, words.namespaceReserved(at, value)))
+  }
+  return found
+}
+
+/** The codes of a type that provides codes are codes, defined, of the kind that type provides. */
+export function codesRule (ec: EntryContext): Finding[] {
+  const wanted = ec.type === undefined ? undefined : CODES_OF_KIND[ec.type]
+  if (ec.type === undefined || wanted === undefined) return []
+  const { items, found } = stringItems(ec, 'codes')
+  for (const { value: code, at } of items) {
+    if (parseStandardCode(code) === null) {
+      found.push(problem(MANIFEST_PATH, words.notStandardCode(at, code)))
+      continue
+    }
+    const kind = kindOf(code)
+    if (kind === 'core') found.push(problem(MANIFEST_PATH, words.codeAnsweredByCore(at, code, ec.type)))
+    else if (kind !== undefined && kind !== wanted) found.push(problem(MANIFEST_PATH, words.codeOfOtherKind(at, code, kind, ec.type)))
+    else if (kind === undefined) found.push(...definitionRule(ec.ctx, at, code))
+  }
+  return found
+}
+
+export function schemesRule (ec: EntryContext): Finding[] {
+  const protocol = ec.type === 'protocol'
+  const { items, found } = stringItems(ec, 'schemes')
+  const { reservedSchemes, reservedSchemePrefixes } = ec.ctx.target
+  for (const { value: scheme, at } of items) {
+    if (!(protocol ? PROTOCOL_SCHEME : LINK_SCHEME).test(scheme)) found.push(problem(MANIFEST_PATH, words.schemeGrammar(at, protocol ? words.SCHEME_RULE_PROTOCOL : words.SCHEME_RULE_LINK, scheme)))
+    else if (reservedSchemes.includes(scheme) || reservedSchemePrefixes.some((prefix) => scheme.startsWith(prefix))) found.push(problem(MANIFEST_PATH, words.schemeReserved(at, scheme)))
+  }
+  return found
+}
+
+export function tunnelKindsRule (ec: EntryContext): Finding[] {
+  const kinds = ec.raw['kinds']
+  return Array.isArray(kinds) && !kinds.includes('tcp') ? [problem(MANIFEST_PATH, words.tunnelNeedsTcp(ec.at))] : []
+}
+
+/** The rules of the entry's own type. */
+export function typeRules (ec: EntryContext): Finding[] {
+  switch (ec.type) {
+    case 'name-resolution': return [...namespacesRule(ec), ...codesRule(ec)]
+    case 'crypto': case 'address-list': case 'network-node': return codesRule(ec)
+    case 'protocol': case 'link-scheme': return schemesRule(ec)
+    case 'tunnel': return tunnelKindsRule(ec)
+    default: return []
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "orivonApiVersion": 0,
+  "id": "com.example.acme-names",
+  "name": "Acme names",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "assets": ["icon.svg", "resolver.js"],
+  "capabilities": {},
+  "integrations": [
+    {
+      "type": "name-resolution",
+      "id": "acme-names",
+      "name": "Acme names",
+      "namespaces": [".acme"],
+      "codes": ["NAMES_0_1"],
+      "entry": "resolver.js",
+      "icon": "icon.svg",
+      "onTheFly": true,
+      "uses": [{ "code": "IPFS_0_1", "optional": true, "why": "Reads the record files the names point at." }]
+    }
+  ]
+}
