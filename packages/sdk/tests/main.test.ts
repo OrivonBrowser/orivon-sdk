@@ -1,0 +1,65 @@
+import { spawnSync } from 'node:child_process'
+import type { SpawnSyncReturns } from 'node:child_process'
+import { readFileSync, statSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { main } from '../src/main.ts'
+import * as words from '../src/words.ts'
+import { FIXTURES } from './support.ts'
+
+const CLI = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
+
+async function run (...argv: string[]): Promise<{ code: number, out: string[], err: string[] }> {
+  const out: string[] = []
+  const err: string[] = []
+  const code = await main(argv, { cwd: FIXTURES, env: {}, out: (line) => out.push(line), err: (line) => err.push(line) })
+  return { code, out, err }
+}
+
+describe('main', () => {
+  it('prints the help and exits 0 for help, --help and -h, before and after a command', async () => {
+    for (const argv of [['help'], ['--help'], ['-h'], ['check', '--help'], ['doctor', '-h']]) {
+      expect(await run(...argv), argv.join(' ')).toEqual({ code: 0, out: [words.HELP], err: [] })
+    }
+  })
+
+  it('lists a line for each command in the help, and the exit codes', () => {
+    expect(words.HELP.split('\n').filter((line) => /^ {2}\w/.test(line)).map((line) => line.trim().split(' ')[0])).toEqual(['check', 'doctor'])
+    expect(words.HELP).toContain('exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong')
+  })
+
+  it('exits 2 with the help on stderr for no command and for an unknown one', async () => {
+    expect(await run()).toEqual({ code: 2, out: [], err: [words.usageError(words.noCommand), words.HELP] })
+    expect(await run('build')).toEqual({ code: 2, out: [], err: [words.usageError(words.unknownCommand('build')), words.HELP] })
+    expect((await run('toString')).code).toBe(2)
+  })
+
+  it('exits 2 for an option the command does not take', async () => {
+    expect(await run('check', '--nope')).toEqual({ code: 2, out: [], err: [words.usageError(words.unknownOption('check', '--nope'))] })
+    expect(await run('doctor', '--score-hints')).toMatchObject({ code: 2 })
+  })
+
+  it('runs a command and gives back its exit code: 0 for the good site, 1 for the bad one', async () => {
+    expect((await run('check', '--config', 'good/orivon-sdk.json')).code).toBe(0)
+    expect((await run('check', '--config=bad/orivon-sdk.json')).code).toBe(1)
+  })
+})
+
+describe('the orivon-sdk file', () => {
+  const node = (...argv: string[]): SpawnSyncReturns<string> =>
+    spawnSync(process.execPath, [CLI, ...argv], { cwd: FIXTURES, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } })
+
+  it('re-runs itself with the flag the standards package needs, and ends with the code of the command', () => {
+    const good = node('check', '--config', 'good/orivon-sdk.json')
+    expect(good.stderr).toBe('')
+    expect(good.stdout).toContain(words.CLOSING)
+    expect(good.status).toBe(0)
+    expect(node('check', '--config', 'bad/orivon-sdk.json').status).toBe(1)
+    expect(node('nonsense').status).toBe(2)
+  })
+
+  it('is an executable script that starts with a shebang for node', () => {
+    expect(readFileSync(CLI, 'utf8').startsWith('#!/usr/bin/env node\n')).toBe(true)
+    if (process.platform !== 'win32') expect(statSync(CLI).mode & 0o111).not.toBe(0)
+  })
+})

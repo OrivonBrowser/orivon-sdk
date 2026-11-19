@@ -11,8 +11,8 @@ sources and never written twice.
 
 ## In this repository today
 
-**The skeleton, the sync tool, `@orivon/contracts`, `@orivon/standards` and `@orivon/integration`.** Workspaces, tooling,
-licences, guards and CI, plus `npm run sync`, which copies the files Orivon owns from one of its commits
+**The skeleton, the sync tool, `@orivon/contracts`, `@orivon/standards`, `@orivon/integration` and the first two commands.**
+Workspaces, tooling, licences, guards and CI, plus `npm run sync`, which copies the files Orivon owns from one of its commits
 and records each with a hash in [`SOURCE.json`](SOURCE.json); [`scripts/sync/manifest.ts`](scripts/sync/manifest.ts)
 lists what is copied and from where. It copies the capability API and the integration types, shipped as
 `@orivon/contracts`, and the official Standard modules with their conformance runner and validator,
@@ -21,7 +21,8 @@ shipped as `@orivon/standards`. After copying, the sync writes two files from th
 that says which integration types, hostings and codes each synced Orivon runs. `@orivon/integration` is
 what an integration page imports, a one-file runtime that is sugar over `window.orivonIntegration`, and what
 its tests import, a Node test host that loads a site folder and runs the official vectors of a code. The
-other package, `@orivon/sdk`, is an empty stub and no command below exists yet; it lands as its own change.
+`@orivon/sdk` package holds the command line's core: `orivon-sdk check` and `orivon-sdk doctor` exist today,
+marked below, and the other commands land step by step, each as its own change.
 
 Synced from Orivon 0.0.0 (389060ba5)
 
@@ -29,10 +30,10 @@ Synced from Orivon 0.0.0 (389060ba5)
 
 ```bash
 npm i -g @orivon/sdk                 # until a release: clone, npm ci, npm link --workspace @orivon/sdk
-orivon-sdk doctor                    # Node, Orivon found, its version against the SDK's
+orivon-sdk doctor                    # Node, Orivon found, its version against the SDK's (today)
 orivon-sdk init my-names --template name-resolution --package com.example.names --namespace .example
 cd my-names && $EDITOR site/resolver.js
-orivon-sdk check                     # manifest, entries, icon, limits, compatibility warnings
+orivon-sdk check                     # manifest, entries, icon, limits, compatibility warnings (today)
 orivon-sdk test                      # the official vectors of each declared code, in Node
 orivon-sdk dev                       # watch and re-hash; says how to load the folder into Orivon
 orivon-sdk hash                      # writes assets[] and the ddoc; prints the bundle hash
@@ -49,7 +50,7 @@ orivon-sdk/
   packages/contracts/     @orivon/contracts    MIT  today: the capability API and integration types, synced from Orivon
   packages/standards/     @orivon/standards    MIT  today: official codes, conformance runner, validator, generated types and compatibility table
   packages/integration/   @orivon/integration  MIT  today: the page runtime (one JavaScript file) and the Node test host
-  packages/sdk/           @orivon/sdk          BSL  today: stub. The orivon-sdk command line
+  packages/sdk/           @orivon/sdk          BSL  today: the orivon-sdk command line, with check and doctor
   templates/              one starter per integration type (MIT)
   docs/                   developer documentation
   skills/                 a Claude Code skill for writing an integration

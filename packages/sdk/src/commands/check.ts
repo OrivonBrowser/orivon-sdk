@@ -1,0 +1,108 @@
+// `orivon-sdk check`: the manifest of the site folder, read the way the browser reads it, before the browser is asked.
+import { parseStandardCode } from '@orivon/standards'
+import { MANIFEST_PATH, diskSite } from '../site.ts'
+import type { Site } from '../site.ts'
+import type { CommandSpec, Parsed } from '../args.ts'
+import { findTarget, knownTargets, loadCompat } from '../compat.ts'
+import type { CompatEntry } from '../compat.ts'
+import { loadConfig } from '../config.ts'
+import type { Config } from '../config.ts'
+import { countOf, isFields, problem } from '../findings.ts'
+import type { Fields, Finding } from '../findings.ts'
+import { entryShapeRule, rootShapeRule, typeOf } from '../integration-shape.ts'
+import { readManifest } from '../manifest-read.ts'
+import { definedBy } from '../rules/codes.ts'
+import { compatRules } from '../rules/compat.ts'
+import type { Context, EntryContext } from '../rules/context.ts'
+import { flagsRule, hashRule, iconRule, idRule, nameRule, pathsRule, usesRule } from '../rules/entry.ts'
+import { ROOT_RULES } from '../rules/root.ts'
+import { scoreHints } from '../rules/score-hints.ts'
+import { typeRules } from '../rules/types.ts'
+import type { Io } from '../main.ts'
+import { join } from 'node:path'
+import * as words from '../words.ts'
+
+export const spec: CommandSpec = { values: ['target', 'config'], switches: ['score-hints'] }
+
+export interface CheckInput {
+  manifest: Fields
+  site: Site
+  config: Config
+  entries: readonly CompatEntry[]
+  target: CompatEntry
+  scoreHints: boolean
+}
+
+export interface CheckResult {
+  findings: Finding[]
+  integrations: number
+  types: string[]
+  codes: string[]
+}
+
+function codesOf (manifest: Fields, entries: readonly Fields[]): string[] {
+  const codes = new Set<string>()
+  const add = (value: unknown): void => { if (typeof value === 'string' && parseStandardCode(value) !== null) codes.add(value) }
+  if (Array.isArray(manifest['standards'])) manifest['standards'].forEach(add)
+  for (const raw of entries) {
+    if (Array.isArray(raw['codes'])) raw['codes'].forEach(add)
+    if (Array.isArray(raw['uses'])) for (const use of raw['uses'] as unknown[]) add((use as { code?: unknown } | null)?.code)
+    if (raw['type'] === 'standard') add(raw['code'])
+  }
+  return [...codes].sort()
+}
+
+/** Every finding about a manifest that parsed to an object, with what the summary line counts. Pure: the files are read through `site`. */
+export function checkManifest (input: CheckInput): CheckResult {
+  const { manifest } = input
+  const ctx: Context = { manifest, site: input.site, config: input.config, target: input.target, entries: input.entries, definedHere: definedBy(manifest) }
+  const findings: Finding[] = [...rootShapeRule(ctx), ...ROOT_RULES.flatMap((rule) => rule(ctx))]
+  const declared: unknown[] = Array.isArray(manifest['integrations']) ? manifest['integrations'] : []
+  const seenIds = new Set<string>()
+  const checked: EntryContext[] = []
+  declared.forEach((raw: unknown, index) => {
+    const at = `integrations[${String(index)}]`
+    if (!isFields(raw)) {
+      findings.push(problem(MANIFEST_PATH, words.entryNotObject(at, raw)))
+      return
+    }
+    const { type, found } = typeOf(ctx, at, raw)
+    const ec: EntryContext = { ctx, at, raw, type }
+    checked.push(ec)
+    findings.push(...found, ...entryShapeRule(ec), ...idRule(ec, seenIds), ...nameRule(ec), ...pathsRule(ec), ...hashRule(ec), ...iconRule(ec), ...usesRule(ec), ...flagsRule(ec), ...typeRules(ec), ...compatRules(ec))
+  })
+  if (input.scoreHints) findings.push(...scoreHints(ctx, checked))
+  const raws = checked.map((ec) => ec.raw)
+  const types = [...new Set(raws.map((raw) => raw['type']).filter((type): type is string => typeof type === 'string'))]
+  return { findings, integrations: declared.length, types, codes: codesOf(manifest, raws) }
+}
+
+function report (io: Io, findings: readonly Finding[], result?: CheckResult): number {
+  for (const finding of findings) io.out(words.findingLine(finding))
+  if (result === undefined) return findings.some((finding) => finding.level === 'problem') ? 1 : 0
+  const problems = countOf(findings, 'problem')
+  if (findings.some((finding) => finding.level === 'hint')) io.out(words.HINT_NOT_A_RATING)
+  io.out(words.summary(result.integrations, result.types, result.codes, problems, countOf(findings, 'warning')))
+  io.out(words.CLOSING)
+  return problems > 0 ? 1 : 0
+}
+
+export async function run (parsed: Parsed, io: Io): Promise<number> {
+  const loaded = loadConfig(io.cwd, parsed.values['config'])
+  if (loaded.config === undefined) return report(io, loaded.findings)
+  const entries = loadCompat()
+  const wanted = parsed.values['target']
+  const target = findTarget(entries, wanted ?? loaded.config.orivon)
+  if (target === undefined) {
+    if (wanted !== undefined) {
+      io.err(words.usageError(words.unknownTarget(wanted, knownTargets(entries))))
+      return 2
+    }
+    return report(io, [problem(loaded.file, words.configOrivon(loaded.config.orivon ?? '', knownTargets(entries)))])
+  }
+  const site = diskSite(join(loaded.root, loaded.config.site))
+  const read = readManifest(site, loaded.config.site)
+  if (!isFields(read.manifest)) return report(io, read.problems)
+  const result = checkManifest({ manifest: read.manifest, site, config: loaded.config, entries, target, scoreHints: parsed.switches.has('score-hints') })
+  return report(io, [...read.problems, ...result.findings], result)
+}

@@ -9,5 +9,5 @@
     "packages/*/tests/**/*.ts",
     "templates/**/*.ts"
   ],
-  "exclude": ["**/node_modules", "out", "dist", "scripts/sync/compat-inputs", "packages/standards", "packages/integration"]
+  "exclude": ["**/node_modules", "out", "dist", "scripts/sync/compat-inputs", "packages/standards", "packages/integration", "packages/sdk"]
 }

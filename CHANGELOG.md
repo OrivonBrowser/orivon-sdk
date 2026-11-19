@@ -43,6 +43,16 @@ All notable changes to this repository are recorded here. The format follows
   (`createTestHost`, `loadEntry`, `runCodeVectors`, `createFakeUse`), which enforces the browser's rules for
   `provide`, holds every handle call to the standard's argument shapes and runs the official vectors as the
   browser does at install. A fixture site written with the helper is the package's own test.
+- `@orivon/sdk`, the command line's core: `orivon-sdk check` reads a site's manifest the way the browser's
+  loader does (root, every integration, the rules of each type, and compatibility with the Orivon it
+  targets, `--target`) and says what is wrong in the loader's words, with `--score-hints` for what caps a
+  Web3 Score level; `orivon-sdk doctor` reports Node, git, Kubo, Orivon, the synced commit and the project
+  folder. Exit codes 0, 1 (problems) and 2 (usage); every sentence is in `words.ts`; from source the
+  command re-runs itself with `--experimental-transform-types`. The project file is `orivon-sdk.json`.
+- `gen-compat` writes three more fields to each entry of `compat.json`: `manifestShape` (the manifest root's
+  properties and which are required), `reservedTopLevelDomains` and the reserved link schemes
+  (`reservedSchemes`, `reservedSchemePrefixes`), read with the TypeScript parser from the manifest contract
+  and `src/protocols/reserved-names.ts` (now a recorded input of the sync).
 
 ### Changed
 

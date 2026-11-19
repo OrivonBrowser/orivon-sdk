@@ -1,13 +1,15 @@
-// The two facts of Orivon's source that are code, not data: which hostings a
-// build runs for each integration type (`RUNNABLE` in install-plan.ts) and how
+// The facts of Orivon's source that are code, not data: which hostings a
+// build runs for each integration type (`RUNNABLE` in install-plan.ts), how
 // a declaration that names none is hosted (`effectiveHosting` in the manifest
-// loader). Both are read from the syntax tree and compared with the exact shape
-// they have today; anything else stops the sync.
+// loader) and the names and schemes no integration may claim (reserved-names.ts).
+// Each is read from the syntax tree and compared with the exact shape it has
+// today; anything else stops the sync.
 import ts from 'typescript'
 import { constInitializer, fail, nameOf, normalized, parseSource, stringList, unwrap } from './ts-source.ts'
 
 export const INSTALL_PLAN = 'src/main/integrations/install-plan.ts'
 export const MANIFEST_LOADER = 'src/loader/manifest/integrations.ts'
+export const RESERVED_NAMES = 'src/protocols/reserved-names.ts'
 
 /** Recorded for a type that is hosted as a page when the declaration has an entry or a module, and as plain data when it has neither. */
 export const DATA_WHEN_NO_CODE = 'data-when-no-entry-or-module'
@@ -15,6 +17,7 @@ export const DATA_WHEN_NO_CODE = 'data-when-no-entry-or-module'
 const EXTENSION_GUARD = "if (declaration.type === 'extension') return undefined"
 const EXPLICIT_HOSTING = 'if (declaration.hosting !== undefined) return declaration.hosting'
 const NO_CODE_TEST = 'declaration.entry === undefined && declaration.module === undefined'
+const SUFFIX_SPREAD = "...HOME_NETWORK_SUFFIXES.filter((suffix) => !suffix.includes('.'))"
 
 /** The hostings a build runs, by integration type, in the order the source lists them. */
 export function readRunnable (text: string): Record<string, string[]> {
@@ -95,4 +98,42 @@ export function readHostingRule (text: string): HostingRule {
   if (pending.length > 0) return fail(MANIFEST_LOADER, 'effectiveHosting ends with a case that has no body')
   if (fallback === undefined) return fail(MANIFEST_LOADER, 'effectiveHosting has no `default`')
   return { byType, fallback }
+}
+
+export interface ReservedNames {
+  /** The top-level domains no resolver may claim, without the leading dot, sorted. */
+  topLevelDomains: string[]
+  /** The address schemes the browser means something by, sorted. */
+  schemes: string[]
+  /** A scheme starting with one of these is Orivon's or Chromium's own. */
+  schemePrefixes: string[]
+}
+
+function newSetItems (source: ts.SourceFile, name: string, suffixes: readonly string[] | undefined): string[] {
+  const initializer = constInitializer(source, name)
+  if (initializer === undefined) return fail(RESERVED_NAMES, `has no \`const ${name}\``)
+  const created = unwrap(initializer)
+  const items = ts.isNewExpression(created) && ts.isIdentifier(created.expression) && created.expression.text === 'Set' ? created.arguments : undefined
+  const [list, ...rest] = items ?? []
+  if (list === undefined || rest.length > 0 || !ts.isArrayLiteralExpression(list)) return fail(RESERVED_NAMES, `${name} is no longer \`new Set([...])\` of an array literal (${normalized(created, source)})`)
+  return list.elements.flatMap((element) => {
+    if (ts.isStringLiteral(element)) return [element.text]
+    if (suffixes !== undefined && ts.isSpreadElement(element) && normalized(element, source) === SUFFIX_SPREAD) return suffixes.filter((suffix) => !suffix.includes('.'))
+    return fail(RESERVED_NAMES, `${name} has a member that is neither a string literal${suffixes === undefined ? '' : ` nor \`${SUFFIX_SPREAD}\``} (${normalized(element, source)})`)
+  })
+}
+
+/** The reserved top-level domains, address schemes and scheme prefixes, each as the source's own literal lists them. */
+export function readReservedNames (text: string): ReservedNames {
+  const source = parseSource(text, RESERVED_NAMES)
+  const home = constInitializer(source, 'HOME_NETWORK_SUFFIXES')
+  if (home === undefined) return fail(RESERVED_NAMES, 'has no `const HOME_NETWORK_SUFFIXES`')
+  const prefixes = constInitializer(source, 'RESERVED_SCHEME_PREFIXES')
+  if (prefixes === undefined) return fail(RESERVED_NAMES, 'has no `const RESERVED_SCHEME_PREFIXES`')
+  const unique = (items: readonly string[]): string[] => [...new Set(items)].sort()
+  return {
+    topLevelDomains: unique(newSetItems(source, 'RESERVED_TOP_LEVEL_DOMAINS', stringList(home, RESERVED_NAMES, 'HOME_NETWORK_SUFFIXES'))),
+    schemes: unique(newSetItems(source, 'RESERVED_SCHEMES', undefined)),
+    schemePrefixes: unique(stringList(prefixes, RESERVED_NAMES, 'RESERVED_SCHEME_PREFIXES'))
+  }
 }

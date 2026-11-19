@@ -3,7 +3,7 @@
 // check:synced with what is on disk, so a difference between the two is a
 // hand edit and nothing else.
 import { COMPAT_INPUTS_DIR } from './manifest.ts'
-import { INSTALL_PLAN, MANIFEST_LOADER } from './compat-sources.ts'
+import { INSTALL_PLAN, MANIFEST_LOADER, RESERVED_NAMES } from './compat-sources.ts'
 import { COMPAT_FILE, generateCompat } from './gen-compat.ts'
 import { CODES_FILE, generateCodeTypes, OFFICIAL_DIR, parseModule } from './gen-code-types.ts'
 import { shortSha } from './source-file.ts'
@@ -50,6 +50,7 @@ export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta
     contracts: textsUnder(files, CONTRACTS_DIR, '.ts'),
     installPlan: recorded(files, meta.commit, INSTALL_PLAN),
     manifestLoader: recorded(files, meta.commit, MANIFEST_LOADER),
+    reservedNames: recorded(files, meta.commit, RESERVED_NAMES),
     officialCodes: modules.map((module) => module.code)
   }, previousCompat)
   return [{ path: CODES_FILE, text: generateCodeTypes(modules) }, { path: COMPAT_FILE, text: compat }]

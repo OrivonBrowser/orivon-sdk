@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    // The command line imports @orivon/standards, whose synced files declare constructor parameter properties; this
+    // package is checked without the rule for as long as that package is.
+    "erasableSyntaxOnly": false
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
+}

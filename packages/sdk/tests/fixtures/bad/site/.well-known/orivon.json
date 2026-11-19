@@ -1,0 +1,43 @@
+{
+  "orivonApiVersion": 1,
+  "id": "orivon.bad-site",
+  "name": "   ",
+  "version": "1.0",
+  "entry": "missing.html",
+  "assets": ["notes.txt", "notes.txt", "../outside.js", ".well-known/orivon.json", "gone.js", "index.html"],
+  "capabilities": [],
+  "consentGranularity": "maybe",
+  "homepage": "https://example.com",
+  "standards": ["btc_0_1"],
+  "integrations": [
+    {
+      "type": "name-resolution",
+      "id": "Bad Id",
+      "name": "A name that is far too long to be shown to a person who is reading the install question",
+      "hosting": "component",
+      "namespaces": [".test", "acme", ".fine", ".fine"],
+      "codes": ["BTC_0_1", "ADDRESS_LIST_0_1", "NOPE_0_1", "bad"],
+      "icon": "notes.txt",
+      "onTheFly": "yes",
+      "background": false,
+      "colour": "red",
+      "uses": [{ "code": "NOPE_0_1", "why": " " }, { "code": "NOPE_0_1", "why": "again" }, { "code": "TRADE_0_1@example.com", "why": "Reads trades." }]
+    },
+    {
+      "type": "tunnel",
+      "id": "bad-tunnel",
+      "name": "Tunnel",
+      "kinds": ["udp", "sctp"],
+      "module": "module.wasm",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "export": "tunnel"
+    },
+    { "type": "protocol", "id": "bad-tunnel", "name": "Protocol", "hosting": "data", "schemes": ["http", "Bad Scheme", "orivonx", "ok"] },
+    { "type": "protocol", "id": "no-hash", "name": "No hash", "module": "module.wasm", "schemes": ["fine"] },
+    { "type": "telepathy", "id": "mind", "name": "Mind" },
+    { "id": "no-type", "name": "No type" },
+    { "type": "account", "id": "no-descriptors", "name": "Account" },
+    "not an object"
+  ],
+  "widgets": []
+}

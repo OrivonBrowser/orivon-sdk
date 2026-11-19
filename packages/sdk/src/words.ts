@@ -1,0 +1,184 @@
+// Every sentence the command line prints is here, and nothing else in src/ holds a sentence. The words are the
+// browser's own where the browser has them (its manifest loader and its install plan), so a developer reads the
+// same refusal in the terminal that the browser would give. A path argument such as `integrations[0]` says where.
+
+/** A value as a message shows it: a string quoted and cut at 100 characters, anything else by its kind. */
+export function shown (value: unknown): string {
+  if (typeof value === 'string') return JSON.stringify(value.length > 100 ? `${value.slice(0, 100)}...(${String(value.length)} chars)` : value)
+  if (value === undefined) return 'undefined'
+  if (typeof value === 'number' && !Number.isFinite(value)) return String(value)
+  if (value === null || typeof value === 'number' || typeof value === 'boolean') return JSON.stringify(value)
+  if (Array.isArray(value)) return `an array of length ${String(value.length)}`
+  if (typeof value === 'object') return 'an object'
+  return `a ${typeof value}`
+}
+
+/** `"a", "b" or "c"`. */
+export function orList (items: readonly string[]): string {
+  const quoted = items.map((item) => JSON.stringify(item))
+  return quoted.length < 2 ? quoted.join('') : `${quoted.slice(0, -1).join(', ')} or ${quoted.at(-1) ?? ''}`
+}
+
+const list = (items: readonly string[], none: string): string => (items.length === 0 ? none : items.join(', '))
+
+// --- the command line ---------------------------------------------------------------------------------------
+
+export const HELP = [
+  'usage: orivon-sdk <command> [options]',
+  '',
+  '  check [--target <commit|tag>] [--score-hints] [--config <path>]   read the manifest the way the browser does and say what it refuses',
+  '  doctor [--config <path>]                                          check this computer and this project folder',
+  '',
+  'exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong'
+].join('\n')
+
+export const noCommand = 'no command given'
+export const unknownCommand = (name: string): string => `there is no command ${shown(name)}`
+export const unknownOption = (command: string, option: string): string => `${command} has no option ${option}`
+export const optionNeedsValue = (option: string): string => `${option} needs a value`
+export const optionTakesNoValue = (option: string): string => `${option} takes no value`
+export const unexpectedArgument = (command: string, argument: string): string => `${command} takes no argument, got ${shown(argument)}`
+export const unknownTarget = (wanted: string, known: readonly string[]): string => `${shown(wanted)} is no Orivon this SDK holds a compatibility entry for; known: ${known.join(', ')}`
+export const usageError = (message: string): string => `usage error: ${message}`
+export const cannotRerun = (reason: string): string => `cannot start Node with the flag the SDK needs when it runs from source: ${reason}`
+
+// --- the project file ---------------------------------------------------------------------------------------
+
+export const CONFIG_FILE = 'orivon-sdk.json'
+export const configMissing = (): string => `is missing. orivon-sdk init writes one, a command that is not in this version; by hand it is {"sdk": 1}`
+export const configUnreadable = (reason: string): string => `cannot be read: ${reason}`
+export const configSyntax = (line: number, column: number, reason: string): string => `is not valid JSON, at line ${String(line)} column ${String(column)}: ${reason}`
+export const configNotObject = (got: unknown): string => `must be a JSON object, got ${shown(got)}`
+export const configSdk = (got: unknown): string => `sdk must be 1, got ${shown(got)}`
+export const configFolder = (key: string, got: unknown, why: string): string => `${key} must be a folder name inside the project, ${why}, got ${shown(got)}`
+export const configText = (path: string, got: unknown): string => `${path} must be a non-empty string, got ${shown(got)}`
+export const configExtraKey = (path: string, key: string): string => `${path.length === 0 ? '' : `${path}: `}has an unrecognised field: ${shown(key)}`
+export const configListing = (got: unknown): string => `listing must be an object, got ${shown(got)}`
+export const configScreenshots = (got: unknown): string => `listing.screenshots must be an array of non-empty strings, got ${shown(got)}`
+export const configOrivon = (wanted: string, known: readonly string[]): string => `orivon names ${shown(wanted)}, which this SDK holds no compatibility entry for; known: ${known.join(', ')}`
+
+// --- the manifest file --------------------------------------------------------------------------------------
+
+export const manifestMissing = (site: string, file: string): string => `is missing: the manifest is read from ${site}/${file}`
+export const manifestUnreadable = (reason: string): string => `cannot be read: ${reason}`
+export const manifestSyntax = (line: number, column: number, reason: string): string => `is not valid JSON, at line ${String(line)} column ${String(column)}: ${reason}`
+export const jsonEnd = 'the text ends before the value is complete'
+export const jsonUnexpected = (char: string): string => `unexpected ${JSON.stringify(char)}`
+export const manifestNotObject = (got: unknown): string => `manifest must be a JSON object, got ${shown(got)}`
+
+// --- the manifest root --------------------------------------------------------------------------------------
+
+const PACKAGE_NAME_RULE = '2 to 8 labels of lower-case letters, digits and hyphens, separated by dots, none starting or ending with a hyphen, such as com.example.names'
+export const apiVersion = (got: unknown): string => `orivonApiVersion must be exactly 0, got ${shown(got)}`
+export const required = (path: string): string => `${path} is required`
+export const mustBeString = (path: string, got: unknown): string => `${path} must be a string, got ${shown(got)}`
+export const idNotPackage = (got: string): string => `id must be a package name (${PACKAGE_NAME_RULE}), got ${shown(got)}`
+export const idStartsOrivon = (got: string): string => `id must not start with "orivon.", which Orivon keeps for what it ships: ${shown(got)}`
+export const idTooLong = (length: number, max: number): string => `id is ${String(length)} characters, past the ${String(max)} allowed`
+export const nameEmpty = (got: string): string => `name must contain a non-whitespace character, got ${shown(got)}`
+export const versionNotSemver = (got: string): string => `version does not parse as orderable semver: ${shown(got)}`
+export const capabilitiesNotObject = (got: unknown): string => `capabilities must be an object, got ${shown(got)}`
+export const notAFile = (field: string, value: string): string => `${field} names ${shown(value)}, which is not a file in the site folder`
+export const mustBeArray = (path: string, got: unknown): string => `${path} must be an array, got ${shown(got)}`
+export const mustNotBeEmpty = (path: string): string => `${path} must not be empty when present -- omit the field instead`
+export const assetReserved = (at: string, value: string): string => `${at} names a reserved path the loader fetches on its own, never as an asset: ${shown(value)}`
+export const assetDuplicates = (at: string, of: string, value: string): string => `${at} duplicates ${of}: ${shown(value)}`
+export const assetUnlisted = (path: string): string => `${path} is in the site folder but not in assets: run orivon-sdk hash`
+export const assetUnlistedMore = (count: number): string => `${String(count)} more files are in the site folder but not in assets: run orivon-sdk hash`
+export const tooMany = (path: string, count: number, max: number): string => `${path} has ${String(count)} entries, more than the ${String(max)} allowed: the whole field is ignored`
+export const notStandardCode = (at: string, got: unknown): string => `${at} is not a standard code (NAME_MAJOR_MINOR[_PROFILE][@definer]): ${shown(got)}`
+export const unknownRootField = (key: string, target: string): string => `${shown(key)} is not a member of the manifest ${target} reads: it ignores the field`
+export const pathNotRelative = (field: string, value: string): string => `${field} must be a path relative to the site folder, without a leading slash: ${shown(value)}`
+export const pathIsUrl = (field: string, value: string): string => `${field} must not be an absolute URL or use a URL scheme: ${shown(value)}`
+export const pathUnsafe = (field: string, value: string): string => `${field} is not a safe relative path (no "..", "\\" or empty part): ${shown(value)}`
+
+// --- one integration ----------------------------------------------------------------------------------------
+
+export const entryNotObject = (at: string, got: unknown): string => `${at} must be an object, got ${shown(got)}`
+export const typeMissing = (at: string, got: unknown): string => `${at}.type is required and must be a string, got ${shown(got)}`
+export const typeUnknownEverywhere = (at: string, type: string, known: readonly string[]): string => `${at}.type ${shown(type)} is no integration type of any Orivon this SDK knows (${known.join(', ')})`
+export const typeUnknownToTarget = (at: string, type: string, target: string): string => `${at}: type ${shown(type)} is not one ${target} knows: it skips the entry`
+export const unknownField = (at: string, key: string): string => `${at} has an unrecognised field: ${shown(key)}; the browser skips an entry with one`
+export const fieldNewerThanTarget = (at: string, key: string, target: string): string => `${at}.${key} is a field ${target} does not know: the browser ignores it`
+export const mustBeOneOf = (path: string, values: readonly string[], got: unknown): string => `${path} must be ${orList(values)}, got ${shown(got)}`
+export const idGrammar = (at: string, max: number | undefined, got: unknown): string => `${at}.id must be lower-case letters, digits and hyphens, starting with a letter${max === undefined ? '' : `, at most ${String(max)} characters`}: ${shown(got)}`
+export const idRepeats = (at: string, got: string): string => `${at}.id repeats an earlier entry: ${shown(got)}`
+export const nameTooLong = (at: string, length: number, max: number): string => `${at}: name is ${String(length)} characters, past the ${String(max)} allowed: skipped`
+export const listRepeats = (path: string, got: string): string => `${path} lists ${shown(got)} twice`
+export const hashFormat = (at: string, key: string, got: unknown): string => `${at}.${key} must be 64 lower-case hexadecimal digits, got ${shown(got)}`
+export const hashDiffers = (at: string, file: string, actual: string): string => `${at}.hash is not the SHA-256 of ${shown(file)}: run orivon-sdk hash, or set it to ${actual}`
+export const hashNeedsModule = (at: string, key: string): string => `${at}.hash needs the ${key} it is the hash of`
+export const moduleNeedsHash = (at: string, key: string): string => `${at}.hash is required with ${key}: a module is run by its hash`
+export const componentNeedsModule = (at: string): string => `${at}.module is required when hosting is "component"`
+export const exportNeedsModule = (at: string): string => `${at}.export needs the module that exports it`
+export const iconTooBig = (at: string, bytes: number, max: number): string => `${at}.icon is ${String(bytes)} bytes, past the ${String(max)} allowed`
+export const iconNotImage = (at: string): string => `${at}.icon is not a PNG, WebP, ICO or SVG file by its first bytes: the browser draws the type's own mark instead`
+export const mustBeTrue = (path: string, got: unknown): string => `${path} must be true when present, got ${shown(got)}`
+export const mustBeBoolean = (path: string, got: unknown): string => `${path} must be true or false, got ${shown(got)}`
+export const usesRepeats = (at: string, code: string): string => `${at}.code repeats an earlier use: ${shown(code)}`
+export const usesNotObject = (at: string, got: unknown): string => `${at} must be an object, got ${shown(got)}`
+export const usesWhy = (at: string, got: unknown): string => `${at}.why is required, one line the install question shows: got ${shown(got)}`
+export const codeNotOfficial = (at: string, code: string): string => `${at} ${shown(code)} is not a code Orivon ships and no standard entry of this manifest defines it`
+export const codeDefinedElsewhere = (at: string, code: string, definer: string): string => `${at} ${shown(code)} is defined by ${definer}, not by this manifest: the person needs that standard installed`
+export const codeOfOtherKind = (at: string, code: string, kind: string, type: string): string => `${at} ${shown(code)} is a code of kind ${shown(kind)}, which a ${type} integration does not provide`
+export const codeAnsweredByCore = (at: string, code: string, type: string): string => `${at} ${shown(code)} is answered by the browser itself: a ${type} integration cannot provide it`
+export const namespaceGrammar = (at: string, got: unknown): string => `${at} must be a dot and a lower-case label such as ".sol", or "*" for every other name, got ${shown(got)}`
+export const namespaceReserved = (at: string, got: string): string => `${at} ${shown(got)} is a name no resolver may claim: the browser keeps it for special use`
+export const schemeGrammar = (at: string, rule: string, got: unknown): string => `${at} must be ${rule}, got ${shown(got)}`
+export const schemeReserved = (at: string, got: string): string => `${at} ${shown(got)} is a scheme the browser already means something by`
+export const tunnelNeedsTcp = (at: string): string => `${at}.kinds must include "tcp": a tunnel carries the browser's own traffic over it`
+export const SCHEME_RULE_PROTOCOL = 'a lower-case letter, then lower-case letters and digits, at most 31 characters in all'
+export const SCHEME_RULE_LINK = 'a lower-case letter, then lower-case letters, digits, "+", "." or "-"'
+
+// --- what the targeted Orivon runs -------------------------------------------------------------------------
+
+export const hostingNotRun = (at: string, type: string, hosting: string, runs: readonly string[], target: string): string =>
+  `${at}: ${target} does not run a ${type} integration hosted as "${hosting}"${runs.length === 0 ? ' (it runs none of that type)' : ` (it runs ${orList(runs)})`}`
+export const codeUnknownToTarget = (at: string, code: string, target: string): string => `${at} ${shown(code)} is a code ${target} does not have, and no standard entry of this manifest defines it`
+
+// --- hints ----------------------------------------------------------------------------------------------------
+
+export const hintNet = (at: string, id: string): string => `${at} (${id}) reaches servers of its own: a provider rates an integration that does at Level 3 at most`
+export const hintNoGit = (): string => `${CONFIG_FILE} has no listing.git: a provider reads the source from it, and an integration with none is rated Level 1 at most`
+export const hintUsesOnly = (at: string, id: string): string => `${at} (${id}) asks the browser for codes and reaches no server of its own: it is eligible for Level 4`
+export const HINT_NOT_A_RATING = 'These hints are not a rating: the level comes from a Web3 Score provider\'s own file, and the integration\'s declaration is never read for it. With no rating the integration reads "Integration not rated".'
+
+// --- the report of check ------------------------------------------------------------------------------------
+
+export const findingLine = (finding: { level: string, file: string, what: string }): string => `${finding.level} ${finding.file}: ${finding.what}`
+export const summary = (integrations: number, types: readonly string[], codes: readonly string[], problems: number, warnings: number): string =>
+  `${String(integrations)} integrations · ${list(types, 'no types')} · ${list(codes, 'no codes')} · ${String(problems)} problems, ${String(warnings)} warnings`
+export const CLOSING = 'The browser\'s install plan runs more checks: load the folder in Developer mode to see its verdict.'
+
+// --- doctor ---------------------------------------------------------------------------------------------------
+
+export const checkLine = (check: { level: string, what: string, detail: string }): string => `${check.level.padEnd(4)} ${check.what}: ${check.detail}`
+export const doctorNode = 'Node'
+export const doctorNodeOld = (version: string, wanted: string): string => `${version} is older than ${wanted}, which runs the SDK from source`
+export const doctorNodeTypes = 'Node runs a .ts file'
+export const doctorNodeTypesOk = 'type stripping works'
+export const doctorNodeTypesFail = (reason: string): string => `Node 22.18 or newer runs TypeScript directly; this Node did not (${reason})`
+export const doctorNodeFlag = 'Node accepts --experimental-transform-types'
+export const doctorNodeFlagOk = 'the flag the SDK re-runs itself with is accepted'
+export const doctorNodeFlagFail = (reason: string): string => `the SDK needs it for the standards package when it runs from source (${reason})`
+export const doctorGit = 'git'
+export const doctorGitMissing = 'not found: init, listing and the reproduce line of a listing use it'
+export const doctorKubo = 'Kubo'
+export const doctorKuboMissing = 'optional, not found: pack --kubo cross-checks a CID with it'
+export const doctorOrivon = 'Orivon'
+export const doctorOrivonMissing = 'not found: Developer mode needs it (set ORIVON_APP, put orivon on PATH, or set ORIVON_MVP_ROOT)'
+export const doctorOrivonAt = (source: string, path: string): string => `${path} (from ${source})`
+export const doctorSynced = 'Synced Orivon'
+export const doctorSyncedAt = (commit: string, tag: string | null, version: string): string => `${commit.slice(0, 9)}, Orivon ${version}, ${tag ?? 'no tag'}`
+export const doctorSyncedNone = 'the compatibility table holds no entry'
+export const doctorProject = 'Project'
+export const doctorNoProject = (file: string): string => `no ${file} in this folder: the checks of a project folder are skipped`
+export const doctorProjectAt = (folder: string): string => folder
+export const doctorRuntime = 'Vendored runtime'
+export const doctorRuntimeSame = 'site/vendor/orivon-integration.js is the SDK\'s own copy'
+export const doctorRuntimeDiffers = 'site/vendor/orivon-integration.js differs from the SDK\'s own copy: copy it again'
+export const doctorRuntimeMissing = 'site/vendor/orivon-integration.js is not there: only a page integration needs it'
+export const doctorOut = 'out folder'
+export const doctorOutOk = (path: string): string => `${path} can be written`
+export const doctorOutFail = (path: string, reason: string): string => `${path} cannot be written: ${reason}`
+export const doctorSummary = (checks: number, warnings: number, failures: number): string => `${String(checks)} checks, ${String(warnings)} warnings, ${String(failures)} failures`

@@ -1,0 +1,85 @@
+// The compatibility table of @orivon/standards as the checks read it, and the choice of the Orivon a check targets.
+// Every bound, type name, code list and reserved name a rule uses is read from here, never typed in a rule.
+import type { INTEGRATION_LIMITS, USE_LIMITS } from '@orivon/contracts'
+import compatTable from '@orivon/standards/compat' with { type: 'json' }
+
+export interface ShapeProperty {
+  name: string
+  required: boolean
+  values?: string[]
+}
+
+/** The entry of one synced Orivon commit: the part of `generated/compat.json` the command line reads. */
+export interface CompatEntry {
+  commit: string
+  orivonVersion: string
+  tag: string | null
+  syncedAt: string
+  runnable: Record<string, string[]>
+  defaultHosting: Record<string, string | null>
+  integrationTypes: string[]
+  officialCodes: string[]
+  limits: { integration: Record<string, number>, use: Record<string, number>, package?: Record<string, number> }
+  integrationShape: { base: ShapeProperty[], types: Record<string, ShapeProperty[]> }
+  manifestShape: { root: ShapeProperty[] }
+  reservedTopLevelDomains: string[]
+  reservedSchemes: string[]
+  reservedSchemePrefixes: string[]
+}
+
+/** What gen-compat.ts writes for a type that hosts a declaration as a page when it names an entry or a module, and as data when it names neither. */
+export const DATA_WHEN_NO_CODE = 'data-when-no-entry-or-module'
+
+/** The entries of the table the package ships, oldest first. */
+export function loadCompat (): readonly CompatEntry[] {
+  return (compatTable as { entries: CompatEntry[] }).entries
+}
+
+/** The entry `wanted` names by a commit (any prefix of at least 7 digits) or by its tag (`v0.1.0` or `0.1.0`), or the newest when nothing is wanted. */
+export function findTarget (entries: readonly CompatEntry[], wanted?: string): CompatEntry | undefined {
+  if (wanted === undefined) return entries.at(-1)
+  const matches = entries.filter((entry) => entry.tag === wanted || entry.tag === `v${wanted}` || (wanted.length >= 7 && entry.commit.startsWith(wanted)))
+  return matches.at(-1)
+}
+
+/** How a message names an entry: its tag, or its short commit when it has none. */
+export function nameOf (entry: CompatEntry): string {
+  return `the targeted Orivon (${entry.tag ?? entry.commit.slice(0, 9)})`
+}
+
+export function knownTargets (entries: readonly CompatEntry[]): string[] {
+  return entries.map((entry) => entry.tag ?? entry.commit.slice(0, 9))
+}
+
+type IntegrationLimit = keyof typeof INTEGRATION_LIMITS
+type UseLimit = keyof typeof USE_LIMITS
+
+/** A bound of the integration limits, or undefined when the entry does not hold it. */
+export function integrationLimit (entry: CompatEntry, name: IntegrationLimit): number | undefined {
+  return entry.limits.integration[name]
+}
+
+export function useLimit (entry: CompatEntry, name: UseLimit): number | undefined {
+  return entry.limits.use[name]
+}
+
+/** The bound of `PACKAGE_LIMITS` named `name` when the contracts have it. */
+export function packageLimit (entry: CompatEntry, name: string): number | undefined {
+  return entry.limits.package?.[name]
+}
+
+/** The hosting a declaration gets when it names none, in the words of `runnable`: `none` for the type that runs as a browser extension. */
+export function effectiveHosting (entry: CompatEntry, type: string, hosting: unknown, hasCode: boolean): string | undefined {
+  if (!(type in entry.defaultHosting)) return undefined
+  const fallback = entry.defaultHosting[type]
+  if (fallback === null) return 'none'
+  if (typeof hosting === 'string') return hosting
+  if (fallback === DATA_WHEN_NO_CODE) return hasCode ? 'page' : 'data'
+  return fallback
+}
+
+/** Every property a type may carry in `entry`: the common ones and its own. */
+export function propertiesOf (entry: CompatEntry, type: string): ShapeProperty[] | undefined {
+  const own = entry.integrationShape.types[type]
+  return own === undefined ? undefined : [...entry.integrationShape.base, ...own]
+}

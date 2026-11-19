@@ -11,6 +11,7 @@ agent.
 | `scripts/sync/manifest.ts` | what is synced and from where: changing a copied file's source, or adding one |
 | `packages/standards/README.md` | the official codes, the conformance runner and the two generated files (`generated/codes.ts`, `generated/compat.json`) |
 | `packages/integration/README.md` | the page runtime, its types and the Node test host |
+| `packages/sdk/README.md` | the command line: its commands, the project file `orivon-sdk.json`, the exit codes and where each rule lives |
 | `.private-words.json` (untracked, see Rule 1) | writing a page under `docs/`, `templates/` or `skills/`, or a README |
 | `SECURITY.md` | touching anything that reads a file, runs a process or handles an address |
 
@@ -63,7 +64,9 @@ Node 22.18 or newer runs the TypeScript directly by stripping its types. Two con
   rest (`erasableSyntaxOnly`). One exception, for a file nobody here may edit:
   `packages/standards` is checked by its own `tsconfig.json` without that rule, because two of
   Orivon's files declare parameter properties, and it runs under vitest, or under Node with
-  `--experimental-transform-types`, until Orivon's files change.
+  `--experimental-transform-types`, until Orivon's files change. `packages/sdk` imports it, so it has
+  its own `tsconfig.json` too (a program that imports those files is checked with them), and
+  `src/cli.ts` re-runs itself with that flag; its own files follow the rule by convention.
 
 - **One JavaScript file**: `packages/integration/src/index.js` is plain JavaScript with no imports, because a developer
   copies it into their site. Its types are `index.d.ts` beside it, written by hand, and `tests/exports.test.ts` keeps

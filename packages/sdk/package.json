@@ -4,5 +4,19 @@
   "private": true,
   "type": "module",
   "description": "The orivon-sdk command line: check, test, hash, pack and list an integration",
-  "license": "BUSL-1.1"
+  "license": "BUSL-1.1",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "orivon-sdk": "./src/cli.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "dependencies": {
+    "@orivon/contracts": "0.0.0",
+    "@orivon/standards": "0.0.0"
+  }
 }
