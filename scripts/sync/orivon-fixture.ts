@@ -1,6 +1,7 @@
 // A small Orivon of the shapes the sync reads, for the tests: the contracts, the
 // three sources the compatibility table is read from, the standards the manifest
 // lists, the files of the bundle hash and two official modules. Every path is Orivon's own.
+// And a small Store site, of the three files the sync takes from it.
 import type { StandardModule } from '../../packages/standards/src/module-format.ts'
 
 export const MODULE_NAMES = {
@@ -209,5 +210,14 @@ export function orivonTree (): Record<string, string> {
     'src/loader/manifest/integrations.ts': MANIFEST_LOADER,
     'src/protocols/reserved-names.ts': RESERVED_NAMES,
     'src/loader/manifest/manifest.ts': MANIFEST_PARSER
+  }
+}
+
+/** The Store site's listing reader in the smallest form that has its shape: three plain JavaScript files, one importing the other two. */
+export function storeTree (): Record<string, string> {
+  return {
+    'apps/store/site/address.js': "export const VERIFIABLE = ['ipfs']\n",
+    'apps/store/site/rules.js': "export const INTEGRATION_TYPES = ['name-resolution']\n",
+    'apps/store/site/listing-schema.js': "import { VERIFIABLE } from './address.js'\nimport { INTEGRATION_TYPES } from './rules.js'\n\nexport const SCHEMA = [VERIFIABLE, INTEGRATION_TYPES]\n"
   }
 }

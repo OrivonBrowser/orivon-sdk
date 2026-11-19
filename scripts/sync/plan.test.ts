@@ -79,6 +79,28 @@ describe('archivePaths', () => {
   })
 })
 
+describe('a manifest with two sources', () => {
+  const STORE: SyncEntry = { source: 'store', from: 'apps/store/site/rules.js', to: 'packages/sdk/src/synced-store/', transforms: [] }
+  const STORE_FILES = new Map([['apps/store/site/rules.js', bytes('export const A = 1\n')]])
+
+  it('asks each checkout only for the paths of its own entries', () => {
+    expect(archivePaths([...ENTRIES, STORE])).toEqual(['src/contracts', 'notes/surface.txt'])
+    expect(archivePaths([...ENTRIES, STORE], 'store')).toEqual(['apps/store/site/rules.js'])
+  })
+
+  it('plans the files of one source from the files of that checkout, and names the checkout a missing file is not in', () => {
+    expect(buildPlan(STORE_FILES, [...ENTRIES, STORE], 'abcdef0123456789abcdef0123456789abcdef01', 'store').map((file) => file.to)).toEqual(['packages/sdk/src/synced-store/rules.js'])
+    expect(buildPlan(FILES, [...ENTRIES, STORE]).map((file) => file.to)).toEqual(buildPlan(FILES, ENTRIES).map((file) => file.to))
+    expect(() => buildPlan(FILES, [STORE], undefined, 'store')).toThrow('"apps/store/site/rules.js" is not in the Store site commit')
+    expect(() => buildPlan(FILES, [{ ...ENTRIES[0]!, from: 'src/missing.ts' }])).toThrow('is not in the Orivon commit')
+  })
+
+  it('refuses an import of a copied JavaScript file that leaves its folder', () => {
+    const escaping = new Map([['apps/store/site/rules.js', bytes("import { x } from '../elsewhere.js'\n")]])
+    expect(planViolations(buildPlan(escaping, [STORE], undefined, 'store')).map((violation) => [violation.from, violation.specifier])).toEqual([['apps/store/site/rules.js', '../elsewhere.js']])
+  })
+})
+
 describe('planViolations', () => {
   it('names the written file, its source, the line and the specifier of each breach', () => {
     const files = new Map([['src/contracts/a.ts', bytes("import type { B } from './b.js'\nimport fs from 'node:fs'\n")]])

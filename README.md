@@ -100,6 +100,13 @@ Refreshing the copies taken from Orivon is `npm run sync -- <orivon checkout> --
 Before a release, `node scripts/check-synced.ts --against <orivon checkout>` rebuilds them from the
 commit `SOURCE.json` records and compares every byte.
 
+The Store's listing reader is a second source: `--store <store checkout> --store-commit <sha>` copies
+`listing-schema.js`, `rules.js` and `address.js` of the Store site into `packages/sdk/src/synced-store/`, and
+`SOURCE.json` records them under `store` with their commit. A sync without `--store` leaves that record and
+its copies as they are, and `check:synced --against` takes `--against-store <store checkout>` to rebuild them.
+The Store site has no public repository yet, so its record says `repository: null` and `published: false`;
+`check:published` refuses both at release time.
+
 The sync records whether the commit is reachable from the public Orivon repository's main, as the
 checkout last fetched it into the remote it calls `origin` (`--public-remote <name>` names another).
 A commit that is not is refused unless `--allow-unpublished` is passed, which exists for development

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMPAT_INPUTS_DIR, MANIFEST, NOT_SYNCED, globPattern, isGlob, manifestProblems, manifestYields, packageOf, packageOfPath, plainTargets, syncedDirectories } from './manifest.ts'
+import { COMPAT_INPUTS_DIR, MANIFEST, NOT_SYNCED, STORE_READER_DIR, entriesOf, globPattern, isGlob, manifestProblems, manifestYields, packageOf, packageOfPath, plainTargets, syncedDirectories } from './manifest.ts'
 
 describe('MANIFEST', () => {
   it('lists the contracts, their surface snapshot and the WIT file', () => {
@@ -28,9 +28,17 @@ describe('MANIFEST', () => {
   })
 
   it('lists the five files of the browser\'s bundle hash for the command line, beside one another in its synced folder', () => {
-    const bundle = MANIFEST.filter((entry) => entry.to.startsWith('packages/sdk/'))
+    const bundle = MANIFEST.filter((entry) => entry.to === 'packages/sdk/src/synced/')
     expect(bundle.map((entry) => entry.from)).toEqual(['bundle-hash', 'canonical-path', 'windows-device-names', 'bytes', 'errors'].map((name) => `src/broker/policy/${name}.ts`))
     for (const entry of bundle) expect(entry, entry.from).toMatchObject({ to: 'packages/sdk/src/synced/', transforms: ['contractsPackage', 'tsSpecifiers'] })
+  })
+
+  it('takes the Store site\'s reader of a listing and the two files it imports, unchanged, from the Store checkout', () => {
+    const store = entriesOf(MANIFEST, 'store')
+    expect(store.map((entry) => [entry.from, entry.to])).toEqual(['listing-schema', 'rules', 'address'].map((name) => [`apps/store/site/${name}.js`, STORE_READER_DIR]))
+    for (const entry of store) expect(entry, entry.from).toMatchObject({ source: 'store', transforms: [] })
+    expect(entriesOf(MANIFEST, 'orivon').some((entry) => entry.to === STORE_READER_DIR)).toBe(false)
+    expect(entriesOf(MANIFEST, 'orivon').length + store.length).toBe(MANIFEST.length)
   })
 
   it('records the four sources the compatibility table is read from, per commit, outside any package', () => {
@@ -48,6 +56,7 @@ describe('MANIFEST', () => {
     expect(manifestProblems(MANIFEST)).toEqual([])
     expect(syncedDirectories()).toEqual([
       'packages/contracts/src/',
+      'packages/sdk/src/synced-store/',
       'packages/sdk/src/synced/',
       'packages/standards/src/',
       'packages/standards/src/decoders/',

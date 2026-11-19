@@ -1,5 +1,6 @@
 // SOURCE.json: which Orivon commit the copies came from and the hash of every
-// copied file, as Orivon had it and as it is written here. It is what
+// copied file, as Orivon had it and as it is written here; and, when the Store
+// site's listing reader is copied too, the same for its commit. It is what
 // check:synced reads, so its key order and bytes are fixed.
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -14,6 +15,19 @@ export interface SourceEntry {
   here: string
 }
 
+/** The Store site's listing reader, copied from one commit of the Store site. */
+export interface StoreSource {
+  /** The public repository the commit is in, or null until the Store site has one. */
+  repository: string | null
+  commit: string
+  /** Whether the commit is reachable from the public main of the Store checkout's public remote, as the checkout knew it when the sync ran. */
+  published: boolean
+  files: Record<string, SourceEntry>
+}
+
+/** What SOURCE.json says while the Store site has no public repository to name. */
+export const STORE_REPOSITORY_NOTE = 'The Store site has no public repository yet: repository is filled in when it has one, at release.'
+
 export interface SourceFile {
   repository: string
   commit: string
@@ -24,6 +38,7 @@ export interface SourceFile {
   syncedAt: string
   files: Record<string, SourceEntry>
   generated: Record<string, string>
+  store?: StoreSource
 }
 
 const HASH = /^sha256:[0-9a-f]{64}$/
@@ -40,21 +55,51 @@ function sortedKeys<T> (record: Record<string, T>): string[] {
   return Object.keys(record).sort()
 }
 
+function orderedEntries (files: Record<string, SourceEntry>): Record<string, SourceEntry> {
+  const ordered: Record<string, SourceEntry> = {}
+  for (const path of sortedKeys(files)) {
+    const entry = files[path] as SourceEntry
+    ordered[path] = { from: entry.from, upstream: entry.upstream, here: entry.here }
+  }
+  return ordered
+}
+
 /** Top-level keys in a fixed order, file paths sorted, two-space indent and a final newline. */
 export function serializeSourceFile (source: SourceFile): string {
-  const files: Record<string, SourceEntry> = {}
-  for (const path of sortedKeys(source.files)) {
-    const entry = source.files[path] as SourceEntry
-    files[path] = { from: entry.from, upstream: entry.upstream, here: entry.here }
-  }
   const generated: Record<string, string> = {}
   for (const path of sortedKeys(source.generated)) generated[path] = source.generated[path] as string
-  const ordered = { repository: source.repository, commit: source.commit, orivonVersion: source.orivonVersion, published: source.published, syncedAt: source.syncedAt, files, generated }
+  const store = source.store === undefined
+    ? {}
+    : { store: { repository: source.store.repository, ...(source.store.repository === null ? { note: STORE_REPOSITORY_NOTE } : {}), commit: source.store.commit, published: source.store.published, files: orderedEntries(source.store.files) } }
+  const ordered = { repository: source.repository, commit: source.commit, orivonVersion: source.orivonVersion, published: source.published, syncedAt: source.syncedAt, files: orderedEntries(source.files), generated, ...store }
   return `${JSON.stringify(ordered, null, 2)}\n`
 }
 
 function isRecord (value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** The entries of a "files" object, or one sentence saying what is wrong with it. */
+function parseEntries (value: unknown, where: string): Record<string, SourceEntry> | string {
+  const files: Record<string, SourceEntry> = {}
+  for (const [path, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (!isRecord(entry) || typeof entry['from'] !== 'string' || typeof entry['upstream'] !== 'string' || typeof entry['here'] !== 'string') {
+      return `"${where}" entry "${path}" needs "from", "upstream" and "here" strings`
+    }
+    if (!HASH.test(entry['upstream']) || !HASH.test(entry['here'])) return `"${where}" entry "${path}" needs sha256:<64 hex> hashes`
+    files[path] = { from: entry['from'], upstream: entry['upstream'], here: entry['here'] }
+  }
+  return files
+}
+
+function parseStore (value: unknown): StoreSource | string {
+  if (!isRecord(value)) return '"store" is not an object'
+  if (typeof value['repository'] !== 'string' && value['repository'] !== null) return '"store" needs "repository" to be a string, or null while the Store site has no public repository'
+  if (typeof value['commit'] !== 'string') return '"store" needs a string "commit"'
+  if (typeof value['published'] !== 'boolean') return '"store" needs a boolean "published"'
+  if (!isRecord(value['files'])) return '"store" needs a "files" object'
+  const files = parseEntries(value['files'], 'store.files')
+  return typeof files === 'string' ? files : { repository: value['repository'], commit: value['commit'], published: value['published'], files }
 }
 
 export interface ParseOptions {
@@ -78,19 +123,15 @@ export function parseSourceFile (text: string, options: ParseOptions = {}): { so
   const published = data['published'] ?? (options.assumeUnpublished === true ? false : undefined)
   if (typeof published !== 'boolean') return { problem: 'needs a boolean "published"' }
   if (!isRecord(data['files']) || !isRecord(data['generated'])) return { problem: 'needs "files" and "generated" objects' }
-  const files: Record<string, SourceEntry> = {}
-  for (const [path, entry] of Object.entries(data['files'])) {
-    if (!isRecord(entry) || typeof entry['from'] !== 'string' || typeof entry['upstream'] !== 'string' || typeof entry['here'] !== 'string') {
-      return { problem: `"files" entry "${path}" needs "from", "upstream" and "here" strings` }
-    }
-    if (!HASH.test(entry['upstream']) || !HASH.test(entry['here'])) return { problem: `"files" entry "${path}" needs sha256:<64 hex> hashes` }
-    files[path] = { from: entry['from'], upstream: entry['upstream'], here: entry['here'] }
-  }
+  const files = parseEntries(data['files'], 'files')
+  if (typeof files === 'string') return { problem: files }
   const generated: Record<string, string> = {}
   for (const [path, hash] of Object.entries(data['generated'])) {
     if (typeof hash !== 'string' || !HASH.test(hash)) return { problem: `"generated" entry "${path}" needs a sha256:<64 hex> hash` }
     generated[path] = hash
   }
+  const store = data['store'] === undefined ? undefined : parseStore(data['store'])
+  if (typeof store === 'string') return { problem: store }
   return {
     source: {
       repository: data['repository'] as string,
@@ -99,7 +140,8 @@ export function parseSourceFile (text: string, options: ParseOptions = {}): { so
       published,
       syncedAt: data['syncedAt'] as string,
       files,
-      generated
+      generated,
+      ...(store === undefined ? {} : { store })
     }
   }
 }
@@ -109,9 +151,9 @@ export async function readSourceText (root: string): Promise<string | undefined>
   return readFile(join(root, SOURCE_FILE), 'utf8').catch(() => undefined)
 }
 
-/** The repository paths SOURCE.json lists, copies and generated files alike; none when it is missing or unreadable, which check:synced reports. */
+/** The repository paths SOURCE.json lists, the copies of Orivon and of the Store site and the generated files alike; none when it is missing or unreadable, which check:synced reports. */
 export async function recordedPaths (root: string): Promise<Set<string>> {
   const text = await readSourceText(root)
   const parsed = text === undefined ? undefined : parseSourceFile(text)
-  return new Set(parsed !== undefined && 'source' in parsed ? [...Object.keys(parsed.source.files), ...Object.keys(parsed.source.generated)] : [])
+  return new Set(parsed !== undefined && 'source' in parsed ? [...Object.keys(parsed.source.files), ...Object.keys(parsed.source.store?.files ?? {}), ...Object.keys(parsed.source.generated)] : [])
 }

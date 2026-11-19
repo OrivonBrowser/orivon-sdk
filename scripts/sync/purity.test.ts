@@ -119,6 +119,20 @@ describe('whyNotAllowed', () => {
     expect(whyNotAllowed('packages/contracts/src/a.ts', '@orivon/contracts', 'contracts')).toContain('the package itself')
   })
 
+  it('lets a plain JavaScript file import the .js files beside it, and nothing else', () => {
+    const file = 'packages/sdk/src/synced-store/listing-schema.js'
+    expect(whyNotAllowed(file, './address.js', 'sdk')).toBeUndefined()
+    expect(whyNotAllowed(file, '../synced-store/rules.js', 'sdk')).toBeUndefined()
+    expect(whyNotAllowed(file, '../synced/bytes.ts', 'sdk')).toBe('is not a .js file beside the importing one')
+    expect(whyNotAllowed(file, './address.ts', 'sdk')).toBe('is not a .js file beside the importing one')
+    expect(whyNotAllowed(file, './data.json', 'sdk')).toBe('is not a .js file beside the importing one')
+    expect(whyNotAllowed(file, '../../../standards/src/a.js', 'sdk')).toBe('leaves packages/sdk/')
+    expect(whyNotAllowed(file, '@orivon/contracts', 'sdk')).toContain('outside the package')
+    expect(whyNotAllowed(file, 'node:fs', 'sdk')).toContain('outside the package')
+    expect(whyNotAllowed('packages/sdk/src/a.ts', '@orivon/contracts', 'sdk')).toBeUndefined()
+    expect(purityViolations(file, "import { a } from './address.js'\nimport { b } from '../other/b.js'\n", 'sdk').map((violation) => violation.line)).toEqual([2])
+  })
+
   it('refuses a path out of the package, a wrong extension and every other module', () => {
     expect(whyNotAllowed('packages/standards/src/a.ts', '../../contracts/src/index.ts', 'standards')).toBe('leaves packages/standards/')
     expect(whyNotAllowed('packages/contracts/src/a.ts', './b.js', 'contracts')).toBe('is not a .ts or .json file')

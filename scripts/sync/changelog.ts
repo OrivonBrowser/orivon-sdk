@@ -10,6 +10,11 @@ export function syncedLine (commit: string, orivonVersion: string | null): strin
   return orivonVersion === null ? `- Synced from ${orivonLabel(null, commit)}` : `- Synced from Orivon ${shortSha(commit)} (${orivonVersion})`
 }
 
+/** The line for a sync of the Store site's listing reader, which no release tag names. */
+export function storeSyncedLine (commit: string): string {
+  return `- Synced the listing reader from the Store site at ${shortSha(commit)}`
+}
+
 /**
  * `changelog` with `line` last under the heading, which is created at the end
  * of `[Unreleased]` when absent. A line already there is not added twice.

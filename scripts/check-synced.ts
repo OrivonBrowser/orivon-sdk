@@ -1,9 +1,9 @@
-// A copy of an Orivon file is never edited here, so every one must hash to what
+// A copy of an Orivon file (or of a file of the Store site) is never edited here, so every one must hash to what
 // SOURCE.json recorded when the sync wrote it, and nothing may sit among them
 // that the sync did not write; the generated files are rebuilt from the copies
 // and compared byte for byte. With `--against <orivon checkout>` the copies are
-// also rebuilt from the commit SOURCE.json names: the local release checklist,
-// since CI has no Orivon checkout.
+// also rebuilt from the commit SOURCE.json names, and with `--against-store <store checkout>` the
+// Store site's from its commit: the local release checklist, since CI has no checkout of either.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isInvokedDirectly, report, rootFromArgv, walkTree } from './lib.ts'
@@ -18,14 +18,17 @@ import { archivePaths, buildPlan } from './sync/plan.ts'
 import type { PlannedFile } from './sync/plan.ts'
 import { SOURCE_FILE, parseSourceFile, readSourceText, sha256 } from './sync/source-file.ts'
 import type { SourceFile } from './sync/source-file.ts'
+import type { SyncSource } from './sync/manifest.ts'
 import { SyncError } from './sync/sync-error.ts'
 
 export interface SyncedOptions {
   /** The directories the sync owns outright, as the manifest gives them. */
   directories?: readonly string[]
   manifest?: readonly SyncEntry[]
-  /** The Orivon checkout's remote that is the public repository, for `--against`; `origin` by default. */
+  /** The Orivon checkout's remote that is the public repository, for `--against`; `origin` by default. The Store checkout is asked the same. */
   publicRemote?: string
+  /** A checkout of the Store site, for `--against-store`. */
+  storeCheckout?: string
 }
 
 const RESYNC = 'run npm run sync -- <orivon checkout> --commit <sha>'
@@ -51,13 +54,17 @@ export async function checkSynced (root: string, options: SyncedOptions = {}): P
   }
   const manifest = options.manifest ?? MANIFEST
   const knownCommit = /^[0-9a-f]{40}$/.test(source.commit)
+  if (source.store !== undefined && !/^[0-9a-f]{40}$/.test(source.store.commit)) {
+    problems.push({ file: SOURCE_FILE, what: `store commit "${source.store.commit}" is not a 40-hex sha: a branch name moves, a sha does not` })
+  }
+  const copies = { ...source.files, ...(source.store?.files ?? {}) }
   const unrecorded = new Set<string>()
   for (const path of knownCommit ? plainTargets(source.commit, manifest) : []) {
-    if (source.files[path] !== undefined) continue
+    if (copies[path] !== undefined) continue
     unrecorded.add(path)
     problems.push({ file: path, what: `is copied by the manifest but has no entry in ${SOURCE_FILE}: ${RESYNC}` })
   }
-  for (const [path, entry] of Object.entries(source.files)) {
+  for (const [path, entry] of Object.entries(copies)) {
     if (knownCommit && isSafePath(path) && !manifestYields(path, source.commit, manifest)) {
       problems.push({ file: path, what: `is listed in ${SOURCE_FILE} but the manifest yields no such file: remove the entry, or ${RESYNC}` })
     }
@@ -72,7 +79,7 @@ export async function checkSynced (root: string, options: SyncedOptions = {}): P
   for (const directory of options.directories ?? syncedDirectories(manifest)) {
     const { files, symlinks } = await walkTree(join(root, directory))
     for (const file of files) {
-      if (source.files[`${directory}${file}`] === undefined && !unrecorded.has(`${directory}${file}`)) {
+      if (copies[`${directory}${file}`] === undefined && !unrecorded.has(`${directory}${file}`)) {
         problems.push({ file: `${directory}${file}`, what: `is in a synced directory but not in ${SOURCE_FILE}: a synced directory holds only what the sync wrote; move it elsewhere or delete it` })
       }
     }
@@ -82,14 +89,50 @@ export async function checkSynced (root: string, options: SyncedOptions = {}): P
   return problems
 }
 
-async function rebuild (checkout: string, source: SourceFile, manifest: readonly SyncEntry[]): Promise<{ plan: PlannedFile[] } | Problem> {
+async function rebuild (checkout: string, commit: string, manifest: readonly SyncEntry[], from: SyncSource): Promise<{ plan: PlannedFile[] } | Problem> {
   try {
-    const archived = await archiveFiles(checkout, source.commit, archivePaths(manifest))
-    return { plan: buildPlan(archived, manifest, source.commit) }
+    const archived = await archiveFiles(checkout, commit, archivePaths(manifest, from))
+    return { plan: buildPlan(archived, manifest, commit, from) }
   } catch (error) {
     if (!(error instanceof SyncError)) throw error
-    return { file: SOURCE_FILE, what: `cannot be checked against ${source.commit}: ${error.message}` }
+    return { file: SOURCE_FILE, what: `cannot be checked against ${commit}: ${error.message}` }
   }
+}
+
+/** The differences between what `plan` yields and what SOURCE.json and the disk hold for those copies. */
+async function planProblems (root: string, plan: readonly PlannedFile[], recorded: SourceFile['files'], commit: string, label: string): Promise<Problem[]> {
+  const problems: Problem[] = []
+  const left = new Set(Object.keys(recorded))
+  for (const file of plan) {
+    left.delete(file.to)
+    const entry = recorded[file.to]
+    if (entry === undefined) {
+      problems.push({ file: file.to, what: `is copied from ${file.from} at ${commit} but not in ${SOURCE_FILE}` })
+      continue
+    }
+    if (entry.from !== file.from || entry.upstream !== file.upstreamHash || entry.here !== file.hereHash) {
+      problems.push({ file: file.to, what: `is recorded differently from ${file.from} at ${commit}: ${RESYNC}` })
+    }
+    const bytes = await readFile(join(root, file.to)).catch(() => undefined)
+    if (bytes === undefined || !bytes.equals(file.here)) problems.push({ file: file.to, what: `is not byte for byte what ${file.from} at ${commit} becomes: ${RESYNC}` })
+  }
+  for (const path of left) problems.push({ file: path, what: `is in ${SOURCE_FILE} but ${commit} of the ${label} no longer yields it: ${RESYNC}` })
+  return problems
+}
+
+/** The Store site's copies rebuilt from the commit SOURCE.json records for it, and its published flag looked up again. */
+async function storeAgainst (root: string, source: SourceFile, options: SyncedOptions): Promise<Problem[]> {
+  const { store } = source
+  if (store === undefined) return []
+  if (options.storeCheckout === undefined) return [{ file: SOURCE_FILE, what: `records the Store site at ${store.commit}: pass --against-store <store checkout> so its copies are rebuilt too` }]
+  const rebuilt = await rebuild(options.storeCheckout, store.commit, options.manifest ?? MANIFEST, 'store')
+  if ('what' in rebuilt) return [rebuilt]
+  const published = await isPublished(options.storeCheckout, store.commit, options.publicRemote ?? PUBLIC_REMOTE)
+  const problems = await planProblems(root, rebuilt.plan, store.files, store.commit, 'Store site')
+  if (published !== store.published) {
+    problems.unshift({ file: SOURCE_FILE, what: `store published is ${String(store.published)} but the checkout says ${store.commit} ${published ? 'is' : 'is not'} reachable from the public main: ${RESYNC}` })
+  }
+  return problems
 }
 
 /** Rebuilds the copies from the commit `SOURCE.json` records and reports every difference from what is here. */
@@ -97,7 +140,7 @@ export async function checkAgainst (root: string, checkout: string, options: Syn
   const read = await readSource(root)
   if ('problems' in read) return read.problems
   const { source } = read
-  const rebuilt = await rebuild(checkout, source, options.manifest ?? MANIFEST)
+  const rebuilt = await rebuild(checkout, source.commit, options.manifest ?? MANIFEST, 'orivon')
   if ('what' in rebuilt) return [rebuilt]
   const { plan } = rebuilt
   const found = {
@@ -112,21 +155,8 @@ export async function checkAgainst (root: string, checkout: string, options: Syn
   if (found.published !== source.published) {
     problems.push({ file: SOURCE_FILE, what: `published is ${String(source.published)} but the checkout says ${source.commit} ${found.published ? 'is' : 'is not'} reachable from the public main: ${RESYNC}` })
   }
-  const recorded = new Set(Object.keys(source.files))
-  for (const file of plan) {
-    recorded.delete(file.to)
-    const entry = source.files[file.to]
-    if (entry === undefined) {
-      problems.push({ file: file.to, what: `is copied from ${file.from} at ${source.commit} but not in ${SOURCE_FILE}` })
-      continue
-    }
-    if (entry.from !== file.from || entry.upstream !== file.upstreamHash || entry.here !== file.hereHash) {
-      problems.push({ file: file.to, what: `is recorded differently from ${file.from} at ${source.commit}: ${RESYNC}` })
-    }
-    const bytes = await readFile(join(root, file.to)).catch(() => undefined)
-    if (bytes === undefined || !bytes.equals(file.here)) problems.push({ file: file.to, what: `is not byte for byte what ${file.from} at ${source.commit} becomes: ${RESYNC}` })
-  }
-  for (const path of recorded) problems.push({ file: path, what: `is in ${SOURCE_FILE} but ${source.commit} no longer yields it: ${RESYNC}` })
+  problems.push(...await planProblems(root, plan, source.files, source.commit, 'Orivon checkout'))
+  problems.push(...await storeAgainst(root, source, options))
   problems.push(...await generatedAgainst(root, source, new Map(plan.map((file) => [file.to, file.here])), found))
   return problems
 }
@@ -138,18 +168,23 @@ if (isInvokedDirectly(import.meta.url)) {
     return { at, value: at === -1 ? undefined : args[at + 1] }
   }
   const against = valueOf('--against')
+  const againstStore = valueOf('--against-store')
   const remote = valueOf('--public-remote')
   if (against.at !== -1 && against.value === undefined) {
     process.stderr.write('check:synced: --against needs an Orivon checkout\n')
+    process.exitCode = 1
+  } else if (againstStore.at !== -1 && againstStore.value === undefined) {
+    process.stderr.write('check:synced: --against-store needs a checkout of the Store site\n')
     process.exitCode = 1
   } else if (remote.at !== -1 && remote.value === undefined) {
     process.stderr.write('check:synced: --public-remote needs a remote name\n')
     process.exitCode = 1
   } else {
-    const flagged = new Set([against, remote].flatMap(({ at }) => (at === -1 ? [] : [at, at + 1])))
+    const flagged = new Set([against, againstStore, remote].flatMap(({ at }) => (at === -1 ? [] : [at, at + 1])))
     const root = rootFromArgv(['', '', ...args.filter((_arg, index) => !flagged.has(index))])
     const problems = await checkSynced(root)
-    if (against.value !== undefined) problems.push(...await checkAgainst(root, against.value, remote.value === undefined ? {} : { publicRemote: remote.value }))
+    const options: SyncedOptions = { ...(remote.value === undefined ? {} : { publicRemote: remote.value }), ...(againstStore.value === undefined ? {} : { storeCheckout: againstStore.value }) }
+    if (against.value !== undefined) problems.push(...await checkAgainst(root, against.value, options))
     report('check:synced', problems)
   }
 }

@@ -30,6 +30,8 @@ and `compat.json` from the copies (`scripts/sync/gen-code-types.ts`, `gen-compat
 the compiler's parser and stop the sync, naming what changed, when a shape they rely on has moved. If Orivon's file is wrong, the fix belongs in Orivon: write the owner a prompt for the
 Orivon side saying what is wrong and why, and leave the synced file as it is. A hand edit survives
 until the next sync and then silently disappears, and `npm run check:synced` fails on it at once.
+The Store site's listing reader (`packages/sdk/src/synced-store/`) is a second source, synced with
+`--store <store checkout> --store-commit <sha>` and recorded under `store` in `SOURCE.json`; the same rule holds.
 `SOURCE.json` also records whether that commit is reachable from the public Orivon repository
 (`published`); `--allow-unpublished` copies one that is not, for development, and `check:published`
 refuses such a record at release time. The compatibility line (`Synced from Orivon <version>

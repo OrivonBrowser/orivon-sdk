@@ -404,5 +404,28 @@
   "generated": {
     "packages/standards/generated/codes.ts": "sha256:5b051a25c152585aa256a774f1005cc30b50471c4136a690d260fdcc4a2b0c56",
     "packages/standards/generated/compat.json": "sha256:acca8f929ad23639c323f7778d5e7fdac14b39e066cf8d0973db5b25e71ba165"
+  },
+  "store": {
+    "repository": null,
+    "note": "The Store site has no public repository yet: repository is filled in when it has one, at release.",
+    "commit": "373f89c72be503cb2378dabcaee1b36c86bd1de4",
+    "published": false,
+    "files": {
+      "packages/sdk/src/synced-store/address.js": {
+        "from": "apps/store/site/address.js",
+        "upstream": "sha256:e861807852ca382d9bf03878521586e06d483c7c499ec365e279da1d099824e7",
+        "here": "sha256:e861807852ca382d9bf03878521586e06d483c7c499ec365e279da1d099824e7"
+      },
+      "packages/sdk/src/synced-store/listing-schema.js": {
+        "from": "apps/store/site/listing-schema.js",
+        "upstream": "sha256:957976736229aa4baa802dd4f8b352c3e01206b2a1d1046706f28d5bec2120b5",
+        "here": "sha256:957976736229aa4baa802dd4f8b352c3e01206b2a1d1046706f28d5bec2120b5"
+      },
+      "packages/sdk/src/synced-store/rules.js": {
+        "from": "apps/store/site/rules.js",
+        "upstream": "sha256:8d506470b1032c8684626f6125645f1f97a1c57804e8be8ffcc7509d7a87a77a",
+        "here": "sha256:8d506470b1032c8684626f6125645f1f97a1c57804e8be8ffcc7509d7a87a77a"
+      }
+    }
   }
 }

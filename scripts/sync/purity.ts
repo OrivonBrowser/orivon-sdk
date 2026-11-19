@@ -29,15 +29,23 @@ export function specifiersOf (text: string, file = 'source.ts'): SpecifierUse[] 
   }))
 }
 
-/** Why `specifier` is not allowed in `file` of workspace `pkg`, or undefined when it is. */
+const PLAIN_JAVASCRIPT = /\.(?:js|mjs|cjs)$/
+
+/**
+ * Why `specifier` is not allowed in `file` of workspace `pkg`, or undefined when it is. A plain JavaScript file (the Store
+ * site's listing reader) may import only a `.js` file beside it; a TypeScript file a `.ts` or `.json` file of its package, or
+ * `@orivon/contracts`.
+ */
 export function whyNotAllowed (file: string, specifier: string, pkg: string): string | undefined {
+  const plain = PLAIN_JAVASCRIPT.test(file)
   if (specifier.startsWith('./') || specifier.startsWith('../')) {
     const target = posix.normalize(posix.join(dirname(file), specifier))
     if (!target.startsWith(`packages/${pkg}/`)) return `leaves packages/${pkg}/`
+    if (plain) return dirname(target) === dirname(file) && target.endsWith('.js') ? undefined : 'is not a .js file beside the importing one'
     if (!target.endsWith('.ts') && !target.endsWith('.json')) return 'is not a .ts or .json file'
     return undefined
   }
-  if (specifier === '@orivon/contracts') {
+  if (specifier === '@orivon/contracts' && !plain) {
     return pkg === 'contracts' ? 'is the package itself: contracts names only its own siblings' : undefined
   }
   return specifier === '<computed>'

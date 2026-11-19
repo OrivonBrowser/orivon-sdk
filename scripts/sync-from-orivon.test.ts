@@ -9,8 +9,8 @@ import { REPO_ROOT, walk } from './lib.ts'
 import { parseArgs, runSync, summarize } from './sync-from-orivon.ts'
 import { COMPAT_FILE, parseCompat } from './sync/gen-compat.ts'
 import { git, commitFiles, makeCheckout, setPublic } from './sync/git-fixture.ts'
-import { orivonTree } from './sync/orivon-fixture.ts'
-import { parseSourceFile, sha256 } from './sync/source-file.ts'
+import { orivonTree, storeTree } from './sync/orivon-fixture.ts'
+import { parseSourceFile, serializeSourceFile, sha256 } from './sync/source-file.ts'
 import type { SourceFile } from './sync/source-file.ts'
 import { SyncError } from './sync/sync-error.ts'
 
@@ -154,13 +154,14 @@ describe('runSync', () => {
 
   it('records whether the commit has Developer mode, and a check from the repository alone keeps what was recorded', async () => {
     const { root: checkout, commit: first } = await makeCheckout(ORIVON)
+    const { root: store } = await makeCheckout(storeTree())
     const root = await makeTree({})
-    await runSync({ checkout, root, compatPages: [], now: NOW })
+    await runSync({ checkout, root, store, compatPages: [], now: NOW })
     const entries = async (): Promise<[string, boolean][]> => parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.developerMode])
     expect(await entries()).toEqual([[first, false]])
     const next = await commitFiles(checkout, { 'src/main/unpacked/unpacked-install.ts': 'export const UNPACKED = 1\n' })
     setPublic(checkout, next)
-    await runSync({ checkout, root, compatPages: [], now: LATER })
+    await runSync({ checkout, root, store, compatPages: [], now: LATER })
     expect(await entries()).toEqual([[first, false], [next, true]])
     expect(await checkSynced(root)).toEqual([])
   })
@@ -297,6 +298,136 @@ describe('runSync: published and unpublished commits', () => {
   })
 })
 
+describe('runSync: the Store site', () => {
+  const STORE_COPIES = ['address.js', 'listing-schema.js', 'rules.js'].map((name) => `packages/sdk/src/synced-store/${name}`)
+
+  it('copies the three files unchanged, records the commit and the files under "store" with no repository, and adds one changelog line', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: store, commit } = await makeCheckout(storeTree())
+    const root = await makeTree(SDK)
+    const result = await runSync({ checkout, root, store, now: NOW })
+    expect(result).toMatchObject({ storeCommit: commit, storePublished: true })
+    expect(result.storeFiles).toEqual(STORE_COPIES.map((to) => ({ to, status: 'new' })))
+    for (const [name, text] of Object.entries(storeTree())) expect(await readFile(join(root, `packages/sdk/src/synced-store/${name.split('/').pop()}`), 'utf8')).toBe(text)
+    const source = await sourceOf(root)
+    expect(source.store).toEqual({
+      repository: null,
+      commit,
+      published: true,
+      files: Object.fromEntries(STORE_COPIES.map((to) => {
+        const text = storeTree()[`apps/store/site/${to.split('/').pop()}`] as string
+        return [to, { from: `apps/store/site/${to.split('/').pop()}`, upstream: sha256(text), here: sha256(text) }]
+      }))
+    })
+    expect(Object.keys(source.files).filter((path) => path.includes('synced-store'))).toEqual([])
+    expect(await readFile(join(root, 'SOURCE.json'), 'utf8')).toContain('"note": "The Store site has no public repository yet')
+    expect(await readFile(join(root, 'CHANGELOG.md'), 'utf8')).toContain(`- Synced the listing reader from the Store site at ${commit.slice(0, 9)}\n`)
+    expect(await checkSynced(root)).toEqual([])
+    expect(summarize(result)).toContain(`; 3 files from the Store site ${commit.slice(0, 9)} (published), 3 of them written`)
+  })
+
+  it('leaves every byte alone when synced again at the same two commits', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: store } = await makeCheckout(storeTree())
+    const root = await makeTree(SDK)
+    await runSync({ checkout, root, store, now: NOW })
+    const watched = ['SOURCE.json', 'CHANGELOG.md', ...GENERATED, ...STORE_COPIES]
+    const before = await Promise.all(watched.map((file) => readFile(join(root, file), 'utf8')))
+    const again = await runSync({ checkout, root, store, now: LATER })
+    expect([...again.files, ...again.storeFiles, ...again.generated].every((entry) => entry.status === 'same')).toBe(true)
+    expect(await Promise.all(watched.map((file) => readFile(join(root, file), 'utf8')))).toEqual(before)
+  })
+
+  it('moves only the Store site\'s record when only its commit moved: the time and the compat entry of Orivon stay', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: store } = await makeCheckout(storeTree())
+    const root = await makeTree(SDK)
+    await runSync({ checkout, root, store, now: NOW })
+    const compat = await readFile(join(root, COMPAT_FILE), 'utf8')
+    const next = await commitFiles(store, { 'apps/store/site/rules.js': "export const INTEGRATION_TYPES = ['search']\n" })
+    setPublic(store, next)
+    const result = await runSync({ checkout, root, store, now: LATER })
+    expect(result.storeFiles.filter((entry) => entry.status !== 'same').map((entry) => entry.to)).toEqual(['packages/sdk/src/synced-store/rules.js'])
+    expect([...result.files, ...result.generated].every((entry) => entry.status === 'same')).toBe(true)
+    expect(await readFile(join(root, COMPAT_FILE), 'utf8')).toBe(compat)
+    const source = await sourceOf(root)
+    expect(source).toMatchObject({ syncedAt: '2026-03-04T05:06:07.000Z', store: { commit: next } })
+    expect(await checkSynced(root)).toEqual([])
+  })
+
+  it('keeps the copies and the record as they are when asked for no Store checkout, and the repository once it was named', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: store, commit } = await makeCheckout(storeTree())
+    const root = await makeTree(SDK)
+    await runSync({ checkout, root, store, now: NOW })
+    const named = { ...(await sourceOf(root)), store: { ...(await sourceOf(root)).store!, repository: 'https://example.test/store.git' } }
+    await writeFile(join(root, 'SOURCE.json'), serializeSourceFile(named))
+    const next = await commitFiles(checkout, { 'docs/unrelated.md': 'x\n' })
+    setPublic(checkout, next)
+    const result = await runSync({ checkout, root, now: LATER })
+    expect(result.storeFiles).toEqual([])
+    expect(result.storeCommit).toBeUndefined()
+    expect((await sourceOf(root)).store).toEqual(named.store)
+    expect((await sourceOf(root)).store?.commit).toBe(commit)
+    expect(await checkSynced(root)).toEqual([])
+    await runSync({ checkout, root, store, now: LATER })
+    expect((await sourceOf(root)).store?.repository).toBe('https://example.test/store.git')
+  })
+
+  it('refuses a Store commit the public repository does not hold, writing nothing, and takes --allow-unpublished for both sources', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: store, commit } = await makeCheckout(storeTree(), { published: false })
+    const root = await makeTree(SDK)
+    const failure = await runSync({ checkout, root, store }).then(() => undefined, (error: unknown) => error as Error)
+    expect(failure).toBeInstanceOf(SyncError)
+    expect(failure?.message).toContain(`the Store commit ${commit} is not reachable from origin/main`)
+    expect(failure?.message).toContain('--allow-unpublished')
+    expect((await walk(root)).sort()).toEqual(PAGES)
+    const result = await runSync({ checkout, root, store, allowUnpublished: true, now: NOW })
+    expect(result).toMatchObject({ published: true, storePublished: false })
+    expect((await sourceOf(root)).store).toMatchObject({ commit, published: false })
+    expect(summarize(result)).toContain('(unpublished), 3 of them written')
+  })
+
+  it('asks the remote it is told is the public one of the Store checkout too', async () => {
+    const { root: checkout, commit: orivon } = await makeCheckout(ORIVON)
+    setPublic(checkout, orivon, 'upstream')
+    const { root: store, commit } = await makeCheckout(storeTree(), { published: false })
+    setPublic(store, commit, 'upstream')
+    const root = await makeTree(SDK)
+    expect(await runSync({ checkout, root, store, publicRemote: 'upstream', now: NOW })).toMatchObject({ published: true, storePublished: true })
+  })
+
+  it('aborts on an import that leaves the folder, naming the Store site, the file and the specifier, writing nothing', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: store } = await makeCheckout({ ...storeTree(), 'apps/store/site/rules.js': "import { x } from '../elsewhere.js'\nexport const INTEGRATION_TYPES = [x]\n" })
+    const root = await makeTree(SDK)
+    const failure = await runSync({ checkout, root, store }).then(() => undefined, (error: unknown) => error as Error)
+    expect(failure).toBeInstanceOf(SyncError)
+    expect(failure?.message).toContain('packages/sdk/src/synced-store/rules.js:1: imports "../elsewhere.js"')
+    expect(failure?.message).toContain('(Store site: apps/store/site/rules.js)')
+    expect(failure?.message).toContain('the fix belongs to the Store site; never edit a synced file here')
+    expect((await walk(root)).sort()).toEqual(PAGES)
+  })
+
+  it('says a file the manifest takes is not in the Store commit, writing nothing', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: store } = await makeCheckout({ 'apps/store/site/rules.js': 'export {}\n' })
+    const root = await makeTree(SDK)
+    await expect(runSync({ checkout, root, store })).rejects.toThrow('pathspec \'apps/store/site/listing-schema.js\' did not match')
+    expect((await walk(root)).sort()).toEqual(PAGES)
+  })
+
+  it('does not copy a Store file in a dry run', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: store } = await makeCheckout(storeTree())
+    const root = await makeTree(SDK)
+    const result = await runSync({ checkout, root, store, dryRun: true })
+    expect(result.storeFiles.map((entry) => entry.status)).toEqual(['new', 'new', 'new'])
+    expect((await walk(root)).sort()).toEqual(PAGES)
+  })
+})
+
 describe('parseArgs', () => {
   it('reads the checkout, --commit and --dry-run', () => {
     expect(parseArgs(['/x/orivon'])).toEqual({ checkout: '/x/orivon', dryRun: false, allowUnpublished: false })
@@ -309,11 +440,19 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['/x', '--public-remote', '--dry-run'])).toThrow(/needs a remote name/)
   })
 
+  it('reads --store and --store-commit, and refuses the commit with no checkout and either without its value', () => {
+    expect(parseArgs(['/x/orivon', '--store', '/x/store', '--store-commit', 'abc1234'])).toEqual({ checkout: '/x/orivon', store: '/x/store', storeCommit: 'abc1234', dryRun: false, allowUnpublished: false })
+    expect(() => parseArgs(['/x', '--store-commit', 'abc1234'])).toThrow(/--store-commit needs --store/)
+    expect(() => parseArgs(['/x', '--store'])).toThrow(/--store needs a checkout of the Store site/)
+    expect(() => parseArgs(['/x', '--store', '--dry-run'])).toThrow(/--store needs a checkout/)
+    expect(() => parseArgs(['/x', '--store', '/y', '--store-commit'])).toThrow(/--store-commit needs a sha/)
+  })
+
   it('refuses a missing checkout, a flag without its value, an unknown flag and a second checkout', () => {
     expect(() => parseArgs([])).toThrow(/usage/)
     expect(() => parseArgs(['/x', '--commit'])).toThrow(/needs a sha/)
     expect(() => parseArgs(['/x', '--commit', '--dry-run'])).toThrow(/needs a sha/)
-    expect(() => parseArgs(['/x', '--store', '/y'])).toThrow(/unknown flag --store/)
+    expect(() => parseArgs(['/x', '--stores', '/y'])).toThrow(/unknown flag --stores/)
     expect(() => parseArgs(['/x', '/y'])).toThrow(/one checkout only/)
   })
 })

@@ -1,6 +1,8 @@
 // A release carries what Orivon's public repository holds: SOURCE.json must say
-// the commit it was synced from is reachable from the public main, and the
-// compatibility table must hold no entry for a commit that is not. A sync of a
+// the commit it was synced from is reachable from the public main (and, when it
+// records the Store site's listing reader, that its commit is public and its
+// repository is named), and the compatibility table must hold no entry for a
+// commit that is not. A sync of a
 // commit ahead of the public repository records `published: false` on purpose,
 // for development; this guard is the release's, so it is not part of
 // `npm run check`.
@@ -21,6 +23,12 @@ export async function checkPublished (root: string): Promise<Problem[]> {
   const problems: Problem[] = []
   if (!source.published) {
     problems.push({ file: SOURCE_FILE, what: `records published: false: ${source.commit} is not in the public Orivon repository; sync from a public commit (npm run sync -- <orivon checkout> --commit <sha>) before a release` })
+  }
+  if (source.store !== undefined && !source.store.published) {
+    problems.push({ file: SOURCE_FILE, what: `records store published: false: ${source.store.commit} is not in a public repository; sync the Store site's listing reader from a public commit (--store <store checkout>) before a release` })
+  }
+  if (source.store !== undefined && source.store.repository === null) {
+    problems.push({ file: SOURCE_FILE, what: 'records store repository: null: name the public repository of the Store site there before a release' })
   }
   const compat = await readFile(join(root, COMPAT_FILE), 'utf8').catch(() => undefined)
   if (compat === undefined) return [...problems, { file: COMPAT_FILE, what: 'is missing' }]

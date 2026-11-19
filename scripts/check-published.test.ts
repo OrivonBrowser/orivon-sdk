@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { checkPublished } from './check-published.ts'
 import { cleanFiles, makeTree, removeTrees } from './fixture.ts'
 import { COMPAT_FILE, parseCompat, serializeCompat } from './sync/gen-compat.ts'
+import { serializeSourceFile } from './sync/source-file.ts'
+import type { SourceFile } from './sync/source-file.ts'
 
 afterEach(removeTrees)
 
@@ -14,9 +16,20 @@ describe('checkPublished', () => {
     const found = await checkPublished(await makeTree(cleanFiles(false)))
     expect(found).toEqual([
       { file: 'SOURCE.json', what: expect.stringContaining(`records published: false: ${'a'.repeat(40)} is not in the public Orivon repository`) },
+      { file: 'SOURCE.json', what: expect.stringContaining(`records store published: false: ${'b'.repeat(40)} is not in a public repository`) },
       { file: COMPAT_FILE, what: expect.stringContaining(`holds an entry for ${'a'.repeat(40)}, which is not published`) }
     ])
     expect(found[0]?.what).toContain('npm run sync')
+    expect(found[1]?.what).toContain('--store <store checkout>')
+  })
+
+  it('fails on a Store site with no public repository recorded, even when its commit is flagged published', async () => {
+    const files = cleanFiles()
+    const parsed = JSON.parse(files['SOURCE.json'] as string) as SourceFile
+    const record = serializeSourceFile({ ...parsed, store: { ...parsed.store!, repository: null } })
+    expect(await checkPublished(await makeTree({ ...files, 'SOURCE.json': record }))).toEqual([
+      { file: 'SOURCE.json', what: expect.stringContaining('records store repository: null') }
+    ])
   })
 
   it('fails on an unpublished compat entry left beside a published commit', async () => {

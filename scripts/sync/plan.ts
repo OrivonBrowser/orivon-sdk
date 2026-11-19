@@ -1,8 +1,8 @@
 // From the files archived at a commit to the files to write, with no I/O: the
 // manifest's entries expanded, their transforms applied, the result hashed.
 import { basename, dirname } from 'node:path'
-import { globPattern, isGlob, packageOf, plainTarget } from './manifest.ts'
-import type { SyncEntry } from './manifest.ts'
+import { entriesOf, globPattern, isGlob, packageOf, plainTarget } from './manifest.ts'
+import type { SyncEntry, SyncSource } from './manifest.ts'
 import { isCodeFile, purityViolations } from './purity.ts'
 import type { Violation } from './purity.ts'
 import { sha256 } from './source-file.ts'
@@ -19,14 +19,16 @@ export interface PlannedFile {
   hereHash: string
 }
 
-/** The paths to ask `git archive` for: the directory of each glob, the file of each plain entry. */
-export function archivePaths (manifest: readonly SyncEntry[]): string[] {
-  return [...new Set(manifest.map((entry) => (isGlob(entry.from) ? dirname(entry.from) : entry.from)))]
+/** The paths to ask `git archive` of the checkout of `source` for: the directory of each glob, the file of each plain entry. */
+export function archivePaths (manifest: readonly SyncEntry[], source: SyncSource = 'orivon'): string[] {
+  return [...new Set(entriesOf(manifest, source).map((entry) => (isGlob(entry.from) ? dirname(entry.from) : entry.from)))]
 }
+
+const checkoutOf = (entry: SyncEntry): string => ((entry.source ?? 'orivon') === 'store' ? 'Store site' : 'Orivon')
 
 function expandEntry (entry: SyncEntry, files: ReadonlyMap<string, Buffer>, commit: string | undefined): { from: string, to: string }[] {
   if (!isGlob(entry.from)) {
-    if (!files.has(entry.from)) throw new SyncError(`"${entry.from}" is not in the Orivon commit`)
+    if (!files.has(entry.from)) throw new SyncError(`"${entry.from}" is not in the ${checkoutOf(entry)} commit`)
     if (entry.recordedInput === true && commit === undefined) {
       throw new SyncError(`"${entry.from}" is a recorded input, which lands in a directory named for the commit: the plan needs the commit`)
     }
@@ -35,7 +37,7 @@ function expandEntry (entry: SyncEntry, files: ReadonlyMap<string, Buffer>, comm
   const pattern = globPattern(entry.from)
   const directory = dirname(entry.from)
   const matches = [...files.keys()].filter((path) => dirname(path) === directory && pattern.test(basename(path))).sort()
-  if (matches.length === 0) throw new SyncError(`"${entry.from}" matches no file in the Orivon commit`)
+  if (matches.length === 0) throw new SyncError(`"${entry.from}" matches no file in the ${checkoutOf(entry)} commit`)
   return matches.map((from) => ({ from, to: `${entry.to}${basename(from)}` }))
 }
 
@@ -47,10 +49,10 @@ function decode (bytes: Buffer, from: string): string {
   }
 }
 
-/** Every file the manifest copies from `files` at `commit`, sorted by destination. */
-export function buildPlan (files: ReadonlyMap<string, Buffer>, manifest: readonly SyncEntry[], commit?: string): PlannedFile[] {
+/** Every file the manifest copies from `files`, the files of `source` at `commit`, sorted by destination. */
+export function buildPlan (files: ReadonlyMap<string, Buffer>, manifest: readonly SyncEntry[], commit?: string, source: SyncSource = 'orivon'): PlannedFile[] {
   const planned = new Map<string, PlannedFile>()
-  for (const entry of manifest) {
+  for (const entry of entriesOf(manifest, source)) {
     for (const { from, to } of expandEntry(entry, files, commit)) {
       const upstream = files.get(from) as Buffer
       const earlier = planned.get(to)

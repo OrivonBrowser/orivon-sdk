@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addSyncedLine, syncedLine } from './changelog.ts'
 import { compatLine, findCompatLine, orivonLabel, withCompatLine } from './readme-line.ts'
-import { parseSourceFile, serializeSourceFile, sha256, shortSha } from './source-file.ts'
+import { parseSourceFile, serializeSourceFile, sha256, shortSha, STORE_REPOSITORY_NOTE } from './source-file.ts'
 import type { SourceFile } from './source-file.ts'
 import { SyncError } from './sync-error.ts'
 
@@ -48,6 +48,37 @@ describe('serializeSourceFile', () => {
     const text = serializeSourceFile(open)
     expect(JSON.parse(text)).toMatchObject({ orivonVersion: null, published: false })
     expect(parseSourceFile(text)).toEqual({ source: open })
+  })
+})
+
+describe('the Store site\'s record', () => {
+  const STORE = { repository: null, commit: 'fedcba9876543210fedcba9876543210fedcba98', published: false, files: { 'packages/sdk/src/synced-store/b.js': { from: 'site/b.js', upstream: HASH_A, here: HASH_A }, 'packages/sdk/src/synced-store/a.js': { from: 'site/a.js', upstream: HASH_B, here: HASH_B } } }
+
+  it('is written after the generated files, with a note while the repository is null, and its files sorted', () => {
+    const text = serializeSourceFile({ ...SOURCE, store: STORE })
+    const written = JSON.parse(text) as Record<string, Record<string, unknown>>
+    expect(Object.keys(written)).toEqual(['repository', 'commit', 'orivonVersion', 'published', 'syncedAt', 'files', 'generated', 'store'])
+    expect(Object.keys(written['store'] as object)).toEqual(['repository', 'note', 'commit', 'published', 'files'])
+    expect(written['store']?.['note']).toBe(STORE_REPOSITORY_NOTE)
+    expect(Object.keys(written['store']?.['files'] as object)).toEqual(['packages/sdk/src/synced-store/a.js', 'packages/sdk/src/synced-store/b.js'])
+    expect(Object.keys(JSON.parse(serializeSourceFile({ ...SOURCE, store: { ...STORE, repository: 'https://example.test/store.git' } })).store)).toEqual(['repository', 'commit', 'published', 'files'])
+  })
+
+  it('reads back as written, and a file with none has none', () => {
+    expect(parseSourceFile(serializeSourceFile({ ...SOURCE, store: STORE }))).toEqual({ source: { ...SOURCE, store: STORE } })
+    const named = { ...STORE, repository: 'https://example.test/store.git', published: true }
+    expect(parseSourceFile(serializeSourceFile({ ...SOURCE, store: named }))).toEqual({ source: { ...SOURCE, store: named } })
+    expect(parseSourceFile(serializeSourceFile(SOURCE))).toEqual({ source: SOURCE })
+  })
+
+  it('says what is wrong with a record that cannot be read', () => {
+    const with_ = (store: unknown): string => JSON.stringify({ ...SOURCE, store })
+    expect(parseSourceFile(with_('x'))).toEqual({ problem: '"store" is not an object' })
+    expect(parseSourceFile(with_({ ...STORE, repository: 3 }))).toEqual({ problem: expect.stringContaining('"store" needs "repository" to be a string, or null') })
+    expect(parseSourceFile(with_({ ...STORE, commit: 3 }))).toEqual({ problem: '"store" needs a string "commit"' })
+    expect(parseSourceFile(with_({ ...STORE, published: 'yes' }))).toEqual({ problem: '"store" needs a boolean "published"' })
+    expect(parseSourceFile(with_({ ...STORE, files: [] }))).toEqual({ problem: '"store" needs a "files" object' })
+    expect(parseSourceFile(with_({ ...STORE, files: { 'a.js': { from: 'a.js', upstream: 'x', here: HASH_A } } }))).toEqual({ problem: '"store.files" entry "a.js" needs sha256:<64 hex> hashes' })
   })
 })
 

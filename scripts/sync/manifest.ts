@@ -1,14 +1,19 @@
-// What the sync tool copies from Orivon, and where each file lands. One entry
-// per source; a file Orivon has and this repository does not take is listed in
-// NOT_SYNCED with the reason.
+// What the sync tool copies from Orivon and from the Orivon Store site, and where each
+// file lands. One entry per source; a file Orivon has and this repository does not take
+// is listed in NOT_SYNCED with the reason.
 
 import { posix } from 'node:path'
 import { shortSha } from './source-file.ts'
 
 export type TransformName = 'tsSpecifiers' | 'jsonAttributes' | 'contractsPackage' | 'standardCodeSibling'
 
+/** The checkout an entry is read from: Orivon's, or the Store site's. */
+export type SyncSource = 'orivon' | 'store'
+
 export interface SyncEntry {
-  /** A path in the Orivon checkout. The last segment may hold `*`; it then matches the files directly in that directory. */
+  /** The checkout `from` is a path in; Orivon's when absent. */
+  source?: SyncSource
+  /** A path in the checkout of the entry's source. The last segment may hold `*`; it then matches the files directly in that directory. */
   from: string
   /** A directory (ends with `/`) that receives each match under its own name, or, for a plain `from`, the file path it lands on. */
   to: string
@@ -22,6 +27,9 @@ export interface SyncEntry {
    */
   recordedInput?: true
 }
+
+/** Where the Store site's listing reader lands: plain JavaScript that imports only its siblings. */
+export const STORE_READER_DIR = 'packages/sdk/src/synced-store/'
 
 /** Where the generators' recorded Orivon sources land, one directory per synced commit. */
 export const COMPAT_INPUTS_DIR = 'scripts/sync/compat-inputs/'
@@ -37,6 +45,9 @@ function standardsFile (from: string, to: string): SyncEntry {
 /** The browser's own bundle hash and the files it imports: `orivon-sdk hash` and `pack` compute with these, never with a second implementation. */
 const BUNDLE_HASH_CLOSURE = ['bundle-hash', 'canonical-path', 'windows-device-names', 'bytes', 'errors']
 
+/** The Store site's own reader of a listing and the two files it imports: `orivon-sdk listing` checks a draft with these, never with a second reader. */
+const STORE_READER = ['listing-schema', 'rules', 'address']
+
 export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/contracts/*.ts', to: 'packages/contracts/src/', transforms: ['tsSpecifiers'] },
   { from: 'test/app-behaviours/contracts-surface.txt', to: 'packages/contracts/surface.txt', transforms: [] },
@@ -51,8 +62,14 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/main/integrations/install-plan.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/integrations.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/protocols/reserved-names.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
-  { from: 'src/loader/manifest/manifest.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true }
+  { from: 'src/loader/manifest/manifest.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  ...STORE_READER.map((name): SyncEntry => ({ source: 'store', from: `apps/store/site/${name}.js`, to: STORE_READER_DIR, transforms: [] }))
 ]
+
+/** The entries of `manifest` read from `source`. */
+export function entriesOf (manifest: readonly SyncEntry[], source: SyncSource): SyncEntry[] {
+  return manifest.filter((entry) => (entry.source ?? 'orivon') === source)
+}
 
 const REACHES_STATE = 'reaches broker or protocols state'
 const NOT_NEEDED = 'not used by the conformance runner, the validator or the registry'
