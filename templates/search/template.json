@@ -1,0 +1,19 @@
+{
+  "name": "search",
+  "description": "A search engine for the address bar: data only, an address with the query where %s stands.",
+  "prompts": [
+    { "key": "package", "label": "Package name", "default": "com.acme.search", "hint": "a package name such as com.example.search" },
+    { "key": "name", "label": "Display name", "default": "Acme search", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" },
+    { "key": "url", "label": "Search address", "default": "https://example.com/search?q=%s", "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/[^\\s%]*%s[^\\s%]*$", "hint": "an https address with %s once in the path or the query, never in the host, such as https://example.com/search?q=%s" },
+    { "key": "suggest", "label": "Suggestions address", "default": "https://example.com/suggest?q=%s", "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/[^\\s%]*%s[^\\s%]*$", "hint": "an https address with %s where the text typed so far goes, such as https://example.com/suggest?q=%s" }
+  ],
+  "placeholders": [
+    "orivon-sdk.json",
+    "README.md",
+    "site/.well-known/orivon.json",
+    "site/index.html",
+    "test/search.test.ts"
+  ],
+  "vendor": [],
+  "smoke": { "cid": "bafybeiea576ik2gxly4ohzqaxjltgzvcftdt4k465hgwqkhx27iloes3bu" }
+}

@@ -1,0 +1,18 @@
+{
+  "format": "orivon-catalogue/1",
+  "name": "My catalogue",
+  "entries": [
+    {
+      "address": "names.acme.eth",
+      "name": "Acme names",
+      "summary": "Sample entry: a name resolver for the .acme domain. Replace it with a site that offers an integration.",
+      "provides": { "namespaces": [".acme"], "types": ["name-resolution"] }
+    },
+    {
+      "address": "scores.acme.eth",
+      "name": "Acme scores",
+      "summary": "Sample entry: a Web3 Score provider. Replace it with a site that offers an integration.",
+      "provides": { "types": ["web3-score"] }
+    }
+  ]
+}

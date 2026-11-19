@@ -1,0 +1,18 @@
+{
+  "orivonApiVersion": 0,
+  "id": "{{package}}",
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "capabilities": {},
+  "integrations": [
+    {
+      "type": "web3-score",
+      "id": "scores",
+      "name": "{{name}}",
+      "address": "{{address}}",
+      "outputs": ["website"],
+      "icon": "icon.svg"
+    }
+  ]
+}

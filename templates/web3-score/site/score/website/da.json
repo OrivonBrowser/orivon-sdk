@@ -1,0 +1,15 @@
+{
+  "standard": "orivon-web3-score/1",
+  "subject": "website",
+  "bucket": "da",
+  "entries": [
+    {
+      "id": "sha256:b6761c9738dab8dae6c3ac00c9d048e26992ebbd5f095601f1b8e4782ee24cb2",
+      "name": "Sample site two",
+      "evaluated": "2026-01-01",
+      "trustlessity": { "level": 1 },
+      "summary": "Presents itself as Web3 and loads its code from servers it does not name.",
+      "warnings": [{ "kind": "web2", "note": "A Web2 site that speaks of itself as Web3." }]
+    }
+  ]
+}

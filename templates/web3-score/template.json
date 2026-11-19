@@ -1,0 +1,19 @@
+{
+  "name": "web3-score",
+  "description": "A Web3 Score provider: data only, a folder of verdicts laid out as the format says, published at an address.",
+  "prompts": [
+    { "key": "package", "label": "Package name", "default": "com.acme.scores", "hint": "a package name such as com.example.scores" },
+    { "key": "name", "label": "Display name", "default": "Acme scores", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" },
+    { "key": "address", "label": "Address the verdicts are published at", "default": "https://example.com/score", "pattern": "^(?:https://[^\\s]+|ipfs://(?:b[a-z2-7]{20,200}|Qm[1-9A-HJ-NP-Za-km-z]{44})|(?:[a-z0-9-]{1,63}\\.)+eth)$", "hint": "an https address, an ipfs:// address or an ENS name such as scores.acme.eth" }
+  ],
+  "placeholders": [
+    "orivon-sdk.json",
+    "README.md",
+    "site/.well-known/orivon.json",
+    "site/index.html",
+    "site/score/provider.json",
+    "test/score.test.ts"
+  ],
+  "vendor": [],
+  "smoke": { "cid": "bafybeig33thon35ubreqnjkvefrxmqs3x64yczxey6jtdwywdg5gtcl2vy" }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "catalogue",
+  "description": "A catalogue: data only, a feed of integrations the browser may offer when a site needs one.",
+  "prompts": [
+    { "key": "package", "label": "Package name", "default": "com.acme.catalogue", "hint": "a package name such as com.example.catalogue" },
+    { "key": "name", "label": "Display name", "default": "Acme catalogue", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" }
+  ],
+  "placeholders": [
+    "orivon-sdk.json",
+    "README.md",
+    "site/.well-known/orivon.json",
+    "site/index.html",
+    "test/catalogue.test.ts"
+  ],
+  "vendor": [],
+  "smoke": { "cid": "bafybeiaf7olgvvaenh7fnlzk2oy4eqbpby354w5ojtch2m57uwbvebgtc4" }
+}

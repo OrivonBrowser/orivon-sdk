@@ -1,0 +1,16 @@
+{
+  "standard": "orivon-web3-score/1",
+  "subject": "website",
+  "bucket": "4c",
+  "entries": [
+    {
+      "id": "sha256:26054c511f3394b66c6a022a48d82e559d637ac4b111657482ec6b7a7447fbcf",
+      "name": "Sample site one",
+      "version": "1.0.0",
+      "evaluated": "2026-01-01",
+      "trustlessity": { "level": 3, "privacy": false },
+      "summary": "Open source, and runs only its own bundled code.",
+      "evidence": ["https://example.com/evidence/sample-one"]
+    }
+  ]
+}

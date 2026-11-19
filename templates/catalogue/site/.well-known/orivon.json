@@ -1,0 +1,17 @@
+{
+  "orivonApiVersion": 0,
+  "id": "{{package}}",
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "capabilities": {},
+  "integrations": [
+    {
+      "type": "catalogue",
+      "id": "catalogue",
+      "name": "{{name}}",
+      "feed": "ipfs://bafkreie5qbbvvqvgyhyetrxhxtj4mrqh5mi5wyvtg4tv33wxg7gxfd7kuu",
+      "icon": "icon.svg"
+    }
+  ]
+}
