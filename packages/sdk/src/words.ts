@@ -341,8 +341,13 @@ export const listingPictureFile = (field: string, path: string): string => `${fi
 export const listingPictureUnreadable = (field: string, value: string): string => `${field} is neither an address (ipfs://, bzz://, ethfs: or https://) nor a file of the site folder: ${shown(value)}`
 export const listingFileName = (path: string): string => `${shown(path)} is a file name the Store's publish page refuses in a bundle: rename the file`
 export const listingFileNameMore = (count: number): string => `${String(count)} more file names are refused the same way`
-export const listingReproduce = (git: string, version: string, sdk: string, cid: string, bundleHash: string): string =>
-  `git clone ${git} && git checkout v${version} && npx @orivon/sdk@${sdk} hash && npx @orivon/sdk@${sdk} pack  # CID ${cid}, pkg-hash ${bundleHash}`
+const SHELL_SAFE = /^[A-Za-z0-9_@%+=:,./-]+$/
+/** `text` as one word of a shell line: itself when nothing in it is special, else in single quotes. */
+const shellWord = (text: string): string => (SHELL_SAFE.test(text) ? text : `'${text.replace(/'/g, "'\\''")}'`)
+/** The line that rebuilds the bundle: the tag cloned into a folder named for the package, then `hash` and `pack` inside it. */
+export const listingReproduce = (git: string, version: string, folder: string, sdk: string, cid: string, bundleHash: string): string =>
+  `git clone --branch ${shellWord(`v${version}`)} ${shellWord(git)} ${shellWord(folder)} && cd ${shellWord(folder)} && npx @orivon/sdk@${sdk} hash && npx @orivon/sdk@${sdk} pack  # CID ${cid}, pkg-hash ${bundleHash}`
+export const gitPlaceholder = (git: string): string => `listing.git is ${shown(git)}, an address that is a placeholder: set it to the repository that holds the source, which a provider reads and the reproduce line clones`
 export const listingWrote = (path: string, bytes: number, max: number): string => `wrote ${path} · ${bytesText(bytes)} of ${bytesText(max)} bytes`
 export const listingAccepted = 'the Store\'s reader accepts it'
 export const listingRefused = (reason: string, field: string): string => `the Store's reader refuses it: ${reason} (${field}): ${LISTING_REASONS[reason] ?? `The Store would not show it (${reason}).`}`

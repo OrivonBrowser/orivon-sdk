@@ -2,13 +2,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { checkListing, MAX_LISTING_BYTES } from '../src/synced-store/listing-schema.js'
+import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { project, run, temporary } from './bundle-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
 const NO_ENV = { PATH: '/nonexistent' }
-const LISTING = { title: 'Acme names', description: 'Resolves .acme names.', git: 'https://example.com/acme/names.git', license: 'MIT' }
+const LISTING = { title: 'Acme names', description: 'Resolves .acme names.', git: 'https://github.com/acme-names/names.git', license: 'MIT' }
 const MANIFEST = {
   orivonApiVersion: 0,
   id: 'com.example.acme-names',
@@ -65,6 +66,25 @@ describe('listing', () => {
       picture: { ipfs: `ipfs://${pack.cid}/icon.svg` },
       interactionsId: 1
     })
+  })
+
+  it('warns about a placeholder repository address and still writes the draft, in a draft whose reproduce line clones that address', async () => {
+    const placeholder = 'https://example.com/replace-with-your-repository.git'
+    const root = await packed({ ...LISTING, git: placeholder })
+    const ran = await run(root, NO_ENV, 'listing', '--interactions-id', '1')
+    expect(ran.code).toBe(0)
+    expect(ran.out[0]).toBe(`warning orivon-sdk.json: ${words.gitPlaceholder(placeholder)}`)
+    expect(ran.out).toContain(words.listingAccepted)
+    expect(existsSync(join(root, 'out', 'listing.draft.json'))).toBe(true)
+    const none = await run(await packed(), NO_ENV, 'listing', '--interactions-id', '1')
+    expect(none.out.some((line) => line.startsWith('warning'))).toBe(false)
+  })
+
+  it('writes a reproduce line that clones the tag into a folder and builds inside it', async () => {
+    const root = await packed()
+    await run(root, NO_ENV, 'listing')
+    const pack = JSON.parse(readFileSync(join(root, 'out', 'pack.json'), 'utf8')) as { cid: string, bundleHash: string }
+    expect(draftOf(root)['reproduce']).toBe(`git clone --branch v1.0.0 ${LISTING.git} com.example.acme-names && cd com.example.acme-names && npx @orivon/sdk@${SDK_VERSION} hash && npx @orivon/sdk@${SDK_VERSION} pack  # CID ${pack.cid}, pkg-hash ${pack.bundleHash}`)
   })
 
   it('takes the id the contract gave with --interactions-id, and then does not warn', async () => {

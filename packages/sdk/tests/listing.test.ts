@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Config } from '../src/config.ts'
-import { addressesOf, buildListingDraft, grantsOf, pictureSources } from '../src/listing.ts'
+import { addressesOf, buildListingDraft, grantsOf, isPlaceholderGit, pictureSources, placeholderGitFindings } from '../src/listing.ts'
 import type { DraftInput } from '../src/listing.ts'
 import { REASONS, checkListing } from '../src/synced-store/listing-schema.js'
 import * as words from '../src/words.ts'
@@ -8,7 +8,7 @@ import { goodManifest } from './support.ts'
 
 const CID = 'bafybeifw6mcwovz5xt3mwlypdavypoevacb6hrtc3hxps2z3vq3q7r2gbq'
 const HASH = `sha256:${'ab'.repeat(32)}`
-const LISTING = { title: 'Acme names', description: 'Resolves .acme names.', git: 'https://example.com/acme/names.git', license: 'MIT' }
+const LISTING = { title: 'Acme names', description: 'Resolves .acme names.', git: 'https://github.com/acme-names/names.git', license: 'MIT' }
 
 function input (config: Partial<Config> = {}, manifest = goodManifest()): DraftInput {
   return { config: { sdk: 1, site: 'site', out: 'out', listing: LISTING, ...config }, manifest, pack: { cid: CID, bundleHash: HASH }, interactionsId: 1, sdkVersion: '1.2.3' }
@@ -74,10 +74,25 @@ describe('buildListingDraft', () => {
   })
 
   it('writes the reproduce line from the repository, the version, this tool and what pack printed, unless the project says its own', () => {
-    expect(buildListingDraft(input())['reproduce']).toBe(words.listingReproduce(LISTING.git, '1.0.0', '1.2.3', CID, HASH))
-    expect(words.listingReproduce(LISTING.git, '1.0.0', '1.2.3', CID, HASH)).toBe(`git clone ${LISTING.git} && git checkout v1.0.0 && npx @orivon/sdk@1.2.3 hash && npx @orivon/sdk@1.2.3 pack  # CID ${CID}, pkg-hash ${HASH}`)
+    const line = `git clone --branch v1.0.0 ${LISTING.git} com.example.acme-names && cd com.example.acme-names && npx @orivon/sdk@1.2.3 hash && npx @orivon/sdk@1.2.3 pack  # CID ${CID}, pkg-hash ${HASH}`
+    expect(buildListingDraft(input())['reproduce']).toBe(line)
+    expect(words.listingReproduce(LISTING.git, '1.0.0', 'com.example.acme-names', '1.2.3', CID, HASH)).toBe(line)
     expect(buildListingDraft(input({ listing: { ...LISTING, reproduce: 'make it' } }))['reproduce']).toBe('make it')
     expect(buildListingDraft(input({ listing: { title: 'T' } }))).not.toHaveProperty('reproduce')
+  })
+
+  it('runs: the tag is cloned into a folder named for the package, and hash and pack run inside that folder', () => {
+    const line = words.listingReproduce(LISTING.git, '1.0.0', 'com.acme.names', '1.2.3', CID, HASH)
+    const steps = line.split('  #')[0]?.split(' && ') ?? []
+    expect(steps).toEqual([`git clone --branch v1.0.0 ${LISTING.git} com.acme.names`, 'cd com.acme.names', 'npx @orivon/sdk@1.2.3 hash', 'npx @orivon/sdk@1.2.3 pack'])
+    expect(line).not.toContain('git checkout')
+  })
+
+  it('quotes an address or a package that a shell would read as more than one word, and names no reproduce line without a package name', () => {
+    expect(words.listingReproduce("https://x/it's here.git", '1.0.0', 'p', '1.2.3', CID, HASH)).toContain("git clone --branch v1.0.0 'https://x/it'\\''s here.git' p && cd p")
+    const manifest = goodManifest()
+    delete manifest['id']
+    expect(buildListingDraft(input({}, manifest))).not.toHaveProperty('reproduce')
   })
 
   it('adds the Swarm address of the bundle beside the IPFS one, the changelog, the screenshots and the grants when there are any', () => {
@@ -129,5 +144,27 @@ describe('the words of a refusal', () => {
   it('names the reason, the field and what to do, and says plainly when it has no sentence for a reason', () => {
     expect(words.listingRefused('missing-key', 'git')).toBe(`the Store's reader refuses it: missing-key (git): ${words.LISTING_REASONS['missing-key'] as string}`)
     expect(words.listingRefused('brand-new', 'x')).toBe('the Store\'s reader refuses it: brand-new (x): The Store would not show it (brand-new).')
+  })
+})
+
+describe('isPlaceholderGit', () => {
+  it('is true for the template\'s own address and for hosts that name no real one, under any name', () => {
+    for (const git of [
+      'https://example.com/replace-with-your-repository.git', 'https://github.com/acme/replace-with-your-repository.git',
+      'https://example.com/acme/names.git', 'https://git.example.com/a.git', 'https://example.org/a.git', 'https://EXAMPLE.ORG/a.git',
+      'https://a.example/x.git', 'https://repo.invalid/x.git', 'https://git.test/x.git', 'ssh://git@example.com/acme/names.git', 'git@example.org:acme/names.git'
+    ]) expect(isPlaceholderGit(git), git).toBe(true)
+  })
+
+  it('is false for an address on a real host, including one that only ends in the same letters', () => {
+    for (const git of ['https://github.com/acme/names.git', 'https://notexample.com/a.git', 'https://example.community/a.git', 'git@github.com:acme/names.git', 'https://contest/a.git', 'not an address'])
+      expect(isPlaceholderGit(git), git).toBe(false)
+  })
+
+  it('warns, naming the file and the address, for a project whose listing.git is one, and for no other', () => {
+    const config = (git?: string): Config => ({ sdk: 1, site: 'site', out: 'out', ...(git === undefined ? {} : { listing: { git } }) })
+    expect(placeholderGitFindings(config('https://example.com/replace-with-your-repository.git'))).toEqual([{ level: 'warning', file: 'orivon-sdk.json', what: words.gitPlaceholder('https://example.com/replace-with-your-repository.git') }])
+    expect(placeholderGitFindings(config(LISTING.git))).toEqual([])
+    expect(placeholderGitFindings(config())).toEqual([])
   })
 })

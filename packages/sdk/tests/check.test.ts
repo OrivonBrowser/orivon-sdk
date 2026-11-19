@@ -63,6 +63,21 @@ describe('checkManifest', () => {
   })
 })
 
+describe('check run with --score-hints and a placeholder repository', () => {
+  it('warns about the address of the templates, naming the project file, and counts the warning', async () => {
+    const folder = copyOfGood()
+    const placeholder = 'https://example.com/replace-with-your-repository.git'
+    writeFileSync(join(folder, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, listing: { title: 'T', git: placeholder } }))
+    const { io, out } = capture(folder)
+    expect(await run(parsed({}, 'score-hints'), io)).toBe(0)
+    expect(out[0]).toBe(`warning orivon-sdk.json: ${words.gitPlaceholder(placeholder)}`)
+    expect(out.at(-2)).toMatch(/ · 0 problems, 1 warning/)
+    const plain = capture(folder)
+    await run(parsed(), plain.io)
+    expect(plain.out.some((line) => line.startsWith('warning orivon-sdk.json'))).toBe(false)
+  })
+})
+
 describe('check run', () => {
   it('prints the summary and the closing line for the good site and exits 0', async () => {
     const { io, out, err } = capture(FIXTURES)

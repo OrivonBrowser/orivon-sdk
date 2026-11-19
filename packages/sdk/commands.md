@@ -37,7 +37,8 @@ Every bound, type name, code list and reserved name comes from `@orivon/contract
 `@orivon/standards/compat`; this package types none.
 
 `--score-hints` adds hints, never a rating: what the Web3 Score provider documents as capping a level (a declared
-`net` server caps at Level 3, no `listing.git` means Level 1 at most, only codes is eligible for Level 4).
+`net` server caps at Level 3, no `listing.git` means Level 1 at most, only codes is eligible for Level 4), and a warning
+when `listing.git` is a placeholder address, since a provider cannot read the source from it.
 
 ## `doctor`
 
@@ -122,8 +123,11 @@ namespace, an answer that misses its pattern. No template, an unknown one or an 
 manifest, `out/pack.json` and `listing` in `orivon-sdk.json` (`title`, `description`, `git`, `reproduce`, `license`,
 `changelog`, `picture`, `screenshots`, `bzz`), then asks the Store's own reader (`src/synced-store/`) whether it would
 show it. A picture is an address or a file of the site folder and defaults to the first integration's `icon`; `reproduce`
-defaults to a clone, the checkout of `v<version>`, then `hash` and `pack` of this SDK version; `interactionsId` is 1 with
-a warning, since the Store fills it in.
+defaults to one line that runs: `git clone --branch v<version> <git> <package> && cd <package> && npx @orivon/sdk@<sdk>
+hash && npx @orivon/sdk@<sdk> pack`, the checkout inside the clone, with the CID and pkg-hash after it; `interactionsId`
+is 1 with a warning, since the Store fills it in. A `listing.git` that is the templates' placeholder
+(`replace-with-your-repository`) or on a host that names no real one (`example.com`, `example.org`, `.example`,
+`.invalid`, `.test`) is a warning too, and the draft is still written.
 
 ```
 wrote out/listing.draft.json · 890 of 24,575 bytes

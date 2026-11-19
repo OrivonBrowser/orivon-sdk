@@ -48,7 +48,7 @@ export function goodManifest (): Fields {
   return JSON.parse(goodFiles()[MANIFEST_PATH] as string) as Fields
 }
 
-export const CONFIG: Config = { sdk: 1, site: 'site', out: 'out', listing: { git: 'https://example.com/acme/names.git' } }
+export const CONFIG: Config = { sdk: 1, site: 'site', out: 'out', listing: { git: 'https://github.com/acme-names/names.git' } }
 
 /** A context over `manifest` and the good fixture's files, with `files` added or replaced. */
 export function context (manifest: Fields = goodManifest(), files: Record<string, string | Buffer> = {}, options: { target?: CompatEntry, table?: readonly CompatEntry[], config?: Config } = {}): Context {

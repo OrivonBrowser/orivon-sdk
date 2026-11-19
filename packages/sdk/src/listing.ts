@@ -1,8 +1,8 @@
 // The Store listing of a packed bundle: what the publisher writes comes from the project file, what the bundle says about
 // itself from its manifest and from `out/pack.json`, as the Store's own publish page assembles it. The Store's reader, synced
 // beside this file, is the only judge of the result.
-import { isFields } from './findings.ts'
-import type { Fields } from './findings.ts'
+import { isFields, warning } from './findings.ts'
+import type { Fields, Finding } from './findings.ts'
 import type { Config } from './config.ts'
 import { parseAddress } from './synced-store/address.js'
 import { SCHEMA } from './synced-store/listing-schema.js'
@@ -23,6 +23,34 @@ export interface DraftInput {
   interactionsId: number
   /** The version of this tool, which the default `reproduce` line names. */
   sdkVersion: string
+}
+
+/** The name the templates give the repository address until the developer writes their own. */
+const PLACEHOLDER_REPOSITORY = 'replace-with-your-repository'
+const PLACEHOLDER_DOMAINS = ['example.com', 'example.org']
+const PLACEHOLDER_TOP_LEVEL = ['example', 'invalid', 'test']
+
+/** The host of a git address: a URL's, or the one after the `@` of `user@host:path`. */
+function hostOf (git: string): string | undefined {
+  try {
+    return new URL(git).hostname.toLowerCase()
+  } catch {
+    return /^[^@/\s]+@([^:/\s]+):/.exec(git)?.[1]?.toLowerCase()
+  }
+}
+
+/** Whether the address is the template's own or is on a host that names no real one (`example.com`, `example.org`, `.example`, `.invalid`, `.test`). */
+export function isPlaceholderGit (git: string): boolean {
+  if (git.includes(PLACEHOLDER_REPOSITORY)) return true
+  const host = hostOf(git)
+  const under = (name: string): boolean => host === name || host?.endsWith(`.${name}`) === true
+  return host !== undefined && [...PLACEHOLDER_DOMAINS, ...PLACEHOLDER_TOP_LEVEL].some(under)
+}
+
+/** A warning when the project's `listing.git` is a placeholder; nothing when it is a real address or none. */
+export function placeholderGitFindings (config: Config): Finding[] {
+  const git = config.listing?.git
+  return git !== undefined && isPlaceholderGit(git) ? [warning(words.CONFIG_FILE, words.gitPlaceholder(git))] : []
 }
 
 /** Each capability kind a listing names, with the place in the manifest's `capabilities` that asks for it. */
@@ -91,9 +119,10 @@ export function buildListingDraft (input: DraftInput): Record<string, unknown> {
   const pictures = pictureSources(config, manifest)
   const picture = pictures.find((one) => one.field === 'picture')
   const screenshots = pictures.filter((one) => one.field !== 'picture')
-  const reproduce = listing.reproduce ?? (listing.git === undefined || typeof version !== 'string'
+  const id = manifest['id']
+  const reproduce = listing.reproduce ?? (listing.git === undefined || typeof version !== 'string' || typeof id !== 'string'
     ? undefined
-    : words.listingReproduce(listing.git, version, input.sdkVersion, pack.cid, pack.bundleHash))
+    : words.listingReproduce(listing.git, version, id, input.sdkVersion, pack.cid, pack.bundleHash))
   const draft: Record<string, unknown> = {
     schema: SCHEMA,
     title: listing.title ?? manifest['name'],
