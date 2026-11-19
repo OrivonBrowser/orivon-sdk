@@ -7,7 +7,7 @@ An integration is one entry of `integrations[]` in a site's `/.well-known/orivon
 ## What you need
 
 - Node 22.18 or newer, and an editor. `orivon-sdk doctor` checks Node.
-- Orivon, only to try the integration in the real browser (the Developer mode section below). Steps 1 to 6 need no browser.
+- Orivon, only to try the integration in the real browser (the section on loading the folder below). Steps 1 to 6 need no browser.
 - No wallet, domain, account or node until you publish ([publishing.md](publishing.md)).
 
 This SDK version is not published, so the `orivon-sdk` binary comes from a clone of this repository: run `npm ci`, then `npm link --workspace @orivon/sdk`. Node 22.18 runs the TypeScript sources directly; nothing is built.
@@ -38,18 +38,18 @@ orivon-sdk listing
 
 Every command's flags, writes and exit codes are in [cli.md](cli.md).
 
-## Developer mode in Orivon
+## Loading the folder in Orivon
 
-Developer mode loads a folder on your computer through the install every site gets. It exists in an Orivon that has the setting below. The Orivon this SDK version is synced to does not: `orivon-sdk dev` says so, and prints the from-source steps in its place.
+An Orivon that has Unpacked integrations loads a folder on your computer through the install every site gets. The Orivon this SDK version is synced to has none: `orivon-sdk dev` says so, and prints the from-source steps in its place (next section). Where the setting exists:
 
 1. In Orivon, open Settings > Developer and turn on "Unpacked integrations" (once).
-2. Open Settings > Integrations > Unpacked, press "Add folder..." and choose your `site/` folder.
+2. Open the Unpacked view of Integrations, press `Add folder...` and choose your `site/` folder.
 3. The card shows a line `Bundle sha256:...`. It must equal the hash `dev` or `hash` printed. If it does not, run `hash`, then press Reload.
 4. After each edit, run `hash` (or leave `dev` running), then press Reload on the card.
 
 The browser asks its normal install question, runs the same checks as for a site, and runs your page from the pinned copy. A failure reads as the browser writes it, and reaches `orivon://report`: [debugging.md](debugging.md). A code you define yourself must end in the host the card shows while the folder is loaded, and changes once when you publish: [types-and-codes.md](types-and-codes.md).
 
-## When your Orivon has no Developer mode
+## When your Orivon has no Unpacked integrations
 
 `orivon-sdk dev --recipe` prints a `recipe.json` for Orivon's ports tool (`dev --recipe > recipe.json` keeps it alone) and the three steps: clone the public Orivon repository and run `npm ci`; save the recipe in a clone of the public ports repository and run its `run` command; start Orivon from source with `ORIVON_ETH_NAMES_FILE` set to the ports clone's `out/names.json`, and open `<id>.eth`. The steps are printed with the addresses of both repositories, and are the same for any template.
 

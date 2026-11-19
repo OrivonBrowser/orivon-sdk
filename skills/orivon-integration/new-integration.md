@@ -39,4 +39,4 @@ For each code the page calls, add a `uses` row with a `why` of one plain line: t
 
 ## 5. Show the person
 
-Say what was built in the person's words, name the one thing that cannot be tried without the browser (a component, or anything that needs the real network), and give the path to try it: Developer mode, as `orivon-sdk dev` prints it. Publishing is the person's: [publishing.md](publishing.md).
+Say what was built in the person's words, name the one thing that cannot be tried without the browser (a component, or anything that needs the real network), and give the path to try it: the Unpacked view of Integrations, or the from-source recipe, as `orivon-sdk dev` prints it. Publishing is the person's: [publishing.md](publishing.md).

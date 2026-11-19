@@ -56,7 +56,7 @@ The install runs the plan before it asks the person, and a refusal leaves no row
 | `<code> is defined for <kind> integrations, not for <a type>.` | `codes` holds a code of another kind ([types-and-codes.md](types-and-codes.md)). |
 | `Orivon answers <code> itself. No integration can provide it.` | A `core` code is in `codes`. |
 | `<code> names no definer, so only Orivon can define it. A site defines its own code as <code>@<host>.` | A code you define needs `@<host>`. |
-| `<code> can be defined only by <definer>, and this site is <host>.` | The definer is not the site's own host. In Developer mode, it is the host the card shows. |
+| `<code> can be defined only by <definer>, and this site is <host>.` | The definer is not the site's own host. For an unpacked folder, it is the host the Unpacked card shows. |
 | `<code> is one of Orivon's own codes. A site cannot define it.` | A `standard` entry names an official code. |
 | `<namespace> is a name the network, Orivon or a country's two-letter code already uses, so no name resolver can claim it.` | Choose another top-level domain; `check` refuses the reserved ones. |
 | `<namespace> is not a name Orivon can route. It starts with a letter, holds only letters, digits and hyphens, and does not end in a hyphen.` | The namespace grammar. |

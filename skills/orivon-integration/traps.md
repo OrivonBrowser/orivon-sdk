@@ -8,7 +8,7 @@ Each row holds for the Orivon this SDK version is synced to; the browser's own w
 
 | Trap | What you see | What to do |
 |---|---|---|
-| An edit under `site/` with no `hash` after it | `check` only warns `<file> is in the site folder but not in assets`; `hash --check` and `pack` say `assets is not the list of files the site folder holds`, and the card in Developer mode shows another `Bundle sha256:` than the one you printed | Run `orivon-sdk hash`, then Reload on the card |
+| An edit under `site/` with no `hash` after it | `check` only warns `<file> is in the site folder but not in assets`; `hash --check` and `pack` say `assets is not the list of files the site folder holds`, and the Unpacked card shows another `Bundle sha256:` than the one you printed | Run `orivon-sdk hash`, then Reload on the card |
 | Two files whose names are one file once case and Unicode fold (`Same.js` and `same.js`) | `hash` says `paths collide under percent-decoding/case/Unicode folding with "Same.js" -- this bundle cannot have one identity across platforms` | Rename one: a bundle is the same on every platform, and a case-folding disk would lose one |
 | A dot-file or a dot-folder in `site/` | Nothing: it is never bundled, and `.well-known/` is the only dot-folder that is | Rename a file the page needs |
 | `out` inside `site/`, a folder named `node_modules`, a name with `:`, `\`, a trailing dot or a device name such as `CON.txt` | `hash` names the path and refuses | Keep `out` beside `site/`; rename the path |
@@ -35,7 +35,7 @@ Each row holds for the Orivon this SDK version is synced to; the browser's own w
 | Trap | What you see | What to do |
 |---|---|---|
 | A code of your own with no `@<host>` | `<code> names no definer, so only Orivon can define it` | Write it `CODE@<host>`, the site's own host |
-| A defined code in Developer mode | `<code> can be defined only by <definer>, and this site is <host>` | The host is the one the card shows while the folder is loaded; it changes once when you publish ([`docs/types-and-codes.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/types-and-codes.md)) |
+| A defined code in an unpacked folder | `<code> can be defined only by <definer>, and this site is <host>` | The host is the one the card shows while the folder is loaded; it changes once when you publish ([`docs/types-and-codes.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/types-and-codes.md)) |
 | A top-level domain such as `.test`, `.example`, `.local`, `.orivon`, or a two-letter code | `<namespace> is a name the network, Orivon or a country's two-letter code already uses` | Choose another; `check` refuses these first |
 | A manifest `id` starting with `orivon.`, or whose first label is a number | `check` refuses the first; the Store's publish page refuses the second | Use a reverse-DNS name of your own, such as `com.acme.names` |
 | A type, hosting or field the targeted Orivon does not know | The browser skips the entry or ignores the field; `check --target` warns | Read the warning; target the Orivon the person runs |

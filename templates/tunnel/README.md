@@ -12,12 +12,12 @@ handshake, a circuit), then returns the streams. That change is the one thing to
 | File | What it holds |
 |---|---|
 | `site/relay.js` | the opener: what happens for each connection the browser routes through the tunnel |
-| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name` and `kinds` |
+| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `kinds` and, if you want it, `onTheFly` |
 | `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
 | `test/relay.test.ts` | the assertions about the opener, with a scripted `net` |
 
 Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. `site/vendor/orivon-integration.js` is the
-page runtime, copied in by `init` and never edited.
+page runtime, copied in by `init` and never edited. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it.
 
 ## The opener
 
@@ -51,12 +51,17 @@ orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 ```
 
 `test/relay.test.ts` runs with vitest and the SDK's test host, which hands the page a `net` you script:
-`npm install --save-dev vitest @orivon/integration`, then `npx vitest run`.
+`npm install --save-dev vitest @orivon/integration`, then `npx vitest run`. Until the packages are published, run `npm install` and then `npm link --workspace @orivon/integration` in a clone of the SDK, and `npm link @orivon/integration` in your project in place of the install.
 
 ## Load it in Orivon
 
-In Orivon, Settings > Developer, turn on "Unpacked integrations" once. Then Settings > Integrations > Unpacked > Add folder... and
-choose `site/`. The card shows the bundle hash, which must equal the one `orivon-sdk dev` prints. After an edit, run `orivon-sdk hash`
+If `orivon-sdk dev` prints a recipe, follow it: the Orivon this SDK is synced to has no Unpacked integrations yet. Otherwise:
+
+1. In Settings > Developer, turn on "Unpacked integrations" (once).
+2. Open the Unpacked view of Integrations.
+3. Press `Add folder...` and choose `site/`.
+
+The card shows the bundle hash, which must equal the one `orivon-sdk dev` prints. After an edit, run `orivon-sdk hash`
 and press Reload there. Making it carry something is the person's choice, in the browser's settings for tunnels.
 
 ## Publish it
@@ -64,6 +69,12 @@ and press Reload there. Making it carry something is the person's choice, in the
 Put the project in a public git host first: a provider reads the source from `listing.git`, and an integration with none is rated Level 1
 at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and `orivon-sdk listing`, and in the Store's publish
 page pick the `site/` folder and paste the draft's fields.
+
+Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+
+- An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
+- A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.
+- Staying reachable: keeping the listing and its bundle served is your own job, and the Store hides a listing whose files it cannot fetch.
 
 ## Another project from this template
 

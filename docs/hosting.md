@@ -36,7 +36,7 @@ defineIntegration({ NAMES_0_3: { async resolve (context, name) { /* ... */ } } }
 
 A component is a WebAssembly component built against the world `orivon:integration@0.1.0`, which `@orivon/contracts` carries as `wit/orivon-integration.wit`. It exports the reactor `orivon:integration/provider` (`call(code, function, args, context)` returns a value or a failure, which the browser reads as `unavailable`) and may export `orivon:integration/background`. It imports `orivon:integration/uses` (its `use`, on its own grants) and `orivon:integration/progress`. Values are the Standard's bounded types, as a table of nodes that is walked to a depth of eight and at most 65,536 nodes.
 
-**Toolchain.** A component is hand work in this SDK version: no template builds one, and `check` verifies `module`, `hash` and `export` while `test` says `component, load it in Developer mode to test it`. Build the `.wasm` with a toolchain that targets the component model (for example Rust with a WASI target), then transpile it with `jco`, as Orivon's `reactorTranspileCommand` does:
+**Toolchain.** A component is hand work in this SDK version: no template builds one, and `check` verifies `module`, `hash` and `export` while `test` says a component can only be tried in Orivon. Build the `.wasm` with a toolchain that targets the component model (for example Rust with a WASI target), then transpile it with `jco`, as Orivon's `reactorTranspileCommand` does:
 
 ```
 jco transpile logic/calc.wasm --name calc -o calc.p2 --instantiation async --async-mode jspi --no-nodejs-compat
@@ -52,7 +52,7 @@ The output folder sits beside the module (`logic/calc.wasm` and `logic/calc.p2/`
 - It runs one call at a time in one Worker, and a call past its deadline ends the Worker: the call is `timeout` and the next starts a fresh one.
 - It has no listener and no datagram socket. Glue may never name `wasi:http`, and may name `wasi:sockets` only in a type that reaches the network, which is given sockets only while the person holds that reach; a read or write moves at most 64 KiB.
 - Its glue may not name a core module the site does not publish. The install runs the vectors of its codes in a host of its own, with no network, before the person is asked.
-- It cannot be tried in Node: `orivon-sdk test` has no host for it. Load it in Developer mode ([getting-started.md](getting-started.md)).
+- It cannot be tried in Node: `orivon-sdk test` has no host for it. Load it in Orivon as an unpacked integration ([getting-started.md](getting-started.md)).
 
 ## Data
 

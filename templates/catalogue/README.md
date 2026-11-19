@@ -9,12 +9,12 @@ by content address.
 | File | What it holds |
 |---|---|
 | `site/catalogue.json` | the feed: its name, and the entries it suggests |
-| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name` and `feed` |
+| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `feed` and, if you want it, `onTheFly` |
 | `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
 | `test/catalogue.test.ts` | the checks that the feed keeps to the format |
 
 The two entries here are samples about made-up names: replace them. Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone:
-`orivon-sdk hash` writes them.
+`orivon-sdk hash` writes them. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it.
 
 ## The feed
 
@@ -65,8 +65,13 @@ orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 
 ## Load it in Orivon
 
-In Orivon, Settings > Developer, turn on "Unpacked integrations" once. Then Settings > Integrations > Unpacked > Add folder... and
-choose `site/`. The install reads the feed at `feed` and refuses the catalogue when it is not at that content identifier or does not
+If `orivon-sdk dev` prints a recipe, follow it: the Orivon this SDK is synced to has no Unpacked integrations yet. Otherwise:
+
+1. In Settings > Developer, turn on "Unpacked integrations" (once).
+2. Open the Unpacked view of Integrations.
+3. Press `Add folder...` and choose `site/`.
+
+The install reads the feed at `feed` and refuses the catalogue when it is not at that content identifier or does not
 answer as a catalogue, so pin `catalogue.json` first. The card shows the bundle hash, which must equal the one `orivon-sdk dev` prints.
 
 ## Publish it
@@ -75,6 +80,12 @@ Put the project in a public git host first: a provider reads the source from `li
 at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and `orivon-sdk listing`, and in the Store's publish
 page pick the `site/` folder and paste the draft's fields. A catalogue is additive: turning it on adds suggestions and never replaces what
 answers a trust decision.
+
+Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+
+- An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
+- A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.
+- Staying reachable: keeping the listing and its bundle served is your own job, and the Store hides a listing whose files it cannot fetch.
 
 ## Another project from this template
 

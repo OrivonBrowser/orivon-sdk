@@ -27,12 +27,12 @@ Everything these pages say about the browser, such as the hostings, the refusals
 - `orivon` in `orivon-sdk.json` sets the same for the project, and `--target` overrides it;
 - a name the table does not hold is a usage error (exit 2) that lists the targets it does.
 
-Against its target, `check` warns or refuses for a type the target does not know (the browser skips the entry), a hosting it does not run for the type, a code it does not have unless your manifest defines it, and a field it does not know (the browser ignores it). `dev` reads `developerMode` of the target: when it is false, `dev` says the Orivon has no Developer mode and prints the from-source steps ([getting-started.md](getting-started.md)).
+Against its target, `check` warns or refuses for a type the target does not know (the browser skips the entry), a hosting it does not run for the type, a code it does not have unless your manifest defines it, and a field it does not know (the browser ignores it). `dev` reads `developerMode` of the target: when it is false, `dev` says the Orivon has no Unpacked integrations and prints the from-source steps ([getting-started.md](getting-started.md)).
 
 ## Newer and older Orivon
 
 - **An Orivon newer than the one the SDK is synced to.** The SDK cannot say what it does with a manifest it was not synced to. What Orivon documents is how a browser treats what it does not know: a type it does not know is skipped with that entry, a field of an entry it does not know skips that entry, and a top-level field it does not know is ignored with a logged warning. Use a field of a newer Orivon only after the SDK is synced to an Orivon that has it.
-- **An Orivon older than the entry you target** may lack a type, a hosting or a code that your manifest uses. `check --target` reports each. An older Orivon has no Developer mode, and the from-source path of `dev --recipe` is its way to run a folder.
+- **An Orivon older than the entry you target** may lack a type, a hosting or a code that your manifest uses. `check --target` reports each. An older Orivon has no Unpacked integrations, and the from-source path of `dev --recipe` is its way to run a folder.
 - **The vendored runtime.** `site/vendor/orivon-integration.js` is copied into a project by `init` and carries the SDK version in its first line. `orivon-sdk doctor` warns when a project's copy differs from the SDK's own; copy it again after updating the SDK.
 
 ## What changes at a release

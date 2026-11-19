@@ -11,7 +11,7 @@ names · NAMES_0_3: 1 vectors passed, 1 skipped
 1 integrations · 1 codes tested · 1 vectors passed, 1 skipped · 0 failures
 ```
 
-A failure prints the line the browser prints and exits 1: `[integrations] <name> failed its tests for <code>: <function> <reason>`. A script that throws while the page loads is a failure too, and the line names the script. `--code` keeps one code, `--entry` one integration. A `component` entry prints `component, load it in Developer mode to test it`, and a `data` entry `data, nothing to run`. What each line means is in [`packages/sdk/commands.md`](../packages/sdk/commands.md).
+A failure prints the line the browser prints and exits 1: `[integrations] <name> failed its tests for <code>: <function> <reason>`. A script that throws while the page loads is a failure too, and the line names the script. `--code` keeps one code, `--entry` one integration. A `component` entry says to load it in Orivon, and a `data` entry prints `data, nothing to run`. What each line means is in [`packages/sdk/commands.md`](../packages/sdk/commands.md).
 
 The official vectors are thin: a resolver has two, and one needs the real network. Passing them shows that your page loads, provides what the Standard defines and answers well-formed calls; it does not show that your answers are right. The assertions about your own data belong in a test of your own.
 
@@ -23,6 +23,8 @@ The template writes `test/resolver.test.ts`. Install the test dependencies once,
 npm install --save-dev vitest @orivon/integration @orivon/standards
 npx vitest run
 ```
+
+Until the packages are published, run `npm install` and then `npm link --workspace @orivon/integration --workspace @orivon/standards` in a clone of the SDK, and `npm link @orivon/integration @orivon/standards` in your project in place of the install.
 
 ```ts
 import { readFileSync } from 'node:fs'
@@ -83,4 +85,4 @@ A vector marked `live` needs the real network, so the browser skips it at instal
 
 ## Components and the browser
 
-A component, and anything the checks above cannot see, is tried in Developer mode: the browser installs the folder the way it installs a site's, with the same checks and the same vectors in a real sealed host, and shows the verdict on the card ([getting-started.md](getting-started.md)). A failure reaches `orivon://report` ([debugging.md](debugging.md)).
+A component, and anything the checks above cannot see, is tried in Orivon as an unpacked integration ("Unpacked integrations" in Settings > Developer, then the Unpacked view of Integrations): the browser installs the folder the way it installs a site's, with the same checks and the same vectors in a real sealed host, and shows the verdict on the card ([getting-started.md](getting-started.md)). A failure reaches `orivon://report` ([debugging.md](debugging.md)).

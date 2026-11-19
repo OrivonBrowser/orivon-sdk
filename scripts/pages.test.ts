@@ -1,0 +1,77 @@
+// What the pages a developer starts from promise about the browser and the path to publish, held in one place: the words of
+// the screen a person meets, the three things publishing asks, and the sentence that makes a test run before the packages
+// are on npm. A template README is copied into a developer's own project, so each says all of it itself.
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { REPO_ROOT, walk } from './lib.ts'
+import { SDK_REPOSITORY } from './sync/orivon-links.ts'
+
+const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
+
+const TEMPLATES = (await readdir(join(REPO_ROOT, 'templates'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()
+
+/** The section of a page that starts at `## <title>`, up to the next `## `. */
+function section (text: string, title: string): string {
+  const start = text.indexOf(`\n## ${title}\n`)
+  if (start === -1) return ''
+  const end = text.indexOf('\n## ', start + 1)
+  return text.slice(start, end === -1 ? undefined : end)
+}
+
+describe('the template READMEs', () => {
+  it('are the eight templates', () => {
+    expect(TEMPLATES).toEqual(['catalogue', 'component-rust', 'name-resolution', 'network-node', 'protocol', 'search', 'tunnel', 'web3-score'])
+  })
+
+  describe.each(TEMPLATES)('%s', (name) => {
+    const readme = (): Promise<string> => read(`templates/${name}/README.md`)
+
+    it('promises nothing as planned, and lists onTheFly and the package block among what to edit', async () => {
+      const text = await readme()
+      expect(text).not.toMatch(/\(planned\)/)
+      expect(section(text, 'What to edit')).toContain('`onTheFly`')
+      expect(text).toContain("The manifest's optional `package` block is a field the next Orivon reads")
+      expect(text).toContain('`orivon-sdk check` says when the one you target reads it')
+    })
+
+    it('loads the folder in the browser by its words, or by the recipe `dev` prints', async () => {
+      const load = section(await readme(), 'Load it in Orivon').replace(/\s+(?!\d\. )/g, ' ')
+      expect(load).toContain('If `orivon-sdk dev` prints a recipe, follow it: the Orivon this SDK is synced to has no Unpacked integrations yet.')
+      expect(load).toContain('1. In Settings > Developer, turn on "Unpacked integrations" (once).')
+      expect(load).toContain('2. Open the Unpacked view of Integrations.')
+      expect(load).toContain('3. Press `Add folder...` and choose `site/`.')
+    })
+
+    it('names the three things the publish page asks, one line each, and links the publishing page', async () => {
+      const publish = section(await readme(), 'Publish it')
+      expect(publish).toContain(`(${SDK_REPOSITORY}/blob/main/docs/publishing.md)`)
+      expect(publish).toMatch(/^- An Orivon ID name: .+$/m)
+      expect(publish).toMatch(/^- A one-time fee: .+$/m)
+      expect(publish).toMatch(/^- Staying reachable: .+$/m)
+    })
+
+    it('follows an install of the SDK packages with how to link them until they are published', async () => {
+      const text = await readme()
+      for (const paragraph of text.split('\n\n').filter((one) => /npm install --save-dev vitest @orivon\/integration/.test(one))) {
+        expect(paragraph, paragraph).toContain('Until the packages are published, run `npm install` and then `npm link --workspace @orivon/integration')
+        expect(paragraph).toContain('`npm link @orivon/integration')
+      }
+    })
+  })
+})
+
+describe('the pages a developer reads', () => {
+  it('never say Developer mode, which is on no screen of the browser', async () => {
+    const pages = (await walk(REPO_ROOT)).filter((file) => /^(?:README\.md|docs\/.+\.md|skills\/.+\.md|packages\/[^/]+\/README\.md|templates\/[^/]+\/README\.md)$/.test(file))
+    expect(pages.length).toBeGreaterThanOrEqual(30)
+    for (const page of pages) expect(await read(page), page).not.toMatch(/developer mode/i)
+  })
+
+  it('tell the install of the test dependencies how to link them until they are published', async () => {
+    const text = await read('docs/testing.md')
+    expect(text).toContain('npm install --save-dev vitest @orivon/integration @orivon/standards')
+    expect(text).toContain('Until the packages are published, run `npm install` and then `npm link --workspace @orivon/integration --workspace @orivon/standards`')
+    expect(text).toContain('`npm link @orivon/integration @orivon/standards`')
+  })
+})

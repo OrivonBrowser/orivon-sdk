@@ -12,12 +12,12 @@ as compiled code (a heavy parser, a proof check, a library you already have in R
 | File | What it holds |
 |---|---|
 | `src/lib.rs` | the table, and the call: `provider.call(code, function, args, context)` answers `resolve` |
-| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `namespaces`, `module`, `hash` and `export` |
+| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `namespaces`, `module`, `hash`, `export` and `onTheFly` |
 | `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
 | `wit/orivon-integration.wit` | the world the component implements, a copy of the one in `@orivon/contracts`: do not edit it |
 | `build.sh`, `transpile.mjs` | the build; every path comes from the environment |
 
-Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them.
+Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it.
 
 ## Build it
 
@@ -65,16 +65,22 @@ A name resolver is a logic type: it has no network and no way out but the codes 
 
 ## Testing
 
-`orivon-sdk test` cannot run a component in Node, and says so: `names: component, load it in Developer mode to test it`. In Developer mode
-the install runs the official vectors of `NAMES_0_3` in a host of its own, before the person is asked. `test/component.test.ts` holds what can
+`orivon-sdk test` cannot run a component in Node, and says to load it in Orivon instead. Loaded there (as below), the install runs the
+official vectors of `NAMES_0_3` in a host of its own, before the person is asked. `test/component.test.ts` holds what can
 be held here: that the manifest, `src/lib.rs` and the build output agree. It runs with vitest alone: `npm install --save-dev vitest`, then
 `npx vitest run`; the check of the built module is skipped until there is one.
 
 ## Load it in Orivon
 
-In Orivon, Settings > Developer, turn on "Unpacked integrations" once. Build first, so `site/logic/` holds the module and its output, then
-Settings > Integrations > Unpacked > Add folder... and choose `site/`. The card shows the bundle hash, which must equal the one `orivon-sdk dev`
-prints. After an edit to the Rust, rebuild, update `hash`, run `orivon-sdk hash` and press Reload there.
+Build first, so `site/logic/` holds the module and its output. If `orivon-sdk dev` prints a recipe, follow it: the Orivon this SDK is
+synced to has no Unpacked integrations yet. Otherwise:
+
+1. In Settings > Developer, turn on "Unpacked integrations" (once).
+2. Open the Unpacked view of Integrations.
+3. Press `Add folder...` and choose `site/`.
+
+The card shows the bundle hash, which must equal the one `orivon-sdk dev` prints. After an edit to the Rust, rebuild, update `hash`,
+run `orivon-sdk hash` and press Reload there.
 
 ## Publish it
 
@@ -82,6 +88,12 @@ Put the project in a public git host first: a provider reads the source from `li
 at most. Commit the built module and its output with the release, or say how to rebuild them: the draft's `reproduce` line checks the tag
 out, and a component nobody can rebuild is hard to trust. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and
 `orivon-sdk listing`, and in the Store's publish page pick the `site/` folder and paste the draft's fields.
+
+Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+
+- An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
+- A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.
+- Staying reachable: keeping the listing and its bundle served is your own job, and the Store hides a listing whose files it cannot fetch.
 
 ## Another project from this template
 
