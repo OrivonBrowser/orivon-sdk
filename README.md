@@ -80,8 +80,10 @@ npm run typecheck && npm test && npm run check
 `npm run check` runs every guard in turn and stops at the first failure: `check:size`,
 `check:comments`, `check:no-secrets`, `check:public-words`, `check:version`, `check:synced`,
 `check:pure` and `check:ambient`. Node 22.18 or newer is the requirement; there is no build step for
-this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains. `check:synced` also rebuilds the
-two generated files from the copies and fails when the committed bytes differ.
+this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains. `check:synced` compares the files
+`SOURCE.json` lists with what the manifest yields for its commit, so a key with no place in the manifest
+and a copy with no key both fail, and it rebuilds the two generated files from the copies and fails when
+the committed bytes differ. `check:size` and `check:comments` skip only the paths the manifest yields.
 
 `check:public-words` reads its list of words from `.private-words.json` at the repository root (ignored by
 git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, and fails when there is none: the list would

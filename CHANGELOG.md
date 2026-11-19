@@ -59,8 +59,10 @@ All notable changes to this repository are recorded here. The format follows
 - `check:public-words` reads its list of words from `.private-words.json` at the root (ignored by
   git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, never from the tree, and fails when there
   is none; CI writes the file from the repository secret `PRIVATE_WORDS`.
-- `check:size` and `check:comments` leave the files `SOURCE.json` lists, copies and generated files
-  alike, to the side that writes them.
+- `check:size` and `check:comments` leave to the side that writes them only the paths the manifest
+  yields and the two generated files, never a path `SOURCE.json` happens to list. `check:synced`
+  compares the keys of `SOURCE.json` with what the manifest yields for its commit and names a key
+  that is missing or has no place there.
 - The compatibility line of the READMEs is also written to `packages/standards/README.md`.
 - `packages/standards` is typechecked by its own `tsconfig.json`, without `erasableSyntaxOnly`, and
   left out of the root one: two files copied from Orivon declare constructor parameter properties.

@@ -10,7 +10,7 @@ import { isInvokedDirectly, report, rootFromArgv, walkTree } from './lib.ts'
 import type { Problem } from './lib.ts'
 import { archiveFiles, isPublished, orivonVersionOf, PUBLIC_REMOTE } from './sync/archive.ts'
 import { generatedAgainst, generatedProblems } from './sync/check-generated.ts'
-import { MANIFEST, syncedDirectories } from './sync/manifest.ts'
+import { MANIFEST, manifestYields, plainTargets, syncedDirectories } from './sync/manifest.ts'
 import type { SyncEntry } from './sync/manifest.ts'
 import { archivePaths, buildPlan } from './sync/plan.ts'
 import type { PlannedFile } from './sync/plan.ts'
@@ -47,7 +47,18 @@ export async function checkSynced (root: string, options: SyncedOptions = {}): P
   if (!/^[0-9a-f]{40}$/.test(source.commit)) {
     problems.push({ file: SOURCE_FILE, what: `commit "${source.commit}" is not a 40-hex sha: a branch name moves, a sha does not` })
   }
+  const manifest = options.manifest ?? MANIFEST
+  const knownCommit = /^[0-9a-f]{40}$/.test(source.commit)
+  const unrecorded = new Set<string>()
+  for (const path of knownCommit ? plainTargets(source.commit, manifest) : []) {
+    if (source.files[path] !== undefined) continue
+    unrecorded.add(path)
+    problems.push({ file: path, what: `is copied by the manifest but has no entry in ${SOURCE_FILE}: ${RESYNC}` })
+  }
   for (const [path, entry] of Object.entries(source.files)) {
+    if (knownCommit && isSafePath(path) && !manifestYields(path, source.commit, manifest)) {
+      problems.push({ file: path, what: `is listed in ${SOURCE_FILE} but the manifest yields no such file: remove the entry, or ${RESYNC}` })
+    }
     if (!isSafePath(path)) {
       problems.push({ file: SOURCE_FILE, what: `lists "${path}", which is not a path inside the repository` })
       continue
@@ -56,10 +67,10 @@ export async function checkSynced (root: string, options: SyncedOptions = {}): P
     if (bytes === undefined) problems.push({ file: path, what: `is listed in ${SOURCE_FILE} but missing: restore it from git, or ${RESYNC}` })
     else if (sha256(bytes) !== entry.here) problems.push({ file: path, what: `differs from ${SOURCE_FILE}: a synced file is never edited by hand; restore it from git, or ${RESYNC}` })
   }
-  for (const directory of options.directories ?? syncedDirectories(options.manifest ?? MANIFEST)) {
+  for (const directory of options.directories ?? syncedDirectories(manifest)) {
     const { files, symlinks } = await walkTree(join(root, directory))
     for (const file of files) {
-      if (source.files[`${directory}${file}`] === undefined) {
+      if (source.files[`${directory}${file}`] === undefined && !unrecorded.has(`${directory}${file}`)) {
         problems.push({ file: `${directory}${file}`, what: `is in a synced directory but not in ${SOURCE_FILE}: a synced directory holds only what the sync wrote; move it elsewhere or delete it` })
       }
     }

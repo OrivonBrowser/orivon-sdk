@@ -37,11 +37,21 @@ describe('checkComments', () => {
     expect((await checkComments(root)).map((p) => p.file)).toEqual(['a.test.ts', 'b.mjs'])
   })
 
-  it('leaves a file SOURCE.json lists to the side that writes it, and holds a hand-written twin to the limit', async () => {
+  it('leaves a file the manifest yields, and a generated one, to the side that writes it', async () => {
     const header = `${lines(LEADING_LIMIT + 10, '// why')}export const a = 1\n`
     const root = await makeTree({
-      'SOURCE.json': sourceListing(['packages/p/src/copy.ts']),
-      'packages/p/src/copy.ts': header,
+      'packages/contracts/src/copy.ts': header,
+      'packages/standards/src/registry.ts': header,
+      'packages/standards/generated/codes.ts': header,
+      'packages/p/src/mine.ts': header
+    })
+    expect((await checkComments(root)).map((p) => p.file)).toEqual(['packages/p/src/mine.ts'])
+  })
+
+  it('holds a hand-written file to the limit although SOURCE.json lists it', async () => {
+    const header = `${lines(LEADING_LIMIT + 10, '// why')}export const a = 1\n`
+    const root = await makeTree({
+      'SOURCE.json': sourceListing(['packages/p/src/mine.ts']),
       'packages/p/src/mine.ts': header
     })
     expect((await checkComments(root)).map((p) => p.file)).toEqual(['packages/p/src/mine.ts'])

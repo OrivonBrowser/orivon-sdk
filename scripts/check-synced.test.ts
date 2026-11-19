@@ -74,6 +74,46 @@ describe('checkSynced', () => {
     expect(await checkSynced(root)).toEqual([])
   })
 
+  async function withRecord (change: (source: SourceFile) => SourceFile, extra: Record<string, string> = {}): Promise<string> {
+    const files = cleanFiles()
+    const parsed = JSON.parse(files['SOURCE.json'] as string) as SourceFile
+    return makeTree({ ...files, ...extra, 'SOURCE.json': serializeSourceFile(change(parsed)) })
+  }
+
+  it('fails on a hand-written file that SOURCE.json lists as a copy, naming it', async () => {
+    const hash = sha256(cleanFiles()['scripts/ok.ts'] as string)
+    const root = await withRecord((source) => ({ ...source, files: { ...source.files, 'scripts/ok.ts': { from: 'src/ok.ts', upstream: hash, here: hash } } }))
+    expect(await checkSynced(root)).toEqual([{ file: 'scripts/ok.ts', what: expect.stringContaining('is listed in SOURCE.json but the manifest yields no such file') }])
+  })
+
+  it('fails on a copy the manifest lists that SOURCE.json has no entry for, in a synced directory or outside one', async () => {
+    const root = await withRecord((source) => {
+      const files = { ...source.files }
+      delete files['packages/contracts/surface.txt']
+      delete files['packages/standards/src/registry.ts']
+      delete files['scripts/sync/compat-inputs/aaaaaaaaa/install-plan.ts']
+      return { ...source, files }
+    })
+    expect((await checkSynced(root)).map((problem) => problem.file).sort()).toEqual([
+      'packages/contracts/surface.txt', 'packages/standards/src/registry.ts', 'scripts/sync/compat-inputs/aaaaaaaaa/install-plan.ts'
+    ])
+    expect(await checkSynced(root)).toContainEqual({ file: 'packages/contracts/surface.txt', what: expect.stringContaining('is copied by the manifest but has no entry in SOURCE.json') })
+  })
+
+  it('fails on a recorded input of another commit, and on a generated entry no generator writes', async () => {
+    const stale = 'scripts/sync/compat-inputs/bbbbbbbbb/install-plan.ts'
+    const text = cleanFiles()['scripts/sync/compat-inputs/aaaaaaaaa/install-plan.ts'] as string
+    const root = await withRecord((source) => ({
+      ...source,
+      files: { ...source.files, [stale]: { from: 'x', upstream: sha256(text), here: sha256(text) } },
+      generated: { ...source.generated, 'packages/standards/generated/extra.ts': sha256('x') }
+    }), { [stale]: text })
+    expect(await checkSynced(root)).toEqual([
+      { file: stale, what: expect.stringContaining('is listed in SOURCE.json but the manifest yields no such file') },
+      { file: 'SOURCE.json', what: expect.stringContaining('lists "packages/standards/generated/extra.ts" under "generated", which no generator writes') }
+    ])
+  })
+
   it('says what is wrong with SOURCE.json itself', async () => {
     const files = cleanFiles()
     expect(await checkSynced(await makeTree({ ...files, 'SOURCE.json': '{' }))).toEqual([{ file: 'SOURCE.json', what: 'is not valid JSON' }])

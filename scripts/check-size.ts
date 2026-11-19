@@ -1,12 +1,12 @@
 // No source file over 500 lines, no test over 800, no README over 12 KB: a file
 // that long has stopped being one thing. A copy taken from Orivon, and a file
 // generated from one, is measured where it is written; here it could only be
-// answered by editing it.
+// answered by editing it. Which files those are, the manifest says, not SOURCE.json.
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isInvokedDirectly, readText, report, rootFromArgv, walk } from './lib.ts'
 import type { Problem } from './lib.ts'
-import { recordedPaths } from './sync/source-file.ts'
+import { isSyncOwned } from './sync/owned.ts'
 
 export const SOURCE_LIMIT = 500
 export const TEST_LIMIT = 800
@@ -25,9 +25,8 @@ export function countLines (text: string): number {
 
 export async function checkSize (root: string): Promise<Problem[]> {
   const problems: Problem[] = []
-  const synced = await recordedPaths(root)
   for (const file of await walk(root)) {
-    if (synced.has(file)) continue
+    if (isSyncOwned(file)) continue
     if (file.split('/').pop() === 'README.md') {
       const { size } = await stat(join(root, file))
       if (size > README_LIMIT_BYTES) {

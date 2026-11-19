@@ -1,10 +1,10 @@
 // A file may not open with more than 25 comment lines before its first line of
 // code. The run is measured, not the density: comments beside the code they
 // explain are fine, an essay every reader crosses before line one is not. A copy
-// taken from Orivon is left to the side that writes it.
+// the manifest yields is left to the side that writes it.
 import { isInvokedDirectly, readText, report, rootFromArgv, walk } from './lib.ts'
 import type { Problem } from './lib.ts'
-import { recordedPaths } from './sync/source-file.ts'
+import { isSyncOwned } from './sync/owned.ts'
 
 export const LEADING_LIMIT = 25
 
@@ -35,9 +35,8 @@ export function leadingCommentLines (source: string): number {
 
 export async function checkComments (root: string): Promise<Problem[]> {
   const problems: Problem[] = []
-  const synced = await recordedPaths(root)
   for (const file of await walk(root)) {
-    if (!CODE.test(file) || synced.has(file)) continue
+    if (!CODE.test(file) || isSyncOwned(file)) continue
     const text = await readText(root, file)
     if (text === undefined) continue
     const run = leadingCommentLines(text)

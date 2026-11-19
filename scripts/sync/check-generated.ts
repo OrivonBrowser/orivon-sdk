@@ -56,6 +56,9 @@ export async function generatedProblems (root: string, source: SourceFile): Prom
   const disk = await onDisk(root, GENERATED_FILES)
   const problems: Problem[] = []
   const sound: string[] = []
+  for (const path of Object.keys(source.generated)) {
+    if (!(GENERATED_FILES as readonly string[]).includes(path)) problems.push({ file: SOURCE_FILE, what: `lists "${path}" under "generated", which no generator writes: remove the entry, or ${RESYNC}` })
+  }
   for (const path of GENERATED_FILES) {
     const recorded = source.generated[path]
     const bytes = disk.get(path)
