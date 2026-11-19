@@ -61,7 +61,7 @@ export function buildPlan (files: ReadonlyMap<string, Buffer>, manifest: readonl
       const upstream = files.get(from) as Buffer
       const earlier = planned.get(to)
       if (earlier !== undefined) throw new SyncError(`"${from}" and "${earlier.from}" both land on ${to}`)
-      const here = entry.transforms.length === 0 ? upstream : Buffer.from(applyTransforms(decode(upstream, from), entry.transforms))
+      const here = entry.transforms.length === 0 ? upstream : Buffer.from(applyTransforms(decode(upstream, from), entry.transforms, { from, to }))
       if (here.includes(13)) {
         throw new SyncError(`${to} would hold a carriage return, and this repository keeps LF (.gitattributes), so its hash would not hold after a commit`)
       }

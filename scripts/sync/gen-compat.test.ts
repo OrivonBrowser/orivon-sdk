@@ -15,7 +15,7 @@ const INPUTS: CompatInputs = {
   syncedAt: '2026-05-05T00:00:00.000Z',
   contracts: ['integrations.ts', 'integration-protocols.ts', 'standards.ts', 'manifest.ts'].map((name) => ({
     path: `packages/contracts/src/${name}`,
-    text: applyTransforms(tree[`src/contracts/${name}`] as string, ['tsSpecifiers'])
+    text: applyTransforms(tree[`src/contracts/${name}`] as string, ['tsSpecifiers'], { from: `src/contracts/${name}`, to: `packages/contracts/src/${name}` })
   })),
   installPlan: INSTALL_PLAN,
   manifestLoader: MANIFEST_LOADER,
