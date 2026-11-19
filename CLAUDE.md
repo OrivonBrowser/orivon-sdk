@@ -65,7 +65,8 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
 8. **A template is a project a developer edits: plain JavaScript, no build, MIT, nothing hardcoded that `init` fills.**
    Every value `init` asks for is a `{{placeholder}}` in a file `template.json` lists, with a default that meets its own
    pattern; `npm run smoke` and `packages/sdk/tests/scaffold.test.ts` fail on a placeholder no prompt answers or a file
-   not listed.
+   not listed. The one exception to plain JavaScript and no build is `templates/component-rust/`: Rust, built into a WebAssembly
+   component by the developer's own toolchain, as its README says; `npm run smoke` skips that build.
 
 ## This repository has no build step
 
