@@ -1,0 +1,26 @@
+# Dependencies. Both forms: the slash form matches directories only, and a
+# worktree may link node_modules as a symlink.
+node_modules/
+node_modules
+
+# Output of the tools and of the release build
+out/
+.cache/
+dist/
+*.tgz
+*.tsbuildinfo
+coverage/
+
+# Environment: credentials never enter this repository
+.env
+.env.*
+!.env.example
+
+# Local state
+.vscode/
+.idea/
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db

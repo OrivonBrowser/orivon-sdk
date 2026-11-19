@@ -1,0 +1,65 @@
+# orivon-sdk: agent operating instructions
+
+**Read [`README.md`](README.md) first.** This file adds only what is specific to working here as an
+agent.
+
+| Read | Before |
+|---|---|
+| `README.md` | anything: what this repository is, what is built today and what is planned |
+| `CONTRIBUTING.md` | changing a template, a doc, a guard or the command line |
+| `scripts/lib.ts` and the `scripts/check-*.ts` beside it | adding or changing a guard |
+| `scripts/private-words.json` | writing a page under `docs/`, `templates/` or `skills/`, or a README |
+| `SECURITY.md` | touching anything that reads a file, runs a process or handles an address |
+
+This repository is the developer half of Orivon's integrations. The browser, the capability API
+(`orivon.*`) and the contracts are written in the Orivon repository; the SDK is a consumer of them,
+never a second copy.
+
+## The load-bearing rule
+
+**A synced directory is never edited by hand.** Where this repository carries a file taken from
+Orivon (the sync tool, which is planned, marks each one), the only change is `npm run sync`. If
+Orivon's file is wrong, the fix belongs in Orivon: write the owner a prompt for the Orivon side
+saying what is wrong and why, and leave the synced file as it is. A hand edit survives until the
+next sync and then silently disappears.
+
+## Rules
+
+1. **Nothing private in `docs/`, `templates/`, `skills/` or any README.** This repository is
+   published as it is; `npm run check:public-words` reads those places for each word of
+   `scripts/private-words.json` and fails with file and line. A word that is public after all comes
+   off the list with the owner's agreement, never by weakening the guard.
+2. **Pages say what is true now**, never who decided it or how it got there; change history is
+   git's job.
+3. **Say which scope a sentence bounds**: this repository, this step, or the SDK as planned. A
+   reader cannot recover which you meant from context.
+4. **Comments earn their place**, no source file over 500 lines (800 for tests), one home per
+   fact, one implementation per idea. `npm run check:size`, `npm run check:comments`.
+5. **No secrets, ever.** `npm run check:no-secrets`.
+6. **One version.** The four packages carry the root's version. `npm run check:version`.
+7. **No native modules, ever, and no dependency without a written reason.** This repository's only
+   dependencies today are for development: `typescript`, `vitest` and `@types/node`.
+
+## This repository has no build step
+
+Node 22.18 or newer runs the TypeScript directly by stripping its types. Two consequences:
+
+- **Relative imports carry the `.ts` extension**: `import { walk } from './lib.ts'`.
+- **No TypeScript that needs code generation**: no `enum`, no `namespace`, no parameter
+  properties, no decorators. Use string-literal unions and plain assignment; `tsc` refuses the
+  rest (`erasableSyntaxOnly`).
+
+The packages are emitted to plain JavaScript only when a release is cut, never in a normal change.
+
+## Verifying
+
+```bash
+npm run typecheck && npm test && npm run check && npm run smoke
+```
+
+`npm run smoke`, which runs every template through the path a developer takes, does not exist yet:
+it arrives with step S7, and until then the first three are the whole of the check.
+
+**A gate that has never failed is not a gate.** When you add a guard, write its test with a
+fixture that passes and one that fails, and watch it fail before you commit it. Never change a
+guard, a limit or a fixture to make a change pass: fix the change.

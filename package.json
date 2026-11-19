@@ -1,0 +1,29 @@
+{
+  "name": "orivon-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tools, types and templates for writing Orivon integrations",
+  "license": "BUSL-1.1",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "check": "npm run check:size && npm run check:comments && npm run check:no-secrets && npm run check:public-words && npm run check:version",
+    "check:size": "node scripts/check-size.ts",
+    "check:comments": "node scripts/check-comments.ts",
+    "check:no-secrets": "node scripts/check-no-secrets.ts",
+    "check:public-words": "node scripts/check-public-words.ts",
+    "check:version": "node scripts/check-version.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.11"
+  }
+}

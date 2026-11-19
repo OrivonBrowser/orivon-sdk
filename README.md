@@ -1,0 +1,74 @@
+# Orivon SDK
+
+**Tools, types and templates for writing an Orivon integration.**
+
+An Orivon integration is one entry of `integrations[]` in a site's `/.well-known/orivon.json`: a
+hidden page, a WebAssembly component or plain data that the browser runs on behalf of every other
+page, to resolve names, serve a protocol, carry a tunnel, score a site or list others. As planned,
+the SDK takes a developer from an empty folder to a draft Store listing in about fifteen minutes,
+with the types, the official codes, a test host and the bundle tools all derived from Orivon's own
+sources and never written twice.
+
+## In this repository today
+
+**The skeleton only**: workspaces, tooling, licences, guards and CI. The four packages are empty
+stubs and no command below exists yet; they land step by step, each as its own change.
+
+## The path this repository is building towards
+
+```bash
+npm i -g @orivon/sdk                 # until a release: clone, npm ci, npm link --workspace @orivon/sdk
+orivon-sdk doctor                    # Node, Orivon found, its version against the SDK's
+orivon-sdk init my-names --template name-resolution --package com.example.names --namespace .example
+cd my-names && $EDITOR site/resolver.js
+orivon-sdk check                     # manifest, entries, icon, limits, compatibility warnings
+orivon-sdk test                      # the official vectors of each declared code, in Node
+orivon-sdk dev                       # watch and re-hash; says how to load the folder into Orivon
+orivon-sdk hash                      # writes assets[] and the ddoc; prints the bundle hash
+orivon-sdk pack                      # a CAR, its CID and the package hash, in out/pack.json
+orivon-sdk listing                   # out/listing.draft.json, read back by the Store's own reader
+```
+
+## Layout
+
+`today` marks what this repository holds now; the rest is the SDK as planned.
+
+```
+orivon-sdk/
+  packages/contracts/     @orivon/contracts    MIT  today: stub. The capability API and integration types
+  packages/standards/     @orivon/standards    MIT  today: stub. Official codes, attributes, compatibility data
+  packages/integration/   @orivon/integration  MIT  today: stub. Page runtime and Node test host
+  packages/sdk/           @orivon/sdk          BSL  today: stub. The orivon-sdk command line
+  templates/              one starter per integration type (MIT)
+  docs/                   developer documentation
+  skills/                 a Claude Code skill for writing an integration
+  scripts/                today: the guards and their tests. As planned: the sync tool
+  .github/workflows/      today: ci.yml
+```
+
+## Licence
+
+This repository is under the [Business Source License 1.1](LICENSE): every use is allowed except a
+commercial product or service that competes, and each version becomes AGPL-3.0-only on the first
+anniversary of its first public release.
+
+The code a developer takes into their own project is MIT, so a published integration carries no
+condition from this repository: `@orivon/contracts`, `@orivon/standards`, `@orivon/integration` and
+the templates are under the [MIT licence](LICENSE-MIT), and each `package.json` says which applies.
+The command line `@orivon/sdk`, the sync tooling, the docs and the rest of the repository are
+BSL 1.1.
+
+## Verify
+
+```bash
+npm install
+npm run typecheck && npm test && npm run check
+```
+
+`npm run check` runs every guard in turn and stops at the first failure: `check:size`,
+`check:comments`, `check:no-secrets`, `check:public-words` and `check:version`. Node 22.18 or newer
+is the requirement; there is no build step for this repository's own tooling, as
+[`CLAUDE.md`](CLAUDE.md) explains.
+
+Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md). Reporting a vulnerability:
+[`SECURITY.md`](SECURITY.md).

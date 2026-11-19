@@ -1,0 +1,8 @@
+{
+  "name": "@orivon/standards",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The official integration codes, their attributes and their compatibility data",
+  "license": "MIT"
+}

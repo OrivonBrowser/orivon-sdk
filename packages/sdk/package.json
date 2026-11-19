@@ -1,0 +1,8 @@
+{
+  "name": "@orivon/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The orivon-sdk command line: check, test, hash, pack and list an integration",
+  "license": "BUSL-1.1"
+}

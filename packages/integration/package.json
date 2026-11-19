@@ -1,0 +1,8 @@
+{
+  "name": "@orivon/integration",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The page runtime and the Node test host for writing an Orivon integration",
+  "license": "MIT"
+}
