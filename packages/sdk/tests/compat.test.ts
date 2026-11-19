@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DATA_WHEN_NO_CODE as WRITTEN_BY_GENERATOR } from '../../../scripts/sync/compat-sources.ts'
-import { DATA_WHEN_NO_CODE, effectiveHosting, findTarget, integrationLimit, knownTargets, loadCompat, nameOf, packageLimit, propertiesOf, useLimit } from '../src/compat.ts'
+import { DATA_WHEN_NO_CODE, compareVersions, effectiveHosting, findTarget, integrationLimit, knownTargets, loadCompat, nameOf, packageLimit, propertiesOf, useLimit } from '../src/compat.ts'
 import { REAL, TABLE } from './support.ts'
 
 describe('findTarget', () => {
@@ -69,5 +69,30 @@ describe('effectiveHosting', () => {
   it('is none for the type that runs as an extension, whatever it says, and unknown for a type the entry lacks', () => {
     expect(effectiveHosting(REAL, 'extension', 'page', true)).toBe('none')
     expect(effectiveHosting(REAL, 'telepathy', undefined, true)).toBeUndefined()
+  })
+})
+
+describe('compareVersions', () => {
+  it('orders by major, minor and patch as numbers, and a pre-release before its release', () => {
+    expect(compareVersions('0.1.9', '0.2.0')).toBeLessThan(0)
+    expect(compareVersions('0.10.0', '0.9.0')).toBeGreaterThan(0)
+    expect(compareVersions('1.0.0', '1.0.0')).toBe(0)
+    expect(compareVersions('v1.2.3', '1.2.3')).toBe(0)
+    expect(compareVersions('1.0.0-beta.1', '1.0.0')).toBeLessThan(0)
+    expect(compareVersions('1.0.0', '1.0.0-rc.1')).toBeGreaterThan(0)
+    expect(compareVersions('1.0.0+build', '1.0.0')).toBe(0)
+  })
+
+  it('orders pre-releases by their dot-separated parts: numbers as numbers, below words, a shorter list below a longer', () => {
+    expect(compareVersions('1.0.0-beta.2', '1.0.0-beta.11')).toBeLessThan(0)
+    expect(compareVersions('1.0.0-1', '1.0.0-alpha')).toBeLessThan(0)
+    expect(compareVersions('1.0.0-alpha', '1.0.0-beta')).toBeLessThan(0)
+    expect(compareVersions('1.0.0-alpha', '1.0.0-alpha.1')).toBeLessThan(0)
+    expect(compareVersions('1.0.0-alpha.1', '1.0.0-alpha.1')).toBe(0)
+  })
+
+  it('is undefined for text that is no version', () => {
+    expect(compareVersions('next', '1.0.0')).toBeUndefined()
+    expect(compareVersions('1.0.0', '1.0')).toBeUndefined()
   })
 })

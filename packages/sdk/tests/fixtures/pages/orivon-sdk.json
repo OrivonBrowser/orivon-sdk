@@ -3,7 +3,7 @@
   "listing": {
     "title": "Acme names",
     "description": "Resolves .acme names.",
-    "git": "https://example.com/acme/names.git",
+    "git": "https://github.com/acme-names/names.git",
     "license": "MIT"
   }
 }

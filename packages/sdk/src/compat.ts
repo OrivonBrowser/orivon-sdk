@@ -26,6 +26,8 @@ export interface CompatEntry {
   integrationShape: { base: ShapeProperty[], types: Record<string, ShapeProperty[]> }
   manifestShape: { root: ShapeProperty[] }
   reservedTopLevelDomains: string[]
+  /** The two-letter labels ISO 3166-1 holds, a country's own; an entry synced before the field existed says nothing. */
+  reservedTwoLetterLabels?: string[]
   reservedSchemes: string[]
   reservedSchemePrefixes: string[]
 }
@@ -43,6 +45,30 @@ export function findTarget (entries: readonly CompatEntry[], wanted?: string): C
   if (wanted === undefined) return entries.at(-1)
   const matches = entries.filter((entry) => (entry.orivonVersion !== null && (entry.orivonVersion === wanted || `v${entry.orivonVersion}` === wanted)) || (wanted.length >= 7 && entry.commit.startsWith(wanted)))
   return matches.at(-1)
+}
+
+const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$/
+
+/** Orders two release versions by semver (`0.1.0-beta.1` before `0.1.0`): negative when `a` is older, positive when newer, undefined when either is no version. */
+export function compareVersions (a: string, b: string): number | undefined {
+  const left = VERSION.exec(a.trim())
+  const right = VERSION.exec(b.trim())
+  if (left === null || right === null) return undefined
+  for (const at of [1, 2, 3]) {
+    const difference = Number(left[at]) - Number(right[at])
+    if (difference !== 0) return difference
+  }
+  const [first, second] = [left[4], right[4]]
+  if (first === undefined || second === undefined) return first === second ? 0 : first === undefined ? 1 : -1
+  const [one, two] = [first.split('.'), second.split('.')]
+  for (let at = 0; at < Math.min(one.length, two.length); at += 1) {
+    const [x, y] = [one[at] as string, two[at] as string]
+    const [numericX, numericY] = [/^\d+$/.test(x), /^\d+$/.test(y)]
+    if (numericX && numericY && Number(x) !== Number(y)) return Number(x) - Number(y)
+    if (numericX !== numericY) return numericX ? -1 : 1
+    if (!numericX && x !== y) return x < y ? -1 : 1
+  }
+  return one.length - two.length
 }
 
 /** How an entry is named to a person: its release version, or its short commit when it is no release. */

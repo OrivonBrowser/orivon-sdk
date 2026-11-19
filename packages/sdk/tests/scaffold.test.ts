@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, fill, isEmptyFolder, listTemplates, projectFiles, readTemplate, templateProblems, writeProject } from '../src/scaffold.ts'
+import { RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, fill, isEmptyFolder, listTemplates, projectFiles, readTemplate, templateProblems, writeProject } from '../src/scaffold.ts'
 import type { Template, TemplatePrompt } from '../src/scaffold.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
@@ -10,7 +10,7 @@ import { writeFiles } from './bundle-fixtures.ts'
 const NAME: TemplatePrompt = { key: 'name', label: 'Display name', default: 'Acme names', pattern: '^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$', hint: 'a short name' }
 const NAMESPACE: TemplatePrompt = { key: 'namespace', label: 'Domain', default: '.acme', pattern: '^\\.[a-z0-9-]{1,63}$', hint: 'a dot and a label' }
 const PACKAGE: TemplatePrompt = { key: 'package', label: 'Package', default: 'com.acme.names', hint: 'a package name' }
-const RESERVED = ['example', 'test']
+const RESERVED = { domains: ['example', 'test'], countries: ['uk', 'eu'] }
 
 /** A template folder with a manifest-like JSON file, an HTML page and a file that is no text, and a template.json listing what it should. */
 function sampleTemplate (extra: Record<string, unknown> = {}): { root: string, dir: string, template: Template } {
@@ -105,7 +105,15 @@ describe('answerProblem', () => {
   it('refuses a namespace the browser keeps for special use, as it is read from the compatibility table', () => {
     expect(answerProblem(NAMESPACE, '.example', RESERVED)).toBe(words.initNamespaceReserved('.example'))
     expect(answerProblem(NAMESPACE, '.test', RESERVED)).toBe(words.initNamespaceReserved('.test'))
-    expect(answerProblem(NAMESPACE, '.test', [])).toBeUndefined()
+    expect(answerProblem(NAMESPACE, '.test', { domains: [], countries: [] })).toBeUndefined()
+  })
+
+  it('refuses a two-letter label ISO 3166-1 holds as a country\'s own, and says what to use instead', () => {
+    expect(answerProblem(NAMESPACE, '.uk', RESERVED)).toBe(words.initNamespaceCountry('.uk'))
+    expect(answerProblem(NAMESPACE, '.uk', RESERVED)).toContain('a two-letter label ISO 3166-1 holds is a country\'s own; use a label of your own, such as ".acme"')
+    expect(answerProblem(NAMESPACE, '.ox', RESERVED)).toBeUndefined()
+    expect(answerProblem(NAMESPACE, '.acme', RESERVED)).toBeUndefined()
+    expect(answerProblem(NAMESPACE, '.uk', { domains: RESERVED.domains, countries: [] })).toBeUndefined()
   })
 })
 
@@ -167,8 +175,8 @@ describe('writeProject', () => {
     const target = join(temporary(), 'out')
     const runtime = join(temporary(), 'runtime.js')
     writeFileSync(runtime, '// the runtime\n')
-    const count = writeProject(dir, { ...template, placeholders: ['a.json', 'index.html'] }, target, { name: 'Acme', namespace: '.acme' }, runtime)
-    expect(count).toBe(5)
+    writeProject(dir, { ...template, placeholders: ['a.json', 'index.html'] }, target, { name: 'Acme', namespace: '.acme' }, runtime)
+    expect(countFiles(target)).toBe(5)
     expect(readFileSync(join(target, 'a.json'), 'utf8')).toBe('{ "name": "Acme", "tld": ".acme" }\n')
     expect(readFileSync(join(target, 'index.html'), 'utf8')).toBe('<title>Acme</title>\n')
     expect(readFileSync(join(target, 'raw.txt'), 'utf8')).toBe('keeps {{name}} as it is\n')

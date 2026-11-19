@@ -5,6 +5,8 @@ import { createTestHost, loadEntry, runCodeVectors } from '@orivon/integration/t
 import { OFFICIAL_MODULES } from '@orivon/standards'
 import { describe, expect, it } from 'vitest'
 import { loadCompat, nameOf } from '../src/compat.ts'
+import { run as testRun, spec } from '../src/commands/test.ts'
+import { parseArgs } from '../src/args.ts'
 import type { CompatEntry } from '../src/compat.ts'
 import * as words from '../src/words.ts'
 import { MANIFEST, BASE_MANIFEST } from './bundle-fixtures.ts'
@@ -78,7 +80,7 @@ describe('test on a project that passes', () => {
   it('takes the project file from --config, and says nothing about skipped vectors when --live runs them', async () => {
     const ran = await run(temporary(), NO_ENV, 'test', '--config', `${PAGES}/orivon-sdk.json`)
     expect(ran.code).toBe(0)
-    expect(ran.out[0]).toMatch(/^acme-names · NAMES_0_3: \d+ vectors passed, \d+ skipped$/)
+    expect(ran.out[0]).toMatch(/^acme-names · NAMES_0_3: \d+ vectors? passed, \d+ skipped$/)
   })
 
   it('grants a use nothing: a page that asks for a code gets null, as at install', async () => {
@@ -86,7 +88,7 @@ describe('test on a project that passes', () => {
     write(root, 'resolver.js', readFileSync(join(PAGES, 'site', 'resolver.js'), 'utf8').replace('async resolve (context, name) {', "async resolve (context, name) {\n      if (await context.use('IPFS_0_1') !== null) throw Object.assign(new Error('a use was granted'), { code: 'unavailable' })"))
     const ran = await run(root, NO_ENV, 'test')
     expect(ran.code).toBe(0)
-    expect(ran.out[0]).toMatch(/^acme-names · NAMES_0_3: \d+ vectors passed/)
+    expect(ran.out[0]).toMatch(/^acme-names · NAMES_0_3: \d+ vectors? passed/)
   })
 })
 
@@ -129,7 +131,7 @@ describe('test on a project that fails a vector', () => {
     expect(ran.code).toBe(1)
     expect(ran.out[0]).toMatch(/^acme-names: names\.html failed to load: boom \(resolver\.js:2:\d+\)$/)
     expect(ran.out[1]).toBe(words.testLog('error', 'about to fail'))
-    expect(ran.out[2]).toMatch(/ · 1 failures$/)
+    expect(ran.out[2]).toMatch(/ · 1 failure$/)
   })
 
   it('names a module script too, by the file it was imported from', async () => {
@@ -170,7 +172,7 @@ describe('test --code and --entry', () => {
 })
 
 describe('test on entries that have no page to run', () => {
-  it('says a component is for Developer mode, and data and an extension have nothing to run, and exits 0', async () => {
+  it('says what loads a component, in the words of the targeted Orivon, and data and an extension have nothing to run, and exits 0', async () => {
     const root = projectOf([
       { type: 'name-resolution', id: 'wasm-names', name: 'Wasm names', namespaces: ['.wasm'], hosting: 'component', module: 'names.wasm', hash: 'a'.repeat(64) },
       { type: 'web3-score', id: 'scores', name: 'Scores', hosting: 'data' },
@@ -179,9 +181,15 @@ describe('test on entries that have no page to run', () => {
     const ran = await run(root, NO_ENV, 'test')
     expect(ran).toEqual({
       code: 0,
-      out: [words.testComponent('wasm-names'), words.testNothingToRun('scores', 'data'), words.testNothingToRun('ext', 'extension'), words.testSummary(3, 0, 0, 0, 0)],
+      out: [words.testComponent('wasm-names', false), words.testNothingToRun('scores', 'data'), words.testNothingToRun('ext', 'extension'), words.testSummary(3, 0, 0, 0, 0)],
       err: []
     })
+    expect(ran.out[0]).toBe('wasm-names: component, which only the browser runs, and the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps')
+    const parsed = parseArgs('test', [], spec)
+    if (!parsed.ok) throw new Error(parsed.message)
+    const out: string[] = []
+    await testRun(parsed.parsed, { cwd: root, env: NO_ENV, out: (line) => out.push(line), err: () => undefined }, [{ ...(loadCompat().at(-1) as CompatEntry), developerMode: true }])
+    expect(out[0]).toBe('wasm-names: component, turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to test it')
   })
 
   it('fails an entry hosted as a page with no entry, and a type the targeted Orivon does not know', async () => {
@@ -217,7 +225,7 @@ describe('test on a code the site defines itself', () => {
   it('tests it against the module the site ships, as the browser does once that module is held', async () => {
     const ran = await run(projectOf(entries, files), NO_ENV, 'test')
     expect(ran.out[0]).toBe(words.testNothingToRun('price-standard', 'data'))
-    expect(ran.out[1]).toMatch(/^price · PRICE_0_1@acme\.example: 1 vectors passed, 1 skipped$/)
+    expect(ran.out[1]).toMatch(/^price · PRICE_0_1@acme\.example: 1 vector passed, 1 skipped$/)
     expect(ran.code).toBe(0)
   })
 

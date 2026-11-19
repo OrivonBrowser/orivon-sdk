@@ -89,14 +89,24 @@ export function readTemplate (name: string, root: string = TEMPLATES_ROOT): { te
   return { template: { name, description: raw['description'], prompts: prompts as TemplatePrompt[], placeholders: raw['placeholders'], vendor: raw['vendor'], ...(cid === undefined ? {} : { smokeCid: cid }) } }
 }
 
+/** The labels the targeted Orivon keeps from every name resolver: its special-use top-level domains, and the two-letter labels ISO 3166-1 holds. */
+export interface ReservedNamespaces {
+  domains: readonly string[]
+  countries: readonly string[]
+}
+
 /** Rules about an answer that come from Orivon, by the prompt they apply to; each gives what is wrong, or nothing. */
-const ANSWER_RULES: Readonly<Record<string, (value: string, reserved: readonly string[]) => string | undefined>> = {
+const ANSWER_RULES: Readonly<Record<string, (value: string, reserved: ReservedNamespaces) => string | undefined>> = {
   package: (value) => (isClaimablePackageName(value) ? undefined : words.initPackageRefused(value)),
-  namespace: (value, reserved) => (reserved.includes(value.replace(/^\./, '')) ? words.initNamespaceReserved(value) : undefined)
+  namespace: (value, reserved) => {
+    const label = value.replace(/^\./, '')
+    if (reserved.domains.includes(label)) return words.initNamespaceReserved(value)
+    return reserved.countries.includes(label) ? words.initNamespaceCountry(value) : undefined
+  }
 }
 
 /** What is wrong with `value` as the answer to `prompt`, or undefined: one line, the prompt's pattern, then the rule of Orivon for its key. */
-export function answerProblem (prompt: TemplatePrompt, value: string, reserved: readonly string[]): string | undefined {
+export function answerProblem (prompt: TemplatePrompt, value: string, reserved: ReservedNamespaces): string | undefined {
   if (/[\u0000-\u001f\u007f]/.test(value)) return words.initAnswerLine(prompt.key)
   if (prompt.pattern !== undefined && !new RegExp(prompt.pattern, 'u').test(value)) return words.initAnswer(prompt.key, value, prompt.hint)
   return ANSWER_RULES[prompt.key]?.(value, reserved)
@@ -166,8 +176,15 @@ export function isEmptyFolder (path: string): boolean {
   return statSync(path).isDirectory() && readdirSync(path).length === 0
 }
 
-/** Writes the project into `target` and returns how many files it holds. Throws when a file cannot be written or the template is at fault. */
-export function writeProject (templateDir: string, template: Template, target: string, answers: Answers, runtimeCopy: string): number {
+/** How many files the folder `root` holds, folders under it included. */
+export function countFiles (root: string): number {
+  const found: string[] = []
+  walkFiles(root, '', found)
+  return found.length
+}
+
+/** Writes the project into `target`. Throws when a file cannot be written or the template is at fault. */
+export function writeProject (templateDir: string, template: Template, target: string, answers: Answers, runtimeCopy: string): void {
   const files = projectFiles(templateDir)
   for (const path of files) {
     const source = join(templateDir, path)
@@ -180,5 +197,4 @@ export function writeProject (templateDir: string, template: Template, target: s
     mkdirSync(dirname(join(target, path)), { recursive: true })
     copyFileSync(runtimeCopy, join(target, path))
   }
-  return files.length + template.vendor.length
 }

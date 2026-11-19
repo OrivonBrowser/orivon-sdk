@@ -21,6 +21,9 @@ export function orList (items: readonly string[]): string {
 
 const list = (items: readonly string[], none: string): string => (items.length === 0 ? none : items.join(', '))
 
+/** `1 file`, `2 files`: the count and its noun, which takes an `s` for any count but one. */
+export const counted = (count: number, noun: string): string => `${String(count)} ${noun}${count === 1 ? '' : 's'}`
+
 // --- the command line ---------------------------------------------------------------------------------------
 
 /** Each command's usage and what it does, as `help` prints them; docs/cli.md carries both and a test keeps the two equal. */
@@ -97,7 +100,7 @@ export const mustNotBeEmpty = (path: string): string => `${path} must not be emp
 export const assetReserved = (at: string, value: string): string => `${at} names a reserved path the loader fetches on its own, never as an asset: ${shown(value)}`
 export const assetDuplicates = (at: string, of: string, value: string): string => `${at} duplicates ${of}: ${shown(value)}`
 export const assetUnlisted = (path: string): string => `${path} is in the site folder but not in assets: run orivon-sdk hash`
-export const assetUnlistedMore = (count: number): string => `${String(count)} more files are in the site folder but not in assets: run orivon-sdk hash`
+export const assetUnlistedMore = (count: number): string => `${counted(count, 'more file')} ${count === 1 ? 'is' : 'are'} in the site folder but not in assets: run orivon-sdk hash`
 export const tooMany = (path: string, count: number, max: number): string => `${path} has ${String(count)} entries, more than the ${String(max)} allowed: the whole field is ignored`
 export const notStandardCode = (at: string, got: unknown): string => `${at} is not a standard code (NAME_MAJOR_MINOR[_PROFILE][@definer]): ${shown(got)}`
 export const unknownRootField = (key: string, target: string): string => `${shown(key)} is not a member of the manifest ${target} reads: it ignores the field`
@@ -135,8 +138,11 @@ export const codeNotOfficial = (at: string, code: string): string => `${at} ${sh
 export const codeDefinedElsewhere = (at: string, code: string, definer: string): string => `${at} ${shown(code)} is defined by ${definer}, not by this manifest: the person needs that standard installed`
 export const codeOfOtherKind = (at: string, code: string, kind: string, type: string): string => `${at} ${shown(code)} is a code of kind ${shown(kind)}, which a ${type} integration does not provide`
 export const codeAnsweredByCore = (at: string, code: string, type: string): string => `${at} ${shown(code)} is answered by the browser itself: a ${type} integration cannot provide it`
-export const namespaceGrammar = (at: string, got: unknown): string => `${at} must be a dot and a lower-case label such as ".sol", or "*" for every other name, got ${shown(got)}`
+/** A namespace that no one holds, which the messages and the scaffold's prompt give as the example. */
+export const NAMESPACE_EXAMPLE = '.acme'
+export const namespaceGrammar = (at: string, got: unknown): string => `${at} must be a dot and a lower-case label such as ${shown(NAMESPACE_EXAMPLE)}, or "*" for every other name, got ${shown(got)}`
 export const namespaceReserved = (at: string, got: string): string => `${at} ${shown(got)} is a name no resolver may claim: the browser keeps it for special use`
+export const namespaceCountry = (at: string, got: string): string => `${at} ${shown(got)} is a name no resolver may claim: a two-letter label ISO 3166-1 holds is a country's own`
 export const schemeGrammar = (at: string, rule: string, got: unknown): string => `${at} must be ${rule}, got ${shown(got)}`
 export const schemeReserved = (at: string, got: string): string => `${at} ${shown(got)} is a scheme the browser already means something by`
 export const tunnelNeedsTcp = (at: string): string => `${at}.kinds must include "tcp": a tunnel carries the browser's own traffic over it`
@@ -153,15 +159,32 @@ export const codeUnknownToTarget = (at: string, code: string, target: string): s
 
 export const hintNet = (at: string, id: string): string => `${at} (${id}) reaches servers of its own: a provider rates an integration that does at Level 3 at most`
 export const hintNoGit = (): string => `${CONFIG_FILE} has no listing.git: a provider reads the source from it, and an integration with none is rated Level 1 at most`
-export const hintUsesOnly = (at: string, id: string): string => `${at} (${id}) asks the browser for codes and reaches no server of its own: it is eligible for Level 4`
+export const hintNoNet = (at: string, id: string): string => `${at} (${id}) declares no net server: it is eligible for Level 4`
 export const HINT_NOT_A_RATING = 'These hints are not a rating: the level comes from a Web3 Score provider\'s own file, and the integration\'s declaration is never read for it. With no rating the integration reads "Integration not rated".'
+
+// --- loading a folder in Orivon ---------------------------------------------------------------------------
+
+/** The words of the browser's own screens that the steps name: one edit here when a screen is renamed. */
+export const ORIVON_SETTING_PATH = 'Settings > Developer'
+export const ORIVON_SETTING = 'Unpacked integrations'
+export const ORIVON_UNPACKED_VIEW = 'Integrations > Unpacked'
+export const ORIVON_ADD_FOLDER = 'Add folder...'
+export const ORIVON_RELOAD = 'Reload'
+export const ORIVON_CARD_HASH_LABEL = 'Bundle'
+
+/** What a person does in an Orivon that loads a folder, as one clause. */
+export const LOAD_FOLDER = `turn on "${ORIVON_SETTING}" (${ORIVON_SETTING_PATH}), then ${ORIVON_UNPACKED_VIEW} > ${ORIVON_ADD_FOLDER}`
+/** What is true of an Orivon that does not, as one clause. */
+export const NO_UNPACKED = 'the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps'
 
 // --- the report of check ------------------------------------------------------------------------------------
 
 export const findingLine = (finding: { level: string, file: string, what: string }): string => `${finding.level} ${finding.file}: ${finding.what}`
 export const summary = (integrations: number, types: readonly string[], codes: readonly string[], problems: number, warnings: number): string =>
-  `${String(integrations)} integrations · ${list(types, 'no types')} · ${list(codes, 'no codes')} · ${String(problems)} problems, ${String(warnings)} warnings`
-export const CLOSING = 'The browser\'s install plan runs more checks: load the folder in Developer mode to see its verdict.'
+  `${counted(integrations, 'integration')} · ${list(types, 'no types')} · ${list(codes, 'no codes')} · ${counted(problems, 'problem')}, ${counted(warnings, 'warning')}`
+/** The last line of `check`: where the install plan's own verdict is seen, in the words of whether the targeted Orivon loads a folder. */
+export const closing = (developerMode: boolean): string =>
+  `The browser's install plan runs more checks${developerMode ? `: ${LOAD_FOLDER}, to see its verdict` : `, and ${NO_UNPACKED}`}.`
 
 // --- doctor ---------------------------------------------------------------------------------------------------
 
@@ -179,8 +202,18 @@ export const doctorGitMissing = 'not found: init, listing and the reproduce line
 export const doctorKubo = 'Kubo'
 export const doctorKuboMissing = 'optional, not found: pack --kubo cross-checks a CID with it'
 export const doctorOrivon = 'Orivon'
-export const doctorOrivonMissing = 'not found: Developer mode needs it (set ORIVON_APP, put orivon on PATH, or set ORIVON_MVP_ROOT)'
+export const doctorOrivonMissing = 'not found: loading a folder needs it (set ORIVON_APP, put orivon on PATH, or set ORIVON_MVP_ROOT)'
 export const doctorOrivonAt = (source: string, path: string): string => `${path} (from ${source})`
+const SYNCED_TO = 'which this SDK is synced to'
+export const doctorOrivonVersion = (at: string, version: string): string => `${at}: version ${version}`
+export const doctorOrivonUnreadable = (at: string, looked: string, synced: string): string => `${at}: its version is not readable there (no ${looked}), so it cannot be compared with ${synced}, ${SYNCED_TO}`
+export const doctorOrivonOlder = (at: string, version: string, synced: string): string => `${at}: version ${version} is older than ${synced}, ${SYNCED_TO}`
+export const doctorOrivonNoOrder = (at: string, version: string, synced: string): string => `${at}: version ${shown(version)} cannot be ordered against ${synced}, ${SYNCED_TO}`
+export const doctorOrivonNotCompared = (at: string, version: string, synced: string): string => `${at}: version ${version}; ${synced}, ${SYNCED_TO}, is no release, so the two are not compared`
+export const doctorOrivonNoUnpackedFolder = (at: string, version: string, synced: string): string => `${at}: version ${version} has no src/main/unpacked/, which ${synced}, ${SYNCED_TO}, has: it is older`
+export const doctorUnpacked = 'Unpacked integrations'
+export const doctorUnpackedOff = 'the synced Orivon has no Unpacked integrations: dev prints the from-source steps'
+export const doctorUnpackedOn = `the synced Orivon loads a folder: ${LOAD_FOLDER}`
 export const doctorSynced = 'Synced Orivon'
 export const doctorSyncedAt = (commit: string, version: string | null): string => (version === null ? `Orivon at ${commit.slice(0, 9)} (no release)` : `Orivon ${version} (${commit.slice(0, 9)})`)
 export const doctorSyncedNone = 'the compatibility table holds no entry'
@@ -194,11 +227,12 @@ export const doctorRuntimeMissing = 'site/vendor/orivon-integration.js is not th
 export const doctorOut = 'out folder'
 export const doctorOutOk = (path: string): string => `${path} can be written`
 export const doctorOutFail = (path: string, reason: string): string => `${path} cannot be written: ${reason}`
-export const doctorSummary = (checks: number, warnings: number, failures: number): string => `${String(checks)} checks, ${String(warnings)} warnings, ${String(failures)} failures`
+export const doctorSummary = (checks: number, warnings: number, failures: number): string => `${counted(checks, 'check')}, ${counted(warnings, 'warning')}, ${counted(failures, 'failure')}`
 
 // --- hash and pack: the bundle ------------------------------------------------------------------------------
 
-export const hashLine = (bundleHash: string, files: number, manifestBytes: number): string => `bundle ${bundleHash} · ${String(files)} files · ${String(manifestBytes)} bytes`
+/** The line `hash` ends with: the card's own label and hash, as the Unpacked card of the browser reads them, then what was hashed. */
+export const hashLine = (bundleHash: string, files: number, manifestBytes: number): string => `${ORIVON_CARD_HASH_LABEL} ${bundleHash} · ${counted(files, 'file')} · ${counted(manifestBytes, 'byte')}`
 export const hashWrote = (file: string): string => `wrote ${file}`
 export const assetsStale = 'assets is not the list of files the site folder holds, as orivon-sdk hash writes it: run orivon-sdk hash'
 export const ddocMissing = 'is missing: run orivon-sdk hash'
@@ -221,7 +255,7 @@ export const limitBundle = 'bundle exceeds MAX_BUNDLE_BYTES'
 export const manifestTooBig = (bytes: number, max: number): string => `manifest exceeds ${String(max)} bytes: it is ${String(bytes)} with the assets[] orivon-sdk hash writes, and the browser refuses a larger one`
 export const packNeedsHash = 'pack packs what hash declared and the site folder differs from it: run orivon-sdk hash first'
 export const packName = (id: string, version: string): string => `id ${shown(id)} and version ${shown(version)} name the CAR file: use letters, digits and . _ + - only`
-export const packCarLine = (path: string, files: number, blocks: number, bytes: number): string => `car ${path} · ${String(files)} files · ${String(blocks)} blocks · ${String(bytes)} bytes`
+export const packCarLine = (path: string, files: number, blocks: number, bytes: number): string => `car ${path} · ${counted(files, 'file')} · ${counted(blocks, 'block')} · ${counted(bytes, 'byte')}`
 export const packCid = (cid: string): string => `CID ${cid}`
 export const packPkgHash = (bundleHash: string): string => `pkg-hash ${bundleHash}`
 export const cannotWrite = (path: string, reason: string): string => `cannot write ${path}: ${reason}`
@@ -238,10 +272,11 @@ export const kuboNoCid = (printed: string): string => `it printed ${shown(printe
 export const testNoIntegrations = 'the manifest declares no integrations to test'
 export const testUnknownEntry = (id: string, ids: readonly string[]): string => `${shown(id)} is no integration of the manifest, which declares ${list(ids.map((one) => shown(one)), 'none')}`
 export const testUnknownCode = (code: string, codes: readonly string[]): string => `no integration to test provides ${shown(code)}; they provide ${list(codes, 'no code')}`
-export const testCodeLine = (id: string, code: string, passed: number, skipped: number): string => `${id} · ${code}: ${String(passed)} vectors passed, ${String(skipped)} skipped`
+export const testCodeLine = (id: string, code: string, passed: number, skipped: number): string => `${id} · ${code}: ${counted(passed, 'vector')} passed, ${String(skipped)} skipped`
 export const testNoStandard = (id: string, code: string): string => `${id} · ${code}: no standard of that code is held here to test it against, skipped`
 export const testNoCodes = (id: string): string => `${id}: its page loads, and it provides no code to test`
-export const testComponent = (id: string): string => `${id}: component, load it in Developer mode to test it`
+export const testComponent = (id: string, developerMode: boolean): string =>
+  `${id}: component, ${developerMode ? `${LOAD_FOLDER}, to test it` : `which only the browser runs, and ${NO_UNPACKED}`}`
 export const testNothingToRun = (id: string, hosting: string): string => `${id}: ${hosting}, nothing to run`
 export const testNoPage = (id: string): string => `${id}: it is hosted as a page and names no entry to load`
 export const testTypeUnknown = (id: string, type: unknown, target: string): string => `${id}: type ${shown(type)} is not one ${target} knows, so there is nothing to run`
@@ -250,18 +285,10 @@ export const testRunFailed = (id: string, code: string, reason: string): string 
 export const testLog = (level: string, text: string): string => `  ${level}: ${text}`
 export const testStandardInvalid = (id: string, path: string, reason: string): string => `${id}: ${path} is not a valid standard module: ${reason}`
 export const testSummary = (integrations: number, codes: number, passed: number, skipped: number, failures: number): string =>
-  `${String(integrations)} integrations · ${String(codes)} codes tested · ${String(passed)} vectors passed, ${String(skipped)} skipped · ${String(failures)} failures`
+  `${counted(integrations, 'integration')} · ${counted(codes, 'code')} tested · ${counted(passed, 'vector')} passed, ${String(skipped)} skipped · ${counted(failures, 'failure')}`
 export const TEST_SKIPPED_NOTE = 'Skipped vectors are the ones that need the real network, which the browser leaves out when it installs an integration (--live runs them), and the ones the browser answers itself.'
 
 // --- dev --------------------------------------------------------------------------------------------------------
-
-/** The words of the browser's own screens that the steps name: one edit here when a screen is renamed. */
-export const ORIVON_SETTING_PATH = 'Settings > Developer'
-export const ORIVON_SETTING = 'Unpacked integrations'
-export const ORIVON_UNPACKED_VIEW = 'Settings > Integrations > Unpacked'
-export const ORIVON_ADD_FOLDER = 'Add folder...'
-export const ORIVON_RELOAD = 'Reload'
-export const ORIVON_CARD_HASH_LABEL = 'Bundle'
 
 export const devHash = (bundleHash: string): string => `${ORIVON_CARD_HASH_LABEL} ${bundleHash}`
 export const devSteps = (site: string): string[] => [
@@ -270,7 +297,9 @@ export const devSteps = (site: string): string[] => [
   `The card's line "${ORIVON_CARD_HASH_LABEL} sha256:..." must show the hash above; after an edit here, press ${ORIVON_RELOAD} there.`,
   'A code you define yourself must end in @ the host the card shows while the folder is loaded; set it to your site\'s host before you publish.'
 ]
-export const devNoDeveloperMode = (target: string): string => `${target} has no Developer mode, so it cannot load a folder: run Orivon from source with the recipe below instead.`
+export const devNoUnpacked = (target: string, released: boolean): string => released
+  ? `${target} has no Unpacked integrations, so it cannot load a folder: run Orivon from source with the recipe below instead.`
+  : `${target} is no release, and no released Orivon runs integrations yet: run Orivon from source with the recipe below to load a folder.`
 export const ORIVON_REPOSITORY = 'https://github.com/OrivonBrowser/orivon-mvp'
 export const ORIVON_PORTS_REPOSITORY = 'https://github.com/OrivonBrowser/orivon-ports'
 export const devFromSource = (id: string): string[] => [
@@ -325,13 +354,18 @@ export const listingInteractionsDefault = 'interactionsId is 1 for now: the Stor
 export const listingPictureFile = (field: string, path: string): string => `${field} names ${shown(path)}, which is not a file in the site folder`
 export const listingPictureUnreadable = (field: string, value: string): string => `${field} is neither an address (ipfs://, bzz://, ethfs: or https://) nor a file of the site folder: ${shown(value)}`
 export const listingFileName = (path: string): string => `${shown(path)} is a file name the Store's publish page refuses in a bundle: rename the file`
-export const listingFileNameMore = (count: number): string => `${String(count)} more file names are refused the same way`
-export const listingReproduce = (git: string, version: string, sdk: string, cid: string, bundleHash: string): string =>
-  `git clone ${git} && git checkout v${version} && npx @orivon/sdk@${sdk} hash && npx @orivon/sdk@${sdk} pack  # CID ${cid}, pkg-hash ${bundleHash}`
+export const listingFileNameMore = (count: number): string => `${counted(count, 'more file name')} ${count === 1 ? 'is' : 'are'} refused the same way`
+const SHELL_SAFE = /^[A-Za-z0-9_@%+=:,./-]+$/
+/** `text` as one word of a shell line: itself when nothing in it is special, else in single quotes. */
+const shellWord = (text: string): string => (SHELL_SAFE.test(text) ? text : `'${text.replace(/'/g, "'\\''")}'`)
+/** The line that rebuilds the bundle: the tag cloned into a folder named for the package, then `hash` and `pack` inside it. */
+export const listingReproduce = (git: string, version: string, folder: string, sdk: string, cid: string, bundleHash: string): string =>
+  `git clone --branch ${shellWord(`v${version}`)} ${shellWord(git)} ${shellWord(folder)} && cd ${shellWord(folder)} && npx @orivon/sdk@${sdk} hash && npx @orivon/sdk@${sdk} pack  # CID ${cid}, pkg-hash ${bundleHash}`
+export const gitPlaceholder = (git: string): string => `listing.git is ${shown(git)}, an address that is a placeholder: set it to the repository that holds the source, which a provider reads and the reproduce line clones`
 export const listingWrote = (path: string, bytes: number, max: number): string => `wrote ${path} · ${bytesText(bytes)} of ${bytesText(max)} bytes`
 export const listingAccepted = 'the Store\'s reader accepts it'
 export const listingRefused = (reason: string, field: string): string => `the Store's reader refuses it: ${reason} (${field}): ${LISTING_REASONS[reason] ?? `The Store would not show it (${reason}).`}`
-export const listingPublish = (site: string, cid: string): string => `In the Store's publish page, pick the folder ${site} (the page must show CID ${cid}) and paste the draft's fields.`
+export const listingPublish = (site: string, cid: string): string => `In the Store's publish page, pick the folder ${site}/ (the page must show CID ${cid}) and paste the draft's fields.`
 
 // --- init -------------------------------------------------------------------------------------------------------
 
@@ -341,10 +375,12 @@ export const initTemplateBroken = (name: string, reason: string): string => `the
 export const initDirNotEmpty = 'is not an empty folder: init writes into a folder that does not exist yet or holds nothing'
 export const initAnswer = (key: string, value: string, hint: string): string => `${key} ${shown(value)} is refused: it must be ${hint}`
 export const initPackageRefused = (value: string): string => `package ${shown(value)} is not a package name an integration may take: ${PACKAGE_NAME_RULE}, not starting with "orivon." or with a number`
-export const initNamespaceReserved = (value: string): string => namespaceReserved('namespace', value)
+const NAMESPACE_OPEN = `use a label of your own, such as ${shown(NAMESPACE_EXAMPLE)}`
+export const initNamespaceReserved = (value: string): string => `${namespaceReserved('namespace', value)}; ${NAMESPACE_OPEN}`
+export const initNamespaceCountry = (value: string): string => `${namespaceCountry('namespace', value)}; ${NAMESPACE_OPEN}`
 export const initPrompt = (label: string, fallback: string): string => `${label} [${fallback}]: `
 export const initNoAnswer = (key: string): string => `no answer for ${key}: the input ended`
-export const initWrote = (dir: string, template: string, files: number): string => `wrote ${dir} from the ${template} template · ${String(files)} files`
+export const initWrote = (dir: string, template: string, files: number): string => `wrote ${dir} from the ${template} template · ${counted(files, 'file')}`
 export const initNext = (dir: string): string[] => [`Next, in ${dir}:`, '  orivon-sdk check', '  orivon-sdk test', '  orivon-sdk dev']
 export const initCannotWrite = (reason: string): string => `cannot write the project: ${reason}`
 export const initAnswerLine = (key: string): string => `${key} must be one line of text`

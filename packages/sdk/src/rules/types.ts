@@ -38,10 +38,11 @@ function stringItems (ec: EntryContext, key: string): { items: { value: string, 
 
 export function namespacesRule (ec: EntryContext): Finding[] {
   const { items, found } = stringItems(ec, 'namespaces')
-  const reserved = ec.ctx.target.reservedTopLevelDomains
+  const { reservedTopLevelDomains: reserved, reservedTwoLetterLabels: countries = [] } = ec.ctx.target
   for (const { value, at } of items) {
     if (!NAMESPACE.test(value)) found.push(problem(MANIFEST_PATH, words.namespaceGrammar(at, value)))
     else if (value !== '*' && reserved.includes(value.slice(1))) found.push(problem(MANIFEST_PATH, words.namespaceReserved(at, value)))
+    else if (value !== '*' && countries.includes(value.slice(1))) found.push(problem(MANIFEST_PATH, words.namespaceCountry(at, value)))
   }
   return found
 }
