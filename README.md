@@ -11,15 +11,17 @@ sources and never written twice.
 
 ## In this repository today
 
-**The skeleton, the sync tool, `@orivon/contracts` and `@orivon/standards`.** Workspaces, tooling,
+**The skeleton, the sync tool, `@orivon/contracts`, `@orivon/standards` and `@orivon/integration`.** Workspaces, tooling,
 licences, guards and CI, plus `npm run sync`, which copies the files Orivon owns from one of its commits
 and records each with a hash in [`SOURCE.json`](SOURCE.json); [`scripts/sync/manifest.ts`](scripts/sync/manifest.ts)
 lists what is copied and from where. It copies the capability API and the integration types, shipped as
 `@orivon/contracts`, and the official Standard modules with their conformance runner and validator,
 shipped as `@orivon/standards`. After copying, the sync writes two files from them in
 `packages/standards/generated/`: a TypeScript type for every official code, and a compatibility table
-that says which integration types, hostings and codes each synced Orivon runs. The other two packages
-are empty stubs and no command below exists yet; they land step by step, each as its own change.
+that says which integration types, hostings and codes each synced Orivon runs. `@orivon/integration` is
+what an integration page imports, a one-file runtime that is sugar over `window.orivonIntegration`, and what
+its tests import, a Node test host that loads a site folder and runs the official vectors of a code. The
+other package, `@orivon/sdk`, is an empty stub and no command below exists yet; it lands as its own change.
 
 Synced from Orivon 0.0.0 (389060ba5)
 
@@ -46,7 +48,7 @@ orivon-sdk listing                   # out/listing.draft.json, read back by the 
 orivon-sdk/
   packages/contracts/     @orivon/contracts    MIT  today: the capability API and integration types, synced from Orivon
   packages/standards/     @orivon/standards    MIT  today: official codes, conformance runner, validator, generated types and compatibility table
-  packages/integration/   @orivon/integration  MIT  today: stub. Page runtime and Node test host
+  packages/integration/   @orivon/integration  MIT  today: the page runtime (one JavaScript file) and the Node test host
   packages/sdk/           @orivon/sdk          BSL  today: stub. The orivon-sdk command line
   templates/              one starter per integration type (MIT)
   docs/                   developer documentation

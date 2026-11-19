@@ -1,0 +1,210 @@
+// A fake browser for one integration: the `window.orivonIntegration` the browser stands in the host document of a page, holding the
+// rules the browser holds the page to, so a mistake that would fail the install fails the test.
+import { format } from 'node:util'
+import type { Integration, IntegrationCallContext, IntegrationImplementation, OrivonAgentHost, OrivonIntegrationHost, TunnelOpener } from '@orivon/contracts'
+import { createOfficialRegistry, parseStandardCode } from '@orivon/standards'
+import type { StandardModule } from '@orivon/standards'
+import { createFakeUse } from './fake-use.ts'
+import type { FakeUseOptions, HandleCall, Registry, UseRequest } from './fake-use.ts'
+
+/** The most functions one `provide` may name, as the browser allows. */
+const MAX_FUNCTIONS = 64
+const DEFAULT_DEADLINE_MS = 10_000
+
+export interface TestHostOptions extends FakeUseOptions {
+  /** The site's `/.well-known/orivon.json`: only its `integrations` are read. */
+  readonly manifest: { readonly integrations?: readonly Integration[] }
+  /** The `id` of the entry under test. */
+  readonly entryId: string
+  /** Present as `host.net` when given; the browser hands it only to a type that reaches the network. */
+  readonly net?: NonNullable<OrivonIntegrationHost['net']>
+  /** Standards the site defines with a `standard` entry, which the browser holds once it has installed them. */
+  readonly modules?: readonly StandardModule[]
+  /** Also write the captured log lines to the real console. */
+  readonly debug?: boolean
+}
+
+export interface LogLine {
+  readonly level: 'warn' | 'error'
+  readonly text: string
+}
+
+export interface ProgressLine {
+  readonly detail: string
+  readonly fraction?: number
+}
+
+export interface ContextOptions {
+  /** How long the call has; the default is ten seconds. */
+  readonly deadlineMs?: number
+  /** The clock the deadline counts from; the default is now. */
+  readonly now?: number
+  /** Fires when the call is no longer wanted; the default is the host's own, which `close` fires. */
+  readonly signal?: AbortSignal
+}
+
+export interface TestHost {
+  /** What the page sees as `window.orivonIntegration`. */
+  readonly host: OrivonIntegrationHost
+  /** The entry under test, as the manifest declares it. */
+  readonly entry: Integration
+  /** The standards the host knows: the official ones and the `modules` given. */
+  readonly registry: Registry
+  /** The implementations the page provided, by code, as the browser froze them. */
+  readonly provided: Readonly<Record<string, IntegrationImplementation>>
+  /** The functions the integration called on handles it asked for. */
+  readonly calls: HandleCall[]
+  /** What the integration asked `use` for. */
+  readonly uses: UseRequest[]
+  /** The `console.warn` and `console.error` lines written while the host is live: what the browser relays to a report. */
+  readonly logs: LogLine[]
+  /** The lines the integration gave `progress` in the contexts of this host. */
+  readonly progress: ProgressLine[]
+  /** The plans an AI agent declared. */
+  readonly plans: Parameters<OrivonAgentHost['plan']>[0][]
+  /** The opener a tunnel registered; undefined until it does. */
+  readonly opener: TunnelOpener | undefined
+  /** The context the browser hands a function: depth 1, a deadline, a signal, `use` and `progress`. */
+  context(options?: ContextOptions): IntegrationCallContext
+  /** Restores the console and the globals, and fires the signal of every context. */
+  close(): void
+}
+
+const refusal = (code: string, message: string): Error => Object.assign(new Error(message), { name: 'OrivonError', code })
+
+/** The codes an entry provides, which the browser derives from its type and `codes`. */
+function providedBy (entry: Integration): readonly string[] {
+  switch (entry.type) {
+    case 'network-node': case 'crypto': return entry.codes
+    case 'name-resolution': return entry.codes ?? ['NAMES_0_1']
+    case 'web3-score': return ['WEB3_SCORE_0_1']
+    case 'account': return ['ACCOUNT_0_1']
+    case 'payment': return ['FACILITATOR_0_1']
+    case 'protocol': return ['PROTOCOL_0_1']
+    case 'data-gathering': return entry.endpoint === undefined && (entry.entry !== undefined || entry.module !== undefined) && entry.hosting !== 'data' ? ['DATA_GATHERING_0_1'] : []
+    default: return []
+  }
+}
+
+const restorers = new WeakMap<object, () => void>()
+
+/** Stands `host` as `window.orivonIntegration` and `globalThis.orivonIntegration` until the host is closed. Used by `loadEntry`. */
+export function installHost (host: OrivonIntegrationHost): void {
+  if (restorers.has(host)) return
+  const scope = globalThis as unknown as Record<string, unknown>
+  const before = ['window', 'orivonIntegration'].map((name) => [name, name in scope, scope[name]] as const)
+  scope['window'] = { orivonIntegration: host }
+  scope['orivonIntegration'] = host
+  restorers.set(host, () => {
+    for (const [name, had, value] of before) {
+      if (had) scope[name] = value
+      else delete scope[name]
+    }
+  })
+}
+
+/** A fake browser for the entry `entryId` of `manifest`. Call `close()` when the test is over. */
+export function createTestHost (options: TestHostOptions): TestHost {
+  const { entryId, manifest } = options
+  const entries = manifest.integrations ?? []
+  const entry = entries.find((candidate) => candidate.id === entryId)
+  if (entry === undefined) throw new Error(`entryId "${entryId}" is not in the manifest, which lists: ${entries.map((candidate) => candidate.id).join(', ') || 'no integrations'}`)
+  const provides = providedBy(entry)
+
+  const registry = createOfficialRegistry()
+  for (const module of options.modules ?? []) {
+    const installed = registry.install(module)
+    if (!installed.ok) throw new Error(`the standard ${module.code} is not a valid module: ${installed.errors.join('; ')}`)
+  }
+  const fake = createFakeUse(registry, options)
+  const provided: Record<string, IntegrationImplementation> = {}
+  const logs: LogLine[] = []
+  const progress: ProgressLine[] = []
+  const plans: TestHost['plans'] = []
+  const leaving = new AbortController()
+  let opener: TunnelOpener | undefined
+
+  /** The functions of `code` the page answers: its groups bar those the browser answers itself. */
+  const answeredBy = (code: string): readonly string[] =>
+    registry.functionsFor(code, registry.groupsFor(code).filter((group) => !registry.isCoreAnswered(code, group)))
+
+  const provide = (code: string, implementation: IntegrationImplementation): void => {
+    if (typeof code !== 'string') throw refusal('invalid', 'provide takes a standard code')
+    if (typeof implementation !== 'object' || implementation === null || Array.isArray(implementation)) throw refusal('invalid', 'provide takes an object of functions')
+    const names = Object.keys(implementation)
+    for (const name of names) if (typeof implementation[name] !== 'function') throw refusal('invalid', `${name} is not a function`)
+    if (parseStandardCode(code) === null) throw refusal('invalid', 'provide takes a standard code')
+    if (names.length === 0 || names.length > MAX_FUNCTIONS) throw refusal('invalid', `provide takes between one and ${MAX_FUNCTIONS} functions`)
+    if (!provides.includes(code)) throw refusal('invalid', `${code} is not a code this integration provides`)
+    const defined = answeredBy(code)
+    if (registry.lookup(code) === null) throw refusal('invalid', `${code} has no standard here: a code the site defines needs its module in createTestHost's modules`)
+    if (defined.length === 0) throw refusal('invalid', `${code} is not a code this integration provides`)
+    const unknown = names.find((name) => !defined.includes(name))
+    if (unknown !== undefined) throw refusal('invalid', `${unknown} is not a function this integration provides for ${code}`)
+    const lacking = defined.find((name) => !names.includes(name))
+    if (lacking !== undefined) throw refusal('invalid', `${lacking} is a function of ${code} that the implementation lacks`)
+    if (Object.hasOwn(provided, code)) throw refusal('invalid', `${code} was provided already`)
+    provided[code] = Object.freeze({ ...implementation })
+  }
+
+  const agent: OrivonAgentHost | undefined = entry.type === 'ai-agent'
+    ? { plan: async (steps) => { plans.push(steps) }, mode: async () => 'manual' }
+    : undefined
+  const provideTunnel = entry.type === 'tunnel'
+    ? (open: TunnelOpener): void => {
+        if (typeof open !== 'function') throw refusal('invalid', 'provideTunnel takes a function')
+        if (opener !== undefined) throw refusal('invalid', 'provideTunnel was called already')
+        opener = open
+      }
+    : undefined
+
+  const host: OrivonIntegrationHost = Object.freeze({
+    version: 0,
+    provide,
+    use: fake.use,
+    ...(options.net === undefined ? {} : { net: options.net }),
+    ...(provideTunnel === undefined ? {} : { provideTunnel }),
+    ...(agent === undefined ? {} : { agent })
+  })
+
+  const previous = { warn: console.warn, error: console.error }
+  const capture = (level: LogLine['level']) => (...parts: unknown[]): void => {
+    logs.push({ level, text: format(...parts) })
+    if (options.debug === true) previous[level](...parts)
+  }
+  const patched = { warn: capture('warn'), error: capture('error') }
+  console.warn = patched.warn
+  console.error = patched.error
+
+  return {
+    host,
+    entry,
+    registry,
+    provided,
+    calls: fake.calls,
+    uses: fake.uses,
+    logs,
+    progress,
+    plans,
+    get opener () { return opener },
+    context (given = {}) {
+      const deadlineMs = given.deadlineMs ?? DEFAULT_DEADLINE_MS
+      return Object.freeze({
+        depth: 1,
+        deadlineAt: (given.now ?? Date.now()) + deadlineMs,
+        signal: given.signal ?? leaving.signal,
+        use: fake.use,
+        progress: (detail: string, fraction?: number): void => {
+          if (typeof detail === 'string') progress.push(typeof fraction === 'number' ? { detail, fraction } : { detail })
+        }
+      })
+    },
+    close () {
+      if (console.warn === patched.warn) console.warn = previous.warn
+      if (console.error === patched.error) console.error = previous.error
+      restorers.get(host)?.()
+      restorers.delete(host)
+      leaving.abort()
+    }
+  }
+}

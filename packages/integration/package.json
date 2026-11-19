@@ -4,5 +4,24 @@
   "private": true,
   "type": "module",
   "description": "The page runtime and the Node test host for writing an Orivon integration",
-  "license": "MIT"
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./test-host": {
+      "types": "./src/test-host/index.ts",
+      "default": "./src/test-host/index.ts"
+    }
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "dependencies": {
+    "@orivon/contracts": "0.0.0",
+    "@orivon/standards": "0.0.0"
+  }
 }

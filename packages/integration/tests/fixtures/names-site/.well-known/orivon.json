@@ -1,0 +1,13 @@
+{
+  "name": "Acme names",
+  "integrations": [
+    {
+      "id": "acme-names",
+      "name": "Acme names",
+      "type": "name-resolution",
+      "namespaces": [".acme"],
+      "codes": ["NAMES_0_3"],
+      "entry": "index.html"
+    }
+  ]
+}

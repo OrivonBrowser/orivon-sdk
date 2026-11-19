@@ -37,6 +37,12 @@ All notable changes to this repository are recorded here. The format follows
   commit, which integration types, hostings and codes it runs, its limits and the shape of each
   integration type), with the two Orivon sources the table is read from recorded under
   `scripts/sync/compat-inputs/`. `check:synced` rebuilds both and fails on a hand edit.
+- `@orivon/integration`: the page runtime `src/index.js` (`defineIntegration`, `refuse`, `log`, `progress`,
+  `useCode`, `withDeadline`, `provideTunnel`, `agent`; one plain file, no imports) with hand-written
+  `index.d.ts` typed per official code from `@orivon/standards`, and the Node test host `./test-host`
+  (`createTestHost`, `loadEntry`, `runCodeVectors`, `createFakeUse`), which enforces the browser's rules for
+  `provide`, holds every handle call to the standard's argument shapes and runs the official vectors as the
+  browser does at install. A fixture site written with the helper is the package's own test.
 
 ### Changed
 
@@ -48,6 +54,7 @@ All notable changes to this repository are recorded here. The format follows
 - The compatibility line of the READMEs is also written to `packages/standards/README.md`.
 - `packages/standards` is typechecked by its own `tsconfig.json`, without `erasableSyntaxOnly`, and
   left out of the root one: two files copied from Orivon declare constructor parameter properties.
+  `packages/integration` is checked the same way, since its test host imports `@orivon/standards`.
 
 ### Synced from Orivon
 
