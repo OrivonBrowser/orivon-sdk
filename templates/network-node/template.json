@@ -1,0 +1,17 @@
+{
+  "name": "network-node",
+  "description": "An Ethereum node for the read group of ETH_NET_0_1, answering from a fixed table you replace with a client.",
+  "prompts": [
+    { "key": "package", "label": "Package name", "default": "com.acme.ethnode", "hint": "a package name such as com.example.ethnode" },
+    { "key": "name", "label": "Display name", "default": "Acme Ethereum node", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" }
+  ],
+  "placeholders": [
+    "orivon-sdk.json",
+    "README.md",
+    "site/.well-known/orivon.json",
+    "site/index.html",
+    "test/node.test.ts"
+  ],
+  "vendor": ["site/vendor/orivon-integration.js"],
+  "smoke": { "cid": "bafybeifcifakd5tcz4kmsj43m2feawk4ft24sgovfim6a7sbgqhyz3i7yq" }
+}
