@@ -2,15 +2,22 @@
 
 For a developer who uses Claude Code and wants it to write, test and prepare Orivon integrations with the SDK, this page says what the skill holds and how to install it.
 
-The skill is a folder of Markdown pages: `SKILL.md` (the model and the rules that bite, under sixty lines), `new-integration.md`, `testing.md`, `publishing.md` and `traps.md`. It carries no code. It points at the pages under [`docs/`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/getting-started.md) for the long form, and says which Orivon it holds for in each page.
+The skill is a folder of Markdown pages: `SKILL.md` (the model and the rules that bite, under sixty lines), `new-integration.md`, `testing.md`, `publishing.md` and `traps.md`. It carries no code. It points at the pages under [`docs/`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/getting-started.md) for the long form by their address in this repository, so a copy works outside it, and says which Orivon it holds for in each page.
 
 ## Install
 
-Copy the folder into your project's `.claude/skills/`:
+Copy the folder into your project's `.claude/skills/`. From a clone of this repository:
 
 ```bash
 mkdir -p .claude/skills
 cp -r path/to/orivon-sdk/skills/orivon-integration .claude/skills/
+```
+
+After `npm install -g @orivon/sdk` the same folder is inside the installed package, at `$(npm root -g)/@orivon/sdk/skills/orivon-integration`:
+
+```bash
+mkdir -p .claude/skills
+cp -r "$(npm root -g)/@orivon/sdk/skills/orivon-integration" .claude/skills/
 ```
 
 The project that `orivon-sdk init` writes does not copy it for you: a skill is the developer's choice. Claude Code loads it when a task matches the `description` in `SKILL.md`, such as writing an integration, running `orivon-sdk`, or reading a failed `check`.

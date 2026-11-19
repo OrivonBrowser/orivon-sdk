@@ -1,9 +1,11 @@
 // What the pages a developer starts from promise about the browser and the path to publish, held in one place: the words of
 // the screen a person meets, the three things publishing asks, and the sentence that makes a test run before the packages
 // are on npm. A template README is copied into a developer's own project, so each says all of it itself.
-import { readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { cp, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { linksOf } from './check-docs-links.ts'
 import { REPO_ROOT, walk } from './lib.ts'
 import { SDK_REPOSITORY } from './sync/orivon-links.ts'
 
@@ -66,6 +68,32 @@ describe('the pages a developer reads', () => {
     const pages = (await walk(REPO_ROOT)).filter((file) => /^(?:README\.md|docs\/.+\.md|skills\/.+\.md|packages\/[^/]+\/README\.md|templates\/[^/]+\/README\.md)$/.test(file))
     expect(pages.length).toBeGreaterThanOrEqual(30)
     for (const page of pages) expect(await read(page), page).not.toMatch(/developer mode/i)
+  })
+
+  it('say, in the README of the skill, where the folder is after an install of the command line and that its links work outside the repository', async () => {
+    const text = await read('skills/orivon-integration/README.md')
+    expect(text).toContain('`$(npm root -g)/@orivon/sdk/skills/orivon-integration`')
+    expect(text).toContain('cp -r path/to/orivon-sdk/skills/orivon-integration .claude/skills/')
+    expect(text).toContain('so a copy works outside it')
+  })
+
+  it('leave the skill with no relative link that breaks once its folder is copied into a project', async () => {
+    const copy = await mkdtemp(join(tmpdir(), 'orivon-skill-copy-'))
+    try {
+      const folder = join(copy, '.claude', 'skills', 'orivon-integration')
+      await cp(join(REPO_ROOT, 'skills', 'orivon-integration'), folder, { recursive: true })
+      let relative = 0
+      for (const file of await walk(folder)) {
+        for (const { target } of linksOf(await readFile(join(folder, file), 'utf8'))) {
+          if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('#')) continue
+          relative += 1
+          await expect(stat(join(dirname(join(folder, file)), decodeURIComponent(target.replace(/#.*$/, ''))))).resolves.toBeTruthy()
+        }
+      }
+      expect(relative).toBeGreaterThan(5)
+    } finally {
+      await rm(copy, { recursive: true, force: true })
+    }
   })
 
   it('tell the install of the test dependencies how to link them until they are published', async () => {
