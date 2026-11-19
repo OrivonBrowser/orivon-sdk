@@ -5,7 +5,10 @@
     "types": ["node"],
     // The command line imports @orivon/standards, whose synced files declare constructor parameter properties; this
     // package is checked without the rule for as long as that package is.
-    "erasableSyntaxOnly": false
+    "erasableSyntaxOnly": false,
+    // The Store's reader is plain JavaScript with JSDoc types, imported by listing and init; it is read, never checked.
+    "allowJs": true,
+    "checkJs": false
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"]
 }

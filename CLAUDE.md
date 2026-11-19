@@ -12,6 +12,7 @@ agent.
 | `packages/standards/README.md` | the official codes, the conformance runner and the two generated files (`generated/codes.ts`, `generated/compat.json`) |
 | `packages/integration/README.md` | the page runtime, its types and the Node test host |
 | `packages/sdk/README.md` | the command line: its commands, the project file `orivon-sdk.json`, the exit codes and where each rule lives |
+| `templates/<name>/template.json` | changing a template: its questions, the files that hold placeholders, the vendored runtime and the frozen CID |
 | `.private-words.json` (untracked, see Rule 1) | writing any tracked file: a page, a template, code |
 | `SECURITY.md` | touching anything that reads a file, runs a process or handles an address |
 
@@ -61,6 +62,10 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
 7. **No native modules, ever, and no dependency without a written reason.** The root holds development
    dependencies only (`typescript`, `vitest` and `@types/node`); `packages/sdk` has five runtime
    dependencies, all for `pack`, each pure JavaScript with its reason in `packages/sdk/README.md`.
+8. **A template is a project a developer edits: plain JavaScript, no build, MIT, nothing hardcoded that `init` fills.**
+   Every value `init` asks for is a `{{placeholder}}` in a file `template.json` lists, with a default that meets its own
+   pattern; `npm run smoke` and `packages/sdk/tests/scaffold.test.ts` fail on a placeholder no prompt answers or a file
+   not listed.
 
 ## This repository has no build step
 
@@ -90,8 +95,11 @@ The packages are emitted to plain JavaScript only when a release is cut, never i
 npm run typecheck && npm test && npm run check && npm run smoke
 ```
 
-`npm run smoke`, which runs every template through the path a developer takes, does not exist yet:
-it arrives with step S7, and until then the first three are the whole of the check.
+`npm run smoke` runs every template under `templates/` through the path a developer takes (`init` with the default
+answers, then `check`, `test`, `hash --check`, `pack` and `listing`, then the project's own vitest file) and compares the
+packed CID with `smoke.cid` in the template's `template.json`. A template or the page runtime that changes on purpose
+changes that CID: freeze the new one there. A template's own `smoke.test.ts` runs the same path, so a lone `vitest` run
+covers it.
 
 **A gate that has never failed is not a gate.** When you add a guard, write its test with a
 fixture that passes and one that fails, and watch it fail before you commit it. Never change a

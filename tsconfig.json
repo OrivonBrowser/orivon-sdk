@@ -7,7 +7,7 @@
     "packages/*/generated/**/*.ts",
     "packages/*/*.ts",
     "packages/*/tests/**/*.ts",
-    "templates/**/*.ts"
+    "templates/*/smoke.test.ts"
   ],
   "exclude": ["**/node_modules", "out", "dist", "scripts/sync/compat-inputs", "packages/standards", "packages/integration", "packages/sdk"]
 }

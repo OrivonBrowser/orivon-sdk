@@ -1,0 +1,21 @@
+{
+  "name": "name-resolution",
+  "description": "A name resolver for one top-level domain, answering NAMES_0_3 from a table you edit.",
+  "prompts": [
+    { "key": "package", "label": "Package name", "default": "com.acme.names", "hint": "a package name such as com.example.names" },
+    { "key": "name", "label": "Display name", "default": "Acme names", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" },
+    { "key": "namespace", "label": "Top-level domain to resolve", "default": ".acme", "pattern": "^\\.[a-z0-9-]{1,63}$", "hint": "a dot and a lower-case label such as .acme" },
+    { "key": "codes", "label": "Code to provide", "default": "NAMES_0_3", "pattern": "^NAMES_[0-9]+_[0-9]+$", "hint": "a names code such as NAMES_0_3" }
+  ],
+  "placeholders": [
+    "orivon-sdk.json",
+    "README.md",
+    "site/.well-known/orivon.json",
+    "site/index.html",
+    "site/names.js",
+    "site/resolver.js",
+    "test/resolver.test.ts"
+  ],
+  "vendor": ["site/vendor/orivon-integration.js"],
+  "smoke": { "cid": "bafybeifw6mcwovz5xt3mwlypdavypoevacb6hrtc3hxps2z3vq3q7r2gbq" }
+}

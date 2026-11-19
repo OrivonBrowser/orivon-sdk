@@ -4,14 +4,14 @@
 
 An Orivon integration is one entry of `integrations[]` in a site's `/.well-known/orivon.json`: a
 hidden page, a WebAssembly component or plain data that the browser runs on behalf of every other
-page, to resolve names, serve a protocol, carry a tunnel, score a site or list others. As planned,
-the SDK takes a developer from an empty folder to a draft Store listing in about fifteen minutes,
+page, to resolve names, serve a protocol, carry a tunnel, score a site or list others. The SDK aims
+to take a developer from an empty folder to a draft Store listing in about fifteen minutes,
 with the types, the official codes, a test host and the bundle tools all derived from Orivon's own
 sources and never written twice.
 
 ## In this repository today
 
-**The skeleton, the sync tool, `@orivon/contracts`, `@orivon/standards`, `@orivon/integration` and the first six commands.**
+**The skeleton, the sync tool, `@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, the eight commands and the first template.**
 Workspaces, tooling, licences, guards and CI, plus `npm run sync`, which copies the files Orivon owns from one of its commits
 and records each with a hash in [`SOURCE.json`](SOURCE.json); [`scripts/sync/manifest.ts`](scripts/sync/manifest.ts)
 lists what is copied and from where. It copies the capability API and the integration types, shipped as
@@ -21,26 +21,45 @@ shipped as `@orivon/standards`. After copying, the sync writes two files from th
 that says which integration types, hostings and codes each synced Orivon runs. `@orivon/integration` is
 what an integration page imports, a one-file runtime that is sugar over `window.orivonIntegration`, and what
 its tests import, a Node test host that loads a site folder and runs the official vectors of a code. The
-`@orivon/sdk` package holds the command line: `orivon-sdk check`, `doctor`, `hash`, `pack`, `test` and `dev` exist today,
-marked below, and the other commands land step by step, each as its own change. `hash` and `pack` compute with the
-browser's own bundle hash, copied from Orivon, and with the importer Kubo's CIDs are checked against.
+`@orivon/sdk` package holds the command line: `orivon-sdk init`, `check`, `doctor`, `hash`, `pack`, `listing`, `test` and
+`dev`. `hash` and `pack` compute with the browser's own bundle hash, copied from Orivon, and with the importer Kubo's CIDs
+are checked against; `listing` asks the Store's own reader, copied from the Store site, whether it would show the draft.
+`templates/name-resolution` is the one template so far: a working resolver for one top-level domain, which
+`npm run smoke` takes through the whole path.
 
 Synced from Orivon at 389060ba5 (no release)
 
-## The path this repository is building towards
+## The path this repository supports today
 
 ```bash
 npm i -g @orivon/sdk                 # until a release: clone, npm ci, npm link --workspace @orivon/sdk
-orivon-sdk doctor                    # Node, Orivon found, its version against the SDK's (today)
-orivon-sdk init my-names --template name-resolution --package com.example.names --namespace .example
+orivon-sdk doctor                    # Node, Orivon found, its version against the SDK's
+orivon-sdk init my-names --template name-resolution --package com.acme.names --namespace .acme
 cd my-names && $EDITOR site/resolver.js
-orivon-sdk check                     # manifest, entries, icon, limits, compatibility warnings (today)
-orivon-sdk test                      # the official vectors of each declared code, in Node (today)
-orivon-sdk dev                       # watch and re-hash; says how to load the folder into Orivon (today)
-orivon-sdk hash                      # writes assets[] and the ddoc; prints the bundle hash (today)
-orivon-sdk pack                      # a CAR, its CID and the package hash, in out/pack.json (today)
+orivon-sdk check                     # manifest, entries, icon, limits, compatibility warnings
+orivon-sdk test                      # the official vectors of each declared code, in Node
+orivon-sdk dev                       # watch and re-hash; says how to load the folder into Orivon
+orivon-sdk hash                      # writes assets[] and the ddoc; prints the bundle hash
+orivon-sdk pack                      # a CAR, its CID and the package hash, in out/pack.json
 orivon-sdk listing                   # out/listing.draft.json, read back by the Store's own reader
 ```
+
+Then, in Orivon's Store, the publish page takes the `site/` folder and the draft's fields. Not here yet: a published package
+(`npm i -g` is the plan, not a command you can run), the other templates and the developer docs.
+
+| Command | What it does |
+|---|---|
+| `init` | writes a project from a template and declares its bundle |
+| `check` | reads the manifest the way the browser does and says what it refuses |
+| `doctor` | checks this computer and the project folder |
+| `hash` | writes `assets[]` and the ddoc, prints the bundle hash |
+| `pack` | the site folder as a CAR, its CID and its package hash; `--kubo` cross-checks the CID |
+| `listing` | the Store listing draft, judged by the Store's own reader |
+| `test` | the official vectors of each declared code, through the browser's own host |
+| `dev` | keeps the bundle hash fresh and says how to load the folder in Orivon |
+
+What each one checks, writes and prints is in [`packages/sdk/commands.md`](packages/sdk/commands.md); the options are in
+[`packages/sdk/README.md`](packages/sdk/README.md).
 
 ## Layout
 
@@ -51,8 +70,8 @@ orivon-sdk/
   packages/contracts/     @orivon/contracts    MIT  today: the capability API and integration types, synced from Orivon
   packages/standards/     @orivon/standards    MIT  today: official codes, conformance runner, validator, generated types and compatibility table
   packages/integration/   @orivon/integration  MIT  today: the page runtime (one JavaScript file) and the Node test host
-  packages/sdk/           @orivon/sdk          BSL  today: the orivon-sdk command line, with check, doctor, hash, pack, test and dev
-  templates/              one starter per integration type (MIT)
+  packages/sdk/           @orivon/sdk          BSL  today: the orivon-sdk command line, with init, check, doctor, hash, pack, listing, test and dev
+  templates/              one starter per integration type (MIT); today: name-resolution
   docs/                   developer documentation
   skills/                 a Claude Code skill for writing an integration
   scripts/                today: the sync tool and the guards, each with its tests
@@ -75,7 +94,7 @@ BSL 1.1.
 
 ```bash
 npm install
-npm run typecheck && npm test && npm run check
+npm run typecheck && npm test && npm run check && npm run smoke
 ```
 
 `npm run check` runs every guard in turn and stops at the first failure: `check:size`,

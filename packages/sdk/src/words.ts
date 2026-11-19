@@ -23,15 +23,22 @@ const list = (items: readonly string[], none: string): string => (items.length =
 
 // --- the command line ---------------------------------------------------------------------------------------
 
+const HELP_ROWS: readonly (readonly [string, string])[] = [
+  ['init <dir> --template <name> [--package <id>] [--name <text>] [--namespace <.tld>] [--codes <CODE>]', 'write a new project from a template, hashed and ready to check'],
+  ['check [--target <commit|version>] [--score-hints] [--config <path>]', 'read the manifest the way the browser does and say what it refuses'],
+  ['doctor [--config <path>]', 'check this computer and this project folder'],
+  ['hash [--check] [--config <path>]', 'write assets[] and the ddoc from the site folder; --check writes nothing and fails when either is stale'],
+  ['pack [--kubo] [--config <path>]', 'write the site folder as a CAR file and print its CID and pkg-hash'],
+  ['listing [--interactions-id <n>] [--config <path>]', 'write the Store listing draft for the packed bundle and say whether the Store\'s reader accepts it'],
+  ['test [--live] [--code <CODE>] [--entry <id>] [--config <path>]', 'run the official vectors of each code a page integration declares, through the browser\'s own host and runner'],
+  ['dev [--no-watch] [--recipe] [--config <path>]', 'keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon']
+]
+const HELP_WIDTH = Math.max(...HELP_ROWS.map(([usage]) => usage.length)) + 3
+
 export const HELP = [
   'usage: orivon-sdk <command> [options]',
   '',
-  '  check [--target <commit|version>] [--score-hints] [--config <path>]   read the manifest the way the browser does and say what it refuses',
-  '  doctor [--config <path>]                                              check this computer and this project folder',
-  '  hash [--check] [--config <path>]                                      write assets[] and the ddoc from the site folder; --check writes nothing and fails when either is stale',
-  '  pack [--kubo] [--config <path>]                                       write the site folder as a CAR file and print its CID and pkg-hash',
-  '  test [--live] [--code <CODE>] [--entry <id>] [--config <path>]        run the official vectors of each code a page integration declares, through the browser\'s own host and runner',
-  '  dev [--no-watch] [--recipe] [--config <path>]                         keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon',
+  ...HELP_ROWS.map(([usage, what]) => `  ${usage.padEnd(HELP_WIDTH)}${what}`),
   '',
   'exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong'
 ].join('\n')
@@ -42,6 +49,7 @@ export const unknownOption = (command: string, option: string): string => `${com
 export const optionNeedsValue = (option: string): string => `${option} needs a value`
 export const optionTakesNoValue = (option: string): string => `${option} takes no value`
 export const unexpectedArgument = (command: string, argument: string): string => `${command} takes no argument, got ${shown(argument)}`
+export const missingArgument = (command: string, name: string): string => `${command} needs <${name}>`
 export const unknownTarget = (wanted: string, known: readonly string[]): string => `${shown(wanted)} is no Orivon this SDK holds a compatibility entry for; known: ${known.join(', ')}`
 export const usageError = (message: string): string => `usage error: ${message}`
 export const cannotRerun = (reason: string): string => `cannot start Node with the flag the SDK needs when it runs from source: ${reason}`
@@ -49,7 +57,7 @@ export const cannotRerun = (reason: string): string => `cannot start Node with t
 // --- the project file ---------------------------------------------------------------------------------------
 
 export const CONFIG_FILE = 'orivon-sdk.json'
-export const configMissing = (): string => `is missing. orivon-sdk init writes one, a command that is not in this version; by hand it is {"sdk": 1}`
+export const configMissing = (): string => `is missing. orivon-sdk init writes one; by hand it is {"sdk": 1}`
 export const configUnreadable = (reason: string): string => `cannot be read: ${reason}`
 export const configSyntax = (line: number, column: number, reason: string): string => `is not valid JSON, at line ${String(line)} column ${String(column)}: ${reason}`
 export const configNotObject = (got: unknown): string => `must be a JSON object, got ${shown(got)}`
@@ -273,3 +281,77 @@ export const devWatching = (site: string): string => `Watching ${site}; press Ct
 export const devNoPackageName = 'id is not a package name, so there is no last label to name the recipe after'
 export const devNoPort = 'no free port between 8900 and 8999 for the recipe'
 export const devWatchFailed = (reason: string): string => `cannot watch the site folder: ${reason}`
+
+// --- listing ----------------------------------------------------------------------------------------------------
+
+/** What each reason the Store's reader gives means for a draft, by the reason it names. */
+export const LISTING_REASONS: Readonly<Record<string, string>> = {
+  'too-large': 'The listing is longer than the Store reads: shorten the description, the changelog or the reproduce text.',
+  'not-text': 'The listing is not UTF-8 text.',
+  'not-json': 'The listing is not JSON.',
+  'not-an-object': 'The listing is not an object of fields.',
+  'wrong-schema': 'The schema must be orv.store.integration/1.',
+  'unknown-key': 'The listing has a field the Store does not know.',
+  'missing-key': 'A field the Store requires is missing: set it in the listing part of orivon-sdk.json.',
+  'bad-type': 'A field is not the kind of value the Store expects.',
+  'bad-length': 'A text is empty or longer than the Store shows.',
+  'bad-text': 'A text holds a control, direction or zero-width character, or a space at the end of a line.',
+  'bad-address': 'An address is not an ipfs://, bzz:// or ethfs: address the Store can read.',
+  'no-verifiable-source': 'The Store checks pictures and downloads against their address, so each needs an ipfs://, bzz:// or ethfs: one: an https address alone is never read.',
+  'mutable-download': 'The download must be an address of fixed content (ipfs:// or bzz://), never an ipns:// name.',
+  'bad-hash': 'The bundle hash is not sha256: and 64 hexadecimal digits: run orivon-sdk hash and orivon-sdk pack again.',
+  'bad-id': 'The interactions id is a whole number from 1.',
+  'bad-package': 'The manifest id is not a package name a package may take (lower-case labels joined by dots, not starting with orivon.).',
+  'bad-version': 'The manifest version is not a semantic version.',
+  'bad-types': 'The manifest holds an integration of a type the Store does not know, or none.',
+  'bad-grants': 'The manifest asks for a capability or standard the Store cannot list.',
+  'bad-members': 'The members of the pack are not well formed.',
+  'few-members': 'A pack names at least two integrations.',
+  'too-many': 'There are more screenshots, members or grants than a listing holds.',
+  'bad-license': 'The license is not an SPDX expression.'
+}
+
+export const LISTING_DRAFT_FILE = 'listing.draft.json'
+export const PACK_FILE = 'pack.json'
+const bytesText = (bytes: number): string => bytes.toLocaleString('en-US')
+
+export const listingNoPack = 'is missing: run orivon-sdk pack first, which writes it'
+export const listingPackUnreadable = (reason: string): string => `cannot be read: ${reason}`
+export const listingPackShape = 'is not what orivon-sdk pack writes: run orivon-sdk pack again'
+export const listingPackStale = (packed: string, now: string): string => `was written for another state of the site folder (pack: ${packed}, now: ${now}): run orivon-sdk hash and orivon-sdk pack again`
+export const listingInteractionsId = (got: string): string => `--interactions-id must be a whole number from 1, got ${shown(got)}`
+export const listingInteractionsDefault = 'interactionsId is 1 for now: the Store fills in the one its contract gives the listing when you publish'
+export const listingPictureFile = (field: string, path: string): string => `${field} names ${shown(path)}, which is not a file in the site folder`
+export const listingPictureUnreadable = (field: string, value: string): string => `${field} is neither an address (ipfs://, bzz://, ethfs: or https://) nor a file of the site folder: ${shown(value)}`
+export const listingFileName = (path: string): string => `${shown(path)} is a file name the Store's publish page refuses in a bundle: rename the file`
+export const listingFileNameMore = (count: number): string => `${String(count)} more file names are refused the same way`
+export const listingReproduce = (git: string, version: string, sdk: string, cid: string, bundleHash: string): string =>
+  `git clone ${git} && git checkout v${version} && npx @orivon/sdk@${sdk} hash && npx @orivon/sdk@${sdk} pack  # CID ${cid}, pkg-hash ${bundleHash}`
+export const listingWrote = (path: string, bytes: number, max: number): string => `wrote ${path} · ${bytesText(bytes)} of ${bytesText(max)} bytes`
+export const listingAccepted = 'the Store\'s reader accepts it'
+export const listingRefused = (reason: string, field: string): string => `the Store's reader refuses it: ${reason} (${field}): ${LISTING_REASONS[reason] ?? `The Store would not show it (${reason}).`}`
+export const listingPublish = (site: string, cid: string): string => `In the Store's publish page, pick the folder ${site} (the page must show CID ${cid}) and paste the draft's fields.`
+
+// --- init -------------------------------------------------------------------------------------------------------
+
+export const initNeedsTemplate = (known: readonly string[]): string => `init needs --template <name>; the templates are ${list(known, 'none')}`
+export const initUnknownTemplate = (name: string, known: readonly string[]): string => `there is no template ${shown(name)}; the templates are ${list(known, 'none')}`
+export const initTemplateBroken = (name: string, reason: string): string => `the template ${name} cannot be used: ${reason}`
+export const initDirNotEmpty = 'is not an empty folder: init writes into a folder that does not exist yet or holds nothing'
+export const initAnswer = (key: string, value: string, hint: string): string => `${key} ${shown(value)} is refused: it must be ${hint}`
+export const initPackageRefused = (value: string): string => `package ${shown(value)} is not a package name an integration may take: ${PACKAGE_NAME_RULE}, not starting with "orivon." or with a number`
+export const initNamespaceReserved = (value: string): string => namespaceReserved('namespace', value)
+export const initPrompt = (label: string, fallback: string): string => `${label} [${fallback}]: `
+export const initNoAnswer = (key: string): string => `no answer for ${key}: the input ended`
+export const initWrote = (dir: string, template: string, files: number): string => `wrote ${dir} from the ${template} template · ${String(files)} files`
+export const initNext = (dir: string): string[] => [`Next, in ${dir}:`, '  orivon-sdk check', '  orivon-sdk test', '  orivon-sdk dev']
+export const initCannotWrite = (reason: string): string => `cannot write the project: ${reason}`
+export const initAnswerLine = (key: string): string => `${key} must be one line of text`
+export const initFlagUnused = (key: string, template: string): string => `--${key} answers no question of the ${template} template`
+export const templateUnreadable = (reason: string): string => `template.json cannot be read: ${reason}`
+export const templateShape = 'template.json must hold name, description, prompts, placeholders and vendor, and name must be the folder\'s'
+export const templatePromptShape = 'each prompt in template.json needs a key, a label, a default and a hint, and a pattern when it has one'
+export const templateUnknownPlaceholder = (path: string, key: string): string => `${path} holds {{${key}}}, which no prompt of template.json answers`
+export const templateListedMissing = (path: string): string => `template.json lists ${path} among the placeholders, and no such file is in the template`
+export const templateNotListed = (path: string): string => `${path} holds placeholders and template.json does not list it, so init would copy them unfilled`
+export const templateDefaultRefused = (key: string, value: string): string => `the default of ${key}, ${shown(value)}, does not match its own pattern`

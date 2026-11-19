@@ -16,7 +16,7 @@ function capture (cwd: string): { io: Io, out: string[], err: string[] } {
   return { io: { cwd, env: {}, out: (line) => out.push(line), err: (line) => err.push(line) }, out, err }
 }
 
-const parsed = (values: Record<string, string> = {}, ...switches: string[]): Parameters<typeof run>[0] => ({ values, switches: new Set(switches) })
+const parsed = (values: Record<string, string> = {}, ...switches: string[]): Parameters<typeof run>[0] => ({ values, switches: new Set(switches), positional: [] })
 const folders: string[] = []
 afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }) })
 function copyOfGood (): string {

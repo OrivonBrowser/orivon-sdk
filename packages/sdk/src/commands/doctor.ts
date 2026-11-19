@@ -10,6 +10,7 @@ import { loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
 import { loadConfig } from '../config.ts'
 import type { Io } from '../main.ts'
+import { RUNTIME_COPY } from '../scaffold.ts'
 import * as words from '../words.ts'
 
 export const spec: CommandSpec = { values: ['config'], switches: [] }
@@ -34,7 +35,6 @@ const MIN_NODE = /^>=\s*(\d+)\.(\d+)\.(\d+)$/
 const STRIP_ONLY = 'const answer: number = 42\nconsole.log(answer)\n'
 const NEEDS_TRANSFORM = 'class Point { constructor (public x: number) {} }\nconsole.log(new Point(7).x)\n'
 const FLAGS = ['--experimental-transform-types', '--disable-warning=ExperimentalWarning']
-const RUNTIME_COPY = new URL('../../../integration/src/index.js', import.meta.url)
 
 const ok = (what: string, detail: string): Check => ({ level: 'ok', what, detail })
 const warn = (what: string, detail: string): Check => ({ level: 'warn', what, detail })

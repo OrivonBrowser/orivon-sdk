@@ -6,11 +6,14 @@ export interface CommandSpec {
   values: readonly string[]
   /** Options that take none. */
   switches: readonly string[]
+  /** The arguments that are no option, by name; each is required, in this order, and no more are taken. */
+  positional?: readonly string[]
 }
 
 export interface Parsed {
   values: Record<string, string>
   switches: ReadonlySet<string>
+  positional: readonly string[]
 }
 
 export type ParseResult = { ok: true, parsed: Parsed } | { ok: false, message: string }
@@ -19,9 +22,15 @@ export type ParseResult = { ok: true, parsed: Parsed } | { ok: false, message: s
 export function parseArgs (command: string, argv: readonly string[], spec: CommandSpec): ParseResult {
   const values: Record<string, string> = {}
   const switches = new Set<string>()
+  const positional: string[] = []
+  const wanted = spec.positional ?? []
   for (let at = 0; at < argv.length; at += 1) {
     const argument = argv[at] as string
-    if (!argument.startsWith('--')) return { ok: false, message: words.unexpectedArgument(command, argument) }
+    if (!argument.startsWith('--')) {
+      if (positional.length >= wanted.length) return { ok: false, message: words.unexpectedArgument(command, argument) }
+      positional.push(argument)
+      continue
+    }
     const equals = argument.indexOf('=')
     const name = argument.slice(2, equals === -1 ? undefined : equals)
     if (spec.switches.includes(name)) {
@@ -36,5 +45,7 @@ export function parseArgs (command: string, argv: readonly string[], spec: Comma
       return { ok: false, message: words.unknownOption(command, `--${name}`) }
     }
   }
-  return { ok: true, parsed: { values, switches } }
+  const missing = wanted[positional.length]
+  if (missing !== undefined) return { ok: false, message: words.missingArgument(command, missing) }
+  return { ok: true, parsed: { values, switches, positional } }
 }

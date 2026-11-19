@@ -8,11 +8,11 @@ const SPEC: CommandSpec = { values: ['target', 'config'], switches: ['score-hint
 describe('parseArgs', () => {
   it('reads an option with a value, as two words or with an equals sign, and a switch', () => {
     const result = parseArgs('check', ['--target', 'v0.1.0', '--config=a/b.json', '--score-hints'], SPEC)
-    expect(result).toEqual({ ok: true, parsed: { values: { target: 'v0.1.0', config: 'a/b.json' }, switches: new Set(['score-hints']) } })
+    expect(result).toEqual({ ok: true, parsed: { values: { target: 'v0.1.0', config: 'a/b.json' }, switches: new Set(['score-hints']), positional: [] } })
   })
 
   it('reads no options as none', () => {
-    expect(parseArgs('check', [], SPEC)).toEqual({ ok: true, parsed: { values: {}, switches: new Set() } })
+    expect(parseArgs('check', [], SPEC)).toEqual({ ok: true, parsed: { values: {}, switches: new Set(), positional: [] } })
   })
 
   it('names an option the command does not have, a value that is missing and a switch given a value', () => {
@@ -24,5 +24,13 @@ describe('parseArgs', () => {
 
   it('refuses an argument that is no option', () => {
     expect(parseArgs('doctor', ['now'], { values: [], switches: [] })).toEqual({ ok: false, message: words.unexpectedArgument('doctor', 'now') })
+  })
+
+  it('reads the arguments a command names, among its options, and refuses one more or one fewer', () => {
+    const spec: CommandSpec = { values: ['template'], switches: [], positional: ['dir'] }
+    expect(parseArgs('init', ['my-names', '--template', 'name-resolution'], spec)).toEqual({ ok: true, parsed: { values: { template: 'name-resolution' }, switches: new Set(), positional: ['my-names'] } })
+    expect(parseArgs('init', ['--template=a', 'my-names'], spec)).toMatchObject({ ok: true, parsed: { positional: ['my-names'] } })
+    expect(parseArgs('init', ['--template', 'a'], spec)).toEqual({ ok: false, message: words.missingArgument('init', 'dir') })
+    expect(parseArgs('init', ['a', 'b'], spec)).toEqual({ ok: false, message: words.unexpectedArgument('init', 'b') })
   })
 })

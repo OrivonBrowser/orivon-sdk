@@ -14,8 +14,8 @@ describe('parseConfig', () => {
   })
 
   it('keeps what the project says: another site folder, the targeted Orivon and the listing fields', () => {
-    const text = JSON.stringify({ sdk: 1, site: 'web', out: 'dist', orivon: 'v0.1.0', listing: { title: 'T', git: 'https://example.com/g.git', screenshots: ['a.png'] } })
-    expect(parseConfig(text).config).toEqual({ sdk: 1, site: 'web', out: 'dist', orivon: 'v0.1.0', listing: { title: 'T', git: 'https://example.com/g.git', screenshots: ['a.png'] } })
+    const text = JSON.stringify({ sdk: 1, site: 'web', out: 'dist', orivon: 'v0.1.0', listing: { title: 'T', git: 'https://example.com/g.git', changelog: 'First.', bzz: 'bzz://abc', screenshots: ['a.png'] } })
+    expect(parseConfig(text).config).toEqual({ sdk: 1, site: 'web', out: 'dist', orivon: 'v0.1.0', listing: { title: 'T', git: 'https://example.com/g.git', changelog: 'First.', bzz: 'bzz://abc', screenshots: ['a.png'] } })
   })
 
   it('says where a syntax error is, and that the file must be an object', () => {

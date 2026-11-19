@@ -52,7 +52,7 @@ with `name` a string and the result in the standard's shape, and a wrong shape i
 not have (`TRADE_0_1@bisq.eth`) takes functions with any arguments.
 
 **Vendoring.** A site copies `src/index.js` as `site/vendor/orivon-integration.js` and does not edit it; its first line names the
-version. As planned, `orivon-sdk init` writes the copy and `orivon-sdk doctor` compares it with the SDK's.
+version. `orivon-sdk init` writes the copy and `orivon-sdk doctor` compares it with the SDK's.
 
 ## The test host
 

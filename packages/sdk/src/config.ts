@@ -14,6 +14,10 @@ export interface Listing {
   git?: string
   reproduce?: string
   license?: string
+  changelog?: string
+  /** The Swarm address of the bundle (`bzz://` and 64 hex digits), when the publisher keeps one beside the IPFS one. */
+  bzz?: string
+  /** An address, or a file of the site folder: the Store reads it from the bundle. */
   picture?: string
   screenshots?: string[]
 }
@@ -27,7 +31,7 @@ export interface Config {
 }
 
 const TOP_KEYS = ['sdk', 'site', 'out', 'orivon', 'listing']
-const LISTING_TEXT_KEYS = ['title', 'description', 'git', 'reproduce', 'license', 'picture'] as const
+const LISTING_TEXT_KEYS = ['title', 'description', 'git', 'reproduce', 'license', 'changelog', 'bzz', 'picture'] as const
 const LISTING_KEYS = [...LISTING_TEXT_KEYS, 'screenshots']
 
 export const DEFAULTS = { site: 'site', out: 'out' } as const

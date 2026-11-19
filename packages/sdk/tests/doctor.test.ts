@@ -127,7 +127,7 @@ describe('doctor run', () => {
   it('prints a row per check and a summary, and exits 1 only for a failure', async () => {
     const out: string[] = []
     const io = { cwd: FIXTURES, env: { PATH: '' } as NodeJS.ProcessEnv, out: (line: string) => out.push(line), err: () => undefined }
-    const code = await run({ values: {}, switches: new Set() }, io)
+    const code = await run({ values: {}, switches: new Set(), positional: [] }, io)
     expect(code).toBe(0)
     expect(out[0]).toBe(words.checkLine({ level: 'ok', what: words.doctorNode, detail: process.version }))
     expect(out.at(-1)).toMatch(/^\d+ checks, \d+ warnings, 0 failures$/)
@@ -137,7 +137,7 @@ describe('doctor run', () => {
   it('reads the project file --config names', async () => {
     const out: string[] = []
     const io = { cwd: tmpdir(), env: { PATH: '' } as NodeJS.ProcessEnv, out: (line: string) => out.push(line), err: () => undefined }
-    expect(await run({ values: { config: join(FIXTURES, 'good/orivon-sdk.json') }, switches: new Set() }, io)).toBe(0)
+    expect(await run({ values: { config: join(FIXTURES, 'good/orivon-sdk.json') }, switches: new Set(), positional: [] }, io)).toBe(0)
     expect(out.some((line) => line.includes(words.doctorOut))).toBe(true)
   })
 })

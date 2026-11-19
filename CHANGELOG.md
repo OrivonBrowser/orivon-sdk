@@ -70,6 +70,15 @@ All notable changes to this repository are recorded here. The format follows
   manifest parser (now its fourth recorded input), and `developerMode`, whether `src/main/unpacked/` exists at the
   synced commit. `hash` reports a manifest larger than the limit as a problem. `TestHost` also reports the codes its
   entry provides (`provides`).
+- `orivon-sdk init` and `orivon-sdk listing`, and the first template. `init <dir> --template <name>` writes a project from
+  `templates/<name>/` (the questions, the files that hold placeholders and the vendored runtime are in its
+  `template.json`), takes each answer from a flag, the person at a terminal or the default, refuses a package name or a
+  namespace the targeted Orivon refuses, and ends with `hash`. `listing` writes `out/listing.draft.json`, the fields of the
+  Store's publish page, and asks the Store's own reader, copied from the Store site into `packages/sdk/src/synced-store/`,
+  whether it would show them; a file name the Store's page would refuse is a warning. `templates/name-resolution` is a
+  working resolver for one top-level domain, with its own test, README and licence.
+- `npm run smoke` runs every template through `init`, `check`, `test`, `hash --check`, `pack` and `listing` and the
+  project's own tests, and compares the packed CID with the `smoke.cid` the template freezes; CI runs it in the guards job.
 
 ### Changed
 
@@ -114,7 +123,7 @@ All notable changes to this repository are recorded here. The format follows
   `packages/integration` is checked the same way, since its test host imports `@orivon/standards`.
   The standards sources and generated files are checked with no Node types (`types: []`), their
   tests by `packages/standards/tsconfig.tests.json` with them, and the root `typecheck` runs both.
-- CI runs the typecheck and the tests on Node 22.18 and 24 (a matrix, on ubuntu) and the guards once.
+- CI runs the typecheck and the tests on Node 22.18 and 24 (a matrix, on ubuntu), and the guards and `npm run smoke` once.
   Windows and macOS are added by starting the workflow by hand with `all_systems`, which a release
   does once, since Actions minutes are shared across the account's private repositories.
 

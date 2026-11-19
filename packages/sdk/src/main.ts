@@ -11,6 +11,8 @@ export interface Io {
   out(line: string): void
   /** One line to standard error. */
   err(line: string): void
+  /** One question to the person at the keyboard: the line they answer, or undefined when the input ended. Absent when nobody is there to ask. */
+  ask?(question: string): Promise<string | undefined>
 }
 
 interface Command {
@@ -24,6 +26,8 @@ const COMMANDS: Readonly<Record<string, () => Promise<Command>>> = {
   dev: () => import('./commands/dev.ts'),
   doctor: () => import('./commands/doctor.ts'),
   hash: () => import('./commands/hash.ts'),
+  init: () => import('./commands/init.ts'),
+  listing: () => import('./commands/listing.ts'),
   pack: () => import('./commands/pack.ts'),
   test: () => import('./commands/test.ts')
 }

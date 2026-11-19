@@ -1,0 +1,158 @@
+// A project written from a template: the files of `templates/<name>/` with the answers filled into the ones its
+// `template.json` lists, the page runtime copied in beside them, and the rules an answer must meet before it is used.
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { isFields } from './findings.ts'
+import { isClaimablePackageName } from './synced-store/rules.js'
+import * as words from './words.ts'
+
+/** From source the templates sit at the root of the repository; the page runtime is the file the `@orivon/integration` package holds. */
+export const TEMPLATES_ROOT = fileURLToPath(new URL('../../../templates/', import.meta.url))
+export const RUNTIME_COPY = new URL('../../integration/src/index.js', import.meta.url)
+
+export const TEMPLATE_FILE = 'template.json'
+/** A file of the template folder that tests the template and is never part of a project written from it. */
+const TEMPLATE_ONLY = [TEMPLATE_FILE, 'smoke.test.ts']
+const PLACEHOLDER = /\{\{([A-Za-z]+)\}\}/g
+
+export interface TemplatePrompt {
+  key: string
+  label: string
+  default: string
+  /** A regular expression source, matched with the `u` flag against the whole answer. */
+  pattern?: string
+  /** What an answer must be, in words, for the message that refuses one. */
+  hint: string
+}
+
+export interface Template {
+  name: string
+  description: string
+  prompts: TemplatePrompt[]
+  /** The files, relative to the template folder, that hold `{{key}}` placeholders: the only ones filled. */
+  placeholders: string[]
+  /** Where the page runtime is copied to, relative to the project. */
+  vendor: string[]
+  /** What `smoke` expects of the default answers. */
+  smokeCid?: string
+}
+
+export type Answers = Record<string, string>
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
+const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText)
+
+function promptOf (raw: unknown): TemplatePrompt | undefined {
+  if (!isFields(raw) || !isText(raw['key']) || !isText(raw['label']) || !isText(raw['default']) || !isText(raw['hint'])) return undefined
+  if (raw['pattern'] !== undefined && !isText(raw['pattern'])) return undefined
+  return { key: raw['key'], label: raw['label'], default: raw['default'], hint: raw['hint'], ...(isText(raw['pattern']) ? { pattern: raw['pattern'] } : {}) }
+}
+
+/** The names of the templates under `root`: each folder that holds a `template.json`, in order. */
+export function listTemplates (root: string = TEMPLATES_ROOT): string[] {
+  try {
+    return readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, TEMPLATE_FILE))).map((entry) => entry.name).sort()
+  } catch {
+    return []
+  }
+}
+
+/** The template `name` under `root`, or why its `template.json` cannot be used. */
+export function readTemplate (name: string, root: string = TEMPLATES_ROOT): { template: Template } | { reason: string } {
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(join(root, name, TEMPLATE_FILE), 'utf8'))
+  } catch (error) {
+    return { reason: words.templateUnreadable((error as Error).message) }
+  }
+  if (!isFields(raw) || raw['name'] !== name || !isText(raw['description']) || !Array.isArray(raw['prompts']) || !isTexts(raw['placeholders']) || !isTexts(raw['vendor'])) return { reason: words.templateShape }
+  const prompts = raw['prompts'].map(promptOf)
+  if (prompts.some((prompt) => prompt === undefined)) return { reason: words.templatePromptShape }
+  const smoke = raw['smoke']
+  const cid = isFields(smoke) && isText(smoke['cid']) ? smoke['cid'] : undefined
+  return { template: { name, description: raw['description'], prompts: prompts as TemplatePrompt[], placeholders: raw['placeholders'], vendor: raw['vendor'], ...(cid === undefined ? {} : { smokeCid: cid }) } }
+}
+
+/** Rules about an answer that come from Orivon, by the prompt they apply to; each gives what is wrong, or nothing. */
+const ANSWER_RULES: Readonly<Record<string, (value: string, reserved: readonly string[]) => string | undefined>> = {
+  package: (value) => (isClaimablePackageName(value) ? undefined : words.initPackageRefused(value)),
+  namespace: (value, reserved) => (reserved.includes(value.replace(/^\./, '')) ? words.initNamespaceReserved(value) : undefined)
+}
+
+/** What is wrong with `value` as the answer to `prompt`, or undefined: one line, the prompt's pattern, then the rule of Orivon for its key. */
+export function answerProblem (prompt: TemplatePrompt, value: string, reserved: readonly string[]): string | undefined {
+  if (/[\u0000-\u001f\u007f]/.test(value)) return words.initAnswerLine(prompt.key)
+  if (prompt.pattern !== undefined && !new RegExp(prompt.pattern, 'u').test(value)) return words.initAnswer(prompt.key, value, prompt.hint)
+  return ANSWER_RULES[prompt.key]?.(value, reserved)
+}
+
+function walkFiles (root: string, relative: string, found: string[]): void {
+  for (const entry of readdirSync(join(root, relative), { withFileTypes: true })) {
+    const path = relative === '' ? entry.name : `${relative}/${entry.name}`
+    if (entry.isDirectory()) walkFiles(root, path, found)
+    else if (entry.isFile()) found.push(path)
+  }
+}
+
+/** The files a project written from the template holds, relative to the template folder, in order. */
+export function projectFiles (templateDir: string): string[] {
+  const found: string[] = []
+  walkFiles(templateDir, '', found)
+  return found.filter((path) => !TEMPLATE_ONLY.includes(path)).sort()
+}
+
+/** An answer as the file kind spells text: a JSON string's inside, or HTML text; any other kind takes it as it is. */
+function spelled (path: string, value: string): string {
+  if (path.endsWith('.json')) return JSON.stringify(value).slice(1, -1)
+  if (path.endsWith('.html')) return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  return value
+}
+
+/** `text` with each `{{key}}` replaced by its answer; a key no answer holds is a fault of the template. */
+export function fill (path: string, text: string, answers: Answers): string {
+  return text.replace(PLACEHOLDER, (_whole, key: string) => {
+    const answer = answers[key]
+    if (answer === undefined) throw new Error(words.templateUnknownPlaceholder(path, key))
+    return spelled(path, answer)
+  })
+}
+
+/** What is wrong with the template folder itself: a listed file that is not there, a placeholder no prompt answers, one in a file not listed. */
+export function templateProblems (templateDir: string, template: Template): string[] {
+  const problems: string[] = []
+  const keys = new Set(template.prompts.map((prompt) => prompt.key))
+  const listed = new Set(template.placeholders)
+  for (const path of template.placeholders) if (!existsSync(join(templateDir, path))) problems.push(words.templateListedMissing(path))
+  for (const path of projectFiles(templateDir)) {
+    const found = [...readFileSync(join(templateDir, path), 'utf8').matchAll(PLACEHOLDER)].map((match) => match[1] as string)
+    if (found.length > 0 && !listed.has(path)) problems.push(words.templateNotListed(path))
+    for (const key of new Set(found)) if (!keys.has(key)) problems.push(words.templateUnknownPlaceholder(path, key))
+  }
+  for (const prompt of template.prompts) {
+    if (prompt.pattern !== undefined && !new RegExp(prompt.pattern, 'u').test(prompt.default)) problems.push(words.templateDefaultRefused(prompt.key, prompt.default))
+  }
+  return problems
+}
+
+/** Whether `path` is a folder with nothing in it, or does not exist yet. */
+export function isEmptyFolder (path: string): boolean {
+  if (!existsSync(path)) return true
+  return statSync(path).isDirectory() && readdirSync(path).length === 0
+}
+
+/** Writes the project into `target` and returns how many files it holds. Throws when a file cannot be written or the template is at fault. */
+export function writeProject (templateDir: string, template: Template, target: string, answers: Answers, runtimeCopy: string): number {
+  const files = projectFiles(templateDir)
+  for (const path of files) {
+    const source = join(templateDir, path)
+    mkdirSync(dirname(join(target, path)), { recursive: true })
+    if (template.placeholders.includes(path)) writeFileSync(join(target, path), fill(path, readFileSync(source, 'utf8'), answers))
+    else copyFileSync(source, join(target, path))
+  }
+  for (const path of template.vendor) {
+    mkdirSync(dirname(join(target, path)), { recursive: true })
+    copyFileSync(runtimeCopy, join(target, path))
+  }
+  return files.length + template.vendor.length
+}

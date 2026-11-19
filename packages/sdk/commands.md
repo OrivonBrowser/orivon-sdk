@@ -14,7 +14,7 @@ wrong, in the words the browser's loader uses where it has them. After the findi
 The browser's install plan runs more checks: load the folder in Developer mode to see its verdict.
 ```
 
-and the exit code is 1 when there is a problem. The checks are:
+and the exit code is 1 when there is a problem. The checks:
 
 - **The manifest file:** missing, not UTF-8, not valid JSON (with the line and column), not an object.
 - **The root:** `orivonApiVersion` is 0, `id` is a package name, `name`, `version`, `entry` exists in the site,
@@ -24,23 +24,21 @@ and the exit code is 1 when there is a problem. The checks are:
   `icon`, `picture`, `runner`, `crx`) exists, stays inside the site and carries no `..`, `\` or leading `/` (a path is
   decoded as the browser decodes it, so the percent-escaped `a%20b.js` that `hash` writes names the file `a b.js`);
   `hash` equals the SHA-256 of `module`; `icon` is within its size bound and an SVG, PNG, WebP or ICO by its first
-  bytes; each `uses[]` code parses, is official or defined by a `standard` entry of the same manifest, and says why.
+  bytes; each `uses[]` code parses, is official or defined by a `standard` entry of the manifest, and says why.
 - **By type:** `namespaces` grammar and the reserved top-level domains; `codes` of the kind the type serves;
   `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`; `onTheFly` and `background` are `true`.
-- **Compatibility,** against `--target` (default the newest entry): a type the target does not know, a hosting it
-  does not run for the type, a code it lacks with no `standard` entry defining it, a key it does not know (a warning).
+- **Compatibility,** against `--target` (default the newest entry): a type the target does not know, a hosting it does
+  not run for the type, a code it lacks with no `standard` entry defining it, a key it does not know (a warning).
 
-Every bound, type name, code list and reserved name comes from `@orivon/contracts` or from the compatibility table
-`@orivon/standards/compat`; nothing in this package types one.
+Every bound, type name, code list and reserved name comes from `@orivon/contracts` or the compatibility table
+`@orivon/standards/compat`; this package types none.
 
 `--score-hints` adds hints, never a rating: what the Web3 Score provider documents as capping a level (a declared
-`net` server caps at Level 3, no `listing.git` means Level 1 at most, an integration that only uses codes is eligible
-for Level 4). The level itself comes from a provider's own file.
+`net` server caps at Level 3, no `listing.git` means Level 1 at most, only codes is eligible for Level 4).
 
 ## `doctor`
 
-One row per check: `ok`, `warn` or `fail`, then what was checked and what was found. The exit code is 1 only for a
-`fail`.
+One row per check: `ok`, `warn` or `fail`, then what was checked and what was found. Exit 1 only for a `fail`.
 
 | Row | Fails or warns when |
 |---|---|
@@ -48,11 +46,11 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | Node runs a `.ts` file | type stripping does not run a file (fail) |
 | Node accepts `--experimental-transform-types` | the flag the SDK re-runs itself with is refused (fail) |
 | git | not on the PATH (warn) |
-| Kubo | not on the PATH (warn, it is optional) |
+| Kubo | not on the PATH (warn) |
 | Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT` (warn: Developer mode needs it) |
-| Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and the release version, or that the commit is no release |
-| Project | in a folder with an `orivon-sdk.json`, the file has problems (fail); without one the row says the project checks are skipped |
-| Vendored runtime | in a project folder, once this repository holds the page runtime: `site/vendor/orivon-integration.js` differs from it (warn); the row is left out until then |
+| Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and its release version, if any |
+| Project | in a folder with an `orivon-sdk.json`, the file has problems (fail); without one the project checks are skipped |
+| Vendored runtime | in a project folder, `site/vendor/orivon-integration.js` differs from the SDK's own copy (warn) |
 | `out/` writable | in a project folder, the output folder cannot be written (fail) |
 
 ## `hash`
@@ -64,23 +62,23 @@ bundle sha256:<64 hex> · <n> files · <manifest bytes> bytes
 ```
 
 The hash is the browser's own, `orivon-bundle-v1`, computed by the files `src/synced/` copies from Orivon over every file
-of the site folder but the ddoc, and printed exactly as that code returns it.
+of the site folder but the ddoc.
 
 - **What it lists:** every regular file, nested folders included, each at the path a request carries (`%`, `?` and `#`
   escaped, the URL parser escaping the rest: `a b.js` is `a%20b.js`). A file or folder whose name starts with a dot is
-  left out, except `.well-known/` at the top. These are problems: a symbolic link, a folder named `node_modules` or, at
-  the top, `out`, an `out` setting inside the site folder, a name the browser refuses on every platform (`:`, `|`, `\`,
-  a trailing dot or space, a device name such as `CON.txt`, two names that are one file once case and Unicode fold),
-  and more than the browser's `MAX_BUNDLE_ENTRIES`, `MAX_ASSET_BYTES` or `MAX_BUNDLE_BYTES`, in its words. So is a
-  manifest that, with the `assets[]` written, is larger than its `MAX_MANIFEST_BYTES` (the compatibility table records it).
+  left out, except `.well-known/` at the top. Problems: a symbolic link, a folder named `node_modules` or, at the top,
+  `out`, an `out` setting inside the site folder, a name the browser refuses on every platform (`:`, `|`, `\`, a
+  trailing dot or space, a device name such as `CON.txt`, two names that are one file once case and Unicode fold), more
+  than the browser's `MAX_BUNDLE_ENTRIES`, `MAX_ASSET_BYTES` or `MAX_BUNDLE_BYTES`, in its words, and a manifest that,
+  with `assets[]` written, is larger than its `MAX_MANIFEST_BYTES`.
 - **`assets[]`** is every file but the manifest, the entry and the ddoc, as a canonical path without its `/`, in byte
   order. It is written into the manifest's text where it stands, in the style it has (one line, or one entry a line),
-  or right after `entry` when there is none; no other byte changes, so a second run writes nothing. With nothing to list
-  the member is removed, because the browser refuses an empty array.
+  or right after `entry` when there is none; no other byte changes, so a second run writes nothing. With nothing to
+  list the member is removed: the browser refuses an empty array.
 - **The ddoc** is `{ "bundleHash", "leaves" }` as the browser reads it, two-space indented: a leaf for every file but
   the ddoc, the manifest included.
-- **`--check`** writes nothing, prints a problem for each of the two files that would change and exits 1: the strict form
-  for CI. `check` only warns about files `assets[]` does not list.
+- **`--check`** writes nothing, prints a problem for each of the two files that would change and exits 1, for CI.
+  `check` only warns about files `assets[]` does not list.
 
 ## `pack`
 
@@ -99,12 +97,41 @@ Keep this bundle pinned where it stays reachable: the Store hides a listing whos
 
 `out/pack.json` is `{ "cid", "car", "bundleHash", "files", "bytes", "sdk" }`: `car` relative to the project folder,
 `files` and `bytes` counting every file the CID covers (the ddoc too), `sdk` this package's version. **The out folder is
-never inside the site folder**; it holds what `pack` writes and is safe to delete.
+never inside the site folder**, and is safe to delete.
 
-`--kubo` asks Kubo for `ipfs add --only-hash -r -H --cid-version=1 -Q` over the files `pack` packs, copied to a folder of
-their own, in a repository it creates and removes so the answer ignores the person's configuration. A different CID or
-a failing Kubo is a problem and nothing is written; no `ipfs` on the PATH is a warning. The tests assert three CIDs computed with Kubo 0.43.1: a three-file
+`--kubo` asks Kubo for `ipfs add --only-hash -r -H --cid-version=1 -Q` over the files `pack` packs, in a repository it
+creates and removes so the answer ignores the person's configuration. A different CID or a failing Kubo is a problem and
+nothing is written; no `ipfs` on the PATH is a warning. The tests assert three CIDs computed with Kubo 0.43.1: a small
 site, a nested folder with a two-chunk file and an empty file, and 3000 files that make a HAMT.
+
+## `init`
+
+`init <dir> --template <name>` (with `--package`, `--name`, `--namespace`, `--codes`) writes a project from
+`templates/<name>/`, copies the page runtime in, runs `hash` and prints the three commands to run next. A question's label, default, pattern
+and hint are in the template's `template.json`; its answer comes from its flag, from the person at a terminal (an empty
+line takes the default, a refused answer is asked again, three times at most) or, with nobody there, from the default.
+Refused, with nothing written: a folder that is not empty, a package name the Store refuses, a namespace the targeted
+Orivon keeps for special use, an answer that misses its pattern. No template, or an unknown one, is exit 2.
+
+## `listing`
+
+`listing [--interactions-id <n>]` writes `out/listing.draft.json`, the fields of the Store's publish page, from the
+manifest, `out/pack.json` and `listing` in `orivon-sdk.json` (`title`, `description`, `git`, `reproduce`, `license`,
+`changelog`, `picture`, `screenshots`, `bzz`), then asks the Store's own reader (`src/synced-store/`) whether it would
+show it. A picture is an address or a file of the site folder and defaults to the first integration's `icon`; `reproduce`
+defaults to a clone, the checkout of `v<version>`, then `hash` and `pack` of this SDK version; `interactionsId` is 1 with
+a warning, since the Store fills it in.
+
+```
+wrote out/listing.draft.json · 890 of 24,575 bytes
+the Store's reader accepts it
+In the Store's publish page, pick the folder site (the page must show CID bafy...) and paste the draft's fields.
+Keep this bundle pinned where it stays reachable: the Store hides a listing whose files it cannot fetch.
+```
+
+A refusal is `problem out/listing.draft.json: the Store's reader refuses it: <reason> (<field>): <what to do>`, exit 1,
+and the draft stays. A `pack.json` of another state of the folder, or a picture that is no file, stops before any draft;
+a file name the Store's page refuses is a warning.
 
 ## `test`
 
@@ -118,18 +145,16 @@ acme-names · NAMES_0_3: 1 vectors passed, 1 skipped
 1 integrations · 1 codes tested · 1 vectors passed, 1 skipped · 0 failures
 ```
 
-- **Which entries and codes:** an entry is page-hosted when it declares `hosting: "page"` or the targeted Orivon's
-  compatibility entry says its type is by default. Its codes are the kind its type serves plus its `codes`, as the
-  browser's install derives them. A `component` entry prints `<id>: component, load it in Developer mode to test it`;
-  a `data` entry prints `<id>: data, nothing to run`; a type the target does not know says so.
+- **Which entries and codes:** an entry is page-hosted when it declares `hosting: "page"` or its type is by default in
+  the targeted Orivon's compatibility entry. Its codes are the kind its type serves plus its `codes`, as the browser's
+  install derives them. A `component` entry prints `<id>: component, load it in Developer mode to test it`, a `data`
+  entry `<id>: data, nothing to run`; a type the target does not know says so.
 - **A failure** prints exactly the line the browser prints, `[integrations] <name> failed its tests for <code>: <fn>
   <reason>`, and the exit code is 1. So does an entry whose scripts throw at load: the line names the script, and the
-  line and column in it when the error carries them.
-- **Skipped** counts the vectors the browser does not run at install: the ones that need the real network, which
-  `--live` runs, and the ones the browser answers itself. A line the integration logs while it runs is printed under
-  its code.
-- **`--code`** keeps one code and **`--entry`** one integration; naming one the manifest does not hold is a problem
-  that lists what it does.
+  line and column when the error carries them.
+- **Skipped** counts the vectors the browser does not run at install: the ones that need the real network (`--live`
+  runs them) and the ones the browser answers itself. A line the integration logs is printed under its code.
+- **`--code`** keeps one code and **`--entry`** one integration; naming one the manifest lacks is a problem.
 
 ## `dev`
 
@@ -145,14 +170,13 @@ The card's line "Bundle sha256:..." must show the hash above; after an edit here
 A code you define yourself must end in @ the host the card shows while the folder is loaded; set it to your site's host before you publish.
 ```
 
-It then watches the site folder (recursive, 300 ms after the last change), hashes again and prints a new `Bundle` line
-whenever the hash differs, until Ctrl-C. A problem in the folder is printed and the watch goes on. `--no-watch`
-prints the hash and the steps and exits.
+It then watches the site folder (300 ms after the last change), hashes again and prints a new `Bundle` line whenever
+the hash differs, until Ctrl-C; a problem in the folder is printed and the watch goes on. `--no-watch` exits after the steps.
 
 - **`--recipe`** writes nothing and exits after printing, in place of the steps, a `recipe.json` for the from-source
   path and its three steps: the package name's last label as `id`, a free port between 8900 and 8999, `<id>.eth`, the
   absolute site folder and `orivon.json`. The JSON goes to the standard output and the steps to the standard error, so
   `dev --recipe > recipe.json` holds the recipe alone.
-- **No Developer mode:** when the compatibility table says the targeted Orivon has no Developer mode (`developerMode`
-  is `false`, read from the synced commit), `dev` says so and prints the recipe and the from-source steps in place of
-  the Developer-mode ones, on the standard output, and still watches.
+- **No Developer mode:** when the compatibility table says the targeted Orivon has none (`developerMode` is `false`,
+  read from the synced commit), `dev` says so and prints the recipe and the from-source steps in place of the
+  Developer-mode ones, on the standard output, and still watches.

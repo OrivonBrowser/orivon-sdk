@@ -2,8 +2,8 @@
 
 A contribution to this repository is one of four things: a **template** (a starter for one
 integration type), a **doc fix**, a **guard** (a `check:*` script under `scripts/` with its test),
-or a **change to the command line**. This repository today holds the skeleton only, so the first
-three are open and the command line has no code to change yet.
+or a **change to the command line**. A change to a template or to the command line is also taken
+through `npm run smoke`, which runs every template through the path a developer takes.
 
 ## Making a change
 
@@ -16,7 +16,7 @@ npm install
 Then make the change, and before you open a pull request:
 
 ```bash
-npm run typecheck && npm test && npm run check
+npm run typecheck && npm test && npm run check && npm run smoke
 ```
 
 Say in the pull request what you ran and what you saw. A change to a guard says which violation its
