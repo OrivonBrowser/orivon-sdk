@@ -1,5 +1,6 @@
-// No source file over 500 lines, no test over 800, no README over 12 KB: a file
-// that long has stopped being one thing. A copy taken from Orivon, and a file
+// No source file over 500 lines, no test over 800, no Markdown page a developer reads over 12 KB (every README, and
+// every page under docs/, skills/ and templates/ and beside a package's README): a file that long has stopped being one
+// thing. A copy taken from Orivon, and a file
 // generated from one, is measured where it is written; here it could only be
 // answered by editing it. Which files those are, the manifest says, not SOURCE.json.
 import { stat } from 'node:fs/promises'
@@ -10,7 +11,10 @@ import { isSyncOwned } from './sync/owned.ts'
 
 export const SOURCE_LIMIT = 500
 export const TEST_LIMIT = 800
-export const README_LIMIT_BYTES = 12 * 1024
+export const PAGE_LIMIT_BYTES = 12 * 1024
+
+/** A README anywhere, and the pages a developer or an agent is sent to; CHANGELOG.md and the like are logs, not pages. */
+const PAGE = /(?:^|\/)README\.md$|^(?:docs|skills|templates)\/.+\.md$|^packages\/[^/]+\/[^/]+\.md$/
 
 const CODE = /\.(?:ts|mts|cts|js|mjs|cjs)$/
 // Declaration files are generated from code that is itself measured.
@@ -27,10 +31,10 @@ export async function checkSize (root: string): Promise<Problem[]> {
   const problems: Problem[] = []
   for (const file of await walk(root)) {
     if (isSyncOwned(file)) continue
-    if (file.split('/').pop() === 'README.md') {
+    if (PAGE.test(file)) {
       const { size } = await stat(join(root, file))
-      if (size > README_LIMIT_BYTES) {
-        problems.push({ file, what: `${String(size)} bytes, limit ${String(README_LIMIT_BYTES)}: move detail to a page under docs/` })
+      if (size > PAGE_LIMIT_BYTES) {
+        problems.push({ file, what: `${String(size)} bytes, limit ${String(PAGE_LIMIT_BYTES)}: ${file.startsWith('docs/') ? 'split the page by idea' : 'move detail to a page under docs/'}` })
       }
       continue
     }

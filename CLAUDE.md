@@ -13,6 +13,7 @@ agent.
 | `packages/integration/README.md` | the page runtime, its types and the Node test host |
 | `packages/sdk/README.md` | the command line: its commands, the project file `orivon-sdk.json`, the exit codes and where each rule lives |
 | `templates/<name>/template.json` | changing a template: its questions, the files that hold placeholders, the vendored runtime and the frozen CID |
+| `scripts/docs.test.ts` and `scripts/check-docs-links.ts` | changing a page of `docs/` or `skills/`: what each page is held to, in the code it describes |
 | `.private-words.json` (untracked, see Rule 1) | writing any tracked file: a page, a template, code |
 | `SECURITY.md` | touching anything that reads a file, runs a process or handles an address |
 
@@ -67,6 +68,10 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
    pattern; `npm run smoke` and `packages/sdk/tests/scaffold.test.ts` fail on a placeholder no prompt answers or a file
    not listed. The one exception to plain JavaScript and no build is `templates/component-rust/`: Rust, built into a WebAssembly
    component by the developer's own toolchain, as its README says; `npm run smoke` skips that build.
+9. **A page says what the code does, and a test holds it.** A table or a number in `docs/` that a file of this repository
+   defines is checked against that file (`scripts/docs.test.ts`); a link into Orivon's repository names a path the sync
+   knows or one `scripts/doc-link-allowlist.json` explains (`npm run check:docs-links`); every page says which Orivon it
+   holds for, and a page that cannot be checked says *provisional*.
 
 ## This repository has no build step
 
@@ -88,7 +93,11 @@ Node 22.18 or newer runs the TypeScript directly by stripping its types. Two con
   `erasableSyntaxOnly` exception as `packages/standards`) and is left out of the root one, because its test host imports
   `@orivon/standards`.
 
-The packages are emitted to plain JavaScript only when a release is cut, never in a normal change.
+The packages are emitted to plain JavaScript only when a release is cut, never in a normal change: `npm run build:packages`
+writes `dist/` (the compiler leaves `.ts` specifiers in declaration files, so the build rewrites them), `npm run stage:packages`
+lays each package out in `out/release/` with a `package.json` that names `dist/` and `templates/` copied into `@orivon/sdk`,
+and `npm run verify:packed` uses the tarballs alone. The `package.json` files in `packages/` are never switched to `dist/`,
+and `src/cli.ts` re-runs itself with the type-stripping flag only when it runs from source.
 
 ## Verifying
 
@@ -100,7 +109,7 @@ npm run typecheck && npm test && npm run check && npm run smoke
 answers, then `check`, `test`, `hash --check`, `pack` and `listing`, then the project's own vitest file) and compares the
 packed CID with `smoke.cid` in the template's `template.json`. A template or the page runtime that changes on purpose
 changes that CID: freeze the new one there. A template's own `smoke.test.ts` runs the same path, so a lone `vitest` run
-covers it.
+covers it. `scripts/verify-packed.test.ts` runs `npm run verify:packed` (which needs `tar` and `npm`, and no network) under `npm test`.
 
 **A gate that has never failed is not a gate.** When you add a guard, write its test with a
 fixture that passes and one that fails, and watch it fail before you commit it. Never change a

@@ -1,0 +1,110 @@
+name: Release
+
+# A release is cut by hand, from a tag. A run builds the four packages and proves them as a consumer meets them; only a
+# run started with `publish` sends them to npm, with provenance, and needs the repository secret NPM_TOKEN.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to build, such as v0.1.0; it must exist and name the version of the packages
+        type: string
+        required: true
+      publish:
+        description: Publish the four packages to npm after every check passed (a run without it only checks)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Provenance: npm asks GitHub to attest which workflow built the packages.
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          cache: npm
+
+      # The tag is read as data, never spliced into a script.
+      - name: The tag names the version of every package
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          test "$TAG" = "v$version" || { echo "the tag $TAG does not name version $version of package.json"; exit 1; }
+
+      - run: npm ci
+
+      # The checks of ci.yml, in its order.
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run check:size
+      - run: npm run check:comments
+      - run: npm run check:no-secrets
+      - run: printf '%s' "$PRIVATE_WORDS" > .private-words.json
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+      - run: npm run check:public-words
+      - run: npm run check:version
+      - run: npm run check:licence-files
+      - run: npm run check:synced
+      - run: npm run check:pure
+      - run: npm run check:ambient
+      - run: npm run check:docs-links
+      - run: npm run smoke
+
+      # What a release adds to those: the synced commit is public now, and no word of the private list is in a tracked file.
+      - run: npm run check:published
+      - run: npm run check:public-words -- --strict
+
+      - name: The synced Orivon commit is in the public repository's main
+        run: |
+          repository="$(node -p "require('./SOURCE.json').repository")"
+          commit="$(node -p "require('./SOURCE.json').commit")"
+          test "$repository" = "https://github.com/OrivonBrowser/orivon-mvp" || { echo "SOURCE.json names $repository, not the public Orivon repository"; exit 1; }
+          git ls-remote --exit-code "$repository" refs/heads/main
+          git init --quiet "$RUNNER_TEMP/public"
+          git -C "$RUNNER_TEMP/public" fetch --quiet --filter=blob:none --no-tags "$repository" main
+          git -C "$RUNNER_TEMP/public" merge-base --is-ancestor "$commit" FETCH_HEAD || { echo "$commit is not an ancestor of the public main"; exit 1; }
+
+      - run: npm run build:packages
+      - run: npm run stage:packages
+      - name: What each package would publish
+        run: |
+          for name in contracts standards integration sdk; do
+            npm pack --dry-run "./out/release/$name"
+          done
+
+      # Packs the staged packages and then uses only the tarballs: a strict NodeNext project compiles an import of each
+      # library, and the packed orivon-sdk writes, checks, tests and packs a project on its own.
+      - run: npm run verify:packed -- --install
+
+      - name: The npm token is set
+        if: ${{ inputs.publish }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: test -n "$NODE_AUTH_TOKEN" || { echo "the repository secret NPM_TOKEN is not set"; exit 1; }
+
+      - name: Publish, dependencies first
+        if: ${{ inputs.publish }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          for name in contracts standards integration sdk; do
+            npm publish "./out/tarballs/orivon-$name-$version.tgz" --provenance --access public
+          done

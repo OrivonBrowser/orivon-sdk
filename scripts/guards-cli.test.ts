@@ -32,6 +32,7 @@ const BAD: readonly (readonly [string, Record<string, string>, string])[] = [
   ['check-synced', { 'packages/contracts/src/capability-api.ts': 'export {}\n' }, 'packages/contracts/src/capability-api.ts'],
   ['check-published', { 'SOURCE.json': syncedFiles(false)['SOURCE.json'] as string }, 'records published: false'],
   ['check-pure', { 'packages/contracts/src/capability-api.ts': "import fs from 'node:fs'\n" }, 'packages/contracts/src/capability-api.ts:1'],
+  ['check-docs-links', { 'docs/a.md': '# A\n\n[b](gone.md)\n' }, 'docs/a.md:3'],
   ['check-ambient', { 'packages/contracts/globals.d.ts': "import type { Orivon } from './src/index.ts'\nexport type { Orivon }\n" }, 'packages/contracts/globals.d.ts']
 ]
 

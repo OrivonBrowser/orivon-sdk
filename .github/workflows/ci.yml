@@ -65,4 +65,5 @@ jobs:
       - run: npm run check:synced
       - run: npm run check:pure
       - run: npm run check:ambient
+      - run: npm run check:docs-links
       - run: npm run smoke

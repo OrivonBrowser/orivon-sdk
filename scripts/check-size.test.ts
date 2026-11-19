@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { checkSize, countLines, README_LIMIT_BYTES, SOURCE_LIMIT, TEST_LIMIT } from './check-size.ts'
+import { checkSize, countLines, PAGE_LIMIT_BYTES, SOURCE_LIMIT, TEST_LIMIT } from './check-size.ts'
 import { lines, makeTree, removeTrees, sourceListing } from './fixture.ts'
 
 afterEach(removeTrees)
@@ -20,7 +20,7 @@ describe('checkSize', () => {
       'src/a.ts': lines(SOURCE_LIMIT),
       'src/b.js': lines(SOURCE_LIMIT),
       'src/a.test.ts': lines(TEST_LIMIT),
-      'packages/p/README.md': 'x'.repeat(README_LIMIT_BYTES)
+      'packages/p/README.md': 'x'.repeat(PAGE_LIMIT_BYTES)
     })
     expect(await checkSize(root)).toEqual([])
   })
@@ -36,8 +36,25 @@ describe('checkSize', () => {
   })
 
   it('names a README over 12 KB, in any directory', async () => {
-    const root = await makeTree({ 'packages/p/README.md': 'x'.repeat(README_LIMIT_BYTES + 1), 'docs/guide.md': 'x'.repeat(20000) })
-    expect((await checkSize(root)).map((p) => p.file)).toEqual(['packages/p/README.md'])
+    const root = await makeTree({ 'packages/p/README.md': 'x'.repeat(PAGE_LIMIT_BYTES + 1), 'a/b/c/README.md': 'x'.repeat(PAGE_LIMIT_BYTES + 1), 'README.md': 'x'.repeat(PAGE_LIMIT_BYTES) })
+    expect((await checkSize(root)).map((p) => p.file)).toEqual(['a/b/c/README.md', 'packages/p/README.md'])
+  })
+
+  it('holds every page under docs/, skills/ and templates/ and beside a package README to the same size', async () => {
+    const big = 'x'.repeat(PAGE_LIMIT_BYTES + 1)
+    const root = await makeTree({
+      'docs/guide.md': big, 'docs/deep/er/page.md': big, 'skills/s/traps.md': big, 'templates/t/NOTES.md': big, 'packages/p/commands.md': big,
+      'docs/ok.md': 'x'.repeat(PAGE_LIMIT_BYTES), 'packages/p/small.md': 'x'
+    })
+    const found = await checkSize(root)
+    expect(found.map((p) => p.file)).toEqual(['docs/deep/er/page.md', 'docs/guide.md', 'packages/p/commands.md', 'skills/s/traps.md', 'templates/t/NOTES.md'])
+    expect(found[1]?.what).toContain('split the page by idea')
+  })
+
+  it('leaves a log and a Markdown file elsewhere alone', async () => {
+    const big = 'x'.repeat(PAGE_LIMIT_BYTES * 2)
+    const root = await makeTree({ 'CHANGELOG.md': big, 'CONTRIBUTING.md': big, 'packages/p/src/notes.md': big, 'scripts/notes.md': big })
+    expect(await checkSize(root)).toEqual([])
   })
 
   it('leaves declarations, other file types and dependencies alone', async () => {
@@ -61,7 +78,7 @@ describe('checkSize', () => {
     const root = await makeTree({
       'SOURCE.json': sourceListing(['packages/p/src/mine.ts', 'packages/p/README.md']),
       'packages/p/src/mine.ts': lines(SOURCE_LIMIT + 50),
-      'packages/p/README.md': 'x'.repeat(README_LIMIT_BYTES + 1)
+      'packages/p/README.md': 'x'.repeat(PAGE_LIMIT_BYTES + 1)
     })
     expect((await checkSize(root)).map((p) => p.file)).toEqual(['packages/p/README.md', 'packages/p/src/mine.ts'])
   })

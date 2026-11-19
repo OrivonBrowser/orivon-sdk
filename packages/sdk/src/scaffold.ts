@@ -1,15 +1,28 @@
 // A project written from a template: the files of `templates/<name>/` with the answers filled into the ones its
 // `template.json` lists, the page runtime copied in beside them, and the rules an answer must meet before it is used.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isFields } from './findings.ts'
 import { isClaimablePackageName } from './synced-store/rules.js'
 import * as words from './words.ts'
 
-/** From source the templates sit at the root of the repository; the page runtime is the file the `@orivon/integration` package holds. */
-export const TEMPLATES_ROOT = fileURLToPath(new URL('../../../templates/', import.meta.url))
-export const RUNTIME_COPY = new URL('../../integration/src/index.js', import.meta.url)
+/** The first folder of `folders` that exists, or the last when none does, so a message about a missing template names a real place. */
+export function firstFolder (folders: readonly string[]): string {
+  return folders.find((folder) => existsSync(folder)) ?? (folders.at(-1) as string)
+}
+
+/**
+ * Where the templates are: beside `dist/` in an installed package, and at the root of the repository from source, which
+ * is the folder the package copies in at release. The page runtime is the file the `@orivon/integration` package holds,
+ * found as any other package is, from source and installed alike.
+ */
+export const TEMPLATES_ROOT = firstFolder([
+  fileURLToPath(new URL('../../templates/', import.meta.url)),
+  fileURLToPath(new URL('../../../templates/', import.meta.url))
+])
+export const RUNTIME_COPY = pathToFileURL(createRequire(import.meta.url).resolve('@orivon/integration'))
 
 export const TEMPLATE_FILE = 'template.json'
 /** The flags `init` takes for itself: every other flag answers the question of a template, so no question may be keyed as one of these. */
@@ -97,6 +110,15 @@ function walkFiles (root: string, relative: string, found: string[]): void {
   }
 }
 
+/** npm leaves a `.gitignore` out of every package, so a release stores each as `_gitignore` and the project written from it gets the name back. */
+const PACKED_NAMES: Readonly<Record<string, string>> = { _gitignore: '.gitignore' }
+
+/** The path in the project of the template file at `path`. */
+export function projectPath (path: string): string {
+  const slash = path.lastIndexOf('/') + 1
+  return `${path.slice(0, slash)}${PACKED_NAMES[path.slice(slash)] ?? path.slice(slash)}`
+}
+
 /** The files a project written from the template holds, relative to the template folder, in order. */
 export function projectFiles (templateDir: string): string[] {
   const found: string[] = []
@@ -149,9 +171,10 @@ export function writeProject (templateDir: string, template: Template, target: s
   const files = projectFiles(templateDir)
   for (const path of files) {
     const source = join(templateDir, path)
-    mkdirSync(dirname(join(target, path)), { recursive: true })
-    if (template.placeholders.includes(path)) writeFileSync(join(target, path), fill(path, readFileSync(source, 'utf8'), answers))
-    else copyFileSync(source, join(target, path))
+    const to = join(target, projectPath(path))
+    mkdirSync(dirname(to), { recursive: true })
+    if (template.placeholders.includes(path)) writeFileSync(to, fill(path, readFileSync(source, 'utf8'), answers))
+    else copyFileSync(source, to)
   }
   for (const path of template.vendor) {
     mkdirSync(dirname(join(target, path)), { recursive: true })

@@ -44,39 +44,17 @@ orivon-sdk listing                   # out/listing.draft.json, read back by the 
 ```
 
 Then, in Orivon's Store, the publish page takes the `site/` folder and the draft's fields. Not here yet: a published package
-(`npm i -g` is the plan, not a command you can run) and the developer docs.
+(`npm i -g` is the plan, not a command you can run).
 
 ## Templates
 
-`orivon-sdk init <folder> --template <name>` writes one of these. Each is a working project with its own test, README and licence.
+`orivon-sdk init <folder> --template <name>` writes one of eight starting points, each a working project with its own test, README and licence: [`docs/templates.md`](docs/templates.md) lists them.
 
-| Template | What you get |
-|---|---|
-| `name-resolution` | a resolver for one top-level domain, answering `NAMES_0_3` from a table |
-| `protocol` | a `[scheme]://` served from a table of pages (`PROTOCOL_0_1`), with the ways to fetch from further away |
-| `tunnel` | a tunnel for `tcp` that relays through the sockets the browser grants it |
-| `network-node` | an Ethereum node answering the read group of `ETH_NET_0_1` from a fixed table, ready to point at a real server |
-| `web3-score` | a Web3 Score provider as data: `provider.json` and two sample verdicts, no code |
-| `catalogue` | a feed of integrations as data: `catalogue.json` with two entries, no code |
-| `search` | a search engine for the address bar as data: an address with `%s`, and an optional suggest address |
-| `component-rust` | a `NAMES_0_3` resolver written in Rust as a WebAssembly component, with the build script and the jco step |
+## Documentation
 
-The first seven are plain JavaScript or JSON with no build. `component-rust` needs a Rust toolchain and jco, which its README
-names with their versions; `npm run smoke` skips its build and checks that `check` reports only the module the build would write.
+The developer pages hold for the Orivon this SDK version is synced to: [getting started](docs/getting-started.md) (an empty folder to a draft listing in fifteen minutes), the [manifest](docs/manifest.md), [types and codes](docs/types-and-codes.md), [hosting](docs/hosting.md), [testing](docs/testing.md), [debugging](docs/debugging.md), [publishing](docs/publishing.md), [getting judged](docs/getting-judged.md), [versioning](docs/versioning.md) and [the command line](docs/cli.md).
 
-| Command | What it does |
-|---|---|
-| `init` | writes a project from a template and declares its bundle |
-| `check` | reads the manifest the way the browser does and says what it refuses |
-| `doctor` | checks this computer and the project folder |
-| `hash` | writes `assets[]` and the ddoc, prints the bundle hash |
-| `pack` | the site folder as a CAR, its CID and its package hash; `--kubo` cross-checks the CID |
-| `listing` | the Store listing draft, judged by the Store's own reader |
-| `test` | the official vectors of each declared code, through the browser's own host |
-| `dev` | keeps the bundle hash fresh and says how to load the folder in Orivon |
-
-What each one checks, writes and prints is in [`packages/sdk/commands.md`](packages/sdk/commands.md); the options are in
-[`packages/sdk/README.md`](packages/sdk/README.md).
+For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) is a skill that writes, tests and prepares an integration: copy the folder into your project's `.claude/skills/`.
 
 ## Layout
 
@@ -89,10 +67,10 @@ orivon-sdk/
   packages/integration/   @orivon/integration  MIT  today: the page runtime (one JavaScript file) and the Node test host
   packages/sdk/           @orivon/sdk          BSL  today: the orivon-sdk command line, with init, check, doctor, hash, pack, listing, test and dev
   templates/              one starter per integration type (MIT); today: name-resolution, protocol, tunnel, network-node, web3-score, catalogue, search, component-rust
-  docs/                   developer documentation
-  skills/                 a Claude Code skill for writing an integration
-  scripts/                today: the sync tool and the guards, each with its tests
-  .github/workflows/      today: ci.yml
+  docs/                   today: the ten developer pages
+  skills/                 today: orivon-integration, a Claude Code skill for writing an integration
+  scripts/                today: the sync tool, the guards and the release scripts, each with its tests
+  .github/workflows/      today: ci.yml, release.yml and sync.yml
 ```
 
 ## Licence
@@ -116,11 +94,14 @@ npm run typecheck && npm test && npm run check && npm run smoke
 
 `npm run check` runs every guard in turn and stops at the first failure: `check:size`,
 `check:comments`, `check:no-secrets`, `check:public-words`, `check:version`, `check:licence-files`,
-`check:synced`, `check:pure` and `check:ambient`. Node 22.18 or newer is the requirement; there is no build step for
+`check:synced`, `check:pure`, `check:ambient` and `check:docs-links`. Node 22.18 or newer is the requirement; there is no build step for
 this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains. `check:synced` compares the files
 `SOURCE.json` lists with what the manifest yields for its commit, so a key with no place in the manifest
 and a copy with no key both fail, and it rebuilds the two generated files from the copies and fails when
 the committed bytes differ. `check:size` and `check:comments` skip only the paths the manifest yields.
+
+`check:docs-links` reads the pages a developer is sent to (`README.md`, `docs/`, `skills/`, the package pages and the template pages): every relative link must name a file, and every link into Orivon's repository must name a path
+a synced file comes from or one that [`scripts/doc-link-allowlist.json`](scripts/doc-link-allowlist.json) lists with its reason; `--against <orivon checkout>` also asks that checkout whether each linked path exists at the synced commit.
 
 `check:licence-files` asks npm what each package would publish and fails when a `LICENSE` that equals
 the root file its `license` field names is not among it.
@@ -154,6 +135,10 @@ A sync of a published commit drops the table's unpublished entries, since no rel
 The Orivon version recorded is that of the `v<semver>` tag on exactly the synced commit. A commit no
 such tag names is recorded with no version and shown as `Orivon at <short sha> (no release)`. The answer
 depends on the tags the Orivon checkout has fetched.
+
+## Releasing
+
+[`release.yml`](.github/workflows/release.yml) is started by hand with a tag (`v<version>`) and a `publish` switch, off by default. It runs the checks of CI and the release's own (`check:published`, `check:public-words --strict`, the synced commit in the public Orivon main), builds the four packages to `dist/`, and tries the packed tarballs as a consumer meets them (`npm run verify:packed`); with `publish` it then runs `npm publish --provenance --access public`, which needs the repository secret `NPM_TOKEN`. The source `exports` keep naming `.ts` files: only the staged copy of each `package.json` (`npm run stage:packages`) names `dist/`. [`sync.yml`](.github/workflows/sync.yml), also by hand, syncs from the commits it is given and opens a pull request labelled `sync`; its header names the optional secrets `SYNC_TOKEN` (so that CI runs on that pull request) and `STORE_TOKEN`.
 
 Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md). Reporting a vulnerability:
 [`SECURITY.md`](SECURITY.md).

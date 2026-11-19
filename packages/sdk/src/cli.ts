@@ -9,7 +9,7 @@ import { cannotRerun } from './words.ts'
 
 const FLAG = '--experimental-transform-types'
 
-if (!process.execArgv.includes(FLAG) && !(process.env['NODE_OPTIONS'] ?? '').includes(FLAG)) {
+if (import.meta.url.endsWith('.ts') && !process.execArgv.includes(FLAG) && !(process.env['NODE_OPTIONS'] ?? '').includes(FLAG)) {
   const run = spawnSync(process.execPath, [FLAG, '--disable-warning=ExperimentalWarning', fileURLToPath(import.meta.url), ...process.argv.slice(2)], { stdio: 'inherit' })
   if (run.error !== undefined) process.stderr.write(`${cannotRerun(run.error.message)}\n`)
   process.exit(run.status ?? 1)
