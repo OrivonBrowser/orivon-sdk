@@ -30,9 +30,13 @@ and `compat.json` from the copies (`scripts/sync/gen-code-types.ts`, `gen-compat
 the compiler's parser and stop the sync, naming what changed, when a shape they rely on has moved. If Orivon's file is wrong, the fix belongs in Orivon: write the owner a prompt for the
 Orivon side saying what is wrong and why, and leave the synced file as it is. A hand edit survives
 until the next sync and then silently disappears, and `npm run check:synced` fails on it at once.
-The compatibility line `Synced from Orivon <version> (<short sha>)` in `README.md` and in
-`packages/contracts/README.md` is written by the sync; `check:version` fails when it and
-`SOURCE.json` disagree.
+`SOURCE.json` also records whether that commit is reachable from the public Orivon repository
+(`published`); `--allow-unpublished` copies one that is not, for development, and `check:published`
+refuses such a record at release time. The compatibility line (`Synced from Orivon <version>
+(<short sha>)` for a commit a release tag names, `Synced from Orivon at <short sha> (no release)`
+otherwise) is written by the sync on the pages `COMPAT_PAGES` in `scripts/sync/readme-line.ts`
+names: `README.md`, `packages/contracts/README.md` and `packages/standards/README.md`;
+`check:version` fails when it and `SOURCE.json` disagree.
 
 ## Rules
 

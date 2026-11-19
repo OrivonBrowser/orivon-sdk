@@ -1,12 +1,13 @@
 // The record in CHANGELOG.md that a sync changed files: one bullet per synced
 // commit under `### Synced from Orivon` in `[Unreleased]`.
+import { orivonLabel } from './readme-line.ts'
 import { shortSha } from './source-file.ts'
 import { SyncError } from './sync-error.ts'
 
 export const SYNCED_HEADING = '### Synced from Orivon'
 
-export function syncedLine (commit: string, orivonVersion: string): string {
-  return `- Synced from Orivon ${shortSha(commit)} (${orivonVersion})`
+export function syncedLine (commit: string, orivonVersion: string | null): string {
+  return orivonVersion === null ? `- Synced from ${orivonLabel(null, commit)}` : `- Synced from Orivon ${shortSha(commit)} (${orivonVersion})`
 }
 
 /**

@@ -12,8 +12,9 @@ export interface ShapeProperty {
 /** The entry of one synced Orivon commit: the part of `generated/compat.json` the command line reads. */
 export interface CompatEntry {
   commit: string
-  orivonVersion: string
-  tag: string | null
+  /** The version of the exact release the commit is, or null for a commit that is no release. */
+  orivonVersion: string | null
+  published: boolean
   syncedAt: string
   runnable: Record<string, string[]>
   defaultHosting: Record<string, string | null>
@@ -35,20 +36,25 @@ export function loadCompat (): readonly CompatEntry[] {
   return (compatTable as { entries: CompatEntry[] }).entries
 }
 
-/** The entry `wanted` names by a commit (any prefix of at least 7 digits) or by its tag (`v0.1.0` or `0.1.0`), or the newest when nothing is wanted. */
+/** The entry `wanted` names by a commit (any prefix of at least 7 digits) or by its release version (`v0.1.0` or `0.1.0`), or the newest when nothing is wanted. */
 export function findTarget (entries: readonly CompatEntry[], wanted?: string): CompatEntry | undefined {
   if (wanted === undefined) return entries.at(-1)
-  const matches = entries.filter((entry) => entry.tag === wanted || entry.tag === `v${wanted}` || (wanted.length >= 7 && entry.commit.startsWith(wanted)))
+  const matches = entries.filter((entry) => (entry.orivonVersion !== null && (entry.orivonVersion === wanted || `v${entry.orivonVersion}` === wanted)) || (wanted.length >= 7 && entry.commit.startsWith(wanted)))
   return matches.at(-1)
 }
 
-/** How a message names an entry: its tag, or its short commit when it has none. */
-export function nameOf (entry: CompatEntry): string {
-  return `the targeted Orivon (${entry.tag ?? entry.commit.slice(0, 9)})`
+/** How an entry is named to a person: its release version, or its short commit when it is no release. */
+export function labelOf (entry: Pick<CompatEntry, 'commit' | 'orivonVersion'>): string {
+  return entry.orivonVersion === null ? `Orivon at ${entry.commit.slice(0, 9)} (no release)` : `Orivon ${entry.orivonVersion}`
 }
 
+export function nameOf (entry: CompatEntry): string {
+  return `the targeted ${labelOf(entry)}`
+}
+
+/** What `--target` takes for each entry: its release version, or its short commit when it is no release. */
 export function knownTargets (entries: readonly CompatEntry[]): string[] {
-  return entries.map((entry) => entry.tag ?? entry.commit.slice(0, 9))
+  return entries.map((entry) => entry.orivonVersion ?? entry.commit.slice(0, 9))
 }
 
 type IntegrationLimit = keyof typeof INTEGRATION_LIMITS

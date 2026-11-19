@@ -164,12 +164,11 @@ export function effectiveHosting (declaration: Integration): IntegrationHosting 
 `
 
 /** Every Orivon file the real manifest reads, in the smallest form that has the shapes it needs. */
-export function orivonTree (version = '1.2.3'): Record<string, string> {
+export function orivonTree (): Record<string, string> {
   const standards: Record<string, string> = {}
   for (const name of ['module-format', 'type-spec', 'floors', 'call-shape', 'conformance', 'canonical-json', 'validate-module', 'validate-support',
     'validate-decoder', 'validate-meter', 'wasm-limits', 'meter']) standards[`src/standards/${name}.ts`] = `export const ${name.replace(/-/g, '_')} = 1\n`
   return {
-    'package.json': JSON.stringify({ version }),
     'src/contracts/index.ts': "export { INTEGRATION_TYPES } from './integrations.js'\n",
     'src/contracts/capability-api.ts': '// A page reaches this as window.orivon, and window.open is not ours.\nexport interface Orivon { readonly version: 0 }\n',
     'src/contracts/integration-host.ts': "// A host document reaches this as `window.orivonIntegration`.\nimport type { Orivon } from './capability-api.js'\nexport interface OrivonIntegrationHost { readonly orivon: Orivon }\n",

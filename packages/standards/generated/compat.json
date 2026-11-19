@@ -2,9 +2,9 @@
   "entries": [
     {
       "commit": "389060ba561628c69193938436fd8c4dd0a0ecdf",
-      "orivonVersion": "0.0.0",
-      "tag": "v0.1.0",
-      "syncedAt": "2026-11-19T16:54:54.423Z",
+      "orivonVersion": null,
+      "published": false,
+      "syncedAt": "2026-11-19T18:10:14.221Z",
       "runnable": {
         "account": [
           "page"

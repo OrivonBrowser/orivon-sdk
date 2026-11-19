@@ -23,9 +23,24 @@ export async function commitFiles (root: string, files: Record<string, string>):
   return git(root, 'rev-parse', 'HEAD')
 }
 
+export interface CheckoutOptions {
+  /** Whether the commit is reachable from the public remote's main; true by default. */
+  published?: boolean
+  /** A release tag to put on the commit. */
+  tag?: string
+}
+
+/** Makes `commit` reachable from, or leaves it out of, the remote branch a checkout would fetch the public main into. */
+export function setPublic (root: string, commit: string, remote = 'origin'): void {
+  git(root, 'update-ref', `refs/remotes/${remote}/main`, commit)
+}
+
 /** A git checkout with one commit holding `files`; `commit` is its sha. */
-export async function makeCheckout (files: Record<string, string>): Promise<{ root: string, commit: string }> {
+export async function makeCheckout (files: Record<string, string>, options: CheckoutOptions = {}): Promise<{ root: string, commit: string }> {
   const root = await makeTree({})
   git(root, 'init', '-q')
-  return { root, commit: await commitFiles(root, files) }
+  const commit = await commitFiles(root, files)
+  if (options.published !== false) setPublic(root, commit)
+  if (options.tag !== undefined) git(root, 'tag', options.tag)
+  return { root, commit }
 }

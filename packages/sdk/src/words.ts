@@ -26,7 +26,7 @@ const list = (items: readonly string[], none: string): string => (items.length =
 export const HELP = [
   'usage: orivon-sdk <command> [options]',
   '',
-  '  check [--target <commit|tag>] [--score-hints] [--config <path>]   read the manifest the way the browser does and say what it refuses',
+  '  check [--target <commit|version>] [--score-hints] [--config <path>]   read the manifest the way the browser does and say what it refuses',
   '  doctor [--config <path>]                                          check this computer and this project folder',
   '',
   'exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong'
@@ -169,7 +169,7 @@ export const doctorOrivon = 'Orivon'
 export const doctorOrivonMissing = 'not found: Developer mode needs it (set ORIVON_APP, put orivon on PATH, or set ORIVON_MVP_ROOT)'
 export const doctorOrivonAt = (source: string, path: string): string => `${path} (from ${source})`
 export const doctorSynced = 'Synced Orivon'
-export const doctorSyncedAt = (commit: string, tag: string | null, version: string): string => `${commit.slice(0, 9)}, Orivon ${version}, ${tag ?? 'no tag'}`
+export const doctorSyncedAt = (commit: string, version: string | null): string => (version === null ? `Orivon at ${commit.slice(0, 9)} (no release)` : `Orivon ${version} (${commit.slice(0, 9)})`)
 export const doctorSyncedNone = 'the compatibility table holds no entry'
 export const doctorProject = 'Project'
 export const doctorNoProject = (file: string): string => `no ${file} in this folder: the checks of a project folder are skipped`

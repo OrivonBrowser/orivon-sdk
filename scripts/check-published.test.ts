@@ -1,0 +1,41 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { checkPublished } from './check-published.ts'
+import { cleanFiles, makeTree, removeTrees } from './fixture.ts'
+import { COMPAT_FILE, parseCompat, serializeCompat } from './sync/gen-compat.ts'
+
+afterEach(removeTrees)
+
+describe('checkPublished', () => {
+  it('accepts a tree synced from a commit the public repository holds', async () => {
+    expect(await checkPublished(await makeTree(cleanFiles()))).toEqual([])
+  })
+
+  it('fails on a tree synced from a commit it does not hold, naming the commit and the fix', async () => {
+    const found = await checkPublished(await makeTree(cleanFiles(false)))
+    expect(found).toEqual([
+      { file: 'SOURCE.json', what: expect.stringContaining(`records published: false: ${'a'.repeat(40)} is not in the public Orivon repository`) },
+      { file: COMPAT_FILE, what: expect.stringContaining(`holds an entry for ${'a'.repeat(40)}, which is not published`) }
+    ])
+    expect(found[0]?.what).toContain('npm run sync')
+  })
+
+  it('fails on an unpublished compat entry left beside a published commit', async () => {
+    const files = cleanFiles()
+    const [entry] = parseCompat(files[COMPAT_FILE] as string)
+    const stale = serializeCompat([{ ...entry!, commit: 'b'.repeat(40), published: false }, entry!])
+    expect(await checkPublished(await makeTree({ ...files, [COMPAT_FILE]: stale }))).toEqual([
+      { file: COMPAT_FILE, what: expect.stringContaining(`holds an entry for ${'b'.repeat(40)}, which is not published`) }
+    ])
+  })
+
+  it('says what is wrong with SOURCE.json or the table when either cannot be read', async () => {
+    const files = cleanFiles()
+    delete (files as Record<string, string | undefined>)['SOURCE.json']
+    expect(await checkPublished(await makeTree(files))).toEqual([{ file: 'SOURCE.json', what: expect.stringContaining('is missing') }])
+    expect(await checkPublished(await makeTree({ ...cleanFiles(), 'SOURCE.json': '{' }))).toEqual([{ file: 'SOURCE.json', what: 'is not valid JSON' }])
+    const noTable = cleanFiles()
+    delete (noTable as Record<string, string | undefined>)[COMPAT_FILE]
+    expect(await checkPublished(await makeTree(noTable))).toEqual([{ file: COMPAT_FILE, what: 'is missing' }])
+    expect(await checkPublished(await makeTree({ ...cleanFiles(), [COMPAT_FILE]: '[]' }))).toEqual([{ file: COMPAT_FILE, what: expect.stringContaining('restore it from git') }])
+  })
+})

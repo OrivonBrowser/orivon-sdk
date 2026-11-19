@@ -34,12 +34,12 @@ async function inputsOnDisk (root: string, commit: string): Promise<Map<string, 
   return files
 }
 
-/** The tag the compat entry of `commit` records; undefined when the file has no such entry. */
-function recordedTag (compat: string, commit: string): string | null | undefined {
+/** Whether compat.json holds an entry for `commit`. */
+function hasEntry (compat: string, commit: string): boolean {
   try {
-    return parseCompat(compat).find((entry) => entry.commit === commit)?.tag
+    return parseCompat(compat).some((entry) => entry.commit === commit)
   } catch {
-    return undefined
+    return false
   }
 }
 
@@ -66,10 +66,9 @@ export async function generatedProblems (root: string, source: SourceFile): Prom
   }
   if (sound.length < GENERATED_FILES.length) return problems
   const compat = disk.get(COMPAT_FILE)?.toString('utf8') ?? ''
-  const tag = recordedTag(compat, source.commit)
-  if (tag === undefined) return [...problems, { file: COMPAT_FILE, what: `has no entry for ${source.commit}, the commit ${SOURCE_FILE} names: ${RESYNC}` }]
+  if (!hasEntry(compat, source.commit)) return [...problems, { file: COMPAT_FILE, what: `has no entry for ${source.commit}, the commit ${SOURCE_FILE} names: ${RESYNC}` }]
   try {
-    const rebuilt = generate(await inputsOnDisk(root, source.commit), { commit: source.commit, orivonVersion: source.orivonVersion, tag, syncedAt: source.syncedAt }, compat)
+    const rebuilt = generate(await inputsOnDisk(root, source.commit), { commit: source.commit, orivonVersion: source.orivonVersion, published: source.published, syncedAt: source.syncedAt }, compat)
     return [...problems, ...differences(rebuilt, disk, `is not what the generator writes from the synced files and the recorded Orivon sources: ${RESYNC}`)]
   } catch (error) {
     if (!(error instanceof SyncError)) throw error
@@ -77,19 +76,19 @@ export async function generatedProblems (root: string, source: SourceFile): Prom
   }
 }
 
-/** With an Orivon checkout: the generated files rebuilt from the files its commit yields, the tag looked up there again. */
+/** With an Orivon checkout: the generated files rebuilt from the files its commit yields, the version and the published flag looked up there again. */
 export async function generatedAgainst (
   root: string,
   source: SourceFile,
   plan: ReadonlyMap<string, Buffer>,
-  version: string,
-  tag: string | null
+  found: { version: string | null, published: boolean }
 ): Promise<Problem[]> {
   const disk = await onDisk(root, GENERATED_FILES)
   try {
     const compat = disk.get(COMPAT_FILE)?.toString('utf8')
-    const rebuilt = generate(plan, { commit: source.commit, orivonVersion: version, tag, syncedAt: source.syncedAt }, compat)
-    return differences(rebuilt, disk, `is not what the generator writes from ${source.commit} of the Orivon checkout (its tag is ${tag ?? 'none'}): ${RESYNC}`)
+    const rebuilt = generate(plan, { commit: source.commit, orivonVersion: found.version, published: found.published, syncedAt: source.syncedAt }, compat)
+    const seen = `its Orivon version is ${found.version ?? 'none'}, published ${String(found.published)}`
+    return differences(rebuilt, disk, `is not what the generator writes from ${source.commit} of the Orivon checkout (${seen}): ${RESYNC}`)
   } catch (error) {
     if (!(error instanceof SyncError)) throw error
     return [{ file: COMPAT_FILE, what: `cannot be rebuilt from ${source.commit}: ${error.message}` }]

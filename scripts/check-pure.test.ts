@@ -43,7 +43,7 @@ describe('checkPure', () => {
     listed.files['packages/contracts/wit/x.ts'] = listed.files[COPY]
     const root = await makeTree({
       ...cleanFiles(),
-      'SOURCE.json': JSON.stringify({ ...listed, repository: 'r', commit: 'c', orivonVersion: 'v', syncedAt: 's', generated: {} }),
+      'SOURCE.json': JSON.stringify({ ...listed, repository: 'r', commit: 'c', orivonVersion: 'v', published: true, syncedAt: 's', generated: {} }),
       'packages/contracts/wit/x.ts': "import fs from 'node:fs'\n"
     })
     expect(await checkPure(root)).toEqual([{ file: 'packages/contracts/wit/x.ts', line: 1, what: expect.stringContaining('imports "node:fs"') }])

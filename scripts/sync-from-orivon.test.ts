@@ -7,7 +7,7 @@ import { makeTree, removeTrees } from './fixture.ts'
 import { REPO_ROOT, walk } from './lib.ts'
 import { parseArgs, runSync, summarize } from './sync-from-orivon.ts'
 import { COMPAT_FILE, parseCompat } from './sync/gen-compat.ts'
-import { git, commitFiles, makeCheckout } from './sync/git-fixture.ts'
+import { git, commitFiles, makeCheckout, setPublic } from './sync/git-fixture.ts'
 import { orivonTree } from './sync/orivon-fixture.ts'
 import { parseSourceFile, sha256 } from './sync/source-file.ts'
 import type { SourceFile } from './sync/source-file.ts'
@@ -19,7 +19,7 @@ const NOW = (): Date => new Date('2026-03-04T05:06:07.000Z')
 const LATER = (): Date => new Date('2026-09-09T09:09:09.000Z')
 
 const ORIVON: Record<string, string> = {
-  ...orivonTree('0.4.0'),
+  ...orivonTree(),
   'src/contracts/index.ts': "export type { A } from './a.js'\nexport { INTEGRATION_TYPES } from './integrations.js'\n",
   'src/contracts/a.ts': 'export type A = string\n',
   'src/contracts/tests/a.test.ts': "import x from 'vitest'\n",
@@ -46,12 +46,11 @@ async function sourceOf (root: string): Promise<SourceFile> {
 
 describe('runSync', () => {
   it('copies the manifest files, transformed, and records them, the generated files, the changelog and the compatibility lines', async () => {
-    const { root: checkout, commit } = await makeCheckout(ORIVON)
-    git(checkout, 'tag', 'v0.3.0')
+    const { root: checkout, commit } = await makeCheckout(ORIVON, { tag: 'v0.4.0' })
     const root = await makeTree(SDK)
     const result = await runSync({ checkout, root, now: NOW })
     const short = commit.slice(0, 9)
-    expect(result).toMatchObject({ commit, orivonVersion: '0.4.0', removed: [], dryRun: false })
+    expect(result).toMatchObject({ commit, orivonVersion: '0.4.0', published: true, removed: [], dryRun: false })
     expect(result.files.every((entry) => entry.status === 'new')).toBe(true)
     expect(SYNCED(result, 'packages/contracts/')).toContain('new packages/contracts/src/a.ts')
     expect(result.generated).toEqual(GENERATED.map((to) => ({ to, status: 'new' })))
@@ -65,7 +64,7 @@ describe('runSync', () => {
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/integrations.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/integrations.ts'])
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/reserved-names.ts`), 'utf8')).toBe(ORIVON['src/protocols/reserved-names.ts'])
     const source = await sourceOf(root)
-    expect(source).toMatchObject({ repository: 'https://github.com/OrivonBrowser/orivon-mvp', commit, orivonVersion: '0.4.0', syncedAt: '2026-03-04T05:06:07.000Z' })
+    expect(source).toMatchObject({ repository: 'https://github.com/OrivonBrowser/orivon-mvp', commit, orivonVersion: '0.4.0', published: true, syncedAt: '2026-03-04T05:06:07.000Z' })
     expect(source.files['packages/contracts/src/index.ts']).toEqual({
       from: 'src/contracts/index.ts',
       upstream: sha256("export type { A } from './a.js'\nexport { INTEGRATION_TYPES } from './integrations.js'\n"),
@@ -74,7 +73,8 @@ describe('runSync', () => {
     expect(Object.keys(source.generated)).toEqual(GENERATED)
     for (const path of GENERATED) expect(source.generated[path]).toBe(sha256(await readFile(join(root, path), 'utf8')))
     const [entry] = parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))
-    expect(entry).toMatchObject({ commit, orivonVersion: '0.4.0', tag: 'v0.3.0', syncedAt: '2026-03-04T05:06:07.000Z' })
+    expect(entry).toMatchObject({ commit, orivonVersion: '0.4.0', published: true, syncedAt: '2026-03-04T05:06:07.000Z' })
+    expect(entry).not.toHaveProperty('tag')
     expect(entry?.runnable['name-resolution']).toEqual(['page', 'component'])
     expect(await readFile(join(root, 'CHANGELOG.md'), 'utf8')).toContain(`### Synced from Orivon\n\n- Synced from Orivon ${short} (0.4.0)\n`)
     for (const page of PAGES.slice(1)) expect(await readFile(join(root, page), 'utf8')).toContain(`Synced from Orivon 0.4.0 (${short})`)
@@ -104,16 +104,17 @@ describe('runSync', () => {
   })
 
   it('follows a new commit: a changed file, a new one, a removed one, a second changelog line and a second compat entry', async () => {
-    const { root: checkout, commit: first } = await makeCheckout(ORIVON)
+    const { root: checkout, commit: first } = await makeCheckout(ORIVON, { tag: 'v0.4.0' })
     const root = await makeTree(SDK)
     await runSync({ checkout, root, now: NOW })
     const entryBefore = parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]
     execFileSync('git', ['rm', '-q', 'src/contracts/a.ts'], { cwd: checkout })
     const next = await commitFiles(checkout, {
       'src/contracts/b.ts': 'export type B = number\n',
-      'src/contracts/index.ts': "export type { B } from './b.js'\nexport { INTEGRATION_TYPES } from './integrations.js'\n",
-      'package.json': JSON.stringify({ version: '0.5.0' })
+      'src/contracts/index.ts': "export type { B } from './b.js'\nexport { INTEGRATION_TYPES } from './integrations.js'\n"
     })
+    git(checkout, 'tag', 'v0.5.0')
+    setPublic(checkout, next)
     const result = await runSync({ checkout, root, now: LATER })
     expect(SYNCED(result, 'packages/contracts/src/')).toEqual(expect.arrayContaining(['new packages/contracts/src/b.ts', 'changed packages/contracts/src/index.ts', 'same packages/contracts/src/integrations.ts']))
     expect(result.removed).toEqual([
@@ -136,6 +137,7 @@ describe('runSync', () => {
     const root = await makeTree(SDK)
     await runSync({ checkout, root, now: NOW })
     const next = await commitFiles(checkout, { 'docs/unrelated.md': 'x\n' })
+    setPublic(checkout, next)
     const result = await runSync({ checkout, root, now: LATER })
     expect((await sourceOf(root)).commit).toBe(next)
     expect(result.files.filter((entry) => entry.status !== 'same').map((entry) => entry.to)).toEqual([
@@ -147,14 +149,14 @@ describe('runSync', () => {
   })
 
   it('writes nothing in a dry run, and says what it would do', async () => {
-    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: checkout } = await makeCheckout(ORIVON, { tag: 'v0.4.0' })
     const root = await makeTree(SDK)
     const result = await runSync({ checkout, root, dryRun: true })
     expect(result.dryRun).toBe(true)
     expect(result.files.every((entry) => entry.status === 'new')).toBe(true)
     expect(result.generated.map((entry) => entry.status)).toEqual(['new', 'new'])
     expect((await walk(root)).sort()).toEqual(PAGES)
-    expect(summarize(result)).toMatch(/^Dry run, nothing written: would sync \d+ files from Orivon \w{9} \(0\.4\.0\): \d+ new, 0 changed, 0 unchanged, 0 removed; 2 of 2 generated files rewritten/)
+    expect(summarize(result)).toMatch(/^Dry run, nothing written: would sync \d+ files from Orivon \w{9} \(0\.4\.0, published\): \d+ new, 0 changed, 0 unchanged, 0 removed; 2 of 2 generated files rewritten/)
   })
 
   it('aborts on an import that leaves the package, naming the file, the specifier and the Orivon side', async () => {
@@ -207,10 +209,87 @@ describe('runSync', () => {
   })
 })
 
+describe('runSync: published and unpublished commits', () => {
+  const unpublished = (): Promise<{ root: string, commit: string }> => makeCheckout(ORIVON, { published: false })
+
+  it('refuses a commit the public repository does not hold, writing nothing, and names the flag that allows it', async () => {
+    const { root: checkout, commit } = await unpublished()
+    const root = await makeTree(SDK)
+    const failure = await runSync({ checkout, root }).then(() => undefined, (error: unknown) => error as Error)
+    expect(failure).toBeInstanceOf(SyncError)
+    expect(failure?.message).toContain(`${commit} is not reachable from origin/main`)
+    expect(failure?.message).toContain('--allow-unpublished')
+    expect(failure?.message).toContain('--public-remote')
+    expect((await walk(root)).sort()).toEqual(PAGES)
+  })
+
+  it('copies it with --allow-unpublished and records published: false in SOURCE.json, the compat entry and the summary', async () => {
+    const { root: checkout, commit } = await unpublished()
+    const root = await makeTree(SDK)
+    const result = await runSync({ checkout, root, allowUnpublished: true, now: NOW })
+    expect(result).toMatchObject({ commit, published: false })
+    expect(await sourceOf(root)).toMatchObject({ commit, published: false })
+    expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))).toEqual([expect.objectContaining({ commit, published: false })])
+    expect(summarize(result)).toContain('(no release, unpublished)')
+  })
+
+  it('asks the remote it is told is the public one', async () => {
+    const { root: checkout, commit } = await unpublished()
+    setPublic(checkout, commit, 'upstream')
+    const root = await makeTree(SDK)
+    await expect(runSync({ checkout, root })).rejects.toThrow(/not reachable from origin\/main/)
+    expect(await runSync({ checkout, root, publicRemote: 'upstream', now: NOW })).toMatchObject({ commit, published: true })
+  })
+
+  it('drops the compat entry of an unpublished commit once a public one is synced, and keeps it while the next is unpublished too', async () => {
+    const { root: checkout, commit: first } = await unpublished()
+    const root = await makeTree(SDK)
+    await runSync({ checkout, root, allowUnpublished: true, now: NOW })
+    const second = await commitFiles(checkout, { 'docs/x.md': 'x\n' })
+    await runSync({ checkout, root, allowUnpublished: true, now: LATER })
+    expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.published])).toEqual([[first, false], [second, false]])
+    const third = await commitFiles(checkout, { 'docs/y.md': 'y\n' })
+    setPublic(checkout, third)
+    await runSync({ checkout, root, now: () => new Date('2026-10-10T00:00:00.000Z') })
+    expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.published])).toEqual([[third, true]])
+  })
+
+  it('names a commit that is no release by its commit on the pages and in the changelog, and a release by its version', async () => {
+    const { root: checkout, commit } = await makeCheckout(ORIVON)
+    const root = await makeTree(SDK)
+    const result = await runSync({ checkout, root, now: NOW })
+    const short = commit.slice(0, 9)
+    expect(result.orivonVersion).toBeNull()
+    expect(await sourceOf(root)).toMatchObject({ orivonVersion: null })
+    expect(await readFile(join(root, 'README.md'), 'utf8')).toContain(`Synced from Orivon at ${short} (no release)`)
+    expect(await readFile(join(root, 'CHANGELOG.md'), 'utf8')).toContain(`- Synced from Orivon at ${short} (no release)\n`)
+    git(checkout, 'tag', 'v0.7.0')
+    await runSync({ checkout, root, now: LATER })
+    expect(await sourceOf(root)).toMatchObject({ orivonVersion: '0.7.0' })
+    expect(await readFile(join(root, 'README.md'), 'utf8')).toContain(`Synced from Orivon 0.7.0 (${short})`)
+  })
+
+  it('writes over a SOURCE.json that has no published field, reading it as unpublished', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const root = await makeTree(SDK)
+    await runSync({ checkout, root, now: NOW })
+    const { published: _published, ...old } = await sourceOf(root)
+    await writeFile(join(root, 'SOURCE.json'), JSON.stringify(old))
+    expect(await runSync({ checkout, root, now: LATER })).toMatchObject({ published: true })
+    expect(await sourceOf(root)).toMatchObject({ published: true })
+  })
+})
+
 describe('parseArgs', () => {
   it('reads the checkout, --commit and --dry-run', () => {
-    expect(parseArgs(['/x/orivon'])).toEqual({ checkout: '/x/orivon', dryRun: false })
-    expect(parseArgs(['/x/orivon', '--commit', 'abc1234', '--dry-run'])).toEqual({ checkout: '/x/orivon', commit: 'abc1234', dryRun: true })
+    expect(parseArgs(['/x/orivon'])).toEqual({ checkout: '/x/orivon', dryRun: false, allowUnpublished: false })
+    expect(parseArgs(['/x/orivon', '--commit', 'abc1234', '--dry-run'])).toEqual({ checkout: '/x/orivon', commit: 'abc1234', dryRun: true, allowUnpublished: false })
+  })
+
+  it('reads --allow-unpublished and --public-remote, and refuses the second without a name', () => {
+    expect(parseArgs(['/x/orivon', '--allow-unpublished', '--public-remote', 'upstream'])).toEqual({ checkout: '/x/orivon', dryRun: false, allowUnpublished: true, publicRemote: 'upstream' })
+    expect(() => parseArgs(['/x', '--public-remote'])).toThrow(/needs a remote name/)
+    expect(() => parseArgs(['/x', '--public-remote', '--dry-run'])).toThrow(/needs a remote name/)
   })
 
   it('refuses a missing checkout, a flag without its value, an unknown flag and a second checkout', () => {

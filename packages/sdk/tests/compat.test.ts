@@ -8,10 +8,10 @@ describe('findTarget', () => {
     expect(findTarget(TABLE)).toBe(REAL)
   })
 
-  it('finds an entry by its tag with or without the v, and by a commit prefix of seven digits or more', () => {
+  it('finds an entry by its release version with or without the v, and by a commit prefix of seven digits or more', () => {
     expect(findTarget(TABLE, 'v0.0.9')?.commit).toBe('a'.repeat(40))
     expect(findTarget(TABLE, '0.0.9')?.commit).toBe('a'.repeat(40))
-    expect(findTarget(TABLE, 'a'.repeat(7))?.tag).toBe('v0.0.9')
+    expect(findTarget(TABLE, 'a'.repeat(7))?.orivonVersion).toBe('0.0.9')
     expect(findTarget(TABLE, REAL.commit)).toBe(REAL)
   })
 
@@ -21,10 +21,17 @@ describe('findTarget', () => {
     expect(findTarget([])).toBeUndefined()
   })
 
-  it('names an entry by its tag, or its short commit when it has none', () => {
-    expect(nameOf(REAL)).toBe(`the targeted Orivon (${REAL.tag ?? ''})`)
-    expect(nameOf({ ...REAL, tag: null })).toBe(`the targeted Orivon (${REAL.commit.slice(0, 9)})`)
-    expect(knownTargets(TABLE)).toEqual(['v0.0.9', REAL.tag])
+  it('names an entry by its release version, or by its short commit when it is no release', () => {
+    expect(nameOf({ ...REAL, orivonVersion: '0.1.0' })).toBe('the targeted Orivon 0.1.0')
+    expect(nameOf({ ...REAL, orivonVersion: null })).toBe(`the targeted Orivon at ${REAL.commit.slice(0, 9)} (no release)`)
+    expect(knownTargets([{ ...REAL, orivonVersion: '0.1.0' }, { ...REAL, orivonVersion: null }])).toEqual(['0.1.0', REAL.commit.slice(0, 9)])
+  })
+
+  it('finds an entry that is no release by its commit only, never by a version', () => {
+    const open = { ...REAL, orivonVersion: null }
+    expect(findTarget([open], open.commit.slice(0, 7))).toBe(open)
+    expect(findTarget([open], 'null')).toBeUndefined()
+    expect(findTarget([open], 'v0.1.0')).toBeUndefined()
   })
 })
 

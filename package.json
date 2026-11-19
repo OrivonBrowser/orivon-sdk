@@ -22,6 +22,7 @@
     "check:public-words": "node scripts/check-public-words.ts",
     "check:version": "node scripts/check-version.ts",
     "check:synced": "node scripts/check-synced.ts",
+    "check:published": "node scripts/check-published.ts",
     "check:pure": "node scripts/check-pure.ts",
     "check:ambient": "node scripts/check-ambient.ts"
   },

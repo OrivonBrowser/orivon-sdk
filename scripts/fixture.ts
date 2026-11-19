@@ -35,53 +35,60 @@ export function lines (count: number, text = 'x'): string {
 
 export const FIXTURE_COMMIT = 'a'.repeat(40)
 export const FIXTURE_ORIVON_VERSION = '1.2.3'
-export const FIXTURE_TAG = 'v1.2.0'
 export const FIXTURE_SYNCED_AT = '2026-01-01T00:00:00.000Z'
 
 const GLOBALS = "import type { Orivon, OrivonIntegrationHost } from './src/index.ts'\n\ndeclare global {\n  interface Window {\n    readonly orivon?: Orivon\n    readonly orivonIntegration?: OrivonIntegrationHost\n  }\n}\n"
 
-let cached: Record<string, string> | undefined
+const cached = new Map<boolean, Record<string, string>>()
+
+function build (published: boolean): Record<string, string> {
+  const tree = new Map(Object.entries(orivonTree()).map(([path, text]): [string, Buffer] => [path, Buffer.from(text)]))
+  const planned = buildPlan(tree, MANIFEST, FIXTURE_COMMIT)
+  const generated = generate(new Map(planned.map((file) => [file.to, file.here])), { commit: FIXTURE_COMMIT, orivonVersion: FIXTURE_ORIVON_VERSION, published, syncedAt: FIXTURE_SYNCED_AT }, undefined)
+  const source = {
+    repository: REPOSITORY,
+    commit: FIXTURE_COMMIT,
+    orivonVersion: FIXTURE_ORIVON_VERSION,
+    published,
+    syncedAt: FIXTURE_SYNCED_AT,
+    files: Object.fromEntries(planned.map((file) => [file.to, { from: file.from, upstream: file.upstreamHash, here: file.hereHash }])),
+    generated: Object.fromEntries(generated.map((file) => [file.path, sha256(file.text)]))
+  }
+  return {
+    ...Object.fromEntries(planned.map((file) => [file.to, file.here.toString('utf8')])),
+    ...Object.fromEntries(generated.map((file) => [file.path, file.text])),
+    'packages/contracts/globals.d.ts': GLOBALS,
+    'SOURCE.json': serializeSourceFile(source)
+  }
+}
 
 /**
  * What the sync leaves in a repository, made by the sync's own functions from the small Orivon of `orivon-fixture.ts`:
- * the copies the manifest lists, both generated files, the globals and the SOURCE.json that matches them all.
+ * the copies the manifest lists, both generated files, the globals and the SOURCE.json that matches them all, for a
+ * commit that is public (or, with `published` false, one that is not).
  */
-export function syncedFiles (): Record<string, string> {
-  if (cached === undefined) {
-    const tree = new Map(Object.entries(orivonTree(FIXTURE_ORIVON_VERSION)).map(([path, text]): [string, Buffer] => [path, Buffer.from(text)]))
-    const planned = buildPlan(tree, MANIFEST, FIXTURE_COMMIT)
-    const generated = generate(new Map(planned.map((file) => [file.to, file.here])), { commit: FIXTURE_COMMIT, orivonVersion: FIXTURE_ORIVON_VERSION, tag: FIXTURE_TAG, syncedAt: FIXTURE_SYNCED_AT }, undefined)
-    const source = {
-      repository: REPOSITORY,
-      commit: FIXTURE_COMMIT,
-      orivonVersion: FIXTURE_ORIVON_VERSION,
-      syncedAt: FIXTURE_SYNCED_AT,
-      files: Object.fromEntries(planned.map((file) => [file.to, { from: file.from, upstream: file.upstreamHash, here: file.hereHash }])),
-      generated: Object.fromEntries(generated.map((file) => [file.path, sha256(file.text)]))
-    }
-    cached = {
-      ...Object.fromEntries(planned.map((file) => [file.to, file.here.toString('utf8')])),
-      ...Object.fromEntries(generated.map((file) => [file.path, file.text])),
-      'packages/contracts/globals.d.ts': GLOBALS,
-      'SOURCE.json': serializeSourceFile(source)
-    }
+export function syncedFiles (published = true): Record<string, string> {
+  let held = cached.get(published)
+  if (held === undefined) {
+    held = build(published)
+    cached.set(published, held)
   }
-  return { ...cached }
+  return { ...held }
 }
 
 /** A SOURCE.json that lists `paths` as copies, for a test of a guard that must leave those alone. */
 export function sourceListing (paths: readonly string[]): string {
   const hash = sha256('x')
   const files = Object.fromEntries(paths.map((path) => [path, { from: `up/${path}`, upstream: hash, here: hash }]))
-  return serializeSourceFile({ repository: REPOSITORY, commit: FIXTURE_COMMIT, orivonVersion: FIXTURE_ORIVON_VERSION, syncedAt: '2026-01-01T00:00:00.000Z', files, generated: {} })
+  return serializeSourceFile({ repository: REPOSITORY, commit: FIXTURE_COMMIT, orivonVersion: FIXTURE_ORIVON_VERSION, published: true, syncedAt: '2026-01-01T00:00:00.000Z', files, generated: {} })
 }
 
-/** A tree that every guard accepts. */
-export function cleanFiles (): Record<string, string> {
+/** A tree that every guard accepts. `check:published` also accepts it unless `published` is false. */
+export function cleanFiles (published = true): Record<string, string> {
   const manifest = (name: string): string => JSON.stringify({ name, version: '0.0.0' })
   const line = compatLine(FIXTURE_ORIVON_VERSION, FIXTURE_COMMIT)
   return {
-    ...syncedFiles(),
+    ...syncedFiles(published),
     'package.json': manifest('orivon-sdk'),
     'packages/contracts/package.json': manifest('@orivon/contracts'),
     'packages/standards/package.json': manifest('@orivon/standards'),

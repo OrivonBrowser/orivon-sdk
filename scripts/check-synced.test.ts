@@ -8,7 +8,7 @@ import { cleanFiles, FIXTURE_COMMIT, makeTree, removeTrees } from './fixture.ts'
 import { REPO_ROOT } from './lib.ts'
 import { runSync } from './sync-from-orivon.ts'
 import { COMPAT_FILE } from './sync/gen-compat.ts'
-import { commitFiles, git, makeCheckout } from './sync/git-fixture.ts'
+import { commitFiles, git, makeCheckout, setPublic } from './sync/git-fixture.ts'
 import { orivonTree } from './sync/orivon-fixture.ts'
 import { serializeSourceFile, sha256 } from './sync/source-file.ts'
 import type { SourceFile } from './sync/source-file.ts'
@@ -142,7 +142,7 @@ describe('checkSynced: generated files', () => {
   })
 })
 
-const ORIVON = orivonTree('0.4.0')
+const ORIVON = orivonTree()
 const CAPABILITY = 'packages/contracts/src/capability-api.ts'
 const PLAN = `scripts/sync/compat-inputs/${FIXTURE_COMMIT.slice(0, 9)}/install-plan.ts`
 
@@ -173,21 +173,50 @@ describe('checkAgainst', () => {
     delete (stale.files as Record<string, unknown>)['packages/contracts/surface.txt']
     await writeFile(join(root, 'SOURCE.json'), serializeSourceFile(stale))
     expect(await checkAgainst(root, checkout)).toEqual([
-      { file: 'SOURCE.json', what: expect.stringContaining('orivonVersion is 9.9.9 but package.json of') },
+      { file: 'SOURCE.json', what: expect.stringContaining('orivonVersion is 9.9.9 but the release tags of the checkout give null') },
       { file: 'packages/contracts/surface.txt', what: expect.stringContaining('is copied from test/app-behaviours/contracts-surface.txt') },
       { file: 'packages/contracts/src/gone.ts', what: expect.stringContaining('no longer yields it') }
     ])
   })
 
-  it('finds the tag the checkout gives the commit now, and the generated files rebuilt from its sources', async () => {
+  it('finds the release tag the checkout gives the commit now, and the generated files rebuilt from its sources', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const root = await makeTree({})
     await runSync({ checkout, root, compatPages: [] })
     expect(await checkAgainst(root, checkout)).toEqual([])
     git(checkout, 'tag', 'v0.4.1')
-    expect(await checkAgainst(root, checkout)).toEqual([{ file: COMPAT_FILE, what: expect.stringContaining('(its tag is v0.4.1)') }])
+    expect(await checkAgainst(root, checkout)).toEqual([
+      { file: 'SOURCE.json', what: expect.stringContaining('orivonVersion is null but the release tags of the checkout give 0.4.1') },
+      { file: COMPAT_FILE, what: expect.stringContaining('(its Orivon version is 0.4.1, published true)') }
+    ])
     await writeFile(join(root, 'packages/standards/generated/codes.ts'), 'export {}\n')
-    expect((await checkAgainst(root, checkout)).map((problem) => problem.file)).toEqual(['packages/standards/generated/codes.ts', COMPAT_FILE])
+    expect((await checkAgainst(root, checkout)).map((problem) => problem.file)).toEqual(['SOURCE.json', 'packages/standards/generated/codes.ts', COMPAT_FILE])
+  })
+
+  it('names a published flag that no longer matches what the checkout knows, in either direction', async () => {
+    const { root: checkout, commit } = await makeCheckout(ORIVON)
+    const root = await makeTree({})
+    await runSync({ checkout, root, compatPages: [] })
+    git(checkout, 'update-ref', '-d', 'refs/remotes/origin/main')
+    expect(await checkAgainst(root, checkout)).toEqual([
+      { file: 'SOURCE.json', what: `published is true but the checkout says ${commit} is not reachable from the public main: run npm run sync -- <orivon checkout> --commit <sha>` },
+      { file: COMPAT_FILE, what: expect.stringContaining('published false') }
+    ])
+    const { root: ahead, commit: unreleased } = await makeCheckout(ORIVON, { published: false })
+    const other = await makeTree({})
+    await runSync({ checkout: ahead, root: other, compatPages: [], allowUnpublished: true })
+    expect(await checkAgainst(other, ahead)).toEqual([])
+    setPublic(ahead, unreleased)
+    expect((await checkAgainst(other, ahead))[0]).toEqual({ file: 'SOURCE.json', what: expect.stringContaining('published is false but the checkout says') })
+  })
+
+  it('asks the remote it is told is the public one', async () => {
+    const { root: checkout, commit } = await makeCheckout(ORIVON, { published: false })
+    setPublic(checkout, commit, 'upstream')
+    const root = await makeTree({})
+    await runSync({ checkout, root, compatPages: [], publicRemote: 'upstream' })
+    expect(await checkAgainst(root, checkout, { publicRemote: 'upstream' })).toEqual([])
+    expect((await checkAgainst(root, checkout))[0]).toEqual({ file: 'SOURCE.json', what: expect.stringContaining('published is true but the checkout says') })
   })
 
   it('says so when the checkout lacks the recorded commit', async () => {
@@ -221,5 +250,17 @@ describe('the command', () => {
     expect(failed).toMatchObject({ code: 1, stderr: expect.stringContaining('packages/contracts/surface.txt') })
     const bare = await run(process.execPath, [script, root, '--against']).catch((error: { code: number, stderr: string }) => error)
     expect(bare).toMatchObject({ code: 1, stderr: expect.stringContaining('--against needs an Orivon checkout') })
+  })
+
+  it('takes --public-remote for the remote that holds the public main, and refuses it without a name', async () => {
+    const { root: checkout, commit } = await makeCheckout(ORIVON, { published: false })
+    setPublic(checkout, commit, 'upstream')
+    const root = await makeTree({ 'package.json': '{}' })
+    await runSync({ checkout, root, compatPages: [], publicRemote: 'upstream' })
+    expect((await run(process.execPath, [script, root, '--against', checkout, '--public-remote', 'upstream'])).stdout).toBe('check:synced: ok\n')
+    const wrong = await run(process.execPath, [script, root, '--against', checkout]).catch((error: { code: number, stderr: string }) => error)
+    expect(wrong).toMatchObject({ code: 1, stderr: expect.stringContaining('published is true but the checkout says') })
+    const bare = await run(process.execPath, [script, root, '--public-remote']).catch((error: { code: number, stderr: string }) => error)
+    expect(bare).toMatchObject({ code: 1, stderr: expect.stringContaining('--public-remote needs a remote name') })
   })
 })

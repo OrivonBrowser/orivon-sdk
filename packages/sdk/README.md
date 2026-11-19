@@ -19,7 +19,7 @@ JavaScript and does not need that. Node 22.18 or newer is required.
 
 | Command | What it does |
 |---|---|
-| `check [--target <commit\|tag>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
+| `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `test`, `dev`, `hash`, `pack`, `listing`, `init` | Land with steps S5, S6 and S7 of this repository's plan; none exists yet. |
 
@@ -53,7 +53,7 @@ relative to the file.
 | `sdk` | Required. Exactly `1`. |
 | `site` | The folder holding `.well-known/orivon.json`. Default `site`. |
 | `out` | Where later commands write. Default `out`. |
-| `orivon` | The Orivon `check` targets by default: a commit prefix or a tag the compatibility table holds. Default the newest. |
+| `orivon` | The Orivon `check` targets by default: a commit prefix, or the version of a release, that the compatibility table holds. Default the newest. |
 | `listing` | The fields only the publisher can write: `title`, `description`, `git`, `reproduce`, `license`, `picture`, `screenshots`. |
 
 A key not in the table is a problem; a missing file is a problem that says how to write one.
@@ -103,7 +103,7 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | git | not on the PATH (warn) |
 | Kubo | not on the PATH (warn, it is optional) |
 | Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT` (warn: Developer mode needs it) |
-| Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit, version and tag |
+| Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and the release version, or that the commit is no release |
 | Project | in a folder with an `orivon-sdk.json`, the file has problems (fail); without one the row says the project checks are skipped |
 | Vendored runtime | in a project folder, once this repository holds the page runtime: `site/vendor/orivon-integration.js` differs from it (warn); the row is left out until then |
 | `out/` writable | in a project folder, the output folder cannot be written (fail) |

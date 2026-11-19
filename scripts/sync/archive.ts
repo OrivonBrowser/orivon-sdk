@@ -12,6 +12,9 @@ import { SyncError } from './sync-error.ts'
 const execGit = promisify(execFile)
 const NO_SKIP = /(?!)/
 
+/** The name a checkout gives the public Orivon repository's remote unless told otherwise. */
+export const PUBLIC_REMOTE = 'origin'
+
 async function git (checkout: string, args: readonly string[]): Promise<string> {
   try {
     return (await execGit('git', ['-C', checkout, ...args], { encoding: 'utf8' })).stdout.trim()
@@ -43,10 +46,32 @@ export async function resolveCommit (checkout: string, commit?: string): Promise
   return git(checkout, ['rev-parse', 'HEAD'])
 }
 
-/** The nearest `v*` tag reachable from `commit`, or null when the checkout has none (a shallow clone has no tags to find). */
-export async function nearestTag (checkout: string, commit: string): Promise<string | null> {
-  const tag = await git(checkout, ['describe', '--tags', '--abbrev=0', '--match', 'v*', commit]).catch(() => '')
-  return tag === '' ? null : tag
+const RELEASE_TAG = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/
+
+/**
+ * The version of the release the commit is: the `v<semver>` tag that points at exactly this commit, with the `v`
+ * dropped; null for a commit no release tag names. Only tags the checkout has fetched count, so a shallow or
+ * tag-less clone answers null for a release. Two release tags on one commit are refused, never chosen between.
+ */
+export async function orivonVersionOf (checkout: string, commit: string): Promise<string | null> {
+  const tags = (await git(checkout, ['tag', '--points-at', commit, '--list', 'v*'])).split('\n')
+  const versions = tags.map((tag) => RELEASE_TAG.exec(tag)?.[1]).filter((version): version is string => version !== undefined)
+  if (versions.length > 1) throw new SyncError(`${commit} carries more than one release tag (${versions.map((version) => `v${version}`).join(', ')}): the record must name one version`)
+  return versions[0] ?? null
+}
+
+/**
+ * Whether `commit` is reachable from the public repository's main, as `remote` last fetched it into the checkout.
+ * A checkout with no such remote branch cannot show it, and answers false.
+ */
+export async function isPublished (checkout: string, commit: string, remote: string): Promise<boolean> {
+  const branch = `refs/remotes/${remote}/main`
+  const known = await git(checkout, ['rev-parse', '--verify', '--quiet', branch]).then(() => true, () => false)
+  if (!known) return false
+  const run = await execGit('git', ['-C', checkout, 'merge-base', '--is-ancestor', commit, branch]).then(() => 0, (error: { code?: number }) => error.code ?? -1)
+  if (run === 0) return true
+  if (run === 1) return false
+  throw new SyncError(`git merge-base --is-ancestor failed in ${checkout} for ${commit} against ${branch}`)
 }
 
 function finished (child: ChildProcess, name: string): Promise<string> {
@@ -78,17 +103,4 @@ export async function archiveFiles (checkout: string, commit: string, paths: rea
   } finally {
     await rm(into, { recursive: true, force: true })
   }
-}
-
-/** `version` of the `package.json` among archived files. */
-export function orivonVersionOf (files: ReadonlyMap<string, Buffer>): string {
-  const bytes = files.get('package.json')
-  let version: unknown
-  try {
-    version = (JSON.parse(bytes?.toString('utf8') ?? '') as { version?: unknown } | null)?.version
-  } catch {
-    version = undefined
-  }
-  if (typeof version !== 'string') throw new SyncError('package.json of the commit has no "version" string')
-  return version
 }

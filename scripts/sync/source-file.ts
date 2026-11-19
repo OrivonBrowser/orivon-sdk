@@ -17,7 +17,10 @@ export interface SourceEntry {
 export interface SourceFile {
   repository: string
   commit: string
-  orivonVersion: string
+  /** The version of the exact `v*` tag at the commit, or null when the commit is no release. */
+  orivonVersion: string | null
+  /** Whether the commit is reachable from the public repository's main, as the checkout knew it when the sync ran. */
+  published: boolean
   syncedAt: string
   files: Record<string, SourceEntry>
   generated: Record<string, string>
@@ -46,7 +49,7 @@ export function serializeSourceFile (source: SourceFile): string {
   }
   const generated: Record<string, string> = {}
   for (const path of sortedKeys(source.generated)) generated[path] = source.generated[path] as string
-  const ordered = { repository: source.repository, commit: source.commit, orivonVersion: source.orivonVersion, syncedAt: source.syncedAt, files, generated }
+  const ordered = { repository: source.repository, commit: source.commit, orivonVersion: source.orivonVersion, published: source.published, syncedAt: source.syncedAt, files, generated }
   return `${JSON.stringify(ordered, null, 2)}\n`
 }
 
@@ -54,8 +57,13 @@ function isRecord (value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+export interface ParseOptions {
+  /** A record with no `published` field reads as unpublished: the sync rewrites such a file instead of refusing it. */
+  assumeUnpublished?: boolean
+}
+
 /** The parsed file, or one sentence saying what is wrong with it. */
-export function parseSourceFile (text: string): { source: SourceFile } | { problem: string } {
+export function parseSourceFile (text: string, options: ParseOptions = {}): { source: SourceFile } | { problem: string } {
   let data: unknown
   try {
     data = JSON.parse(text)
@@ -63,9 +71,12 @@ export function parseSourceFile (text: string): { source: SourceFile } | { probl
     return { problem: 'is not valid JSON' }
   }
   if (!isRecord(data)) return { problem: 'is not a JSON object' }
-  for (const key of ['repository', 'commit', 'orivonVersion', 'syncedAt']) {
+  for (const key of ['repository', 'commit', 'syncedAt']) {
     if (typeof data[key] !== 'string') return { problem: `needs a string "${key}"` }
   }
+  if (typeof data['orivonVersion'] !== 'string' && data['orivonVersion'] !== null) return { problem: 'needs "orivonVersion" to be a string, or null for a commit that is no release' }
+  const published = data['published'] ?? (options.assumeUnpublished === true ? false : undefined)
+  if (typeof published !== 'boolean') return { problem: 'needs a boolean "published"' }
   if (!isRecord(data['files']) || !isRecord(data['generated'])) return { problem: 'needs "files" and "generated" objects' }
   const files: Record<string, SourceEntry> = {}
   for (const [path, entry] of Object.entries(data['files'])) {
@@ -84,7 +95,8 @@ export function parseSourceFile (text: string): { source: SourceFile } | { probl
     source: {
       repository: data['repository'] as string,
       commit: data['commit'] as string,
-      orivonVersion: data['orivonVersion'] as string,
+      orivonVersion: data['orivonVersion'] as string | null,
+      published,
       syncedAt: data['syncedAt'] as string,
       files,
       generated

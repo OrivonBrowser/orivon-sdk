@@ -20,8 +20,8 @@ export interface GeneratedFile {
 
 export interface GenerateMeta {
   commit: string
-  orivonVersion: string
-  tag: string | null
+  orivonVersion: string | null
+  published: boolean
   syncedAt: string
 }
 

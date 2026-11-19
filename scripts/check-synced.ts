@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isInvokedDirectly, report, rootFromArgv, walkTree } from './lib.ts'
 import type { Problem } from './lib.ts'
-import { archiveFiles, nearestTag, orivonVersionOf } from './sync/archive.ts'
+import { archiveFiles, isPublished, orivonVersionOf, PUBLIC_REMOTE } from './sync/archive.ts'
 import { generatedAgainst, generatedProblems } from './sync/check-generated.ts'
 import { MANIFEST, syncedDirectories } from './sync/manifest.ts'
 import type { SyncEntry } from './sync/manifest.ts'
@@ -22,6 +22,8 @@ export interface SyncedOptions {
   /** The directories the sync owns outright, as the manifest gives them. */
   directories?: readonly string[]
   manifest?: readonly SyncEntry[]
+  /** The Orivon checkout's remote that is the public repository, for `--against`; `origin` by default. */
+  publicRemote?: string
 }
 
 const RESYNC = 'run npm run sync -- <orivon checkout> --commit <sha>'
@@ -67,10 +69,10 @@ export async function checkSynced (root: string, options: SyncedOptions = {}): P
   return problems
 }
 
-async function rebuild (checkout: string, source: SourceFile, manifest: readonly SyncEntry[]): Promise<{ plan: PlannedFile[], version: string } | Problem> {
+async function rebuild (checkout: string, source: SourceFile, manifest: readonly SyncEntry[]): Promise<{ plan: PlannedFile[] } | Problem> {
   try {
-    const archived = await archiveFiles(checkout, source.commit, [...archivePaths(manifest), 'package.json'])
-    return { version: orivonVersionOf(archived), plan: buildPlan(archived, manifest, source.commit) }
+    const archived = await archiveFiles(checkout, source.commit, archivePaths(manifest))
+    return { plan: buildPlan(archived, manifest, source.commit) }
   } catch (error) {
     if (!(error instanceof SyncError)) throw error
     return { file: SOURCE_FILE, what: `cannot be checked against ${source.commit}: ${error.message}` }
@@ -84,10 +86,14 @@ export async function checkAgainst (root: string, checkout: string, options: Syn
   const { source } = read
   const rebuilt = await rebuild(checkout, source, options.manifest ?? MANIFEST)
   if ('what' in rebuilt) return [rebuilt]
-  const { plan, version } = rebuilt
+  const { plan } = rebuilt
+  const found = { version: await orivonVersionOf(checkout, source.commit), published: await isPublished(checkout, source.commit, options.publicRemote ?? PUBLIC_REMOTE) }
   const problems: Problem[] = []
-  if (version !== source.orivonVersion) {
-    problems.push({ file: SOURCE_FILE, what: `orivonVersion is ${source.orivonVersion} but package.json of ${source.commit} says ${version}` })
+  if (found.version !== source.orivonVersion) {
+    problems.push({ file: SOURCE_FILE, what: `orivonVersion is ${String(source.orivonVersion)} but the release tags of the checkout give ${String(found.version)} for ${source.commit}: ${RESYNC}` })
+  }
+  if (found.published !== source.published) {
+    problems.push({ file: SOURCE_FILE, what: `published is ${String(source.published)} but the checkout says ${source.commit} ${found.published ? 'is' : 'is not'} reachable from the public main: ${RESYNC}` })
   }
   const recorded = new Set(Object.keys(source.files))
   for (const file of plan) {
@@ -104,22 +110,29 @@ export async function checkAgainst (root: string, checkout: string, options: Syn
     if (bytes === undefined || !bytes.equals(file.here)) problems.push({ file: file.to, what: `is not byte for byte what ${file.from} at ${source.commit} becomes: ${RESYNC}` })
   }
   for (const path of recorded) problems.push({ file: path, what: `is in ${SOURCE_FILE} but ${source.commit} no longer yields it: ${RESYNC}` })
-  problems.push(...await generatedAgainst(root, source, new Map(plan.map((file) => [file.to, file.here])), version, await nearestTag(checkout, source.commit)))
+  problems.push(...await generatedAgainst(root, source, new Map(plan.map((file) => [file.to, file.here])), found))
   return problems
 }
 
 if (isInvokedDirectly(import.meta.url)) {
   const args = process.argv.slice(2)
-  const at = args.indexOf('--against')
-  const checkout = at === -1 ? undefined : args[at + 1]
-  if (at !== -1 && checkout === undefined) {
+  const valueOf = (flag: string): { at: number, value: string | undefined } => {
+    const at = args.indexOf(flag)
+    return { at, value: at === -1 ? undefined : args[at + 1] }
+  }
+  const against = valueOf('--against')
+  const remote = valueOf('--public-remote')
+  if (against.at !== -1 && against.value === undefined) {
     process.stderr.write('check:synced: --against needs an Orivon checkout\n')
     process.exitCode = 1
+  } else if (remote.at !== -1 && remote.value === undefined) {
+    process.stderr.write('check:synced: --public-remote needs a remote name\n')
+    process.exitCode = 1
   } else {
-    const rest = at === -1 ? args : args.filter((_arg, index) => index !== at && index !== at + 1)
-    const root = rootFromArgv(['', '', ...rest])
+    const flagged = new Set([against, remote].flatMap(({ at }) => (at === -1 ? [] : [at, at + 1])))
+    const root = rootFromArgv(['', '', ...args.filter((_arg, index) => !flagged.has(index))])
     const problems = await checkSynced(root)
-    if (checkout !== undefined) problems.push(...await checkAgainst(root, checkout))
+    if (against.value !== undefined) problems.push(...await checkAgainst(root, against.value, remote.value === undefined ? {} : { publicRemote: remote.value }))
     report('check:synced', problems)
   }
 }

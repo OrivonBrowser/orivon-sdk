@@ -68,4 +68,4 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Synced from Orivon
 
-- Synced from Orivon 389060ba5 (0.0.0)
+- Synced from Orivon at 389060ba5 (no release)
