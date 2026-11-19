@@ -21,7 +21,9 @@ interface Command {
 /** One row per command, loaded when it is asked for: a later step adds its own row and its line of `HELP`. */
 const COMMANDS: Readonly<Record<string, () => Promise<Command>>> = {
   check: () => import('./commands/check.ts'),
-  doctor: () => import('./commands/doctor.ts')
+  doctor: () => import('./commands/doctor.ts'),
+  hash: () => import('./commands/hash.ts'),
+  pack: () => import('./commands/pack.ts')
 }
 
 const HELP_FLAGS = ['--help', '-h']

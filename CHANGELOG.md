@@ -49,6 +49,12 @@ All notable changes to this repository are recorded here. The format follows
   Web3 Score level; `orivon-sdk doctor` reports Node, git, Kubo, Orivon, the synced commit and the project
   folder. Exit codes 0, 1 (problems) and 2 (usage); every sentence is in `words.ts`; from source the
   command re-runs itself with `--experimental-transform-types`. The project file is `orivon-sdk.json`.
+- `orivon-sdk hash` and `orivon-sdk pack`. `hash` writes the manifest's `assets[]` (in place, leaving every other
+  byte of the manifest) and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash
+  with the browser's own code, synced into `packages/sdk/src/synced/`; `hash --check` writes nothing and fails when
+  either file is stale. `pack` writes the folder as a CAR file with a CID equal to the one Kubo computes (`--kubo`
+  cross-checks it), prints the CID and `pkg-hash`, and writes `out/pack.json`. Five dependencies for `pack`, each
+  pure JavaScript under a permissive licence and listed with its reason in `packages/sdk/README.md`.
 - `gen-compat` writes three more fields to each entry of `compat.json`: `manifestShape` (the manifest root's
   properties and which are required), `reservedTopLevelDomains` and the reserved link schemes
   (`reservedSchemes`, `reservedSchemePrefixes`), read with the TypeScript parser from the manifest contract
@@ -56,6 +62,7 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `check` leaves dot-files out of its warning about files `assets[]` does not list, as `hash` leaves them out of the bundle.
 - `check:public-words` reads its list of words from `.private-words.json` at the root (ignored by
   git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, never from the tree, and fails when there
   is none; CI writes the file from the repository secret `PRIVATE_WORDS`.

@@ -27,6 +27,12 @@ describe('MANIFEST', () => {
     expect(standards.find((entry) => entry.from === 'src/standards/official/*.json')).toMatchObject({ to: 'packages/standards/src/official/', transforms: [] })
   })
 
+  it('lists the five files of the browser\'s bundle hash for the command line, beside one another in its synced folder', () => {
+    const bundle = MANIFEST.filter((entry) => entry.to.startsWith('packages/sdk/'))
+    expect(bundle.map((entry) => entry.from)).toEqual(['bundle-hash', 'canonical-path', 'windows-device-names', 'bytes', 'errors'].map((name) => `src/broker/policy/${name}.ts`))
+    for (const entry of bundle) expect(entry, entry.from).toMatchObject({ to: 'packages/sdk/src/synced/', transforms: ['contractsPackage', 'tsSpecifiers'] })
+  })
+
   it('records the three sources the compatibility table is read from, per commit, outside any package', () => {
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true)
     expect(recorded.map((entry) => [entry.from, entry.to])).toEqual([
@@ -41,6 +47,7 @@ describe('MANIFEST', () => {
     expect(manifestProblems(MANIFEST)).toEqual([])
     expect(syncedDirectories()).toEqual([
       'packages/contracts/src/',
+      'packages/sdk/src/synced/',
       'packages/standards/src/',
       'packages/standards/src/decoders/',
       'packages/standards/src/official/',

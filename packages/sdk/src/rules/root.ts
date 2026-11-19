@@ -3,6 +3,7 @@
 // rule here reads only what is there.
 import { parseStandardCode } from '@orivon/standards'
 import { integrationLimit, packageLimit } from '../compat.ts'
+import { isBundled } from '../bundle/walk.ts'
 import { problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { DDOC_PATH, MANIFEST_PATH } from '../site.ts'
@@ -82,12 +83,12 @@ export function assetsRule (ctx: Context): Finding[] {
   })
 }
 
-/** A warning for each file of the folder that the manifest does not list: the browser fetches only what is listed. */
+/** A warning for each file of the folder that the manifest does not list: the browser fetches only what is listed. Dot-files are left out, as `hash` leaves them out. */
 export function unlistedAssetsRule (ctx: Context): Finding[] {
   const entry = ctx.manifest['entry']
   const assets = ctx.manifest['assets']
   const listed = new Set<unknown>([MANIFEST_PATH, DDOC_PATH, entry, ...(Array.isArray(assets) ? assets : [])])
-  const unlisted = ctx.site.files().filter((file) => !listed.has(file))
+  const unlisted = ctx.site.files().filter((file) => isBundled(file) && !listed.has(file))
   const shownFiles = unlisted.slice(0, MAX_UNLISTED_SHOWN).map((file) => warning(MANIFEST_PATH, words.assetUnlisted(file)))
   return unlisted.length > MAX_UNLISTED_SHOWN ? [...shownFiles, warning(MANIFEST_PATH, words.assetUnlistedMore(unlisted.length - MAX_UNLISTED_SHOWN))] : shownFiles
 }

@@ -201,9 +201,9 @@ describe('runSync', () => {
     const root = await makeTree({})
     await runSync({ checkout, root, compatPages: [] })
     const written = await walk(root)
-    expect(written).toEqual(expect.arrayContaining(['SOURCE.json', 'packages/contracts/src/a.ts', 'packages/standards/src/registry.ts', ...GENERATED]))
+    expect(written).toEqual(expect.arrayContaining(['SOURCE.json', 'packages/contracts/src/a.ts', 'packages/standards/src/registry.ts', 'packages/sdk/src/synced/bundle-hash.ts', ...GENERATED]))
     expect(written.filter((file) => /README|\.test\.|risk-table|schemes/.test(file))).toEqual([])
-    expect(written.filter((file) => !/^(?:SOURCE\.json|packages\/(?:contracts|standards)\/|scripts\/sync\/compat-inputs\/)/.test(file))).toEqual([])
+    expect(written.filter((file) => !/^(?:SOURCE\.json|packages\/(?:contracts|standards)\/|packages\/sdk\/src\/synced\/|scripts\/sync\/compat-inputs\/)/.test(file))).toEqual([])
   })
 })
 
