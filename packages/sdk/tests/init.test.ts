@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { parseArgs } from '../src/args.ts'
 import { initProject, spec } from '../src/commands/init.ts'
-import { RUNTIME_COPY } from '../src/scaffold.ts'
+import { RUNTIME_COPY, listTemplates } from '../src/scaffold.ts'
 import { main } from '../src/main.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
@@ -137,8 +137,8 @@ describe('init refuses', () => {
 
   it('an unknown template or none, and a missing folder, as a wrong command line', async () => {
     const cwd = temporary()
-    expect(await plain(cwd, 'init', 'x', '--template', 'nope')).toEqual({ code: 2, out: [], err: [words.usageError(words.initUnknownTemplate('nope', ['name-resolution']))] })
-    expect(await plain(cwd, 'init', 'x')).toEqual({ code: 2, out: [], err: [words.usageError(words.initNeedsTemplate(['name-resolution']))] })
+    expect(await plain(cwd, 'init', 'x', '--template', 'nope')).toEqual({ code: 2, out: [], err: [words.usageError(words.initUnknownTemplate('nope', listTemplates()))] })
+    expect(await plain(cwd, 'init', 'x')).toEqual({ code: 2, out: [], err: [words.usageError(words.initNeedsTemplate(listTemplates()))] })
     expect(await plain(cwd, 'init', '--template', 'name-resolution')).toEqual({ code: 2, out: [], err: [words.usageError(words.missingArgument('init', 'dir'))] })
     expect(await plain(cwd, 'init', 'a', 'b', '--template', 'name-resolution')).toMatchObject({ code: 2 })
     expect(await plain(cwd, 'init', 'x', '--template', 'name-resolution', '--scheme', 'abc')).toMatchObject({ code: 2 })

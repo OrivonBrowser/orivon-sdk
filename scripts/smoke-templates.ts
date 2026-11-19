@@ -2,6 +2,8 @@
 // init with the default answers, then check, test, hash --check, pack and listing. The CID of the packed bundle must be
 // the one the template freezes (`smoke.cid` in its template.json), and the draft must pass the Store's reader.
 // The project's own test file then runs under vitest, which a developer installs beside it; here the repository's copy is linked in.
+// A template that needs a build the smoke does not run (a component) freezes `smoke.expectCheck`: `check` must then end with exactly one
+// problem, and that problem must name the text it holds (the module the build would write), so the rest of the path still runs.
 // A template or the page runtime that changes on purpose changes the CID: freeze the new one in template.json.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
@@ -53,11 +55,37 @@ export function cidProblem (name: string, frozen: string | undefined, packed: st
   return undefined
 }
 
-function step (cwd: string, argv: string[]): string | undefined {
+function run (cwd: string, argv: string[]): { status: number | null, text: string } {
   const ran = spawnSync(process.execPath, [CLI, ...argv], { cwd, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' }, timeout: 120_000 })
-  if (ran.status === 0) return undefined
-  const said = `${ran.stdout}${ran.stderr}`.trim().split('\n').slice(-6).join(' | ')
-  return `orivon-sdk ${argv.join(' ')} ended with ${ran.status === null ? 'no exit code' : `exit ${String(ran.status)}`}: ${said}`
+  return { status: ran.status, text: `${ran.stdout}${ran.stderr}`.trim() }
+}
+
+function ended (argv: string[], status: number | null, text: string): string {
+  return `orivon-sdk ${argv.join(' ')} ended with ${status === null ? 'no exit code' : `exit ${String(status)}`}: ${text.split('\n').slice(-6).join(' | ')}`
+}
+
+function step (cwd: string, argv: string[]): string | undefined {
+  const { status, text } = run(cwd, argv)
+  return status === 0 ? undefined : ended(argv, status, text)
+}
+
+/** What is wrong when `check` was expected to end with exactly one problem, the one that names `mention`. */
+export function expectedCheckProblem (status: number | null, text: string, mention: string): string | undefined {
+  const lines = text.split('\n').filter((line) => line.startsWith('problem '))
+  if (status !== 1) return `orivon-sdk check was expected to end with exit 1 and the one problem naming ${mention}, and ended with ${status === null ? 'no exit code' : `exit ${String(status)}`}`
+  if (lines.length !== 1) return `orivon-sdk check was expected to give exactly one problem, naming ${mention}, and gave ${String(lines.length)}: ${lines.join(' | ')}`
+  const [only = ''] = lines
+  if (!only.includes(mention)) return `orivon-sdk check gave one problem, and it does not name ${mention}: ${only}`
+  return undefined
+}
+
+function expectedCheck (name: string): string | undefined {
+  try {
+    const meta = JSON.parse(readFileSync(join(TEMPLATES, name, 'template.json'), 'utf8')) as { smoke?: { expectCheck?: unknown } }
+    return typeof meta.smoke?.expectCheck === 'string' && meta.smoke.expectCheck !== '' ? meta.smoke.expectCheck : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** The project's own test file, run the way a developer runs it once vitest and the SDK's test host are installed beside it. */
@@ -75,8 +103,13 @@ export async function smokeTemplate (name: string): Promise<SmokeResult> {
   const project = join(parent, 'project')
   const problems: string[] = []
   const result: SmokeResult = { template: name, problems }
+  const mention = expectedCheck(name)
   for (const argv of [['init', 'project', '--template', name], ['check'], ['test'], ['hash', '--check'], ['pack'], ['listing']]) {
-    const failed = step(argv[0] === 'init' ? parent : project, argv)
+    let failed: string | undefined
+    if (argv[0] === 'check' && mention !== undefined) {
+      const { status, text } = run(project, argv)
+      failed = expectedCheckProblem(status, text, mention)
+    } else failed = step(argv[0] === 'init' ? parent : project, argv)
     if (failed !== undefined) {
       problems.push(failed)
       break
