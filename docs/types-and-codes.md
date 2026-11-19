@@ -2,7 +2,7 @@
 
 For a developer choosing what kind of integration to write, this page lists the eighteen integration types and the official Standard codes, and says how to declare a code of your own.
 
-Both lists are the ones in the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`); `scripts/docs.test.ts` fails when either table here and that file disagree. Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/main/docs/architecture/integrations.md) is the normative source.
+Both lists are the ones in the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`); `scripts/docs.test.ts` fails when either table here and that file disagree. Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/integrations.md) is the normative source.
 
 ## The eighteen types
 
@@ -79,4 +79,4 @@ A site defines its own code as `CODE@host`, with a `standard` entry of the manif
 
 While your folder is loaded in Developer mode the site is not your published host. The host is the one the Unpacked card shows, so the code you write for testing ends in that host, and you change it once, to your own host, when you publish. `orivon-sdk check` reports a code defined elsewhere as a warning. This is a known friction of this SDK version.
 
-The grammar and the Standard module format are in Orivon's [Standard module page](https://github.com/OrivonBrowser/orivon-mvp/blob/main/docs/architecture/standard-boundary-module.md); `@orivon/standards` validates a module (`validateModule`) and runs its vectors.
+The grammar and the Standard module format are in Orivon's [Standard module page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/standard-boundary-module.md); `@orivon/standards` validates a module (`validateModule`) and runs its vectors.

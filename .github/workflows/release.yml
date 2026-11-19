@@ -81,6 +81,9 @@ jobs:
           git -C "$RUNNER_TEMP/public" fetch --quiet --filter=blob:none --no-tags "$repository" main
           git -C "$RUNNER_TEMP/public" merge-base --is-ancestor "$commit" FETCH_HEAD || { echo "$commit is not an ancestor of the public main"; exit 1; }
 
+      # Every link of a page into Orivon names a file that the public repository holds at the synced commit.
+      - run: npm run check:docs-links -- --against "$RUNNER_TEMP/public"
+
       - run: npm run build:packages
       - run: npm run stage:packages
       - name: What each package would publish

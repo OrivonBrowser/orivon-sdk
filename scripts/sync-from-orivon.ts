@@ -5,13 +5,14 @@
 //                   [--allow-unpublished] [--public-remote <name>]
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
-import { isInvokedDirectly, REPO_ROOT } from './lib.ts'
+import { isInvokedDirectly, REPO_ROOT, walk } from './lib.ts'
 import { archiveFiles, isPublished, orivonVersionOf, PUBLIC_REMOTE, resolveCommit } from './sync/archive.ts'
 import { addSyncedLine, storeSyncedLine, syncedLine } from './sync/changelog.ts'
 import { COMPAT_FILE, DEVELOPER_MODE_DIR } from './sync/gen-compat.ts'
 import { generate } from './sync/generate.ts'
 import type { GeneratedFile } from './sync/generate.ts'
 import { MANIFEST, manifestProblems } from './sync/manifest.ts'
+import { LINK_PAGES, pinOrivonLinks } from './sync/orivon-links.ts'
 import { hasDirectory } from './sync/orivon-tree.ts'
 import type { SyncEntry } from './sync/manifest.ts'
 import { archivePaths, buildPlan, planViolations } from './sync/plan.ts'
@@ -249,6 +250,7 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
 
   const line = compatLine(orivonVersion, commit)
   for (const page of options.compatPages ?? COMPAT_PAGES) await updateText(inside(root, page), (text) => withCompatLine(text, line))
+  for (const page of (await walk(root)).filter((file) => LINK_PAGES.test(file))) await updateText(inside(root, page), (text) => pinOrivonLinks(text, commit))
   const changed = (entries: SyncResult['files']): boolean => entries.some((entry) => entry.status !== 'same')
   if (removed.length > 0 || changed(files)) await updateText(join(root, 'CHANGELOG.md'), (text) => addSyncedLine(text, syncedLine(commit, orivonVersion)))
   if (store !== undefined && changed(storeFiles)) await updateText(join(root, 'CHANGELOG.md'), (text) => addSyncedLine(text, storeSyncedLine(store.commit)))

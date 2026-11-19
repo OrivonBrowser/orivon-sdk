@@ -2,7 +2,7 @@
 
 For an agent that has written or changed an integration and has to show that it works, this page says which test to run, what each proves, and what only the browser can show.
 
-It holds for the Orivon this SDK version is synced to. The long form is [`docs/testing.md`](../../docs/testing.md).
+It holds for the Orivon this SDK version is synced to. The long form is [`docs/testing.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/testing.md).
 
 ## The order
 
@@ -41,4 +41,4 @@ t.close()
 
 ## When a vector fails
 
-Read the function and the reason in the line. Fix the function, not the vector: a vector is the browser's, and a check weakened to pass is a bug that ships. If the reason names a shape, compare your answer with the Standard's result in [`docs/types-and-codes.md`](../../docs/types-and-codes.md) and its module. If a script throws at load, the line names the script.
+Read the function and the reason in the line. Fix the function, not the vector: a vector is the browser's, and a check weakened to pass is a bug that ships. If the reason names a shape, compare your answer with the Standard's result in [`docs/types-and-codes.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/types-and-codes.md) and its module. If a script throws at load, the line names the script.

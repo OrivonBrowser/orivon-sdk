@@ -1,8 +1,11 @@
 // A page a developer reads must not send them nowhere. Every relative link of the pages resolves to a file of this
-// repository, and every link into Orivon's public repository (`.../blob/main/<path>`) names a path that one of the
-// synced copies comes from, or one that scripts/doc-link-allowlist.json lists with the reason it is linked. The Orivon
-// pages are normative and not copied, so each is listed; `--against <orivon checkout>` asks the checkout whether every
-// linked path exists at the commit SOURCE.json records. A link's `#fragment` is not read.
+// repository, and every link into Orivon's public repository (`.../blob/<commit>/<path>`) carries the commit SOURCE.json
+// records (the sync writes it) and names a path that one of the synced copies comes from, or one that
+// scripts/doc-link-allowlist.json lists with the reason it is linked. The Orivon pages are normative and not copied, so
+// each is listed; `--against <orivon checkout>` asks the checkout whether every linked path exists at that commit.
+// A page that is copied out of this repository (a template's README, a skill) cannot link a file of it by a relative
+// path, so it links the page by its address in this repository's `main`, which is resolved against the tree here.
+// A link's `#fragment` is not read.
 import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { posix } from 'node:path'
@@ -10,14 +13,14 @@ import { promisify } from 'node:util'
 import { isInvokedDirectly, readText, report, rootFromArgv, walk } from './lib.ts'
 import type { Problem } from './lib.ts'
 import { INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, RESERVED_NAMES } from './sync/compat-sources.ts'
+import { LINK_PAGES, ORIVON_LINK, SDK_LINK, SDK_REPOSITORY } from './sync/orivon-links.ts'
 import { SOURCE_FILE, parseSourceFile, readSourceText } from './sync/source-file.ts'
 
 export const ALLOWLIST_FILE = 'scripts/doc-link-allowlist.json'
 
-/** The pages the guard reads: the ones a developer or an agent is sent to. */
-const PAGE = /^(?:README\.md|docs\/.+\.md|skills\/.+\.md|\.claude\/skills\/.+\.md|packages\/[^/]+\/[^/]+\.md|templates\/[^/]+\/[^/]+\.md)$/
+/** The folder a page is copied out of this repository with, when it is: a template's or a skill's. */
+const COPIED_FOLDER = /^(?:templates|skills)\/[^/]+(?=\/)/
 
-const ORIVON_URL = /https:\/\/github\.com\/OrivonBrowser\/orivon-mvp\/(?:blob|tree)\/main\/([^\s)>"'`\]]*)/g
 const INLINE_LINK = /!?\[(?:[^\]\\]|\\.)*\]\(\s*(<[^>]*>|[^)\s]*)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g
 const REFERENCE = /^ {0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)/
 const FENCE = /^ {0,3}(```|~~~)/
@@ -51,12 +54,31 @@ export function linksOf (text: string): Link[] {
 
 const unwrap = (target: string): string => (target.startsWith('<') ? target.slice(1, -1) : target)
 
-/** The paths into Orivon's public repository a page names anywhere in its text, code included, each with its line. */
-export function orivonPathsOf (text: string): Link[] {
+export interface OrivonLink extends Link {
+  /** The commit, branch or tag the address names. */
+  ref: string
+}
+
+const withoutTail = (path: string): string => path.replace(/[#?].*$/, '').replace(/[.,;:]+$/, '').replace(/\/+$/, '')
+
+/** The paths into Orivon's public repository a page names anywhere in its text, code included, each with its line and the ref it names. */
+export function orivonPathsOf (text: string): OrivonLink[] {
+  const found: OrivonLink[] = []
+  text.split('\n').forEach((line, index) => {
+    for (const match of line.matchAll(ORIVON_LINK)) {
+      const path = withoutTail(match[3] ?? '')
+      if (path !== '') found.push({ target: path, line: index + 1, ref: match[2] ?? '' })
+    }
+  })
+  return found
+}
+
+/** The paths of this repository a page names by their address in its `main`, with their lines. */
+export function sdkPathsOf (text: string): Link[] {
   const found: Link[] = []
   text.split('\n').forEach((line, index) => {
-    for (const match of line.matchAll(ORIVON_URL)) {
-      const path = (match[1] ?? '').replace(/[#?].*$/, '').replace(/[.,;:]+$/, '').replace(/\/+$/, '')
+    for (const match of line.matchAll(SDK_LINK)) {
+      const path = withoutTail(match[2] ?? '')
       if (path !== '') found.push({ target: path, line: index + 1 })
     }
   })
@@ -132,20 +154,27 @@ export async function checkDocsLinks (root: string, options: DocsLinksOptions = 
   const { paths: synced, commit } = await syncedPaths(root)
   const used = new Set<string>()
   const linked = new Map<string, { file: string, line: number }>()
-  for (const file of (await walk(root)).filter((candidate) => PAGE.test(candidate))) {
+  for (const file of (await walk(root)).filter((candidate) => LINK_PAGES.test(candidate))) {
     const text = await readText(root, file)
     if (text === undefined) continue
+    const folder = COPIED_FOLDER.exec(file)?.[0]
     for (const { target, line } of linksOf(text)) {
       if (target === '' || target.startsWith('#') || SCHEME.test(target) || target.includes('{{')) continue
       const resolved = resolveLink(file, target)
       if (resolved === undefined) problems.push({ file, line, what: `links to ${target}, which leaves the repository` })
+      else if (folder !== undefined && !resolved.startsWith(`${folder}/`)) problems.push({ file, line, what: `links to ${target}, which leaves ${folder}/: this page is copied out of the repository, so link the page by its address, ${SDK_REPOSITORY}/blob/main/${resolved}` })
       else if (!(await stat(`${root}/${resolved}`).then((found) => found.isFile(), () => false))) problems.push({ file, line, what: `links to ${target}, which is no file here (${resolved})` })
     }
-    for (const { target: path, line } of orivonPathsOf(text)) {
+    for (const { target: path, line } of sdkPathsOf(text)) {
+      if (!(await stat(`${root}/${path}`).then(() => true, () => false))) problems.push({ file, line, what: `links to ${path} of this repository by its address, which is no file or folder here` })
+    }
+    for (const { target: path, line, ref } of orivonPathsOf(text)) {
       if (!linked.has(path)) linked.set(path, { file, line })
       const entry = allowed.find((one) => one.path === path)
       if (entry !== undefined) used.add(entry.path)
-      else if (!synced.has(path)) problems.push({ file, line, what: `links to ${path} in Orivon's repository, which no synced file comes from and ${ALLOWLIST_FILE} does not list: add it there with the reason, or link a page of this repository` })
+      if (commit === undefined) problems.push({ file, line, what: `links to ${path} in Orivon's repository, and ${SOURCE_FILE} records no commit to name in the link` })
+      else if (ref !== commit) problems.push({ file, line, what: `links to ${path} at ${ref}, and ${SOURCE_FILE} records ${commit}: run npm run sync, which writes the commit into every link` })
+      else if (entry === undefined && !synced.has(path)) problems.push({ file, line, what: `links to ${path} in Orivon's repository, which no synced file comes from and ${ALLOWLIST_FILE} does not list: add it there with the reason, or link a page of this repository` })
     }
   }
   for (const { path } of allowed) {

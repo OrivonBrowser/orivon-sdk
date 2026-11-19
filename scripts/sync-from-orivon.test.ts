@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
+import { checkDocsLinks } from './check-docs-links.ts'
 import { checkSynced } from './check-synced.ts'
 import { makeTree, removeTrees } from './fixture.ts'
 import { REPO_ROOT, walk } from './lib.ts'
@@ -91,6 +92,31 @@ describe('runSync', () => {
     const again = await runSync({ checkout, root, now: LATER })
     expect([...again.files, ...again.generated].every((entry) => entry.status === 'same')).toBe(true)
     expect(await Promise.all(watched.map((file) => readFile(join(root, file), 'utf8')))).toEqual(before)
+  })
+
+  it('writes the synced commit into every link to Orivon on the pages, and into nothing else', async () => {
+    const { root: checkout, commit } = await makeCheckout(ORIVON)
+    const link = (ref: string, path: string): string => `https://github.com/OrivonBrowser/orivon-mvp/blob/${ref}/${path}`
+    const sdk = 'https://github.com/Sp3rick/orivon-sdk/blob/main/docs/a.md'
+    const root = await makeTree({
+      ...SDK,
+      'docs/a.md': `[a](${link('main', 'docs/a.md')}), \`${link('v1', 'src/b.ts')}\` and ${link('0'.repeat(40), 'src/c')}.\n[sdk](${sdk})\n`,
+      'templates/t/README.md': `[a](${link('main', 'docs/a.md')})\n`,
+      'CHANGELOG.md': `${SDK['CHANGELOG.md']}- See ${link('main', 'docs/a.md')}\n`
+    })
+    await runSync({ checkout, root, now: NOW })
+    expect(await readFile(join(root, 'docs/a.md'), 'utf8')).toBe(`[a](${link(commit, 'docs/a.md')}), \`${link(commit, 'src/b.ts')}\` and ${link(commit, 'src/c')}.\n[sdk](${sdk})\n`)
+    expect(await readFile(join(root, 'templates/t/README.md'), 'utf8')).toBe(`[a](${link(commit, 'docs/a.md')})\n`)
+    expect(await readFile(join(root, 'CHANGELOG.md'), 'utf8')).toContain(`- See ${link('main', 'docs/a.md')}\n`)
+    expect((await checkDocsLinks(root)).filter((problem) => problem.what.includes('SOURCE.json records'))).toEqual([])
+  })
+
+  it('leaves the links as they are in a dry run', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const page = '[a](https://github.com/OrivonBrowser/orivon-mvp/blob/main/docs/a.md)\n'
+    const root = await makeTree({ ...SDK, 'docs/a.md': page })
+    await runSync({ checkout, root, now: NOW, dryRun: true })
+    expect(await readFile(join(root, 'docs/a.md'), 'utf8')).toBe(page)
   })
 
   it('restores a hand-edited copy and does not repeat the changelog line', async () => {

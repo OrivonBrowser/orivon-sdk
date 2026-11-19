@@ -2,7 +2,7 @@
 
 For a developer who wants a published integration to carry a Web3 Score level, this page explains the 1 to 4 scale, what an unrated integration shows, what the SDK reports about a level, and how to ask a provider for a verdict.
 
-A Web3 Score provider is a service the person has turned on that publishes evaluations; Orivon's [provider page](https://github.com/OrivonBrowser/orivon-mvp/blob/main/docs/architecture/web3-score-provider.md) is the normative source for what follows, for the Orivon this SDK version is synced to. Nothing you write rates your own integration.
+A Web3 Score provider is a service the person has turned on that publishes evaluations; Orivon's [provider page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/web3-score-provider.md) is the normative source for what follows, for the Orivon this SDK version is synced to. Nothing you write rates your own integration.
 
 ## The scale
 

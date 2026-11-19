@@ -53,4 +53,4 @@ Run them in the project folder, in this order: `orivon-sdk check`, `test`, `hash
 | Testing before the browser | [testing.md](testing.md) |
 | The human steps to a Store listing | [publishing.md](publishing.md) |
 | The refusals and mistakes seen so far | [traps.md](traps.md) |
-| The long form | [docs/getting-started.md](../../docs/getting-started.md), [manifest.md](../../docs/manifest.md), [hosting.md](../../docs/hosting.md), [debugging.md](../../docs/debugging.md) |
+| The long form | [docs/getting-started.md](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/getting-started.md), [manifest.md](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/manifest.md), [hosting.md](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/hosting.md), [debugging.md](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/debugging.md) |

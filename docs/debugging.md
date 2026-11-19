@@ -8,7 +8,7 @@ It describes the Orivon this SDK version is synced to; the sources are linked wh
 
 A hosted page's `console.warn` and `console.error` lines are written to the browser's log with the prefix `[orivon][integration-host <label>]`. The log holds a thousand lines for the whole browser, and a bug report made at `orivon://report` carries it. `console.log`, `console.info` and `console.debug` are never relayed.
 
-**The budget, which is the one home of these numbers.** Each host may write 20 lines in a minute, each cut at 500 characters (a longer line ends in `...`). Past the budget the browser writes one line, `more lines of this page are left out until the minute ends`, and drops the rest. The constants are `HOST_CONSOLE_LINES_PER_MINUTE` and `HOST_CONSOLE_MESSAGE_LIMIT` in Orivon's [`host-console.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/main/src/main/integration-host/host-console.ts), and `@orivon/integration`'s `log` helper keeps to them: past 20 lines in a rolling minute it drops a line and, when the minute ends, writes `... <n> more lines dropped this minute`. A page that logs in a loop therefore never fills a report, and a line you need must be one of the first twenty.
+**The budget, which is the one home of these numbers.** Each host may write 20 lines in a minute, each cut at 500 characters (a longer line ends in `...`). Past the budget the browser writes one line, `more lines of this page are left out until the minute ends`, and drops the rest. The constants are `HOST_CONSOLE_LINES_PER_MINUTE` and `HOST_CONSOLE_MESSAGE_LIMIT` in Orivon's [`host-console.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/src/main/integration-host/host-console.ts), and `@orivon/integration`'s `log` helper keeps to them: past 20 lines in a rolling minute it drops a line and, when the minute ends, writes `... <n> more lines dropped this minute`. A page that logs in a loop therefore never fills a report, and a line you need must be one of the first twenty.
 
 So log what a person fixing the integration needs, once: `log.warn` for what you recovered from, `log.error` for what you could not. `log.debug` writes `console.log` and only with `debug: true`: use it in tests, never expect it in a report.
 
@@ -22,18 +22,18 @@ Each template literal is as the Orivon this SDK version is synced to writes it. 
 
 | Line | When |
 |---|---|
-| `[integrations] <name> failed its tests for <code>: <function> <reason>[; <function> <reason>]` | At install, a vector of a code failed. [`conformance-at-install.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/main/src/main/integrations/conformance-at-install.ts). `orivon-sdk test` prints the same line. |
-| `[use] <asker> <method> <asked> failed: <code>: <message>` | A call through `use` ended in an error (`invalid`, `unavailable`, `limit`, `denied`, `timeout`); the message is cut at 300 characters. [`use.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/main/src/broker/transport/dispatch/use.ts) |
-| `[integration-host] <principal> is failing: <words>` | Three strikes in ten minutes made it Failing. [`lifetime-manager.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/main/src/main/integration-host/lifetime-manager.ts) |
+| `[integrations] <name> failed its tests for <code>: <function> <reason>[; <function> <reason>]` | At install, a vector of a code failed. [`conformance-at-install.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/src/main/integrations/conformance-at-install.ts). `orivon-sdk test` prints the same line. |
+| `[use] <asker> <method> <asked> failed: <code>: <message>` | A call through `use` ended in an error (`invalid`, `unavailable`, `limit`, `denied`, `timeout`); the message is cut at 300 characters. [`use.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/src/broker/transport/dispatch/use.ts) |
+| `[integration-host] <principal> is failing: <words>` | Three strikes in ten minutes made it Failing. [`lifetime-manager.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/src/main/integration-host/lifetime-manager.ts) |
 | `[integration-host] <principal>: its implementation of <code> lacks <functions>, so <code> is not routed to it` | The page provided the code without every function the Standard defines. |
 | `[integration-host] <principal>: its background run ended` and ` (<failure>)` when it failed | A `background` integration stopped. |
-| `[orivon][integration-host <label>] the renderer died: <reason> (exit <code>)` | The hidden page crashed. [`host-view.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/main/src/main/integration-host/host-view.ts) |
+| `[orivon][integration-host <label>] the renderer died: <reason> (exit <code>)` | The hidden page crashed. [`host-view.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/src/main/integration-host/host-view.ts) |
 
 A strike is a missed deadline, a result that is not the shape the Standard defines, or a stop the supervisor had to undo. A clean answer clears them. While an integration is Failing the browser leaves it out of the order of providers for a minute, then lets one call through.
 
 ## Health states
 
-The Integrations page shows one state for each row, as [`model.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/main/src/renderer/pages/integrations/model.ts) words them:
+The Integrations page shows one state for each row, as [`model.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/src/renderer/pages/integrations/model.ts) words them:
 
 | State | Meaning |
 |---|---|
@@ -46,7 +46,7 @@ The Integrations page shows one state for each row, as [`model.ts`](https://gith
 
 ## Install refusals you meet most
 
-The install runs the plan before it asks the person, and a refusal leaves no row, record or file. `orivon-sdk check` finds most of these first. Words are the browser's, from [`install-refusals.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/main/src/main/integrations/install-refusals.ts), with `<...>` for what varies.
+The install runs the plan before it asks the person, and a refusal leaves no row, record or file. `orivon-sdk check` finds most of these first. Words are the browser's, from [`install-refusals.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/src/main/integrations/install-refusals.ts), with `<...>` for what varies.
 
 | The browser says | What it means and what to do |
 |---|---|

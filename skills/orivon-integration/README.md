@@ -2,7 +2,7 @@
 
 For a developer who uses Claude Code and wants it to write, test and prepare Orivon integrations with the SDK, this page says what the skill holds and how to install it.
 
-The skill is a folder of Markdown pages: `SKILL.md` (the model and the rules that bite, under sixty lines), `new-integration.md`, `testing.md`, `publishing.md` and `traps.md`. It carries no code. It points at the pages under [`docs/`](../../docs/getting-started.md) for the long form, and says which Orivon it holds for in each page.
+The skill is a folder of Markdown pages: `SKILL.md` (the model and the rules that bite, under sixty lines), `new-integration.md`, `testing.md`, `publishing.md` and `traps.md`. It carries no code. It points at the pages under [`docs/`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/getting-started.md) for the long form, and says which Orivon it holds for in each page.
 
 ## Install
 
@@ -17,6 +17,6 @@ The project that `orivon-sdk init` writes does not copy it for you: a skill is t
 
 ## Keeping it right
 
-The skill's pages are held to the same check as the docs: `npm run check:docs-links` fails on a link that does not resolve and on a link to Orivon's repository that names a path this SDK version does not know. When the SDK is synced to another Orivon, re-read each page's rules against [`docs/versioning.md`](../../docs/versioning.md) and copy the folder again.
+The skill's pages are held to the same check as the docs: `npm run check:docs-links` fails on a link that does not resolve and on a link to Orivon's repository that names a path this SDK version does not know. When the SDK is synced to another Orivon, re-read each page's rules against [`docs/versioning.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/versioning.md) and copy the folder again.
 
 Each page says which scope it bounds: the Orivon this SDK version is synced to. A fact that depends on the browser a person runs is a fact about that browser, not about the SDK.
