@@ -1,0 +1,21 @@
+{
+  "orivonApiVersion": 0,
+  "id": "{{package}}",
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "capabilities": {},
+  "integrations": [
+    {
+      "type": "protocol",
+      "id": "pages",
+      "name": "{{name}}",
+      "schemes": ["{{scheme}}"],
+      "net": [],
+      "loadingScreen": { "title": "Opening {{scheme}}://", "detail": "Reading the page from this integration's own table" },
+      "entry": "index.html",
+      "icon": "icon.svg",
+      "onTheFly": true
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+# {{name}}
+
+A protocol for Orivon: it serves the pages of `{{scheme}}://<name>/<path>` addresses from a table you edit, in a hidden page the
+browser calls when the person opens one. The package is `{{package}}`. Plain JavaScript, no build step.
+
+## What to edit
+
+| File | What it holds |
+|---|---|
+| `site/pages.js` | the table: each name under `{{scheme}}://`, and its pages by path |
+| `site/protocol.js` | the three functions of `PROTOCOL_0_1`: `canonical`, `mount` and `read` |
+| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `schemes`, `loadingScreen` and `net` |
+| `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
+| `test/protocol.test.ts` | the assertions about your table |
+
+Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. `site/vendor/orivon-integration.js` is the
+page runtime, copied in by `init` and never edited.
+
+## How the three functions fit
+
+- `canonical(scheme, name)` gives the one spelling of a name, so one site has one origin; a text that is not a name of the scheme is
+  answered with a `refusal` in words a person can read, never thrown.
+- `mount(scheme, name, partition)` fixes what one page load reads and answers a `mountId`, or a `problem` (`not-found`,
+  `unavailable`, `unsupported` or `refused`) with a `detail`. A name that does not exist is a `not-found` answer.
+- `read(mountId, path, query, offset, length)` answers the status, the headers, the size when known, the bytes from `offset` (at most
+  `length`, and 1 MiB at most) and whether they end the body. A scheme this protocol does not serve and a `mountId` it did not make
+  are refused `invalid`.
+
+The browser sets the security headers itself, takes only an allowed list of headers and statuses from the answer, and checks every
+answer's shape, bounds and consistency. A request carries nothing about the person.
+
+## Reaching further than a table
+
+A real protocol fetches its pages from somewhere. Two ways, each declared in the manifest so the person sees it when installing:
+
+- **Servers of your own, in `net`.** Each entry is `{ "server": "host:port", "optional": true, "why": "..." }`. The integration
+  reaches that server over `https`, its name checked against its certificate, and no other: `host.net.connectSecure({ host, port })` on
+  the host `defineIntegration` returns. This template declares `"net": []`, so it reaches nothing; leave the field out and its sockets
+  reach any public server, which suits a protocol whose peers cannot be listed.
+- **Codes, in `uses`.** Each entry is `{ "code": "IPFS_0_1", "why": "..." }`, and `context.use('IPFS_0_1')` returns the code's
+  functions or `null`. The person grants each one at install.
+
+`followsNames: true` makes `{{scheme}}://vitalik.eth` open that name's own site without asking this integration, and `loadingScreen` is the
+title and detail shown over the tab while one of your pages loads.
+
+## The commands
+
+```
+orivon-sdk check      # the manifest as the browser reads it
+orivon-sdk test       # the official vectors of PROTOCOL_0_1, run through the browser's own host
+orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
+orivon-sdk hash       # after an edit to anything under site/
+orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
+orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
+```
+
+`test/protocol.test.ts` runs with vitest and the SDK's test host: `npm install --save-dev vitest @orivon/integration`, then `npx vitest run`.
+
+## Load it in Orivon
+
+In Orivon, Settings > Developer, turn on "Unpacked integrations" once. Then Settings > Integrations > Unpacked > Add folder... and
+choose `site/`. Open `{{scheme}}://hello`. The card shows the bundle hash, which must equal the one `orivon-sdk dev` prints; after an
+edit, run `orivon-sdk hash` and press Reload there.
+
+## Publish it
+
+Put the project in a public git host first: a provider reads the source from `listing.git`, and an integration with none is rated Level 1
+at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and `orivon-sdk listing`, and in the Store's publish
+page pick the `site/` folder and paste the draft's fields.
+
+## Licence
+
+The files this template wrote are MIT-licensed (`LICENSE`). Your own additions are yours: change the licence, and `listing.license`, to
+the one you choose.

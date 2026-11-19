@@ -1,0 +1,17 @@
+{
+  "name": "tunnel",
+  "description": "A tunnel that carries the browser's TCP connections through sockets of its own.",
+  "prompts": [
+    { "key": "package", "label": "Package name", "default": "com.acme.tunnel", "hint": "a package name such as com.example.tunnel" },
+    { "key": "name", "label": "Display name", "default": "Acme tunnel", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" }
+  ],
+  "placeholders": [
+    "orivon-sdk.json",
+    "README.md",
+    "site/.well-known/orivon.json",
+    "site/index.html",
+    "test/relay.test.ts"
+  ],
+  "vendor": ["site/vendor/orivon-integration.js"],
+  "smoke": { "cid": "bafybeihx3wfsppryixx5qzsecgcjvg6kysqbw2ciyfd6l23gviflld43za" }
+}
