@@ -13,7 +13,7 @@ const run = promisify(execFile)
 
 async function exitOf (guard: string, root: string): Promise<{ code: number, out: string }> {
   try {
-    const { stdout } = await run(process.execPath, [join(REPO_ROOT, 'scripts', `${guard}.ts`), root])
+    const { stdout } = await run(process.execPath, [join(REPO_ROOT, 'scripts', `${guard}.ts`), root], { env: { ...process.env, ORIVON_SDK_PRIVATE_WORDS: '' } })
     return { code: 0, out: stdout }
   } catch (error) {
     const failed = error as { code?: number, stderr?: string }
@@ -42,6 +42,27 @@ describe.each(BAD)('%s', (guard, bad, where) => {
     const result = await exitOf(guard, await makeTree({ ...cleanFiles(), ...bad }))
     expect(result.code).toBe(1)
     expect(result.out).toContain(where)
+  })
+})
+
+describe('check-public-words without its list', () => {
+  it('exits 1 and says where to provide the list', async () => {
+    const files = cleanFiles()
+    delete files['.private-words.json']
+    const result = await exitOf('check-public-words', await makeTree(files))
+    expect(result.code).toBe(1)
+    expect(result.out).toContain('.private-words.json')
+    expect(result.out).toContain('ORIVON_SDK_PRIVATE_WORDS')
+  })
+
+  it('has its list kept out of the tree and written by CI before the guard', async () => {
+    const ignore = await readFile(join(REPO_ROOT, '.gitignore'), 'utf8')
+    expect(ignore.split('\n')).toContain('.private-words.json')
+    const workflow = await readFile(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
+    const writes = workflow.indexOf('> .private-words.json')
+    expect(writes).toBeGreaterThan(-1)
+    expect(writes).toBeLessThan(workflow.indexOf('npm run check:public-words'))
+    expect(workflow).toContain('secrets.PRIVATE_WORDS')
   })
 })
 

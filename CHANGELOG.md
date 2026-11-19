@@ -32,6 +32,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `check:public-words` reads its list of words from `.private-words.json` at the root (ignored by
+  git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, never from the tree, and fails when there
+  is none; CI writes the file from the repository secret `PRIVATE_WORDS`.
 - `check:size` and `check:comments` leave the files `SOURCE.json` lists to the side that writes
   them.
 

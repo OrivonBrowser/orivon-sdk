@@ -16,6 +16,9 @@ coverage/
 .env.*
 !.env.example
 
+# The words check:public-words refuses: the list would name what it keeps out
+.private-words.json
+
 # Local state
 .vscode/
 .idea/

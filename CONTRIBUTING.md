@@ -37,8 +37,10 @@ new test shows failing.
 ## Docs, templates and skills
 
 They are published as they are, so they name nothing that is not public:
-`npm run check:public-words` fails on a word of `scripts/private-words.json`. They say what is true
-now and never who decided it, and each sentence says which scope it bounds.
+`npm run check:public-words` fails on a word of a list the maintainers keep outside the repository
+(`.private-words.json`, or the file `ORIVON_SDK_PRIVATE_WORDS` names), so a fork without that list
+cannot run it: the maintainers do. They say what is true now and never who decided it, and each
+sentence says which scope it bounds.
 
 ## Licence of your contribution
 

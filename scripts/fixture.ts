@@ -66,7 +66,7 @@ export function cleanFiles (): Record<string, string> {
     'packages/standards/package.json': manifest('@orivon/standards'),
     'packages/integration/package.json': manifest('@orivon/integration'),
     'packages/sdk/package.json': manifest('@orivon/sdk'),
-    'scripts/private-words.json': JSON.stringify({ _why: 'test', words: ['hidden-thing'] }),
+    '.private-words.json': JSON.stringify({ _why: 'test', words: ['hidden-thing'] }),
     'README.md': `# A page\n\nNothing to hide.\n\n${line}\n`,
     'packages/contracts/README.md': `# Contracts\n\n${line}\n`,
     'scripts/ok.ts': '// Says why.\nexport const ok = true\n'

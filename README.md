@@ -76,6 +76,11 @@ npm run typecheck && npm test && npm run check
 `check:pure` and `check:ambient`. Node 22.18 or newer is the requirement; there is no build step for
 this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains.
 
+`check:public-words` reads its list of words from `.private-words.json` at the repository root (ignored by
+git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, and fails when there is none: the list would
+name what it keeps out, so it is never in the tree, and CI writes it from the repository secret
+`PRIVATE_WORDS`.
+
 Refreshing the copies taken from Orivon is `npm run sync -- <orivon checkout> --commit <sha>`.
 Before a release, `node scripts/check-synced.ts --against <orivon checkout>` rebuilds them from the
 commit `SOURCE.json` records and compares every byte.

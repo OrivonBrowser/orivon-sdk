@@ -9,7 +9,7 @@ agent.
 | `CONTRIBUTING.md` | changing a template, a doc, a guard or the command line |
 | `scripts/lib.ts` and the `scripts/check-*.ts` beside it | adding or changing a guard |
 | `scripts/sync/manifest.ts` | what is synced and from where: changing a copied file's source, or adding one |
-| `scripts/private-words.json` | writing a page under `docs/`, `templates/` or `skills/`, or a README |
+| `.private-words.json` (untracked, see Rule 1) | writing a page under `docs/`, `templates/` or `skills/`, or a README |
 | `SECURITY.md` | touching anything that reads a file, runs a process or handles an address |
 
 This repository is the developer half of Orivon's integrations. The browser, the capability API
@@ -31,9 +31,12 @@ The compatibility line `Synced from Orivon <version> (<short sha>)` in `README.m
 ## Rules
 
 1. **Nothing private in `docs/`, `templates/`, `skills/` or any README.** This repository is
-   published as it is; `npm run check:public-words` reads those places for each word of
-   `scripts/private-words.json` and fails with file and line. A word that is public after all comes
-   off the list with the owner's agreement, never by weakening the guard.
+   published as it is; `npm run check:public-words` reads those places for each word of a list and
+   fails with file and line. The list is never in the tree, because it would name what it keeps
+   out: it is `.private-words.json` at the repository root (ignored by git) or the file named by
+   `ORIVON_SDK_PRIVATE_WORDS`, and CI writes it from the repository secret `PRIVATE_WORDS`. A guard
+   that finds no list fails, it never passes. A word that is public after all comes off the list
+   with the owner's agreement, never by weakening the guard.
 2. **Pages say what is true now**, never who decided it or how it got there; change history is
    git's job.
 3. **Say which scope a sentence bounds**: this repository, this step, or the SDK as planned. A
