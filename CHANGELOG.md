@@ -80,6 +80,26 @@ All notable changes to this repository are recorded here. The format follows
 - `npm run smoke` runs every template through `init`, `check`, `test`, `hash --check`, `pack` and `listing` and the
   project's own tests, and compares the packed CID with the `smoke.cid` the template freezes; CI runs it in the guards job.
 
+- The developer documentation, ten pages under `docs/`: getting started, the manifest, types and codes, hosting,
+  testing, debugging, publishing, getting judged, versioning and the command line. Each opens with who it is for, and
+  `scripts/docs.test.ts` holds the tables of `cli.md` and `types-and-codes.md` and the numbers of `debugging.md` to the code
+  they describe.
+- The Claude Code skill `skills/orivon-integration/` (`SKILL.md`, `new-integration.md`, `testing.md`, `publishing.md`,
+  `traps.md` and a README that says to copy the folder into `.claude/skills/`), and `.claude/skills/orivon-sdk/SKILL.md`
+  for agents working in this repository.
+- `check:docs-links`: every relative link of a page must name a file, and every link into Orivon's repository must name a
+  path a synced file comes from or one that `scripts/doc-link-allowlist.json` lists with its reason; `--against <orivon
+  checkout>` also asks that checkout whether each path exists at the synced commit. `check:size` now reads every page of
+  `docs/`, `skills/`, `templates/` and `packages/*/` and every README, at most 12 KB each.
+- `npm run build:packages`, `stage:packages` and `verify:packed`: the four packages compiled to `dist/` with declarations
+  whose specifiers say `.js` (a consumer's compiler refuses the `.ts` ones, TS5097), each laid out in `out/release/` with a
+  `package.json` that names `dist/`, `templates/` copied into `@orivon/sdk`, and then used from their tarballs alone: a strict
+  NodeNext project compiles an import of each library, and the packed `orivon-sdk` writes, checks, tests and packs a project.
+- `.github/workflows/release.yml`, started by hand with a tag and a `publish` switch (off by default): the checks of CI,
+  `check:published`, `check:public-words --strict`, the synced commit in the public Orivon main, the build and
+  `verify:packed`, and with `publish` `npm publish --provenance --access public` (the secret `NPM_TOKEN`).
+  `.github/workflows/sync.yml`, also by hand, syncs from given Orivon and Store commits and opens a pull request labelled `sync`.
+
 ### Changed
 
 - `loadEntry` runs the classic scripts of a page in a `node:vm` scope made for each load (`window`, `orivonIntegration`,
@@ -95,6 +115,11 @@ All notable changes to this repository are recorded here. The format follows
   `compat.json` entry recorded with `published: false`. The sync records whether its commit is
   reachable from the public Orivon main, refuses one that is not unless `--allow-unpublished` is
   passed, and drops the table's unpublished entries when it syncs a published commit.
+- `orivon-sdk init` finds the templates beside `dist/` in an installed package and the page runtime through the
+  `@orivon/integration` package, so a packed `@orivon/sdk` writes a project on its own; a template's `.gitignore` is stored
+  as `_gitignore` in the package, because npm leaves `.gitignore` out, and written back by `init`; the built command does
+  not re-run itself with the type-stripping flag.
+- `packages/contracts/index.ts` marks its reference to `globals.d.ts` as `preserve`, so the emitted declaration keeps it.
 
 ### Changed
 

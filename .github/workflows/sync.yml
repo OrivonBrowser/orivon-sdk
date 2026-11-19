@@ -1,0 +1,112 @@
+name: Sync from Orivon
+
+# Refreshes the copies taken from Orivon's public repository (and, when asked, the Store site's listing reader) at the
+# commits a person names, and opens a pull request with the result, labelled `sync`. A pull request opened with the
+# default token does not start CI; set the repository secret SYNC_TOKEN to a personal access token that may open pull
+# requests and the checks run on it. Reading the Store site needs the repository secret STORE_TOKEN, a token that may
+# read its repository.
+on:
+  workflow_dispatch:
+    inputs:
+      orivon_commit:
+        description: The full commit of the public Orivon repository to sync from (40 hexadecimal digits)
+        type: string
+        required: true
+      store_commit:
+        description: The full commit of the Store site to copy its listing reader from; empty leaves that copy as it is
+        type: string
+        default: ''
+      store_repository:
+        description: The Store site's repository as owner/name, readable with the secret STORE_TOKEN; needed with store_commit
+        type: string
+        default: ''
+      allow_unpublished:
+        description: Accept a commit the public repositories do not hold yet, recorded as unpublished (a release refuses it)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      # Inputs are read as data, never spliced into a script.
+      - name: The commits are full commits
+        env:
+          ORIVON_COMMIT: ${{ inputs.orivon_commit }}
+          STORE_COMMIT: ${{ inputs.store_commit }}
+          STORE_REPOSITORY: ${{ inputs.store_repository }}
+        run: |
+          [[ "$ORIVON_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "orivon_commit must be 40 hexadecimal digits"; exit 1; }
+          if [ -n "$STORE_COMMIT" ]; then
+            [[ "$STORE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "store_commit must be 40 hexadecimal digits"; exit 1; }
+            [[ "$STORE_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "store_repository must be owner/name when store_commit is set"; exit 1; }
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      # The whole history, so that the sync can tell whether the commit is in the public main and which release tag names it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: OrivonBrowser/orivon-mvp
+          ref: ${{ inputs.orivon_commit }}
+          path: orivon
+          fetch-depth: 0
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: ${{ inputs.store_commit != '' }}
+        with:
+          repository: ${{ inputs.store_repository }}
+          ref: ${{ inputs.store_commit }}
+          path: store
+          token: ${{ secrets.STORE_TOKEN }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Sync
+        env:
+          ORIVON_COMMIT: ${{ inputs.orivon_commit }}
+          STORE_COMMIT: ${{ inputs.store_commit }}
+          ALLOW_UNPUBLISHED: ${{ inputs.allow_unpublished }}
+        run: |
+          printf 'orivon/\nstore/\n' >> .git/info/exclude
+          args=("$GITHUB_WORKSPACE/orivon" --commit "$ORIVON_COMMIT")
+          if [ -n "$STORE_COMMIT" ]; then args+=(--store "$GITHUB_WORKSPACE/store" --store-commit "$STORE_COMMIT"); fi
+          if [ "$ALLOW_UNPUBLISHED" = "true" ]; then args+=(--allow-unpublished); fi
+          npm run --silent sync -- "${args[@]}" | tee "$RUNNER_TEMP/sync-summary.txt"
+
+      # The copies must still agree with what SOURCE.json records; the rest is the pull request's CI.
+      - run: npm run check:synced
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          ORIVON_COMMIT: ${{ inputs.orivon_commit }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then echo "Nothing to sync: the copies already match $ORIVON_COMMIT."; exit 0; fi
+          short="${ORIVON_COMMIT:0:9}"
+          branch="sync/orivon-$short-$GITHUB_RUN_NUMBER"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -A
+          git commit --quiet -m "Sync from Orivon $short" -m "$(cat "$RUNNER_TEMP/sync-summary.txt")"
+          git push origin "HEAD:refs/heads/$branch"
+          gh label create sync --description "Copies refreshed from Orivon" --color 0e8a16 --force
+          gh pr create --base "$BASE" --head "$branch" --title "Sync from Orivon $short" --body-file "$RUNNER_TEMP/sync-summary.txt" --label sync

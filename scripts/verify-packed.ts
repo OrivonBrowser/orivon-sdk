@@ -1,0 +1,213 @@
+// `npm run verify:packed`: the four packages built, staged, packed, and then used the way a developer who installed
+// them would: a project that holds only the tarballs compiles one import of each library under a strict NodeNext
+// `tsconfig.json`, and the packed `orivon-sdk` writes a project, checks, tests and packs it on its own. This is the
+// release's proof that what is published works without this repository; it publishes nothing.
+// Third-party dependencies come from the registry (`--install`, which the release runs) or are linked from this
+// repository's `node_modules` (the default, for a run with no network, which reads the same package files).
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
+import { buildPackages } from './build-packages.ts'
+import { PACKAGES, stagePackages } from './stage-packages.ts'
+import type { PackageName } from './stage-packages.ts'
+
+export const TEMPLATE = 'name-resolution'
+
+/** What the consumer project compiles: one import of each library, the runtime, and the globals the contracts bring. */
+export const CONSUMER_SOURCE = `import type { OrivonIntegrationHost } from '@orivon/contracts'
+import { createOfficialRegistry } from '@orivon/standards'
+import { CODE_META } from '@orivon/standards/codes'
+import compat from '@orivon/standards/compat' with { type: 'json' }
+import { defineIntegration, refuse } from '@orivon/integration'
+import { createTestHost } from '@orivon/integration/test-host'
+
+export const known: number = (createOfficialRegistry().lookup('NAMES_0_3') === null ? 0 : 1) + Object.keys(CODE_META).length + compat.entries.length
+export const testHost: typeof createTestHost = createTestHost
+export const host: OrivonIntegrationHost | undefined = typeof window === 'undefined' ? undefined : window.orivonIntegration
+
+defineIntegration({
+  NAMES_0_3: {
+    async resolve (_context, name) {
+      if (!name.endsWith('.acme')) throw refuse('invalid', 'not a .acme name')
+      return { ownerDefault: null, records: [], provenance: { by: 'consumer check', proven: false } }
+    }
+  }
+}, { id: 'names' })
+`
+
+export const CONSUMER_TSCONFIG = {
+  compilerOptions: {
+    target: 'ES2023',
+    module: 'NodeNext',
+    moduleResolution: 'NodeNext',
+    strict: true,
+    noEmit: true,
+    skipLibCheck: false,
+    resolveJsonModule: true,
+    types: ['node']
+  },
+  include: ['check.ts']
+}
+
+export interface VerifyOptions {
+  /** Install the tarballs and their dependencies with npm, which needs the registry; the default links the dependencies. */
+  install?: boolean
+  /** Where the packages are staged, and the tarballs go beside it: `out/release` and `out/tarballs` by default. */
+  stage?: string
+}
+
+export interface VerifyResult {
+  problems: string[]
+  /** What ran, one line each. */
+  steps: string[]
+  /** The tarballs, in the order they must be published. */
+  tarballs: string[]
+  /** The folder of the consumer project, kept when something failed. */
+  kept?: string
+}
+
+interface Ran {
+  status: number
+  /** Standard output and standard error, in that order. */
+  said: string
+  /** Standard output alone. */
+  out: string
+}
+
+function run (command: string, args: string[], cwd: string): Ran {
+  const ran = spawnSync(command, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32' && command === 'npm' })
+  return { status: ran.status ?? 1, said: `${ran.stdout}${ran.stderr}`.trim(), out: ran.stdout.trim() }
+}
+
+const tail = (text: string): string => text.split('\n').slice(-12).join('\n')
+
+/** The paths of a tarball that should not be in it: TypeScript sources, tests and anything of node_modules; a template's files are a project's, tests included. */
+export function strayFiles (paths: readonly string[]): string[] {
+  return paths.filter((path) => !path.startsWith('templates/') && ((path.endsWith('.ts') && !path.endsWith('.d.ts')) || /\.test\./.test(path) || path.includes('node_modules/')))
+}
+
+function packOne (name: PackageName, folder: string, into: string, problems: string[]): string | undefined {
+  const packed = run('npm', ['pack', folder, '--pack-destination', into, '--json', '--ignore-scripts'], folder)
+  if (packed.status !== 0) {
+    problems.push(`npm pack of ${name} failed:\n${tail(packed.said)}`)
+    return undefined
+  }
+  let listing: Array<{ filename: string, files: Array<{ path: string }> }>
+  try {
+    listing = JSON.parse(packed.out) as typeof listing
+  } catch {
+    problems.push(`npm pack of ${name} printed no listing`)
+    return undefined
+  }
+  const paths = (listing[0]?.files ?? []).map((file) => file.path)
+  for (const stray of strayFiles(paths)) problems.push(`the ${name} tarball holds ${stray}, which is not a file to publish`)
+  for (const wanted of ['package.json', 'LICENSE', 'README.md']) if (!paths.includes(wanted)) problems.push(`the ${name} tarball holds no ${wanted}`)
+  return join(into, listing[0]?.filename ?? '')
+}
+
+/** The dependencies of the staged packages that are not this scope's own: what a consumer's `node_modules` needs besides them. */
+function outsideDependencies (stage: string): string[] {
+  const names = new Set<string>()
+  for (const name of PACKAGES) {
+    const manifest = JSON.parse(readFileSync(join(stage, name, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }
+    for (const dependency of Object.keys(manifest.dependencies ?? {})) if (!dependency.startsWith('@orivon/')) names.add(dependency)
+  }
+  return [...names].sort()
+}
+
+function link (root: string, project: string, dependency: string, problems: string[]): void {
+  const from = join(root, 'node_modules', dependency)
+  if (!existsSync(from)) {
+    problems.push(`${dependency} is not installed in the repository, so it cannot be linked into the consumer project`)
+    return
+  }
+  mkdirSync(dirname(join(project, 'node_modules', dependency)), { recursive: true })
+  symlinkSync(from, join(project, 'node_modules', dependency), process.platform === 'win32' ? 'junction' : 'dir')
+}
+
+function installTarballs (root: string, project: string, tarballs: string[], stage: string, install: boolean, problems: string[]): void {
+  writeFileSync(join(project, 'package.json'), `${JSON.stringify({ name: 'consumer', private: true, type: 'module' }, null, 2)}\n`)
+  if (install) {
+    const done = run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', ...tarballs, '@types/node@24'], project)
+    if (done.status !== 0) problems.push(`npm install of the tarballs failed:\n${tail(done.said)}`)
+    return
+  }
+  for (const [index, name] of PACKAGES.entries()) {
+    const into = join(project, 'node_modules', '@orivon', name)
+    mkdirSync(into, { recursive: true })
+    const unpacked = run('tar', ['-xzf', tarballs[index] as string, '-C', into, '--strip-components=1'], project)
+    if (unpacked.status !== 0) problems.push(`unpacking the ${name} tarball failed:\n${tail(unpacked.said)}`)
+  }
+  for (const dependency of [...outsideDependencies(stage), '@types/node']) link(root, project, dependency, problems)
+}
+
+/** Builds, stages and packs the packages of `root`, and tries them in a consumer project. */
+export async function verifyPacked (root: string = REPO_ROOT, options: VerifyOptions = {}): Promise<VerifyResult> {
+  const stage = options.stage ?? join(root, 'out', 'release')
+  const result: VerifyResult = { problems: [], steps: [], tarballs: [] }
+  const built = await buildPackages(root)
+  if (built.problems.length > 0) return { ...result, problems: built.problems }
+  result.steps.push(`built dist/, ${String(built.declarations)} declaration files rewritten`)
+  const staged = stagePackages(root, stage)
+  if (staged.problems.length > 0) return { ...result, problems: staged.problems }
+  result.steps.push(`staged ${PACKAGES.join(', ')}`)
+
+  const tarballDir = join(dirname(stage), 'tarballs')
+  rmSync(tarballDir, { recursive: true, force: true })
+  mkdirSync(tarballDir, { recursive: true })
+  for (const name of PACKAGES) {
+    const tarball = packOne(name, staged.folders[name], tarballDir, result.problems)
+    if (tarball !== undefined) result.tarballs.push(tarball)
+  }
+  if (result.problems.length > 0) return result
+  result.steps.push(`packed ${String(result.tarballs.length)} tarballs`)
+
+  const project = mkdtempSync(join(tmpdir(), 'orivon-consumer-'))
+  installTarballs(root, project, result.tarballs, stage, options.install === true, result.problems)
+  if (result.problems.length > 0) return { ...result, kept: project }
+  result.steps.push(options.install === true ? 'installed the tarballs with npm' : 'unpacked the tarballs, dependencies linked')
+
+  writeFileSync(join(project, 'check.ts'), CONSUMER_SOURCE)
+  writeFileSync(join(project, 'tsconfig.json'), `${JSON.stringify(CONSUMER_TSCONFIG, null, 2)}\n`)
+  const compiled = run(process.execPath, [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', 'tsconfig.json'], project)
+  if (compiled.status !== 0) result.problems.push(`the consumer project does not compile under a strict NodeNext tsconfig:\n${compiled.said}`)
+  else result.steps.push('the consumer project compiles: one import of each library and a defineIntegration call')
+
+  const cli = join(project, 'node_modules', '@orivon', 'sdk', 'dist', 'src', 'cli.js')
+  const sdk = (args: string[], cwd: string): Ran => run(process.execPath, [cli, ...args], cwd)
+  const answers = ['--package', 'com.acme.names', '--name', 'Acme names', '--namespace', '.acme']
+  const written = sdk(['init', 'demo', '--template', TEMPLATE, ...answers], project)
+  if (written.status !== 0) result.problems.push(`the packed orivon-sdk could not init a project:\n${tail(written.said)}`)
+  else {
+    const demo = join(project, 'demo')
+    for (const args of [['check'], ['test'], ['hash', '--check']]) {
+      const ran = sdk(args, demo)
+      if (ran.status !== 0) result.problems.push(`the packed orivon-sdk ${args.join(' ')} failed in the new project:\n${tail(ran.said)}`)
+    }
+    const packed = sdk(['pack'], demo)
+    const cid = /^CID (\S+)$/m.exec(packed.said)?.[1]
+    const frozen = (JSON.parse(readFileSync(join(root, 'templates', TEMPLATE, 'template.json'), 'utf8')) as { smoke?: { cid?: string } }).smoke?.cid
+    if (packed.status !== 0 || cid === undefined) result.problems.push(`the packed orivon-sdk pack failed in the new project:\n${tail(packed.said)}`)
+    else if (cid !== frozen) result.problems.push(`the project written by the packed orivon-sdk packs to ${cid}, and the template freezes ${String(frozen)}`)
+    if (!existsSync(join(demo, '.gitignore'))) result.problems.push('the project holds no .gitignore: npm leaves it out of the package unless it is stored under another name')
+    const runtime = join(project, 'node_modules', '@orivon', 'integration', 'src', 'index.js')
+    if (readFileSync(join(demo, 'site', 'vendor', 'orivon-integration.js'), 'utf8') !== readFileSync(runtime, 'utf8')) result.problems.push('the project holds a page runtime that is not the one @orivon/integration ships')
+    if (result.problems.length === 0) result.steps.push(`the packed orivon-sdk wrote, checked, tested and packed a ${TEMPLATE} project to the frozen CID`)
+  }
+  if (result.problems.length > 0) return { ...result, kept: project }
+  rmSync(project, { recursive: true, force: true })
+  return result
+}
+
+if (isInvokedDirectly(import.meta.url)) {
+  const result = await verifyPacked(REPO_ROOT, { install: process.argv.includes('--install') })
+  for (const step of result.steps) process.stdout.write(`verify:packed: ${step}\n`)
+  if (result.problems.length > 0) {
+    process.stderr.write(`verify:packed: ${String(result.problems.length)} problem(s)${result.kept === undefined ? '' : `, the consumer project is kept in ${result.kept}`}\n${result.problems.map((line) => `  ${line.replace(/\n/g, '\n  ')}`).join('\n')}\n`)
+    process.exitCode = 1
+  } else {
+    process.stdout.write(`verify:packed: ok · tarballs ${result.tarballs.join(' ')}\n`)
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "packages",
+    "declaration": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "erasableSyntaxOnly": false,
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": [
+    "packages/contracts/index.ts",
+    "packages/contracts/src/**/*.ts",
+    "packages/standards/index.ts",
+    "packages/standards/src/**/*.ts",
+    "packages/standards/generated/**/*.ts",
+    "packages/integration/src/test-host/**/*.ts",
+    "packages/sdk/src/**/*.ts"
+  ]
+}
