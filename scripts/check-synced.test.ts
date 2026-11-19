@@ -227,13 +227,13 @@ describe('checkAgainst', () => {
     git(checkout, 'tag', 'v0.4.1')
     expect(await checkAgainst(root, checkout)).toEqual([
       { file: 'SOURCE.json', what: expect.stringContaining('orivonVersion is null but the release tags of the checkout give 0.4.1') },
-      { file: COMPAT_FILE, what: expect.stringContaining('(its Orivon version is 0.4.1, published true, Developer mode absent)') }
+      { file: COMPAT_FILE, what: expect.stringContaining('(its Orivon version is 0.4.1, published true, Unpacked integrations absent)') }
     ])
     await writeFile(join(root, 'packages/standards/generated/codes.ts'), 'export {}\n')
     expect((await checkAgainst(root, checkout)).map((problem) => problem.file)).toEqual(['SOURCE.json', 'packages/standards/generated/codes.ts', COMPAT_FILE])
   })
 
-  it('reads again whether the commit has Developer mode, whatever the compat entry of the commit says', async () => {
+  it('reads again whether the commit has Unpacked integrations, whatever the compat entry of the commit says', async () => {
     const { root: checkout } = await makeCheckout({ ...ORIVON, 'src/main/unpacked/unpacked-install.ts': 'export const UNPACKED = 1\n' })
     const root = await makeTree({})
     await runSync({ checkout, root, compatPages: [] })
@@ -241,7 +241,7 @@ describe('checkAgainst', () => {
     expect(await checkAgainst(root, checkout)).toEqual([])
     const compat = await readFile(join(root, COMPAT_FILE), 'utf8')
     await writeFile(join(root, COMPAT_FILE), compat.replace('"developerMode": true', '"developerMode": false'))
-    expect(await checkAgainst(root, checkout)).toEqual([{ file: COMPAT_FILE, what: expect.stringContaining('Developer mode present') }])
+    expect(await checkAgainst(root, checkout)).toEqual([{ file: COMPAT_FILE, what: expect.stringContaining('Unpacked integrations present') }])
   })
 
   it('names a published flag that no longer matches what the checkout knows, in either direction', async () => {

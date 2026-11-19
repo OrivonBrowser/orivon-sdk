@@ -14,12 +14,12 @@ tests; it is not a node anyone should rely on until the table is replaced. Say s
 |---|---|
 | `site/chain.js` | the fixed table: chain id, the head block, the accounts and the fees |
 | `site/node.js` | the 16 functions of the read group, and the checks the standard asks of any node |
-| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name` and `codes` |
+| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `codes` and, if you want it, `onTheFly` |
 | `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
 | `test/node.test.ts` | the official vectors, and assertions about your answers and their shape |
 
 Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. `site/vendor/orivon-integration.js` is the
-page runtime, copied in by `init` and never edited.
+page runtime, copied in by `init` and never edited. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it.
 
 ## The code it answers
 
@@ -61,12 +61,17 @@ orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 ```
 
 `test/node.test.ts` runs with vitest and the SDK's test host: `npm install --save-dev vitest @orivon/integration @orivon/standards`, then
-`npx vitest run`. The standard marks the vectors that need a live chain `live`, and both skip them.
+`npx vitest run`. Until the packages are published, run `npm install` and then `npm link --workspace @orivon/integration --workspace @orivon/standards` in a clone of the SDK, and `npm link @orivon/integration @orivon/standards` in your project in place of the install. The standard marks the vectors that need a live chain `live`, and both skip them.
 
 ## Load it in Orivon
 
-In Orivon, Settings > Developer, turn on "Unpacked integrations" once. Then Settings > Integrations > Unpacked > Add folder... and
-choose `site/`. The install runs the same vectors and shows how many passed. The card shows the bundle hash, which must equal the one
+If `orivon-sdk dev` prints a recipe, follow it: the Orivon this SDK is synced to has no Unpacked integrations yet. Otherwise:
+
+1. In Settings > Developer, turn on "Unpacked integrations" (once).
+2. Open the Unpacked view of Integrations.
+3. Press `Add folder...` and choose `site/`.
+
+The install runs the same vectors and shows how many passed. The card shows the bundle hash, which must equal the one
 `orivon-sdk dev` prints. After an edit, run `orivon-sdk hash` and press Reload there.
 
 ## Publish it
@@ -74,6 +79,12 @@ choose `site/`. The install runs the same vectors and shows how many passed. The
 Put the project in a public git host first: a provider reads the source from `listing.git`, and an integration with none is rated Level 1
 at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and `orivon-sdk listing`, and in the Store's publish
 page pick the `site/` folder and paste the draft's fields.
+
+Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+
+- An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
+- A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.
+- Staying reachable: keeping the listing and its bundle served is your own job, and the Store hides a listing whose files it cannot fetch.
 
 ## Another project from this template
 

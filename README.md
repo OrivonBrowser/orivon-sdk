@@ -67,7 +67,7 @@ orivon-sdk/
   packages/integration/   @orivon/integration  MIT  today: the page runtime (one JavaScript file) and the Node test host
   packages/sdk/           @orivon/sdk          BSL  today: the orivon-sdk command line, with init, check, doctor, hash, pack, listing, test and dev
   templates/              one starter per integration type (MIT); today: name-resolution, protocol, tunnel, network-node, web3-score, catalogue, search, component-rust
-  docs/                   today: the ten developer pages
+  docs/                   today: the eleven developer pages
   skills/                 today: orivon-integration, a Claude Code skill for writing an integration
   scripts/                today: the sync tool, the guards and the release scripts, each with its tests
   .github/workflows/      today: ci.yml, release.yml and sync.yml
@@ -83,7 +83,7 @@ The code a developer takes into their own project is MIT, so a published integra
 condition from this repository: `@orivon/contracts`, `@orivon/standards`, `@orivon/integration` and
 the templates are under the [MIT licence](LICENSE-MIT), and each `package.json` says which applies.
 The command line `@orivon/sdk`, the sync tooling, the docs and the rest of the repository are
-BSL 1.1.
+BSL 1.1. Some files of the MIT packages are copied from Orivon: the `NOTICE` each of them carries says which, and under what grant.
 
 ## Verify
 
@@ -100,11 +100,11 @@ this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains. `check:sync
 and a copy with no key both fail, and it rebuilds the two generated files from the copies and fails when
 the committed bytes differ. `check:size` and `check:comments` skip only the paths the manifest yields.
 
-`check:docs-links` reads the pages a developer is sent to (`README.md`, `docs/`, `skills/`, the package pages and the template pages): every relative link must name a file, and every link into Orivon's repository must name a path
-a synced file comes from or one that [`scripts/doc-link-allowlist.json`](scripts/doc-link-allowlist.json) lists with its reason; `--against <orivon checkout>` also asks that checkout whether each linked path exists at the synced commit.
+`check:docs-links` reads the pages a developer is sent to (`README.md`, `docs/`, `skills/`, the package pages and the template pages): every relative link must name a file, and every link into Orivon's repository must carry the commit `SOURCE.json` records and name a path
+a synced file comes from or one that [`scripts/doc-link-allowlist.json`](scripts/doc-link-allowlist.json) lists with its reason; `--against <orivon checkout>` also asks that checkout whether each linked path exists at that commit. A template's README and a skill are copied out of this repository, so they link its pages by their address in `main`, which the guard resolves against the tree here.
 
 `check:licence-files` asks npm what each package would publish and fails when a `LICENSE` that equals
-the root file its `license` field names is not among it.
+the root file its `license` field names is not among it, and, for an MIT package, when its `NOTICE` is not.
 
 `check:public-words` reads every file git tracks, in a clone of the repository, for each word of its list.
 The list is `.private-words.json` at the repository root (ignored by git) or the file
@@ -113,7 +113,7 @@ keeps out, so it is never in the tree, and CI writes it from the repository secr
 a copy taken from Orivon is printed as a warning, since the fix is on the Orivon side or in a re-sync from the
 public repository, and fails only with `--strict`, which the release runs.
 
-Refreshing the copies taken from Orivon is `npm run sync -- <orivon checkout> --commit <sha>`.
+Refreshing the copies taken from Orivon is `npm run sync -- <orivon checkout> --commit <sha>`; it also writes that commit into every link to Orivon's repository on the pages.
 Before a release, `node scripts/check-synced.ts --against <orivon checkout>` rebuilds them from the
 commit `SOURCE.json` records and compares every byte.
 
@@ -138,7 +138,7 @@ depends on the tags the Orivon checkout has fetched.
 
 ## Releasing
 
-[`release.yml`](.github/workflows/release.yml) is started by hand with a tag (`v<version>`) and a `publish` switch, off by default. It runs the checks of CI and the release's own (`check:published`, `check:public-words --strict`, the synced commit in the public Orivon main), builds the four packages to `dist/`, and tries the packed tarballs as a consumer meets them (`npm run verify:packed`); with `publish` it then runs `npm publish --provenance --access public`, which needs the repository secret `NPM_TOKEN`. The source `exports` keep naming `.ts` files: only the staged copy of each `package.json` (`npm run stage:packages`) names `dist/`. [`sync.yml`](.github/workflows/sync.yml), also by hand, syncs from the commits it is given and opens a pull request labelled `sync`; its header names the optional secrets `SYNC_TOKEN` (so that CI runs on that pull request) and `STORE_TOKEN`.
+[`release.yml`](.github/workflows/release.yml) is started by hand with a tag (`v<version>`) and a `publish` switch, off by default. It runs the checks of CI and the release's own (`check:published`, `check:public-words --strict`, the synced commit in the public Orivon main, and each linked Orivon path in it through `check:docs-links --against`), builds the four packages to `dist/`, and tries the packed tarballs as a consumer meets them (`npm run verify:packed`); with `publish` it then runs `npm publish --provenance --access public`, which needs the repository secret `NPM_TOKEN`. The source `exports` keep naming `.ts` files: only the staged copy of each `package.json` (`npm run stage:packages`) names `dist/`. [`sync.yml`](.github/workflows/sync.yml), also by hand, syncs from the commits it is given and opens a pull request labelled `sync`; its header names the optional secrets `SYNC_TOKEN` (so that CI runs on that pull request) and `STORE_TOKEN`.
 
 Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md). Reporting a vulnerability:
 [`SECURITY.md`](SECURITY.md).

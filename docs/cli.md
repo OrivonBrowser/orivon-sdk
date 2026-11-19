@@ -101,7 +101,7 @@ Does the work of `hash`, prints the bundle hash and the steps that load the fold
 `orivon-sdk.json` holds the folders and the words only you can write:
 
 ```json
-{ "sdk": 1, "site": "site", "out": "out", "orivon": "v0.1.0", "listing": { "git": "https://example.com/acme/names.git" } }
+{ "sdk": 1, "site": "site", "out": "out", "listing": { "git": "https://example.com/acme/names.git" } }
 ```
 
-`sdk` is exactly `1`; `site` is the folder holding `.well-known/orivon.json`; `out` is where `pack` writes and must lie outside `site`; `orivon` is the default `--target`; `listing` holds the fields of the Store listing that are yours. A key not in that list is a problem. The table of keys is in the [package page](../packages/sdk/README.md).
+`sdk` is exactly `1`; `site` is the folder holding `.well-known/orivon.json`; `out` is where `pack` writes and must lie outside `site`; `orivon` is optional and sets the default `--target`: a release version or a commit prefix that the compatibility table lists, or the newest entry when it is left out; `listing` holds the fields of the Store listing that are yours. A key not in that list is a problem. The table of keys is in the [package page](../packages/sdk/README.md).

@@ -91,6 +91,21 @@ describe('release.yml', () => {
     expect(run).toContain('https://github.com/OrivonBrowser/orivon-mvp')
   })
 
+  it('asks the public checkout it fetched whether every linked Orivon path exists at the synced commit, before it builds', async () => {
+    const text = await workflow('release.yml')
+    const against = 'npm run check:docs-links -- --against "$RUNNER_TEMP/public"'
+    expect(text).toContain(against)
+    expect(text).toContain('git init --quiet "$RUNNER_TEMP/public"')
+    expect(text.indexOf('merge-base --is-ancestor')).toBeLessThan(text.indexOf(against))
+    expect(commands(text).indexOf(against)).toBeLessThan(commands(text).indexOf('npm run build:packages'))
+  })
+
+  it('checks that each package carries its licence and notice files before anything is published', async () => {
+    const text = await workflow('release.yml')
+    expect(text.indexOf('npm run check:licence-files')).toBeGreaterThan(0)
+    expect(text.indexOf('npm run check:licence-files')).toBeLessThan(text.indexOf('- name: Publish'))
+  })
+
   it('publishes only when asked, dependencies first, with provenance and from the tarballs it verified', async () => {
     const text = await workflow('release.yml')
     const publish = text.slice(text.indexOf('- name: Publish'))

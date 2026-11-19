@@ -79,7 +79,7 @@ export async function generatedProblems (root: string, source: SourceFile): Prom
   }
 }
 
-/** With an Orivon checkout: the generated files rebuilt from the files its commit yields, the version, the published flag and whether Developer mode is there looked up again. */
+/** With an Orivon checkout: the generated files rebuilt from the files its commit yields, the version, the published flag and whether Unpacked integrations are there looked up again. */
 export async function generatedAgainst (
   root: string,
   source: SourceFile,
@@ -90,7 +90,7 @@ export async function generatedAgainst (
   try {
     const compat = disk.get(COMPAT_FILE)?.toString('utf8')
     const rebuilt = generate(plan, { commit: source.commit, orivonVersion: found.version, published: found.published, syncedAt: source.syncedAt, developerMode: found.developerMode }, compat)
-    const seen = `its Orivon version is ${found.version ?? 'none'}, published ${String(found.published)}, Developer mode ${found.developerMode ? 'present' : 'absent'}`
+    const seen = `its Orivon version is ${found.version ?? 'none'}, published ${String(found.published)}, Unpacked integrations ${found.developerMode ? 'present' : 'absent'}`
     return differences(rebuilt, disk, `is not what the generator writes from ${source.commit} of the Orivon checkout (${seen}): ${RESYNC}`)
   } catch (error) {
     if (!(error instanceof SyncError)) throw error

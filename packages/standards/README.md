@@ -1,5 +1,7 @@
 # @orivon/standards
 
+For a developer who tests an integration against the official codes, or who maintains this repository's copy of them, this page says what `@orivon/standards` holds.
+
 The official Standard modules, the pure runner that checks an implementation against them, the validator
 for a module, and the compatibility data of the Orivon versions this repository was synced from. A
 Standard module is the JSON that says what a code such as `NAMES_0_3` means: its functions, their
@@ -62,9 +64,10 @@ integration types, the official codes, the limits (`INTEGRATION_LIMITS`, `USE_LI
 when the contracts have it, and `manifestBytes`, the most bytes a manifest may have) and `integrationShape` (each type's properties, which are required, and the
 literal values of `hosting`, `kinds` and any other property typed as a union of strings), `manifestShape` (the
 same for the manifest's own root properties, with `required`), and the names Orivon keeps for itself:
-`reservedTopLevelDomains`, `reservedSchemes` and `reservedSchemePrefixes`; and `developerMode`, whether that
+`reservedTopLevelDomains`, `reservedSchemes`, `reservedSchemePrefixes` and `reservedTwoLetterLabels` (the two-letter
+labels ISO 3166-1 holds, read from Orivon's `src/protocols/iso-3166-codes.ts`); and `developerMode`, whether that
 Orivon can load an integration from a folder on the computer (the sync records whether `src/main/unpacked/` exists
-at the commit). The four Orivon sources that state `runnable`, the default hosting, the reserved names and the
+at the commit). The five Orivon sources that state `runnable`, the default hosting, the reserved names, the two-letter labels and the
 manifest size limit are recorded under
 `scripts/sync/compat-inputs/<short sha>/` and read with the TypeScript parser; when any changes shape
 the sync stops and says what changed, so the table never holds a guess.
@@ -131,4 +134,4 @@ process that imports it directly needs `--experimental-transform-types`. Its own
 place `erasableSyntaxOnly` is off; it checks the sources with no Node types, so a Node global in them is an
 error, and `tsconfig.tests.json` checks the tests with them.
 
-Licence: [MIT](../../LICENSE-MIT). It is a library a developer takes into their own project.
+Licence: [MIT](../../LICENSE-MIT). It is a library a developer takes into their own project. The files copied from Orivon are covered by the grant in [`NOTICE`](NOTICE).

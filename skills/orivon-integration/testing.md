@@ -2,7 +2,7 @@
 
 For an agent that has written or changed an integration and has to show that it works, this page says which test to run, what each proves, and what only the browser can show.
 
-It holds for the Orivon this SDK version is synced to. The long form is [`docs/testing.md`](../../docs/testing.md).
+It holds for the Orivon this SDK version is synced to. The long form is [`docs/testing.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/testing.md).
 
 ## The order
 
@@ -10,7 +10,7 @@ It holds for the Orivon this SDK version is synced to. The long form is [`docs/t
 2. `orivon-sdk test` loads each page entry in Node and runs the official vectors of each code it provides. It is the browser's own runner, so a vector that passes here passes at install. A failure prints `[integrations] <name> failed its tests for <code>: <function> <reason>` and exits 1.
 3. Your own vitest file, `test/*.test.ts`: the answers that are yours (a table, a parser, an error path). The official vectors are thin: a resolver has two, and one is `live`.
 4. `orivon-sdk hash --check`, so a stale `assets[]` or ddoc shows before the pack does.
-5. Developer mode in the browser, for a component and for what Node cannot see.
+5. The folder loaded in Orivon as an unpacked integration, for a component and for what Node cannot see.
 
 Report the tails of `check` and `test` to the person as they are printed, and say which of the five were run.
 
@@ -36,9 +36,9 @@ t.close()
 - **A result's shape.** The test host returns your answer as given. The browser checks it against the Standard and turns a wrong shape into `invalid`. Assert it with `checkResult(spec, answer)` from `@orivon/standards`, and `createOfficialRegistry().lookup(code)` for the spec.
 - **A sealed page.** Node does not refuse `fetch`, a WebSocket or another origin, and has no DOM: a script can pass here and fail in the browser. Read the script for both.
 - **Time and limits.** Deadlines fire only with `deadlineMs`; the browser's host, call and progress limits do not apply.
-- **A component.** There is no host for WebAssembly components here: `test` says `component, load it in Developer mode to test it`.
+- **A component.** There is no host for WebAssembly components here: `test` says that only the browser runs it, and how to load the folder there.
 - **The network.** `test --live` runs the vectors marked live. Run them before a release, never in a gate that must always pass.
 
 ## When a vector fails
 
-Read the function and the reason in the line. Fix the function, not the vector: a vector is the browser's, and a check weakened to pass is a bug that ships. If the reason names a shape, compare your answer with the Standard's result in [`docs/types-and-codes.md`](../../docs/types-and-codes.md) and its module. If a script throws at load, the line names the script.
+Read the function and the reason in the line. Fix the function, not the vector: a vector is the browser's, and a check weakened to pass is a bug that ships. If the reason names a shape, compare your answer with the Standard's result in [`docs/types-and-codes.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/types-and-codes.md) and its module. If a script throws at load, the line names the script.

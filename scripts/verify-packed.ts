@@ -15,6 +15,9 @@ import type { PackageName } from './stage-packages.ts'
 
 export const TEMPLATE = 'name-resolution'
 
+/** The file that makes the folder `@orivon/sdk` carries a skill Claude Code loads. */
+export const SKILL_FILE = 'skills/orivon-integration/SKILL.md'
+
 /** What the consumer project compiles: one import of each library, the runtime, and the globals the contracts bring. */
 export const CONSUMER_SOURCE = `import type { OrivonIntegrationHost } from '@orivon/contracts'
 import { createOfficialRegistry } from '@orivon/standards'
@@ -88,6 +91,11 @@ export function strayFiles (paths: readonly string[]): string[] {
   return paths.filter((path) => !path.startsWith('templates/') && ((path.endsWith('.ts') && !path.endsWith('.d.ts')) || /\.test\./.test(path) || path.includes('node_modules/')))
 }
 
+/** The files the tarball of `name` must hold: the three every package has, the NOTICE of an MIT package and the skill `@orivon/sdk` carries. */
+export function wantedFiles (name: PackageName, license: unknown): string[] {
+  return ['package.json', 'LICENSE', 'README.md', ...(license === 'MIT' ? ['NOTICE'] : []), ...(name === 'sdk' ? [SKILL_FILE] : [])]
+}
+
 function packOne (name: PackageName, folder: string, into: string, problems: string[]): string | undefined {
   const packed = run('npm', ['pack', folder, '--pack-destination', into, '--json', '--ignore-scripts'], folder)
   if (packed.status !== 0) {
@@ -103,7 +111,8 @@ function packOne (name: PackageName, folder: string, into: string, problems: str
   }
   const paths = (listing[0]?.files ?? []).map((file) => file.path)
   for (const stray of strayFiles(paths)) problems.push(`the ${name} tarball holds ${stray}, which is not a file to publish`)
-  for (const wanted of ['package.json', 'LICENSE', 'README.md']) if (!paths.includes(wanted)) problems.push(`the ${name} tarball holds no ${wanted}`)
+  const license = (JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as { license?: unknown }).license
+  for (const wanted of wantedFiles(name, license)) if (!paths.includes(wanted)) problems.push(`the ${name} tarball holds no ${wanted}`)
   return join(into, listing[0]?.filename ?? '')
 }
 

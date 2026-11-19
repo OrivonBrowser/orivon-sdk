@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
-import { strayFiles, verifyPacked } from './verify-packed.ts'
+import { SKILL_FILE, strayFiles, verifyPacked, wantedFiles } from './verify-packed.ts'
 
 describe('strayFiles', () => {
   it('names a TypeScript source, a test and a node_modules file, and nothing else', () => {
@@ -12,6 +12,15 @@ describe('strayFiles', () => {
 
   it("leaves a template's files alone: a project's test file is TypeScript and is meant to ship", () => {
     expect(strayFiles(['templates/name-resolution/test/resolver.test.ts', 'templates/name-resolution/_gitignore'])).toEqual([])
+  })
+})
+
+describe('wantedFiles', () => {
+  it('asks every tarball for its manifest, licence and README, an MIT one for the NOTICE, and the sdk one for the skill', () => {
+    expect(wantedFiles('contracts', 'MIT')).toEqual(['package.json', 'LICENSE', 'README.md', 'NOTICE'])
+    expect(wantedFiles('integration', 'MIT')).toContain('NOTICE')
+    expect(wantedFiles('sdk', 'BUSL-1.1')).toEqual(['package.json', 'LICENSE', 'README.md', SKILL_FILE])
+    expect(SKILL_FILE.endsWith('/SKILL.md')).toBe(true)
   })
 })
 

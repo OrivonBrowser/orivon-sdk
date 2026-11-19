@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { checkDocsLinks, linksOf, orivonPathsOf, resolveLink, ALLOWLIST_FILE } from './check-docs-links.ts'
+import { checkDocsLinks, linksOf, orivonPathsOf, resolveLink, sdkPathsOf, ALLOWLIST_FILE } from './check-docs-links.ts'
 import { makeTree, removeTrees } from './fixture.ts'
 import { makeCheckout } from './sync/git-fixture.ts'
+import { SDK_REPOSITORY } from './sync/orivon-links.ts'
 import { REPOSITORY, serializeSourceFile } from './sync/source-file.ts'
 
 afterEach(removeTrees)
 
-const BLOB = `${REPOSITORY}/blob/main`
+const COMMIT = 'a'.repeat(40)
+const BLOB = `${REPOSITORY}/blob/${COMMIT}`
+const SDK_BLOB = `${SDK_REPOSITORY}/blob/main`
 const HASH = `sha256:${'0'.repeat(64)}`
 
 function sourceJson (commit: string, froms: string[]): string {
@@ -31,9 +34,19 @@ describe('linksOf', () => {
 })
 
 describe('orivonPathsOf', () => {
-  it('finds a path anywhere, code included, without its fragment, query, trailing punctuation or slash', () => {
-    const text = [`see ${BLOB}/docs/a.md#top.`, `\`${BLOB}/src/contracts/\``, `[x](${BLOB}/docs/b.md?plain=1)`, `${REPOSITORY}/blob/v1/docs/c.md`].join('\n')
-    expect(orivonPathsOf(text)).toEqual([{ target: 'docs/a.md', line: 1 }, { target: 'src/contracts', line: 2 }, { target: 'docs/b.md', line: 3 }])
+  it('finds a path anywhere, code included, without its fragment, query, trailing punctuation or slash, with the ref it names', () => {
+    const text = [`see ${BLOB}/docs/a.md#top.`, `\`${BLOB}/src/contracts/\``, `[x](${BLOB}/docs/b.md?plain=1)`, `${REPOSITORY}/blob/main/docs/c.md`, `${REPOSITORY}/tree/v1/src`, `${REPOSITORY}/pulls`].join('\n')
+    expect(orivonPathsOf(text)).toEqual([
+      { target: 'docs/a.md', line: 1, ref: COMMIT }, { target: 'src/contracts', line: 2, ref: COMMIT }, { target: 'docs/b.md', line: 3, ref: COMMIT },
+      { target: 'docs/c.md', line: 4, ref: 'main' }, { target: 'src', line: 5, ref: 'v1' }
+    ])
+  })
+})
+
+describe('sdkPathsOf', () => {
+  it("finds a path of this repository by its address in main, and no other ref or repository", () => {
+    const text = [`[a](${SDK_BLOB}/docs/a.md#top)`, `${SDK_REPOSITORY}/tree/main/templates`, `${SDK_REPOSITORY}/blob/v1/docs/b.md`, `${REPOSITORY}/blob/main/docs/c.md`].join('\n')
+    expect(sdkPathsOf(text)).toEqual([{ target: 'docs/a.md', line: 1 }, { target: 'templates', line: 2 }])
   })
 })
 
@@ -98,6 +111,7 @@ describe('checkDocsLinks: links into Orivon', () => {
 
   it('accepts a listed path, and names an unlisted one with its page and line', async () => {
     const root = await makeTree({
+      'SOURCE.json': sourceJson(COMMIT, []),
       [ALLOWLIST_FILE]: allowlist(['docs/architecture/integrations.md', 'the normative page, not copied']),
       'docs/a.md': `# A\n[i](${BLOB}/docs/architecture/integrations.md)\n[j](${BLOB}/docs/architecture/other.md)\n`
     })
@@ -129,14 +143,71 @@ describe('checkDocsLinks: links into Orivon', () => {
 
   it('with --against, asks the checkout whether each linked path exists at the recorded commit', async () => {
     const { root: orivon, commit } = await makeCheckout({ 'docs/architecture/here.md': '# here\n', 'src/contracts/manifest.ts': 'export {}\n' })
+    const at = `${REPOSITORY}/blob/${commit}`
     const root = await makeTree({
       'SOURCE.json': sourceJson(commit, ['src/contracts/manifest.ts']),
       [ALLOWLIST_FILE]: allowlist(['docs/architecture/here.md', 'normative'], ['docs/architecture/gone.md', 'normative']),
-      'docs/a.md': `${BLOB}/docs/architecture/here.md\n${BLOB}/docs/architecture/gone.md\n${BLOB}/src/contracts\n`
+      'docs/a.md': `${at}/docs/architecture/here.md\n${at}/docs/architecture/gone.md\n${at}/src/contracts\n`
     })
     expect(await checkDocsLinks(root)).toEqual([])
     expect(await checkDocsLinks(root, { orivonCheckout: orivon })).toEqual([
       { file: 'docs/a.md', line: 2, what: expect.stringContaining(`docs/architecture/gone.md, which Orivon does not hold at ${commit.slice(0, 9)}`) }
+    ])
+  })
+})
+
+describe('checkDocsLinks: the commit a link names', () => {
+  const files = (link: string): Record<string, string> => ({
+    'SOURCE.json': sourceJson(COMMIT, ['src/contracts/manifest.ts']),
+    'docs/a.md': `# A\n${link}\n`
+  })
+
+  it('accepts a link that names the recorded commit', async () => {
+    expect(await checkDocsLinks(await makeTree(files(`[m](${BLOB}/src/contracts/manifest.ts)`)))).toEqual([])
+  })
+
+  it('names the page, line, ref and recorded commit of a link to main, a tag and another commit', async () => {
+    for (const ref of ['main', 'v1.2.0', 'b'.repeat(40)]) {
+      expect(await checkDocsLinks(await makeTree(files(`[m](${REPOSITORY}/blob/${ref}/src/contracts/manifest.ts)`)))).toEqual([
+        { file: 'docs/a.md', line: 2, what: expect.stringContaining(`at ${ref}, and SOURCE.json records ${COMMIT}: run npm run sync`) }
+      ])
+    }
+  })
+
+  it('reads a tree link the same way', async () => {
+    const wrong = await checkDocsLinks(await makeTree(files(`[m](${REPOSITORY}/tree/main/src/contracts)`)))
+    expect(wrong.map((problem) => problem.what)).toEqual([expect.stringContaining('at main, and SOURCE.json records')])
+    expect(await checkDocsLinks(await makeTree(files(`[m](${REPOSITORY}/tree/${COMMIT}/src/contracts)`)))).toEqual([])
+  })
+
+  it('fails every link when SOURCE.json records no commit to name', async () => {
+    const root = await makeTree({ 'docs/a.md': `[m](${BLOB}/src/contracts/manifest.ts)\n` })
+    expect(await checkDocsLinks(root)).toEqual([{ file: 'docs/a.md', line: 1, what: expect.stringContaining('SOURCE.json records no commit to name in the link') }])
+  })
+})
+
+describe('checkDocsLinks: pages copied out of the repository', () => {
+  const tree = { 'docs/a.md': '# A\n', 'templates/t/README.md': '[own](LICENSE) [docs](../../docs/a.md)\n', 'templates/t/LICENSE': 'MIT\n', 'skills/s/SKILL.md': '[page](more.md) [docs](../../docs/a.md)\n', 'skills/s/more.md': '# More\n' }
+
+  it('names a relative link that leaves the template or the skill, with the address to use, and accepts one inside it', async () => {
+    expect(await checkDocsLinks(await makeTree(tree))).toEqual([
+      { file: 'skills/s/SKILL.md', line: 1, what: expect.stringContaining(`which leaves skills/s/: this page is copied out of the repository, so link the page by its address, ${SDK_BLOB}/docs/a.md`) },
+      { file: 'templates/t/README.md', line: 1, what: expect.stringContaining(`which leaves templates/t/: this page is copied out of the repository, so link the page by its address, ${SDK_BLOB}/docs/a.md`) }
+    ])
+  })
+
+  it('leaves the pages that stay in the repository alone', async () => {
+    const root = await makeTree({ 'docs/a.md': '[r](../README.md)\n', 'README.md': '# R\n', 'packages/p/README.md': '[r](../../README.md)\n' })
+    expect(await checkDocsLinks(root)).toEqual([])
+  })
+
+  it('accepts the address of a file or folder here, and names one that is not', async () => {
+    const root = await makeTree({
+      'docs/a.md': '# A\n',
+      'templates/t/README.md': `[a](${SDK_BLOB}/docs/a.md#top) [d](${SDK_REPOSITORY}/tree/main/docs)\n[gone](${SDK_BLOB}/docs/gone.md)\n`
+    })
+    expect(await checkDocsLinks(root)).toEqual([
+      { file: 'templates/t/README.md', line: 2, what: expect.stringContaining('docs/gone.md of this repository by its address, which is no file or folder here') }
     ])
   })
 })

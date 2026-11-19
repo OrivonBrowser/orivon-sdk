@@ -9,7 +9,7 @@ What an integration page imports, and what its tests import. Two parts, MIT-lice
   entry page of a site folder, and runs the official vectors of a code against what the page provided.
 
 In this repository today the package is not published. `@orivon/standards` and `@orivon/contracts` are its only dependencies, and the
-test host is the only part that uses them. Licence: [MIT](../../LICENSE-MIT).
+test host is the only part that uses them. Licence: [MIT](../../LICENSE-MIT). Its [`NOTICE`](NOTICE) says which files of the MIT packages are copied from Orivon.
 
 ## The page runtime
 

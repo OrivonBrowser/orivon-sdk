@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   # Windows and macOS are not run on every push: Actions minutes are shared across the account's
-  # private repositories. A manual run with all_systems adds them to the matrix.
+  # repositories. A manual run with all_systems adds them to the matrix.
   test:
     strategy:
       fail-fast: false

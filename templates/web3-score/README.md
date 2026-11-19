@@ -9,12 +9,12 @@ data only: no page, no code, nothing to run. The files of the format are in `sit
 |---|---|
 | `site/score/provider.json` | the provider's description: its name, and `bucketHexChars` (1 or 2) |
 | `site/score/website/<bucket>.json` | the verdicts about websites, each filed in the bucket its identifier hashes to |
-| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `address` and `outputs` |
+| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, the entry's `id`, `name`, `address` and `outputs`, and, if you want it, `onTheFly` |
 | `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
 | `test/score.test.ts` | the checks that each file keeps to the format |
 
 The two verdicts here are samples about made-up identifiers: replace them. Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone:
-`orivon-sdk hash` writes them.
+`orivon-sdk hash` writes them. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it.
 
 ## How the folder is laid out
 
@@ -58,12 +58,29 @@ orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 
 `test/score.test.ts` runs with vitest alone: `npm install --save-dev vitest`, then `npx vitest run`.
 
+## Load it in Orivon
+
+If `orivon-sdk dev` prints a recipe, follow it: the Orivon this SDK is synced to has no Unpacked integrations yet. Otherwise:
+
+1. In Settings > Developer, turn on "Unpacked integrations" (once).
+2. Open the Unpacked view of Integrations.
+3. Press `Add folder...` and choose `site/`.
+
+Publish `site/score/` at `address` first (see above), or the install question never opens. The card shows the bundle hash, which must equal the one
+`orivon-sdk dev` prints. After an edit, run `orivon-sdk hash` and press Reload there.
+
 ## Publish it
 
 Put the project in a public git host first: a provider reads the source from `listing.git`, and an integration with none is rated Level 1
 at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and `orivon-sdk listing`, and in the Store's publish
 page pick the `site/` folder and paste the draft's fields. Providers are ordered: the person decides which are on and in what
 order, and a verdict is only as good as the evidence behind it.
+
+Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+
+- An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
+- A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.
+- Staying reachable: keeping the listing and its bundle served is your own job, and the Store hides a listing whose files it cannot fetch.
 
 ## Another project from this template
 

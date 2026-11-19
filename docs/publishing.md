@@ -24,7 +24,7 @@ The publish page works only in Orivon, for a person who holds an Orivon ID name 
 - **Required:** `schema`, `title`, `description`, `picture`, `download`, `git`, `reproduce`, `pkg-hash`, `interactionsId`, `package`, `version`, `types`. A key outside the list refuses the listing.
 - **Addresses the Store can verify.** The picture and the download are `ipfs://`, `bzz://` or (for a picture) `ethfs:` addresses; the download is never an `ipns://` name, and an `https://` address alone is never read.
 - **From the project file:** only the words you write, in `listing` of `orivon-sdk.json`: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. The package, version, types, grants and `pkg-hash` are read from the bundle.
-- **`reproduce`** is filled in as `git clone <git> && git checkout v<version> && npx @orivon/sdk@<sdk> hash && npx @orivon/sdk@<sdk> pack  # CID <cid>, pkg-hash <hash>`, so anyone can rebuild the CID from your source. It works once that SDK version is on npm; the tag must be pushed.
+- **`reproduce`** is filled in as `git clone --branch v<version> <git> <package> && cd <package> && npx @orivon/sdk@<sdk> hash && npx @orivon/sdk@<sdk> pack  # CID <cid>, pkg-hash <hash>`, so anyone can rebuild the CID from your source. It works once that SDK version is on npm; the tag must be pushed.
 
 When the reader refuses a draft, `listing` prints the reason and the field, with what to do ([`packages/sdk/commands.md`](../packages/sdk/commands.md)).
 

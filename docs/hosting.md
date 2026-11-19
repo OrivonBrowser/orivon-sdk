@@ -2,7 +2,7 @@
 
 For a developer deciding how an integration runs, this page describes the three hostings (page, component and data), what each is handed, and what each cannot do.
 
-The normative description is Orivon's [integration hosting page](https://github.com/OrivonBrowser/orivon-mvp/blob/main/docs/architecture/integration-hosting.md); the types are the `Integration` interfaces of `@orivon/contracts`. Everything here holds for the Orivon this SDK version is synced to. Which hostings a type has, and which the browser runs, are in [types-and-codes.md](types-and-codes.md).
+The normative description is Orivon's [integration hosting page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/integration-hosting.md); the types are the `Integration` interfaces of `@orivon/contracts`. Everything here holds for the Orivon this SDK version is synced to. Which hostings a type has, and which the browser runs, are in [types-and-codes.md](types-and-codes.md).
 
 ## What is common
 
@@ -36,7 +36,7 @@ defineIntegration({ NAMES_0_3: { async resolve (context, name) { /* ... */ } } }
 
 A component is a WebAssembly component built against the world `orivon:integration@0.1.0`, which `@orivon/contracts` carries as `wit/orivon-integration.wit`. It exports the reactor `orivon:integration/provider` (`call(code, function, args, context)` returns a value or a failure, which the browser reads as `unavailable`) and may export `orivon:integration/background`. It imports `orivon:integration/uses` (its `use`, on its own grants) and `orivon:integration/progress`. Values are the Standard's bounded types, as a table of nodes that is walked to a depth of eight and at most 65,536 nodes.
 
-**Toolchain.** A component is hand work in this SDK version: no template builds one, and `check` verifies `module`, `hash` and `export` while `test` says `component, load it in Developer mode to test it`. Build the `.wasm` with a toolchain that targets the component model (for example Rust with a WASI target), then transpile it with `jco`, as Orivon's `reactorTranspileCommand` does:
+**Toolchain.** The `component-rust` template ([templates.md](templates.md)) is a working component with its build script and its jco step: start from it. `check` verifies `module`, `hash` and `export` while `test` says a component can only be tried in Orivon. To build one yourself, compile the `.wasm` with a toolchain that targets the component model (for example Rust with a WASI target), then transpile it with `jco`, as Orivon's `reactorTranspileCommand` does:
 
 ```
 jco transpile logic/calc.wasm --name calc -o calc.p2 --instantiation async --async-mode jspi --no-nodejs-compat
@@ -44,7 +44,7 @@ jco transpile logic/calc.wasm --name calc -o calc.p2 --instantiation async --asy
 
 The output folder sits beside the module (`logic/calc.wasm` and `logic/calc.p2/`), is part of the bundle, and `hash` is the SHA-256 of the module alone.
 
-**The JSPI lists.** The browser answers some imports and exports with a promise, and jco must be told which: every one named in `ASYNC_IMPORTS` and `ASYNC_EXPORTS` of Orivon's [`jco-output.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/main/src/shim/wasi-p2/jco-output.ts) is asynchronous, and a function with no result stays synchronous. For the integration world they are the import `orivon:integration/uses#call` and the export `orivon:integration/provider#call`, with `orivon:integration/background#run` when the component exports it; for what the WASI imports are, they are the blocking calls of `wasi:io/poll`, `wasi:io/streams` and `wasi:filesystem/types` and the two `finish-` calls of `wasi:sockets`. The install refuses output that lowers an asynchronous import as a synchronous one.
+**The JSPI lists.** The browser answers some imports and exports with a promise, and jco must be told which: every one named in `ASYNC_IMPORTS` and `ASYNC_EXPORTS` of Orivon's [`jco-output.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/src/shim/wasi-p2/jco-output.ts) is asynchronous, and a function with no result stays synchronous. For the integration world they are the import `orivon:integration/uses#call` and the export `orivon:integration/provider#call`, with `orivon:integration/background#run` when the component exports it; for what the WASI imports are, they are the blocking calls of `wasi:io/poll`, `wasi:io/streams` and `wasi:filesystem/types` and the two `finish-` calls of `wasi:sockets`. The install refuses output that lowers an asynchronous import as a synchronous one.
 
 **What a component cannot do.**
 
@@ -52,7 +52,7 @@ The output folder sits beside the module (`logic/calc.wasm` and `logic/calc.p2/`
 - It runs one call at a time in one Worker, and a call past its deadline ends the Worker: the call is `timeout` and the next starts a fresh one.
 - It has no listener and no datagram socket. Glue may never name `wasi:http`, and may name `wasi:sockets` only in a type that reaches the network, which is given sockets only while the person holds that reach; a read or write moves at most 64 KiB.
 - Its glue may not name a core module the site does not publish. The install runs the vectors of its codes in a host of its own, with no network, before the person is asked.
-- It cannot be tried in Node: `orivon-sdk test` has no host for it. Load it in Developer mode ([getting-started.md](getting-started.md)).
+- It cannot be tried in Node: `orivon-sdk test` has no host for it. Load it in Orivon as an unpacked integration ([getting-started.md](getting-started.md)).
 
 ## Data
 
@@ -66,4 +66,4 @@ A data integration has no running code; the browser reads what the entry names. 
 | `standard` | `code`, `module`, `hash` | the definition of one code, as a file of the bundle |
 | `data-gathering` | `endpoint` | an entry with only an `endpoint` and no `entry` is data |
 
-The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/main/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/main/docs/architecture/catalogue-feed.md). `check` reads the entry's members; the content behind an address is the browser's to check.
+The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/catalogue-feed.md). `check` reads the entry's members; the content behind an address is the browser's to check.

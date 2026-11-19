@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkLicenceFiles } from './check-licence-files.ts'
-import { cleanFiles, FIXTURE_LICENCE, FIXTURE_LICENCE_MIT, makeTree, removeTrees } from './fixture.ts'
+import { cleanFiles, FIXTURE_LICENCE, FIXTURE_LICENCE_MIT, FIXTURE_NOTICE, makeTree, removeTrees } from './fixture.ts'
 
 afterEach(removeTrees)
 
@@ -49,5 +49,36 @@ describe('checkLicenceFiles', () => {
 
   it('does not pass for lack of packages', async () => {
     expect(await checkLicenceFiles(await makeTree({ 'package.json': '{}' }))).toEqual([{ file: 'packages', what: expect.stringContaining('there is nothing to check') }])
+  })
+})
+
+describe('the NOTICE of the MIT packages', () => {
+  it('fails for an MIT package with no NOTICE file, naming it', async () => {
+    const files = cleanFiles()
+    delete files['packages/standards/NOTICE']
+    expect(await checkLicenceFiles(await makeTree(files))).toEqual([
+      { file: 'packages/standards/NOTICE', what: expect.stringContaining('is not in what npm pack would publish') }
+    ])
+  })
+
+  it('fails for a NOTICE that the files list of its package leaves out, though the file is there', async () => {
+    const root = await makeTree({ ...cleanFiles(), 'packages/integration/package.json': manifest('MIT') })
+    expect(await checkLicenceFiles(root)).toEqual([
+      { file: 'packages/integration/NOTICE', what: expect.stringContaining('is not in what npm pack would publish') }
+    ])
+  })
+
+  it('fails for a NOTICE whose text is not the one of the other MIT packages', async () => {
+    const root = await makeTree({ ...cleanFiles(), 'packages/integration/NOTICE': `${FIXTURE_NOTICE}more\n` })
+    expect(await checkLicenceFiles(root)).toEqual([
+      { file: 'packages/integration/NOTICE', what: expect.stringContaining('differs from packages/contracts/NOTICE: the packages carry one text') }
+    ])
+  })
+
+  it('asks nothing of a package that is not MIT', async () => {
+    const files = cleanFiles()
+    delete files['packages/standards/NOTICE']
+    const root = await makeTree({ ...files, 'packages/standards/package.json': manifest('BUSL-1.1'), 'packages/standards/LICENSE': FIXTURE_LICENCE })
+    expect(await checkLicenceFiles(root)).toEqual([])
   })
 })

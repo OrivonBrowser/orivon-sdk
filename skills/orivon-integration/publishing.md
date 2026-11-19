@@ -2,7 +2,7 @@
 
 For an agent that prepares an integration for the Orivon Store, this page says what can be done in the project and what only the person can do, and what to hand over.
 
-It holds for this SDK version and the Store reader it carries. The long form is [`docs/publishing.md`](../../docs/publishing.md).
+It holds for this SDK version and the Store reader it carries. The long form is [`docs/publishing.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md).
 
 ## What the agent does
 
@@ -27,7 +27,7 @@ Say, in plain words:
 
 - the CID and `pkg-hash` that `pack` printed, and the path of `out/listing.draft.json`;
 - that the bundle must stay pinned where it can be fetched, or the Store hides the listing;
-- that a Web3 Score provider rates a bundle by its hash, so every new version needs a new verdict, and an unrated integration is held at Level 2 ([`docs/getting-judged.md`](../../docs/getting-judged.md));
+- that a Web3 Score provider rates a bundle by its hash, so every new version needs a new verdict, and an unrated integration is held at Level 2 ([`docs/getting-judged.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/getting-judged.md));
 - that `reproduce` works once the SDK version it names is on npm, and the tag is pushed.
 
 ## Do not
