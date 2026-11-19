@@ -1,0 +1,114 @@
+{
+  "repository": "https://github.com/OrivonBrowser/orivon-mvp",
+  "commit": "389060ba561628c69193938436fd8c4dd0a0ecdf",
+  "orivonVersion": "0.0.0",
+  "syncedAt": "2026-11-19T15:40:18.382Z",
+  "files": {
+    "packages/contracts/src/account-descriptors.ts": {
+      "from": "src/contracts/account-descriptors.ts",
+      "upstream": "sha256:deb777673849aee9d65edfd59f0b14b1f9744fad75b27323f85cfae51ae52dad",
+      "here": "sha256:dc39878bc121fa016d902dd2d355afcb12b756b1fc317fc9e3420a69f38339e2"
+    },
+    "packages/contracts/src/app.ts": {
+      "from": "src/contracts/app.ts",
+      "upstream": "sha256:04709fac1f1c91bbe06d550942af69b526cae04d5455e499b21c64c0395137db",
+      "here": "sha256:6ed12d0293371447d71904ec55a25d3f2efdf5e802640b6bfd6d5e4396280816"
+    },
+    "packages/contracts/src/capability-api.ts": {
+      "from": "src/contracts/capability-api.ts",
+      "upstream": "sha256:3392bf7bbd0a7d5c2b195cc77927aae90ed8a5cb8f6589750f28d7a6351f4e43",
+      "here": "sha256:22cee3c21c14bf0d848f048d20180e5b5a862eb39e636509b56757fe6847fec5"
+    },
+    "packages/contracts/src/devices.ts": {
+      "from": "src/contracts/devices.ts",
+      "upstream": "sha256:8f1b640cd540f530f8ab3853f54ce7f791dfae86ad45b36f5a8fddeca602b021",
+      "here": "sha256:8f1b640cd540f530f8ab3853f54ce7f791dfae86ad45b36f5a8fddeca602b021"
+    },
+    "packages/contracts/src/embed.ts": {
+      "from": "src/contracts/embed.ts",
+      "upstream": "sha256:a24a3fa835f23058db3c1ff29d17cd63da016c6273cf8223105d6604d3dd0cef",
+      "here": "sha256:a24a3fa835f23058db3c1ff29d17cd63da016c6273cf8223105d6604d3dd0cef"
+    },
+    "packages/contracts/src/errors.ts": {
+      "from": "src/contracts/errors.ts",
+      "upstream": "sha256:b54a78cef9bd59b32779d20fc6001053a33fd8002cfb43ef14b1ffe39492aa0d",
+      "here": "sha256:b54a78cef9bd59b32779d20fc6001053a33fd8002cfb43ef14b1ffe39492aa0d"
+    },
+    "packages/contracts/src/handles.ts": {
+      "from": "src/contracts/handles.ts",
+      "upstream": "sha256:27cd4c514a9b98480705ef3953f3c381bdf51bd629b17204820698942643803f",
+      "here": "sha256:9879b71f2655ea9eff29a16f8360a2b00b56ee511e12f301e9f0c9c670f52328"
+    },
+    "packages/contracts/src/index.ts": {
+      "from": "src/contracts/index.ts",
+      "upstream": "sha256:04a9a93d31120c6050451b21c00ba3d11930dae0dc8aac7ce1f5d26e8b967ff4",
+      "here": "sha256:2d98875e7a6d308b5b88a553026b30710eecc5399cd4986017b0d5662fa4af58"
+    },
+    "packages/contracts/src/integration-host.ts": {
+      "from": "src/contracts/integration-host.ts",
+      "upstream": "sha256:e190f33fec308517879b7221d60c4ed5fdcfa367ceff9449b1f6158bf50e6e9a",
+      "here": "sha256:46acc5b4938a18f90363bad477011f6932d4818c6baefdb5339a6c033f9f4dfb"
+    },
+    "packages/contracts/src/integration-protocols.ts": {
+      "from": "src/contracts/integration-protocols.ts",
+      "upstream": "sha256:de4158e10ead863135dac6a37390e9d74dc032b84f50d817c97c55449590db30",
+      "here": "sha256:2fbd5d982871a5df72ee90b977dad39de3f43c9091123cddadae9ddd3eb7ef3b"
+    },
+    "packages/contracts/src/integrations.ts": {
+      "from": "src/contracts/integrations.ts",
+      "upstream": "sha256:e1bc8972161e603d227b67506f76fac4aef10e042f938fb9ef310bc561487943",
+      "here": "sha256:7d4243aebbe7677188d2abab51c2840a9ecfbe42c121bed7a15ba5b8a8e4081f"
+    },
+    "packages/contracts/src/ipc.ts": {
+      "from": "src/contracts/ipc.ts",
+      "upstream": "sha256:a5c68550cef2216e59c7f2c0e2a61021c1bb45272c09d1edadbd271bbfc1d6d6",
+      "here": "sha256:adfc105d37710e448a566ef5b0e6f6ea6a3b94b217d774b4625bf823ee3236d5"
+    },
+    "packages/contracts/src/limits.ts": {
+      "from": "src/contracts/limits.ts",
+      "upstream": "sha256:18a440ad835b48ab37afeee4c661568184ef7f19185bda2ab88a2188688c3711",
+      "here": "sha256:18a440ad835b48ab37afeee4c661568184ef7f19185bda2ab88a2188688c3711"
+    },
+    "packages/contracts/src/manifest.ts": {
+      "from": "src/contracts/manifest.ts",
+      "upstream": "sha256:73ed5503691a6b0e14b107d41ed2c063c2c347a3e6d4417c88389430916610a3",
+      "here": "sha256:62d37366eba9c07115ef10c21c106d61ca9275faf14892c0e3f72572d30f4a04"
+    },
+    "packages/contracts/src/mark.ts": {
+      "from": "src/contracts/mark.ts",
+      "upstream": "sha256:09c613e341dc36384f3eb5d2779cafdc0578185ef9e231fe5905552568ec98fd",
+      "here": "sha256:09c613e341dc36384f3eb5d2779cafdc0578185ef9e231fe5905552568ec98fd"
+    },
+    "packages/contracts/src/net-options.ts": {
+      "from": "src/contracts/net-options.ts",
+      "upstream": "sha256:f2f5f7edf6cbc6113429577b7587b5310660fe04b5b7ee124e0cb32fbec8bc4f",
+      "here": "sha256:f2f5f7edf6cbc6113429577b7587b5310660fe04b5b7ee124e0cb32fbec8bc4f"
+    },
+    "packages/contracts/src/pay.ts": {
+      "from": "src/contracts/pay.ts",
+      "upstream": "sha256:e5a7de5439980ef28806ed038572cce27df640dab244481934827a6c3bab3169",
+      "here": "sha256:d08e72f6344cb99553f915b48ea9a8685ea9c8308d3bbd61ee5fa7a070f6f97d"
+    },
+    "packages/contracts/src/standards.ts": {
+      "from": "src/contracts/standards.ts",
+      "upstream": "sha256:5e545c1a7e3bbe7bd92bac1dce52db1409950b8aee5fcd9cc759e5b2bdc9811c",
+      "here": "sha256:5e545c1a7e3bbe7bd92bac1dce52db1409950b8aee5fcd9cc759e5b2bdc9811c"
+    },
+    "packages/contracts/src/trust.ts": {
+      "from": "src/contracts/trust.ts",
+      "upstream": "sha256:e5bf3aeeeecfc67b223bfc6cf2cea559d6404ecae83b69e890e2f0529d05d30d",
+      "here": "sha256:2e68c940091c2f8e926102e4cbc6a11d105bd9bdc632bed1e737269038fb0653"
+    },
+    "packages/contracts/surface.txt": {
+      "from": "test/app-behaviours/contracts-surface.txt",
+      "upstream": "sha256:460e21f4a6a79af6035626d8422dd0e43f2b54912c4354060b25bccd4353b43f",
+      "here": "sha256:460e21f4a6a79af6035626d8422dd0e43f2b54912c4354060b25bccd4353b43f"
+    },
+    "packages/contracts/wit/orivon-integration.wit": {
+      "from": "resources/wit/orivon-integration.wit",
+      "upstream": "sha256:f99da76eb520c411e41062a6dbb4b883731a54b2caf6755606c99286bf53a255",
+      "here": "sha256:f99da76eb520c411e41062a6dbb4b883731a54b2caf6755606c99286bf53a255"
+    }
+  },
+  "generated": {}
+}

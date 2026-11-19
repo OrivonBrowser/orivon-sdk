@@ -11,8 +11,14 @@ sources and never written twice.
 
 ## In this repository today
 
-**The skeleton only**: workspaces, tooling, licences, guards and CI. The four packages are empty
-stubs and no command below exists yet; they land step by step, each as its own change.
+**The skeleton, the sync tool and `@orivon/contracts`.** Workspaces, tooling, licences, guards and
+CI, plus `npm run sync`, which copies the files Orivon owns from one of its commits and records each
+with a hash in [`SOURCE.json`](SOURCE.json); [`scripts/sync/manifest.ts`](scripts/sync/manifest.ts)
+lists what is copied and from where. The first thing it copies is the capability API and the
+integration types, shipped as `@orivon/contracts`. The other three packages are empty stubs and no
+command below exists yet; they land step by step, each as its own change.
+
+Synced from Orivon 0.0.0 (389060ba5)
 
 ## The path this repository is building towards
 
@@ -35,14 +41,14 @@ orivon-sdk listing                   # out/listing.draft.json, read back by the 
 
 ```
 orivon-sdk/
-  packages/contracts/     @orivon/contracts    MIT  today: stub. The capability API and integration types
+  packages/contracts/     @orivon/contracts    MIT  today: the capability API and integration types, synced from Orivon
   packages/standards/     @orivon/standards    MIT  today: stub. Official codes, attributes, compatibility data
   packages/integration/   @orivon/integration  MIT  today: stub. Page runtime and Node test host
   packages/sdk/           @orivon/sdk          BSL  today: stub. The orivon-sdk command line
   templates/              one starter per integration type (MIT)
   docs/                   developer documentation
   skills/                 a Claude Code skill for writing an integration
-  scripts/                today: the guards and their tests. As planned: the sync tool
+  scripts/                today: the sync tool and the guards, each with its tests
   .github/workflows/      today: ci.yml
 ```
 
@@ -66,9 +72,13 @@ npm run typecheck && npm test && npm run check
 ```
 
 `npm run check` runs every guard in turn and stops at the first failure: `check:size`,
-`check:comments`, `check:no-secrets`, `check:public-words` and `check:version`. Node 22.18 or newer
-is the requirement; there is no build step for this repository's own tooling, as
-[`CLAUDE.md`](CLAUDE.md) explains.
+`check:comments`, `check:no-secrets`, `check:public-words`, `check:version`, `check:synced`,
+`check:pure` and `check:ambient`. Node 22.18 or newer is the requirement; there is no build step for
+this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains.
+
+Refreshing the copies taken from Orivon is `npm run sync -- <orivon checkout> --commit <sha>`.
+Before a release, `node scripts/check-synced.ts --against <orivon checkout>` rebuilds them from the
+commit `SOURCE.json` records and compares every byte.
 
 Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md). Reporting a vulnerability:
 [`SECURITY.md`](SECURITY.md).

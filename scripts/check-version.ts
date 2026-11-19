@@ -1,8 +1,12 @@
 // The four packages release together: each package.json carries the root's
 // version, so a release is one number and the compatibility table has one row.
+// The line that says which Orivon version and commit the copies came from is
+// read from SOURCE.json and must be the same on every page that states it.
 import { join } from 'node:path'
 import { isInvokedDirectly, readText, report, rootFromArgv, walk } from './lib.ts'
 import type { Problem } from './lib.ts'
+import { COMPAT_PAGES, compatLine, findCompatLine } from './sync/readme-line.ts'
+import { SOURCE_FILE, parseSourceFile, readSourceText } from './sync/source-file.ts'
 
 export const PACKAGES = ['contracts', 'standards', 'integration', 'sdk'] as const
 
@@ -28,6 +32,22 @@ async function readVersion (root: string, file: string, problems: Problem[]): Pr
   return version
 }
 
+async function checkCompatLines (root: string, problems: Problem[]): Promise<void> {
+  const text = await readSourceText(root)
+  if (text === undefined) return
+  const parsed = parseSourceFile(text)
+  if ('problem' in parsed) {
+    problems.push({ file: SOURCE_FILE, what: `${parsed.problem}: the compatibility line cannot be checked` })
+    return
+  }
+  const expected = compatLine(parsed.source.orivonVersion, parsed.source.commit)
+  for (const page of COMPAT_PAGES) {
+    const found = await readText(root, page).then((content) => (content === undefined ? undefined : findCompatLine(content)), () => undefined)
+    if (found === undefined) problems.push({ file: page, what: `needs the line "${expected}", which ${SOURCE_FILE} gives` })
+    else if (found !== expected) problems.push({ file: page, what: `says "${found}" but ${SOURCE_FILE} gives "${expected}": run npm run sync, never edit the line alone` })
+  }
+}
+
 export async function checkVersion (root: string): Promise<Problem[]> {
   const problems: Problem[] = []
   const rootVersion = await readVersion(root, 'package.json', problems)
@@ -41,6 +61,7 @@ export async function checkVersion (root: string): Promise<Problem[]> {
       problems.push({ file, what: `version ${version} differs from the root's ${rootVersion}: the packages release together` })
     }
   }
+  await checkCompatLines(root, problems)
   return problems
 }
 

@@ -16,3 +16,25 @@ All notable changes to this repository are recorded here. The format follows
 - Five guards, each with a test that shows it failing: `check:size`, `check:comments`,
   `check:no-secrets`, `check:public-words` and `check:version`; `npm run check` runs them in turn.
 - CI that runs the typecheck, the tests and each guard as a step of its own.
+- The sync tool, `npm run sync -- <orivon checkout> --commit <sha>`: it copies the files listed in
+  `scripts/sync/manifest.ts` from one Orivon commit with `git archive`, rewrites their module
+  specifiers to the `.ts` spelling, refuses a copy that imports anything outside its package, and
+  records the commit and the hash of every file in `SOURCE.json`.
+- `@orivon/contracts`: the capability API and integration types, the snapshot of their surface and
+  the WIT file, synced from Orivon, with hand-written `globals.d.ts` for `window.orivon` and
+  `window.orivonIntegration` and a consumer test that the package root brings them.
+- Three guards, each with a test that shows it failing: `check:synced` (every copy hashes to
+  `SOURCE.json`, nothing unrecorded sits among them, and with `--against <orivon checkout>` the
+  copies are rebuilt from the recorded commit and compared byte for byte), `check:pure` (a copy
+  imports only siblings in its package, or `@orivon/contracts`) and `check:ambient` (the globals
+  match what the contracts say). `check:version` also compares the compatibility line of the READMEs
+  with `SOURCE.json`.
+
+### Changed
+
+- `check:size` and `check:comments` leave the files `SOURCE.json` lists to the side that writes
+  them.
+
+### Synced from Orivon
+
+- Synced from Orivon 389060ba5 (0.0.0)

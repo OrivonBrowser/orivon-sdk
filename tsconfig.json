@@ -5,6 +5,7 @@
     "scripts/**/*.ts",
     "packages/*/src/**/*.ts",
     "packages/*/*.ts",
+    "packages/*/tests/**/*.ts",
     "templates/**/*.ts"
   ],
   "exclude": ["**/node_modules", "out", "dist"]

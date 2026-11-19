@@ -4,5 +4,20 @@
   "private": true,
   "type": "module",
   "description": "The orivon.* capability API and the integration types, as TypeScript types",
-  "license": "MIT"
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "default": "./index.ts"
+    }
+  },
+  "files": [
+    "index.ts",
+    "globals.d.ts",
+    "src",
+    "surface.txt",
+    "wit",
+    "README.md"
+  ]
 }

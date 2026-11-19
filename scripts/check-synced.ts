@@ -1,0 +1,119 @@
+// A copy of an Orivon file is never edited here, so every one must hash to what
+// SOURCE.json recorded when the sync wrote it, and nothing may sit among them
+// that the sync did not write. With `--against <orivon checkout>` the copies are
+// also rebuilt from the commit SOURCE.json names and compared byte for byte:
+// the local release checklist, since CI has no Orivon checkout.
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { isInvokedDirectly, report, rootFromArgv, walk } from './lib.ts'
+import type { Problem } from './lib.ts'
+import { archiveFiles, orivonVersionOf } from './sync/archive.ts'
+import { MANIFEST, syncedDirectories } from './sync/manifest.ts'
+import type { SyncEntry } from './sync/manifest.ts'
+import { archivePaths, buildPlan } from './sync/plan.ts'
+import type { PlannedFile } from './sync/plan.ts'
+import { SOURCE_FILE, parseSourceFile, readSourceText, sha256 } from './sync/source-file.ts'
+import type { SourceFile } from './sync/source-file.ts'
+import { SyncError } from './sync/sync-error.ts'
+
+export interface SyncedOptions {
+  /** The directories the sync owns outright, as the manifest gives them. */
+  directories?: readonly string[]
+  manifest?: readonly SyncEntry[]
+}
+
+const RESYNC = 'run npm run sync -- <orivon checkout> --commit <sha>'
+
+async function readSource (root: string): Promise<{ source: SourceFile } | { problems: Problem[] }> {
+  const text = await readSourceText(root)
+  if (text === undefined) return { problems: [{ file: SOURCE_FILE, what: `is missing: ${RESYNC}` }] }
+  const parsed = parseSourceFile(text)
+  return 'problem' in parsed ? { problems: [{ file: SOURCE_FILE, what: parsed.problem }] } : parsed
+}
+
+function isSafePath (path: string): boolean {
+  return !path.startsWith('/') && !path.split('/').includes('..')
+}
+
+export async function checkSynced (root: string, options: SyncedOptions = {}): Promise<Problem[]> {
+  const read = await readSource(root)
+  if ('problems' in read) return read.problems
+  const { source } = read
+  const problems: Problem[] = []
+  if (!/^[0-9a-f]{40}$/.test(source.commit)) {
+    problems.push({ file: SOURCE_FILE, what: `commit "${source.commit}" is not a 40-hex sha: a branch name moves, a sha does not` })
+  }
+  for (const [path, entry] of Object.entries(source.files)) {
+    if (!isSafePath(path)) {
+      problems.push({ file: SOURCE_FILE, what: `lists "${path}", which is not a path inside the repository` })
+      continue
+    }
+    const bytes = await readFile(join(root, path)).catch(() => undefined)
+    if (bytes === undefined) problems.push({ file: path, what: `is listed in ${SOURCE_FILE} but missing: restore it from git, or ${RESYNC}` })
+    else if (sha256(bytes) !== entry.here) problems.push({ file: path, what: `differs from ${SOURCE_FILE}: a synced file is never edited by hand; restore it from git, or ${RESYNC}` })
+  }
+  for (const directory of options.directories ?? syncedDirectories(options.manifest ?? MANIFEST)) {
+    for (const file of await walk(join(root, directory))) {
+      if (source.files[`${directory}${file}`] === undefined) {
+        problems.push({ file: `${directory}${file}`, what: `is in a synced directory but not in ${SOURCE_FILE}: a synced directory holds only what the sync wrote; move it elsewhere or delete it` })
+      }
+    }
+  }
+  return problems
+}
+
+async function rebuild (checkout: string, source: SourceFile, manifest: readonly SyncEntry[]): Promise<{ plan: PlannedFile[], version: string } | Problem> {
+  try {
+    const archived = await archiveFiles(checkout, source.commit, [...archivePaths(manifest), 'package.json'])
+    return { version: orivonVersionOf(archived), plan: buildPlan(archived, manifest) }
+  } catch (error) {
+    if (!(error instanceof SyncError)) throw error
+    return { file: SOURCE_FILE, what: `cannot be checked against ${source.commit}: ${error.message}` }
+  }
+}
+
+/** Rebuilds the copies from the commit `SOURCE.json` records and reports every difference from what is here. */
+export async function checkAgainst (root: string, checkout: string, options: SyncedOptions = {}): Promise<Problem[]> {
+  const read = await readSource(root)
+  if ('problems' in read) return read.problems
+  const { source } = read
+  const rebuilt = await rebuild(checkout, source, options.manifest ?? MANIFEST)
+  if ('what' in rebuilt) return [rebuilt]
+  const { plan, version } = rebuilt
+  const problems: Problem[] = []
+  if (version !== source.orivonVersion) {
+    problems.push({ file: SOURCE_FILE, what: `orivonVersion is ${source.orivonVersion} but package.json of ${source.commit} says ${version}` })
+  }
+  const recorded = new Set(Object.keys(source.files))
+  for (const file of plan) {
+    recorded.delete(file.to)
+    const entry = source.files[file.to]
+    if (entry === undefined) {
+      problems.push({ file: file.to, what: `is copied from ${file.from} at ${source.commit} but not in ${SOURCE_FILE}` })
+      continue
+    }
+    if (entry.from !== file.from || entry.upstream !== file.upstreamHash || entry.here !== file.hereHash) {
+      problems.push({ file: file.to, what: `is recorded differently from ${file.from} at ${source.commit}: ${RESYNC}` })
+    }
+    const bytes = await readFile(join(root, file.to)).catch(() => undefined)
+    if (bytes === undefined || !bytes.equals(file.here)) problems.push({ file: file.to, what: `is not byte for byte what ${file.from} at ${source.commit} becomes: ${RESYNC}` })
+  }
+  for (const path of recorded) problems.push({ file: path, what: `is in ${SOURCE_FILE} but ${source.commit} no longer yields it: ${RESYNC}` })
+  return problems
+}
+
+if (isInvokedDirectly(import.meta.url)) {
+  const args = process.argv.slice(2)
+  const at = args.indexOf('--against')
+  const checkout = at === -1 ? undefined : args[at + 1]
+  if (at !== -1 && checkout === undefined) {
+    process.stderr.write('check:synced: --against needs an Orivon checkout\n')
+    process.exitCode = 1
+  } else {
+    const rest = at === -1 ? args : args.filter((_arg, index) => index !== at && index !== at + 1)
+    const root = rootFromArgv(['', '', ...rest])
+    const problems = await checkSynced(root)
+    if (checkout !== undefined) problems.push(...await checkAgainst(root, checkout))
+    report('check:synced', problems)
+  }
+}

@@ -1,0 +1,252 @@
+// Transcribed from docs/architecture/integration-hosting.md, section "The page-hosted API".
+//
+// integration-host.ts - What a page-hosted integration is handed to answer with
+//
+// The only global of this file, `window.orivonIntegration`, exists in the
+// sealed host document of an integration whose `hosting` is `page`, and in no other document: an ordinary
+// tab, a Web3site's own page and a dashboard never see it. A component
+// reaches the same operations through the WIT world in
+// resources/wit/orivon-integration.wit.
+
+import type { OrivonNet } from './capability-api.ts'
+import type { StandardCode, OrivonUse } from './standards.ts'
+
+/**
+ * What the browser hands a function of a provided code with each call, and
+ * nothing more: how deep the chain of calls is, when the answer is no longer
+ * wanted, a signal that fires then, the calls it may make and a way to say
+ * what it is doing. It names neither the site, nor the request the call
+ * serves, nor the code as the asker wrote it: an integration learns what its
+ * own call carries and nothing of what the person browses.
+ */
+export interface IntegrationCallContext {
+  /** 1 for a call a site or the browser made, one more for each call made inside it; past 4 the browser refuses it `'limit'`. */
+  readonly depth: number
+  /** Milliseconds since the epoch at which the call is over. A nested call inherits what is left. */
+  readonly deadlineAt: number
+  /**
+   * Fires when the answer is no longer wanted: the deadline passed or the asker left. For a function that streams
+   * its result, also when the asker cancels the stream or the stream is cut off for waiting too long between items,
+   * for running too long in all, or for an item or a final value the browser refused.
+   */
+  readonly signal: AbortSignal
+  /**
+   * `orivon.use` for this call: what it asks carries the request this call
+   * serves, what is left of its deadline and depth + 1. A nested call made
+   * through `OrivonIntegrationHost.use` instead is a call on the
+   * integration's own behalf.
+   */
+  readonly use: OrivonUse
+  /**
+   * Says what this call is doing now, for the loading screen of the page load it serves. The rules bind every browser that
+   * hands out a context, and an integration may rely on each:
+   * - Always present. A call that serves no page load (a site's own `orivon.use`, a background task, a check the person does
+   *   not watch) gets one that does nothing, and the integration is never told which it has: it cannot behave differently
+   *   for a screen that is watched.
+   * - Never throws and returns nothing. A line that breaks a rule below, a line after the call ended and a flood of lines are
+   *   dropped without a word.
+   * - Plain text. The browser shows it attributed to this integration, under the row or resolver name the person knows it
+   *   by, never as the browser's own words; markup is shown as the characters it is written in and never rendered, and
+   *   control characters and direction overrides are removed.
+   * - At most 100 characters; a longer line is cut with an ellipsis. `detail` replaces the last line, so only the latest is
+   *   kept, and `fraction`, when given, is how far along the call is, between 0 and 1: any other number is ignored.
+   * - Merged to the screen's rate: lines come as often as the integration likes, the screen takes the latest a few times a
+   *   second, and a line replaced before it was shown is never shown.
+   */
+  readonly progress: (detail: string, fraction?: number) => void
+}
+
+/**
+ * One function of a provided code. `context` comes first, then the
+ * positional arguments the standard defines, already checked against its
+ * shape. The result is checked against the shape the standard defines
+ * before the asker sees it. A function that throws is answered `'unavailable'`
+ * to the asker, so the router walks the person's order to the next provider;
+ * the same holds for a failure a component returns. `'invalid'`, `'timeout'`
+ * and `'limit'` come only from the browser's own checks.
+ *
+ * A function whose standard declares a stream (`result.kind` is `'stream'`)
+ * returns an async iterable instead, such as an async generator: each value it
+ * yields is an item, and the value it returns when it finishes is the final
+ * value. The browser reads it one item at a time, checks each item and the
+ * final value against the shapes the standard declares, and passes them on as
+ * the asker's `CodeStream`. `context.signal` fires when the asker cancels, when
+ * the stream waits too long for an item or runs too long in all, and the
+ * browser then calls the iterator's `return()`; items yielded after that are
+ * dropped. A function that throws before it has yielded its first item is
+ * answered `'unavailable'`, so the router walks on to the next provider; one
+ * that throws after an item has gone out ends the stream with `'unavailable'`
+ * and no other provider takes over, since that would splice two providers'
+ * answers. A stream function that returns a plain value, or a plain function
+ * that returns an iterable, gives an answer of the wrong shape, and the call
+ * ends `'invalid'` as it does for an item that breaks its shape.
+ */
+export type IntegrationFunction = (
+  context: IntegrationCallContext,
+  ...args: readonly unknown[]
+) => unknown
+
+/**
+ * The functions an integration implements for one code, by the names the
+ * standard's module defines. Frozen when `provide` takes it.
+ */
+export type IntegrationImplementation = Readonly<Record<string, IntegrationFunction>>
+
+/** Where a tunnel is asked to reach, and for whom. */
+export interface TunnelTarget {
+  readonly host: string
+  readonly port: number
+  /**
+   * A token that stays the same for every connection of one identity the browser keeps apart (a site, a profile, a temporary
+   * session, a node) and differs between identities, so a tunnel that isolates its circuits by it, as Tor does by a SOCKS
+   * sign-in, gives each identity circuits of its own. It names no origin and cannot be turned back into one; the browser does
+   * not check that the tunnel uses it.
+   */
+  readonly isolation: string
+}
+
+/** One stream of tunnelled traffic, as the plaintext bytes of the connection. */
+export interface TunnelStream {
+  readonly readable: ReadableStream<Uint8Array>
+  readonly writable: WritableStream<Uint8Array>
+}
+
+/** Opens one stream to `target`, through the tunnel the integration runs. */
+export type TunnelOpener = (target: TunnelTarget) => Promise<TunnelStream>
+
+/** The most steps one plan may declare, and the most characters of a step's reason. */
+export const AGENT_PLAN_LIMITS = { steps: 16, whyChars: 160 } as const
+
+/** One call an AI agent intends to make. */
+export interface AgentPlanStep {
+  /** A code the agent's entry declares in `uses`. */
+  readonly code: StandardCode
+  /** A function of that code. */
+  readonly fn: string
+  /**
+   * Why the agent intends the call, in its own words: plain text of at most `AGENT_PLAN_LIMITS.whyChars` characters. The browser shows it
+   * beside the call under a label saying the agent wrote it, never as the browser's own words, and never as markup.
+   */
+  readonly why: string
+}
+
+/**
+ * The ways the person can put an AI agent, each a choice of how much the browser asks about the agent's calls. Only the person chooses one, in the
+ * browser's own interface; the agent reads it with `OrivonAgentHost.mode` and can never set it.
+ */
+export const AGENT_MODES = ['manual', 'edits', 'plan', 'auto'] as const
+
+export type AgentMode = typeof AGENT_MODES[number]
+
+/** What only an AI agent's host is handed. */
+export interface OrivonAgentHost {
+  /**
+   * Declares what the agent intends before it makes a call that asks the person. The browser draws a card listing the steps in each group's
+   * own words, and resolves once the person has pressed Go ahead. A plan replaces the one before it.
+   *
+   * Rejects `'denied'` when the person presses Not now or closes the card, and when the agent is stopped meanwhile; `'invalid'` for no steps,
+   * more than `AGENT_PLAN_LIMITS.steps`, a step whose code the entry does not declare in `uses`, whose function the code does not define, or
+   * whose reason is not text within `AGENT_PLAN_LIMITS.whyChars`; `'limit'` while an earlier plan is still on the card.
+   *
+   * A call of a function that writes or spends, or that reaches an Account, goes through only if it is in the plan the person has accepted
+   * and the plan has not ended: a call outside it makes the browser draw a card for the changed plan first, and its refusal reaches the
+   * agent as `'denied'`, which says no more than that the person did not allow it. A plan ends when the agent declares another, when the person
+   * stops the agent and after a time the browser fixes. In `'manual'` mode a call that writes or spends is also confirmed by the person each time,
+   * never for the session; the browser's question shows the facts of the call, and beside them this step's `why`. The other modes answer some of
+   * these questions themselves (see `mode`); none answers the Account's or a payment's own sheet.
+   *
+   * In `'plan'` mode every plan ends with a card that has three presses. Go ahead, ask each change and Go ahead, edit automatically resolve, and
+   * the agent is in `'manual'` or `'edits'` mode from then on; Keep planning rejects `'denied'` and the agent stays in `'plan'` mode.
+   */
+  plan(steps: readonly AgentPlanStep[]): Promise<void>
+
+  /**
+   * The mode the person has put this agent in, as it is now. It can change between two calls, because the person can change it at any time and a
+   * press on the Go ahead of a plan card in `'plan'` mode changes it too, so an agent reads it again at the start of each piece of work and never
+   * keeps what it read. Nothing here sets a mode, and no call of the agent does. What each means for the agent:
+   * - `'manual'`: a plan is declared before a call that writes or spends, and each such call is confirmed by the person one by one. The default.
+   * - `'edits'`: a call whose effect stays on this computer goes ahead with no question and no plan. A call that sends something out, signs with an
+   *   Account or pays still needs a plan and the person's confirmation each time.
+   * - `'plan'`: the agent may read and look. Every call that would change something is refused `'denied'` with no question to the person, so none
+   *   should be tried. The agent ends by telling the person its plan in words and declaring it with `plan`; the person approves it, which lets the
+   *   same task go on in `'manual'` or `'edits'` mode, or asks for more planning.
+   * - `'auto'`: the browser asks none of the questions it keeps for an agent: no plan card, no confirmation of a call, no question about an address
+   *   the agent wrote itself. The Account's and the payment's own sheets, a provider's own question and the grant of a group the agent does not hold
+   *   still ask, and the agent acts only on what the person asked.
+   *
+   * Rejects `'denied'` once the agent has been switched off.
+   */
+  mode(): Promise<AgentMode>
+}
+
+/**
+ * `window.orivonIntegration`: how a page-hosted integration answers the
+ * browser. It holds no caller, no site and no one on whose behalf a call
+ * runs; what it can do is what its type and the grants the person made at
+ * install allow.
+ */
+export interface OrivonIntegrationHost {
+  /** The version of this surface. */
+  readonly version: 0
+
+  /**
+   * Answers a code. Once per code the integration declares in its manifest
+   * entry: a second call for a code, or a call for a code the entry does not
+   * declare, throws `'invalid'`. A declared code is one of the entry's
+   * `codes` or, for a type without `codes`, the code its type answers
+   * (`NAMES_0_1` for `name-resolution`, and likewise for the others the
+   * module registry maps); a `tunnel` entry provides no code and uses
+   * `provideTunnel`. The functions are checked against the
+   * standard's module at the call: a name the module does not define, a
+   * function the module defines and the implementation lacks, or a group
+   * the core answers itself (`coreAnswered`) throws `'invalid'`, so an
+   * integration implements the groups it provides and never the core's.
+   * A call the browser makes before `provide` has run for its code is
+   * answered `'unavailable'`.
+   */
+  provide(code: StandardCode, implementation: IntegrationImplementation): void
+
+  /**
+   * Asks the browser for standard codes, as `orivon.use` does for a site and
+   * with the same rules, on the integration's own grants: the codes its entry
+   * declares in `uses`, as the person granted them at install. Never the
+   * grants of the site or the request it serves. This `use` is for calls on
+   * the integration's own behalf (a fresh request, depth 1); a call that
+   * serves an inbound one goes through `IntegrationCallContext.use`.
+   */
+  readonly use: OrivonUse
+
+  /**
+   * Opens connections of its own. Present only on an integration whose type
+   * reaches the network (a network node, data gathering or a tunnel) and
+   * which holds that reach; absent on every other type, so a logic type has
+   * no way out but codes. The same operations, checks and errors as
+   * `orivon.net`, and the person's route for the integration's origin
+   * beneath them.
+   */
+  readonly net?: Pick<OrivonNet, 'connect' | 'connectSecure' | 'lookup'> & {
+    /**
+     * The servers of the integration's `net` list that it holds now, each as written there; absent when it lists none, so
+     * its sockets reach any public server. The browser reads this once, when it starts the host, and a change of the servers
+     * held ends the host, which it starts again: the list stands for the host's life.
+     */
+    readonly servers?: readonly string[]
+  }
+
+  /**
+   * Registers the opener the browser calls to carry its own traffic. Present
+   * only on an integration whose entry declares type `tunnel`; absent on
+   * every other. Once: a second call throws `'invalid'`. The browser calls
+   * `open` for each connection routed through this tunnel and never with
+   * more than the target and its isolation token. `open` carries the `tcp` kind; a `udp` kind has no
+   * opener on this surface yet (provisional: the first UDP tunnel
+   * integration settles its shape).
+   */
+  provideTunnel?(open: TunnelOpener): void
+
+  /**
+   * Present only on an integration whose entry is of type `ai-agent`; absent on every other, so no other type can put a plan to the person.
+   * The browser decides this from the registry's record of the integration, and no message of the page changes it.
+   */
+  readonly agent?: OrivonAgentHost
+}

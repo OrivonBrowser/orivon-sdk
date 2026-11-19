@@ -8,6 +8,7 @@ agent.
 | `README.md` | anything: what this repository is, what is built today and what is planned |
 | `CONTRIBUTING.md` | changing a template, a doc, a guard or the command line |
 | `scripts/lib.ts` and the `scripts/check-*.ts` beside it | adding or changing a guard |
+| `scripts/sync/manifest.ts` | what is synced and from where: changing a copied file's source, or adding one |
 | `scripts/private-words.json` | writing a page under `docs/`, `templates/` or `skills/`, or a README |
 | `SECURITY.md` | touching anything that reads a file, runs a process or handles an address |
 
@@ -18,10 +19,14 @@ never a second copy.
 ## The load-bearing rule
 
 **A synced directory is never edited by hand.** Where this repository carries a file taken from
-Orivon (the sync tool, which is planned, marks each one), the only change is `npm run sync`. If
-Orivon's file is wrong, the fix belongs in Orivon: write the owner a prompt for the Orivon side
-saying what is wrong and why, and leave the synced file as it is. A hand edit survives until the
-next sync and then silently disappears.
+Orivon, `SOURCE.json` lists it and `scripts/sync/manifest.ts` says where it comes from; the only
+change is `npm run sync -- <orivon checkout> --commit <sha>`, and the commit is a sha, never a
+branch name. If Orivon's file is wrong, the fix belongs in Orivon: write the owner a prompt for the
+Orivon side saying what is wrong and why, and leave the synced file as it is. A hand edit survives
+until the next sync and then silently disappears, and `npm run check:synced` fails on it at once.
+The compatibility line `Synced from Orivon <version> (<short sha>)` in `README.md` and in
+`packages/contracts/README.md` is written by the sync; `check:version` fails when it and
+`SOURCE.json` disagree.
 
 ## Rules
 

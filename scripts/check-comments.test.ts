@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkComments, LEADING_LIMIT, leadingCommentLines } from './check-comments.ts'
-import { lines, makeTree, removeTrees } from './fixture.ts'
+import { lines, makeTree, removeTrees, sourceListing } from './fixture.ts'
 
 afterEach(removeTrees)
 
@@ -35,5 +35,15 @@ describe('checkComments', () => {
     const block = `/*\n${lines(LEADING_LIMIT, ' * why')} */\nexport const a = 1\n`
     const root = await makeTree({ 'a.test.ts': block, 'b.mjs': block, 'c.md': lines(40, '// not code') })
     expect((await checkComments(root)).map((p) => p.file)).toEqual(['a.test.ts', 'b.mjs'])
+  })
+
+  it('leaves a file SOURCE.json lists to the side that writes it, and holds a hand-written twin to the limit', async () => {
+    const header = `${lines(LEADING_LIMIT + 10, '// why')}export const a = 1\n`
+    const root = await makeTree({
+      'SOURCE.json': sourceListing(['packages/p/src/copy.ts']),
+      'packages/p/src/copy.ts': header,
+      'packages/p/src/mine.ts': header
+    })
+    expect((await checkComments(root)).map((p) => p.file)).toEqual(['packages/p/src/mine.ts'])
   })
 })

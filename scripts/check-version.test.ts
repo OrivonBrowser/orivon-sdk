@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkVersion } from './check-version.ts'
-import { cleanFiles, makeTree, removeTrees } from './fixture.ts'
+import { FIXTURE_COMMIT, FIXTURE_ORIVON_VERSION, cleanFiles, makeTree, removeTrees } from './fixture.ts'
+import { compatLine } from './sync/readme-line.ts'
 
 afterEach(removeTrees)
 
@@ -43,5 +44,37 @@ describe('checkVersion', () => {
   it('fails when the root has no semantic version', async () => {
     const root = await makeTree({ ...cleanFiles(), 'package.json': at('latest') })
     expect(await checkVersion(root)).toEqual([{ file: 'package.json', what: expect.stringContaining('needs a "version"') }])
+  })
+
+  describe('the compatibility line', () => {
+    const expected = compatLine(FIXTURE_ORIVON_VERSION, FIXTURE_COMMIT)
+
+    it('is read from SOURCE.json and accepted on every page that states it', async () => {
+      expect(expected).toBe('Synced from Orivon 1.2.3 (aaaaaaaaa)')
+      expect(await checkVersion(await makeTree(cleanFiles()))).toEqual([])
+    })
+
+    it('fails when a page says another commit or version', async () => {
+      const root = await makeTree({ ...cleanFiles(), 'README.md': '# A page\n\nSynced from Orivon 1.2.3 (bbbbbbbbb)\n' })
+      expect(await checkVersion(root)).toEqual([
+        { file: 'README.md', what: `says "Synced from Orivon 1.2.3 (bbbbbbbbb)" but SOURCE.json gives "${expected}": run npm run sync, never edit the line alone` }
+      ])
+      const other = await makeTree({ ...cleanFiles(), 'packages/contracts/README.md': '# C\n\nSynced from Orivon 9.9.9 (aaaaaaaaa)\n' })
+      expect((await checkVersion(other)).map((problem) => problem.file)).toEqual(['packages/contracts/README.md'])
+    })
+
+    it('fails when a page has no such line', async () => {
+      const root = await makeTree({ ...cleanFiles(), 'README.md': '# A page\n' })
+      expect(await checkVersion(root)).toEqual([{ file: 'README.md', what: `needs the line "${expected}", which SOURCE.json gives` }])
+    })
+
+    it('is not asked of a repository with no SOURCE.json, and names one that cannot be read', async () => {
+      const files = cleanFiles()
+      delete (files as Record<string, string | undefined>)['SOURCE.json']
+      files['README.md'] = '# A page\n'
+      expect(await checkVersion(await makeTree(files))).toEqual([])
+      const broken = await makeTree({ ...cleanFiles(), 'SOURCE.json': '{' })
+      expect(await checkVersion(broken)).toEqual([{ file: 'SOURCE.json', what: 'is not valid JSON: the compatibility line cannot be checked' }])
+    })
   })
 })

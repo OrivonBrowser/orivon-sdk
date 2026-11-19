@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkSize, countLines, README_LIMIT_BYTES, SOURCE_LIMIT, TEST_LIMIT } from './check-size.ts'
-import { lines, makeTree, removeTrees } from './fixture.ts'
+import { lines, makeTree, removeTrees, sourceListing } from './fixture.ts'
 
 afterEach(removeTrees)
 
@@ -45,5 +45,14 @@ describe('checkSize', () => {
       'a.d.ts': lines(900), 'a.json': lines(900), 'node_modules/x/i.js': lines(900), 'out/b.js': lines(900)
     })
     expect(await checkSize(root)).toEqual([])
+  })
+
+  it('leaves a file SOURCE.json lists to the side that writes it, and holds a hand-written twin to the limit', async () => {
+    const root = await makeTree({
+      'SOURCE.json': sourceListing(['packages/p/src/copy.ts']),
+      'packages/p/src/copy.ts': lines(SOURCE_LIMIT + 50),
+      'packages/p/src/mine.ts': lines(SOURCE_LIMIT + 50)
+    })
+    expect((await checkSize(root)).map((p) => p.file)).toEqual(['packages/p/src/mine.ts'])
   })
 })

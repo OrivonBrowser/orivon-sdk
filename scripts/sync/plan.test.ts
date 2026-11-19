@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import { archivePaths, buildPlan, planViolations } from './plan.ts'
+import type { SyncEntry } from './manifest.ts'
+import { sha256 } from './source-file.ts'
+import { SyncError } from './sync-error.ts'
+
+const bytes = (text: string): Buffer => Buffer.from(text)
+
+const FILES = new Map<string, Buffer>([
+  ['src/contracts/a.ts', bytes("import type { B } from './b.js'\nexport type A = B\n")],
+  ['src/contracts/b.ts', bytes('export type B = string\n')],
+  ['src/contracts/README.md', bytes('docs\n')],
+  ['src/contracts/tests/a.test.ts', bytes("import x from 'vitest'\n")],
+  ['notes/surface.txt', bytes('== a.ts\n')]
+])
+
+const ENTRIES: readonly SyncEntry[] = [
+  { from: 'src/contracts/*.ts', to: 'packages/contracts/src/', transforms: ['tsSpecifiers'] },
+  { from: 'notes/surface.txt', to: 'packages/contracts/surface.txt', transforms: [] }
+]
+
+describe('buildPlan', () => {
+  it('expands a glob to the files directly in its directory, transformed, with both hashes', () => {
+    const plan = buildPlan(FILES, ENTRIES)
+    expect(plan.map((file) => [file.from, file.to])).toEqual([
+      ['src/contracts/a.ts', 'packages/contracts/src/a.ts'],
+      ['src/contracts/b.ts', 'packages/contracts/src/b.ts'],
+      ['notes/surface.txt', 'packages/contracts/surface.txt']
+    ])
+    const a = plan[0]!
+    expect(a.here.toString()).toBe("import type { B } from './b.ts'\nexport type A = B\n")
+    expect(a.upstreamHash).toBe(sha256(FILES.get('src/contracts/a.ts')!))
+    expect(a.hereHash).toBe(sha256(a.here))
+    expect(a.package).toBe('contracts')
+    expect(plan[2]!.here).toBe(FILES.get('notes/surface.txt'))
+  })
+
+  it('puts a plain file under a directory target by its own name and honours an explicit package', () => {
+    const plan = buildPlan(FILES, [{ from: 'notes/surface.txt', to: 'out-of-tree/', transforms: [], package: 'sdk' }])
+    expect(plan.map((file) => [file.to, file.package])).toEqual([['out-of-tree/surface.txt', 'sdk']])
+  })
+
+  it('refuses a source that is missing, a glob that matches nothing and two sources for one destination', () => {
+    expect(() => buildPlan(FILES, [{ from: 'src/missing.ts', to: 'packages/contracts/m.ts', transforms: [] }])).toThrow(/not in the Orivon commit/)
+    expect(() => buildPlan(FILES, [{ from: 'src/contracts/*.json', to: 'packages/contracts/src/', transforms: [] }])).toThrow(/matches no file/)
+    expect(() => buildPlan(FILES, [...ENTRIES, { from: 'notes/surface.txt', to: 'packages/contracts/src/a.ts', transforms: [] }])).toThrow(/both land on/)
+  })
+
+  it('refuses a carriage return and text that is not UTF-8 when a transform has to read it', () => {
+    const crlf = new Map([['src/a.ts', bytes('export {}\r\n')]])
+    expect(() => buildPlan(crlf, [{ from: 'src/a.ts', to: 'packages/x/a.ts', transforms: [] }])).toThrow(/carriage return/)
+    const binary = new Map([['src/a.ts', Buffer.from([0xff, 0xfe, 0x41])]])
+    expect(() => buildPlan(binary, [{ from: 'src/a.ts', to: 'packages/x/a.ts', transforms: ['tsSpecifiers'] }])).toThrow(SyncError)
+  })
+})
+
+describe('archivePaths', () => {
+  it('names the directory of a glob and the file of a plain entry, once each', () => {
+    expect(archivePaths([...ENTRIES, { from: 'src/contracts/*.json', to: 'packages/contracts/data/', transforms: [] }])).toEqual(['src/contracts', 'notes/surface.txt'])
+  })
+})
+
+describe('planViolations', () => {
+  it('names the written file, its source, the line and the specifier of each breach', () => {
+    const files = new Map([['src/contracts/a.ts', bytes("import type { B } from './b.js'\nimport fs from 'node:fs'\n")]])
+    const violations = planViolations(buildPlan(files, [ENTRIES[0]!]))
+    expect(violations).toEqual([
+      { file: 'packages/contracts/src/a.ts', from: 'src/contracts/a.ts', line: 2, specifier: 'node:fs', why: expect.stringContaining('outside the package') }
+    ])
+  })
+
+  it('is empty for siblings, and a file that is not source is not read', () => {
+    expect(planViolations(buildPlan(FILES, ENTRIES))).toEqual([])
+    const text = new Map([['a.txt', bytes("import fs from 'node:fs'\n")]])
+    expect(planViolations(buildPlan(text, [{ from: 'a.txt', to: 'packages/contracts/a.txt', transforms: [] }]))).toEqual([])
+  })
+})

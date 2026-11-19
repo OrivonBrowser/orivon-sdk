@@ -12,14 +12,18 @@
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/contracts/tsconfig.json",
+    "sync": "node scripts/sync-from-orivon.ts",
     "test": "vitest run",
-    "check": "npm run check:size && npm run check:comments && npm run check:no-secrets && npm run check:public-words && npm run check:version",
+    "check": "npm run check:size && npm run check:comments && npm run check:no-secrets && npm run check:public-words && npm run check:version && npm run check:synced && npm run check:pure && npm run check:ambient",
     "check:size": "node scripts/check-size.ts",
     "check:comments": "node scripts/check-comments.ts",
     "check:no-secrets": "node scripts/check-no-secrets.ts",
     "check:public-words": "node scripts/check-public-words.ts",
-    "check:version": "node scripts/check-version.ts"
+    "check:version": "node scripts/check-version.ts",
+    "check:synced": "node scripts/check-synced.ts",
+    "check:pure": "node scripts/check-pure.ts",
+    "check:ambient": "node scripts/check-ambient.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

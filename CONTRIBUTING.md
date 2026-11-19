@@ -30,8 +30,9 @@ new test shows failing.
 - No file over 500 lines, 800 for tests. A file's header holds at most 25 lines of comment.
 - Comments say why, never what.
 - Dependencies: `typescript`, `vitest` and `@types/node`, all for development. No native modules.
-- A directory marked as synced from Orivon is never edited by hand; its README says how it is
-  refreshed and what to do when the source is wrong.
+- A file `SOURCE.json` lists is synced from Orivon and never edited by hand: refresh it with
+  `npm run sync -- <orivon checkout> --commit <sha>`. When Orivon's file is wrong, the fix is a
+  change on the Orivon side; say what is wrong in the pull request or an issue.
 
 ## Docs, templates and skills
 
