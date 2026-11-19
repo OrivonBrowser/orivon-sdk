@@ -62,6 +62,7 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/main/integrations/install-plan.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/integrations.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/protocols/reserved-names.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/protocols/iso-3166-codes.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/manifest.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   ...STORE_READER.map((name): SyncEntry => ({ source: 'store', from: `apps/store/site/${name}.js`, to: STORE_READER_DIR, transforms: [] }))
 ]

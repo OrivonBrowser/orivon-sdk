@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DATA_WHEN_NO_CODE, readBundleEntries, readHostingRule, readManifestBytes, readReservedNames, readRunnable } from './compat-sources.ts'
-import { INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, MAX_MANIFEST_BYTES, RESERVED_NAMES } from './orivon-fixture.ts'
+import { DATA_WHEN_NO_CODE, readBundleEntries, readHostingRule, readManifestBytes, readReservedNames, readRunnable, readTwoLetterLabels } from './compat-sources.ts'
+import { INSTALL_PLAN, ISO_CODES, ISO_LABELS, MANIFEST_LOADER, MANIFEST_PARSER, MAX_MANIFEST_BYTES, RESERVED_NAMES } from './orivon-fixture.ts'
 import { SyncError } from './sync-error.ts'
 
 function failureOf (run: () => unknown): string {
@@ -165,6 +165,41 @@ describe('readReservedNames', () => {
     expect(failureOf(() => readReservedNames(spread))).toContain('RESERVED_SCHEMES has a member that is neither a string literal (...OTHER)')
     const prefixes = RESERVED_NAMES.replace("['orivon', 'chrome-']", "['orivon', PREFIX]")
     expect(failureOf(() => readReservedNames(prefixes))).toContain('RESERVED_SCHEME_PREFIXES[1] is not made of literals (PREFIX)')
+  })
+})
+
+describe('readTwoLetterLabels', () => {
+  it('reads every list the set is built from: a words() text, a words() string, a spread of letters through a template, and a concat', () => {
+    expect(readTwoLetterLabels(ISO_CODES)).toEqual(ISO_LABELS)
+    expect(readTwoLetterLabels(ISO_CODES)).toEqual(expect.arrayContaining(['uk', 'xx', 'ad']))
+  })
+
+  it('lists a label once however often the source repeats it, and a label in the set but not in a list is not read', () => {
+    expect(readTwoLetterLabels(ISO_CODES.replace("'uk eu'", "'uk eu ad'"))).toEqual(ISO_LABELS)
+    expect(readTwoLetterLabels(ISO_CODES.replace('...RESERVED, ', ''))).toEqual(ISO_LABELS.filter((label) => label !== 'uk' && label !== 'eu'))
+  })
+
+  it('names the file and the constant that is gone, and a set that is no longer new Set of an array literal', () => {
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace('const ISO_3166_CODES', 'const CODES')))).toBe(
+      'src/protocols/iso-3166-codes.ts: has no `const ISO_3166_CODES`: the generator in scripts/sync/ has to learn the new shape'
+    )
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace('new Set([', 'makeSet([')))).toContain('ISO_3166_CODES is no longer `new Set([...])` of an array literal')
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace('new Set([...ASSIGNED, ...RESERVED, ...USER_ASSIGNED])', 'new Set()')))).toContain('is no longer `new Set([...])` of an array literal (new Set())')
+  })
+
+  it('stops on a list it is not built to read: a missing constant, a changed helper, a member that is no literal, another mapping, another method', () => {
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace('const RESERVED = ', 'const OTHER = ')))).toContain('has no `const RESERVED`')
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace('text.trim().split', 'text.split')))).toContain('`words` is no longer')
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace("['qm', 'qn']", "['qm', QN]")))).toContain("a list is built in a shape this reader does not know (['qm', QN])")
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace('`x${letter}`', 'letter.toUpperCase()')))).toContain('a list is mapped by something other than an arrow')
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace('.concat(', '.flatMap(')))).toContain('a list is built in a shape this reader does not know')
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace("words('uk eu')", '[...RESERVED]')))).toContain('RESERVED is defined in terms of itself')
+  })
+
+  it('refuses a label that is not two lower-case letters, and a set with none', () => {
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace("'uk eu'", "'uk EU'")))).toContain('ISO_3166_CODES holds "EU", which is no two-letter lower-case label')
+    expect(failureOf(() => readTwoLetterLabels(ISO_CODES.replace("'uk eu'", "'uk eur'")))).toContain('holds "eur"')
+    expect(failureOf(() => readTwoLetterLabels('export const ISO_3166_CODES = new Set([])\n'))).toContain('holds no label')
   })
 })
 

@@ -3,7 +3,7 @@
 // check:synced with what is on disk, so a difference between the two is a
 // hand edit and nothing else.
 import { COMPAT_INPUTS_DIR } from './manifest.ts'
-import { INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, RESERVED_NAMES, SYNCED_CANONICAL_PATH } from './compat-sources.ts'
+import { INSTALL_PLAN, ISO_CODES, MANIFEST_LOADER, MANIFEST_PARSER, RESERVED_NAMES, SYNCED_CANONICAL_PATH } from './compat-sources.ts'
 import { COMPAT_FILE, generateCompat, parseCompat } from './gen-compat.ts'
 import { CODES_FILE, generateCodeTypes, OFFICIAL_DIR, parseModule } from './gen-code-types.ts'
 import { shortSha } from './source-file.ts'
@@ -23,7 +23,7 @@ export interface GenerateMeta {
   orivonVersion: string | null
   published: boolean
   syncedAt: string
-  /** Whether the commit has Developer mode: only a checkout of Orivon can say, so a rebuild with none keeps what the compat entry of the commit recorded. */
+  /** Whether the commit has Unpacked integrations: only a checkout of Orivon can say, so a rebuild with none keeps what the compat entry of the commit recorded. */
   developerMode?: boolean
 }
 
@@ -49,7 +49,7 @@ function canonicalPathText (files: ReadonlyMap<string, Buffer>): string {
   return bytes.toString('utf8')
 }
 
-/** Whether Developer mode is there: what the sync read in Orivon, else what the compat entry of the commit already says. */
+/** Whether Unpacked integrations are there: what the sync read in Orivon, else what the compat entry of the commit already says. */
 function developerModeOf (meta: GenerateMeta, previousCompat: string | undefined): boolean {
   if (meta.developerMode !== undefined) return meta.developerMode
   const held = previousCompat === undefined ? undefined : parseCompat(previousCompat).find((entry) => entry.commit === meta.commit)
@@ -66,6 +66,7 @@ export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta
     installPlan: recorded(files, meta.commit, INSTALL_PLAN),
     manifestLoader: recorded(files, meta.commit, MANIFEST_LOADER),
     reservedNames: recorded(files, meta.commit, RESERVED_NAMES),
+    isoCodes: recorded(files, meta.commit, ISO_CODES),
     manifestParser: recorded(files, meta.commit, MANIFEST_PARSER),
     canonicalPath: canonicalPathText(files),
     developerMode: developerModeOf(meta, previousCompat),

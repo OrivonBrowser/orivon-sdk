@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compatEntry, generateCompat, parseCompat, serializeCompat, withEntry } from './gen-compat.ts'
 import type { CompatEntry, CompatInputs } from './gen-compat.ts'
-import { INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, RESERVED_NAMES, orivonTree } from './orivon-fixture.ts'
+import { INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, RESERVED_NAMES, ISO_CODES, ISO_LABELS, orivonTree } from './orivon-fixture.ts'
 import { applyTransforms } from './transform.ts'
 import { SyncError } from './sync-error.ts'
 
@@ -20,6 +20,7 @@ const INPUTS: CompatInputs = {
   installPlan: INSTALL_PLAN,
   manifestLoader: MANIFEST_LOADER,
   reservedNames: RESERVED_NAMES,
+  isoCodes: ISO_CODES,
   manifestParser: MANIFEST_PARSER,
   canonicalPath: tree['src/broker/policy/canonical-path.ts'] as string,
   developerMode: false,
@@ -40,7 +41,7 @@ describe('compatEntry', () => {
   const entry = compatEntry(INPUTS)
 
   it('holds the commit, the version, whether it is published and the time as given, in the order a reader looks for them', () => {
-    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'reservedTopLevelDomains', 'reservedSchemes', 'reservedSchemePrefixes', 'developerMode'])
+    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'developerMode'])
     expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', published: true, syncedAt: '2026-05-05T00:00:00.000Z' })
     expect(compatEntry({ ...INPUTS, orivonVersion: null, published: false })).toMatchObject({ orivonVersion: null, published: false })
   })
@@ -80,6 +81,7 @@ describe('compatEntry', () => {
     ])
     expect(entry.manifestShape.root.find((property) => property.name === 'consentGranularity')?.values).toEqual(['all-or-nothing', 'per-capability'])
     expect(entry.reservedTopLevelDomains).toEqual(['alt', 'lan', 'local', 'orivon', 'test'])
+    expect(entry.reservedTwoLetterLabels).toEqual(ISO_LABELS)
     expect(entry.reservedSchemes).toEqual(['file', 'http', 'https'])
     expect(entry.reservedSchemePrefixes).toEqual(['chrome-', 'orivon'])
   })
@@ -95,6 +97,10 @@ describe('compatEntry', () => {
   it('stops, naming the source, when the manifest parser or the synced browser file takes a shape the generator does not read', () => {
     expect(failureOf(() => compatEntry({ ...INPUTS, manifestParser: MANIFEST_PARSER.replace('MAX_ASSETS * ASSET_LINE_BYTES', 'Math.floor(MAX_ASSETS) * ASSET_LINE_BYTES') }))).toContain('manifest.ts: MAX_MANIFEST_BYTES is not arithmetic on number literals and constants')
     expect(failureOf(() => compatEntry({ ...INPUTS, canonicalPath: 'export const OTHER = 1\n' }))).toContain('canonical-path.ts: has no `const MAX_BUNDLE_ENTRIES`')
+  })
+
+  it('stops, naming the source, when the ISO 3166 file takes a shape the generator does not read', () => {
+    expect(failureOf(() => compatEntry({ ...INPUTS, isoCodes: ISO_CODES.replace('new Set([', 'makeSet([') }))).toContain('iso-3166-codes.ts: ISO_3166_CODES is no longer `new Set([...])`')
   })
 
   it('stops, naming the source, when the two Orivon files disagree with the contracts', () => {

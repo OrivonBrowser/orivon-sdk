@@ -1,8 +1,9 @@
 // The facts of Orivon's source that are code, not data: which hostings a
 // build runs for each integration type (`RUNNABLE` in install-plan.ts), how
 // a declaration that names none is hosted (`effectiveHosting` in the manifest
-// loader), the names and schemes no integration may claim (reserved-names.ts)
-// and the most bytes a manifest may have (`MAX_MANIFEST_BYTES` in manifest.ts).
+// loader), the names and schemes no integration may claim (reserved-names.ts),
+// the two-letter labels ISO 3166-1 holds (iso-3166-codes.ts) and the most bytes
+// a manifest may have (`MAX_MANIFEST_BYTES` in manifest.ts).
 // Each is read from the syntax tree and compared with the exact shape it has
 // today; anything else stops the sync.
 import ts from 'typescript'
@@ -12,6 +13,7 @@ export const INSTALL_PLAN = 'src/main/integrations/install-plan.ts'
 export const MANIFEST_LOADER = 'src/loader/manifest/integrations.ts'
 export const RESERVED_NAMES = 'src/protocols/reserved-names.ts'
 export const MANIFEST_PARSER = 'src/loader/manifest/manifest.ts'
+export const ISO_CODES = 'src/protocols/iso-3166-codes.ts'
 /** Where `MAX_BUNDLE_ENTRIES`, the one name `MAX_MANIFEST_BYTES` takes from another file, is read: the browser's own file, as this repository holds it. */
 export const SYNCED_CANONICAL_PATH = 'packages/sdk/src/synced/canonical-path.ts'
 
@@ -189,4 +191,70 @@ export function readBundleEntries (text: string): number {
   if (initializer === undefined) return fail(SYNCED_CANONICAL_PATH, 'has no `const MAX_BUNDLE_ENTRIES`')
   const value = literalOf(initializer, SYNCED_CANONICAL_PATH, 'MAX_BUNDLE_ENTRIES')
   return typeof value === 'number' ? value : fail(SYNCED_CANONICAL_PATH, 'MAX_BUNDLE_ENTRIES is not a number literal')
+}
+
+const WORDS_HELPER = '(text: string): readonly string[] => text.trim().split(/\\s+/)'
+const TWO_LETTERS = /^[a-z]{2}$/
+
+/** `items` each put through an arrow that wraps its one parameter in a template, the one mapping the source uses. */
+function mappedLabels (items: readonly string[], mapper: ts.Expression, source: ts.SourceFile): string[] {
+  const arrow = unwrap(mapper)
+  const body = ts.isArrowFunction(arrow) ? unwrap(arrow.body as ts.Expression) : undefined
+  const [parameter, ...more] = ts.isArrowFunction(arrow) ? arrow.parameters : []
+  const [span, ...spans] = body !== undefined && ts.isTemplateExpression(body) ? body.templateSpans : []
+  const bound = parameter !== undefined && more.length === 0 && ts.isIdentifier(parameter.name) ? parameter.name.text : undefined
+  if (body === undefined || !ts.isTemplateExpression(body) || span === undefined || spans.length > 0 || bound === undefined || !ts.isIdentifier(span.expression) || span.expression.text !== bound) {
+    return fail(ISO_CODES, `a list is mapped by something other than an arrow that puts a template around its one parameter (${normalized(mapper, source)})`)
+  }
+  return items.map((item) => `${body.head.text}${item}${span.literal.text}`)
+}
+
+/** The labels an expression stands for, in the shapes `iso-3166-codes.ts` builds its lists from: `words(\`..\`)`, array literals with spreads, `.concat(list)` and `.map(...)`. */
+function labelsOf (node: ts.Expression, source: ts.SourceFile, resolving: ReadonlySet<string>): string[] {
+  const value = unwrap(node)
+  const stop = (): never => fail(ISO_CODES, `a list is built in a shape this reader does not know (${normalized(value, source)})`)
+  if (ts.isIdentifier(value)) {
+    const initializer = constInitializer(source, value.text)
+    if (initializer === undefined) return fail(ISO_CODES, `has no \`const ${value.text}\``)
+    if (resolving.has(value.text)) return fail(ISO_CODES, `${value.text} is defined in terms of itself`)
+    return labelsOf(initializer, source, new Set([...resolving, value.text]))
+  }
+  if (ts.isArrayLiteralExpression(value)) {
+    return value.elements.flatMap((element) => {
+      if (ts.isStringLiteral(element)) return [element.text]
+      if (!ts.isSpreadElement(element)) return stop()
+      const spread = unwrap(element.expression)
+      return ts.isStringLiteral(spread) ? [...spread.text] : labelsOf(spread, source, resolving)
+    })
+  }
+  const [argument, ...others] = ts.isCallExpression(value) ? value.arguments : []
+  if (!ts.isCallExpression(value) || argument === undefined || others.length > 0) return stop()
+  const callee = value.expression
+  if (ts.isIdentifier(callee) && callee.text === 'words') {
+    const helper = constInitializer(source, 'words')
+    if (helper === undefined || normalized(helper, source) !== WORDS_HELPER) return fail(ISO_CODES, `\`words\` is no longer \`${WORDS_HELPER}\``)
+    const text = unwrap(argument)
+    return ts.isStringLiteral(text) || ts.isNoSubstitutionTemplateLiteral(text) ? text.text.trim().split(/\s+/) : stop()
+  }
+  if (!ts.isPropertyAccessExpression(callee) || (callee.name.text !== 'concat' && callee.name.text !== 'map')) return stop()
+  const items = labelsOf(callee.expression, source, resolving)
+  return callee.name.text === 'concat' ? [...items, ...labelsOf(argument, source, resolving)] : mappedLabels(items, argument, source)
+}
+
+/**
+ * The two-letter labels ISO 3166-1 holds, as `ISO_3166_CODES` lists them (a country's own, assigned or not), sorted. The set is read as the
+ * source builds it, from its lists; a member that is no two-letter lower-case label, or a list built another way, stops the sync.
+ */
+export function readTwoLetterLabels (text: string): string[] {
+  const source = parseSource(text, ISO_CODES)
+  const initializer = constInitializer(source, 'ISO_3166_CODES')
+  if (initializer === undefined) return fail(ISO_CODES, 'has no `const ISO_3166_CODES`')
+  const created = unwrap(initializer)
+  const [list, ...rest] = ts.isNewExpression(created) && ts.isIdentifier(created.expression) && created.expression.text === 'Set' ? created.arguments ?? [] : []
+  if (list === undefined || rest.length > 0 || !ts.isArrayLiteralExpression(list)) return fail(ISO_CODES, `ISO_3166_CODES is no longer \`new Set([...])\` of an array literal (${normalized(created, source)})`)
+  const labels = labelsOf(list, source, new Set(['ISO_3166_CODES']))
+  const odd = labels.find((label) => !TWO_LETTERS.test(label))
+  if (odd !== undefined) return fail(ISO_CODES, `ISO_3166_CODES holds ${JSON.stringify(odd)}, which is no two-letter lower-case label`)
+  if (labels.length === 0) return fail(ISO_CODES, 'ISO_3166_CODES holds no label')
+  return [...new Set(labels)].sort()
 }

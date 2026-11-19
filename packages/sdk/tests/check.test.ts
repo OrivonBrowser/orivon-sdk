@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { checkManifest, run } from '../src/commands/check.ts'
 import { knownTargets } from '../src/compat.ts'
 import type { Io } from '../src/main.ts'
-import { hint } from '../src/findings.ts'
+import { hint, problem } from '../src/findings.ts'
 import { MANIFEST_PATH, diskSite } from '../src/site.ts'
 import * as words from '../src/words.ts'
 import { CONFIG, FIXTURES, REAL, TABLE, context, goodManifest, memorySite, goodFiles } from './support.ts'
@@ -40,6 +40,14 @@ describe('checkManifest', () => {
     const result = checkManifest(input(manifest))
     expect(result).toMatchObject({ integrations: 2, types: ['name-resolution'], codes: ['ETH_0_1', 'IPFS_0_1', 'NAMES_0_1'] })
     expect(result.findings.map((finding) => finding.what)).toEqual([words.entryNotObject('integrations[1]', 'x')])
+  })
+
+  it('refuses a namespace that is a country\'s two-letter label and takes one that is not', () => {
+    const manifest = goodManifest()
+    ;(manifest['integrations'] as Record<string, unknown>[])[0]!['namespaces'] = ['.uk']
+    expect(checkManifest(input(manifest)).findings).toEqual([problem(MANIFEST_PATH, words.namespaceCountry('integrations[0].namespaces[0]', '.uk'))])
+    ;(manifest['integrations'] as Record<string, unknown>[])[0]!['namespaces'] = ['.acme']
+    expect(checkManifest(input(manifest)).findings).toEqual([])
   })
 
   it('adds the hints of --score-hints only when asked', () => {

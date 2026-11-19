@@ -137,6 +137,24 @@ export const RESERVED_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', '
 export const RESERVED_SCHEME_PREFIXES: readonly string[] = ['orivon', 'chrome-']
 `
 
+/** The shape of Orivon's iso-3166-codes.ts with a few codes: `words` lists, an array with a spread-and-map list, and the set built from all of them. */
+export const ISO_CODES = `const words = (text: string): readonly string[] => text.trim().split(/\\s+/)
+
+const ASSIGNED = words(\`
+  ad ae
+  gb
+\`)
+
+const RESERVED = words('uk eu')
+
+const USER_ASSIGNED: readonly string[] = ['qm', 'qn'].concat([...'xy'].map((letter) => \`x\${letter}\`))
+
+export const ISO_3166_CODES: ReadonlySet<string> = new Set([...ASSIGNED, ...RESERVED, ...USER_ASSIGNED])
+`
+
+/** The labels `ISO_CODES` holds, sorted. */
+export const ISO_LABELS = ['ad', 'ae', 'eu', 'gb', 'qm', 'qn', 'xx', 'xy', 'uk'].sort()
+
 export const INSTALL_PLAN = `import type { IntegrationType } from '../../contracts/index.js'
 
 /** The hostings this build can run, by type. */
@@ -209,6 +227,7 @@ export function orivonTree (): Record<string, string> {
     'src/main/integrations/install-plan.ts': INSTALL_PLAN,
     'src/loader/manifest/integrations.ts': MANIFEST_LOADER,
     'src/protocols/reserved-names.ts': RESERVED_NAMES,
+    'src/protocols/iso-3166-codes.ts': ISO_CODES,
     'src/loader/manifest/manifest.ts': MANIFEST_PARSER
   }
 }

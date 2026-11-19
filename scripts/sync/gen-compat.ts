@@ -4,7 +4,7 @@
 // per commit, so a tool can tell what an older Orivon accepted; an entry for a
 // commit not yet public is dropped once a sync lands on a public one, because
 // no release ever ran it.
-import { DATA_WHEN_NO_CODE, readBundleEntries, readHostingRule, readManifestBytes, readReservedNames, readRunnable } from './compat-sources.ts'
+import { DATA_WHEN_NO_CODE, readBundleEntries, readHostingRule, readManifestBytes, readReservedNames, readRunnable, readTwoLetterLabels } from './compat-sources.ts'
 import type { HostingRule } from './compat-sources.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape } from './compat-contracts.ts'
 import type { ContractConstants, IntegrationShape, ManifestShape, SourceText } from './compat-contracts.ts'
@@ -13,7 +13,7 @@ import { SyncError } from './sync-error.ts'
 
 export const COMPAT_FILE = 'packages/standards/generated/compat.json'
 
-/** The folder of Orivon's source that holds Developer mode, which loads an integration from a folder on the computer: an Orivon that has it has the folder. */
+/** The folder of Orivon's source that loads an integration from a folder on the computer (its Unpacked integrations): an Orivon that has it has the folder. */
 export const DEVELOPER_MODE_DIR = 'src/main/unpacked/'
 
 export interface CompatEntry {
@@ -35,11 +35,13 @@ export interface CompatEntry {
   manifestShape: ManifestShape
   /** The top-level domains no integration may claim as a namespace, without the leading dot. */
   reservedTopLevelDomains: string[]
+  /** The two-letter labels ISO 3166-1 holds, which are a country's own: no integration may claim one as a namespace. Sorted. */
+  reservedTwoLetterLabels: string[]
   /** The address schemes the browser means something by. */
   reservedSchemes: string[]
   /** A scheme starting with one of these is Orivon's or Chromium's own. */
   reservedSchemePrefixes: string[]
-  /** Whether this Orivon can load an integration from a folder on the computer (`DEVELOPER_MODE_DIR` exists at the commit). */
+  /** Whether this Orivon can load an integration from a folder on the computer (`DEVELOPER_MODE_DIR` exists at the commit). The name is the field's, not a screen's. */
   developerMode: boolean
 }
 
@@ -53,6 +55,8 @@ export interface CompatInputs {
   installPlan: string
   manifestLoader: string
   reservedNames: string
+  /** `src/protocols/iso-3166-codes.ts`, the source of the two-letter labels ISO 3166-1 holds. */
+  isoCodes: string
   /** Orivon's manifest parser, and this repository's copy of the browser's canonical-path file, which it takes `MAX_BUNDLE_ENTRIES` from. */
   manifestParser: string
   canonicalPath: string
@@ -104,6 +108,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     integrationShape: shape,
     manifestShape: readManifestShape(inputs.contracts),
     reservedTopLevelDomains: reserved.topLevelDomains,
+    reservedTwoLetterLabels: readTwoLetterLabels(inputs.isoCodes),
     reservedSchemes: reserved.schemes,
     reservedSchemePrefixes: reserved.schemePrefixes,
     developerMode: inputs.developerMode

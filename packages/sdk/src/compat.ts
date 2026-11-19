@@ -26,6 +26,8 @@ export interface CompatEntry {
   integrationShape: { base: ShapeProperty[], types: Record<string, ShapeProperty[]> }
   manifestShape: { root: ShapeProperty[] }
   reservedTopLevelDomains: string[]
+  /** The two-letter labels ISO 3166-1 holds, a country's own; an entry synced before the field existed says nothing. */
+  reservedTwoLetterLabels?: string[]
   reservedSchemes: string[]
   reservedSchemePrefixes: string[]
 }

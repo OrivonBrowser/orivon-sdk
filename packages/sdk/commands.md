@@ -25,7 +25,8 @@ and the exit code is 1 when there is a problem. The checks:
   decoded as the browser decodes it, so the percent-escaped `a%20b.js` that `hash` writes names the file `a b.js`);
   `hash` equals the SHA-256 of `module`; `icon` is within its size bound and an SVG, PNG, WebP or ICO by its first
   bytes; each `uses[]` code parses, is official or defined by a `standard` entry of the manifest, and says why.
-- **By type:** `namespaces` grammar and the reserved top-level domains; `codes` of the kind the type serves;
+- **By type:** `namespaces` grammar, the reserved top-level domains and the two-letter labels ISO 3166-1 holds (a country's own,
+  assigned or not: `.uk` is refused, `.acme` is not); `codes` of the kind the type serves;
   `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`; `onTheFly` and `background` are `true`.
 - **Compatibility,** against `--target` (default the newest entry): a type the target does not know, a hosting it does
   not run for the type, a code it lacks with no `standard` entry defining it, a key it does not know (a warning).

@@ -118,6 +118,7 @@ describe('init with flags', () => {
     expect((await plain(cwd, ...BASE, '--package', 'names')).out).toEqual([`problem --package: ${words.initPackageRefused('names')}`])
     expect((await plain(cwd, ...BASE, '--namespace', '.test')).out).toEqual([`problem --namespace: ${words.initNamespaceReserved('.test')}`])
     expect((await plain(cwd, ...BASE, '--namespace', '.example')).code).toBe(1)
+    expect((await plain(cwd, ...BASE, '--namespace', '.uk')).out).toEqual([`problem --namespace: ${words.initNamespaceCountry('.uk')}`])
     expect((await plain(cwd, ...BASE, '--name', 'Say "hi"')).code).toBe(1)
     expect((await plain(cwd, ...BASE, '--codes', 'names_0_3')).code).toBe(1)
     expect(existsSync(join(cwd, 'my-names'))).toBe(false)

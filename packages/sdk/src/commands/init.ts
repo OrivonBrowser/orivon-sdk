@@ -6,7 +6,7 @@ import { findTarget, loadCompat } from '../compat.ts'
 import { problem } from '../findings.ts'
 import type { Io } from '../main.ts'
 import { INIT_FLAGS, RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, isEmptyFolder, listTemplates, readTemplate, templateProblems, writeProject } from '../scaffold.ts'
-import type { Answers, Template } from '../scaffold.ts'
+import type { Answers, ReservedNamespaces, Template } from '../scaffold.ts'
 import * as words from '../words.ts'
 import { run as hash } from './hash.ts'
 
@@ -17,7 +17,7 @@ export const spec: CommandSpec = { ...INIT_FLAGS, positional: ['dir'], open: tru
 const ASKS = 3
 
 /** Each answer to a question of the template, from its flag, from the person at the keyboard (never with `--yes`), or its default; undefined once something is refused and said. */
-async function collect (template: Template, flags: Record<string, string>, yes: boolean, reserved: readonly string[], io: Io): Promise<Answers | undefined> {
+async function collect (template: Template, flags: Record<string, string>, yes: boolean, reserved: ReservedNamespaces, io: Io): Promise<Answers | undefined> {
   const answers: Answers = {}
   const asking = io.ask !== undefined && !yes
   for (const prompt of template.prompts) {
@@ -76,7 +76,8 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
     io.out(words.findingLine(problem(wanted, words.initTemplateBroken(wanted, faults.join('; ')))))
     return 1
   }
-  const reserved = findTarget(loadCompat())?.reservedTopLevelDomains ?? []
+  const targeted = findTarget(loadCompat())
+  const reserved = { domains: targeted?.reservedTopLevelDomains ?? [], countries: targeted?.reservedTwoLetterLabels ?? [] }
   const answers = await collect(template, parsed.values, parsed.switches.has('yes'), reserved, io)
   if (answers === undefined) return 1
   let files: number

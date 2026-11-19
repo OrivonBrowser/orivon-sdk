@@ -33,6 +33,20 @@ describe('namespacesRule', () => {
     expect(namespaceFindings(['.com'])).toEqual([])
   })
 
+  it('refuses every two-letter label ISO 3166-1 holds, in its own words, and no other two-letter label', () => {
+    expect(REAL.reservedTwoLetterLabels?.length).toBeGreaterThan(300)
+    expect(namespaceFindings(['.uk'])).toEqual(bad(words.namespaceCountry(`${AT}.namespaces[0]`, '.uk')))
+    for (const label of REAL.reservedTwoLetterLabels ?? []) expect(namespaceFindings([`.${label}`]), label).toEqual(bad(words.namespaceCountry(`${AT}.namespaces[0]`, `.${label}`)))
+    expect(namespaceFindings(['.ox', '.acme', '.abc'])).toEqual([])
+    expect(words.namespaceCountry('x', '.uk')).toContain('a two-letter label ISO 3166-1 holds is a country\'s own')
+  })
+
+  it('takes a two-letter label from an entry synced before the table held them', () => {
+    const old = { ...REAL }
+    delete old.reservedTwoLetterLabels
+    expect(namespacesRule(withEntry(replaced({ type: 'name-resolution', namespaces: ['.uk'] }), {}, { target: old }))).toEqual([])
+  })
+
   it('refuses a list that is not one', () => {
     expect(namespaceFindings('.acme')).toEqual(bad(words.mustBeArray(`${AT}.namespaces`, '.acme')))
     expect(namespaceFindings([4])).toEqual(bad(words.mustBeString(`${AT}.namespaces[0]`, 4)))

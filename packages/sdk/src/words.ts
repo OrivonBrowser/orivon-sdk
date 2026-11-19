@@ -135,8 +135,11 @@ export const codeNotOfficial = (at: string, code: string): string => `${at} ${sh
 export const codeDefinedElsewhere = (at: string, code: string, definer: string): string => `${at} ${shown(code)} is defined by ${definer}, not by this manifest: the person needs that standard installed`
 export const codeOfOtherKind = (at: string, code: string, kind: string, type: string): string => `${at} ${shown(code)} is a code of kind ${shown(kind)}, which a ${type} integration does not provide`
 export const codeAnsweredByCore = (at: string, code: string, type: string): string => `${at} ${shown(code)} is answered by the browser itself: a ${type} integration cannot provide it`
-export const namespaceGrammar = (at: string, got: unknown): string => `${at} must be a dot and a lower-case label such as ".sol", or "*" for every other name, got ${shown(got)}`
+/** A namespace that no one holds, which the messages and the scaffold's prompt give as the example. */
+export const NAMESPACE_EXAMPLE = '.acme'
+export const namespaceGrammar = (at: string, got: unknown): string => `${at} must be a dot and a lower-case label such as ${shown(NAMESPACE_EXAMPLE)}, or "*" for every other name, got ${shown(got)}`
 export const namespaceReserved = (at: string, got: string): string => `${at} ${shown(got)} is a name no resolver may claim: the browser keeps it for special use`
+export const namespaceCountry = (at: string, got: string): string => `${at} ${shown(got)} is a name no resolver may claim: a two-letter label ISO 3166-1 holds is a country's own`
 export const schemeGrammar = (at: string, rule: string, got: unknown): string => `${at} must be ${rule}, got ${shown(got)}`
 export const schemeReserved = (at: string, got: string): string => `${at} ${shown(got)} is a scheme the browser already means something by`
 export const tunnelNeedsTcp = (at: string): string => `${at}.kinds must include "tcp": a tunnel carries the browser's own traffic over it`
@@ -341,7 +344,9 @@ export const initTemplateBroken = (name: string, reason: string): string => `the
 export const initDirNotEmpty = 'is not an empty folder: init writes into a folder that does not exist yet or holds nothing'
 export const initAnswer = (key: string, value: string, hint: string): string => `${key} ${shown(value)} is refused: it must be ${hint}`
 export const initPackageRefused = (value: string): string => `package ${shown(value)} is not a package name an integration may take: ${PACKAGE_NAME_RULE}, not starting with "orivon." or with a number`
-export const initNamespaceReserved = (value: string): string => namespaceReserved('namespace', value)
+const NAMESPACE_OPEN = `use a label of your own, such as ${shown(NAMESPACE_EXAMPLE)}`
+export const initNamespaceReserved = (value: string): string => `${namespaceReserved('namespace', value)}; ${NAMESPACE_OPEN}`
+export const initNamespaceCountry = (value: string): string => `${namespaceCountry('namespace', value)}; ${NAMESPACE_OPEN}`
 export const initPrompt = (label: string, fallback: string): string => `${label} [${fallback}]: `
 export const initNoAnswer = (key: string): string => `no answer for ${key}: the input ended`
 export const initWrote = (dir: string, template: string, files: number): string => `wrote ${dir} from the ${template} template · ${String(files)} files`
