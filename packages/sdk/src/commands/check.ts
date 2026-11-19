@@ -77,14 +77,23 @@ export function checkManifest (input: CheckInput): CheckResult {
   return { findings, integrations: declared.length, types, codes: codesOf(manifest, raws) }
 }
 
-/** `findings` as lines; with a `result`, the summary and the closing line, which name what the targeted Orivon (`developerMode`: it loads a folder) lets the developer do next. */
-function report (io: Io, findings: readonly Finding[], result?: CheckResult, developerMode = false): number {
+/** What follows the findings of a check that read the manifest. */
+interface Ending {
+  result: CheckResult
+  /** Whether the targeted Orivon loads a folder, which the closing line names the steps of. */
+  developerMode: boolean
+  /** Whether the hints were asked for, which the line saying they are no rating always follows. */
+  scoreHints: boolean
+}
+
+/** `findings` as lines; with an `ending`, the line on the hints when they were asked for, the summary and the closing line. */
+function report (io: Io, findings: readonly Finding[], ending?: Ending): number {
   for (const finding of findings) io.out(words.findingLine(finding))
-  if (result === undefined) return findings.some((finding) => finding.level === 'problem') ? 1 : 0
+  if (ending === undefined) return findings.some((finding) => finding.level === 'problem') ? 1 : 0
   const problems = countOf(findings, 'problem')
-  if (findings.some((finding) => finding.level === 'hint')) io.out(words.HINT_NOT_A_RATING)
-  io.out(words.summary(result.integrations, result.types, result.codes, problems, countOf(findings, 'warning')))
-  io.out(words.closing(developerMode))
+  if (ending.scoreHints) io.out(words.HINT_NOT_A_RATING)
+  io.out(words.summary(ending.result.integrations, ending.result.types, ending.result.codes, problems, countOf(findings, 'warning')))
+  io.out(words.closing(ending.developerMode))
   return problems > 0 ? 1 : 0
 }
 
@@ -103,6 +112,7 @@ export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry
   const site = diskSite(join(loaded.root, loaded.config.site))
   const read = readManifest(site, loaded.config.site)
   if (!isFields(read.manifest)) return report(io, read.problems)
-  const result = checkManifest({ manifest: read.manifest, site, config: loaded.config, entries, target, scoreHints: parsed.switches.has('score-hints') })
-  return report(io, [...read.problems, ...result.findings], result, target.developerMode === true)
+  const scoreHints = parsed.switches.has('score-hints')
+  const result = checkManifest({ manifest: read.manifest, site, config: loaded.config, entries, target, scoreHints })
+  return report(io, [...read.problems, ...result.findings], { result, developerMode: target.developerMode === true, scoreHints })
 }

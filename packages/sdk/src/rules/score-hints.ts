@@ -15,9 +15,7 @@ export function scoreHints (ctx: Context, entries: readonly { at: string, raw: R
   for (const { at, raw } of entries) {
     const id = typeof raw['id'] === 'string' ? raw['id'] : at
     const net = Array.isArray(raw['net']) ? raw['net'].length : 0
-    const uses = Array.isArray(raw['uses']) ? raw['uses'].length : 0
-    if (net > 0) found.push(hint(MANIFEST_PATH, words.hintNet(at, id)))
-    else if (uses > 0) found.push(hint(MANIFEST_PATH, words.hintUsesOnly(at, id)))
+    found.push(hint(MANIFEST_PATH, net > 0 ? words.hintNet(at, id) : words.hintNoNet(at, id)))
   }
   return found
 }

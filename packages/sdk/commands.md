@@ -37,8 +37,10 @@ Every bound, type name, code list and reserved name comes from `@orivon/contract
 `@orivon/standards/compat`; this package types none.
 
 `--score-hints` adds hints, never a rating: what the Web3 Score provider documents as capping a level (a declared
-`net` server caps at Level 3, no `listing.git` means Level 1 at most, only codes is eligible for Level 4), and a warning
-when `listing.git` is a placeholder address, since a provider cannot read the source from it.
+`net` server caps at Level 3, no `listing.git` means Level 1 at most, an entry with no `net` server, whether it only
+provides codes or also uses them, is eligible for Level 4), and a warning when `listing.git` is a placeholder address,
+since a provider cannot read the source from it. The line saying the hints are not a rating always follows them, even
+when there is nothing to hint at.
 
 ## `doctor`
 

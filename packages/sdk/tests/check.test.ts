@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -8,6 +8,7 @@ import type { Io } from '../src/main.ts'
 import { hint, problem } from '../src/findings.ts'
 import { MANIFEST_PATH, diskSite } from '../src/site.ts'
 import * as words from '../src/words.ts'
+import { run as runCommand, temporary } from './bundle-support.ts'
 import { CONFIG, FIXTURES, REAL, TABLE, context, goodManifest, memorySite, goodFiles } from './support.ts'
 
 function capture (cwd: string): { io: Io, out: string[], err: string[] } {
@@ -59,7 +60,7 @@ describe('checkManifest', () => {
 
   it('hints at Level 1 for a listing with no git, and at Level 4 for an entry that only uses codes', () => {
     const found = checkManifest({ ...input(goodManifest(), true), config: { sdk: 1, site: 'site', out: 'out' } }).findings
-    expect(found).toEqual([hint(words.CONFIG_FILE, words.hintNoGit()), hint(MANIFEST_PATH, words.hintUsesOnly('integrations[0]', 'acme-names'))])
+    expect(found).toEqual([hint(words.CONFIG_FILE, words.hintNoGit()), hint(MANIFEST_PATH, words.hintNoNet('integrations[0]', 'acme-names'))])
   })
 })
 
@@ -75,6 +76,49 @@ describe('check run with --score-hints and a placeholder repository', () => {
     const plain = capture(folder)
     await run(parsed(), plain.io)
     expect(plain.out.some((line) => line.startsWith('warning orivon-sdk.json'))).toBe(false)
+  })
+})
+
+describe('check run with --score-hints on what init writes', () => {
+  /** The name-resolution template with its default answers, written and hashed by init in a folder that goes away after the test. */
+  async function scaffold (): Promise<string> {
+    const root = temporary()
+    const inited = await runCommand(root, {}, 'init', 'proj', '--template', 'name-resolution', '--yes')
+    expect(inited.code, inited.out.join('\n')).toBe(0)
+    return join(root, 'proj')
+  }
+
+  it('says the scaffold\'s entry, which declares codes and no net server, is eligible for Level 4, that the placeholder repository will not do, and that these are no rating', async () => {
+    const ran = await runCommand(await scaffold(), {}, 'check', '--score-hints')
+    expect(ran.code).toBe(0)
+    expect(ran.out).toEqual([
+      `warning orivon-sdk.json: ${words.gitPlaceholder('https://example.com/replace-with-your-repository.git')}`,
+      `hint ${MANIFEST_PATH}: ${words.hintNoNet('integrations[0]', 'names')}`,
+      words.HINT_NOT_A_RATING,
+      words.summary(1, ['name-resolution'], ['NAMES_0_3'], 0, 1),
+      words.closing(REAL.developerMode === true)
+    ])
+    expect(words.hintNoNet('integrations[0]', 'names')).toContain('is eligible for Level 4')
+  })
+
+  it('prints the line that says the hints are no rating whenever they were asked for, even when there is nothing to hint at, and never when they were not', async () => {
+    const root = await scaffold()
+    const manifestPath = join(root, 'site', MANIFEST_PATH)
+    writeFileSync(manifestPath, JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')) as object, integrations: [] }))
+    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, listing: { git: 'https://github.com/acme-names/names.git' } }))
+    const asked = await runCommand(root, {}, 'check', '--score-hints')
+    expect(asked.out.filter((line) => line.startsWith('hint '))).toEqual([])
+    expect(asked.out).toContain(words.HINT_NOT_A_RATING)
+    expect((await runCommand(root, {}, 'check')).out).not.toContain(words.HINT_NOT_A_RATING)
+  })
+
+  it('hints at Level 3 for an entry that declares a net server, and at Level 4 for one that does not', () => {
+    const manifest = goodManifest()
+    const entries = manifest['integrations'] as Record<string, unknown>[]
+    entries.push({ type: 'protocol', id: 'p', name: 'P', schemes: ['web3'], net: [{ server: 'rpc.example.org:443', why: 'x' }] })
+    delete entries[0]?.['uses']
+    const found = checkManifest({ manifest, site: context(manifest).site, config: CONFIG, entries: TABLE, target: REAL, scoreHints: true }).findings.filter((finding) => finding.level === 'hint')
+    expect(found).toEqual([hint(MANIFEST_PATH, words.hintNoNet('integrations[0]', 'acme-names')), hint(MANIFEST_PATH, words.hintNet('integrations[1]', 'p'))])
   })
 })
 
@@ -165,7 +209,7 @@ describe('check run', () => {
     const { io, out } = capture(FIXTURES)
     expect(await run(parsed({ config: 'good/orivon-sdk.json' }, 'score-hints'), io)).toBe(0)
     expect(out).toEqual([
-      `hint ${MANIFEST_PATH}: ${words.hintUsesOnly('integrations[0]', 'acme-names')}`,
+      `hint ${MANIFEST_PATH}: ${words.hintNoNet('integrations[0]', 'acme-names')}`,
       words.HINT_NOT_A_RATING,
       words.summary(1, ['name-resolution'], ['IPFS_0_1', 'NAMES_0_1'], 0, 0),
       words.closing(REAL.developerMode === true)

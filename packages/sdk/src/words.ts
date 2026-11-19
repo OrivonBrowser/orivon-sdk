@@ -156,7 +156,7 @@ export const codeUnknownToTarget = (at: string, code: string, target: string): s
 
 export const hintNet = (at: string, id: string): string => `${at} (${id}) reaches servers of its own: a provider rates an integration that does at Level 3 at most`
 export const hintNoGit = (): string => `${CONFIG_FILE} has no listing.git: a provider reads the source from it, and an integration with none is rated Level 1 at most`
-export const hintUsesOnly = (at: string, id: string): string => `${at} (${id}) asks the browser for codes and reaches no server of its own: it is eligible for Level 4`
+export const hintNoNet = (at: string, id: string): string => `${at} (${id}) declares no net server: it is eligible for Level 4`
 export const HINT_NOT_A_RATING = 'These hints are not a rating: the level comes from a Web3 Score provider\'s own file, and the integration\'s declaration is never read for it. With no rating the integration reads "Integration not rated".'
 
 // --- loading a folder in Orivon ---------------------------------------------------------------------------
