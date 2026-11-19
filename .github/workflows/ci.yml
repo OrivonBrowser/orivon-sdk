@@ -35,6 +35,7 @@ jobs:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
       - run: npm run check:public-words
       - run: npm run check:version
+      - run: npm run check:licence-files
       - run: npm run check:synced
       - run: npm run check:pure
       - run: npm run check:ambient

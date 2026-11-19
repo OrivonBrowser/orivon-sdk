@@ -18,7 +18,8 @@
   },
   "files": [
     "src",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "dependencies": {
     "@orivon/contracts": "0.0.0",

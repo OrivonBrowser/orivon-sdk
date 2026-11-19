@@ -28,6 +28,7 @@ const BAD: readonly (readonly [string, Record<string, string>, string])[] = [
   ['check-no-secrets', { 'a.txt': `PRIVATE_KEY=0x${'ef'.repeat(32)}` }, 'a.txt:1'],
   ['check-public-words', { 'README.md': 'a hidden-thing\n' }, 'README.md:1'],
   ['check-version', { 'packages/sdk/package.json': JSON.stringify({ version: '9.9.9' }) }, 'packages/sdk/package.json'],
+  ['check-licence-files', { 'packages/contracts/LICENSE': 'changed\n' }, 'packages/contracts/LICENSE'],
   ['check-synced', { 'packages/contracts/src/capability-api.ts': 'export {}\n' }, 'packages/contracts/src/capability-api.ts'],
   ['check-published', { 'SOURCE.json': syncedFiles(false)['SOURCE.json'] as string }, 'records published: false'],
   ['check-pure', { 'packages/contracts/src/capability-api.ts': "import fs from 'node:fs'\n" }, 'packages/contracts/src/capability-api.ts:1'],

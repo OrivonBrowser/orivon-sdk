@@ -83,17 +83,26 @@ export function sourceListing (paths: readonly string[]): string {
   return serializeSourceFile({ repository: REPOSITORY, commit: FIXTURE_COMMIT, orivonVersion: FIXTURE_ORIVON_VERSION, published: true, syncedAt: '2026-01-01T00:00:00.000Z', files, generated: {} })
 }
 
+export const FIXTURE_LICENCE = 'Business Source License 1.1 (fixture text)\n'
+export const FIXTURE_LICENCE_MIT = 'MIT License (fixture text)\n'
+
 /** A tree that every guard accepts. `check:published` also accepts it unless `published` is false. */
 export function cleanFiles (published = true): Record<string, string> {
-  const manifest = (name: string): string => JSON.stringify({ name, version: '0.0.0' })
+  const manifest = (name: string, license = 'MIT'): string => JSON.stringify({ name, version: '0.0.0', license, files: ['LICENSE'] })
   const line = compatLine(FIXTURE_ORIVON_VERSION, FIXTURE_COMMIT)
   return {
     ...syncedFiles(published),
-    'package.json': manifest('orivon-sdk'),
+    'package.json': JSON.stringify({ name: 'orivon-sdk', version: '0.0.0', license: 'BUSL-1.1' }),
+    LICENSE: FIXTURE_LICENCE,
+    'LICENSE-MIT': FIXTURE_LICENCE_MIT,
     'packages/contracts/package.json': manifest('@orivon/contracts'),
+    'packages/contracts/LICENSE': FIXTURE_LICENCE_MIT,
     'packages/standards/package.json': manifest('@orivon/standards'),
+    'packages/standards/LICENSE': FIXTURE_LICENCE_MIT,
     'packages/integration/package.json': manifest('@orivon/integration'),
-    'packages/sdk/package.json': manifest('@orivon/sdk'),
+    'packages/integration/LICENSE': FIXTURE_LICENCE_MIT,
+    'packages/sdk/package.json': manifest('@orivon/sdk', 'BUSL-1.1'),
+    'packages/sdk/LICENSE': FIXTURE_LICENCE,
     '.private-words.json': JSON.stringify({ _why: 'test', words: ['hidden-thing'] }),
     'README.md': `# A page\n\nNothing to hide.\n\n${line}\n`,
     'packages/contracts/README.md': `# Contracts\n\n${line}\n`,

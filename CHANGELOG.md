@@ -54,6 +54,10 @@ All notable changes to this repository are recorded here. The format follows
   (`reservedSchemes`, `reservedSchemePrefixes`), read with the TypeScript parser from the manifest contract
   and `src/protocols/reserved-names.ts` (now a recorded input of the sync).
 
+- `check:licence-files`: each package carries a `LICENSE` equal to the root licence its `license` field
+  names (`LICENSE-MIT` for MIT, `LICENSE` for BUSL-1.1), listed in `files` and present in what
+  `npm pack --dry-run` reports; the four packages now carry their copy.
+
 ### Changed
 
 - `check:public-words` reads its list of words from `.private-words.json` at the root (ignored by
@@ -68,6 +72,8 @@ All notable changes to this repository are recorded here. The format follows
 - `packages/standards` is typechecked by its own `tsconfig.json`, without `erasableSyntaxOnly`, and
   left out of the root one: two files copied from Orivon declare constructor parameter properties.
   `packages/integration` is checked the same way, since its test host imports `@orivon/standards`.
+  The standards sources and generated files are checked with no Node types (`types: []`), their
+  tests by `packages/standards/tsconfig.tests.json` with them, and the root `typecheck` runs both.
 
 ### Synced from Orivon
 

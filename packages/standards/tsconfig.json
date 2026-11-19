@@ -2,10 +2,12 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node"],
+    // The package runs in the browser's page and in any host: its sources see no Node global. tsconfig.tests.json checks
+    // the tests, which do.
+    "types": [],
     // call-shape.ts and wasm-limits.ts are copied from Orivon and declare constructor parameter properties, which Node's
     // type stripping cannot run; the fix is Orivon's, and until it lands this package is checked without the rule.
     "erasableSyntaxOnly": false
   },
-  "include": ["index.ts", "src/**/*.ts", "generated/**/*.ts", "tests/**/*.ts"]
+  "include": ["index.ts", "src/**/*.ts", "generated/**/*.ts"]
 }

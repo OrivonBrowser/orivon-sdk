@@ -126,6 +126,7 @@ The three examples are compiled by `npm run typecheck` and run by `npm test`, fr
 Two copied files (`src/call-shape.ts`, `src/wasm-limits.ts`) declare constructor parameter properties, which
 Node's type stripping cannot run. In this repository `npm test` runs the package through vitest, and a Node
 process that imports it directly needs `--experimental-transform-types`. Its own `tsconfig.json` is the one
-place `erasableSyntaxOnly` is off.
+place `erasableSyntaxOnly` is off; it checks the sources with no Node types, so a Node global in them is an
+error, and `tsconfig.tests.json` checks the tests with them.
 
 Licence: [MIT](../../LICENSE-MIT). It is a library a developer takes into their own project.

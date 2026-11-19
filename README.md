@@ -78,12 +78,15 @@ npm run typecheck && npm test && npm run check
 ```
 
 `npm run check` runs every guard in turn and stops at the first failure: `check:size`,
-`check:comments`, `check:no-secrets`, `check:public-words`, `check:version`, `check:synced`,
-`check:pure` and `check:ambient`. Node 22.18 or newer is the requirement; there is no build step for
+`check:comments`, `check:no-secrets`, `check:public-words`, `check:version`, `check:licence-files`,
+`check:synced`, `check:pure` and `check:ambient`. Node 22.18 or newer is the requirement; there is no build step for
 this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains. `check:synced` compares the files
 `SOURCE.json` lists with what the manifest yields for its commit, so a key with no place in the manifest
 and a copy with no key both fail, and it rebuilds the two generated files from the copies and fails when
 the committed bytes differ. `check:size` and `check:comments` skip only the paths the manifest yields.
+
+`check:licence-files` asks npm what each package would publish and fails when a `LICENSE` that equals
+the root file its `license` field names is not among it.
 
 `check:public-words` reads every file git tracks, in a clone of the repository, for each word of its list.
 The list is `.private-words.json` at the repository root (ignored by git) or the file
