@@ -24,7 +24,7 @@ const list = (items: readonly string[], none: string): string => (items.length =
 // --- the command line ---------------------------------------------------------------------------------------
 
 const HELP_ROWS: readonly (readonly [string, string])[] = [
-  ['init <dir> --template <name> [--package <id>] [--name <text>] [--namespace <.tld>] [--codes <CODE>]', 'write a new project from a template, hashed and ready to check'],
+  ['init <dir> --template <name> [--<question> <answer>]... [--yes]', 'write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing'],
   ['check [--target <commit|version>] [--score-hints] [--config <path>]', 'read the manifest the way the browser does and say what it refuses'],
   ['doctor [--config <path>]', 'check this computer and this project folder'],
   ['hash [--check] [--config <path>]', 'write assets[] and the ddoc from the site folder; --check writes nothing and fails when either is stale'],
@@ -347,11 +347,12 @@ export const initWrote = (dir: string, template: string, files: number): string 
 export const initNext = (dir: string): string[] => [`Next, in ${dir}:`, '  orivon-sdk check', '  orivon-sdk test', '  orivon-sdk dev']
 export const initCannotWrite = (reason: string): string => `cannot write the project: ${reason}`
 export const initAnswerLine = (key: string): string => `${key} must be one line of text`
-export const initFlagUnused = (key: string, template: string): string => `--${key} answers no question of the ${template} template`
+export const initFlagUnknown = (flag: string, template: string, keys: readonly string[]): string => `--${flag} answers no question of the ${template} template, which asks ${list(keys.map((key) => `--${key}`), 'nothing')}`
 export const templateUnreadable = (reason: string): string => `template.json cannot be read: ${reason}`
 export const templateShape = 'template.json must hold name, description, prompts, placeholders and vendor, and name must be the folder\'s'
 export const templatePromptShape = 'each prompt in template.json needs a key, a label, a default and a hint, and a pattern when it has one'
 export const templateUnknownPlaceholder = (path: string, key: string): string => `${path} holds {{${key}}}, which no prompt of template.json answers`
 export const templateListedMissing = (path: string): string => `template.json lists ${path} among the placeholders, and no such file is in the template`
 export const templateNotListed = (path: string): string => `${path} holds placeholders and template.json does not list it, so init would copy them unfilled`
+export const templatePromptKeyRefused = (key: string): string => `the prompt key ${shown(key)} must be letters only, and not template or yes: it is the flag --${key} and the placeholder {{${key}}}`
 export const templateDefaultRefused = (key: string, value: string): string => `the default of ${key}, ${shown(value)}, does not match its own pattern`

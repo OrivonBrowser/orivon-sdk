@@ -46,6 +46,11 @@ at most. Tag the release `v<version>` (the draft's `reproduce` line checks that 
 (planned) covers the publisher account, the fee and keeping the bundle reachable; `docs/testing.md` (planned) and `docs/getting-started.md`
 (planned) cover the rest of this path.
 
+## Another project from this template
+
+`orivon-sdk init <dir> --template name-resolution` asks `package`, `name`, `namespace` and `codes`. Each is also a flag (`--codes NAMES_0_3`) that skips
+its question, and `--yes` takes the default of every one you leave out and asks nothing.
+
 ## Licence
 
 The files this template wrote are MIT-licensed (`LICENSE`). Your own additions are yours: change the licence, and `listing.license`, to

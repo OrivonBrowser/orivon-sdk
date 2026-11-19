@@ -25,7 +25,7 @@ JavaScript and does not need that. Node 22.18 or newer is required.
 
 | Command | What it does |
 |---|---|
-| `init <dir> --template <name> [--package <id>] [--name <text>] [--namespace <.tld>] [--codes <CODE>]` | Writes a new project from a template under `templates/`, asking the questions the flags leave open, copies the page runtime in, declares the bundle and prints the next three commands. |
+| `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template under `templates/`, asking the questions the flags leave open (none with `--yes`), copies the page runtime in, declares the bundle and prints the next three commands. |
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `hash [--check] [--config <path>]` | Writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash. With `--check` it writes nothing and fails when either file is stale. |

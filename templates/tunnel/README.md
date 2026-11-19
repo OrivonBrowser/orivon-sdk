@@ -65,6 +65,11 @@ Put the project in a public git host first: a provider reads the source from `li
 at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and `orivon-sdk listing`, and in the Store's publish
 page pick the `site/` folder and paste the draft's fields.
 
+## Another project from this template
+
+`orivon-sdk init <dir> --template tunnel` asks `package` and `name`. Each is also a flag (`--name "My name"`) that skips
+its question, and `--yes` takes the default of every one you leave out and asks nothing.
+
 ## Licence
 
 The files this template wrote are MIT-licensed (`LICENSE`). Your own additions are yours: change the licence, and `listing.license`, to

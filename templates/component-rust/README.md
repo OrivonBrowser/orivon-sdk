@@ -83,6 +83,11 @@ at most. Commit the built module and its output with the release, or say how to 
 out, and a component nobody can rebuild is hard to trust. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and
 `orivon-sdk listing`, and in the Store's publish page pick the `site/` folder and paste the draft's fields.
 
+## Another project from this template
+
+`orivon-sdk init <dir> --template component-rust` asks `package`, `name` and `namespace`. Each is also a flag (`--namespace .shop`) that skips
+its question, and `--yes` takes the default of every one you leave out and asks nothing.
+
 ## Licence
 
 The files this template wrote are MIT-licensed (`LICENSE`). `wit-bindgen`, which `Cargo.toml` pulls in, is licensed Apache-2.0 WITH

@@ -65,6 +65,11 @@ at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack`
 page pick the `site/` folder and paste the draft's fields. Providers are ordered: the person decides which are on and in what
 order, and a verdict is only as good as the evidence behind it.
 
+## Another project from this template
+
+`orivon-sdk init <dir> --template web3-score` asks `package`, `name` and `address`. Each is also a flag (`--address scores.example.eth`) that skips
+its question, and `--yes` takes the default of every one you leave out and asks nothing.
+
 ## Licence
 
 The files this template wrote are MIT-licensed (`LICENSE`). Your own additions are yours: change the licence, and `listing.license`, to

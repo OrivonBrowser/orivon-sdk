@@ -106,12 +106,12 @@ site, a nested folder with a two-chunk file and an empty file, and 3000 files th
 
 ## `init`
 
-`init <dir> --template <name>` (with `--package`, `--name`, `--namespace`, `--codes`) writes a project from
-`templates/<name>/`, copies the page runtime in, runs `hash` and prints the three commands to run next. A question's label, default, pattern
-and hint are in the template's `template.json`; its answer comes from its flag, from the person at a terminal (an empty
-line takes the default, a refused answer is asked again, three times at most) or, with nobody there, from the default.
-Refused, with nothing written: a folder that is not empty, a package name the Store refuses, a namespace the targeted
-Orivon keeps for special use, an answer that misses its pattern. No template, or an unknown one, is exit 2.
+`init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
+prints the three commands to run next. Each question of a template is a flag by its `key` in `template.json` (`--package`,
+`--name`, `--namespace`, `--codes`, `--scheme`, `--address`, `--url`, `--suggest`). An answer comes from its flag, from the
+person at a terminal (a refused answer is asked again, three times at most) or, with nobody there or `--yes`, from the
+default. Refused, with nothing written: a folder that is not empty, a package name the Store refuses, a reserved
+namespace, an answer that misses its pattern. No template, an unknown one or an unknown flag is exit 2.
 
 ## `listing`
 

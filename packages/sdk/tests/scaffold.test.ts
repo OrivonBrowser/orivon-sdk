@@ -139,6 +139,15 @@ describe('templateProblems', () => {
     const bad = { ...template, prompts: [{ ...NAME, default: 'a"b' }], placeholders: ['a.json', 'index.html', 'raw.txt'] }
     expect(templateProblems(dir, bad)).toContain(words.templateDefaultRefused('name', 'a"b'))
   })
+
+  it('names a prompt key that cannot be a flag: not letters only, or one of init\'s own flags', () => {
+    const { dir, template } = sampleTemplate()
+    const listed = ['a.json', 'index.html', 'raw.txt']
+    for (const key of ['template', 'yes', 'my-key', 'a_b', 'k1']) {
+      expect(templateProblems(dir, { ...template, prompts: [...template.prompts, { ...PACKAGE, key }], placeholders: listed }), key).toContain(words.templatePromptKeyRefused(key))
+    }
+    expect(templateProblems(dir, { ...template, prompts: [...template.prompts, { ...PACKAGE, key: 'scheme' }], placeholders: listed })).toEqual([])
+  })
 })
 
 describe('isEmptyFolder', () => {

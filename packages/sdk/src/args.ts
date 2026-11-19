@@ -8,6 +8,8 @@ export interface CommandSpec {
   switches: readonly string[]
   /** The arguments that are no option, by name; each is required, in this order, and no more are taken. */
   positional?: readonly string[]
+  /** Any other `--name value` is read as an option with a value, for the command to accept or refuse by name: `init` takes a flag per question of its template. */
+  open?: boolean
 }
 
 export interface Parsed {
@@ -36,10 +38,10 @@ export function parseArgs (command: string, argv: readonly string[], spec: Comma
     if (spec.switches.includes(name)) {
       if (equals !== -1) return { ok: false, message: words.optionTakesNoValue(`--${name}`) }
       switches.add(name)
-    } else if (spec.values.includes(name)) {
+    } else if (spec.values.includes(name) || spec.open === true) {
       const value = equals === -1 ? argv[at + 1] : argument.slice(equals + 1)
       if (value === undefined || (equals === -1 && value.startsWith('--'))) return { ok: false, message: words.optionNeedsValue(`--${name}`) }
-      values[name] = value
+      Object.defineProperty(values, name, { value, enumerable: true, writable: true, configurable: true })
       if (equals === -1) at += 1
     } else {
       return { ok: false, message: words.unknownOption(command, `--${name}`) }

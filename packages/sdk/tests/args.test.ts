@@ -33,4 +33,16 @@ describe('parseArgs', () => {
     expect(parseArgs('init', ['--template', 'a'], spec)).toEqual({ ok: false, message: words.missingArgument('init', 'dir') })
     expect(parseArgs('init', ['a', 'b'], spec)).toEqual({ ok: false, message: words.unexpectedArgument('init', 'b') })
   })
+
+  it('reads any other option as one with a value when the command is open, and still refuses a switch given a value', () => {
+    const spec: CommandSpec = { values: ['template'], switches: ['yes'], positional: ['dir'], open: true }
+    expect(parseArgs('init', ['d', '--template', 't', '--scheme', 'demo', '--url=https://a.example/?q=%s', '--yes'], spec)).toEqual({
+      ok: true,
+      parsed: { values: { template: 't', scheme: 'demo', url: 'https://a.example/?q=%s' }, switches: new Set(['yes']), positional: ['d'] }
+    })
+    expect(parseArgs('init', ['d', '--scheme'], spec)).toEqual({ ok: false, message: words.optionNeedsValue('--scheme') })
+    expect(parseArgs('init', ['d', '--yes=1'], spec)).toEqual({ ok: false, message: words.optionTakesNoValue('--yes') })
+    expect(Object.keys((parseArgs('init', ['d', '--__proto__', 'x'], spec) as { parsed: { values: object } }).parsed.values)).toEqual(['__proto__'])
+    expect(parseArgs('check', ['--scheme', 'demo'], SPEC)).toEqual({ ok: false, message: words.unknownOption('check', '--scheme') })
+  })
 })

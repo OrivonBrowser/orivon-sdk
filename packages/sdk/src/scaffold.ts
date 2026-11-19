@@ -12,6 +12,8 @@ export const TEMPLATES_ROOT = fileURLToPath(new URL('../../../templates/', impor
 export const RUNTIME_COPY = new URL('../../integration/src/index.js', import.meta.url)
 
 export const TEMPLATE_FILE = 'template.json'
+/** The flags `init` takes for itself: every other flag answers the question of a template, so no question may be keyed as one of these. */
+export const INIT_FLAGS: { values: readonly string[], switches: readonly string[] } = { values: ['template'], switches: ['yes'] }
 /** A file of the template folder that tests the template and is never part of a project written from it. */
 const TEMPLATE_ONLY = [TEMPLATE_FILE, 'smoke.test.ts']
 const PLACEHOLDER = /\{\{([A-Za-z]+)\}\}/g
@@ -118,7 +120,7 @@ export function fill (path: string, text: string, answers: Answers): string {
   })
 }
 
-/** What is wrong with the template folder itself: a listed file that is not there, a placeholder no prompt answers, one in a file not listed. */
+/** What is wrong with the template folder itself: a listed file that is not there, a placeholder no prompt answers, one in a file not listed, a prompt key that cannot be a flag. */
 export function templateProblems (templateDir: string, template: Template): string[] {
   const problems: string[] = []
   const keys = new Set(template.prompts.map((prompt) => prompt.key))
@@ -130,6 +132,7 @@ export function templateProblems (templateDir: string, template: Template): stri
     for (const key of new Set(found)) if (!keys.has(key)) problems.push(words.templateUnknownPlaceholder(path, key))
   }
   for (const prompt of template.prompts) {
+    if (!/^[A-Za-z]+$/.test(prompt.key) || [...INIT_FLAGS.values, ...INIT_FLAGS.switches].includes(prompt.key)) problems.push(words.templatePromptKeyRefused(prompt.key))
     if (prompt.pattern !== undefined && !new RegExp(prompt.pattern, 'u').test(prompt.default)) problems.push(words.templateDefaultRefused(prompt.key, prompt.default))
   }
   return problems

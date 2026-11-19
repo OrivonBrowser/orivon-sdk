@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { parseArgs } from '../src/args.ts'
 import { initProject, spec } from '../src/commands/init.ts'
-import { RUNTIME_COPY, listTemplates } from '../src/scaffold.ts'
+import { RUNTIME_COPY, listTemplates, readTemplate } from '../src/scaffold.ts'
 import { main } from '../src/main.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
@@ -124,6 +124,82 @@ describe('init with flags', () => {
   })
 })
 
+describe('init with a flag for every question of a template', () => {
+  const PROTOCOL = ['init', 'my-pages', '--template', 'protocol']
+  const flagged = (template: string, ...flags: string[]): string[] => ['init', 'proj', '--template', template, ...flags]
+
+  it('takes --scheme from its flag and every other answer from its default, asking nothing with --yes', async () => {
+    const cwd = temporary()
+    const { ran, questions } = await asking(cwd, [...PROTOCOL, '--scheme', 'demo', '--yes'], [])
+    expect(ran.code, ran.out.join('\n')).toBe(0)
+    expect(questions).toEqual([])
+    expect(manifestOf(join(cwd, 'my-pages'))).toMatchObject({ id: 'com.acme.pages', name: 'Acme pages', integrations: [{ schemes: ['demo'] }] })
+    const other = await plain(temporary(), ...PROTOCOL, '--scheme=pages', '--yes')
+    expect(other.code, other.out.join('\n')).toBe(0)
+  })
+
+  it('writes the scheme a flag gives into the manifest', async () => {
+    const cwd = temporary()
+    expect((await plain(cwd, ...PROTOCOL, '--scheme', 'pages', '--yes')).code).toBe(0)
+    expect(manifestOf(join(cwd, 'my-pages'))).toMatchObject({ integrations: [{ schemes: ['pages'], loadingScreen: { title: 'Opening pages://' } }] })
+  })
+
+  it('takes the address of a score provider and both addresses of a search engine, equals sign or not', async () => {
+    const score = temporary()
+    expect((await plain(score, ...flagged('web3-score', '--address', 'scores.acme.eth', '--yes'))).code).toBe(0)
+    expect(manifestOf(join(score, 'proj'))).toMatchObject({ integrations: [{ address: 'scores.acme.eth' }] })
+    const search = temporary()
+    const ran = await plain(search, ...flagged('search', '--url=https://find.example.org/s?q=%s', '--suggest', 'https://find.example.org/hint?q=%s', '--yes'))
+    expect(ran.code, ran.out.join('\n')).toBe(0)
+    expect(manifestOf(join(search, 'proj'))).toMatchObject({ integrations: [{ url: 'https://find.example.org/s?q=%s', suggest: 'https://find.example.org/hint?q=%s' }] })
+  })
+
+  it('asks no more than --yes allows and still asks the questions a flag does not answer without it', async () => {
+    const yes = await asking(temporary(), [...BASE, '--yes'], [])
+    expect(yes.ran.code, yes.ran.out.join('\n')).toBe(0)
+    expect(yes.questions).toEqual([])
+    const some = await asking(temporary(), [...PROTOCOL, '--scheme', 'pages'], ['', ''])
+    expect(some.ran.code, some.ran.out.join('\n')).toBe(0)
+    expect(some.questions).toEqual([words.initPrompt('Package name', 'com.acme.pages'), words.initPrompt('Display name', 'Acme pages')])
+  })
+
+  it('holds a flag to the pattern and the rules of its question, with --yes too', async () => {
+    const cwd = temporary()
+    const scheme = await plain(cwd, ...PROTOCOL, '--scheme', 'Not A Scheme', '--yes')
+    expect(scheme.code).toBe(1)
+    expect(scheme.out).toEqual([`problem --scheme: ${words.initAnswer('scheme', 'Not A Scheme', 'a lower-case letter, then lower-case letters and digits, at most 31 characters in all, such as demo')}`])
+    expect((await plain(cwd, ...flagged('search', '--url', 'https://%s.example.org/', '--yes'))).code).toBe(1)
+    expect((await plain(cwd, ...flagged('web3-score', '--address', 'http://scores.example.org', '--yes'))).code).toBe(1)
+    expect((await plain(cwd, ...PROTOCOL, '--package', 'orivon.pages', '--yes')).out).toEqual([`problem --package: ${words.initPackageRefused('orivon.pages')}`])
+    expect(existsSync(join(cwd, 'my-pages'))).toBe(false)
+    expect(existsSync(join(cwd, 'proj'))).toBe(false)
+  })
+
+  it('names the questions of the template when a flag is none of them, and writes nothing', async () => {
+    const cwd = temporary()
+    expect(await plain(cwd, ...PROTOCOL, '--bogus', 'x', '--yes')).toEqual({ code: 2, out: [], err: [words.usageError(words.initFlagUnknown('bogus', 'protocol', ['package', 'name', 'scheme']))] })
+    expect(words.initFlagUnknown('bogus', 'protocol', ['package', 'name', 'scheme'])).toBe('--bogus answers no question of the protocol template, which asks --package, --name, --scheme')
+    expect((await plain(cwd, ...PROTOCOL, '--namespace', '.acme')).code).toBe(2)
+    expect((await plain(cwd, ...PROTOCOL, '--yes=1')).code).toBe(2)
+    expect((await plain(cwd, ...PROTOCOL, '--scheme')).err).toEqual([words.usageError(words.optionNeedsValue('--scheme'))])
+    expect((await plain(cwd, ...PROTOCOL, '--__proto__', 'x')).err).toEqual([words.usageError(words.initFlagUnknown('__proto__', 'protocol', ['package', 'name', 'scheme']))])
+    expect(existsSync(join(cwd, 'my-pages'))).toBe(false)
+  })
+
+  it('takes every question of every template as a flag, giving the project that its defaults give', async () => {
+    for (const name of listTemplates()) {
+      const read = readTemplate(name)
+      if ('reason' in read) throw new Error(read.reason)
+      const cwd = temporary()
+      const flags = read.template.prompts.flatMap((prompt) => [`--${prompt.key}`, prompt.default])
+      const ran = await plain(cwd, ...flagged(name, ...flags, '--yes'))
+      expect(ran.code, `${name}: ${ran.out.join('\n')}`).toBe(0)
+      const defaults = await plain(temporary(), ...flagged(name))
+      expect(ran.out, name).toEqual(defaults.out)
+    }
+  })
+})
+
 describe('init refuses', () => {
   it('a folder that is not empty, and a path that is a file, leaving what is there as it was', async () => {
     const cwd = temporary()
@@ -141,7 +217,7 @@ describe('init refuses', () => {
     expect(await plain(cwd, 'init', 'x')).toEqual({ code: 2, out: [], err: [words.usageError(words.initNeedsTemplate(listTemplates()))] })
     expect(await plain(cwd, 'init', '--template', 'name-resolution')).toEqual({ code: 2, out: [], err: [words.usageError(words.missingArgument('init', 'dir'))] })
     expect(await plain(cwd, 'init', 'a', 'b', '--template', 'name-resolution')).toMatchObject({ code: 2 })
-    expect(await plain(cwd, 'init', 'x', '--template', 'name-resolution', '--scheme', 'abc')).toMatchObject({ code: 2 })
+    expect(await plain(cwd, 'init', 'x', '--template', 'name-resolution', '--scheme', 'abc')).toEqual({ code: 2, out: [], err: [words.usageError(words.initFlagUnknown('scheme', 'name-resolution', ['package', 'name', 'namespace', 'codes']))] })
     expect(existsSync(join(cwd, 'x'))).toBe(false)
   })
 })
@@ -229,7 +305,7 @@ describe('a template of another shape', () => {
 
   it('refuses a flag for a question the template does not ask', async () => {
     const cwd = temporary()
-    expect(await initOver(root(), cwd, ['proj', '--template', 'tiny', '--codes', 'NAMES_0_3'])).toEqual({ code: 2, out: [], err: [words.usageError(words.initFlagUnused('codes', 'tiny'))] })
+    expect(await initOver(root(), cwd, ['proj', '--template', 'tiny', '--codes', 'NAMES_0_3'])).toEqual({ code: 2, out: [], err: [words.usageError(words.initFlagUnknown('codes', 'tiny', ['name']))] })
   })
 
   it('refuses a template whose own files are at fault, before it writes anything', async () => {
