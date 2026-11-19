@@ -21,9 +21,9 @@ async function readBytes (root: string, path: string): Promise<Buffer | undefine
   return readFile(join(root, path)).catch(() => undefined)
 }
 
-/** Every file the generators read, from where the sync put them: the official modules, the contracts and the recorded sources of the commit. */
+/** Every file the generators read, from where the sync put them: the official modules, the contracts, the browser's synced files and the recorded sources of the commit. */
 async function inputsOnDisk (root: string, commit: string): Promise<Map<string, Buffer>> {
-  const directories = [OFFICIAL_DIR, 'packages/contracts/src/', `${COMPAT_INPUTS_DIR}${shortSha(commit)}/`]
+  const directories = [OFFICIAL_DIR, 'packages/contracts/src/', 'packages/sdk/src/synced/', `${COMPAT_INPUTS_DIR}${shortSha(commit)}/`]
   const files = new Map<string, Buffer>()
   for (const directory of directories) {
     for (const file of await walk(join(root, directory))) {

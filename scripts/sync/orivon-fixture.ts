@@ -163,6 +163,21 @@ export function effectiveHosting (declaration: Integration): IntegrationHosting 
 }
 `
 
+export const MANIFEST_PARSER = `import { MANIFEST_PATH, MAX_BUNDLE_ENTRIES } from '../../broker/policy/canonical-path.js'
+
+const MAX_ASSETS = MAX_BUNDLE_ENTRIES - 2
+const ASSET_LINE_BYTES = 64
+const NON_ASSET_ALLOWANCE_BYTES = 16 * 1024
+export const MAX_MANIFEST_BYTES = MAX_ASSETS * ASSET_LINE_BYTES + NON_ASSET_ALLOWANCE_BYTES
+export const PATH = MANIFEST_PATH
+`
+
+/** What the fixture's canonical-path.ts says: the number `MANIFEST_PARSER` takes. */
+export const MAX_BUNDLE_ENTRIES = 4096
+
+/** The most bytes `MANIFEST_PARSER` works out for `MAX_BUNDLE_ENTRIES`. */
+export const MAX_MANIFEST_BYTES = (MAX_BUNDLE_ENTRIES - 2) * 64 + 16 * 1024
+
 /** Every Orivon file the real manifest reads, in the smallest form that has the shapes it needs. */
 export function orivonTree (version = '1.2.3'): Record<string, string> {
   const standards: Record<string, string> = {}
@@ -185,7 +200,7 @@ export function orivonTree (version = '1.2.3'): Record<string, string> {
     'src/broker/policy/standard-code.ts': 'export function satisfiesCode (): boolean { return true }\n',
     'src/broker/policy/bytes.ts': 'export function concat (): number { return 1 }\n',
     'src/broker/policy/windows-device-names.ts': "export const WINDOWS_DEVICE_NAME_PATTERN = '^CON$'\n",
-    'src/broker/policy/canonical-path.ts': "import { WINDOWS_DEVICE_NAME_PATTERN } from './windows-device-names.js'\nexport const MANIFEST_PATH = '/.well-known/orivon.json'\nexport const DEVICE = WINDOWS_DEVICE_NAME_PATTERN\n",
+    'src/broker/policy/canonical-path.ts': "import { WINDOWS_DEVICE_NAME_PATTERN } from './windows-device-names.js'\nexport const MANIFEST_PATH = '/.well-known/orivon.json'\nexport const MAX_BUNDLE_ENTRIES = 4096\nexport const DEVICE = WINDOWS_DEVICE_NAME_PATTERN\n",
     'src/broker/policy/errors.ts': "import type { OrivonError } from '../../contracts/index.js'\nexport function fail (): OrivonError | undefined { return undefined }\n",
     'src/broker/policy/bundle-hash.ts': "import { concat } from './bytes.js'\nimport { MANIFEST_PATH } from './canonical-path.js'\nimport { fail } from './errors.js'\nexport const HASH = [concat, MANIFEST_PATH, fail]\n",
     'src/standards/official/names-0-1.json': JSON.stringify(MODULE_NAMES, null, 2),
@@ -193,6 +208,7 @@ export function orivonTree (version = '1.2.3'): Record<string, string> {
     'src/standards/official/index.ts': "import { registry } from '../registry.js'\nimport names from './names-0-1.json'\nexport const OFFICIAL = [registry, names]\n",
     'src/main/integrations/install-plan.ts': INSTALL_PLAN,
     'src/loader/manifest/integrations.ts': MANIFEST_LOADER,
-    'src/protocols/reserved-names.ts': RESERVED_NAMES
+    'src/protocols/reserved-names.ts': RESERVED_NAMES,
+    'src/loader/manifest/manifest.ts': MANIFEST_PARSER
   }
 }

@@ -2,7 +2,7 @@
 // repository was synced from, which integration types, hostings and codes that
 // Orivon runs and the limits and shapes it enforces. The file only grows, one
 // entry per commit, so a tool can tell what an older Orivon accepted.
-import { DATA_WHEN_NO_CODE, readHostingRule, readReservedNames, readRunnable } from './compat-sources.ts'
+import { DATA_WHEN_NO_CODE, readBundleEntries, readHostingRule, readManifestBytes, readReservedNames, readRunnable } from './compat-sources.ts'
 import type { HostingRule } from './compat-sources.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape } from './compat-contracts.ts'
 import type { ContractConstants, IntegrationShape, ManifestShape, SourceText } from './compat-contracts.ts'
@@ -10,6 +10,9 @@ import { fail } from './ts-source.ts'
 import { SyncError } from './sync-error.ts'
 
 export const COMPAT_FILE = 'packages/standards/generated/compat.json'
+
+/** The folder of Orivon's source that holds Developer mode, which loads an integration from a folder on the computer: an Orivon that has it has the folder. */
+export const DEVELOPER_MODE_DIR = 'src/main/unpacked/'
 
 export interface CompatEntry {
   commit: string
@@ -23,7 +26,8 @@ export interface CompatEntry {
   defaultHosting: Record<string, string | null>
   integrationTypes: string[]
   officialCodes: string[]
-  limits: ContractConstants['limits']
+  /** The contracts' limits, and `manifestBytes`, the most bytes a manifest may have (`MAX_MANIFEST_BYTES`). */
+  limits: ContractConstants['limits'] & { manifestBytes: number }
   integrationShape: IntegrationShape
   manifestShape: ManifestShape
   /** The top-level domains no integration may claim as a namespace, without the leading dot. */
@@ -32,6 +36,8 @@ export interface CompatEntry {
   reservedSchemes: string[]
   /** A scheme starting with one of these is Orivon's or Chromium's own. */
   reservedSchemePrefixes: string[]
+  /** Whether this Orivon can load an integration from a folder on the computer (`DEVELOPER_MODE_DIR` exists at the commit). */
+  developerMode: boolean
 }
 
 export interface CompatInputs {
@@ -44,6 +50,10 @@ export interface CompatInputs {
   installPlan: string
   manifestLoader: string
   reservedNames: string
+  /** Orivon's manifest parser, and this repository's copy of the browser's canonical-path file, which it takes `MAX_BUNDLE_ENTRIES` from. */
+  manifestParser: string
+  canonicalPath: string
+  developerMode: boolean
   officialCodes: readonly string[]
 }
 
@@ -87,12 +97,13 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     defaultHosting: hostingTable(readHostingRule(inputs.manifestLoader), constants.integrationTypes, hostings),
     integrationTypes: constants.integrationTypes,
     officialCodes: [...inputs.officialCodes].sort(),
-    limits: constants.limits,
+    limits: { ...constants.limits, manifestBytes: readManifestBytes(inputs.manifestParser, readBundleEntries(inputs.canonicalPath)) },
     integrationShape: shape,
     manifestShape: readManifestShape(inputs.contracts),
     reservedTopLevelDomains: reserved.topLevelDomains,
     reservedSchemes: reserved.schemes,
-    reservedSchemePrefixes: reserved.schemePrefixes
+    reservedSchemePrefixes: reserved.schemePrefixes,
+    developerMode: inputs.developerMode
   }
 }
 

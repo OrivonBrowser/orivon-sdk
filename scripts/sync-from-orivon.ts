@@ -7,10 +7,11 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { isInvokedDirectly, REPO_ROOT } from './lib.ts'
 import { archiveFiles, nearestTag, orivonVersionOf, resolveCommit } from './sync/archive.ts'
 import { addSyncedLine, syncedLine } from './sync/changelog.ts'
-import { COMPAT_FILE } from './sync/gen-compat.ts'
+import { COMPAT_FILE, DEVELOPER_MODE_DIR } from './sync/gen-compat.ts'
 import { generate } from './sync/generate.ts'
 import type { GeneratedFile } from './sync/generate.ts'
 import { MANIFEST, manifestProblems } from './sync/manifest.ts'
+import { hasDirectory } from './sync/orivon-tree.ts'
 import type { SyncEntry } from './sync/manifest.ts'
 import { archivePaths, buildPlan, planViolations } from './sync/plan.ts'
 import { COMPAT_PAGES, compatLine, withCompatLine } from './sync/readme-line.ts'
@@ -128,9 +129,10 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
 
   const tag = options.generated === false ? null : await nearestTag(options.checkout, commit)
   const previousCompat = options.generated === false ? undefined : (await readBytes(inside(root, COMPAT_FILE)))?.toString('utf8')
+  const developerMode = options.generated === false ? false : await hasDirectory(options.checkout, commit, DEVELOPER_MODE_DIR)
   const generatedFor = (syncedAt: string): GeneratedFile[] => (options.generated === false
     ? []
-    : generate(new Map(planned.map((file) => [file.to, file.here])), { commit, orivonVersion, tag, syncedAt }, previousCompat))
+    : generate(new Map(planned.map((file) => [file.to, file.here])), { commit, orivonVersion, tag, syncedAt, developerMode }, previousCompat))
   const sourceFor = (syncedAt: string, generated: readonly GeneratedFile[]): SourceFile => ({
     repository: REPOSITORY,
     commit,

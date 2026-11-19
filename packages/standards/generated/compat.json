@@ -4,7 +4,7 @@
       "commit": "389060ba561628c69193938436fd8c4dd0a0ecdf",
       "orivonVersion": "0.0.0",
       "tag": "v0.1.0",
-      "syncedAt": "2026-11-19T17:37:41.908Z",
+      "syncedAt": "2026-11-19T18:43:18.158Z",
       "runnable": {
         "account": [
           "page"
@@ -158,7 +158,8 @@
           "maxStreamMs": 900000,
           "streamItemBytes": 65536,
           "streamTotalBytes": 16777216
-        }
+        },
+        "manifestBytes": 278400
       },
       "integrationShape": {
         "base": [
@@ -619,7 +620,8 @@
       "reservedSchemePrefixes": [
         "chrome-",
         "orivon"
-      ]
+      ],
+      "developerMode": false
     }
   ]
 }

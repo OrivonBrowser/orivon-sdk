@@ -3,8 +3,8 @@
 // check:synced with what is on disk, so a difference between the two is a
 // hand edit and nothing else.
 import { COMPAT_INPUTS_DIR } from './manifest.ts'
-import { INSTALL_PLAN, MANIFEST_LOADER, RESERVED_NAMES } from './compat-sources.ts'
-import { COMPAT_FILE, generateCompat } from './gen-compat.ts'
+import { INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, RESERVED_NAMES, SYNCED_CANONICAL_PATH } from './compat-sources.ts'
+import { COMPAT_FILE, generateCompat, parseCompat } from './gen-compat.ts'
 import { CODES_FILE, generateCodeTypes, OFFICIAL_DIR, parseModule } from './gen-code-types.ts'
 import { shortSha } from './source-file.ts'
 import { SyncError } from './sync-error.ts'
@@ -23,6 +23,8 @@ export interface GenerateMeta {
   orivonVersion: string
   tag: string | null
   syncedAt: string
+  /** Whether the commit has Developer mode: only a checkout of Orivon can say, so a rebuild with none keeps what the compat entry of the commit recorded. */
+  developerMode?: boolean
 }
 
 /** Where the sync records the Orivon source `from` of `commit`, as `COMPAT_INPUTS_DIR` says. */
@@ -41,6 +43,19 @@ function recorded (files: ReadonlyMap<string, Buffer>, commit: string, from: str
   return bytes.toString('utf8')
 }
 
+function canonicalPathText (files: ReadonlyMap<string, Buffer>): string {
+  const bytes = files.get(SYNCED_CANONICAL_PATH)
+  if (bytes === undefined) throw new SyncError(`${SYNCED_CANONICAL_PATH} is missing: the manifest's size limit is worked out from the bundle limit it holds; run npm run sync`)
+  return bytes.toString('utf8')
+}
+
+/** Whether Developer mode is there: what the sync read in Orivon, else what the compat entry of the commit already says. */
+function developerModeOf (meta: GenerateMeta, previousCompat: string | undefined): boolean {
+  if (meta.developerMode !== undefined) return meta.developerMode
+  const held = previousCompat === undefined ? undefined : parseCompat(previousCompat).find((entry) => entry.commit === meta.commit)
+  return held?.developerMode ?? false
+}
+
 /** codes.ts and compat.json for `meta.commit`; `previousCompat` is the compat.json now on disk, if any. */
 export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta, previousCompat: string | undefined): GeneratedFile[] {
   const modules = textsUnder(files, OFFICIAL_DIR, '.json').map((file) => parseModule(file.text, file.path))
@@ -51,6 +66,9 @@ export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta
     installPlan: recorded(files, meta.commit, INSTALL_PLAN),
     manifestLoader: recorded(files, meta.commit, MANIFEST_LOADER),
     reservedNames: recorded(files, meta.commit, RESERVED_NAMES),
+    manifestParser: recorded(files, meta.commit, MANIFEST_PARSER),
+    canonicalPath: canonicalPathText(files),
+    developerMode: developerModeOf(meta, previousCompat),
     officialCodes: modules.map((module) => module.code)
   }, previousCompat)
   return [{ path: CODES_FILE, text: generateCodeTypes(modules) }, { path: COMPAT_FILE, text: compat }]

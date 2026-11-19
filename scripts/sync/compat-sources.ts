@@ -1,15 +1,19 @@
 // The facts of Orivon's source that are code, not data: which hostings a
 // build runs for each integration type (`RUNNABLE` in install-plan.ts), how
 // a declaration that names none is hosted (`effectiveHosting` in the manifest
-// loader) and the names and schemes no integration may claim (reserved-names.ts).
+// loader), the names and schemes no integration may claim (reserved-names.ts)
+// and the most bytes a manifest may have (`MAX_MANIFEST_BYTES` in manifest.ts).
 // Each is read from the syntax tree and compared with the exact shape it has
 // today; anything else stops the sync.
 import ts from 'typescript'
-import { constInitializer, fail, nameOf, normalized, parseSource, stringList, unwrap } from './ts-source.ts'
+import { constInitializer, fail, literalOf, nameOf, normalized, parseSource, stringList, unwrap } from './ts-source.ts'
 
 export const INSTALL_PLAN = 'src/main/integrations/install-plan.ts'
 export const MANIFEST_LOADER = 'src/loader/manifest/integrations.ts'
 export const RESERVED_NAMES = 'src/protocols/reserved-names.ts'
+export const MANIFEST_PARSER = 'src/loader/manifest/manifest.ts'
+/** Where `MAX_BUNDLE_ENTRIES`, the one name `MAX_MANIFEST_BYTES` takes from another file, is read: the browser's own file, as this repository holds it. */
+export const SYNCED_CANONICAL_PATH = 'packages/sdk/src/synced/canonical-path.ts'
 
 /** Recorded for a type that is hosted as a page when the declaration has an entry or a module, and as plain data when it has neither. */
 export const DATA_WHEN_NO_CODE = 'data-when-no-entry-or-module'
@@ -136,4 +140,53 @@ export function readReservedNames (text: string): ReservedNames {
     schemes: unique(newSetItems(source, 'RESERVED_SCHEMES', undefined)),
     schemePrefixes: unique(stringList(prefixes, RESERVED_NAMES, 'RESERVED_SCHEME_PREFIXES'))
   }
+}
+
+type Operator = ts.SyntaxKind.PlusToken | ts.SyntaxKind.MinusToken | ts.SyntaxKind.AsteriskToken
+
+const ARITHMETIC: ReadonlyMap<Operator, (left: number, right: number) => number> = new Map<Operator, (left: number, right: number) => number>([
+  [ts.SyntaxKind.PlusToken, (left, right) => left + right],
+  [ts.SyntaxKind.MinusToken, (left, right) => left - right],
+  [ts.SyntaxKind.AsteriskToken, (left, right) => left * right]
+])
+
+/** The number an expression of number literals, `+`, `-`, `*`, parentheses and names of other constants works out to; any other shape stops the sync. */
+function evaluate (node: ts.Expression, source: ts.SourceFile, names: (name: string) => number, what: string, depth = 0): number {
+  const here = (): never => fail(MANIFEST_PARSER, `${what} is not arithmetic on number literals and constants (${normalized(node, source)})`)
+  if (depth > 16) return here()
+  const value = unwrap(node)
+  if (ts.isNumericLiteral(value)) return Number(value.text.replace(/_/g, ''))
+  if (ts.isIdentifier(value)) return names(value.text)
+  if (ts.isBinaryExpression(value)) {
+    const operation = ARITHMETIC.get(value.operatorToken.kind as Operator)
+    if (operation === undefined) return here()
+    return operation(evaluate(value.left, source, names, what, depth + 1), evaluate(value.right, source, names, what, depth + 1))
+  }
+  return here()
+}
+
+/** `MAX_MANIFEST_BYTES` as manifest.ts works it out, with `MAX_BUNDLE_ENTRIES` (which it imports) given by the caller. */
+export function readManifestBytes (text: string, maxBundleEntries: number): number {
+  const source = parseSource(text, MANIFEST_PARSER)
+  const resolving = new Set<string>()
+  const constant = (name: string): number => {
+    if (name === 'MAX_BUNDLE_ENTRIES') return maxBundleEntries
+    const initializer = constInitializer(source, name)
+    if (initializer === undefined) return fail(MANIFEST_PARSER, `MAX_MANIFEST_BYTES needs \`${name}\`, which is neither a \`const\` of the file nor MAX_BUNDLE_ENTRIES`)
+    if (resolving.has(name)) return fail(MANIFEST_PARSER, `${name} is defined in terms of itself`)
+    resolving.add(name)
+    const value = evaluate(initializer, source, constant, name)
+    resolving.delete(name)
+    return value
+  }
+  const value = constant('MAX_MANIFEST_BYTES')
+  return Number.isSafeInteger(value) && value > 0 ? value : fail(MANIFEST_PARSER, `MAX_MANIFEST_BYTES is ${String(value)}, which is no byte count`)
+}
+
+/** `MAX_BUNDLE_ENTRIES` as the synced canonical-path.ts declares it, a number literal. */
+export function readBundleEntries (text: string): number {
+  const initializer = constInitializer(parseSource(text, SYNCED_CANONICAL_PATH), 'MAX_BUNDLE_ENTRIES')
+  if (initializer === undefined) return fail(SYNCED_CANONICAL_PATH, 'has no `const MAX_BUNDLE_ENTRIES`')
+  const value = literalOf(initializer, SYNCED_CANONICAL_PATH, 'MAX_BUNDLE_ENTRIES')
+  return typeof value === 'number' ? value : fail(SYNCED_CANONICAL_PATH, 'MAX_BUNDLE_ENTRIES is not a number literal')
 }

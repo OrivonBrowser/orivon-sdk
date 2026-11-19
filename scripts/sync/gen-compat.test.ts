@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compatEntry, generateCompat, parseCompat, serializeCompat, withEntry } from './gen-compat.ts'
 import type { CompatEntry, CompatInputs } from './gen-compat.ts'
-import { INSTALL_PLAN, MANIFEST_LOADER, RESERVED_NAMES, orivonTree } from './orivon-fixture.ts'
+import { INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, RESERVED_NAMES, orivonTree } from './orivon-fixture.ts'
 import { applyTransforms } from './transform.ts'
 import { SyncError } from './sync-error.ts'
 
@@ -20,6 +20,9 @@ const INPUTS: CompatInputs = {
   installPlan: INSTALL_PLAN,
   manifestLoader: MANIFEST_LOADER,
   reservedNames: RESERVED_NAMES,
+  manifestParser: MANIFEST_PARSER,
+  canonicalPath: tree['src/broker/policy/canonical-path.ts'] as string,
+  developerMode: false,
   officialCodes: ['NAMES_0_1', 'ASK_0_1']
 }
 
@@ -37,7 +40,7 @@ describe('compatEntry', () => {
   const entry = compatEntry(INPUTS)
 
   it('holds the commit, the version, the tag and the time as given, in the order a reader looks for them', () => {
-    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'tag', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'reservedTopLevelDomains', 'reservedSchemes', 'reservedSchemePrefixes'])
+    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'tag', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'reservedTopLevelDomains', 'reservedSchemes', 'reservedSchemePrefixes', 'developerMode'])
     expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', tag: 'v1.2.0', syncedAt: '2026-05-05T00:00:00.000Z' })
     expect(compatEntry({ ...INPUTS, tag: null }).tag).toBeNull()
   })
@@ -66,6 +69,7 @@ describe('compatEntry', () => {
     expect(entry.integrationTypes).toEqual(['name-resolution', 'tunnel', 'extension', 'data-gathering', 'protocol'])
     expect(entry.officialCodes).toEqual(['ASK_0_1', 'NAMES_0_1'])
     expect(entry.limits.integration).toEqual({ declarations: 16, nameLength: 60, iconBytes: 65536 })
+    expect(entry.limits.manifestBytes).toBe(MAX_MANIFEST_BYTES)
     expect(entry.integrationShape.types['tunnel']?.find((property) => property.name === 'kinds')?.values).toEqual(['tcp', 'udp'])
   })
 
@@ -78,6 +82,19 @@ describe('compatEntry', () => {
     expect(entry.reservedTopLevelDomains).toEqual(['alt', 'lan', 'local', 'orivon', 'test'])
     expect(entry.reservedSchemes).toEqual(['file', 'http', 'https'])
     expect(entry.reservedSchemePrefixes).toEqual(['chrome-', 'orivon'])
+  })
+
+  it('records the manifest size limit from the parser and the bundle limit of the synced browser file, and whether Developer mode is there', () => {
+    expect(MAX_BUNDLE_ENTRIES).toBe(4096)
+    const wider = (tree['src/broker/policy/canonical-path.ts'] as string).replace('4096', '8192')
+    expect(compatEntry({ ...INPUTS, canonicalPath: wider }).limits.manifestBytes).toBe((8192 - 2) * 64 + 16 * 1024)
+    expect(entry.developerMode).toBe(false)
+    expect(compatEntry({ ...INPUTS, developerMode: true }).developerMode).toBe(true)
+  })
+
+  it('stops, naming the source, when the manifest parser or the synced browser file takes a shape the generator does not read', () => {
+    expect(failureOf(() => compatEntry({ ...INPUTS, manifestParser: MANIFEST_PARSER.replace('MAX_ASSETS * ASSET_LINE_BYTES', 'Math.floor(MAX_ASSETS) * ASSET_LINE_BYTES') }))).toContain('manifest.ts: MAX_MANIFEST_BYTES is not arithmetic on number literals and constants')
+    expect(failureOf(() => compatEntry({ ...INPUTS, canonicalPath: 'export const OTHER = 1\n' }))).toContain('canonical-path.ts: has no `const MAX_BUNDLE_ENTRIES`')
   })
 
   it('stops, naming the source, when the two Orivon files disagree with the contracts', () => {

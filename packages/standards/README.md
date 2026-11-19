@@ -58,12 +58,14 @@ is `T | null`, and a field the module marks optional is `?`.
 first, only ever added to. An entry has the commit, the Orivon version, the nearest `v*` tag (or `null`), the
 time synced, and what that Orivon enforces: `runnable` (the hostings it runs for each integration type, an
 empty list for a type it does not run), `defaultHosting` (how a declaration with no `hosting` is hosted), the
-integration types, the official codes, the limits (`INTEGRATION_LIMITS`, `USE_LIMITS`, and `PACKAGE_LIMITS`
-when the contracts have it) and `integrationShape` (each type's properties, which are required, and the
+integration types, the official codes, the limits (`INTEGRATION_LIMITS`, `USE_LIMITS`, `PACKAGE_LIMITS`
+when the contracts have it, and `manifestBytes`, the most bytes a manifest may have) and `integrationShape` (each type's properties, which are required, and the
 literal values of `hosting`, `kinds` and any other property typed as a union of strings), `manifestShape` (the
 same for the manifest's own root properties, with `required`), and the names Orivon keeps for itself:
-`reservedTopLevelDomains`, `reservedSchemes` and `reservedSchemePrefixes`. The three Orivon
-sources that state `runnable`, the default hosting and the reserved names are recorded under
+`reservedTopLevelDomains`, `reservedSchemes` and `reservedSchemePrefixes`; and `developerMode`, whether that
+Orivon can load an integration from a folder on the computer (the sync records whether `src/main/unpacked/` exists
+at the commit). The four Orivon sources that state `runnable`, the default hosting, the reserved names and the
+manifest size limit are recorded under
 `scripts/sync/compat-inputs/<short sha>/` and read with the TypeScript parser; when any changes shape
 the sync stops and says what changed, so the table never holds a guess.
 

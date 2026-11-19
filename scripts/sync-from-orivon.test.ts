@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
+import { checkSynced } from './check-synced.ts'
 import { makeTree, removeTrees } from './fixture.ts'
 import { REPO_ROOT, walk } from './lib.ts'
 import { parseArgs, runSync, summarize } from './sync-from-orivon.ts'
@@ -64,6 +65,7 @@ describe('runSync', () => {
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/install-plan.ts`), 'utf8')).toBe(ORIVON['src/main/integrations/install-plan.ts'])
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/integrations.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/integrations.ts'])
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/reserved-names.ts`), 'utf8')).toBe(ORIVON['src/protocols/reserved-names.ts'])
+    expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/manifest.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/manifest.ts'])
     const source = await sourceOf(root)
     expect(source).toMatchObject({ repository: 'https://github.com/OrivonBrowser/orivon-mvp', commit, orivonVersion: '0.4.0', syncedAt: '2026-03-04T05:06:07.000Z' })
     expect(source.files['packages/contracts/src/index.ts']).toEqual({
@@ -120,15 +122,16 @@ describe('runSync', () => {
       'packages/contracts/src/a.ts',
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/install-plan.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integrations.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/manifest.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved-names.ts`
     ])
-    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([`${next.slice(0, 9)}/install-plan.ts`, `${next.slice(0, 9)}/integrations.ts`, `${next.slice(0, 9)}/reserved-names.ts`])
+    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([`${next.slice(0, 9)}/install-plan.ts`, `${next.slice(0, 9)}/integrations.ts`, `${next.slice(0, 9)}/manifest.ts`, `${next.slice(0, 9)}/reserved-names.ts`])
     expect(await sourceOf(root)).toMatchObject({ commit: next, orivonVersion: '0.5.0', syncedAt: '2026-09-09T09:09:09.000Z' })
     const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8')
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/4 new, 1 changed, \d+ unchanged, 4 removed; 1 of 2 generated files rewritten/)
+    expect(summarize(result)).toMatch(/5 new, 1 changed, \d+ unchanged, 5 removed; 1 of 2 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -141,9 +144,22 @@ describe('runSync', () => {
     expect(result.files.filter((entry) => entry.status !== 'same').map((entry) => entry.to)).toEqual([
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/install-plan.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integrations.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/manifest.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved-names.ts`
     ])
     expect(result.generated.map((entry) => entry.status)).toEqual(['same', 'changed'])
+  })
+
+  it('records whether the commit has Developer mode, and a check from the repository alone keeps what was recorded', async () => {
+    const { root: checkout, commit: first } = await makeCheckout(ORIVON)
+    const root = await makeTree({})
+    await runSync({ checkout, root, compatPages: [], now: NOW })
+    const entries = async (): Promise<[string, boolean][]> => parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.developerMode])
+    expect(await entries()).toEqual([[first, false]])
+    const next = await commitFiles(checkout, { 'src/main/unpacked/unpacked-install.ts': 'export const UNPACKED = 1\n' })
+    await runSync({ checkout, root, compatPages: [], now: LATER })
+    expect(await entries()).toEqual([[first, false], [next, true]])
+    expect(await checkSynced(root)).toEqual([])
   })
 
   it('writes nothing in a dry run, and says what it would do', async () => {

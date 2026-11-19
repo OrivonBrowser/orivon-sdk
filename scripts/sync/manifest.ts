@@ -47,7 +47,8 @@ export const MANIFEST: readonly SyncEntry[] = [
   ...BUNDLE_HASH_CLOSURE.map((name): SyncEntry => ({ from: `src/broker/policy/${name}.ts`, to: 'packages/sdk/src/synced/', transforms: ['contractsPackage', 'tsSpecifiers'] })),
   { from: 'src/main/integrations/install-plan.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/integrations.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
-  { from: 'src/protocols/reserved-names.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true }
+  { from: 'src/protocols/reserved-names.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/loader/manifest/manifest.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true }
 ]
 
 const REACHES_STATE = 'reaches broker or protocols state'

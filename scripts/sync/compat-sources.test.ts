@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DATA_WHEN_NO_CODE, readHostingRule, readReservedNames, readRunnable } from './compat-sources.ts'
-import { INSTALL_PLAN, MANIFEST_LOADER, RESERVED_NAMES } from './orivon-fixture.ts'
+import { DATA_WHEN_NO_CODE, readBundleEntries, readHostingRule, readManifestBytes, readReservedNames, readRunnable } from './compat-sources.ts'
+import { INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, MAX_MANIFEST_BYTES, RESERVED_NAMES } from './orivon-fixture.ts'
 import { SyncError } from './sync-error.ts'
 
 function failureOf (run: () => unknown): string {
@@ -165,5 +165,38 @@ describe('readReservedNames', () => {
     expect(failureOf(() => readReservedNames(spread))).toContain('RESERVED_SCHEMES has a member that is neither a string literal (...OTHER)')
     const prefixes = RESERVED_NAMES.replace("['orivon', 'chrome-']", "['orivon', PREFIX]")
     expect(failureOf(() => readReservedNames(prefixes))).toContain('RESERVED_SCHEME_PREFIXES[1] is not made of literals (PREFIX)')
+  })
+})
+
+describe('readManifestBytes', () => {
+  it('works out the limit the way the parser does, with the bundle limit it imports given by the caller', () => {
+    expect(readManifestBytes(MANIFEST_PARSER, 4096)).toBe(MAX_MANIFEST_BYTES)
+    expect(readManifestBytes(MANIFEST_PARSER, 100)).toBe(98 * 64 + 16 * 1024)
+  })
+
+  it('reads a limit written as plain arithmetic, with separators, parentheses and either order', () => {
+    expect(readManifestBytes('export const MAX_MANIFEST_BYTES = (1_000 + 24) * 2\n', 0)).toBe(2048)
+    expect(readManifestBytes('const A = 3\nexport const MAX_MANIFEST_BYTES = A * (A - 1) as number\n', 0)).toBe(6)
+  })
+
+  it('stops, naming what it found, on a limit it cannot work out', () => {
+    expect(failureOf(() => readManifestBytes('export const OTHER = 1\n', 0))).toContain('MAX_MANIFEST_BYTES needs `MAX_MANIFEST_BYTES`')
+    expect(failureOf(() => readManifestBytes('export const MAX_MANIFEST_BYTES = size()\n', 0))).toContain('MAX_MANIFEST_BYTES is not arithmetic on number literals and constants (size())')
+    expect(failureOf(() => readManifestBytes('export const MAX_MANIFEST_BYTES = 2 / 1\n', 0))).toContain('is not arithmetic')
+    expect(failureOf(() => readManifestBytes('export const MAX_MANIFEST_BYTES = MISSING * 2\n', 0))).toContain('needs `MISSING`')
+    expect(failureOf(() => readManifestBytes('const A = B\nconst B = A\nexport const MAX_MANIFEST_BYTES = A\n', 0))).toContain('is defined in terms of itself')
+    expect(failureOf(() => readManifestBytes('export const MAX_MANIFEST_BYTES = 0\n', 0))).toContain('is 0, which is no byte count')
+    expect(failureOf(() => readManifestBytes('export const MAX_MANIFEST_BYTES = 1.5\n', 0))).toContain('is no byte count')
+  })
+})
+
+describe('readBundleEntries', () => {
+  it('reads the number the synced browser file declares', () => {
+    expect(readBundleEntries('export const MAX_BUNDLE_ENTRIES = 4096\n')).toBe(4096)
+  })
+
+  it('stops when the constant is gone or is not a number', () => {
+    expect(failureOf(() => readBundleEntries('export const OTHER = 1\n'))).toContain('has no `const MAX_BUNDLE_ENTRIES`')
+    expect(failureOf(() => readBundleEntries("export const MAX_BUNDLE_ENTRIES = 'many'\n"))).toContain('is not a number literal')
   })
 })
