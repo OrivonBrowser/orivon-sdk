@@ -41,4 +41,10 @@ describe('ci.yml', () => {
     expect(check).not.toContain('- run: npm test')
     expect(check).not.toContain('npm run typecheck')
   })
+
+  it('takes every template through the developer path in the guards job, after the guards', async () => {
+    const check = (await jobs()).jobs.get('check') ?? ''
+    expect(check).toContain('- run: npm run smoke')
+    expect(check.indexOf('- run: npm run smoke')).toBeGreaterThan(check.indexOf('- run: npm run check:ambient'))
+  })
 })
