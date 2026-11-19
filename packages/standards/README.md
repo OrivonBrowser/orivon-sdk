@@ -131,4 +131,4 @@ process that imports it directly needs `--experimental-transform-types`. Its own
 place `erasableSyntaxOnly` is off; it checks the sources with no Node types, so a Node global in them is an
 error, and `tsconfig.tests.json` checks the tests with them.
 
-Licence: [MIT](../../LICENSE-MIT). It is a library a developer takes into their own project.
+Licence: [MIT](../../LICENSE-MIT). It is a library a developer takes into their own project. The files copied from Orivon are covered by the grant in [`NOTICE`](NOTICE).

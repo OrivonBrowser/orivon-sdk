@@ -1,7 +1,8 @@
 // `npm run stage:packages`: the four packages laid out as a release publishes them, in `out/release/<name>/`. From source
 // each package's `exports` name `.ts` files and the package is `private`; the folder staged here has `dist/` (from
 // `npm run build:packages`), the files a package ships, a `package.json` whose `exports` and `bin` name `dist/`, and for
-// `@orivon/sdk` a copy of `templates/`. The source `package.json` files are never changed: this is what a release does to them.
+// `@orivon/sdk` a copy of `templates/` and of the Claude Code skill in `skills/`. The source `package.json` files are never
+// changed: this is what a release does to them.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
@@ -12,9 +13,9 @@ export type PackageName = typeof PACKAGES[number]
 
 /** What each package publishes, besides `package.json` and `dist/`: the files of the package folder that are not TypeScript sources. */
 export const SHIPPED: Readonly<Record<PackageName, readonly string[]>> = {
-  contracts: ['surface.txt', 'wit', 'README.md', 'LICENSE'],
-  standards: ['generated/compat.json', 'README.md', 'LICENSE'],
-  integration: ['src/index.js', 'src/index.d.ts', 'README.md', 'LICENSE'],
+  contracts: ['surface.txt', 'wit', 'README.md', 'LICENSE', 'NOTICE'],
+  standards: ['generated/compat.json', 'README.md', 'LICENSE', 'NOTICE'],
+  integration: ['src/index.js', 'src/index.d.ts', 'README.md', 'LICENSE', 'NOTICE'],
   sdk: ['README.md', 'commands.md', 'LICENSE']
 }
 
@@ -47,7 +48,7 @@ function mapExports (value: unknown, condition: string): unknown {
 export function stagedManifest (name: PackageName, source: Json, env: NodeJS.ProcessEnv = process.env): Json {
   const staged: Json = { ...source }
   delete staged['private']
-  staged['files'] = ['dist', ...(name === 'sdk' ? ['templates'] : []), ...SHIPPED[name]]
+  staged['files'] = ['dist', ...(name === 'sdk' ? ['templates', 'skills'] : []), ...SHIPPED[name]]
   if (source['exports'] !== undefined) staged['exports'] = mapExports(source['exports'], 'default')
   if (isRecord(source['bin'])) staged['bin'] = Object.fromEntries(Object.entries(source['bin']).map(([command, path]) => [command, distPath(String(path), 'default')]))
   const repository = env['GITHUB_REPOSITORY']
@@ -107,6 +108,8 @@ export function stagePackages (root: string = REPO_ROOT, out: string = join(root
     if (name === 'sdk') {
       cpSync(join(root, 'templates'), join(folder, 'templates'), { recursive: true, filter: (path) => !NOT_SHIPPED.has(basename(path)) })
       storeGitignores(join(folder, 'templates'))
+      if (existsSync(join(root, 'skills'))) cpSync(join(root, 'skills'), join(folder, 'skills'), { recursive: true })
+      else problems.push('sdk: skills/ does not exist at the root, and @orivon/sdk ships it')
     }
     writeFileSync(join(folder, '.npmignore'), NPMIGNORE)
     const staged = stagedManifest(name, JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')) as Json)

@@ -83,7 +83,7 @@ The code a developer takes into their own project is MIT, so a published integra
 condition from this repository: `@orivon/contracts`, `@orivon/standards`, `@orivon/integration` and
 the templates are under the [MIT licence](LICENSE-MIT), and each `package.json` says which applies.
 The command line `@orivon/sdk`, the sync tooling, the docs and the rest of the repository are
-BSL 1.1.
+BSL 1.1. Some files of the MIT packages are copied from Orivon: the `NOTICE` each of them carries says which, and under what grant.
 
 ## Verify
 
@@ -104,7 +104,7 @@ the committed bytes differ. `check:size` and `check:comments` skip only the path
 a synced file comes from or one that [`scripts/doc-link-allowlist.json`](scripts/doc-link-allowlist.json) lists with its reason; `--against <orivon checkout>` also asks that checkout whether each linked path exists at that commit. A template's README and a skill are copied out of this repository, so they link its pages by their address in `main`, which the guard resolves against the tree here.
 
 `check:licence-files` asks npm what each package would publish and fails when a `LICENSE` that equals
-the root file its `license` field names is not among it.
+the root file its `license` field names is not among it, and, for an MIT package, when its `NOTICE` is not.
 
 `check:public-words` reads every file git tracks, in a clone of the repository, for each word of its list.
 The list is `.private-words.json` at the repository root (ignored by git) or the file

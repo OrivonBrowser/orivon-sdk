@@ -1,7 +1,9 @@
 // A package published to npm carries the licence its `license` field names, as a
-// `LICENSE` file inside the tarball: the root files are not in it. The check asks
-// npm what it would pack, so a `files` list that leaves the licence out, or a
-// copy that has drifted from the root text, fails here and not after a publish.
+// `LICENSE` file inside the tarball: the root files are not in it. An MIT package
+// also carries the one `NOTICE` that says which of its files are copied from Orivon
+// and under what grant. The check asks npm what it would pack, so a `files` list
+// that leaves either out, or a copy that has drifted from the root text or from
+// the other notices, fails here and not after a publish.
 import { execFile } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -13,6 +15,9 @@ import type { Problem } from './lib.ts'
 export const ROOT_LICENCE_FILES: Readonly<Record<string, string>> = { MIT: 'LICENSE-MIT', 'BUSL-1.1': 'LICENSE' }
 
 const PACKED_NAME = 'LICENSE'
+const NOTICE_NAME = 'NOTICE'
+/** The licences whose packages carry the NOTICE. */
+const NOTICE_LICENCES: ReadonlySet<string> = new Set(['MIT'])
 const run = promisify(execFile)
 
 async function packedPaths (directory: string): Promise<string[] | { failure: string }> {
@@ -39,6 +44,7 @@ export async function checkLicenceFiles (root: string): Promise<Problem[]> {
   }
   if (packages.length === 0) return [{ file: 'packages', what: 'holds no package with a package.json: there is nothing to check, which is not a pass' }]
   const missing = new Set<string>()
+  const notices = new Map<string, Buffer>()
   for (const { name, manifest } of packages) {
     const directory = `packages/${name}`
     let license: unknown
@@ -70,6 +76,15 @@ export async function checkLicenceFiles (root: string): Promise<Problem[]> {
     } else if (!copy.equals(expected)) {
       problems.push({ file: `${directory}/${PACKED_NAME}`, what: `differs from ${rootFile}, the licence its package.json names: copy it again` })
     }
+    if (typeof license === 'string' && NOTICE_LICENCES.has(license)) {
+      const notice = await readOptional(join(root, directory, NOTICE_NAME))
+      if (!packed.includes(NOTICE_NAME) || notice === undefined) problems.push({ file: `${directory}/${NOTICE_NAME}`, what: `is not in what npm pack would publish: ${directory} is ${license}, so it carries the NOTICE of the packages that copy files from Orivon: write it there and list it in "files"` })
+      else notices.set(directory, notice)
+    }
+  }
+  const [first, ...others] = [...notices]
+  for (const [directory, notice] of others) {
+    if (first !== undefined && !notice.equals(first[1])) problems.push({ file: `${directory}/${NOTICE_NAME}`, what: `differs from ${first[0]}/${NOTICE_NAME}: the packages carry one text, copy it again` })
   }
   return problems
 }

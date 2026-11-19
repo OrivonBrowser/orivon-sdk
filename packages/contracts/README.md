@@ -60,4 +60,4 @@ this repository does not hold yet.
 
 Both examples are compiled by `npm run typecheck`, from `tests/consumer/`.
 
-Licence: [MIT](../../LICENSE-MIT). It is a library a developer takes into their own project.
+Licence: [MIT](../../LICENSE-MIT). It is a library a developer takes into their own project. The files copied from Orivon are covered by the grant in [`NOTICE`](NOTICE).

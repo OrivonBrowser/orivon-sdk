@@ -92,10 +92,11 @@ export function sourceListing (paths: readonly string[]): string {
 
 export const FIXTURE_LICENCE = 'Business Source License 1.1 (fixture text)\n'
 export const FIXTURE_LICENCE_MIT = 'MIT License (fixture text)\n'
+export const FIXTURE_NOTICE = 'NOTICE (fixture text)\n'
 
 /** A tree that every guard accepts. `check:published` also accepts it unless `published` is false. */
 export function cleanFiles (published = true): Record<string, string> {
-  const manifest = (name: string, license = 'MIT'): string => JSON.stringify({ name, version: '0.0.0', license, files: ['LICENSE'] })
+  const manifest = (name: string, license = 'MIT'): string => JSON.stringify({ name, version: '0.0.0', license, files: license === 'MIT' ? ['LICENSE', 'NOTICE'] : ['LICENSE'] })
   const line = compatLine(FIXTURE_ORIVON_VERSION, FIXTURE_COMMIT)
   return {
     ...syncedFiles(published),
@@ -104,10 +105,13 @@ export function cleanFiles (published = true): Record<string, string> {
     'LICENSE-MIT': FIXTURE_LICENCE_MIT,
     'packages/contracts/package.json': manifest('@orivon/contracts'),
     'packages/contracts/LICENSE': FIXTURE_LICENCE_MIT,
+    'packages/contracts/NOTICE': FIXTURE_NOTICE,
     'packages/standards/package.json': manifest('@orivon/standards'),
     'packages/standards/LICENSE': FIXTURE_LICENCE_MIT,
+    'packages/standards/NOTICE': FIXTURE_NOTICE,
     'packages/integration/package.json': manifest('@orivon/integration'),
     'packages/integration/LICENSE': FIXTURE_LICENCE_MIT,
+    'packages/integration/NOTICE': FIXTURE_NOTICE,
     'packages/sdk/package.json': manifest('@orivon/sdk', 'BUSL-1.1'),
     'packages/sdk/LICENSE': FIXTURE_LICENCE,
     '.private-words.json': JSON.stringify({ _why: 'test', words: ['hidden-thing'] }),

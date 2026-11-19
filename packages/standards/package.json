@@ -22,7 +22,8 @@
     "src",
     "generated",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "dependencies": {
     "@orivon/contracts": "0.0.0"

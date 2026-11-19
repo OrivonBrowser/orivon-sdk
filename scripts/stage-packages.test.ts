@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { makeTree, removeTrees } from './fixture.ts'
 import { REPO_ROOT } from './lib.ts'
-import { PACKAGES, SHIPPED, distPath, stagedManifest, storeGitignores, targetsOf } from './stage-packages.ts'
+import { PACKAGES, SHIPPED, distPath, stagePackages, stagedManifest, storeGitignores, targetsOf } from './stage-packages.ts'
 
 afterEach(removeTrees)
 
@@ -35,10 +35,19 @@ describe('stagedManifest', () => {
     expect(staged['files']).toEqual(expect.arrayContaining(['dist', ...SHIPPED[name]]))
   })
 
-  it('moves the command of @orivon/sdk to dist/ and ships its templates', () => {
+  it.each(PACKAGES)('%s: ships the NOTICE when it is MIT, in its own files list and in the staged one', (name) => {
+    const own = source(name)
+    const mit = own['license'] === 'MIT'
+    expect((own['files'] as string[]).includes('NOTICE')).toBe(mit)
+    expect((stagedManifest(name, own, {})['files'] as string[]).includes('NOTICE')).toBe(mit)
+    expect(SHIPPED[name].includes('NOTICE')).toBe(mit)
+  })
+
+  it('moves the command of @orivon/sdk to dist/ and ships its templates and the skill', () => {
     const staged = stagedManifest('sdk', source('sdk'), {})
     expect(staged['bin']).toEqual({ 'orivon-sdk': './dist/src/cli.js' })
-    expect(staged['files']).toContain('templates')
+    expect(staged['files']).toEqual(expect.arrayContaining(['templates', 'skills']))
+    expect(stagedManifest('contracts', source('contracts'), {})['files']).not.toContain('skills')
   })
 
   it('keeps the runtime of @orivon/integration where it is and moves only the test host', () => {
@@ -71,5 +80,39 @@ describe('storeGitignores', () => {
     expect(readFileSync(join(root, 'a', '_gitignore'), 'utf8')).toBe('out\n')
     expect(readFileSync(join(root, 'a', 'b', '_gitignore'), 'utf8')).toBe('x\n')
     expect(existsSync(join(root, 'a', '.keep'))).toBe(true)
+  })
+})
+
+describe('stagePackages', () => {
+  /** The smallest tree a stage can lay out: each package's shipped files and a built `dist/`, the templates and the skill. */
+  const tree = (): Record<string, string> => {
+    const files: Record<string, string> = { 'templates/t/a.txt': 'a', 'skills/orivon-integration/SKILL.md': '# skill\n' }
+    for (const name of PACKAGES) {
+      files[`packages/${name}/package.json`] = JSON.stringify({ name: `@orivon/${name}`, version: '0.0.0', license: name === 'sdk' ? 'BUSL-1.1' : 'MIT' })
+      files[`dist/${name}/index.js`] = ''
+      for (const entry of SHIPPED[name]) files[`packages/${name}/${entry}`] = entry
+    }
+    return files
+  }
+
+  it('gives @orivon/sdk the skill beside its templates, and each MIT package its NOTICE', async () => {
+    const root = await makeTree(tree())
+    const { folders, problems } = stagePackages(root, join(root, 'out', 'release'))
+    expect(problems).toEqual([])
+    expect(readFileSync(join(folders.sdk, 'skills', 'orivon-integration', 'SKILL.md'), 'utf8')).toBe('# skill\n')
+    expect(existsSync(join(folders.sdk, 'templates', 't', 'a.txt'))).toBe(true)
+    for (const name of ['contracts', 'standards', 'integration'] as const) expect(existsSync(join(folders[name], 'NOTICE')), name).toBe(true)
+    expect(existsSync(join(folders.contracts, 'skills'))).toBe(false)
+  })
+
+  it('says so when the skill it ships is missing, or a NOTICE is', async () => {
+    const files = tree()
+    delete files['skills/orivon-integration/SKILL.md']
+    delete files['packages/standards/NOTICE']
+    const root = await makeTree(files)
+    expect(stagePackages(root, join(root, 'out', 'release')).problems).toEqual([
+      'standards: NOTICE is shipped and does not exist in packages/standards',
+      'sdk: skills/ does not exist at the root, and @orivon/sdk ships it'
+    ])
   })
 })
