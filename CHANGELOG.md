@@ -53,13 +53,26 @@ All notable changes to this repository are recorded here. The format follows
   properties and which are required), `reservedTopLevelDomains` and the reserved link schemes
   (`reservedSchemes`, `reservedSchemePrefixes`), read with the TypeScript parser from the manifest contract
   and `src/protocols/reserved-names.ts` (now a recorded input of the sync).
-
 - `check:licence-files`: each package carries a `LICENSE` equal to the root licence its `license` field
   names (`LICENSE-MIT` for MIT, `LICENSE` for BUSL-1.1), listed in `files` and present in what
   `npm pack --dry-run` reports; the four packages now carry their copy.
+- `check:published`, for a release and not part of `npm run check`: it fails on a `SOURCE.json` or a
+  `compat.json` entry recorded with `published: false`. The sync records whether its commit is
+  reachable from the public Orivon main, refuses one that is not unless `--allow-unpublished` is
+  passed, and drops the table's unpublished entries when it syncs a published commit.
 
 ### Changed
 
+- The sync reads module specifiers with the TypeScript parser, for the purity check and for the rewrite,
+  which edits the specifier's own text range and resolves each path against the Orivon file's
+  location: side-effect imports, `import()`, import types, `import x = require()` and `/// <reference>`
+  directives are covered, and a specifier or a template literal that only looks like one is left alone.
+- The Orivon version of a sync is the version of an exact `v*` tag on the commit, else none; the compat
+  line reads `Orivon <version>` or `Orivon at <short sha> (no release)`.
+- Synced directories are walked with no skip list, and a symbolic link in one fails `check:synced`.
+- `check:no-secrets` exempts only a `<CODE>_<n>_<n>: '<64 hex>'` line in
+  `packages/standards/src/official/index.ts`.
+- Every guard refuses a root with no `package.json` instead of reporting ok.
 - `check:public-words` reads its list of words from `.private-words.json` at the root (ignored by
   git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, never from the tree, and fails when there
   is none; CI writes the file from the repository secret `PRIVATE_WORDS`. It reads every file git
@@ -74,6 +87,9 @@ All notable changes to this repository are recorded here. The format follows
   `packages/integration` is checked the same way, since its test host imports `@orivon/standards`.
   The standards sources and generated files are checked with no Node types (`types: []`), their
   tests by `packages/standards/tsconfig.tests.json` with them, and the root `typecheck` runs both.
+- CI runs the typecheck and the tests on Node 22.18 and 24 (a matrix, on ubuntu) and the guards once.
+  Windows and macOS are added by starting the workflow by hand with `all_systems`, which a release
+  does once, since Actions minutes are shared across the account's private repositories.
 
 ### Synced from Orivon
 
