@@ -99,7 +99,7 @@ describe('assetsRule', () => {
     expect(assetFindings(['icon.svg', 'icon.svg'])).toEqual(bad(words.assetDuplicates('assets[1]', 'assets[0]', 'icon.svg')))
     expect(assetFindings(['index.html'])).toEqual(bad(words.assetDuplicates('assets[0]', 'entry', 'index.html')))
     expect(assetFindings(['.well-known/orivon.json'])).toEqual(bad(words.assetReserved('assets[0]', '.well-known/orivon.json')))
-    expect(assetFindings(['.well-known/orivon-ddoc.json'])).toEqual([...bad(words.notAFile('assets[0]', '.well-known/orivon-ddoc.json')), ...bad(words.assetReserved('assets[0]', '.well-known/orivon-ddoc.json'))])
+    expect(assetFindings(['.well-known/orivon-ddoc.json'])).toEqual(bad(words.assetReserved('assets[0]', '.well-known/orivon-ddoc.json')))
   })
 
   it('refuses a path that leaves the folder, a list that is not one and an empty list', () => {
@@ -114,6 +114,11 @@ describe('unlistedAssetsRule', () => {
   it('warns of each file of the folder the manifest does not list, except the manifest, the entry and the ddoc', () => {
     const ctx = withRoot(() => undefined, { 'extra.txt': 'x', 'deep/more.txt': 'y', '.well-known/orivon-ddoc.json': '{}' })
     expect(unlistedAssetsRule(ctx)).toEqual([warning(MANIFEST_PATH, words.assetUnlisted('deep/more.txt')), warning(MANIFEST_PATH, words.assetUnlisted('extra.txt'))])
+  })
+
+  it('leaves out the files hash leaves out: dot-files and dot-folders other than .well-known', () => {
+    const ctx = withRoot(() => undefined, { '.DS_Store': 'x', '.git/config': 'x', 'deep/.env': 'x', '.well-known/other.json': '{}' })
+    expect(unlistedAssetsRule(ctx)).toEqual([warning(MANIFEST_PATH, words.assetUnlisted('.well-known/other.json'))])
   })
 
   it('names the first twenty and counts the rest', () => {

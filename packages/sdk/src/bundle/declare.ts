@@ -1,0 +1,85 @@
+// What a site folder declares about itself: the manifest's `assets` list and `.well-known/orivon-ddoc.json`, the bundle
+// hash and every leaf it was built from. Both are written from one walk of one folder, with the browser's own hash.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { problem } from '../findings.ts'
+import type { Fields, Finding } from '../findings.ts'
+import { pathFindings } from '../rules/paths.ts'
+import { DDOC_PATH, MANIFEST_PATH, diskSite } from '../site.ts'
+import { bundleTree } from '../synced/bundle-hash.ts'
+import { MANIFEST_PATH as MANIFEST_LEAF } from '../synced/canonical-path.ts'
+import * as words from '../words.ts'
+import { withAssets } from './assets-text.ts'
+import { DDOC_LEAF, walkSite } from './walk.ts'
+import type { BundleFile } from './walk.ts'
+
+export interface Declaration {
+  /** The manifest and the ddoc as they should be on disk. */
+  manifest: Buffer
+  ddoc: Buffer
+  /** `sha256:<64 hex>`, as the synced bundle hash returns it. */
+  bundleHash: string
+  /** Every leaf of the bundle: the manifest, the entry and `assets[]`. */
+  leaves: number
+  /** The folder's files, the ddoc among them: what the CAR holds. */
+  files: BundleFile[]
+}
+
+export interface Declared {
+  findings: Finding[]
+  declaration?: Declaration
+  /** The files the declaration would change on disk, as paths in the site folder: the manifest, the ddoc, or both. */
+  stale: string[]
+}
+
+const BOM = '﻿'
+
+function entryProblems (root: string, manifest: Fields, files: readonly BundleFile[]): Finding[] {
+  const entry = manifest['entry']
+  if (entry === undefined) return [problem(MANIFEST_PATH, words.required('entry'))]
+  const found = pathFindings(diskSite(root), 'entry', entry)
+  if (found.length > 0) return found
+  return files.some((file) => file.relative === entry) ? [] : [problem(MANIFEST_PATH, words.entryNotBundled(String(entry)))]
+}
+
+/** Every file of the bundle but the manifest, the entry and the ddoc, as the manifest writes it: the canonical path without its `/`. */
+function listed (files: readonly BundleFile[], entry: unknown): string[] {
+  return files.filter((file) => file.canonical !== MANIFEST_LEAF && file.canonical !== DDOC_LEAF && file.relative !== entry).map((file) => file.canonical.slice(1))
+}
+
+function differs (path: string, wanted: Buffer): boolean {
+  try {
+    return !readFileSync(path).equals(wanted)
+  } catch {
+    return true
+  }
+}
+
+/**
+ * The declaration of the folder at `root` whose manifest is `manifest`, read from `bytes`. The manifest is written first
+ * in memory because its bytes are a leaf; `stale` names what disk does not hold as declared.
+ */
+export async function declareSite (root: string, manifest: Fields, bytes: Buffer): Promise<Declared> {
+  const walked = walkSite(root)
+  const found = [...walked.problems, ...(walked.problems.length === 0 ? entryProblems(root, manifest, walked.files) : [])]
+  if (found.length > 0) return { findings: found, stale: [] }
+  const text = new TextDecoder('utf-8').decode(bytes)
+  const withBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
+  const manifestBytes = Buffer.from(`${withBom ? BOM : ''}${withAssets(text, listed(walked.files, manifest['entry']))}`, 'utf8')
+  let tree: Awaited<ReturnType<typeof bundleTree>>
+  try {
+    tree = await bundleTree(walked.files.filter((file) => file.canonical !== DDOC_LEAF).map((file) => ({
+      path: file.canonical,
+      content: file.canonical === MANIFEST_LEAF ? manifestBytes : readFileSync(file.absolute)
+    })))
+  } catch (error) {
+    return { findings: [problem(MANIFEST_PATH, words.bundleRefused((error as Error).message))], stale: [] }
+  }
+  const ddoc = Buffer.from(`${JSON.stringify({ bundleHash: tree.root, leaves: Object.fromEntries(tree.assets.map((leaf) => [leaf.path, leaf.leaf])) }, null, 2)}\n`, 'utf8')
+  const declaration: Declaration = { manifest: manifestBytes, ddoc, bundleHash: tree.root, leaves: tree.assets.length, files: walked.files }
+  const stale = [
+    ...(differs(join(root, MANIFEST_PATH), manifestBytes) ? [MANIFEST_PATH] : []),
+    ...(differs(join(root, DDOC_PATH), ddoc) ? [DDOC_PATH] : [])
+  ]
+  return { findings: [], declaration, stale }
+}

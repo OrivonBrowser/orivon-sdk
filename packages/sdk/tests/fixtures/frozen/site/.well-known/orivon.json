@@ -1,0 +1,11 @@
+{
+  "orivonApiVersion": 0,
+  "id": "com.example.frozen",
+  "name": "Frozen vector",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "assets": [
+    "app.js"
+  ],
+  "capabilities": {}
+}

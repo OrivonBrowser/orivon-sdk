@@ -34,6 +34,9 @@ function standardsFile (from: string, to: string): SyncEntry {
   return { from: `src/standards/${from}`, to: `packages/standards/src/${to}`, transforms: STANDARDS_SOURCE }
 }
 
+/** The browser's own bundle hash and the files it imports: `orivon-sdk hash` and `pack` compute with these, never with a second implementation. */
+const BUNDLE_HASH_CLOSURE = ['bundle-hash', 'canonical-path', 'windows-device-names', 'bytes', 'errors']
+
 export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/contracts/*.ts', to: 'packages/contracts/src/', transforms: ['tsSpecifiers'] },
   { from: 'test/app-behaviours/contracts-surface.txt', to: 'packages/contracts/surface.txt', transforms: [] },
@@ -44,6 +47,7 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/broker/policy/standard-code.ts', to: 'packages/standards/src/standard-code.ts', transforms: STANDARDS_SOURCE },
   { from: 'src/standards/official/*.json', to: 'packages/standards/src/official/', transforms: [] },
   standardsFile('official/index.ts', 'official/'),
+  ...BUNDLE_HASH_CLOSURE.map((name): SyncEntry => ({ from: `src/broker/policy/${name}.ts`, to: 'packages/sdk/src/synced/', transforms: ['contractsPackage', 'tsSpecifiers'] })),
   { from: 'src/main/integrations/install-plan.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/integrations.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/protocols/reserved-names.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true }

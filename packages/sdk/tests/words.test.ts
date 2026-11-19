@@ -6,8 +6,12 @@ import { orList, shown } from '../src/words.ts'
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url))
 
+/** Every source this package writes: `src/synced/` holds the browser's files, whose own messages are the browser's words. */
 function sources (folder = SRC): string[] {
-  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? sources(join(folder, entry.name)) : entry.name.endsWith('.ts') ? [join(folder, entry.name)] : []))
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) return folder === SRC && entry.name === 'synced' ? [] : sources(join(folder, entry.name))
+    return entry.name.endsWith('.ts') ? [join(folder, entry.name)] : []
+  })
 }
 
 describe('words.ts', () => {

@@ -1,6 +1,6 @@
 // A small Orivon of the shapes the sync reads, for the tests: the contracts, the
 // three sources the compatibility table is read from, the standards the manifest
-// lists and two official modules. Every path is Orivon's own.
+// lists, the files of the bundle hash and two official modules. Every path is Orivon's own.
 import type { StandardModule } from '../../packages/standards/src/module-format.ts'
 
 export const MODULE_NAMES = {
@@ -182,6 +182,11 @@ export function orivonTree (): Record<string, string> {
     'src/standards/registry.ts': "import { satisfiesCode } from '../broker/policy/standard-code.js'\nimport { USE_LIMITS } from '../contracts/index.js'\nimport { type_spec } from './type-spec.js'\nexport const registry = [satisfiesCode, USE_LIMITS, type_spec]\n",
     'src/standards/decoders/hidden-characters.ts': 'export const HIDDEN = 1\n',
     'src/broker/policy/standard-code.ts': 'export function satisfiesCode (): boolean { return true }\n',
+    'src/broker/policy/bytes.ts': 'export function concat (): number { return 1 }\n',
+    'src/broker/policy/windows-device-names.ts': "export const WINDOWS_DEVICE_NAME_PATTERN = '^CON$'\n",
+    'src/broker/policy/canonical-path.ts': "import { WINDOWS_DEVICE_NAME_PATTERN } from './windows-device-names.js'\nexport const MANIFEST_PATH = '/.well-known/orivon.json'\nexport const DEVICE = WINDOWS_DEVICE_NAME_PATTERN\n",
+    'src/broker/policy/errors.ts': "import type { OrivonError } from '../../contracts/index.js'\nexport function fail (): OrivonError | undefined { return undefined }\n",
+    'src/broker/policy/bundle-hash.ts': "import { concat } from './bytes.js'\nimport { MANIFEST_PATH } from './canonical-path.js'\nimport { fail } from './errors.js'\nexport const HASH = [concat, MANIFEST_PATH, fail]\n",
     'src/standards/official/names-0-1.json': JSON.stringify(MODULE_NAMES, null, 2),
     'src/standards/official/ask-0-1.json': JSON.stringify(MODULE_STREAM, null, 2),
     'src/standards/official/index.ts': "import { registry } from '../registry.js'\nimport names from './names-0-1.json'\nexport const OFFICIAL = [registry, names]\n",

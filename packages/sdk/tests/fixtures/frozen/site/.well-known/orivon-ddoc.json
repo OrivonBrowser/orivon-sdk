@@ -1,0 +1,8 @@
+{
+  "bundleHash": "sha256:cf6626b64968a6318587fa8e1cb48b70c26dacf1a17ed14e7a7d36082773e501",
+  "leaves": {
+    "/.well-known/orivon.json": "sha256:b209a8a649cc627768dc7c536a5a4fd7891fe1b4063c73e583e8b4c162ba51a9",
+    "/app.js": "sha256:4c47a226204088f7de1f60ba64008a25da09b423d4cc6568c245ab2b2bb7c000",
+    "/index.html": "sha256:d636a06b4f26fda8ac46061f34d918aaf23536839116f7a32dc48f1e6689c041"
+  }
+}

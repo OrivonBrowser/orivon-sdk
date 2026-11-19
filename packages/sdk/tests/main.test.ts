@@ -24,7 +24,7 @@ describe('main', () => {
   })
 
   it('lists a line for each command in the help, and the exit codes', () => {
-    expect(words.HELP.split('\n').filter((line) => /^ {2}\w/.test(line)).map((line) => line.trim().split(' ')[0])).toEqual(['check', 'doctor'])
+    expect(words.HELP.split('\n').filter((line) => /^ {2}\w/.test(line)).map((line) => line.trim().split(' ')[0])).toEqual(['check', 'doctor', 'hash', 'pack'])
     expect(words.HELP).toContain('exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong')
   })
 

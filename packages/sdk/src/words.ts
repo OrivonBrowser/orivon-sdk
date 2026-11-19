@@ -28,6 +28,8 @@ export const HELP = [
   '',
   '  check [--target <commit|version>] [--score-hints] [--config <path>]   read the manifest the way the browser does and say what it refuses',
   '  doctor [--config <path>]                                          check this computer and this project folder',
+  '  hash [--check] [--config <path>]                                  write assets[] and the ddoc from the site folder; --check writes nothing and fails when either is stale',
+  '  pack [--kubo] [--config <path>]                                   write the site folder as a CAR file and print its CID and pkg-hash',
   '',
   'exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong'
 ].join('\n')
@@ -182,3 +184,39 @@ export const doctorOut = 'out folder'
 export const doctorOutOk = (path: string): string => `${path} can be written`
 export const doctorOutFail = (path: string, reason: string): string => `${path} cannot be written: ${reason}`
 export const doctorSummary = (checks: number, warnings: number, failures: number): string => `${String(checks)} checks, ${String(warnings)} warnings, ${String(failures)} failures`
+
+// --- hash and pack: the bundle ------------------------------------------------------------------------------
+
+export const hashLine = (bundleHash: string, files: number, manifestBytes: number): string => `bundle ${bundleHash} · ${String(files)} files · ${String(manifestBytes)} bytes`
+export const hashWrote = (file: string): string => `wrote ${file}`
+export const assetsStale = 'assets is not the list of files the site folder holds, as orivon-sdk hash writes it: run orivon-sdk hash'
+export const ddocMissing = 'is missing: run orivon-sdk hash'
+export const ddocStale = 'does not match the files of the site folder: run orivon-sdk hash'
+export const entryNotBundled = (value: string): string => `entry names ${shown(value)}, which the bundle leaves out: a file or folder whose name starts with a dot is skipped, except .well-known/`
+export const bundleRefused = (reason: string): string => `the files cannot be hashed as a bundle: ${reason}`
+export const outInsideSite = (out: string, site: string): string => `out is ${shown(out)}, inside the site folder ${shown(site)}: the bundle would hold its own output. Set out to a folder beside the site`
+export const walkUnreadable = (reason: string): string => `cannot be read: ${reason}`
+export const walkSymlink = 'is a symbolic link, which a static host serves as its target or not at all: copy the file it points to into the site folder'
+export const walkSpecial = 'is neither a file nor a folder, which a static host cannot serve'
+export const walkFolder = (name: string): string => `is a folder named ${shown(name)}, which a bundle never holds: a build writes it beside the site folder, not inside it`
+export const walkNoCanonical = (reason: string): string => `has a name the browser refuses on every platform: ${reason}`
+export const NAME_RULES = 'control characters, "\\", ":", "|", a name ending in a dot or a space and the Windows device names (CON, PRN, AUX, NUL, COM1-9, LPT1-9) are refused'
+export const notCanonicalPath = (path: string): string => `not a valid canonical path: ${shown(path)} (${NAME_RULES})`
+export const rewrittenByUrlParser = 'a tab, newline, backslash or trailing space in it is rewritten by a URL parser, so a request would name another file'
+export const walkCollision = (other: string): string => `paths collide under percent-decoding/case/Unicode folding with ${shown(other)} -- this bundle cannot have one identity across platforms`
+export const limitEntries = (count: number, max: number): string => `bundle exceeds MAX_BUNDLE_ENTRIES (${String(count)} > ${String(max)})`
+export const limitAsset = (path: string): string => `asset exceeds MAX_ASSET_BYTES: ${shown(path)}`
+export const limitBundle = 'bundle exceeds MAX_BUNDLE_BYTES'
+export const packNeedsHash = 'pack packs what hash declared and the site folder differs from it: run orivon-sdk hash first'
+export const packName = (id: string, version: string): string => `id ${shown(id)} and version ${shown(version)} name the CAR file: use letters, digits and . _ + - only`
+export const packCarLine = (path: string, files: number, blocks: number, bytes: number): string => `car ${path} · ${String(files)} files · ${String(blocks)} blocks · ${String(bytes)} bytes`
+export const packCid = (cid: string): string => `CID ${cid}`
+export const packPkgHash = (bundleHash: string): string => `pkg-hash ${bundleHash}`
+export const cannotWrite = (path: string, reason: string): string => `cannot write ${path}: ${reason}`
+export const KEEP_REMINDER = 'Keep this bundle pinned where it stays reachable: the Store hides a listing whose files it cannot fetch.'
+export const kuboAgrees = (cid: string): string => `Kubo agrees: ${cid}`
+export const kuboDiffers = (kubo: string, ours: string): string => `Kubo computes ${kubo} for the site folder and this SDK ${ours}: do not publish either until the difference is understood`
+export const kuboMissing = '--kubo: ipfs is not on the PATH, so the CID was not cross-checked'
+export const kuboFailed = (reason: string): string => `--kubo: ipfs could not hash the site folder: ${reason}`
+export const kuboExit = (command: string, status: number | null): string => `ipfs ${command} exited ${String(status)}`
+export const kuboNoCid = (printed: string): string => `it printed ${shown(printed)}, which is no CID`

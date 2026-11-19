@@ -30,7 +30,7 @@ describe('checkSynced', () => {
 
   it('fails on one byte of this repository\'s own copies, tried on a temporary copy of them', async () => {
     const root = await makeTree({})
-    for (const path of ['SOURCE.json', 'packages/contracts/src', 'packages/contracts/surface.txt', 'packages/contracts/wit', 'packages/standards/src', 'packages/standards/generated', 'scripts/sync/compat-inputs']) {
+    for (const path of ['SOURCE.json', 'packages/contracts/src', 'packages/contracts/surface.txt', 'packages/contracts/wit', 'packages/sdk/src/synced', 'packages/standards/src', 'packages/standards/generated', 'scripts/sync/compat-inputs']) {
       await cp(join(REPO_ROOT, path), join(root, path), { recursive: true })
     }
     expect(await checkSynced(root)).toEqual([])
