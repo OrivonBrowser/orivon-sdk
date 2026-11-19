@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
 import { HELP_ROWS } from '../packages/sdk/src/words.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'templates']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -26,7 +26,7 @@ describe('the pages of docs/', () => {
     expect(next, name).toBe('')
   })
 
-  it('are the ten pages and no other', async () => {
+  it('are the eleven pages and no other', async () => {
     const { readdir } = await import('node:fs/promises')
     expect((await readdir(join(REPO_ROOT, 'docs'))).sort()).toEqual(PAGES.map((name) => `${name}.md`).sort())
   })

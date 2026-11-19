@@ -52,7 +52,7 @@ Then, in Orivon's Store, the publish page takes the `site/` folder and the draft
 
 ## Documentation
 
-The developer pages hold for the Orivon this SDK version is synced to: [getting started](docs/getting-started.md) (an empty folder to a draft listing in fifteen minutes), the [manifest](docs/manifest.md), [types and codes](docs/types-and-codes.md), [hosting](docs/hosting.md), [testing](docs/testing.md), [debugging](docs/debugging.md), [publishing](docs/publishing.md), [getting judged](docs/getting-judged.md), [versioning](docs/versioning.md) and [the command line](docs/cli.md).
+The developer pages hold for the Orivon this SDK version is synced to: [getting started](docs/getting-started.md) (an empty folder to a draft listing in fifteen minutes), the [manifest](docs/manifest.md), [types and codes](docs/types-and-codes.md), [hosting](docs/hosting.md), [testing](docs/testing.md), [debugging](docs/debugging.md), [publishing](docs/publishing.md), [getting judged](docs/getting-judged.md), [versioning](docs/versioning.md), [the command line](docs/cli.md) and [the templates](docs/templates.md).
 
 For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) is a skill that writes, tests and prepares an integration: copy the folder into your project's `.claude/skills/`.
 

@@ -29,7 +29,7 @@ names with their versions; `npm run smoke` skips its build and checks that `chec
 | `test` | the official vectors of each declared code, through the browser's own host |
 | `dev` | keeps the bundle hash fresh and says how to load the folder in Orivon |
 
-What each one checks, writes and prints is in [`packages/sdk/commands.md`](packages/sdk/commands.md); the options are in
-[`packages/sdk/README.md`](packages/sdk/README.md).
+What each one checks, writes and prints is in [`packages/sdk/commands.md`](../packages/sdk/commands.md); the options are in
+[`packages/sdk/README.md`](../packages/sdk/README.md).
 
 Each template is a project you edit: its README says what to change first, and `orivon-sdk init <folder> --template <name> --yes` writes it with every default.
