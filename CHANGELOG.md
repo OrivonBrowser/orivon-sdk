@@ -62,9 +62,9 @@ All notable changes to this repository are recorded here. The format follows
 - `orivon-sdk test` and `orivon-sdk dev`. `test` runs the official vectors of every code each page-hosted
   integration declares through the test host, prints the browser's own failure line, skips the vectors the browser
   skips at install (`--live` runs the network ones), and takes `--code` and `--entry`; a `component` entry says to load
-  it in Developer mode and a `data` entry has nothing to run. `dev` keeps the bundle hash fresh while the site folder
-  changes and prints the Developer-mode steps and the hash the Unpacked card must show; with no Developer mode in the
-  targeted Orivon, or with `--recipe`, it prints the from-source recipe instead. The commands' detail moved to
+  it in Orivon and a `data` entry has nothing to run. `dev` keeps the bundle hash fresh while the site folder
+  changes and prints the steps that load the folder in Orivon's Unpacked view and the hash the card must show; with no
+  Unpacked integrations in the targeted Orivon, or with `--recipe`, it prints the from-source recipe instead. The commands' detail moved to
   `packages/sdk/commands.md`.
 - `gen-compat` writes two more fields to each entry of `compat.json`: `limits.manifestBytes`, read from Orivon's
   manifest parser (now its fourth recorded input), and `developerMode`, whether `src/main/unpacked/` exists at the
@@ -86,8 +86,8 @@ All notable changes to this repository are recorded here. The format follows
   component, with the build script, the jco step and the WIT). A template may freeze `smoke.expectCheck`, which makes the smoke
   expect exactly one problem from `check`, naming that text: the component template uses it for the module the smoke does not build.
 
-- The developer documentation, ten pages under `docs/`: getting started, the manifest, types and codes, hosting,
-  testing, debugging, publishing, getting judged, versioning and the command line. Each opens with who it is for, and
+- The developer documentation, eleven pages under `docs/`: getting started, the manifest, types and codes, hosting,
+  testing, debugging, publishing, getting judged, versioning, the command line and the templates. Each opens with who it is for, and
   `scripts/docs.test.ts` holds the tables of `cli.md` and `types-and-codes.md` and the numbers of `debugging.md` to the code
   they describe.
 - The Claude Code skill `skills/orivon-integration/` (`SKILL.md`, `new-integration.md`, `testing.md`, `publishing.md`,
@@ -105,6 +105,15 @@ All notable changes to this repository are recorded here. The format follows
   `check:published`, `check:public-words --strict`, the synced commit in the public Orivon main, the build and
   `verify:packed`, and with `publish` `npm publish --provenance --access public` (the secret `NPM_TOKEN`).
   `.github/workflows/sync.yml`, also by hand, syncs from given Orivon and Store commits and opens a pull request labelled `sync`.
+- A `NOTICE`, one text, in `@orivon/contracts`, `@orivon/standards` and `@orivon/integration`: it says which of their files
+  are copied from Orivon, at the commit `SOURCE.json` records, and that Orivon's maintainers license those files under the
+  MIT License for use in these packages. `check:licence-files` fails for an MIT package whose pack does not list it and for
+  notices that differ, the release runs it before it publishes, and `verify:packed` looks for it in each tarball.
+- `@orivon/sdk` ships `skills/`, so the Claude Code skill is in the installed package; its README gives the path
+  (`$(npm root -g)/@orivon/sdk/skills/orivon-integration`) beside the copy from a clone, and `verify:packed` fails when the
+  tarball lacks `SKILL.md`.
+- `scripts/sync/orivon-links.ts`: the step of the sync that writes the synced commit into every link to Orivon's repository
+  on the pages, beside the compatibility line.
 
 ### Changed
 
@@ -156,7 +165,23 @@ All notable changes to this repository are recorded here. The format follows
   tests by `packages/standards/tsconfig.tests.json` with them, and the root `typecheck` runs both.
 - CI runs the typecheck and the tests on Node 22.18 and 24 (a matrix, on ubuntu), and the guards and `npm run smoke` once.
   Windows and macOS are added by starting the workflow by hand with `all_systems`, which a release
-  does once, since Actions minutes are shared across the account's private repositories.
+  does once, since Actions minutes are shared across the account's repositories.
+- Every link of a page into Orivon's repository names the commit `SOURCE.json` records (`blob/<commit>/<path>`) instead of
+  `main`, and `check:docs-links` fails on a link that names another ref and, with `--against`, on a path Orivon does not
+  hold at that commit; `release.yml` runs it against the public checkout it fetches.
+- A template README and the skill link this repository's pages by their address in `main`, since both are copied out of the
+  repository; `check:docs-links` resolves those addresses against the tree and fails on a relative link that leaves a
+  template or skill folder.
+- The pages and READMEs name the browser's own words ("Unpacked integrations" in Settings > Developer, the Unpacked view,
+  `Add folder...`) and no longer say "Developer mode", which is on no screen.
+- Every template README: no "(planned)", `onTheFly` among what to edit, the `package` block described as a field the next
+  Orivon reads, a "Load it in Orivon" section (`web3-score` had none) that follows the recipe `orivon-sdk dev` prints or gives
+  the three steps, a "Publish it" section that names the Orivon ID name, the one-time fee and staying reachable, and, after
+  the install of vitest and the SDK packages, how to link them until they are published (the same in `docs/testing.md`).
+- `docs/hosting.md` names the `component-rust` template; `docs/cli.md` and `packages/sdk/README.md` show no `orivon` key in
+  the project file example and say it is optional; the exit code 2 of `packages/sdk/README.md` also covers an unknown
+  target; `docs/publishing.md` gives the `reproduce` line as the listing writes it; `packages/sdk/README.md` and
+  `packages/standards/README.md` open with who they are for.
 
 ### Synced from Orivon
 

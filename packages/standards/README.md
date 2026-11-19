@@ -1,5 +1,7 @@
 # @orivon/standards
 
+For a developer who tests an integration against the official codes, or who maintains this repository's copy of them, this page says what `@orivon/standards` holds.
+
 The official Standard modules, the pure runner that checks an implementation against them, the validator
 for a module, and the compatibility data of the Orivon versions this repository was synced from. A
 Standard module is the JSON that says what a code such as `NAMES_0_3` means: its functions, their

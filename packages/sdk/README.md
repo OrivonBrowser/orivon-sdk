@@ -1,5 +1,7 @@
 # @orivon/sdk
 
+For a developer who writes an integration for Orivon, this page says what the `orivon-sdk` command line does, how its project file is written and what its exit codes mean.
+
 The `orivon-sdk` command line: init, check, doctor, hash, pack, listing, test and dev.
 
 **In this repository today: `init`, `check`, `doctor`, `hash`, `pack`, `listing`, `test` and `dev`.** The
@@ -42,7 +44,7 @@ JavaScript and does not need that. Node 22.18 or newer is required.
 |---|---|
 | 0 | Nothing found. A warning or a hint does not change the code. |
 | 1 | At least one problem was found. |
-| 2 | The command line was wrong: an unknown command or option, a missing value or folder, an unknown template. |
+| 2 | The command line was wrong: an unknown command or option, a missing value or folder, an unknown template or target. |
 
 ## The project file
 
@@ -54,7 +56,6 @@ relative to the file.
   "sdk": 1,
   "site": "site",
   "out": "out",
-  "orivon": "v0.1.0",
   "listing": { "git": "https://example.com/acme/names.git" }
 }
 ```
@@ -64,7 +65,7 @@ relative to the file.
 | `sdk` | Required. Exactly `1`. |
 | `site` | The folder holding `.well-known/orivon.json`. Default `site`. |
 | `out` | Where `pack` writes. Default `out`; it must not be inside the site folder. |
-| `orivon` | What `check` targets by default: a commit prefix or a release version the compatibility table holds. Default the newest. |
+| `orivon` | Optional. What `check` targets by default: a release version (`v0.1.0` or `0.1.0`) or a commit prefix of at least 7 digits that the compatibility table lists. Default the newest entry; a name the table does not hold is a usage error. |
 | `listing` | The fields only the publisher can write: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. |
 
 A key not in the table is a problem; a missing file is a problem that says how to write one.

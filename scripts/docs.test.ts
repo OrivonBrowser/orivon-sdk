@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
+import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
+import { parseConfig } from '../packages/sdk/src/config.ts'
 import { HELP_ROWS } from '../packages/sdk/src/words.ts'
 
 const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'templates']
@@ -84,5 +86,45 @@ describe('debugging.md', () => {
     expect(text).toContain(`${number('RELAY_LINE_CHARS')} characters`)
     expect(text).toContain(`${number('PROGRESS_CHARS')} characters`)
     expect(number('RELAY_LINES_PER_MINUTE')).toBe('20')
+  })
+})
+
+describe('the project file example', () => {
+  it.each(['docs/cli.md', 'packages/sdk/README.md'])('in %s is a file the command line accepts, and its orivon names a target the table holds, if it has one', async (file) => {
+    const example = /```json\n([\s\S]*?)\n```/.exec(await read(file))?.[1]
+    expect(example, file).toBeDefined()
+    const { config, findings } = parseConfig(example as string)
+    expect(findings.map((finding) => finding.what), file).toEqual([])
+    if (config?.orivon !== undefined) expect(findTarget(loadCompat(), config.orivon), `${file}: orivon ${config.orivon}`).toBeDefined()
+  })
+
+  it.each([['docs/cli.md', '`orivon` is optional and sets the default `--target`'], ['packages/sdk/README.md', '| `orivon` | Optional. What `check` targets by default']])('is described in %s with orivon as optional', async (file, words) => {
+    expect(await read(file)).toContain(words)
+  })
+
+  it('has a README of the command line whose exit code 2 includes an unknown target, as the command line page says', async () => {
+    expect(await read('packages/sdk/README.md')).toContain('an unknown template or target. |')
+    expect(await page('cli')).toContain('an unknown template or target.')
+  })
+})
+
+describe('the pages that name what the repository holds', () => {
+  it('count the pages of docs/ as the README of the repository does', async () => {
+    const number = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'][PAGES.length]
+    expect(await read('README.md')).toContain(`the ${String(number)} developer pages`)
+  })
+
+  it('point the hosting page at the component template', async () => {
+    const text = await page('hosting')
+    expect(text).toContain('`component-rust` template ([templates.md](templates.md))')
+    expect(await page('templates')).toContain('| `component-rust` |')
+  })
+
+  it.each(['packages/sdk/README.md', 'packages/standards/README.md'])('open %s with one sentence that says who it is for', async (file) => {
+    const [title, blank, sentence, next] = (await read(file)).split('\n')
+    expect(title).toMatch(/^# @orivon\//)
+    expect(blank).toBe('')
+    expect(sentence).toMatch(/^For (?:(?!\. ).)+\.$/)
+    expect(next).toBe('')
   })
 })

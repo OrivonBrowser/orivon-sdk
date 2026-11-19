@@ -36,7 +36,7 @@ defineIntegration({ NAMES_0_3: { async resolve (context, name) { /* ... */ } } }
 
 A component is a WebAssembly component built against the world `orivon:integration@0.1.0`, which `@orivon/contracts` carries as `wit/orivon-integration.wit`. It exports the reactor `orivon:integration/provider` (`call(code, function, args, context)` returns a value or a failure, which the browser reads as `unavailable`) and may export `orivon:integration/background`. It imports `orivon:integration/uses` (its `use`, on its own grants) and `orivon:integration/progress`. Values are the Standard's bounded types, as a table of nodes that is walked to a depth of eight and at most 65,536 nodes.
 
-**Toolchain.** A component is hand work in this SDK version: no template builds one, and `check` verifies `module`, `hash` and `export` while `test` says a component can only be tried in Orivon. Build the `.wasm` with a toolchain that targets the component model (for example Rust with a WASI target), then transpile it with `jco`, as Orivon's `reactorTranspileCommand` does:
+**Toolchain.** The `component-rust` template ([templates.md](templates.md)) is a working component with its build script and its jco step: start from it. `check` verifies `module`, `hash` and `export` while `test` says a component can only be tried in Orivon. To build one yourself, compile the `.wasm` with a toolchain that targets the component model (for example Rust with a WASI target), then transpile it with `jco`, as Orivon's `reactorTranspileCommand` does:
 
 ```
 jco transpile logic/calc.wasm --name calc -o calc.p2 --instantiation async --async-mode jspi --no-nodejs-compat

@@ -67,7 +67,7 @@ orivon-sdk/
   packages/integration/   @orivon/integration  MIT  today: the page runtime (one JavaScript file) and the Node test host
   packages/sdk/           @orivon/sdk          BSL  today: the orivon-sdk command line, with init, check, doctor, hash, pack, listing, test and dev
   templates/              one starter per integration type (MIT); today: name-resolution, protocol, tunnel, network-node, web3-score, catalogue, search, component-rust
-  docs/                   today: the ten developer pages
+  docs/                   today: the eleven developer pages
   skills/                 today: orivon-integration, a Claude Code skill for writing an integration
   scripts/                today: the sync tool, the guards and the release scripts, each with its tests
   .github/workflows/      today: ci.yml, release.yml and sync.yml
