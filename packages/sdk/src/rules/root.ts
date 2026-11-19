@@ -6,7 +6,7 @@ import { integrationLimit, packageLimit } from '../compat.ts'
 import { isBundled } from '../bundle/walk.ts'
 import { problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
-import { DDOC_PATH, MANIFEST_PATH } from '../site.ts'
+import { DDOC_PATH, MANIFEST_PATH, fileName } from '../site.ts'
 import * as words from '../words.ts'
 import type { Context } from './context.ts'
 import { pathFindings } from './paths.ts'
@@ -68,16 +68,18 @@ export function assetsRule (ctx: Context): Finding[] {
   if (!Array.isArray(assets)) return [problem(MANIFEST_PATH, words.mustBeArray('assets', assets))]
   if (assets.length === 0) return [problem(MANIFEST_PATH, words.mustNotBeEmpty('assets'))]
   const entry = ctx.manifest['entry']
+  const entryName = typeof entry === 'string' ? fileName(entry) ?? entry : undefined
   const reserved = [MANIFEST_PATH, DDOC_PATH]
   const seen = new Map<string, number>()
   return assets.flatMap((asset: unknown, index): Finding[] => {
     const at = `assets[${String(index)}]`
     const found = pathFindings(ctx.site, at, asset)
     if (typeof asset !== 'string') return found
-    const earlier = seen.get(asset)
-    seen.set(asset, earlier ?? index)
-    if (reserved.includes(asset)) found.push(problem(MANIFEST_PATH, words.assetReserved(at, asset)))
-    if (asset === entry) found.push(problem(MANIFEST_PATH, words.assetDuplicates(at, 'entry', asset)))
+    const name = fileName(asset) ?? asset
+    const earlier = seen.get(name)
+    seen.set(name, earlier ?? index)
+    if (reserved.includes(name)) found.push(problem(MANIFEST_PATH, words.assetReserved(at, asset)))
+    if (name === entryName) found.push(problem(MANIFEST_PATH, words.assetDuplicates(at, 'entry', asset)))
     if (earlier !== undefined) found.push(problem(MANIFEST_PATH, words.assetDuplicates(at, `assets[${String(earlier)}]`, asset)))
     return found
   })
@@ -87,7 +89,7 @@ export function assetsRule (ctx: Context): Finding[] {
 export function unlistedAssetsRule (ctx: Context): Finding[] {
   const entry = ctx.manifest['entry']
   const assets = ctx.manifest['assets']
-  const listed = new Set<unknown>([MANIFEST_PATH, DDOC_PATH, entry, ...(Array.isArray(assets) ? assets : [])])
+  const listed = new Set<unknown>([MANIFEST_PATH, DDOC_PATH, entry, ...(Array.isArray(assets) ? assets : [])].map((path) => (typeof path === 'string' ? fileName(path) ?? path : path)))
   const unlisted = ctx.site.files().filter((file) => isBundled(file) && !listed.has(file))
   const shownFiles = unlisted.slice(0, MAX_UNLISTED_SHOWN).map((file) => warning(MANIFEST_PATH, words.assetUnlisted(file)))
   return unlisted.length > MAX_UNLISTED_SHOWN ? [...shownFiles, warning(MANIFEST_PATH, words.assetUnlistedMore(unlisted.length - MAX_UNLISTED_SHOWN))] : shownFiles

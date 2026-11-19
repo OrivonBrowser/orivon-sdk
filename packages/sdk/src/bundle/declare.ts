@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { problem } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { pathFindings } from '../rules/paths.ts'
-import { DDOC_PATH, MANIFEST_PATH, diskSite } from '../site.ts'
+import { DDOC_PATH, MANIFEST_PATH, diskSite, fileName } from '../site.ts'
 import { bundleTree } from '../synced/bundle-hash.ts'
 import { MANIFEST_PATH as MANIFEST_LEAF } from '../synced/canonical-path.ts'
 import * as words from '../words.ts'
@@ -39,12 +39,13 @@ function entryProblems (root: string, manifest: Fields, files: readonly BundleFi
   if (entry === undefined) return [problem(MANIFEST_PATH, words.required('entry'))]
   const found = pathFindings(diskSite(root), 'entry', entry)
   if (found.length > 0) return found
-  return files.some((file) => file.relative === entry) ? [] : [problem(MANIFEST_PATH, words.entryNotBundled(String(entry)))]
+  return files.some((file) => file.relative === fileName(String(entry))) ? [] : [problem(MANIFEST_PATH, words.entryNotBundled(String(entry)))]
 }
 
 /** Every file of the bundle but the manifest, the entry and the ddoc, as the manifest writes it: the canonical path without its `/`. */
 function listed (files: readonly BundleFile[], entry: unknown): string[] {
-  return files.filter((file) => file.canonical !== MANIFEST_LEAF && file.canonical !== DDOC_LEAF && file.relative !== entry).map((file) => file.canonical.slice(1))
+  const entryName = typeof entry === 'string' ? fileName(entry) : undefined
+  return files.filter((file) => file.canonical !== MANIFEST_LEAF && file.canonical !== DDOC_LEAF && file.relative !== entryName).map((file) => file.canonical.slice(1))
 }
 
 function differs (path: string, wanted: Buffer): boolean {

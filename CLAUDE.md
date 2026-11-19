@@ -51,8 +51,9 @@ The compatibility line `Synced from Orivon <version> (<short sha>)` in `README.m
    fact, one implementation per idea. `npm run check:size`, `npm run check:comments`.
 5. **No secrets, ever.** `npm run check:no-secrets`.
 6. **One version.** The four packages carry the root's version. `npm run check:version`.
-7. **No native modules, ever, and no dependency without a written reason.** This repository's only
-   dependencies today are for development: `typescript`, `vitest` and `@types/node`.
+7. **No native modules, ever, and no dependency without a written reason.** The root holds development
+   dependencies only (`typescript`, `vitest` and `@types/node`); `packages/sdk` has five runtime
+   dependencies, all for `pack`, each pure JavaScript with its reason in `packages/sdk/README.md`.
 
 ## This repository has no build step
 

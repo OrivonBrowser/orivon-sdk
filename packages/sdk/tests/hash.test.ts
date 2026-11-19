@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { loadCompat, manifestBytesLimit } from '../src/compat.ts'
 import * as words from '../src/words.ts'
-import { MANIFEST } from './bundle-fixtures.ts'
+import { BASE_MANIFEST, MANIFEST } from './bundle-fixtures.ts'
 import { frozenCopy, project, run, temporary } from './bundle-support.ts'
 import { FIXTURES } from './support.ts'
 
@@ -156,5 +157,32 @@ describe('hash refuses what it cannot declare', () => {
 
   it('refuses an option it does not take, and --check on nothing else', async () => {
     expect(await run(FROZEN_PROJECT, NO_ENV, 'hash', '--kubo')).toEqual({ code: 2, out: [], err: [words.usageError(words.unknownOption('hash', '--kubo'))] })
+  })
+})
+
+describe('hash holds the manifest to the size the browser reads', () => {
+  const limit = manifestBytesLimit(loadCompat().at(-1) as ReturnType<typeof loadCompat>[number]) as number
+
+  it('records the limit in the compatibility table, as the browser works it out', () => {
+    expect(limit).toBe((4096 - 2) * 64 + 16 * 1024)
+  })
+
+  it('refuses a manifest past it, in the browser\'s words, and writes nothing', async () => {
+    const root = project({ 'index.html': 'x', 'a.js': 'y' }, { ...BASE_MANIFEST, filler: 'x'.repeat(limit) })
+    const before = read(root, MANIFEST)
+    const ran = await run(root, NO_ENV, 'hash')
+    expect(ran.code).toBe(1)
+    const bytes = Number(/it is (\d+) with/.exec(ran.out[0] ?? '')?.[1])
+    expect(bytes).toBeGreaterThan(limit)
+    expect(ran.out).toEqual([`problem ${MANIFEST}: ${words.manifestTooBig(bytes, limit)}`])
+    expect(read(root, MANIFEST)).toBe(before)
+    expect(existsSync(join(root, 'site', DDOC))).toBe(false)
+  })
+
+  it('takes a manifest that fits, and pack refuses the one that does not', async () => {
+    const fits = project({ 'index.html': 'x' }, { ...BASE_MANIFEST, filler: 'x'.repeat(limit - 2000) })
+    expect((await run(fits, NO_ENV, 'hash')).code).toBe(0)
+    const over = project({ 'index.html': 'x' }, { ...BASE_MANIFEST, filler: 'x'.repeat(limit) })
+    expect((await run(over, NO_ENV, 'pack')).code).toBe(1)
   })
 })

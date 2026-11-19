@@ -26,10 +26,12 @@ const list = (items: readonly string[], none: string): string => (items.length =
 export const HELP = [
   'usage: orivon-sdk <command> [options]',
   '',
-  '  check [--target <commit|tag>] [--score-hints] [--config <path>]   read the manifest the way the browser does and say what it refuses',
-  '  doctor [--config <path>]                                          check this computer and this project folder',
-  '  hash [--check] [--config <path>]                                  write assets[] and the ddoc from the site folder; --check writes nothing and fails when either is stale',
-  '  pack [--kubo] [--config <path>]                                   write the site folder as a CAR file and print its CID and pkg-hash',
+  '  check [--target <commit|tag>] [--score-hints] [--config <path>]       read the manifest the way the browser does and say what it refuses',
+  '  doctor [--config <path>]                                              check this computer and this project folder',
+  '  hash [--check] [--config <path>]                                      write assets[] and the ddoc from the site folder; --check writes nothing and fails when either is stale',
+  '  pack [--kubo] [--config <path>]                                       write the site folder as a CAR file and print its CID and pkg-hash',
+  '  test [--live] [--code <CODE>] [--entry <id>] [--config <path>]        run the official vectors of each code a page integration declares, through the browser\'s own host and runner',
+  '  dev [--no-watch] [--recipe] [--config <path>]                         keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon',
   '',
   'exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong'
 ].join('\n')
@@ -207,6 +209,7 @@ export const walkCollision = (other: string): string => `paths collide under per
 export const limitEntries = (count: number, max: number): string => `bundle exceeds MAX_BUNDLE_ENTRIES (${String(count)} > ${String(max)})`
 export const limitAsset = (path: string): string => `asset exceeds MAX_ASSET_BYTES: ${shown(path)}`
 export const limitBundle = 'bundle exceeds MAX_BUNDLE_BYTES'
+export const manifestTooBig = (bytes: number, max: number): string => `manifest exceeds ${String(max)} bytes: it is ${String(bytes)} with the assets[] orivon-sdk hash writes, and the browser refuses a larger one`
 export const packNeedsHash = 'pack packs what hash declared and the site folder differs from it: run orivon-sdk hash first'
 export const packName = (id: string, version: string): string => `id ${shown(id)} and version ${shown(version)} name the CAR file: use letters, digits and . _ + - only`
 export const packCarLine = (path: string, files: number, blocks: number, bytes: number): string => `car ${path} · ${String(files)} files · ${String(blocks)} blocks · ${String(bytes)} bytes`
@@ -220,3 +223,53 @@ export const kuboMissing = '--kubo: ipfs is not on the PATH, so the CID was not 
 export const kuboFailed = (reason: string): string => `--kubo: ipfs could not hash the site folder: ${reason}`
 export const kuboExit = (command: string, status: number | null): string => `ipfs ${command} exited ${String(status)}`
 export const kuboNoCid = (printed: string): string => `it printed ${shown(printed)}, which is no CID`
+
+// --- test -----------------------------------------------------------------------------------------------------
+
+export const testNoIntegrations = 'the manifest declares no integrations to test'
+export const testUnknownEntry = (id: string, ids: readonly string[]): string => `${shown(id)} is no integration of the manifest, which declares ${list(ids.map((one) => shown(one)), 'none')}`
+export const testUnknownCode = (code: string, codes: readonly string[]): string => `no integration to test provides ${shown(code)}; they provide ${list(codes, 'no code')}`
+export const testCodeLine = (id: string, code: string, passed: number, skipped: number): string => `${id} · ${code}: ${String(passed)} vectors passed, ${String(skipped)} skipped`
+export const testNoStandard = (id: string, code: string): string => `${id} · ${code}: no standard of that code is held here to test it against, skipped`
+export const testNoCodes = (id: string): string => `${id}: its page loads, and it provides no code to test`
+export const testComponent = (id: string): string => `${id}: component, load it in Developer mode to test it`
+export const testNothingToRun = (id: string, hosting: string): string => `${id}: ${hosting}, nothing to run`
+export const testNoPage = (id: string): string => `${id}: it is hosted as a page and names no entry to load`
+export const testTypeUnknown = (id: string, type: unknown, target: string): string => `${id}: type ${shown(type)} is not one ${target} knows, so there is nothing to run`
+export const testLoadFailed = (id: string, page: string, reason: string, place: string | undefined): string => `${id}: ${page} failed to load: ${reason}${place === undefined ? '' : ` (${place})`}`
+export const testRunFailed = (id: string, code: string, reason: string): string => `${id} · ${code}: the vectors could not be run: ${reason}`
+export const testLog = (level: string, text: string): string => `  ${level}: ${text}`
+export const testStandardInvalid = (id: string, path: string, reason: string): string => `${id}: ${path} is not a valid standard module: ${reason}`
+export const testSummary = (integrations: number, codes: number, passed: number, skipped: number, failures: number): string =>
+  `${String(integrations)} integrations · ${String(codes)} codes tested · ${String(passed)} vectors passed, ${String(skipped)} skipped · ${String(failures)} failures`
+export const TEST_SKIPPED_NOTE = 'Skipped vectors are the ones that need the real network, which the browser leaves out when it installs an integration (--live runs them), and the ones the browser answers itself.'
+
+// --- dev --------------------------------------------------------------------------------------------------------
+
+/** The words of the browser's own screens that the steps name: one edit here when a screen is renamed. */
+export const ORIVON_SETTING_PATH = 'Settings > Developer'
+export const ORIVON_SETTING = 'Unpacked integrations'
+export const ORIVON_UNPACKED_VIEW = 'Settings > Integrations > Unpacked'
+export const ORIVON_ADD_FOLDER = 'Add folder...'
+export const ORIVON_RELOAD = 'Reload'
+export const ORIVON_CARD_HASH_LABEL = 'Bundle'
+
+export const devHash = (bundleHash: string): string => `${ORIVON_CARD_HASH_LABEL} ${bundleHash}`
+export const devSteps = (site: string): string[] => [
+  `In Orivon: ${ORIVON_SETTING_PATH}, turn on "${ORIVON_SETTING}" (once).`,
+  `Then ${ORIVON_UNPACKED_VIEW} > ${ORIVON_ADD_FOLDER} and choose ${site}.`,
+  `The card's line "${ORIVON_CARD_HASH_LABEL} sha256:..." must show the hash above; after an edit here, press ${ORIVON_RELOAD} there.`,
+  'A code you define yourself must end in @ the host the card shows while the folder is loaded; set it to your site\'s host before you publish.'
+]
+export const devNoDeveloperMode = (target: string): string => `${target} has no Developer mode, so it cannot load a folder: run Orivon from source with the recipe below instead.`
+export const ORIVON_REPOSITORY = 'https://github.com/OrivonBrowser/orivon-mvp'
+export const ORIVON_PORTS_REPOSITORY = 'https://github.com/OrivonBrowser/orivon-ports'
+export const devFromSource = (id: string): string[] => [
+  `1. Clone ${ORIVON_REPOSITORY} and run npm ci there.`,
+  `2. In a clone of ${ORIVON_PORTS_REPOSITORY}, save the recipe as apps/${id}/recipe.json and run: node src/cli.ts run ${id}`,
+  `3. In the Orivon clone, start the browser with ORIVON_ETH_NAMES_FILE set to the out/names.json of the ports clone, run npm run dev, and open ${id}.eth.`
+]
+export const devWatching = (site: string): string => `Watching ${site}; press Ctrl-C to stop.`
+export const devNoPackageName = 'id is not a package name, so there is no last label to name the recipe after'
+export const devNoPort = 'no free port between 8900 and 8999 for the recipe'
+export const devWatchFailed = (reason: string): string => `cannot watch the site folder: ${reason}`

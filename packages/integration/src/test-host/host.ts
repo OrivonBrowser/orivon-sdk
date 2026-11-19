@@ -48,6 +48,8 @@ export interface TestHost {
   readonly host: OrivonIntegrationHost
   /** The entry under test, as the manifest declares it. */
   readonly entry: Integration
+  /** The codes the entry provides, which the browser derives from its type and `codes`: the ones it is tested for at install. */
+  readonly provides: readonly string[]
   /** The standards the host knows: the official ones and the `modules` given. */
   readonly registry: Registry
   /** The implementations the page provided, by code, as the browser froze them. */
@@ -179,6 +181,7 @@ export function createTestHost (options: TestHostOptions): TestHost {
   return {
     host,
     entry,
+    provides,
     registry,
     provided,
     calls: fake.calls,

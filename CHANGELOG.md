@@ -59,9 +59,23 @@ All notable changes to this repository are recorded here. The format follows
   properties and which are required), `reservedTopLevelDomains` and the reserved link schemes
   (`reservedSchemes`, `reservedSchemePrefixes`), read with the TypeScript parser from the manifest contract
   and `src/protocols/reserved-names.ts` (now a recorded input of the sync).
+- `orivon-sdk test` and `orivon-sdk dev`. `test` runs the official vectors of every code each page-hosted
+  integration declares through the test host, prints the browser's own failure line, skips the vectors the browser
+  skips at install (`--live` runs the network ones), and takes `--code` and `--entry`; a `component` entry says to load
+  it in Developer mode and a `data` entry has nothing to run. `dev` keeps the bundle hash fresh while the site folder
+  changes and prints the Developer-mode steps and the hash the Unpacked card must show; with no Developer mode in the
+  targeted Orivon, or with `--recipe`, it prints the from-source recipe instead. The commands' detail moved to
+  `packages/sdk/commands.md`.
+- `gen-compat` writes two more fields to each entry of `compat.json`: `limits.manifestBytes`, read from Orivon's
+  manifest parser (now its fourth recorded input), and `developerMode`, whether `src/main/unpacked/` exists at the
+  synced commit. `hash` reports a manifest larger than the limit as a problem. `TestHost` also reports the codes its
+  entry provides (`provides`).
 
 ### Changed
 
+- `check` and the site reader decode a manifest path the way the browser does, so the percent-escaped paths `hash` writes
+  (`a%20b.js`) name the files they decode to.
+- `@orivon/sdk` depends on `@orivon/integration`, for the test host.
 - `check` leaves dot-files out of its warning about files `assets[]` does not list, as `hash` leaves them out of the bundle.
 - `check:public-words` reads its list of words from `.private-words.json` at the root (ignored by
   git) or from the file `ORIVON_SDK_PRIVATE_WORDS` names, never from the tree, and fails when there

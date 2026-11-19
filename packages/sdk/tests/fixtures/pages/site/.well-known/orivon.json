@@ -1,0 +1,22 @@
+{
+  "orivonApiVersion": 0,
+  "id": "com.example.acme-names",
+  "name": "Acme names",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "assets": [
+    "names.html",
+    "resolver.js"
+  ],
+  "capabilities": {},
+  "integrations": [
+    {
+      "type": "name-resolution",
+      "id": "acme-names",
+      "name": "Acme names",
+      "namespaces": [".acme"],
+      "codes": ["NAMES_0_3"],
+      "entry": "names.html"
+    }
+  ]
+}

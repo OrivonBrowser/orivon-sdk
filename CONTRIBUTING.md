@@ -29,7 +29,8 @@ new test shows failing.
   decorators) is allowed.
 - No file over 500 lines, 800 for tests. A file's header holds at most 25 lines of comment.
 - Comments say why, never what.
-- Dependencies: `typescript`, `vitest` and `@types/node`, all for development. No native modules.
+- Dependencies: the root has `typescript`, `vitest` and `@types/node`, all for development; `packages/sdk` has five
+  runtime dependencies for `pack`, each with its reason in its README. No native modules.
 - A file `SOURCE.json` lists is synced from Orivon and never edited by hand: refresh it with
   `npm run sync -- <orivon checkout> --commit <sha>`. When Orivon's file is wrong, the fix is a
   change on the Orivon side; say what is wrong in the pull request or an issue.

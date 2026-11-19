@@ -36,6 +36,15 @@ describe('the rules of provide, which are the browser\'s', () => {
     expect(() => start({ manifest: entry({ type: 'protocol', schemes: ['acme'] }) }).host.provide('PROTOCOL_0_1', { fetch: async () => null })).toThrow(/is not a function this integration provides for PROTOCOL_0_1|lacks/)
   })
 
+  it('lists the codes the entry provides, as its type and codes give them', () => {
+    expect(start({ manifest: NAMES }).provides).toEqual(['NAMES_0_3'])
+    expect(start({ manifest: entry({ type: 'name-resolution', namespaces: ['.acme'] }) }).provides).toEqual(['NAMES_0_1'])
+    expect(start({ manifest: entry({ type: 'protocol', schemes: ['acme'] }) }).provides).toEqual(['PROTOCOL_0_1'])
+    expect(start({ manifest: entry({ type: 'data-gathering', entry: 'index.html' }) }).provides).toEqual(['DATA_GATHERING_0_1'])
+    expect(start({ manifest: entry({ type: 'data-gathering', endpoint: 'https://example.com' }) }).provides).toEqual([])
+    expect(start({ manifest: entry({ type: 'dashboard', entry: 'index.html' }) }).provides).toEqual([])
+  })
+
   it('refuses invalid, with an OrivonError, for every mistake of the call', () => {
     const t = start({ manifest: NAMES })
     const provide = t.host.provide as (code: unknown, implementation: unknown) => void

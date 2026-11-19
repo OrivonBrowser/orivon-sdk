@@ -19,7 +19,9 @@ export interface CompatEntry {
   defaultHosting: Record<string, string | null>
   integrationTypes: string[]
   officialCodes: string[]
-  limits: { integration: Record<string, number>, use: Record<string, number>, package?: Record<string, number> }
+  limits: { integration: Record<string, number>, use: Record<string, number>, package?: Record<string, number>, manifestBytes?: number }
+  /** Whether this Orivon loads an integration from a folder on the computer; an entry synced before the field existed says nothing. */
+  developerMode?: boolean
   integrationShape: { base: ShapeProperty[], types: Record<string, ShapeProperty[]> }
   manifestShape: { root: ShapeProperty[] }
   reservedTopLevelDomains: string[]
@@ -61,6 +63,11 @@ export function integrationLimit (entry: CompatEntry, name: IntegrationLimit): n
 
 export function useLimit (entry: CompatEntry, name: UseLimit): number | undefined {
   return entry.limits.use[name]
+}
+
+/** The most bytes a manifest may have in `entry` (`MAX_MANIFEST_BYTES` of the browser), or undefined for an entry synced before it was recorded. */
+export function manifestBytesLimit (entry: CompatEntry): number | undefined {
+  return entry.limits.manifestBytes
 }
 
 /** The bound of `PACKAGE_LIMITS` named `name` when the contracts have it. */

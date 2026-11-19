@@ -2,6 +2,7 @@
 // rules built, and never from outside the folder.
 import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { join, sep } from 'node:path'
+import { decodePercentEscapes } from './synced/canonical-path.ts'
 
 export const MANIFEST_PATH = '.well-known/orivon.json'
 export const DDOC_PATH = '.well-known/orivon-ddoc.json'
@@ -9,8 +10,17 @@ export const DDOC_PATH = '.well-known/orivon-ddoc.json'
 export interface Site {
   /** Every regular file under the folder, as forward-slash paths relative to it, sorted. */
   files(): string[]
-  /** The bytes of a file at a relative path, or undefined when the path is not a regular file inside the folder. */
+  /** The bytes of the file a relative path stands for (`fileName`), or undefined when the path is not a regular file inside the folder. */
   read(path: string): Buffer | undefined
+}
+
+/**
+ * The name a path the manifest writes stands for in the folder. The browser requests a file at its percent-escaped path
+ * and a file's own name is that path decoded, so `a%20b.css` and `a b.css` are one file; the manifest `hash` writes
+ * spells it the first way. Undefined when an escape is malformed.
+ */
+export function fileName (path: string): string | undefined {
+  return decodePercentEscapes(path) ?? undefined
 }
 
 export type PathProblem = 'not-relative' | 'url' | 'unsafe'
@@ -58,11 +68,12 @@ export function diskSite (root: string): Site {
       return found.sort()
     },
     read (path) {
-      if (pathProblem(path) !== undefined) return undefined
+      const name = pathProblem(path) === undefined ? fileName(path) : undefined
+      if (name === undefined) return undefined
       try {
-        const real = realpathSync(join(root, path))
+        const real = realpathSync(join(root, name))
         const inside = realpathSync(root)
-        if (!real.startsWith(`${inside}${sep}`) || !statSync(real).isFile() || lstatSync(join(root, path)).isDirectory()) return undefined
+        if (!real.startsWith(`${inside}${sep}`) || !statSync(real).isFile() || lstatSync(join(root, name)).isDirectory()) return undefined
         return readFileSync(real)
       } catch {
         return undefined

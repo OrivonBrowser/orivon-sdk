@@ -1,0 +1,158 @@
+// `orivon-sdk dev`: the bundle hash kept fresh while the site folder changes, with the steps that load the folder in
+// Orivon and the hash its Unpacked card must show; or, for an Orivon with no Developer mode, the from-source recipe.
+import { watch } from 'node:fs'
+import { createServer } from 'node:net'
+import type { CommandSpec, Parsed } from '../args.ts'
+import { prepare, writeStale } from '../bundle/prepare.ts'
+import type { Prepared } from '../bundle/prepare.ts'
+import { findTarget, knownTargets, loadCompat, nameOf } from '../compat.ts'
+import type { CompatEntry } from '../compat.ts'
+import { problem } from '../findings.ts'
+import type { Finding } from '../findings.ts'
+import type { Io } from '../main.ts'
+import { MANIFEST_PATH } from '../site.ts'
+import * as words from '../words.ts'
+
+export const spec: CommandSpec = { values: ['config'], switches: ['no-watch', 'recipe'] }
+
+export interface DevOptions {
+  /** The compatibility table that says whether the targeted Orivon has Developer mode; the one the package ships by default. */
+  table?: readonly CompatEntry[]
+  /** How long the folder must be quiet before it is hashed again; 300 ms by default. */
+  debounceMs?: number
+  /** Ends the watch; by default Ctrl-C does. */
+  signal?: AbortSignal
+}
+
+const DEBOUNCE_MS = 300
+const FIRST_PORT = 8900
+const LAST_PORT = 8999
+
+function isFree (port: number): Promise<boolean> {
+  const server = createServer()
+  return new Promise((done) => {
+    server.once('error', () => { done(false) })
+    server.listen(port, '127.0.0.1', () => { server.close(() => { done(true) }) })
+  })
+}
+
+async function freePort (): Promise<number | undefined> {
+  for (let port = FIRST_PORT; port <= LAST_PORT; port += 1) if (await isFree(port)) return port
+  return undefined
+}
+
+/** The recipe a ports checkout runs the folder from: named by the last label of the package name. */
+async function recipeOf (prepared: Prepared): Promise<{ id: string, text: string } | Finding> {
+  const labels = typeof prepared.manifest['id'] === 'string' ? prepared.manifest['id'].split('.') : []
+  const id = labels.length < 2 ? undefined : labels.at(-1)
+  if (id === undefined || id === '') return problem(MANIFEST_PATH, words.devNoPackageName)
+  const port = await freePort()
+  if (port === undefined) return problem(MANIFEST_PATH, words.devNoPort)
+  return { id, text: JSON.stringify({ id, port, eth: `${id}.eth`, site: prepared.siteDir, manifest: 'orivon.json' }, null, 2) }
+}
+
+/** The folder hashed, and, with `write`, its manifest and ddoc written as `hash` writes them; `say` names each file written. */
+async function hashOnce (cwd: string, config: string | undefined, io: Io, how: { write: boolean, say: boolean }): Promise<Prepared | undefined> {
+  const { findings, prepared } = await prepare(cwd, config)
+  if (prepared === undefined) {
+    for (const finding of findings) io.out(words.findingLine(finding))
+    return undefined
+  }
+  if (!how.write) return prepared
+  try {
+    for (const file of writeStale(prepared)) if (how.say) io.out(words.hashWrote(file))
+  } catch (error) {
+    io.out(words.findingLine(problem(MANIFEST_PATH, words.cannotWrite(prepared.siteDir, (error as Error).message))))
+    return undefined
+  }
+  return prepared
+}
+
+/** Hashes the folder again after each quiet stretch that follows a change, until `signal` fires. */
+function watchSite (siteDir: string, debounceMs: number, signal: AbortSignal, refresh: () => Promise<void>): Promise<void> {
+  return new Promise((done) => {
+    let timer: NodeJS.Timeout | undefined
+    let running = false
+    let again = false
+    const settle = async (): Promise<void> => {
+      if (running) {
+        again = true
+        return
+      }
+      running = true
+      do {
+        again = false
+        await refresh()
+      } while (again)
+      running = false
+    }
+    const watcher = watch(siteDir, { recursive: true }, () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => { void settle() }, debounceMs)
+    })
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer)
+      watcher.close()
+      done()
+    }, { once: true })
+    if (signal.aborted) signal.dispatchEvent(new Event('abort'))
+  })
+}
+
+function interrupt (): AbortSignal {
+  const stop = new AbortController()
+  for (const name of ['SIGINT', 'SIGTERM'] as const) process.once(name, () => { stop.abort() })
+  return stop.signal
+}
+
+export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Promise<number> {
+  const config = parsed.values['config']
+  const recipeOnly = parsed.switches.has('recipe')
+  const first = await hashOnce(io.cwd, config, io, { write: !recipeOnly, say: true })
+  if (first === undefined) return 1
+  const table = options.table ?? loadCompat()
+  const target = findTarget(table, first.config.orivon)
+  if (target === undefined) {
+    io.out(words.findingLine(problem(config ?? words.CONFIG_FILE, words.configOrivon(first.config.orivon ?? '', knownTargets(table)))))
+    return 1
+  }
+  if (recipeOnly || target.developerMode !== true) {
+    const recipe = await recipeOf(first)
+    if ('what' in recipe) {
+      io.out(words.findingLine(recipe))
+      return 1
+    }
+    if (!recipeOnly) {
+      io.out(words.devHash(first.declaration.bundleHash))
+      io.out(words.devNoDeveloperMode(nameOf(target)))
+    }
+    io.out(recipe.text)
+    for (const line of words.devFromSource(recipe.id)) {
+      if (recipeOnly) io.err(line)
+      else io.out(line)
+    }
+  } else {
+    io.out(words.devHash(first.declaration.bundleHash))
+    for (const line of words.devSteps(first.siteDir)) io.out(line)
+  }
+  if (recipeOnly || parsed.switches.has('no-watch')) return 0
+  io.out(words.devWatching(first.siteDir))
+  let shown: string | undefined = first.declaration.bundleHash
+  const refresh = async (): Promise<void> => {
+    const prepared = await hashOnce(io.cwd, config, io, { write: true, say: false })
+    if (prepared === undefined) {
+      shown = undefined
+      return
+    }
+    if (prepared.declaration.bundleHash === shown) return
+    shown = prepared.declaration.bundleHash
+    io.out(words.devHash(shown))
+  }
+  try {
+    await watchSite(first.siteDir, options.debounceMs ?? DEBOUNCE_MS, options.signal ?? interrupt(), refresh)
+  } catch (error) {
+    io.out(words.findingLine(problem(first.siteDir, words.devWatchFailed((error as Error).message))))
+    return 1
+  }
+  return 0
+}

@@ -79,13 +79,14 @@ it('passes the official vectors of NAMES_0_3', async () => {
 | `runCodeVectors(t, code, { includeLive?, now? })` | Calls the vectors of `code` on the functions the page provided, with a context as the browser builds it for an install's tests. Returns the runner's report with `code` and `format()`: the line the browser logs for a failure (`[integrations] <name> failed its tests for <code>: <function> <reason>`), or an empty string. |
 | `createFakeUse(registry, { answers?, decline?, browserOnly? })` | The fake `use` alone, for a test that is not about a page. |
 
-`createTestHost` returns `{ host, entry, registry, provided, calls, uses, logs, progress, plans, opener, context(), close() }`:
+`createTestHost` returns `{ host, entry, provides, registry, provided, calls, uses, logs, progress, plans, opener, context(), close() }`:
 
 - `host` is what the page sees. Its `provide` enforces the browser's rules: the code must be one the entry provides for its type and
   `codes`, once, with exactly the functions the standard defines for the groups the page answers (never a group the browser answers
   itself); a wrong call throws `invalid`. `net` is present only when given, `provideTunnel` only for a `tunnel` entry and `agent` only
   for an `ai-agent` entry. A code the site defines needs its module in `modules`.
-- `provided` holds what the page provided, by code. `context({ deadlineMs?, now?, signal? })` builds the context to call it with.
+- `provides` lists the codes the entry provides, as the browser derives them from its type and `codes`: the codes it is tested for at
+  install. `provided` holds what the page provided, by code. `context({ deadlineMs?, now?, signal? })` builds the context to call it with.
 - `use` answers from `answers`, keyed `CODE.function` or `function`, each a value or a function of the arguments. A code in `decline`
   gives `null`, and a function with no answer throws `unavailable`. The arguments of every call are held to the standard's shapes
   with the runner's own `checkArgs`, and a breach throws `invalid`. A function that streams answers with a `CodeStream` of the
