@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { parseArgs } from '../src/args.ts'
 import { initProject, spec } from '../src/commands/init.ts'
-import { RUNTIME_COPY, listTemplates, readTemplate } from '../src/scaffold.ts'
+import { RUNTIME_COPY, countFiles, listTemplates, readTemplate } from '../src/scaffold.ts'
 import { main } from '../src/main.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
@@ -45,9 +45,10 @@ describe('init with the defaults', () => {
     const ran = await plain(cwd, ...BASE)
     expect(ran.err).toEqual([])
     expect(ran.code).toBe(0)
-    expect(ran.out[0]).toBe(words.initWrote('my-names', 'name-resolution', 11))
+    expect(ran.out[0]).toBe(words.initWrote('my-names', 'name-resolution', 12))
+    expect(countFiles(join(cwd, 'my-names'))).toBe(12)
     expect(ran.out.slice(1, 3)).toEqual([words.hashWrote('.well-known/orivon.json'), words.hashWrote('.well-known/orivon-ddoc.json')])
-    expect(ran.out[3]).toMatch(/^bundle sha256:[0-9a-f]{64} · 6 files · \d+ bytes$/)
+    expect(ran.out[3]).toMatch(/^Bundle sha256:[0-9a-f]{64} · 6 files · \d+ bytes$/)
     expect(ran.out.slice(4)).toEqual(words.initNext('my-names'))
     expect(words.initNext('my-names')).toEqual(['Next, in my-names:', '  orivon-sdk check', '  orivon-sdk test', '  orivon-sdk dev'])
   })

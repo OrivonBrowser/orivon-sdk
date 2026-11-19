@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { RUNTIME_COPY, TEMPLATES_ROOT, firstFolder, listTemplates, projectFiles, projectPath, readTemplate, writeProject } from '../src/scaffold.ts'
+import { RUNTIME_COPY, TEMPLATES_ROOT, countFiles, firstFolder, listTemplates, projectFiles, projectPath, readTemplate, writeProject } from '../src/scaffold.ts'
 
 const made: string[] = []
 const temp = (): string => {
@@ -56,7 +56,8 @@ describe('a template stored for npm', () => {
     const runtime = join(root, 'runtime.js')
     writeFileSync(runtime, '// runtime\n')
     const target = join(root, 'project')
-    expect(writeProject(templateDir, template, target, {}, runtime)).toBe(2)
+    writeProject(templateDir, template, target, {}, runtime)
+    expect(countFiles(target)).toBe(2)
     expect(readFileSync(join(target, '.gitignore'), 'utf8')).toBe('out/\n')
     expect(existsSync(join(target, '_gitignore'))).toBe(false)
   })

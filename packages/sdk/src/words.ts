@@ -21,6 +21,9 @@ export function orList (items: readonly string[]): string {
 
 const list = (items: readonly string[], none: string): string => (items.length === 0 ? none : items.join(', '))
 
+/** `1 file`, `2 files`: the count and its noun, which takes an `s` for any count but one. */
+export const counted = (count: number, noun: string): string => `${String(count)} ${noun}${count === 1 ? '' : 's'}`
+
 // --- the command line ---------------------------------------------------------------------------------------
 
 /** Each command's usage and what it does, as `help` prints them; docs/cli.md carries both and a test keeps the two equal. */
@@ -97,7 +100,7 @@ export const mustNotBeEmpty = (path: string): string => `${path} must not be emp
 export const assetReserved = (at: string, value: string): string => `${at} names a reserved path the loader fetches on its own, never as an asset: ${shown(value)}`
 export const assetDuplicates = (at: string, of: string, value: string): string => `${at} duplicates ${of}: ${shown(value)}`
 export const assetUnlisted = (path: string): string => `${path} is in the site folder but not in assets: run orivon-sdk hash`
-export const assetUnlistedMore = (count: number): string => `${String(count)} more files are in the site folder but not in assets: run orivon-sdk hash`
+export const assetUnlistedMore = (count: number): string => `${counted(count, 'more file')} ${count === 1 ? 'is' : 'are'} in the site folder but not in assets: run orivon-sdk hash`
 export const tooMany = (path: string, count: number, max: number): string => `${path} has ${String(count)} entries, more than the ${String(max)} allowed: the whole field is ignored`
 export const notStandardCode = (at: string, got: unknown): string => `${at} is not a standard code (NAME_MAJOR_MINOR[_PROFILE][@definer]): ${shown(got)}`
 export const unknownRootField = (key: string, target: string): string => `${shown(key)} is not a member of the manifest ${target} reads: it ignores the field`
@@ -178,7 +181,7 @@ export const NO_UNPACKED = 'the Orivon this SDK is synced to has no Unpacked int
 
 export const findingLine = (finding: { level: string, file: string, what: string }): string => `${finding.level} ${finding.file}: ${finding.what}`
 export const summary = (integrations: number, types: readonly string[], codes: readonly string[], problems: number, warnings: number): string =>
-  `${String(integrations)} integrations · ${list(types, 'no types')} · ${list(codes, 'no codes')} · ${String(problems)} problems, ${String(warnings)} warnings`
+  `${counted(integrations, 'integration')} · ${list(types, 'no types')} · ${list(codes, 'no codes')} · ${counted(problems, 'problem')}, ${counted(warnings, 'warning')}`
 /** The last line of `check`: where the install plan's own verdict is seen, in the words of whether the targeted Orivon loads a folder. */
 export const closing = (developerMode: boolean): string =>
   `The browser's install plan runs more checks${developerMode ? `: ${LOAD_FOLDER}, to see its verdict` : `, and ${NO_UNPACKED}`}.`
@@ -224,11 +227,12 @@ export const doctorRuntimeMissing = 'site/vendor/orivon-integration.js is not th
 export const doctorOut = 'out folder'
 export const doctorOutOk = (path: string): string => `${path} can be written`
 export const doctorOutFail = (path: string, reason: string): string => `${path} cannot be written: ${reason}`
-export const doctorSummary = (checks: number, warnings: number, failures: number): string => `${String(checks)} checks, ${String(warnings)} warnings, ${String(failures)} failures`
+export const doctorSummary = (checks: number, warnings: number, failures: number): string => `${counted(checks, 'check')}, ${counted(warnings, 'warning')}, ${counted(failures, 'failure')}`
 
 // --- hash and pack: the bundle ------------------------------------------------------------------------------
 
-export const hashLine = (bundleHash: string, files: number, manifestBytes: number): string => `bundle ${bundleHash} · ${String(files)} files · ${String(manifestBytes)} bytes`
+/** The line `hash` ends with: the card's own label and hash, as the Unpacked card of the browser reads them, then what was hashed. */
+export const hashLine = (bundleHash: string, files: number, manifestBytes: number): string => `${ORIVON_CARD_HASH_LABEL} ${bundleHash} · ${counted(files, 'file')} · ${counted(manifestBytes, 'byte')}`
 export const hashWrote = (file: string): string => `wrote ${file}`
 export const assetsStale = 'assets is not the list of files the site folder holds, as orivon-sdk hash writes it: run orivon-sdk hash'
 export const ddocMissing = 'is missing: run orivon-sdk hash'
@@ -251,7 +255,7 @@ export const limitBundle = 'bundle exceeds MAX_BUNDLE_BYTES'
 export const manifestTooBig = (bytes: number, max: number): string => `manifest exceeds ${String(max)} bytes: it is ${String(bytes)} with the assets[] orivon-sdk hash writes, and the browser refuses a larger one`
 export const packNeedsHash = 'pack packs what hash declared and the site folder differs from it: run orivon-sdk hash first'
 export const packName = (id: string, version: string): string => `id ${shown(id)} and version ${shown(version)} name the CAR file: use letters, digits and . _ + - only`
-export const packCarLine = (path: string, files: number, blocks: number, bytes: number): string => `car ${path} · ${String(files)} files · ${String(blocks)} blocks · ${String(bytes)} bytes`
+export const packCarLine = (path: string, files: number, blocks: number, bytes: number): string => `car ${path} · ${counted(files, 'file')} · ${counted(blocks, 'block')} · ${counted(bytes, 'byte')}`
 export const packCid = (cid: string): string => `CID ${cid}`
 export const packPkgHash = (bundleHash: string): string => `pkg-hash ${bundleHash}`
 export const cannotWrite = (path: string, reason: string): string => `cannot write ${path}: ${reason}`
@@ -268,7 +272,7 @@ export const kuboNoCid = (printed: string): string => `it printed ${shown(printe
 export const testNoIntegrations = 'the manifest declares no integrations to test'
 export const testUnknownEntry = (id: string, ids: readonly string[]): string => `${shown(id)} is no integration of the manifest, which declares ${list(ids.map((one) => shown(one)), 'none')}`
 export const testUnknownCode = (code: string, codes: readonly string[]): string => `no integration to test provides ${shown(code)}; they provide ${list(codes, 'no code')}`
-export const testCodeLine = (id: string, code: string, passed: number, skipped: number): string => `${id} · ${code}: ${String(passed)} vectors passed, ${String(skipped)} skipped`
+export const testCodeLine = (id: string, code: string, passed: number, skipped: number): string => `${id} · ${code}: ${counted(passed, 'vector')} passed, ${String(skipped)} skipped`
 export const testNoStandard = (id: string, code: string): string => `${id} · ${code}: no standard of that code is held here to test it against, skipped`
 export const testNoCodes = (id: string): string => `${id}: its page loads, and it provides no code to test`
 export const testComponent = (id: string, developerMode: boolean): string =>
@@ -281,7 +285,7 @@ export const testRunFailed = (id: string, code: string, reason: string): string 
 export const testLog = (level: string, text: string): string => `  ${level}: ${text}`
 export const testStandardInvalid = (id: string, path: string, reason: string): string => `${id}: ${path} is not a valid standard module: ${reason}`
 export const testSummary = (integrations: number, codes: number, passed: number, skipped: number, failures: number): string =>
-  `${String(integrations)} integrations · ${String(codes)} codes tested · ${String(passed)} vectors passed, ${String(skipped)} skipped · ${String(failures)} failures`
+  `${counted(integrations, 'integration')} · ${counted(codes, 'code')} tested · ${counted(passed, 'vector')} passed, ${String(skipped)} skipped · ${counted(failures, 'failure')}`
 export const TEST_SKIPPED_NOTE = 'Skipped vectors are the ones that need the real network, which the browser leaves out when it installs an integration (--live runs them), and the ones the browser answers itself.'
 
 // --- dev --------------------------------------------------------------------------------------------------------
@@ -350,7 +354,7 @@ export const listingInteractionsDefault = 'interactionsId is 1 for now: the Stor
 export const listingPictureFile = (field: string, path: string): string => `${field} names ${shown(path)}, which is not a file in the site folder`
 export const listingPictureUnreadable = (field: string, value: string): string => `${field} is neither an address (ipfs://, bzz://, ethfs: or https://) nor a file of the site folder: ${shown(value)}`
 export const listingFileName = (path: string): string => `${shown(path)} is a file name the Store's publish page refuses in a bundle: rename the file`
-export const listingFileNameMore = (count: number): string => `${String(count)} more file names are refused the same way`
+export const listingFileNameMore = (count: number): string => `${counted(count, 'more file name')} ${count === 1 ? 'is' : 'are'} refused the same way`
 const SHELL_SAFE = /^[A-Za-z0-9_@%+=:,./-]+$/
 /** `text` as one word of a shell line: itself when nothing in it is special, else in single quotes. */
 const shellWord = (text: string): string => (SHELL_SAFE.test(text) ? text : `'${text.replace(/'/g, "'\\''")}'`)
@@ -361,7 +365,7 @@ export const gitPlaceholder = (git: string): string => `listing.git is ${shown(g
 export const listingWrote = (path: string, bytes: number, max: number): string => `wrote ${path} · ${bytesText(bytes)} of ${bytesText(max)} bytes`
 export const listingAccepted = 'the Store\'s reader accepts it'
 export const listingRefused = (reason: string, field: string): string => `the Store's reader refuses it: ${reason} (${field}): ${LISTING_REASONS[reason] ?? `The Store would not show it (${reason}).`}`
-export const listingPublish = (site: string, cid: string): string => `In the Store's publish page, pick the folder ${site} (the page must show CID ${cid}) and paste the draft's fields.`
+export const listingPublish = (site: string, cid: string): string => `In the Store's publish page, pick the folder ${site}/ (the page must show CID ${cid}) and paste the draft's fields.`
 
 // --- init -------------------------------------------------------------------------------------------------------
 
@@ -376,7 +380,7 @@ export const initNamespaceReserved = (value: string): string => `${namespaceRese
 export const initNamespaceCountry = (value: string): string => `${namespaceCountry('namespace', value)}; ${NAMESPACE_OPEN}`
 export const initPrompt = (label: string, fallback: string): string => `${label} [${fallback}]: `
 export const initNoAnswer = (key: string): string => `no answer for ${key}: the input ended`
-export const initWrote = (dir: string, template: string, files: number): string => `wrote ${dir} from the ${template} template · ${String(files)} files`
+export const initWrote = (dir: string, template: string, files: number): string => `wrote ${dir} from the ${template} template · ${counted(files, 'file')}`
 export const initNext = (dir: string): string[] => [`Next, in ${dir}:`, '  orivon-sdk check', '  orivon-sdk test', '  orivon-sdk dev']
 export const initCannotWrite = (reason: string): string => `cannot write the project: ${reason}`
 export const initAnswerLine = (key: string): string => `${key} must be one line of text`

@@ -56,6 +56,29 @@ describe('what the command line calls loading a folder', () => {
   })
 })
 
+describe('a count and its noun', () => {
+  it('takes an s for any count but one', () => {
+    expect([0, 1, 2].map((count) => words.counted(count, 'file'))).toEqual(['0 files', '1 file', '2 files'])
+  })
+
+  it('reads one problem, one integration, one vector, one file as the singular in every line that counts them', () => {
+    expect(words.summary(1, ['name-resolution'], ['NAMES_0_3'], 1, 1)).toBe('1 integration · name-resolution · NAMES_0_3 · 1 problem, 1 warning')
+    expect(words.summary(2, [], [], 2, 0)).toBe('2 integrations · no types · no codes · 2 problems, 0 warnings')
+    expect(words.testCodeLine('a', 'X_0_1', 1, 3)).toBe('a · X_0_1: 1 vector passed, 3 skipped')
+    expect(words.testCodeLine('a', 'X_0_1', 2, 0)).toBe('a · X_0_1: 2 vectors passed, 0 skipped')
+    expect(words.testSummary(1, 1, 1, 0, 1)).toBe('1 integration · 1 code tested · 1 vector passed, 0 skipped · 1 failure')
+    expect(words.testSummary(2, 2, 2, 0, 2)).toBe('2 integrations · 2 codes tested · 2 vectors passed, 0 skipped · 2 failures')
+    expect(words.hashLine('sha256:ab', 1, 1)).toBe('Bundle sha256:ab · 1 file · 1 byte')
+    expect(words.hashLine('sha256:ab', 3, 186)).toBe('Bundle sha256:ab · 3 files · 186 bytes')
+    expect(words.doctorSummary(1, 1, 1)).toBe('1 check, 1 warning, 1 failure')
+    expect(words.initWrote('d', 't', 1)).toBe('wrote d from the t template · 1 file')
+    expect(words.assetUnlistedMore(1)).toBe('1 more file is in the site folder but not in assets: run orivon-sdk hash')
+    expect(words.assetUnlistedMore(2)).toBe('2 more files are in the site folder but not in assets: run orivon-sdk hash')
+    expect(words.listingFileNameMore(1)).toBe('1 more file name is refused the same way')
+    expect(words.listingFileNameMore(2)).toBe('2 more file names are refused the same way')
+  })
+})
+
 const CALL = /\b(?:out|err|write|problem|warning|hint|fail|ok|warn)\(\s*(?:[A-Za-z_.]+,\s*)?(['"`])((?:\\.|(?!\1).)*)\1/g
 
 /** Whether the line passes a string with words in it to something that prints or reports. */

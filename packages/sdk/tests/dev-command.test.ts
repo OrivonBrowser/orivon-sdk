@@ -38,7 +38,7 @@ async function runDev (cwd: string, argv: string[], options: DevOptions = {}): P
 
 /** The hash `hash` prints for the project, as the string the browser's card shows. */
 async function hashOf (root: string): Promise<string> {
-  return /^bundle (sha256:[0-9a-f]{64}) /.exec((await run(root, NO_ENV, 'hash')).out.at(-1) ?? '')?.[1] ?? ''
+  return /^Bundle (sha256:[0-9a-f]{64}) /.exec((await run(root, NO_ENV, 'hash')).out.at(-1) ?? '')?.[1] ?? ''
 }
 
 async function until (found: () => boolean): Promise<void> {

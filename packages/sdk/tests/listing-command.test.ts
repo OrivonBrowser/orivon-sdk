@@ -46,7 +46,7 @@ describe('listing', () => {
       `warning out/listing.draft.json: ${words.listingInteractionsDefault}`,
       words.listingWrote('out/listing.draft.json', bytes, MAX_LISTING_BYTES),
       words.listingAccepted,
-      `In the Store's publish page, pick the folder site (the page must show CID ${cid}) and paste the draft's fields.`,
+      `In the Store's publish page, pick the folder site/ (the page must show CID ${cid}) and paste the draft's fields.`,
       words.KEEP_REMINDER
     ])
     expect(words.listingWrote('out/listing.draft.json', 1234, MAX_LISTING_BYTES)).toBe('wrote out/listing.draft.json · 1,234 of 24,575 bytes')

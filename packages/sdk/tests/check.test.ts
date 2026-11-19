@@ -149,7 +149,7 @@ describe('check run', () => {
   })
 
   it('formats the summary as the manifest shows it', () => {
-    expect(words.summary(2, ['a', 'b'], ['X_0_1'], 3, 1)).toBe('2 integrations · a, b · X_0_1 · 3 problems, 1 warnings')
+    expect(words.summary(2, ['a', 'b'], ['X_0_1'], 3, 1)).toBe('2 integrations · a, b · X_0_1 · 3 problems, 1 warning')
     expect(words.summary(0, [], [], 0, 0)).toBe('0 integrations · no types · no codes · 0 problems, 0 warnings')
   })
 
@@ -193,7 +193,7 @@ describe('check run', () => {
   it('targets the Orivon --target names, or the project file does, and refuses one it holds no entry for', async () => {
     const { io, out, err } = capture(FIXTURES)
     expect(await run(parsed({ config: 'good/orivon-sdk.json', target: REAL.commit.slice(0, 9) }), io)).toBe(0)
-    expect(out[0]).toContain('integrations')
+    expect(out[0]).toContain('1 integration · ')
     const unknown = capture(FIXTURES)
     expect(await run(parsed({ config: 'good/orivon-sdk.json', target: 'v9.9.9' }), unknown.io)).toBe(2)
     expect(unknown.err).toEqual([words.usageError(words.unknownTarget('v9.9.9', knownTargets([REAL])))])

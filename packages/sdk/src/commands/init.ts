@@ -5,7 +5,7 @@ import type { CommandSpec, Parsed } from '../args.ts'
 import { findTarget, loadCompat } from '../compat.ts'
 import { problem } from '../findings.ts'
 import type { Io } from '../main.ts'
-import { INIT_FLAGS, RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, isEmptyFolder, listTemplates, readTemplate, templateProblems, writeProject } from '../scaffold.ts'
+import { INIT_FLAGS, RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, isEmptyFolder, listTemplates, readTemplate, templateProblems, writeProject } from '../scaffold.ts'
 import type { Answers, ReservedNamespaces, Template } from '../scaffold.ts'
 import * as words from '../words.ts'
 import { run as hash } from './hash.ts'
@@ -80,15 +80,17 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
   const reserved = { domains: targeted?.reservedTopLevelDomains ?? [], countries: targeted?.reservedTwoLetterLabels ?? [] }
   const answers = await collect(template, parsed.values, parsed.switches.has('yes'), reserved, io)
   if (answers === undefined) return 1
-  let files: number
   try {
-    files = writeProject(templateDir, template, target, answers, fileURLToPath(RUNTIME_COPY))
+    writeProject(templateDir, template, target, answers, fileURLToPath(RUNTIME_COPY))
   } catch (error) {
     io.out(words.findingLine(problem(dir, words.initCannotWrite((error as Error).message))))
     return 1
   }
-  io.out(words.initWrote(dir, template.name, files))
-  const hashed = await hash({ values: {}, switches: new Set(), positional: [] }, { ...io, cwd: target })
+  // `hash` writes the bundle's own file, so the count is taken after it ran and said before what it printed.
+  const hashing: string[] = []
+  const hashed = await hash({ values: {}, switches: new Set(), positional: [] }, { ...io, cwd: target, out: (line) => hashing.push(line) })
+  io.out(words.initWrote(dir, template.name, countFiles(target)))
+  for (const line of hashing) io.out(line)
   if (hashed !== 0) return hashed
   for (const line of words.initNext(dir)) io.out(line)
   return 0

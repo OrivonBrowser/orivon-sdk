@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, fill, isEmptyFolder, listTemplates, projectFiles, readTemplate, templateProblems, writeProject } from '../src/scaffold.ts'
+import { RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, fill, isEmptyFolder, listTemplates, projectFiles, readTemplate, templateProblems, writeProject } from '../src/scaffold.ts'
 import type { Template, TemplatePrompt } from '../src/scaffold.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
@@ -175,8 +175,8 @@ describe('writeProject', () => {
     const target = join(temporary(), 'out')
     const runtime = join(temporary(), 'runtime.js')
     writeFileSync(runtime, '// the runtime\n')
-    const count = writeProject(dir, { ...template, placeholders: ['a.json', 'index.html'] }, target, { name: 'Acme', namespace: '.acme' }, runtime)
-    expect(count).toBe(5)
+    writeProject(dir, { ...template, placeholders: ['a.json', 'index.html'] }, target, { name: 'Acme', namespace: '.acme' }, runtime)
+    expect(countFiles(target)).toBe(5)
     expect(readFileSync(join(target, 'a.json'), 'utf8')).toBe('{ "name": "Acme", "tld": ".acme" }\n')
     expect(readFileSync(join(target, 'index.html'), 'utf8')).toBe('<title>Acme</title>\n')
     expect(readFileSync(join(target, 'raw.txt'), 'utf8')).toBe('keeps {{name}} as it is\n')

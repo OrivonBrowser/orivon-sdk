@@ -10,11 +10,12 @@ Each finding is one line, `problem`, `warning` or `hint`, then the file relative
 wrong, in the words the browser's loader uses where it has them. After the findings comes a summary,
 
 ```
-1 integrations · name-resolution · IPFS_0_1, NAMES_0_1 · 0 problems, 0 warnings
+1 integration · name-resolution · IPFS_0_1, NAMES_0_1 · 0 problems, 0 warnings
 The browser's install plan runs more checks, and the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps.
 ```
 
-and the exit code is 1 when there is a problem. The last line follows the Orivon the check targets. One that loads a folder
+and the exit code is 1 when there is a problem, and 2 when the command line is wrong: an unknown option or target. A count of one reads
+`1 problem`, `1 integration`. The last line follows the Orivon the check targets. One that loads a folder
 (`developerMode` in the compatibility table) gets `The browser's install plan runs more checks: turn on "Unpacked
 integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to see its verdict.` The checks:
 
@@ -65,8 +66,10 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 Prints one line, the string the browser's Unpacked card shows for the folder and the Store lists as `pkg-hash`:
 
 ```
-bundle sha256:<64 hex> · <n> files · <manifest bytes> bytes
+Bundle sha256:<64 hex> · <n> files · <manifest bytes> bytes
 ```
+
+The label and the hash are the card's own, so the line can be held against the card. A count of one reads `1 file`, `1 byte`.
 
 The hash is the browser's own, `orivon-bundle-v1`, computed by the files `src/synced/` copies from Orivon over every file
 of the site folder but the ddoc.
@@ -114,7 +117,8 @@ site, a nested folder with a two-chunk file and an empty file, and 3000 files th
 ## `init`
 
 `init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
-prints the three commands to run next. Each question of a template is a flag by its `key` in `template.json` (`--package`,
+prints `wrote <dir> from the <template> template · <n> files` (every file of the project: 12 for `name-resolution`, the
+ddoc `hash` writes among them), the hash line and the three commands to run next. Each question of a template is a flag by its `key` in `template.json` (`--package`,
 `--name`, `--namespace`, `--codes`, `--scheme`, `--address`, `--url`, `--suggest`). An answer comes from its flag, from the
 person at a terminal (a refused answer is asked again, three times at most) or, with nobody there or `--yes`, from the
 default. Refused, with nothing written: a folder that is not empty, a package name the Store refuses, a reserved
@@ -135,7 +139,7 @@ is 1 with a warning, since the Store fills it in. A `listing.git` that is the te
 ```
 wrote out/listing.draft.json · 890 of 24,575 bytes
 the Store's reader accepts it
-In the Store's publish page, pick the folder site (the page must show CID bafy...) and paste the draft's fields.
+In the Store's publish page, pick the folder site/ (the page must show CID bafy...) and paste the draft's fields.
 Keep this bundle pinned where it stays reachable: the Store hides a listing whose files it cannot fetch.
 ```
 
@@ -151,8 +155,8 @@ checks and its runner, so a vector that passes here passes when the browser inst
 is granted nothing, as at install.
 
 ```
-acme-names · NAMES_0_3: 1 vectors passed, 1 skipped
-1 integrations · 1 codes tested · 1 vectors passed, 1 skipped · 0 failures
+acme-names · NAMES_0_3: 1 vector passed, 1 skipped
+1 integration · 1 code tested · 1 vector passed, 1 skipped · 0 failures
 ```
 
 - **Which entries and codes:** an entry is page-hosted when it declares `hosting: "page"` or its type is by default in

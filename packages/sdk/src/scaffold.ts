@@ -176,8 +176,15 @@ export function isEmptyFolder (path: string): boolean {
   return statSync(path).isDirectory() && readdirSync(path).length === 0
 }
 
-/** Writes the project into `target` and returns how many files it holds. Throws when a file cannot be written or the template is at fault. */
-export function writeProject (templateDir: string, template: Template, target: string, answers: Answers, runtimeCopy: string): number {
+/** How many files the folder `root` holds, folders under it included. */
+export function countFiles (root: string): number {
+  const found: string[] = []
+  walkFiles(root, '', found)
+  return found.length
+}
+
+/** Writes the project into `target`. Throws when a file cannot be written or the template is at fault. */
+export function writeProject (templateDir: string, template: Template, target: string, answers: Answers, runtimeCopy: string): void {
   const files = projectFiles(templateDir)
   for (const path of files) {
     const source = join(templateDir, path)
@@ -190,5 +197,4 @@ export function writeProject (templateDir: string, template: Template, target: s
     mkdirSync(dirname(join(target, path)), { recursive: true })
     copyFileSync(runtimeCopy, join(target, path))
   }
-  return files.length + template.vendor.length
 }

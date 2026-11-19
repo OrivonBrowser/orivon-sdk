@@ -80,7 +80,7 @@ describe('test on a project that passes', () => {
   it('takes the project file from --config, and says nothing about skipped vectors when --live runs them', async () => {
     const ran = await run(temporary(), NO_ENV, 'test', '--config', `${PAGES}/orivon-sdk.json`)
     expect(ran.code).toBe(0)
-    expect(ran.out[0]).toMatch(/^acme-names · NAMES_0_3: \d+ vectors passed, \d+ skipped$/)
+    expect(ran.out[0]).toMatch(/^acme-names · NAMES_0_3: \d+ vectors? passed, \d+ skipped$/)
   })
 
   it('grants a use nothing: a page that asks for a code gets null, as at install', async () => {
@@ -88,7 +88,7 @@ describe('test on a project that passes', () => {
     write(root, 'resolver.js', readFileSync(join(PAGES, 'site', 'resolver.js'), 'utf8').replace('async resolve (context, name) {', "async resolve (context, name) {\n      if (await context.use('IPFS_0_1') !== null) throw Object.assign(new Error('a use was granted'), { code: 'unavailable' })"))
     const ran = await run(root, NO_ENV, 'test')
     expect(ran.code).toBe(0)
-    expect(ran.out[0]).toMatch(/^acme-names · NAMES_0_3: \d+ vectors passed/)
+    expect(ran.out[0]).toMatch(/^acme-names · NAMES_0_3: \d+ vectors? passed/)
   })
 })
 
@@ -131,7 +131,7 @@ describe('test on a project that fails a vector', () => {
     expect(ran.code).toBe(1)
     expect(ran.out[0]).toMatch(/^acme-names: names\.html failed to load: boom \(resolver\.js:2:\d+\)$/)
     expect(ran.out[1]).toBe(words.testLog('error', 'about to fail'))
-    expect(ran.out[2]).toMatch(/ · 1 failures$/)
+    expect(ran.out[2]).toMatch(/ · 1 failure$/)
   })
 
   it('names a module script too, by the file it was imported from', async () => {
@@ -225,7 +225,7 @@ describe('test on a code the site defines itself', () => {
   it('tests it against the module the site ships, as the browser does once that module is held', async () => {
     const ran = await run(projectOf(entries, files), NO_ENV, 'test')
     expect(ran.out[0]).toBe(words.testNothingToRun('price-standard', 'data'))
-    expect(ran.out[1]).toMatch(/^price · PRICE_0_1@acme\.example: 1 vectors passed, 1 skipped$/)
+    expect(ran.out[1]).toMatch(/^price · PRICE_0_1@acme\.example: 1 vector passed, 1 skipped$/)
     expect(ran.code).toBe(0)
   })
 

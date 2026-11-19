@@ -22,7 +22,7 @@ const FROZEN = {
     '/app.js': 'sha256:4c47a226204088f7de1f60ba64008a25da09b423d4cc6568c245ab2b2bb7c000',
     '/index.html': 'sha256:d636a06b4f26fda8ac46061f34d918aaf23536839116f7a32dc48f1e6689c041'
   },
-  line: `bundle sha256:cf6626b64968a6318587fa8e1cb48b70c26dacf1a17ed14e7a7d36082773e501 · 3 files · 186 bytes`
+  line: `Bundle sha256:cf6626b64968a6318587fa8e1cb48b70c26dacf1a17ed14e7a7d36082773e501 · 3 files · 186 bytes`
 }
 const FROZEN_PROJECT = `${FIXTURES}frozen`
 
@@ -80,7 +80,7 @@ describe('hash --check', () => {
     expect(JSON.parse(read(root, MANIFEST)).assets).toEqual(['app.js', 'extra.js'])
     const ran = await run(root, NO_ENV, 'hash', '--check')
     expect(ran.code).toBe(0)
-    expect(ran.out[0]).toMatch(/^bundle sha256:[0-9a-f]{64} · 4 files · \d+ bytes$/)
+    expect(ran.out[0]).toMatch(/^Bundle sha256:[0-9a-f]{64} · 4 files · \d+ bytes$/)
   })
 
   it('finds the good fixture of the other commands declared', async () => {
