@@ -38,6 +38,13 @@ describe.each(BAD)('%s', (guard, bad, where) => {
     expect(result).toEqual({ code: 0, out: `${guard.replace('check-', 'check:')}: ok\n` })
   })
 
+  it('exits 1 and names the missing package.json when the root is not a repository, never ok', async () => {
+    const root = await makeTree({})
+    const result = await exitOf(guard, join(root, 'nonexistent'))
+    expect(result.code).toBe(1)
+    expect(result.out).toContain(join(root, 'nonexistent', 'package.json'))
+  })
+
   it('exits 1 and names the violation on a bad tree', async () => {
     const result = await exitOf(guard, await makeTree({ ...cleanFiles(), ...bad }))
     expect(result.code).toBe(1)

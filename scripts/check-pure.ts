@@ -2,7 +2,7 @@
 // .json, or @orivon/contracts. The sync refuses such a file before writing it;
 // this reads what is on disk, so a hand edit that adds an import fails too.
 import { join } from 'node:path'
-import { isInvokedDirectly, readText, report, rootFromArgv, walk } from './lib.ts'
+import { isInvokedDirectly, readText, report, rootFromArgv, walkTree } from './lib.ts'
 import type { Problem } from './lib.ts'
 import { MANIFEST, packageOfPath, syncedDirectories } from './sync/manifest.ts'
 import { PURITY_ADVICE, isCodeFile, purityViolations } from './sync/purity.ts'
@@ -15,7 +15,7 @@ export interface PureOptions {
 export async function checkPure (root: string, options: PureOptions = {}): Promise<Problem[]> {
   const found = await recordedPaths(root)
   for (const directory of options.directories ?? syncedDirectories(MANIFEST)) {
-    for (const file of await walk(join(root, directory))) found.add(`${directory}${file}`)
+    for (const file of (await walkTree(join(root, directory))).files) found.add(`${directory}${file}`)
   }
   const problems: Problem[] = []
   for (const file of [...found].filter(isCodeFile).sort()) {

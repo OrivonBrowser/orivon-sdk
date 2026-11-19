@@ -4,7 +4,7 @@
 // except the tag, which `--against` looks up again.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { walk } from '../lib.ts'
+import { walkTree } from '../lib.ts'
 import type { Problem } from '../lib.ts'
 import { COMPAT_FILE, parseCompat } from './gen-compat.ts'
 import { OFFICIAL_DIR } from './gen-code-types.ts'
@@ -26,7 +26,7 @@ async function inputsOnDisk (root: string, commit: string): Promise<Map<string, 
   const directories = [OFFICIAL_DIR, 'packages/contracts/src/', `${COMPAT_INPUTS_DIR}${shortSha(commit)}/`]
   const files = new Map<string, Buffer>()
   for (const directory of directories) {
-    for (const file of await walk(join(root, directory))) {
+    for (const file of (await walkTree(join(root, directory))).files) {
       const bytes = await readBytes(root, `${directory}${file}`)
       if (bytes !== undefined) files.set(`${directory}${file}`, bytes)
     }

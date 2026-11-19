@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { cp, readFile, writeFile } from 'node:fs/promises'
+import { cp, readFile, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -47,6 +47,25 @@ describe('checkSynced', () => {
       { file: COPY, what: expect.stringContaining('is listed in SOURCE.json but missing') },
       { file: 'packages/contracts/src/deep/more.ts', what: expect.stringContaining('is in a synced directory but not in SOURCE.json') },
       { file: 'packages/contracts/src/extra.ts', what: expect.stringContaining('is in a synced directory but not in SOURCE.json') }
+    ])
+  })
+
+  it('reads a synced directory with no skip list: a file under out/ or dist/ is named like any other', async () => {
+    const root = await makeTree({ ...cleanFiles(), 'packages/contracts/src/out/x.ts': 'export {}\n', 'packages/standards/src/dist/y.ts': 'export {}\n', 'packages/contracts/src/node_modules/z.ts': 'export {}\n' })
+    expect((await checkSynced(root)).map((problem) => problem.file)).toEqual([
+      'packages/contracts/src/node_modules/z.ts',
+      'packages/contracts/src/out/x.ts',
+      'packages/standards/src/dist/y.ts'
+    ])
+  })
+
+  it.skipIf(process.platform === 'win32')('fails on a symbolic link in a synced directory, to a file or a directory', async () => {
+    const root = await makeTree(cleanFiles())
+    await symlink(join(root, COPY), join(root, 'packages/contracts/src/alias.ts'))
+    await symlink(join(root, 'packages/contracts/wit'), join(root, 'packages/contracts/src/wit-link'), 'dir')
+    expect(await checkSynced(root)).toEqual([
+      { file: 'packages/contracts/src/alias.ts', what: expect.stringContaining('is a symbolic link in a synced directory') },
+      { file: 'packages/contracts/src/wit-link', what: expect.stringContaining('is a symbolic link in a synced directory') }
     ])
   })
 
@@ -186,7 +205,7 @@ describe('the command', () => {
 
   it('prints ok and exits 0 for a clean tree, with and without --against', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
-    const root = await makeTree({})
+    const root = await makeTree({ 'package.json': '{}' })
     await runSync({ checkout, root, compatPages: [] })
     expect((await run(process.execPath, [script, root])).stdout).toBe('check:synced: ok\n')
     expect((await run(process.execPath, [script, root, '--against', checkout])).stdout).toBe('check:synced: ok\n')
@@ -195,7 +214,7 @@ describe('the command', () => {
 
   it('exits 1 when --against finds a difference, and when it has no checkout', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
-    const root = await makeTree({})
+    const root = await makeTree({ 'package.json': '{}' })
     await runSync({ checkout, root, compatPages: [] })
     await writeFile(join(root, 'packages/contracts/surface.txt'), 'edited\n')
     const failed = await run(process.execPath, [script, root, '--against', checkout]).catch((error: { code: number, stderr: string }) => error)

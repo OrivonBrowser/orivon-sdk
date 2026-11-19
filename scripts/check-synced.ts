@@ -6,7 +6,7 @@
 // since CI has no Orivon checkout.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { isInvokedDirectly, report, rootFromArgv, walk } from './lib.ts'
+import { isInvokedDirectly, report, rootFromArgv, walkTree } from './lib.ts'
 import type { Problem } from './lib.ts'
 import { archiveFiles, nearestTag, orivonVersionOf } from './sync/archive.ts'
 import { generatedAgainst, generatedProblems } from './sync/check-generated.ts'
@@ -55,11 +55,13 @@ export async function checkSynced (root: string, options: SyncedOptions = {}): P
     else if (sha256(bytes) !== entry.here) problems.push({ file: path, what: `differs from ${SOURCE_FILE}: a synced file is never edited by hand; restore it from git, or ${RESYNC}` })
   }
   for (const directory of options.directories ?? syncedDirectories(options.manifest ?? MANIFEST)) {
-    for (const file of await walk(join(root, directory))) {
+    const { files, symlinks } = await walkTree(join(root, directory))
+    for (const file of files) {
       if (source.files[`${directory}${file}`] === undefined) {
         problems.push({ file: `${directory}${file}`, what: `is in a synced directory but not in ${SOURCE_FILE}: a synced directory holds only what the sync wrote; move it elsewhere or delete it` })
       }
     }
+    for (const link of symlinks) problems.push({ file: `${directory}${link}`, what: 'is a symbolic link in a synced directory, which holds regular files only: delete it' })
   }
   if (/^[0-9a-f]{40}$/.test(source.commit)) problems.push(...await generatedProblems(root, source))
   return problems

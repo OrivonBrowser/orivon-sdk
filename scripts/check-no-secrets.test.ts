@@ -4,6 +4,8 @@ import { makeTree, removeTrees } from './fixture.ts'
 
 afterEach(removeTrees)
 
+const PIN_FILE = 'packages/standards/src/official/index.ts'
+
 // Each fake is assembled from parts so this file never matches the guard itself.
 const WORDS = Array.from({ length: 12 }, () => 'abandon').join(' ')
 const LEAKS: readonly (readonly [string, string])[] = [
@@ -37,13 +39,24 @@ describe('checkNoSecrets', () => {
     ])
   })
 
-  it('accepts the line that pins an official module to its digest, and nothing else shaped like a credential', async () => {
+  it('accepts the line that pins an official module to its digest, in the file that holds the table', async () => {
     const digest = 'ab'.repeat(32)
-    const root = await makeTree({ 'official.ts': `export const PINS = {\n  PASSWORD_0_1: '${digest}',\n  ETH_NET_0_2: '${digest}'\n}\n` })
+    const root = await makeTree({ [PIN_FILE]: `export const PINS = {\n  PASSWORD_0_1: '${digest}',\n  ETH_NET_0_2: '${digest}'\n}\n` })
     expect(await checkNoSecrets(root)).toEqual([])
     for (const leak of [`  PASSWORD_0_1: '${'ab'.repeat(31)}',`, `  PASSWORD_0_1: '${digest}' + x`, `  PASSWORD: '${digest}',`, `  password: '${digest}',`, `  PASSWORD_0_1: '${'AB'.repeat(32)}',`]) {
-      expect((await checkNoSecrets(await makeTree({ 'leak.ts': `${leak}\n` }))).length, leak).toBe(1)
+      expect((await checkNoSecrets(await makeTree({ [PIN_FILE]: `${leak}\n` }))).length, leak).toBe(1)
     }
+  })
+
+  it('exempts the pin shape nowhere else: not in another file, and not for a wallet key even in the table', async () => {
+    const digest = 'ab'.repeat(32)
+    const elsewhere = ['official.ts', 'packages/standards/src/official/other.ts', 'packages/contracts/src/official/index.ts']
+    for (const file of elsewhere) {
+      expect((await checkNoSecrets(await makeTree({ [file]: `  PASSWORD_0_1: '${digest}',\n` }))).length, file).toBe(1)
+      expect((await checkNoSecrets(await makeTree({ [file]: `  PRIVATE_KEY_0_1: '${digest}',\n` }))).length, file).toBe(1)
+    }
+    const key = await checkNoSecrets(await makeTree({ [PIN_FILE]: `  PRIVATE_KEY_0_1: '${digest}',\n` }))
+    expect(key).toEqual([{ file: PIN_FILE, line: 1, what: expect.stringContaining('looks like a wallet private key') }])
   })
 
   it('reads files git would ignore, but not dependencies', async () => {
