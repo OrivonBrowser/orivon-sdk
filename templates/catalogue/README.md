@@ -81,7 +81,7 @@ at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack`
 page pick the `site/` folder and paste the draft's fields. A catalogue is additive: turning it on adds suggestions and never replaces what
 answers a trust decision.
 
-Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+Besides the draft, the Store's publish page asks three things of you, and `docs/publishing.md` in your clone of the SDK explains each:
 
 - An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
 - A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.

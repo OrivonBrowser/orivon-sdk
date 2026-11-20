@@ -30,6 +30,11 @@ An identifier is `<type>:<value>`: `sha256:<bundle hash>` for a website with a d
 scale of each subject, what each level means and the identifier types are in Orivon's page on Web3 Score providers; `orivon-sdk check`
 does not read these files, and `test/score.test.ts` holds them to the parts that are easy to get wrong.
 
+A verdict is not the level a person sees. The page shows the lower of the verdict and the rating of whatever loaded the site: the name resolver
+that chose the record and the source that fetched the content. Something no provider has rated lends Level 2, so a judged Level 4 can show as
+"Capped at Level 2: loaded through <sources>, which are not rated by any Web3 Score provider." on the site's Web3 Score page. Rating those
+sources is the providers' job, not a field of your files.
+
 `outputs` in the manifest lists the kinds of verdict the provider gives (`["website"]` here). Leave it out and every kind the format defines
 is expected, and the install reads one bucket of each. An integration is rated on the `integration` subject, so a provider that
 publishes none leaves every third-party integration unrated.
@@ -76,7 +81,7 @@ at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack`
 page pick the `site/` folder and paste the draft's fields. Providers are ordered: the person decides which are on and in what
 order, and a verdict is only as good as the evidence behind it.
 
-Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+Besides the draft, the Store's publish page asks three things of you, and `docs/publishing.md` in your clone of the SDK explains each:
 
 - An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
 - A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.

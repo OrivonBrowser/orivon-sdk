@@ -45,9 +45,9 @@ describe('the template READMEs', () => {
       expect(load).toContain('3. Press `Add folder...` and choose `site/`.')
     })
 
-    it('names the three things the publish page asks, one line each, and links the publishing page', async () => {
+    it('names the three things the publish page asks, one line each, and names the publishing page by its path in a clone', async () => {
       const publish = section(await readme(), 'Publish it')
-      expect(publish).toContain(`(${SDK_REPOSITORY}/blob/main/docs/publishing.md)`)
+      expect(publish).toContain('`docs/publishing.md` in your clone of the SDK explains each')
       expect(publish).toMatch(/^- An Orivon ID name: .+$/m)
       expect(publish).toMatch(/^- A one-time fee: .+$/m)
       expect(publish).toMatch(/^- Staying reachable: .+$/m)
@@ -79,9 +79,16 @@ describe('the pages a developer reads', () => {
     }
   })
 
-  it('say, in the README of the skill, where the folder is after an install of the command line and that its links work outside the repository', async () => {
+  it('name no address of this repository in a template README or a page of the skill: they are copied out of it, and name a doc by its path in a clone', async () => {
+    const pages = (await walk(REPO_ROOT)).filter((file) => /^(?:templates\/[^/]+\/README\.md|skills\/[^/]+\/[^/]+\.md)$/.test(file))
+    expect(pages.length).toBeGreaterThanOrEqual(14)
+    for (const page of pages) expect(await read(page), page).not.toContain(SDK_REPOSITORY)
+  })
+
+  it('say, in the README of the skill, where the folder is after an install of the command line and that its pages work outside the repository', async () => {
     const text = await read('skills/orivon-integration/README.md')
     expect(text).toContain('`$(npm root -g)/@orivon/sdk/skills/orivon-integration`')
+    expect(text).toContain('`npm install -g @orivon/sdk` fails: link the command line from the clone instead (`npm ci && npm link --workspace @orivon/sdk`)')
     expect(text).toContain('cp -r path/to/orivon-sdk/skills/orivon-integration .claude/skills/')
     expect(text).toContain('so a copy works outside it')
   })

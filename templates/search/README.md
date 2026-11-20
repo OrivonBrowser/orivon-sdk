@@ -25,9 +25,13 @@ prompts of `init`, and they are only placeholders until you replace them with yo
   window, and what is typed leaves the computer to this server before the person presses Enter, which is why the field is optional.
   The request carries no cookie and no referrer, follows no redirect, gives up after 1.5 seconds and reads at most 64 KB. The answer is JSON in
   the OpenSearch shape, `["typed text", ["suggestion", "another"]]`, or a list of objects holding `phrase` or `value`; at most four are shown,
-  without the text itself. `init` wrote an address here: delete the `suggest` line if your engine has none.
+  without the text itself. `init` wrote an address here: delete the `suggest` line if your engine has none. The host must be public: the
+  browser never asks an address on this computer (`localhost`, `127.0.0.1`) or a private one, so Settings says the engine "does not offer
+  suggestions" while `suggest` points at one.
 
-The person chooses which engine is the default for the address bar, and a search goes to the default engine alone.
+The person chooses which engine is the default for the address bar, and a search goes to the default engine alone. An installed engine is a
+Web2 engine: Settings > Search lists it as "Web2 search engine" with a "Make default" button. The address bar starts in Web3 mode, which
+searches Orivon's own Web3 engines, so a typed query reaches your engine with the address bar on Web2.
 
 The engine learns every search made through it, and the address the request came from. Say in your README who runs it and what it keeps.
 
@@ -62,7 +66,7 @@ Put the project in a public git host first: a provider reads the source from `li
 at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and `orivon-sdk listing`, and in the Store's publish
 page pick the `site/` folder and paste the draft's fields.
 
-Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+Besides the draft, the Store's publish page asks three things of you, and `docs/publishing.md` in your clone of the SDK explains each:
 
 - An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
 - A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.

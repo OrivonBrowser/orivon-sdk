@@ -25,8 +25,16 @@ page runtime, copied in by `init` and never edited. The manifest's optional `pac
 
 The entry declares `ETH_NET_0_1_READONLY`: the code `ETH_NET_0_1` on its read profile. A node that answers a profile provides exactly the
 functions of the groups the profile holds, no more and no fewer (`provide` refuses both), and is tested with the vectors of those groups
-only. The browser answers the rest of the code itself. To accept signed transactions too, declare `ETH_NET_0_1` and add
-`sendRawTransaction`.
+only. The browser answers the rest of the code itself.
+
+To accept signed transactions too, the node provides the whole of `ETH_NET_0_1`, which takes three edits together:
+
+1. In the manifest, set the entry's `codes` to `["ETH_NET_0_1"]`.
+2. In `site/node.js`, rename the key `ETH_NET_0_1_READONLY` to `ETH_NET_0_1` and add `sendRawTransaction`. In `test/node.test.ts`, rename it in
+   its three places (the `provided` lookup, the test title and `runCodeVectors`), or the test and `orivon-sdk test` fail.
+3. Make `sendRawTransaction` answer `invalid` for bytes that are no signed transaction. The standard's vector sends the single byte `00`,
+   and a stub that answers `unavailable` fails it. The least that passes is a check that the first byte is a transaction type (`0x01` to
+   `0x04`) or an RLP list prefix (`0xc0` or more); a node that sends the bytes on decodes them fully before it does.
 
 Amounts are hexadecimal quantities with no leading zero (`0x0` for zero), counts and block numbers are integers, a block is a tag
 (`latest`, `finalized`, `safe`), a hexadecimal number or a block hash, and `getLogs` refuses a range over 1024 blocks with `limit`.
@@ -35,8 +43,9 @@ somewhere else. The browser checks the shape of every answer before the asker se
 
 ## From a table to a node
 
-A network node holds the grant of its type, which reaches whatever the browser's rule for sockets allows: the type has no list of
-servers to declare, and `host.net` is there when the person has granted the node its network. Two ways to use it:
+A network node holds the grant of its type, which reaches whatever the browser's rule for sockets allows, and that is public internet
+addresses only: an address on this computer or a private network is refused. The type has no list of servers to declare, and `host.net` is
+there when the person has granted the node its network. Two ways to use it:
 
 - `host.net.connectSecure({ host, port })` opens a TLS connection to one server and hands back plaintext streams; you write the
   protocol on top.
@@ -66,6 +75,9 @@ orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 2. Link the SDK's packages, which are not on npm yet: in a clone of the SDK run `npm install` and `npm link --workspace @orivon/integration --workspace @orivon/standards`, then in your project run `npm link @orivon/integration @orivon/standards`. Once they are on npm, `npm install --save-dev @orivon/integration @orivon/standards` replaces this step.
 3. `npx vitest run`. The standard marks the vectors that need a live chain `live`, and both skip them.
 
+`orivon-sdk test --live` runs those live vectors, a contract `call` among them, which the fixed table answers `unavailable`: `--live` fails on
+this template as it ships, and passes once a node that reads a chain replaces the table.
+
 The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`. An editor or `tsc` reads the linked packages' TypeScript sources, so a `tsconfig.json` of yours needs `"allowImportingTsExtensions": true` (with `"noEmit": true`); vitest needs no such setting.
 
 ## Load it in Orivon
@@ -85,7 +97,7 @@ Put the project in a public git host first: a provider reads the source from `li
 at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and `orivon-sdk listing`, and in the Store's publish
 page pick the `site/` folder and paste the draft's fields.
 
-Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+Besides the draft, the Store's publish page asks three things of you, and `docs/publishing.md` in your clone of the SDK explains each:
 
 - An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
 - A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.
