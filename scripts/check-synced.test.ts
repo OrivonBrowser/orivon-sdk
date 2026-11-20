@@ -227,10 +227,25 @@ describe('checkAgainst', () => {
     git(checkout, 'tag', 'v0.4.1')
     expect(await checkAgainst(root, checkout)).toEqual([
       { file: 'SOURCE.json', what: expect.stringContaining('orivonVersion is null but the release tags of the checkout give 0.4.1') },
-      { file: COMPAT_FILE, what: expect.stringContaining('(its Orivon version is 0.4.1, published true, Unpacked integrations absent)') }
+      { file: COMPAT_FILE, what: expect.stringContaining('(its Orivon version is 0.4.1, published true, Unpacked integrations absent, its public suffix package pinned to 7.4.16)') }
     ])
     await writeFile(join(root, 'packages/standards/generated/codes.ts'), 'export {}\n')
     expect((await checkAgainst(root, checkout)).map((problem) => problem.file)).toEqual(['SOURCE.json', 'packages/standards/generated/codes.ts', COMPAT_FILE])
+  })
+
+  it('reads again which version of the public suffix package Orivon pins, and says so when it cannot', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const root = await makeTree({})
+    await runSync({ checkout, root, compatPages: [] })
+    const compat = await readFile(join(root, COMPAT_FILE), 'utf8')
+    await writeFile(join(root, COMPAT_FILE), compat.replace('"version": "7.4.16"', '"version": "7.0.0"'))
+    expect(await checkAgainst(root, checkout)).toEqual([{ file: COMPAT_FILE, what: expect.stringContaining('its public suffix package pinned to 7.4.16') }])
+    await writeFile(join(root, COMPAT_FILE), compat)
+    expect(await checkAgainst(root, checkout)).toEqual([])
+    const { root: unpinned } = await makeCheckout({ ...ORIVON, 'package.json': JSON.stringify({ name: 'orivon', dependencies: {} }) })
+    const other = await makeTree({})
+    await runSync({ checkout: unpinned, root: other, compatPages: [], generated: false })
+    expect(await checkAgainst(other, unpinned)).toEqual([{ file: 'SOURCE.json', what: expect.stringContaining('does not pin "tldts" to one exact version') }])
   })
 
   it('reads again whether the commit has Unpacked integrations, whatever the compat entry of the commit says', async () => {

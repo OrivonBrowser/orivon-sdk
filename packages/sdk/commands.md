@@ -13,10 +13,9 @@ wrong, in the words the browser's loader uses where it has them. After the findi
 The browser's install plan runs more checks: turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to see its verdict.
 ```
 
-and the exit code is 1 when there is a problem, and 2 when the command line is wrong: an unknown option or target. The last
-line follows the targeted Orivon: one that cannot load a folder (`developerMode` false in the compatibility table) gets
-`The browser's install plan runs more checks, and the targeted Orivon has no Unpacked integrations: orivon-sdk dev --recipe
-prints the from-source steps.` The checks:
+and the exit code is 1 for a problem (an unknown `orivon` is one), 2 for a wrong command line: an unknown option or
+`--target`. The last line follows the targeted Orivon: one that cannot load a folder (`developerMode` false in the
+compatibility table) says it has no Unpacked integrations and names `orivon-sdk dev --recipe`. The checks:
 
 - **The manifest file:** missing, not UTF-8, not valid JSON (with the line and column), not an object.
 - **The root:** `orivonApiVersion` is 0, `id` is a package name, `name`, `version`, `entry` exists in the site,
@@ -27,15 +26,16 @@ prints the from-source steps.` The checks:
   as the browser decodes it: `a%20b.js` names `a b.js`); `hash` equals the SHA-256 of `module`; `icon` is within its
   size bound and an SVG, PNG, WebP or ICO by its first bytes; each `uses[]` code parses, is official or defined by a
   `standard` entry of the manifest, and says why.
-- **By type:** `namespaces` grammar, the reserved top-level domains and the two-letter labels ISO 3166-1 holds (`.uk` is
-  refused, `.acme` is not); `codes` of the kind the type serves; `schemes` grammar and the reserved schemes;
-  `tunnel.kinds` includes `tcp`; `onTheFly` and `background` are `true`.
+- **By type:** `namespaces` and a protocol's `net` as the install plan reads them (`.-bad` and `.uk` are refused, `*` and
+  `.box` a warning: [types-and-codes.md](../../docs/types-and-codes.md#namespaces-and-net-servers)); `codes` of the kind
+  the type serves; `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`; `onTheFly` and `background`
+  are `true`.
 - **Compatibility,** against `--target` (default the newest entry): a type the target does not know, a hosting it does
-  not run for the type, a code it lacks with no `standard` entry defining it, a key it does not know (a warning).
+  not run for the type, a code it lacks with no `standard` entry defining it, a key it ignores (a warning).
 
-`--score-hints` adds hints, never a rating: what the Web3 Score provider documents as capping a level (a `net` server
-caps at Level 3, no `listing.git` Level 1; an entry with no `net` server is eligible for Level 4), and a warning when
-`listing.git` is a placeholder or ssh. The line saying the hints are not a rating always follows.
+`--score-hints` adds hints, never a rating, from what the Web3 Score provider documents ([getting-judged.md](../../docs/getting-judged.md)):
+an entry reaching no server of its own is eligible for Level 4, one that may is capped at Level 3, no `listing.git` caps
+at Level 1; a placeholder or ssh `listing.git` warns. The line saying the hints are not a rating always follows.
 
 ## `doctor`
 
@@ -46,7 +46,7 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | Node | older than the minimum this package asks for (fail); otherwise shows the version |
 | Node runs a `.ts` file | type stripping does not run a file (fail) |
 | git, Kubo | not on the PATH (warn) |
-| Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`, older than the newest synced Orivon or with no readable version (warn): the version is a checkout's `package.json` or `resources/app/package.json` beside an app's program; a commit that is no release is compared by `src/main/unpacked/` only |
+| Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`, older than the newest synced Orivon or with no readable version (warn): the version is a checkout's `package.json` or an app's `resources/app/package.json`; a commit that is no release is compared by `src/main/unpacked/` only |
 | Unpacked integrations | the newest synced Orivon has none, or does not say (warn: `dev` prints the from-source steps); otherwise the steps that turn the setting on |
 | Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and its release version, if any |
 | Project | the folder's `orivon-sdk.json` has problems (fail); with none the project checks are skipped |
@@ -78,7 +78,8 @@ over every file of the site folder but the ddoc.
 
 ## `pack`
 
-`pack` refuses, saying to run `hash`, when `hash --check` would fail. It writes the site folder, ddoc included, as one
+`pack` refuses, saying to run `hash` when `hash --check` would fail, and to run `check` when it finds a problem. It
+writes the site folder, ddoc included, as one
 UnixFS directory the way Kubo does (262,144-byte raw chunks, a balanced tree, links in name order, a HAMT past 256 KiB of
 links, CIDv1 with SHA-256) into `<out>/<package>-<version>.car`: a CAR v1 with that directory as its only root, in
 `ipfs dag export` order, the same on every run.
@@ -100,13 +101,13 @@ Kubo is a problem and nothing is written; no `ipfs` on the PATH is a warning.
 ## `init`
 
 `init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
-prints `wrote <dir> from the <template> template · <n> files` (every file of the project, the ddoc `hash` writes among
+prints `wrote <dir> from the <template> template · <n> files` (every file, the ddoc among
 them: 13 for `name-resolution`), the files `hash` wrote (from the project's root), the hash line and the three commands to run
 next. Each question of a template is a flag by its `key` in `template.json`. A question no flag answers is asked at a terminal
 (a refused answer again, three times at most) or, when standard input is a pipe or a file, answered by its next line, in
 the terminal's order; an empty line, the end of the input and `--yes` (which reads nothing) give the default. Refused, with
 nothing written: a folder that holds anything but `.git`, `.gitattributes`, `.gitkeep` or `.keep`, a package name the Store
-refuses, a reserved namespace or an ISO country label, an answer that misses its pattern. No template, two `--template`, an
+refuses, a namespace `check` refuses, an answer that misses its pattern. No template, two `--template`, an
 unknown template or an unknown flag is exit 2.
 
 ## `listing`
@@ -115,8 +116,8 @@ unknown template or an unknown flag is exit 2.
 manifest, `out/pack.json` and `listing` in `orivon-sdk.json` (its keys are in the README), then asks the Store's own
 reader (`src/synced-store/`) whether it would show it. A picture is an address or a file of the site folder and defaults to the first integration's `icon`; `reproduce`
 defaults to one line that clones tag `v<version>` of `git`, then runs this SDK's `hash` and `pack`, with the CID and pkg-hash after it; `interactionsId` is 1 with a warning, since the
-Store fills it in. `listing.git` must be an `https://` address: a placeholder or an ssh one warns, no address is a problem
-([the table](../../docs/cli.md#the-project-file)).
+Store fills it in. A `listing.git` that is a placeholder or an ssh address is a warning too, one that is no address a problem
+([the table](../../docs/cli.md#the-project-file)); the draft is still written.
 
 ```
 wrote out/listing.draft.json · 890 of 24,575 bytes
@@ -127,7 +128,7 @@ In the Store's publish page, pick the folder site/ (the page must show CID bafy.
 Then the pinning reminder `pack` prints.
 
 A refusal is `problem out/listing.draft.json: the Store's reader refuses it: <reason> (<field>): <what to do>`, exit 1;
-the draft stays. A `pack.json` of another state of the folder, or a picture that is no file, stops before any draft.
+the draft stays. A problem `check` finds, a `pack.json` of another state of the folder or a picture that is no file stops before any draft.
 
 ## `test`
 
@@ -144,11 +145,11 @@ acme-names · NAMES_0_3: 1 vector passed, 1 skipped
   the target's compatibility entry. Its codes are the kind its type serves plus its `codes`. A `component` entry prints the steps that load a folder, or that the Orivon has none, a `data`
   entry `<id>: data, nothing to run`; a type the target does not know says so.
 - **A failure** prints the line the browser prints, `[integrations] <name> failed its tests for <code>: <fn> <reason>`,
-  and the exit code is 1. So does an entry whose scripts throw at load: the line names the script and, when the error
-  carries them, the line and column.
+  and the exit code is 1. So does an entry whose scripts throw at load: the line names the script and, if the error
+  has them, the line and column.
 - **Skipped** counts the vectors the browser does not run at install: the ones that need the real network (`--live`
   runs them) and the ones it answers itself. A line the integration logs is printed under its code.
-- **`--code`** keeps one code, **`--entry`** one integration; naming one the manifest lacks is a problem.
+- **`--code`** keeps one code, **`--entry`** one integration; naming one the manifest lacks is a usage error (exit 2).
 
 ## `dev`
 

@@ -13,7 +13,8 @@ import { generatedAgainst, generatedProblems } from './sync/check-generated.ts'
 import { DEVELOPER_MODE_DIR } from './sync/gen-compat.ts'
 import { MANIFEST, manifestYields, plainTargets, syncedDirectories } from './sync/manifest.ts'
 import type { SyncEntry } from './sync/manifest.ts'
-import { hasDirectory } from './sync/orivon-tree.ts'
+import { publicSuffixPackage } from './sync/generate.ts'
+import { hasDirectory, pinnedVersion } from './sync/orivon-tree.ts'
 import { archivePaths, buildPlan } from './sync/plan.ts'
 import type { PlannedFile } from './sync/plan.ts'
 import { SOURCE_FILE, parseSourceFile, readSourceText, sha256 } from './sync/source-file.ts'
@@ -143,10 +144,19 @@ export async function checkAgainst (root: string, checkout: string, options: Syn
   const rebuilt = await rebuild(checkout, source.commit, options.manifest ?? MANIFEST, 'orivon')
   if ('what' in rebuilt) return [rebuilt]
   const { plan } = rebuilt
+  const planned = new Map(plan.map((file) => [file.to, file.here]))
+  let publicSuffixVersion: string
+  try {
+    publicSuffixVersion = await pinnedVersion(checkout, source.commit, publicSuffixPackage(planned, source.commit))
+  } catch (error) {
+    if (!(error instanceof SyncError)) throw error
+    return [{ file: SOURCE_FILE, what: `cannot be checked against ${source.commit}: ${error.message}` }]
+  }
   const found = {
     version: await orivonVersionOf(checkout, source.commit),
     published: await isPublished(checkout, source.commit, options.publicRemote ?? PUBLIC_REMOTE),
-    developerMode: await hasDirectory(checkout, source.commit, DEVELOPER_MODE_DIR)
+    developerMode: await hasDirectory(checkout, source.commit, DEVELOPER_MODE_DIR),
+    publicSuffixVersion
   }
   const problems: Problem[] = []
   if (found.version !== source.orivonVersion) {
@@ -157,7 +167,7 @@ export async function checkAgainst (root: string, checkout: string, options: Syn
   }
   problems.push(...await planProblems(root, plan, source.files, source.commit, 'Orivon checkout'))
   problems.push(...await storeAgainst(root, source, options))
-  problems.push(...await generatedAgainst(root, source, new Map(plan.map((file) => [file.to, file.here])), found))
+  problems.push(...await generatedAgainst(root, source, planned, found))
   return problems
 }
 

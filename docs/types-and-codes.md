@@ -7,6 +7,7 @@ For a developer choosing what to write: the eighteen integration types, the offi
 | [The eighteen types](#the-eighteen-types) | Pick a type, see what it declares and how it is hosted |
 | [Official codes](#official-codes) | See which codes exist and what each is for |
 | [Which types provide which codes](#which-types-provide-which-codes) | Know where a code goes in the manifest |
+| [Namespaces and net servers](#namespaces-and-net-servers) | Write the two members that say where an entry answers and what it reaches |
 | [Declaring a code of your own](#declaring-a-code-of-your-own) | Define a code that is not official |
 
 The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). `scripts/docs.test.ts` fails when this page and that file disagree. Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) is the normative source.
@@ -124,6 +125,27 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 - **Five types serve the one code of their own kind:** `account`, `payment`, `data-gathering`, `web3-score` and `protocol`.
 - **The other types serve none.** A `tunnel` registers an opener with `provideTunnel`, and the browser reads or opens the rest.
 - **`check` refuses** a code of another kind, and a code of kind `core`.
+
+## Namespaces and net servers
+
+`check` reads these two members as the browser does. Each refusal below is a problem; a warning is said to be one.
+
+**`namespaces` of a `name-resolution` entry** is a list with at least one name, each `*` or a dot and a label:
+
+- **A label** starts with a letter, holds lower-case letters, digits and hyphens, does not end in a hyphen and has at most 63 characters: `.acme`, `.a--b`, `.xn--p1ai`. `.-bad`, `.bad-`, `.1a` and `.123` are names Orivon cannot route. `init` refuses them too.
+- **Never** a name the browser keeps for special use (`.local`, `.test`, `.orivon`, ...) or a two-letter label ISO 3166-1 holds (`.uk`, `.io`).
+- **A warning** for a top-level domain ICANN delegates (`.box`, `.com`, `.onion`) and for `*`: the internet's DNS answers them, so the browser installs a resolver of them below its own engine row, and asks it only once the person moves it above. `example.box` keeps opening the ordinary site until then. `.eth`, `.wallet` and `.crypto` are not delegated and get no warning. The list is the public suffix list of the Orivon the SDK is synced to (`tldts`).
+- **`*`** names every other name. `init` asks for a dot and a label, so write `*` in the manifest.
+
+**`net` of a `protocol` entry** says which servers its sockets may reach; no other type has it.
+
+| Value of `net` | The entry reaches | `--score-hints` |
+|---|---|---|
+| Left out | Any public server | Level 3 at most |
+| `[]` | No server | Eligible for Level 4 |
+| A list | The servers it names | Level 3 at most |
+
+A list has at most 8 needs, each `{ "server": "host:port", "why": "...", "optional": true }`. The `server` is lower-case, with at least two labels, a last label that is not all digits, and a port from 1 to 65535 with no leading zero: no wildcard, address, path or range, and each one once. The `why` is 1 to 160 characters a person reads, and `optional` is `true` or `false`. `"net": "any"` is not a value: leave `net` out.
 
 ## Declaring a code of your own
 

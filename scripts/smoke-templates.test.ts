@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { cidProblem, expectedCheckProblem, smokeTemplate, templateNames } from './smoke-templates.ts'
+import { checkFirst } from '../packages/sdk/src/words.ts'
+import { bundleHashProblem, cidProblem, expectedCheckProblem, expectedRefusal, smokeTemplate, templateNames } from './smoke-templates.ts'
 
 describe('smoke templates', () => {
   it('lists the folders that hold a template.json, in order', () => {
@@ -34,6 +35,25 @@ describe('smoke templates', () => {
     expect(expectedCheckProblem(1, 'problem a: something else', 'logic/names.wasm')).toContain('does not name logic/names.wasm')
     expect(expectedCheckProblem(1, 'no problem line at all', 'logic/names.wasm')).toContain('gave 0')
     expect(expectedCheckProblem(null, '', 'logic/names.wasm')).toContain('no exit code')
+  })
+
+  it('accepts the frozen bundle hash of a template that cannot be packed, and names the three ways it can be wrong', () => {
+    const hash = `sha256:${'a'.repeat(64)}`
+    const printed = `Bundle ${hash} · 3 files · 619 bytes`
+    expect(bundleHashProblem('component', hash, printed)).toBeUndefined()
+    expect(bundleHashProblem('component', `sha256:${'b'.repeat(64)}`, printed)).toContain(`freezes sha256:${'b'.repeat(64)}`)
+    expect(bundleHashProblem('component', undefined, printed)).toContain(`freeze ${hash}`)
+    expect(bundleHashProblem('component', hash, 'wrote nothing')).toContain('printed no bundle hash')
+  })
+
+  it('holds pack and listing to the one refusal that says to run check, on a project check finds a problem in', () => {
+    const line = `problem .well-known/orivon.json: ${checkFirst(1, 'orivon-sdk pack')}`
+    expect(expectedRefusal('pack', 1, line)).toBeUndefined()
+    expect(expectedRefusal('listing', 1, `problem .well-known/orivon.json: ${checkFirst(1, 'orivon-sdk listing')}`)).toBeUndefined()
+    expect(expectedRefusal('pack', 0, 'CID bafy')).toContain('ended with exit 0')
+    expect(expectedRefusal('pack', 1, 'problem x: something else')).toContain('something else')
+    expect(expectedRefusal('listing', 1, line)).toContain('orivon-sdk listing')
+    expect(expectedRefusal('pack', null, '')).toContain('no exit code')
   })
 
   it('fails, and keeps the project, when a step of the path fails', async () => {

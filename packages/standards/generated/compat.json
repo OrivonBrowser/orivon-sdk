@@ -974,7 +974,7 @@
       "commit": "53b541ee769f4cc83f3c22ab501c5cb84cb27747",
       "orivonVersion": null,
       "published": false,
-      "syncedAt": "2026-11-20T06:03:32.325Z",
+      "syncedAt": "2026-11-20T12:13:52.244Z",
       "runnable": {
         "account": [
           "page"
@@ -1552,6 +1552,20 @@
           }
         ]
       },
+      "netNeedShape": [
+        {
+          "name": "server",
+          "required": true
+        },
+        {
+          "name": "optional",
+          "required": false
+        },
+        {
+          "name": "why",
+          "required": true
+        }
+      ],
       "reservedTopLevelDomains": [
         "alt",
         "arpa",
@@ -1938,6 +1952,32 @@
         "chrome-",
         "orivon"
       ],
+      "reachClass": {
+        "account": "logic",
+        "crypto": "logic",
+        "address-list": "logic",
+        "payment": "logic",
+        "network-node": "egress",
+        "tunnel": "egress",
+        "name-resolution": "logic",
+        "data-gathering": "egress",
+        "web3-score": "open",
+        "extension": "open",
+        "library": "logic",
+        "standard": "logic",
+        "catalogue": "open",
+        "dashboard": "open",
+        "search": "open",
+        "link-scheme": "open",
+        "ai-agent": "logic",
+        "protocol": "egress"
+      },
+      "namespaceLabelPattern": "^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+      "unsafeTextPattern": "[\\x00-\\x1f\\x7f-\\x9f\\u200b-\\u200f\\u2028\\u2029\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff]",
+      "publicSuffixList": {
+        "package": "tldts",
+        "version": "7.4.16"
+      },
       "developerMode": true
     }
   ]

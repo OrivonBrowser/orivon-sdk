@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { prepare } from '../bundle/prepare.ts'
 import type { Prepared } from '../bundle/prepare.ts'
+import { checkGate } from '../check-gate.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { buildListingDraft, gitFindings, pictureSources } from '../listing.ts'
@@ -74,6 +75,11 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
   const { findings, prepared } = await prepare(io.cwd, parsed.values['config'])
   if (prepared === undefined) {
     for (const finding of findings) io.out(words.findingLine(finding))
+    return 1
+  }
+  const gate = checkGate(prepared, 'orivon-sdk listing')
+  if (gate.length > 0) {
+    for (const finding of gate) io.out(words.findingLine(finding))
     return 1
   }
   const { root, config, declaration } = prepared

@@ -103,9 +103,12 @@ describe('the project file example', () => {
     expect(await read(file)).toContain(words)
   })
 
-  it('has a README of the command line whose exit code 2 includes an unknown target, as the command line page says', async () => {
-    expect(await read('packages/sdk/README.md')).toContain('an unknown template or target. |')
-    expect(await page('cli')).toContain('an unknown template or target.')
+  it('has a README of the command line whose exit code 2 includes an unknown target and a `test` flag that names nothing, as the command line page says', async () => {
+    for (const text of [await read('packages/sdk/README.md'), await page('cli')]) {
+      expect(text).toContain('an unknown template, an unknown `--target`, a `test --code` or `--entry` that names nothing the manifest has.')
+      expect(text).toContain('a project file whose `orivon` names no synced Orivon')
+    }
+    expect(await page('versioning')).toContain('| A name the table does not hold in `orivon` | A problem of the project file (exit 1)')
   })
 })
 
@@ -129,10 +132,10 @@ describe('the pages that name what the repository holds', () => {
     expect(next).toBe('')
   })
 
-  it('name in the README of the standards the five Orivon sources of a compat entry and the two-letter labels it records', async () => {
+  it('name in the README of the standards the eight Orivon sources of a compat entry and the two-letter labels it records', async () => {
     const text = (await read('packages/standards/README.md')).replace(/\s+/g, ' ')
     expect(text).toContain('`reservedTwoLetterLabels` (the two-letter labels ISO 3166-1 holds, read from Orivon\'s `src/protocols/iso-3166-codes.ts`)')
-    expect(text).toContain('The five Orivon sources')
+    expect(text).toContain('The eight Orivon sources')
   })
 })
 

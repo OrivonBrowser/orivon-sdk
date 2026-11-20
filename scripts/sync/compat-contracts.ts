@@ -35,6 +35,7 @@ export interface ContractConstants {
 
 const SHAPE_FILES = ['integrations.ts', 'integration-protocols.ts']
 const MANIFEST_FILE = 'manifest.ts'
+const PROTOCOL_FILE = 'integration-protocols.ts'
 const MAX_ALIAS_DEPTH = 8
 
 function basename (path: string): string {
@@ -140,4 +141,14 @@ export function readManifestShape (files: readonly SourceText[]): ManifestShape 
   const declaration = source.statements.find((statement): statement is ts.InterfaceDeclaration => ts.isInterfaceDeclaration(statement) && statement.name.text === 'Manifest')
   if (declaration === undefined) return fail(file.path, 'declares no interface Manifest')
   return { root: propertiesOf(declaration, file.path, source, aliasesOf([source])) }
+}
+
+/** The members of `interface IntegrationNet` in the contracts' protocol file, the servers a protocol reaches: each with whether it is required. */
+export function readNetNeedShape (files: readonly SourceText[]): ShapeProperty[] {
+  const file = files.find((candidate) => basename(candidate.path) === PROTOCOL_FILE)
+  if (file === undefined) return fail('packages/contracts/src', `needs ${PROTOCOL_FILE} to read what a server a protocol reaches may declare`)
+  const source = parseSource(file.text, file.path)
+  const declaration = source.statements.find((statement): statement is ts.InterfaceDeclaration => ts.isInterfaceDeclaration(statement) && statement.name.text === 'IntegrationNet')
+  if (declaration === undefined) return fail(file.path, 'declares no interface IntegrationNet')
+  return propertiesOf(declaration, file.path, source, aliasesOf([source]))
 }

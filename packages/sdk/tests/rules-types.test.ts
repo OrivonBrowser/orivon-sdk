@@ -19,7 +19,8 @@ describe('namespacesRule', () => {
   const namespaceFindings = (namespaces: unknown): ReturnType<typeof namespacesRule> => namespacesRule(withEntry((entry) => { entry['namespaces'] = namespaces }))
 
   it('takes a dot and a label, and *', () => {
-    expect(namespaceFindings(['.acme', '.a-1', '*', '.xn--p1ai'])).toEqual([])
+    expect(namespaceFindings(['.acme', '.a-1', '.a1b'])).toEqual([])
+    expect(namespaceFindings(['*', '.xn--p1ai']).map((finding) => finding.level)).toEqual(['warning', 'warning'])
   })
 
   it('refuses a label without its dot, upper case, an empty label, a label over 63 characters and a repeat', () => {
@@ -30,21 +31,50 @@ describe('namespacesRule', () => {
   it('refuses every name the table reserves, and no other', () => {
     expect(REAL.reservedTopLevelDomains.length).toBeGreaterThan(5)
     for (const domain of REAL.reservedTopLevelDomains) expect(namespaceFindings([`.${domain}`]), domain).toEqual(bad(words.namespaceReserved(`${AT}.namespaces[0]`, `.${domain}`)))
-    expect(namespaceFindings(['.com'])).toEqual([])
+    expect(namespaceFindings(['.acme'])).toEqual([])
+  })
+
+  it('refuses a label the install plan cannot route, in the browser\'s words, and takes the labels it can', () => {
+    for (const namespace of ['.-bad', '.bad-', '.1a', '.123', '.-']) expect(namespaceFindings([namespace]), namespace).toEqual(bad(words.namespaceUnroutable(`${AT}.namespaces[0]`, namespace)))
+    expect(namespaceFindings(['.a--b', '.a1', '.ab-c', `.${'a'.repeat(63)}`])).toEqual([])
+    expect(words.namespaceUnroutable('x', '.-bad')).toBe('x ".-bad" is not a name Orivon can route: it starts with a letter, holds only letters, digits and hyphens, and does not end in a hyphen')
+  })
+
+  it('takes an unroutable label from an entry synced before the table held the pattern', () => {
+    const old = { ...REAL }
+    delete old.namespaceLabelPattern
+    expect(namespacesRule(withEntry(replaced({ type: 'name-resolution', namespaces: ['.1a'] }), {}, { target: old }))).toEqual([])
+  })
+
+  it('refuses a list with nothing in it, which the browser\'s reader refuses too', () => {
+    expect(namespaceFindings([])).toEqual(bad(words.mustNotBeEmpty(`${AT}.namespaces`)))
+  })
+
+  it('warns, and does not refuse, a name the internet\'s DNS answers, and says nothing of one it does not', () => {
+    for (const namespace of ['.box', '.com', '.xyz', '.xn--p1ai', '.onion', '*']) expect(namespaceFindings([namespace]), namespace).toEqual([warning(MANIFEST_PATH, words.namespaceEngineFirst(`${AT}.namespaces[0]`, namespace))])
+    for (const namespace of ['.eth', '.wallet', '.crypto', '.x']) expect(namespaceFindings([namespace]), namespace).toEqual([])
+    expect(words.namespaceEngineFirst('x', '.box')).toBe('x ".box" is a name that the internet\'s DNS answers: the browser puts a resolver of it below its own engine row, where it is never asked until the person moves it above')
+    expect(words.namespaceEngineFirst('x', '*')).toContain('"*" covers every other name, which the internet\'s DNS answers')
+  })
+
+  it('says nothing of the internet\'s DNS for an entry synced before the table named the package that answers', () => {
+    const old = { ...REAL }
+    delete old.publicSuffixList
+    expect(namespacesRule(withEntry(replaced({ type: 'name-resolution', namespaces: ['.box', '*'] }), {}, { target: old }))).toEqual([])
   })
 
   it('refuses every two-letter label ISO 3166-1 holds, in its own words, and no other two-letter label', () => {
     expect(REAL.reservedTwoLetterLabels?.length).toBeGreaterThan(300)
     expect(namespaceFindings(['.uk'])).toEqual(bad(words.namespaceCountry(`${AT}.namespaces[0]`, '.uk')))
     for (const label of REAL.reservedTwoLetterLabels ?? []) expect(namespaceFindings([`.${label}`]), label).toEqual(bad(words.namespaceCountry(`${AT}.namespaces[0]`, `.${label}`)))
-    expect(namespaceFindings(['.ox', '.acme', '.abc'])).toEqual([])
+    expect(namespaceFindings(['.ox', '.acme', '.zzzz'])).toEqual([])
     expect(words.namespaceCountry('x', '.uk')).toContain('a two-letter label ISO 3166-1 holds is a country\'s own')
   })
 
   it('takes a two-letter label from an entry synced before the table held them', () => {
     const old = { ...REAL }
     delete old.reservedTwoLetterLabels
-    expect(namespacesRule(withEntry(replaced({ type: 'name-resolution', namespaces: ['.uk'] }), {}, { target: old }))).toEqual([])
+    expect(namespacesRule(withEntry(replaced({ type: 'name-resolution', namespaces: ['.uk'] }), {}, { target: old })).filter((finding) => finding.level === 'problem')).toEqual([])
   })
 
   it('refuses a list that is not one', () => {

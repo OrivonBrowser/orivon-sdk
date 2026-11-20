@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DATA_WHEN_NO_CODE, readBundleEntries, readHostingRule, readManifestBytes, readReservedNames, readRunnable, readTwoLetterLabels } from './compat-sources.ts'
-import { INSTALL_PLAN, ISO_CODES, ISO_LABELS, MANIFEST_LOADER, MANIFEST_PARSER, MAX_MANIFEST_BYTES, RESERVED_NAMES } from './orivon-fixture.ts'
+import { DATA_WHEN_NO_CODE, readBundleEntries, readEngineFirstRule, readHostingRule, readManifestBytes, readNamespaceLabelPattern, readReachClasses, readReservedNames, readRunnable, readTwoLetterLabels, readUnsafeTextPattern } from './compat-sources.ts'
+import { ENGINE_RULE_SOURCE, INSTALL_PLAN, ISO_CODES, ISO_LABELS, MANIFEST_LOADER, MANIFEST_PARSER, MAX_MANIFEST_BYTES, PROTOCOL_SOURCE, REACH_TABLES, RESERVED_NAMES, UNSAFE_PATTERN } from './orivon-fixture.ts'
 import { SyncError } from './sync-error.ts'
 
 function failureOf (run: () => unknown): string {
@@ -233,5 +233,51 @@ describe('readBundleEntries', () => {
   it('stops when the constant is gone or is not a number', () => {
     expect(failureOf(() => readBundleEntries('export const OTHER = 1\n'))).toContain('has no `const MAX_BUNDLE_ENTRIES`')
     expect(failureOf(() => readBundleEntries("export const MAX_BUNDLE_ENTRIES = 'many'\n"))).toContain('is not a number literal')
+  })
+})
+
+describe('readReachClasses', () => {
+  it('reads each type with its class, in the order the table lists them', () => {
+    expect(readReachClasses(REACH_TABLES)).toEqual({ 'name-resolution': 'logic', tunnel: 'egress', extension: 'open', 'data-gathering': 'egress', protocol: 'egress' })
+  })
+
+  it('reads a table written with satisfies and as const', () => {
+    expect(readReachClasses("export const REACH_CLASS_BY_TYPE = { a: 'open' } as const satisfies Record<string, string>\n")).toEqual({ a: 'open' })
+  })
+
+  it('stops, naming what it found, on a table it cannot read, and on a class that is none of the three', () => {
+    expect(failureOf(() => readReachClasses('export const OTHER = 1\n'))).toContain('has no `const REACH_CLASS_BY_TYPE`')
+    expect(failureOf(() => readReachClasses('export const REACH_CLASS_BY_TYPE = new Map()\n'))).toContain('REACH_CLASS_BY_TYPE is not an object literal')
+    expect(failureOf(() => readReachClasses("export const REACH_CLASS_BY_TYPE = { ...OTHER }\n"))).toContain('has a member that is not `type: \'class\'`')
+    expect(failureOf(() => readReachClasses("export const REACH_CLASS_BY_TYPE = { a: 'telepathic' }\n"))).toContain('REACH_CLASS_BY_TYPE.a is "telepathic", which is none of logic, egress, open')
+  })
+})
+
+describe('readNamespaceLabelPattern and readUnsafeTextPattern', () => {
+  it('read the pattern of the regular expression, as the source writes it', () => {
+    expect(readNamespaceLabelPattern(PROTOCOL_SOURCE)).toBe('^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$')
+    expect(readUnsafeTextPattern(MANIFEST_PARSER)).toBe(UNSAFE_PATTERN)
+  })
+
+  it('stop when the constant is gone, is no regular expression, has flags, or a label pattern is not anchored', () => {
+    expect(failureOf(() => readNamespaceLabelPattern('export const OTHER = 1\n'))).toContain('has no `const TOP_LEVEL_DOMAIN`')
+    expect(failureOf(() => readNamespaceLabelPattern("export const TOP_LEVEL_DOMAIN = 'x'\n"))).toContain("TOP_LEVEL_DOMAIN is not a regular expression literal with no flags ('x')")
+    expect(failureOf(() => readNamespaceLabelPattern('export const TOP_LEVEL_DOMAIN = /^[a-z]+$/i\n'))).toContain('not a regular expression literal with no flags')
+    expect(failureOf(() => readNamespaceLabelPattern('export const TOP_LEVEL_DOMAIN = /[a-z]+$/\n'))).toContain('TOP_LEVEL_DOMAIN is not anchored at both ends')
+    expect(failureOf(() => readUnsafeTextPattern('export const OTHER = 1\n'))).toContain('has no `const UNSAFE_TEXT_CHARS`')
+  })
+})
+
+describe('readEngineFirstRule', () => {
+  it('names the package the rule asks, once the function is the three statements the SDK reproduces', () => {
+    expect(readEngineFirstRule(ENGINE_RULE_SOURCE)).toEqual({ package: 'tldts' })
+  })
+
+  it('stops when the function changes a statement, adds one, is gone, or `parse` comes from two places or none', () => {
+    expect(failureOf(() => readEngineFirstRule(ENGINE_RULE_SOURCE.replace("!namespace.startsWith('.')", "!namespace.startsWith('x')")))).toContain('isEngineFirstNamespace is no longer')
+    expect(failureOf(() => readEngineFirstRule(ENGINE_RULE_SOURCE.replace('  if (namespace === OTHER_NAMES_KEY) return true\n', '  if (namespace === OTHER_NAMES_KEY) return true\n  if (namespace === \'.box\') return false\n')))).toContain('isEngineFirstNamespace is no longer')
+    expect(failureOf(() => readEngineFirstRule(ENGINE_RULE_SOURCE.replace('isEngineFirstNamespace', 'isEngineNamespace')))).toContain('has no function `isEngineFirstNamespace`')
+    expect(failureOf(() => readEngineFirstRule(ENGINE_RULE_SOURCE.replace("import { parse } from 'tldts'\n", "import { parse } from 'tldts'\nimport { parse } from 'psl'\n")))).toContain('no longer imports `parse` from exactly one package')
+    expect(failureOf(() => readEngineFirstRule(ENGINE_RULE_SOURCE.replace("import { parse } from 'tldts'\n", '')))).toContain('no longer imports `parse` from exactly one package')
   })
 })

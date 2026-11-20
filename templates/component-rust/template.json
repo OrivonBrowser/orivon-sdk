@@ -15,5 +15,5 @@
     "test/component.test.ts"
   ],
   "vendor": [],
-  "smoke": { "cid": "bafybeiaroumjnedsvvfqlrvsotdg5dgh6c4lxbn65he632afnz7ro4avpa", "expectCheck": "logic/names.wasm" }
+  "smoke": { "bundleHash": "sha256:5a86506b1a7449d42e9ff9cfda4bb5be297f30d22a76dc908b68cffb629d4201", "expectCheck": "logic/names.wasm" }
 }

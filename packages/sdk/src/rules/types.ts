@@ -1,12 +1,14 @@
 // The rules that belong to one integration type: the namespaces of a name resolver, the codes of a type that
 // provides codes, the schemes of a protocol or a link scheme, and the kinds a tunnel carries.
 import { parseStandardCode } from '@orivon/standards'
-import { problem } from '../findings.ts'
+import { isEngineFirstNamespace } from '../engine-first.ts'
+import { problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
 import { definitionRule, kindOf } from './codes.ts'
 import type { EntryContext } from './context.ts'
+import { netRule } from './net.ts'
 
 const NAMESPACE = /^(?:\.[a-z0-9-]{1,63}|\*)$/
 const PROTOCOL_SCHEME = /^[a-z][a-z0-9]{0,30}$/
@@ -25,6 +27,7 @@ function stringItems (ec: EntryContext, key: string): { items: { value: string, 
   const field = `${ec.at}.${key}`
   if (value === undefined) return { items: [], found: [] }
   if (!Array.isArray(value)) return { items: [], found: [problem(MANIFEST_PATH, words.mustBeArray(field, value))] }
+  if (value.length === 0) return { items: [], found: [problem(MANIFEST_PATH, words.mustNotBeEmpty(field))] }
   const items: { value: string, at: string }[] = []
   const found: Finding[] = []
   value.forEach((item: unknown, index) => {
@@ -36,13 +39,20 @@ function stringItems (ec: EntryContext, key: string): { items: { value: string, 
   return { items, found }
 }
 
+/** What the install plan refuses of a namespace the reader took, and what it warns of: a name it cannot route, and a name the internet's DNS answers. */
+function namespaceFindings (value: string, at: string, ec: EntryContext): Finding[] {
+  const { reservedTopLevelDomains: reserved, reservedTwoLetterLabels: countries = [], namespaceLabelPattern: label } = ec.ctx.target
+  if (value !== '*' && reserved.includes(value.slice(1))) return [problem(MANIFEST_PATH, words.namespaceReserved(at, value))]
+  if (value !== '*' && countries.includes(value.slice(1))) return [problem(MANIFEST_PATH, words.namespaceCountry(at, value))]
+  if (value !== '*' && label !== undefined && !new RegExp(label).test(value.slice(1))) return [problem(MANIFEST_PATH, words.namespaceUnroutable(at, value))]
+  return ec.ctx.target.publicSuffixList !== undefined && isEngineFirstNamespace(value) ? [warning(MANIFEST_PATH, words.namespaceEngineFirst(at, value))] : []
+}
+
 export function namespacesRule (ec: EntryContext): Finding[] {
   const { items, found } = stringItems(ec, 'namespaces')
-  const { reservedTopLevelDomains: reserved, reservedTwoLetterLabels: countries = [] } = ec.ctx.target
   for (const { value, at } of items) {
     if (!NAMESPACE.test(value)) found.push(problem(MANIFEST_PATH, words.namespaceGrammar(at, value)))
-    else if (value !== '*' && reserved.includes(value.slice(1))) found.push(problem(MANIFEST_PATH, words.namespaceReserved(at, value)))
-    else if (value !== '*' && countries.includes(value.slice(1))) found.push(problem(MANIFEST_PATH, words.namespaceCountry(at, value)))
+    else found.push(...namespaceFindings(value, at, ec))
   }
   return found
 }
@@ -86,7 +96,8 @@ export function typeRules (ec: EntryContext): Finding[] {
   switch (ec.type) {
     case 'name-resolution': return [...namespacesRule(ec), ...codesRule(ec)]
     case 'crypto': case 'address-list': case 'network-node': return codesRule(ec)
-    case 'protocol': case 'link-scheme': return schemesRule(ec)
+    case 'protocol': return [...schemesRule(ec), ...netRule(ec)]
+    case 'link-scheme': return schemesRule(ec)
     case 'tunnel': return tunnelKindsRule(ec)
     default: return []
   }
