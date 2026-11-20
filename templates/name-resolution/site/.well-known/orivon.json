@@ -13,8 +13,7 @@
       "namespaces": ["{{namespace}}"],
       "codes": ["{{codes}}"],
       "entry": "index.html",
-      "icon": "icon.svg",
-      "onTheFly": true
+      "icon": "icon.svg"
     }
   ]
 }

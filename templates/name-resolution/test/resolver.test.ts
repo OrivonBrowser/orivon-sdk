@@ -23,8 +23,9 @@ describe('{{name}}', () => {
 
   it('answers a name of its table with the records the table holds', async () => {
     const t = await loaded()
-    const answer = await t.provided['{{codes}}']?.['resolve']?.(t.context(), 'shop{{namespace}}')
-    expect(answer).toMatchObject({ ownerDefault: null, records: [{ type: 'ipv4', value: '93.184.216.34' }], provenance: { proven: false } })
+    const resolve = t.provided['{{codes}}']?.['resolve']
+    expect(await resolve?.(t.context(), 'shop{{namespace}}')).toMatchObject({ ownerDefault: null, records: [{ type: 'ipfs', value: expect.stringMatching(/^ipfs:\/\/bafy/) }], provenance: { proven: false } })
+    expect(await resolve?.(t.context(), 'docs{{namespace}}')).toMatchObject({ ownerDefault: null, records: [{ type: 'ipv4', value: '93.184.216.34' }], provenance: { proven: false } })
     t.close()
   })
 
