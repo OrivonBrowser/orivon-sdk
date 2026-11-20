@@ -2,7 +2,7 @@
 
 For an agent that has written or changed an integration and has to show that it works, this page says which test to run, what each proves, and what only the browser can show.
 
-It holds for the Orivon this SDK version is synced to. The long form is [`docs/testing.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/testing.md).
+It holds for the Orivon this SDK version is synced to. The long form is `docs/testing.md` in your clone of the SDK.
 
 ## The order
 
@@ -34,7 +34,7 @@ t.close()
 
 ## What a pass does not prove
 
-- **A result's shape.** The test host returns your answer as given. The browser checks it against the Standard and turns a wrong shape into `invalid`. Assert it with `checkResult(spec, answer)` from `@orivon/standards`, and `createOfficialRegistry().lookup(code)` for the spec.
+- **A result's shape.** The test host returns your answer as given. The browser checks it against the Standard and turns a wrong shape into `invalid`. Assert it with `checkResult(spec, answer)` from `@orivon/standards`, and `createOfficialRegistry().lookup(code)` for the spec. The test imports `@orivon/integration/test-host` and `@orivon/standards`: until they are on npm, link them as `docs/testing.md` says (`npm link --workspace @orivon/integration --workspace @orivon/standards` in the SDK clone, then `npm link @orivon/integration @orivon/standards` in the project).
 - **A sealed page.** Node does not refuse `fetch`, a WebSocket or another origin, and has no DOM: a script can pass here and fail in the browser. Read the script for both.
 - **Time and limits.** Deadlines fire only with `deadlineMs`; the browser's host, call and progress limits do not apply.
 - **A component.** There is no host for WebAssembly components here: `test` says that only the browser runs it, and how to load the folder there.
@@ -42,4 +42,4 @@ t.close()
 
 ## When a vector fails
 
-Read the function and the reason in the line. Fix the function, not the vector: a vector is the browser's, and a check weakened to pass is a bug that ships. If the reason names a shape, compare your answer with the Standard's result in [`docs/types-and-codes.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/types-and-codes.md) and its module. If a script throws at load, the line names the script.
+Read the function and the reason in the line. Fix the function, not the vector: a vector is the browser's, and a check weakened to pass is a bug that ships. If the reason names a shape, compare your answer with the Standard's result in `docs/types-and-codes.md` and its module. If a script throws at load, the line names the script.

@@ -26,7 +26,7 @@ defineIntegration({
 ```
 
 - `refuse` codes are `invalid`, `unavailable`, `limit`, `denied`, `timeout`. A thrown anything else is `unavailable`.
-- `context.use(code)` asks another code on behalf of the call, and answers a handle or `null`. List each code in the entry's `uses`, with a `why`.
+- `context.use(code)` asks another code on behalf of the call, and answers a handle or `null`. List each code in the entry's `uses`, with a `why`, and ask the narrowest profile: a row cannot narrow a group, so a resolver that only reads a chain asks `ETH_NET_0_1_READONLY`, never `ETH_NET_0_1`, which also asks the person to allow sending transactions.
 - `log.warn` and `log.error` are the only logs the browser relays; `progress` is shown on the loading screen, never logged.
 - The helper is optional: `window.orivonIntegration.provide(code, impl)` works bare.
 
@@ -43,7 +43,7 @@ Run them in the project folder, in this order: `orivon-sdk check`, `test`, `hash
 5. Never edit `site/vendor/orivon-integration.js`, `assets[]` or the ddoc by hand.
 6. A page has no network. Reach servers through `net` (types that reach the network only) and everything else through codes.
 7. Never invent a Store address, a fee or a verdict. The wallet, the Orivon ID name and the Store page are the person's.
-8. Say which Orivon a statement holds for: `orivon-sdk doctor` prints the synced one.
+8. Say which Orivon a statement holds for: copy the Orivon row of `orivon-sdk doctor`, never type a commit from memory.
 
 ## Read next
 
@@ -53,4 +53,4 @@ Run them in the project folder, in this order: `orivon-sdk check`, `test`, `hash
 | Testing before the browser | [testing.md](testing.md) |
 | The human steps to a Store listing | [publishing.md](publishing.md) |
 | The refusals and mistakes seen so far | [traps.md](traps.md) |
-| The long form | [docs/getting-started.md](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/getting-started.md), [manifest.md](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/manifest.md), [hosting.md](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/hosting.md), [debugging.md](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/debugging.md) |
+| The long form | The `docs/` folder of your clone of the SDK: `docs/getting-started.md`, `manifest.md`, `name-resolvers.md`, `own-codes.md`, `hosting.md`, `debugging.md` |
