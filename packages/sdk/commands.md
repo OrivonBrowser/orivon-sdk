@@ -167,9 +167,8 @@ A code you define yourself must end in @ the host the card shows while the folde
 It then watches the site folder (300 ms after a change) and prints a new `Bundle` line whenever the hash
 differs, until Ctrl-C; a problem in the folder is printed and the watch goes on; `--no-watch` stops after the steps.
 
-- **`--recipe`** writes nothing and exits after printing, in place of the steps, a `recipe.json` for the from-source
-  path and its three steps: the package name's last label as `id`, a free port between 8900 and 8999, `<id>.eth`, the
-  absolute site folder and `orivon.json`. The JSON goes to the standard output, the steps to the standard error.
+- **`--recipe`** writes nothing and prints, in place of the steps, the `recipe.json` Orivon's ports tool takes as it is
+  ([which fields](../../docs/cli.md#dev)) and four steps. The JSON goes to the standard output, the steps to the standard error.
 - **No Unpacked integrations:** when the targeted Orivon has none (`developerMode` is `false` in the compatibility
   table), `dev` says so and prints the recipe and the from-source steps in place of the steps above, and still
   watches. A commit that is no release adds that no release has them.

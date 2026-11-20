@@ -133,7 +133,7 @@ orivon-sdk dev [--no-watch] [--recipe] [--config <path>]
 - **Does:** the work of `hash`, prints the bundle hash and the steps that load the folder in Orivon, and then watches the site folder until Ctrl-C.
 - **`--no-watch`:** exits after the steps.
 - **The steps** follow the Orivon `dev` targets. The Orivon this SDK is synced to loads a folder: turn on "Unpacked integrations" in Settings > Developer, then press `Add folder...` in Integrations > Unpacked. For an older Orivon that cannot, `dev` prints the from-source steps in their place.
-- **`--recipe`:** writes nothing and prints the from-source recipe in place of the steps ([getting-started.md](getting-started.md)).
+- **`--recipe`:** writes nothing and prints the from-source recipe in place of the steps. Orivon's ports tool takes the recipe as it is, saved as `apps/<id>/recipe.json` beside a copy (never a link) of your site folder at `apps/<id>/site/` ([getting-started.md](getting-started.md)). It holds `id` (the package name's last label), `name` (the manifest's), a free `port` from 8900 to 8999, `eth` (`<id>.eth`), `"site": "site"`, `"manifest": "site/.well-known/orivon.json"`, and `entry` when the manifest's is not `index.html`.
 
 ## The project file
 

@@ -109,11 +109,13 @@ Every command's flags, writes and exit codes are in [cli.md](cli.md).
 ## If your Orivon cannot load a folder
 
 An Orivon with no Unpacked integrations runs a folder another way. `orivon-sdk dev --recipe` prints a `recipe.json` for
-Orivon's ports tool (`dev --recipe > recipe.json` keeps it alone) and three steps, with both repositories' addresses:
+Orivon's ports tool (`dev --recipe > recipe.json` keeps it alone) and four steps, with both repositories' addresses:
 
 1. Clone the public Orivon repository and run `npm ci`.
-2. Save the recipe in a clone of the public ports repository, and run its `run` command.
+2. In a clone of the public ports repository, save the recipe as `apps/<id>/recipe.json`, copy your site folder to
+   `apps/<id>/site/` (a copy, never a link: the ports tool writes into that folder), and run its `run` command.
 3. Start Orivon from source with `ORIVON_ETH_NAMES_FILE` set to the ports clone's `out/names.json`, and open `<id>.eth`.
+4. After an edit, copy the site folder again and run the command of step 2 again.
 
 The steps are the same for every template. `dev` prints them in place of the Unpacked steps when the Orivon it targets
 cannot load a folder ([versioning.md](versioning.md)).

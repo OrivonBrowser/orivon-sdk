@@ -299,10 +299,13 @@ export const devNoUnpacked = (target: string, released: boolean): string => rele
   : `${target} is no release, and no released Orivon runs integrations yet: run Orivon from source with the recipe below to load a folder.`
 export const ORIVON_REPOSITORY = 'https://github.com/OrivonBrowser/orivon-mvp'
 export const ORIVON_PORTS_REPOSITORY = 'https://github.com/OrivonBrowser/orivon-ports'
-export const devFromSource = (id: string): string[] => [
+/** The folder of the ports clone's `apps/<id>/` that holds the copy of the site; the recipe names it and the steps say where to copy. */
+export const RECIPE_SITE = 'site'
+export const devFromSource = (id: string, site: string): string[] => [
   `1. Clone ${ORIVON_REPOSITORY} and run npm ci there.`,
-  `2. In a clone of ${ORIVON_PORTS_REPOSITORY}, save the recipe as apps/${id}/recipe.json and run: node src/cli.ts run ${id}`,
-  `3. In the Orivon clone, start the browser with ORIVON_ETH_NAMES_FILE set to the out/names.json of the ports clone, run npm run dev, and open ${id}.eth.`
+  `2. In a clone of ${ORIVON_PORTS_REPOSITORY}, save the recipe as apps/${id}/recipe.json, copy ${site} to apps/${id}/${RECIPE_SITE}/ (a copy, never a link: the ports tool writes into that folder), and run: node src/cli.ts run ${id}`,
+  `3. In the Orivon clone, start the browser with ORIVON_ETH_NAMES_FILE set to the out/names.json of the ports clone, run npm run dev, and open ${id}.eth.`,
+  `4. After an edit, copy ${site} to apps/${id}/${RECIPE_SITE}/ again and run the command of step 2 again.`
 ]
 export const devWatching = (site: string): string => `Watching ${site}; press Ctrl-C to stop.`
 export const devNoPackageName = 'id is not a package name, so there is no last label to name the recipe after'

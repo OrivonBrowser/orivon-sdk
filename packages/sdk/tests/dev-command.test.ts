@@ -94,10 +94,10 @@ describe('dev in an Orivon that has no Unpacked integrations', () => {
     expect(ran.out.slice(0, 2)).toEqual([words.devHash(await hashOf(root)), words.devNoUnpacked(nameOf({ ...WITHOUT_MODE, orivonVersion: '0.1.0' }), true)])
     expect(ran.out[1]).toBe('the targeted Orivon 0.1.0 has no Unpacked integrations, so it cannot load a folder: run Orivon from source with the recipe below instead.')
     const recipe = JSON.parse(ran.out[2] ?? '') as Record<string, unknown>
-    expect(recipe).toMatchObject({ id: 'acme-names', eth: 'acme-names.eth', site: join(root, 'site'), manifest: 'orivon.json' })
+    expect(recipe).toMatchObject({ id: 'acme-names', name: 'Acme names', eth: 'acme-names.eth', site: 'site', manifest: 'site/.well-known/orivon.json' })
     expect(recipe['port']).toBeGreaterThanOrEqual(8900)
     expect(recipe['port']).toBeLessThanOrEqual(8999)
-    expect(ran.out.slice(3)).toEqual(words.devFromSource('acme-names'))
+    expect(ran.out.slice(3)).toEqual(words.devFromSource('acme-names', join(root, 'site')))
     expect(ran.out.join('\n')).not.toContain('In Orivon:')
   })
 
@@ -121,14 +121,14 @@ describe('dev --recipe', () => {
     const ran = await runDev(root, ['--recipe'], { table: [WITH_MODE] })
     expect(ran.code).toBe(0)
     expect(ran.out).toHaveLength(1)
-    expect(JSON.parse(ran.out[0] ?? '')).toMatchObject({ id: 'names-of-acme', eth: 'names-of-acme.eth', site: join(root, 'site'), manifest: 'orivon.json' })
-    expect(ran.err).toEqual(words.devFromSource('names-of-acme'))
+    expect(JSON.parse(ran.out[0] ?? '')).toEqual({ id: 'names-of-acme', name: 'Nested vector', port: expect.any(Number), eth: 'names-of-acme.eth', site: 'site', manifest: 'site/.well-known/orivon.json' })
+    expect(ran.err).toEqual(words.devFromSource('names-of-acme', join(root, 'site')))
     expect(readFileSync(join(root, 'site', MANIFEST), 'utf8')).toBe(before)
     expect(existsSync(join(root, 'site', '.well-known/orivon-ddoc.json'))).toBe(false)
   })
 
   it('names only the public repositories', () => {
-    expect(words.devFromSource('x').join('\n')).toMatch(/github\.com\/OrivonBrowser\/orivon-mvp.*github\.com\/OrivonBrowser\/orivon-ports/s)
+    expect(words.devFromSource('x', 'site').join('\n')).toMatch(/github\.com\/OrivonBrowser\/orivon-mvp.*github\.com\/OrivonBrowser\/orivon-ports/s)
   })
 
   it('refuses a package name with no last label to name the recipe after', async () => {

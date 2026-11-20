@@ -10,7 +10,7 @@ import type { CompatEntry } from '../compat.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
-import { MANIFEST_PATH } from '../site.ts'
+import { MANIFEST_PATH, fileName } from '../site.ts'
 import * as words from '../words.ts'
 
 export const spec: CommandSpec = { values: ['config'], switches: ['no-watch', 'recipe'] }
@@ -41,14 +41,28 @@ async function freePort (): Promise<number | undefined> {
   return undefined
 }
 
-/** The recipe a ports checkout runs the folder from: named by the last label of the package name. */
+/**
+ * The recipe a ports checkout runs the folder from, named by the last label of the package name: saved as `apps/<id>/recipe.json`
+ * beside a copy of the site folder at `apps/<id>/site/`, so its `site` and `manifest` are paths inside that app folder.
+ */
 async function recipeOf (prepared: Prepared): Promise<{ id: string, text: string } | Finding> {
   const labels = typeof prepared.manifest['id'] === 'string' ? prepared.manifest['id'].split('.') : []
   const id = labels.length < 2 ? undefined : labels.at(-1)
   if (id === undefined || id === '') return problem(MANIFEST_PATH, words.devNoPackageName)
   const port = await freePort()
   if (port === undefined) return problem(MANIFEST_PATH, words.devNoPort)
-  return { id, text: JSON.stringify({ id, port, eth: `${id}.eth`, site: prepared.siteDir, manifest: 'orivon.json' }, null, 2) }
+  const name = prepared.manifest['name']
+  const entry = typeof prepared.manifest['entry'] === 'string' ? fileName(prepared.manifest['entry']) ?? prepared.manifest['entry'] : undefined
+  const recipe = {
+    id,
+    name: typeof name === 'string' && name.trim() !== '' ? name : id,
+    port,
+    eth: `${id}.eth`,
+    site: words.RECIPE_SITE,
+    manifest: `${words.RECIPE_SITE}/${MANIFEST_PATH}`,
+    ...(entry === undefined || entry === 'index.html' ? {} : { entry })
+  }
+  return { id, text: JSON.stringify(recipe, null, 2) }
 }
 
 /** The folder hashed, and, with `write`, its manifest and ddoc written as `hash` writes them; `say` names each file written. */
@@ -122,7 +136,7 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
       io.out(words.devNoUnpacked(nameOf(target), target.orivonVersion !== null))
     }
     io.out(recipe.text)
-    for (const line of words.devFromSource(recipe.id)) {
+    for (const line of words.devFromSource(recipe.id, first.siteDir)) {
       if (recipeOnly) io.err(line)
       else io.out(line)
     }

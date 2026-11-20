@@ -139,6 +139,10 @@ All notable changes to this repository are recorded here. The format follows
   the files from: an edit saved after the folder was read (inside a watch pass, or while `hash` ran) is never written over,
   and the folder is read again with it, up to five times, after which one problem says the manifest keeps changing and
   nothing is written.
+- `dev --recipe` prints a recipe Orivon's ports tool takes as it is when saved as `apps/<id>/recipe.json` beside a copy of the
+  site folder at `apps/<id>/site/`: it holds `name` (the manifest's), `"site": "site"`, `"manifest": "site/.well-known/orivon.json"`
+  and `entry` when that is not `index.html`. The steps say to copy the folder, never to link it (the ports tool writes into
+  it), and to copy it again after an edit.
 
 ### Changed
 
