@@ -1,35 +1,57 @@
-# The templates
+# Templates
 
 For a developer choosing a starting point: what each template of this SDK version writes, and what it needs.
 
-`orivon-sdk init <folder> --template <name>` writes one of these. Each is a working project with its own test, README and licence.
+`orivon-sdk init <folder> --template <name>` writes one. Each is a working project with its own test, README and licence.
 
-| Template | What you get |
-|---|---|
-| `name-resolution` | a resolver for one top-level domain, answering `NAMES_0_3` from a table |
-| `protocol` | a `[scheme]://` served from a table of pages (`PROTOCOL_0_1`), with the ways to fetch from further away |
-| `tunnel` | a tunnel for `tcp` that relays through the sockets the browser grants it |
-| `network-node` | an Ethereum node answering the read group of `ETH_NET_0_1` from a fixed table, ready to point at a real server |
-| `web3-score` | a Web3 Score provider as data: `provider.json` and two sample verdicts, no code |
-| `catalogue` | a feed of integrations as data: `catalogue.json` with two entries, no code |
-| `search` | a search engine for the address bar as data: an address with `%s`, and an optional suggest address |
-| `component-rust` | a `NAMES_0_3` resolver written in Rust as a WebAssembly component, with the build script and the jco step |
+## The eight templates
 
-The first seven are plain JavaScript or JSON with no build. `component-rust` needs a Rust toolchain and jco, which its README
-names with their versions; `npm run smoke` skips its build and checks that `check` reports only the module the build would write.
+| Template | What you get | Hosting |
+|---|---|---|
+| `name-resolution` | A resolver for one top-level domain, answering `NAMES_0_3` from a table | page |
+| `protocol` | A `[scheme]://` served from a table of pages (`PROTOCOL_0_1`), with the ways to fetch from further away | page |
+| `tunnel` | A tunnel for `tcp` that relays through the sockets the browser grants it | page |
+| `network-node` | An Ethereum node answering the read group of `ETH_NET_0_1` from a fixed table, ready to point at a real server | page |
+| `web3-score` | A Web3 Score provider as data: `provider.json` and two sample verdicts, no code | data |
+| `catalogue` | A feed of integrations as data: `catalogue.json` with two entries, no code | data |
+| `search` | A search engine for the address bar as data: an address with `%s`, and an optional suggest address | data |
+| `component-rust` | A `NAMES_0_3` resolver written in Rust as a WebAssembly component, with the build script and the jco step | component |
+
+What the hostings mean: [hosting.md](hosting.md). The integration types, templated or not: [types-and-codes.md](types-and-codes.md).
+
+## What each one needs
+
+- **The first seven** are plain JavaScript or JSON. They have no build.
+- **`component-rust`** needs a Rust toolchain and jco. Its README names them with their versions.
+- **`npm run smoke`** skips the `component-rust` build and checks that `check` reports only the module the build would write.
+
+## After `init`
+
+Each template is a project you edit. Its README says what to change first. `orivon-sdk init <folder> --template <name> --yes` writes it with every default.
 
 | Command | What it does |
 |---|---|
-| `init` | writes a project from a template and declares its bundle |
-| `check` | reads the manifest the way the browser does and says what it refuses |
-| `doctor` | checks this computer and the project folder |
-| `hash` | writes `assets[]` and the ddoc, prints the bundle hash |
-| `pack` | the site folder as a CAR, its CID and its package hash; `--kubo` cross-checks the CID |
-| `listing` | the Store listing draft, judged by the Store's own reader |
-| `test` | the official vectors of each declared code, through the browser's own host |
-| `dev` | keeps the bundle hash fresh and says how to load the folder in Orivon |
+| `init` | Writes a project from a template and declares its bundle |
+| `check` | Reads the manifest the way the browser does and says what it refuses |
+| `doctor` | Checks this computer and the project folder |
+| `hash` | Writes `assets[]` and the ddoc, prints the bundle hash |
+| `pack` | The site folder as a CAR, its CID and its package hash; `--kubo` cross-checks the CID |
+| `listing` | The Store listing draft, judged by the Store's own reader |
+| `test` | The official vectors of each declared code, through the browser's own host |
+| `dev` | Keeps the bundle hash fresh and says how to load the folder in Orivon |
 
-What each one checks, writes and prints is in [`packages/sdk/commands.md`](../packages/sdk/commands.md); the options are in
-[`packages/sdk/README.md`](../packages/sdk/README.md).
+What each command checks, writes and prints: [`packages/sdk/commands.md`](../packages/sdk/commands.md). Its options: [`packages/sdk/README.md`](../packages/sdk/README.md).
 
-Each template is a project you edit: its README says what to change first, and `orivon-sdk init <folder> --template <name> --yes` writes it with every default.
+## Next
+
+| Read | When |
+|---|---|
+| [The manifest](manifest.md) | You change a field of the template's manifest |
+| [Types and codes](types-and-codes.md) | Your integration is none of the eight |
+| [The command line](cli.md) | You want every flag and exit code |
+
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md), what each integration type is and supplies.
+
+---
+
+[All docs](../README.md#documentation) · Previous: [<- Getting started](getting-started.md) · Next: [The manifest ->](manifest.md)
