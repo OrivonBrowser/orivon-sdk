@@ -194,6 +194,29 @@ All notable changes to this repository are recorded here. The format follows
   file that needs a transform fails the typecheck.
 - `compat.json` gains the entry for Orivon at 53b541ee7, which loads an integration from a folder (Unpacked integrations,
   `developerMode: true`): `dev`, `check`, `test` and `doctor` print the browser's own steps instead of the from-source recipe.
+- `check` holds `net` of a protocol as the browser's manifest reader does: an array of at most eight needs, each a
+  `host:port` once (the browser's own grammar, now synced as `packages/standards/src/net-need.ts`) with a `why` of 1 to
+  160 characters free of control, direction and zero-width characters, and `optional` a boolean. `"net": "any"` and a
+  server with no port are problems, as are `net` on any other type (an unknown field).
+- `check` holds `namespaces` to what the install plan routes: a non-empty list, each `*` or a dot and a label that
+  starts with a letter and holds letters, digits and hyphens with none at the end (`.-bad`, `.bad-`, `.1a`, `.123` and
+  `namespaces: []` are problems); `init` refuses the same labels. A warning for `*` and for a top-level domain ICANN
+  delegates (`.box`, `.com`): the browser installs a resolver of one below its own engine row. The list is `tldts`, the
+  package the browser asks, at the version the synced Orivon pins (a new dependency of `@orivon/sdk`, with a test that
+  the two versions agree).
+- `check --score-hints` says "eligible for Level 4" only for an entry whose type the browser's table gives no network of
+  its own, or a protocol with `"net": []`; a protocol with no `net` (any public server), a network node, a tunnel, a data
+  gatherer and a type that acts as a site does get the Level 3 cap. `docs/getting-judged.md` says what the Level 1 hint
+  needs: a `listing.git` that is absent, never a placeholder (a warning) or an empty string (a problem).
+- `pack` and `listing` stop, saying to run `check`, when `check` finds a problem in the project (exit 1, nothing written). The
+  smoke expects that of `component-rust` before its build, and freezes that template's bundle hash (`smoke.bundleHash`) in
+  place of a CID no command can compute for it.
+- The pages say which exit code each case has: a project file whose `orivon` names no synced Orivon is exit 1, an unknown
+  `--target` is exit 2, and a `test --code` or `--entry` that names nothing is exit 2.
+- The sync records three more Orivon sources per commit (`src/main/integrations/reach-tables.ts`, `src/protocols/protocol.ts`,
+  `src/integrations/reserved.ts`), reads the version of the public suffix package from Orivon's `package.json` at the
+  commit, and writes `netNeedShape`, `reachClass`, `namespaceLabelPattern`, `unsafeTextPattern` and `publicSuffixList`
+  into the entry of `compat.json`; `check:synced` rebuilds them. An entry synced before a field existed leaves its rule off.
 
 ### Synced from Orivon
 

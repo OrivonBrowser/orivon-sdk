@@ -109,8 +109,8 @@ default. In order, it:
 - TypeScript, run directly by Node 22.18 or newer: relative imports carry the `.ts` extension, and nothing that needs code
   generation (`enum`, `namespace`, parameter properties, decorators) is allowed.
 - Comments say why, never what.
-- Dependencies: the root has `typescript`, `vitest` and `@types/node`, all for development; `packages/sdk` has five runtime
-  dependencies for `pack`, each with its reason in its README. No native modules.
+- Dependencies: the root has `typescript`, `vitest` and `@types/node`, all for development; `packages/sdk` has six runtime
+  dependencies (five for `pack`, `tldts` for `check`), each with its reason in its README. No native modules.
 
 ## Docs, templates and skills
 

@@ -30,10 +30,10 @@ is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is re
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `hash [--check] [--config <path>]` | Writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash. With `--check` it writes nothing and fails when either file is stale. |
-| `pack [--kubo] [--config <path>]` | Writes the site folder as a CAR file in the out folder and prints its CID and the package hash. With `--kubo` it asks Kubo for the CID too. |
+| `pack [--kubo] [--config <path>]` | Writes the site folder as a CAR file in the out folder and prints its CID and the package hash. With `--kubo` it asks Kubo for the CID too. It stops, saying to run `check`, when `check` finds a problem. |
 | `test [--live] [--code <CODE>] [--entry <id>] [--config <path>]` | Runs the official vectors of each code a page-hosted integration declares, through the browser's own host and runner, in Node. |
 | `dev [--no-watch] [--recipe] [--config <path>]` | Keeps the bundle hash fresh while the site folder changes and says where to load the folder in Orivon; with `--recipe`, prints how to run it from source. |
-| `listing [--interactions-id <n>] [--config <path>]` | Writes `out/listing.draft.json`, the fields of the Store's publish page, from the manifest, `out/pack.json` and the project file, and says whether the Store's own reader accepts it. |
+| `listing [--interactions-id <n>] [--config <path>]` | Writes `out/listing.draft.json`, the fields of the Store's publish page, from the manifest, `out/pack.json` and the project file, and says whether the Store's own reader accepts it. It stops, saying to run `check`, when `check` finds a problem. |
 
 `orivon-sdk help`, `--help` and `-h` print the list. What each command checks, writes and prints is in [commands.md](commands.md).
 
@@ -42,8 +42,8 @@ is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is re
 | Code | Meaning |
 |---|---|
 | 0 | Nothing found. A warning or a hint does not change the code. |
-| 1 | At least one problem was found. |
-| 2 | The command line was wrong: an unknown command or option, a missing value or folder, an unknown template or target. |
+| 1 | At least one problem was found. That includes a project file whose `orivon` names no synced Orivon, and a `pack` or `listing` that stopped because `check` finds a problem. |
+| 2 | The command line was wrong: an unknown command or option, a missing value or folder, an unknown template, an unknown `--target`, a `test --code` or `--entry` that names nothing the manifest has. |
 
 ## The project file
 
@@ -64,7 +64,7 @@ relative to the file.
 | `sdk` | Required. Exactly `1`. |
 | `site` | The folder holding `.well-known/orivon.json`. Default `site`. |
 | `out` | Where `pack` writes. Default `out`; it must not be inside the site folder. |
-| `orivon` | Optional. What `check` targets by default: a release version (`v0.1.0` or `0.1.0`) or a commit prefix of at least 7 digits that the compatibility table lists. Default the newest entry; a name the table does not hold is a usage error. |
+| `orivon` | Optional. What `check` targets by default: a release version (`v0.1.0` or `0.1.0`) or a commit prefix of at least 7 digits that the compatibility table lists. Default the newest entry. A name the table does not hold is a problem of the project file (exit 1); the same name in `--target` is a usage error (exit 2). |
 | `listing` | The fields only the publisher can write: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. |
 
 A key not in the table is a problem; a missing file is a problem that says how to write one.
@@ -72,7 +72,7 @@ A key not in the table is a problem; a missing file is a problem that says how t
 ## Dependencies
 
 Besides the three workspace packages (`@orivon/contracts`, `@orivon/standards` and `@orivon/integration`, whose test host
-`test` runs), the command line has five dependencies, all for `pack`. Each is pure JavaScript (WebAssembly counts) under a
+`test` runs), the command line has six dependencies, five for `pack` and one for `check` and `init`. Each is pure JavaScript (WebAssembly counts) under a
 permissive licence. Before a dependency is added here, it and everything it installs are
 checked for `install` scripts and native binaries: none of these has either (`npm run check:natives` is not a guard of
 this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use.
@@ -84,6 +84,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `@ipld/car` | Writes the CAR v1 file. | Apache-2.0 OR MIT |
 | `blockstore-core` | The in-memory block store the importer writes to. | Apache-2.0 OR MIT |
 | `multiformats` | The CID type: reads Kubo's answer and prints the root. | Apache-2.0 OR MIT |
+| `tldts` | The public suffix list the browser asks which top-level domains the internet's DNS answers, so `check` warns of a namespace such as `.box` as the browser would treat it. Pinned to the version the synced Orivon pins. | MIT |
 
 ## Layout
 
@@ -94,6 +95,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/words.ts` | every sentence the command prints, so none is written twice |
 | `src/config.ts`, `src/manifest-read.ts`, `src/json-position.ts` | the project file, the manifest as text, the position of a syntax error |
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |
+| `src/check-gate.ts`, `src/engine-first.ts` | what `pack` and `listing` ask of `check`, and whether the browser installs a namespace's resolver below its engine row |
 | `src/rules/` | each rule its own small function, grouped as root, entry, types, codes, compat and score hints |
 | `src/commands/` | `init.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
 | `src/scaffold.ts`, `src/listing.ts` | a project written from a template, and the Store listing of a packed bundle |
