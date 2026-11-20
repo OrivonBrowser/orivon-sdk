@@ -217,6 +217,20 @@ All notable changes to this repository are recorded here. The format follows
   `src/integrations/reserved.ts`), reads the version of the public suffix package from Orivon's `package.json` at the
   commit, and writes `netNeedShape`, `reachClass`, `namespaceLabelPattern`, `unsafeTextPattern` and `publicSuffixList`
   into the entry of `compat.json`; `check:synced` rebuilds them. An entry synced before a field existed leaves its rule off.
+- `init` takes its answers from standard input when that is a pipe or a file: each question no flag answers reads the next
+  line, written with its question; an empty line, the end of the input and nothing on it give the default, a refused line is
+  exit 1, and `--yes` reads nothing. Several lines pasted at a terminal in one write each answer the next question, where
+  `init` waited for a line it had already received.
+- `--config` takes the project folder as well as the file and reads `orivon-sdk.json` in it; a path that cannot be read says
+  to pass the file or its folder. A folder that holds only `.git`, `.gitattributes`, `.gitkeep` or `.keep` is empty enough for
+  `init`; an option given twice, `--template` included, is a usage error. `orivon-sdk --version` and `-v` print the SDK's
+  version and the Orivon it is synced to.
+- Each template ships a `package.json` holding `"type": "module"`, outside `site/` (the bundle and its CID do not change), so
+  Node stops warning about a typeless `package.json` once vitest is installed; the template READMEs and `docs/testing.md` set
+  the test dependencies up in order (install vitest, then link the SDK packages) and name `allowImportingTsExtensions`.
+- The refusal of an asset or a bundle over its limit names the size and the limit, and one of two names that differ only in
+  Unicode form or case names both with their code points. `hash`, `dev` and `init` print the files they wrote relative to
+  the project's root (`site/.well-known/orivon.json`), as `pack` and `listing` print theirs.
 
 ### Synced from Orivon
 

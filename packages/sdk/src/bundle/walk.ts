@@ -95,8 +95,9 @@ function limitProblems (files: readonly BundleFile[]): Finding[] {
   const leaves = files.filter((file) => file.canonical !== DDOC_LEAF)
   const found: Finding[] = []
   if (leaves.length > MAX_BUNDLE_ENTRIES) found.push(problem(MANIFEST_PATH, words.limitEntries(leaves.length, MAX_BUNDLE_ENTRIES)))
-  for (const file of leaves) if (file.size > MAX_ASSET_BYTES) found.push(problem(file.relative, words.limitAsset(file.canonical)))
-  if (leaves.reduce((total, file) => total + file.size, 0) > MAX_BUNDLE_BYTES) found.push(problem(MANIFEST_PATH, words.limitBundle))
+  for (const file of leaves) if (file.size > MAX_ASSET_BYTES) found.push(problem(file.relative, words.limitAsset(file.canonical, file.size, MAX_ASSET_BYTES)))
+  const total = leaves.reduce((sum, file) => sum + file.size, 0)
+  if (total > MAX_BUNDLE_BYTES) found.push(problem(MANIFEST_PATH, words.limitBundle(total, MAX_BUNDLE_BYTES)))
   return found
 }
 
@@ -115,7 +116,7 @@ export function walkSite (root: string): Walked {
     }
     const key = collisionKey(canonical.path)
     const earlier = seen.get(key)
-    if (earlier !== undefined) problems.push(problem(file.relative, words.walkCollision(earlier)))
+    if (earlier !== undefined) problems.push(problem(file.relative, words.walkCollision(earlier, file.relative)))
     seen.set(key, file.relative)
     files.push({ ...file, canonical: canonical.path })
   }

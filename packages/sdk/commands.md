@@ -13,10 +13,9 @@ wrong, in the words the browser's loader uses where it has them. After the findi
 The browser's install plan runs more checks: turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to see its verdict.
 ```
 
-and the exit code is 1 when there is a problem (a project file whose `orivon` names no synced Orivon is one), and 2 when the
-command line is wrong, an unknown `--target` included. The last line follows the targeted Orivon: one that cannot load a
-folder (`developerMode` false in the compatibility table) gets `The browser's install plan runs more checks, and the
-targeted Orivon has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps.` The checks:
+and the exit code is 1 for a problem (an unknown `orivon` is one), 2 for a wrong command line: an unknown option or
+`--target`. The last line follows the targeted Orivon: one that cannot load a folder (`developerMode` false in the
+compatibility table) says it has no Unpacked integrations and names `orivon-sdk dev --recipe`. The checks:
 
 - **The manifest file:** missing, not UTF-8, not valid JSON (with the line and column), not an object.
 - **The root:** `orivonApiVersion` is 0, `id` is a package name, `name`, `version`, `entry` exists in the site,
@@ -27,17 +26,16 @@ targeted Orivon has no Unpacked integrations: orivon-sdk dev --recipe prints the
   as the browser decodes it: `a%20b.js` names `a b.js`); `hash` equals the SHA-256 of `module`; `icon` is within its
   size bound and an SVG, PNG, WebP or ICO by its first bytes; each `uses[]` code parses, is official or defined by a
   `standard` entry of the manifest, and says why.
-- **By type:** `namespaces` the install plan routes (`.-bad` and `.uk` are refused, `.acme` is not; `*` and an ICANN
-  domain such as `.box` are a warning) and `net` of a protocol, as [types-and-codes.md](../../docs/types-and-codes.md#namespaces-and-net-servers)
-  says; `codes` of the kind the type serves; `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`;
-  `onTheFly` and `background` are `true`.
+- **By type:** `namespaces` and a protocol's `net` as the install plan reads them (`.-bad` and `.uk` are refused, `*` and
+  `.box` a warning: [types-and-codes.md](../../docs/types-and-codes.md#namespaces-and-net-servers)); `codes` of the kind
+  the type serves; `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`; `onTheFly` and `background`
+  are `true`.
 - **Compatibility,** against `--target` (default the newest entry): a type the target does not know, a hosting it does
   not run for the type, a code it lacks with no `standard` entry defining it, a key it ignores (a warning).
 
-`--score-hints` adds hints, never a rating: what the Web3 Score provider documents as capping a level. An entry that
-reaches no network of its own is eligible for Level 4, one that may is capped at Level 3, no `listing.git` at Level 1
-([getting-judged.md](../../docs/getting-judged.md)); a placeholder `listing.git` is a warning. The line saying the hints are
-not a rating always follows.
+`--score-hints` adds hints, never a rating, from what the Web3 Score provider documents ([getting-judged.md](../../docs/getting-judged.md)):
+an entry reaching no server of its own is eligible for Level 4, one that may is capped at Level 3, no `listing.git` caps
+at Level 1; a placeholder `listing.git` is a warning. The line saying the hints are not a rating always follows.
 
 ## `doctor`
 
@@ -63,7 +61,8 @@ Prints one line, the string the browser's Unpacked card shows for the folder and
 Bundle sha256:<64 hex> · <n> files · <manifest bytes> bytes
 ```
 
-The label is the card's. The hash is the browser's `orivon-bundle-v1`, computed by `src/synced/`'s copies of Orivon's files over every file but the ddoc.
+The label is the card's. The hash is the browser's `orivon-bundle-v1`, computed by `src/synced/`'s copies of Orivon's files
+over every file of the site folder but the ddoc.
 
 - **What it lists:** every regular file, nested folders included, each at the path a request carries (`a b.js` is
   `a%20b.js`). A file or folder whose name starts with a dot is left out, except `.well-known/` at the top. Problems: a
@@ -79,8 +78,8 @@ The label is the card's. The hash is the browser's `orivon-bundle-v1`, computed 
 
 ## `pack`
 
-`pack` refuses, saying to run `hash`, when `hash --check` would fail, and, saying to run `check`, when `check` finds a
-problem in the project (exit 1, nothing written). It writes the site folder, ddoc included, as one
+`pack` refuses, saying to run `hash` when `hash --check` would fail, and to run `check` when it finds a problem. It
+writes the site folder, ddoc included, as one
 UnixFS directory the way Kubo does (262,144-byte raw chunks, a balanced tree, links in name order, a HAMT past 256 KiB of
 links, CIDv1 with SHA-256) into `<out>/<package>-<version>.car`: a CAR v1 with that directory as its only root, in
 `ipfs dag export` order, the same on every run.
@@ -102,21 +101,23 @@ Kubo is a problem and nothing is written; no `ipfs` on the PATH is a warning.
 ## `init`
 
 `init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
-prints `wrote <dir> from the <template> template · <n> files` (every file, the ddoc among them: 12 for `name-resolution`), the hash line and the three commands to run next. Each question of a template is a flag
-by its `key` in `template.json`. An answer comes from its flag, from the person at a terminal (a refused answer is asked
-again, three times at most) or, with nobody there or `--yes`, from the default. Refused, with nothing written: a folder
-that is not empty, a package name the Store refuses, a namespace `check` refuses, an answer that misses its pattern. No
-template, an unknown one or an unknown flag is exit 2.
+prints `wrote <dir> from the <template> template · <n> files` (every file, the ddoc among
+them: 13 for `name-resolution`), the files `hash` wrote (from the project's root), the hash line and the three commands to run
+next. Each question of a template is a flag by its `key` in `template.json`. A question no flag answers is asked at a terminal
+(a refused answer again, three times at most) or, when standard input is a pipe or a file, answered by its next line, in
+the terminal's order; an empty line, the end of the input and `--yes` (which reads nothing) give the default. Refused, with
+nothing written: a folder that holds anything but `.git`, `.gitattributes`, `.gitkeep` or `.keep`, a package name the Store
+refuses, a namespace `check` refuses, an answer that misses its pattern. No template, two `--template`, an
+unknown template or an unknown flag is exit 2.
 
 ## `listing`
 
 `listing [--interactions-id <n>]` writes `out/listing.draft.json`, the fields of the Store's publish page, from the
 manifest, `out/pack.json` and `listing` in `orivon-sdk.json` (its keys are in the README), then asks the Store's own
-reader (`src/synced-store/`) whether it would show it. A picture is an address or a file of the site folder, by default the
-first integration's `icon`; `reproduce` defaults to one line that runs: `git clone --branch v<version> <git> <package> && cd <package> && npx @orivon/sdk@<sdk>
-hash && npx @orivon/sdk@<sdk> pack`, with the CID and pkg-hash after it; `interactionsId` is 1 with a warning, since the
-Store fills it in. A `listing.git` that is the templates' placeholder or on a host that names no real one (`example.com`,
-`.invalid`, `.test`) is a warning too, and the draft is still written.
+reader (`src/synced-store/`) whether it would show it. A picture is an address or a file of the site folder and defaults to the first integration's `icon`; `reproduce`
+defaults to one line that clones tag `v<version>` of `git`, then runs this SDK's `hash` and `pack`, with the CID and pkg-hash after it; `interactionsId` is 1 with a warning, since the
+Store fills it in. A `listing.git` that is the templates' placeholder or on a host naming no real one (`example.com`, `.invalid`,
+`.test`) is a warning too; the draft is still written.
 
 ```
 wrote out/listing.draft.json · 890 of 24,575 bytes
@@ -127,7 +128,7 @@ In the Store's publish page, pick the folder site/ (the page must show CID bafy.
 Then the pinning reminder `pack` prints.
 
 A refusal is `problem out/listing.draft.json: the Store's reader refuses it: <reason> (<field>): <what to do>`, exit 1;
-the draft stays. A problem `check` finds, a `pack.json` of another state of the folder, or a picture that is no file stops before any draft.
+the draft stays. A problem `check` finds, a `pack.json` of another state of the folder or a picture that is no file stops before any draft.
 
 ## `test`
 
@@ -141,8 +142,8 @@ acme-names · NAMES_0_3: 1 vector passed, 1 skipped
 ```
 
 - **Which entries and codes:** an entry is page-hosted when it declares `hosting: "page"` or its type is by default in
-  the target's compatibility entry. Its codes are the kind its type serves plus its `codes`. A `component` entry prints what loads it (the Unpacked steps, or that the Orivon has
-  none), a `data` entry `<id>: data, nothing to run`; a type the target does not know says so.
+  the target's compatibility entry. Its codes are the kind its type serves plus its `codes`. A `component` entry prints the steps that load a folder, or that the Orivon has none, a `data`
+  entry `<id>: data, nothing to run`; a type the target does not know says so.
 - **A failure** prints the line the browser prints, `[integrations] <name> failed its tests for <code>: <fn> <reason>`,
   and the exit code is 1. So does an entry whose scripts throw at load: the line names the script and, if the error
   has them, the line and column.
@@ -165,10 +166,11 @@ A code you define yourself must end in @ the host the card shows while the folde
 ```
 
 It then watches the site folder (300 ms after a change) and prints a new `Bundle` line whenever the hash
-differs, until Ctrl-C; a problem in the folder is printed and the watch goes on.
+differs, until Ctrl-C; a problem in the folder is printed and the watch goes on; `--no-watch` stops after the steps.
 
-- **`--recipe`** writes nothing and prints, in place of the steps, a `recipe.json` for the from-source path and its
-  three steps: the package name's last label as `id`, a free port between 8900 and 8999, `<id>.eth`, the absolute site
-  folder and `orivon.json`. The JSON goes to the standard output, the steps to the standard error.
-- **No Unpacked integrations:** when the targeted Orivon has none (`developerMode` is `false`), `dev` says so,
-  prints the recipe and the from-source steps in place of the steps above, and still watches. A commit that is no release adds that no release has them.
+- **`--recipe`** writes nothing and exits after printing, in place of the steps, a `recipe.json` for the from-source
+  path and its three steps: the package name's last label as `id`, a free port between 8900 and 8999, `<id>.eth`, the
+  absolute site folder and `orivon.json`. The JSON goes to the standard output, the steps to the standard error.
+- **No Unpacked integrations:** when the targeted Orivon has none (`developerMode` is `false` in the compatibility
+  table), `dev` says so and prints the recipe and the from-source steps in place of the steps above, and still
+  watches. A commit that is no release adds that no release has them.

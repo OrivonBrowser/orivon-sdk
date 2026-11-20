@@ -171,6 +171,17 @@ describe('check run', () => {
     expect(out[0]).toBe(`warning ${MANIFEST_PATH}: ${words.assetUnlisted('extra.txt')}`)
   })
 
+  it('reads the project folder --config names as the orivon-sdk.json inside it, with or without a slash', async () => {
+    for (const given of ['good', 'good/']) {
+      const { io, out } = capture(FIXTURES)
+      expect(await run(parsed({ config: given }), io), given).toBe(0)
+      expect(out.at(-2)).toBe(words.summary(1, ['name-resolution'], ['IPFS_0_1', 'NAMES_0_1'], 0, 0))
+    }
+    const empty = capture(FIXTURES)
+    expect(await run(parsed({ config: 'good/site' }), empty.io)).toBe(1)
+    expect(empty.out).toEqual([`problem ${join('good/site', 'orivon-sdk.json')}: ${words.configMissing()}`])
+  })
+
   it('says how to make the project file when there is none, and stops', async () => {
     const { io, out } = capture(tmpdir())
     expect(await run(parsed({ config: 'nowhere/orivon-sdk.json' }), io)).toBe(1)

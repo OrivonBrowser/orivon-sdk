@@ -13,19 +13,21 @@ import { run as hash } from './hash.ts'
 /** `--template` and `--yes` are the command's own; every other flag is the key of a prompt the template holds, which `open` lets through to be checked against it. */
 export const spec: CommandSpec = { ...INIT_FLAGS, positional: ['dir'], open: true }
 
-/** How often a person is asked again after an answer is refused. */
+/** How often a person is asked again after an answer is refused; a script that wrote its answers ahead cannot correct one, so it is asked once. */
 const ASKS = 3
 
-/** Each answer to a question of the template, from its flag, from the person at the keyboard (never with `--yes`), or its default; undefined once something is refused and said. */
+/** Each answer to a question of the template, from its flag, from whoever answers on the input (never with `--yes`), or its default; undefined once something is refused and said. */
 async function collect (template: Template, flags: Record<string, string>, yes: boolean, reserved: ReservedNamespaces, io: Io): Promise<Answers | undefined> {
   const answers: Answers = {}
   const asking = io.ask !== undefined && !yes
+  const attempts = io.scripted === true ? 1 : ASKS
   for (const prompt of template.prompts) {
     const flagged = flags[prompt.key]
     let value = flagged ?? prompt.default
     let found = answerProblem(prompt, value, reserved)
-    for (let asked = 0; flagged === undefined && asking && io.ask !== undefined && asked < ASKS; asked += 1) {
+    for (let asked = 0; flagged === undefined && asking && io.ask !== undefined && asked < attempts; asked += 1) {
       const given = await io.ask(words.initPrompt(prompt.label, prompt.default))
+      if (given === undefined && io.scripted === true) break
       if (given === undefined) {
         io.out(words.findingLine(problem(prompt.key, words.initNoAnswer(prompt.key))))
         return undefined

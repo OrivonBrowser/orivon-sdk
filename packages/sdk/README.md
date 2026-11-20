@@ -35,7 +35,7 @@ is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is re
 | `dev [--no-watch] [--recipe] [--config <path>]` | Keeps the bundle hash fresh while the site folder changes and says where to load the folder in Orivon; with `--recipe`, prints how to run it from source. |
 | `listing [--interactions-id <n>] [--config <path>]` | Writes `out/listing.draft.json`, the fields of the Store's publish page, from the manifest, `out/pack.json` and the project file, and says whether the Store's own reader accepts it. It stops, saying to run `check`, when `check` finds a problem. |
 
-`orivon-sdk help`, `--help` and `-h` print the list. What each command checks, writes and prints is in [commands.md](commands.md).
+`orivon-sdk help`, `--help` and `-h` print the list; `--version` and `-v` print this SDK's version and the Orivon it is synced to. What each command checks, writes and prints is in [commands.md](commands.md).
 
 ### Exit codes
 
@@ -47,7 +47,7 @@ is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is re
 
 ## The project file
 
-`orivon-sdk.json`, read from the current folder or from the path `--config` names. Folders it names are
+`orivon-sdk.json`, read from the current folder or from the path `--config` names, which may be the folder that holds it. Folders it names are
 relative to the file.
 
 ```json
@@ -91,7 +91,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | File | Holds |
 |---|---|
 | `src/cli.ts` | the executable: ends a closed pipe quietly, then calls `main` |
-| `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the command registry, dispatch, the argument parser and the questions put to a terminal |
+| `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the command registry, dispatch, the argument parser and the questions put to a terminal or a pipe |
 | `src/words.ts` | every sentence the command prints, so none is written twice |
 | `src/config.ts`, `src/manifest-read.ts`, `src/json-position.ts` | the project file, the manifest as text, the position of a syntax error |
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |

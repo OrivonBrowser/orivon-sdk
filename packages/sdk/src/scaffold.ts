@@ -172,17 +172,17 @@ export function templateProblems (templateDir: string, template: Template): stri
   return problems
 }
 
-/** Whether `path` is a folder with nothing in it, or does not exist yet. */
+/** Whether `path` is a folder with nothing in it but what a fresh repository holds (`INIT_FOLDER_KEEPS`), or does not exist yet. */
 export function isEmptyFolder (path: string): boolean {
   if (!existsSync(path)) return true
-  return statSync(path).isDirectory() && readdirSync(path).length === 0
+  return statSync(path).isDirectory() && readdirSync(path).every((name) => words.INIT_FOLDER_KEEPS.includes(name))
 }
 
-/** How many files the folder `root` holds, folders under it included. */
+/** How many files the folder `root` holds, folders under it included, and not the ones a repository keeps there. */
 export function countFiles (root: string): number {
   const found: string[] = []
   walkFiles(root, '', found)
-  return found.length
+  return found.filter((path) => !words.INIT_FOLDER_KEEPS.includes(path.split('/')[0] as string)).length
 }
 
 /** Writes the project into `target`. Throws when a file cannot be written or the template is at fault. */
