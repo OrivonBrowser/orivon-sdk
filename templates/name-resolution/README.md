@@ -20,25 +20,37 @@ those.
 
 ## What a name can answer
 
-`records` is a list of `{ type, value }`, at most 16 to a name, each value at most 2048 characters. The browser parses every record by
-its type, drops one that does not parse, and treats a reply whose records all fail as an answer it cannot use. This table was read
-from the Orivon this SDK is synced to (`orivon-sdk doctor` names it) and no test checks it against that source (provisional).
+`resolve` answers `{ ownerDefault, records, provenance }`. The browser reads `ownerDefault` and at most 16 `records`, each a `type` and a
+`value` of at most 2048 characters. It keeps a record only when its `type` is in the table and its `value` has that type's form, drops
+any other record on its own, and never reads `provenance`. A reply that held something and kept nothing fails the row, with "your name
+resolver, <name>, answered something Orivon cannot use". A name the resolver has nothing for answers `ownerDefault: null` and
+`records: []`.
 
-| `type` | `value` |
-|---|---|
-| `ipfs` | `ipfs://<CID>`, or `ipns://<key>`, or `ipns://<domain>` to follow its DNSLink; never a path |
-| `bzz` | `bzz://<64 hex digits>` |
-| `arw` | `ar://<43 characters of base64url>` |
-| `magnet` | `magnet:?xt=urn:btih:<40 hex or 32 base32 digits>`, or `urn:btmh:1220<64 hex digits>` |
-| `ethfs` | `eth://0x<40 hex digits>`, nothing after it |
-| `web3` | `web3://0x<40 hex digits>`, with `:<chain>` after it when the chain is not Ethereum; the bare `0x<40 hex digits>` also parses |
-| `https`, `http` | `https://host/path`, with no query, fragment or credentials |
-| `ddoc` | `sha256:<64 hex digits>` |
-| `ipv4`, `ipv6` | the address of a server on the public internet; only a `NAMES_0_3` resolver may answer these |
+| Field and `type` | `value` | The browser keeps it as |
+|---|---|---|
+| `ownerDefault`: `ipfs`, `ipns`, `bzz`, `arw`, `web3` | the address with its scheme: `ipfs://<CID>`, `ipns://<key or DNS name>`, `bzz://<64 hex digits>`, `ar://<43 characters of base64url>`, `web3://0x<40 hex digits>` (`:<chain>` after it when the chain is not Ethereum) | the Site Owner Default |
+| `records`: `contentHash` | the contenthash as the chain stores it (EIP-1577): `0x` and whole bytes in hexadecimal, as ENS's `contenthash(bytes32)` returns them; kept when the bytes name IPFS, IPNS, Swarm or Arweave content, any other value is dropped | the Site Owner Default, after `ownerDefault` |
+| `records`: `ipfs` | `ipfs://<CID>`, or `ipns://<key>`, or `ipns://<domain>` to follow its DNSLink; never a path | the `content.ipfs` record |
+| `records`: `bzz`, `arw` | `bzz://<64 hex digits>`, `ar://<43 characters of base64url>` | the `content.bzz`, `content.arw` record |
+| `records`: `magnet`, `ethfs`, `web3` | `magnet:?xt=urn:btih:<40 hex or 32 base32 digits>` (or `urn:btmh:1220<64 hex digits>`), `eth://0x<40 hex digits>`, `web3://0x<40 hex digits>` (the bare address also parses) | the `content.magnet`, `content.ethfs` and `contentcontract` record |
+| `records`: `https`, `http` | `https://host/path`, with no query, fragment or credentials, on the port of its scheme, not on this computer or a private network | the `content.https`, `content.http` record |
+| `records`: `ddoc` | `sha256:<64 hex digits>` | the `content.ddoc` record |
+| `records`: `ipv4`, `ipv6` | the address of a server on the public internet; only a `NAMES_0_3` resolver may answer these | an address, used only when the reply holds no content |
 
 A `link` record is never taken from a resolver. When a reply holds content records and addresses, the content is used and the addresses
-are left out. `ownerDefault` is `null`, or the record a name opens by default, as `{ type, value }` with one of these pairs: `ipfs`
-and `ipfs://`, `ipns` and `ipns://`, `bzz` and `bzz://`, `arw` and `ar://`, `web3` and `web3://`.
+are left out. Several `contentHash` records load in the order the resolver gave them, each pointer once.
+
+The `contentHash` row needs an Orivon newer than the one this SDK is synced to (`orivon-sdk doctor` names it) until the SDK is synced
+again: that Orivon drops a `contentHash` record. The other rows were read at the synced commit, and no test checks them against it
+(provisional). The same table is in `docs/name-resolvers.md` of the SDK.
+
+## When the answer needs another code
+
+A resolver that reads a chain, IPFS or another resolver calls that code through `uses` in its entry: `{ "code": "...", "why": "..." }`, each
+a grant the person sees when installing. A row asks the whole code and cannot narrow one of its groups, so ask the narrowest code that
+holds what you read: `ETH_NET_0_1_READONLY` for chain reads. `ETH_NET_0_1` also asks for sending transactions, and the person is asked
+for that at a higher risk (Medium). The `why` is shown on the integration's Details page, under "Uses from your browser", and not in the
+install or update question.
 
 ## What `onTheFly` would do
 
@@ -79,6 +91,10 @@ orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 
 The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`. An editor or `tsc` reads the linked package's TypeScript sources, so a `tsconfig.json` of yours needs `"allowImportingTsExtensions": true` (with `"noEmit": true`); vitest needs no such setting.
 
+`orivon-sdk test --live` also runs the standard's live vector, which asks `resolve("vitalik.eth")`. A resolver of `{{namespace}}` answers it
+`invalid`, so `--live` fails on this template as it ships: run it only for a resolver that serves `.eth`. The answers of your own names
+are asserted in `test/resolver.test.ts`.
+
 ## Load it in Orivon
 
 If `orivon-sdk dev` prints a recipe, follow it: the Orivon it targets cannot load a folder. Otherwise:
@@ -90,13 +106,15 @@ If `orivon-sdk dev` prints a recipe, follow it: the Orivon it targets cannot loa
 The card shows the bundle hash, which must equal the one `orivon-sdk dev` prints. After an edit, run `orivon-sdk hash`
 and press Reload there.
 
+Names under `{{namespace}}` open over https only: `http://shop{{namespace}}/` is refused with "This name opens only over https".
+
 ## Publish it
 
 Put the project in a public git host first: a provider reads the source from `listing.git`, and an integration with none is rated Level 1
 at most. Tag the release `v<version>` (the draft's `reproduce` line checks that tag out). Then `orivon-sdk hash`, `orivon-sdk pack` and
-`orivon-sdk listing`, and in the Store's publish page pick the `site/` folder and paste the draft's fields. [Testing](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/testing.md) and [getting started](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/getting-started.md) cover the rest of this path.
+`orivon-sdk listing`, and in the Store's publish page pick the `site/` folder and paste the draft's fields. `docs/testing.md` and `docs/getting-started.md` in your clone of the SDK cover the rest of this path.
 
-Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+Besides the draft, the Store's publish page asks three things of you, and `docs/publishing.md` in your clone of the SDK explains each:
 
 - An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
 - A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.

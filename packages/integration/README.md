@@ -26,7 +26,7 @@ defineIntegration({
       return { ownerDefault: null, records: [{ type: 'ipv4', value: '93.184.216.34' }], provenance: { by: 'Acme names', proven: false } }
     }
   }
-}, { id: 'acme-names' })
+}, { id: 'names' })
 ```
 
 | Export | What it does |
@@ -63,7 +63,7 @@ import { createTestHost, loadEntry, runCodeVectors } from '@orivon/integration/t
 
 it('passes the official vectors of NAMES_0_3', async () => {
   const manifest = JSON.parse(readFileSync('site/.well-known/orivon.json', 'utf8'))
-  const t = createTestHost({ manifest, entryId: 'acme-names' })
+  const t = createTestHost({ manifest, entryId: 'names' })
   await loadEntry('site', 'index.html', t.host)
   const report = await runCodeVectors(t, 'NAMES_0_3')
   expect(report.failed, report.format()).toEqual([])

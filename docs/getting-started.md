@@ -70,10 +70,16 @@ A failure prints the line the browser would log. More in [testing.md](testing.md
 
 ## 5. Load it in Orivon
 
-`orivon-sdk dev` writes `assets[]`, the module hashes and the ddoc where they are stale and prints the bundle hash and the bytes of the files it covers:
+`orivon-sdk dev` writes `assets[]`, the module hashes and the ddoc where they are stale, names each file it wrote, and prints the bundle hash with the steps below (`orivon-sdk hash` prints the same hash followed by the number of files and bytes it covers):
 
 ```
-Bundle sha256:<64 hex> · <n> files · <bytes> bytes
+wrote site/.well-known/orivon-ddoc.json
+Bundle sha256:<64 hex>
+In Orivon: Settings > Developer, turn on "Unpacked integrations" (once).
+Then Integrations > Unpacked > Add folder... and choose <the absolute path of site/>.
+The card's line "Bundle sha256:..." must show the hash above; after an edit here, press Reload there.
+A code you define yourself must end in @ the host the card shows while the folder is loaded; set it to your site's host before you publish.
+Watching <the absolute path of site/>; press Ctrl-C to stop.
 ```
 
 It keeps watching `site/` and prints a new `Bundle` line after each edit; `--no-watch` stops after the first. Then, in
@@ -83,13 +89,13 @@ Orivon:
 2. **Integrations > Unpacked:** press `Add folder...` and choose your `site/` folder.
 3. **Compare the hashes.** The card shows a `Bundle sha256:...` line. It must equal the one `dev` printed; if it does
    not, run `orivon-sdk hash`, then press Reload.
-4. **After each edit**, with `dev` running, press Reload on the card.
+4. **After each edit**, with `dev` running, press Reload on the card. It says "Reloading..." while it works. When the folder now declares entries it did not, or dropped some, Reload asks to add the new ones, asks before removing the others, and the card then says "Added <names>.", "Updated <names>." or "Removed <names>." (Orivon builds newer than the synced one say this).
 
 The browser asks its normal install question, runs the checks it runs for any site, and runs your page from the pinned
 copy. Errors read as the browser writes them, and reach `orivon://report`: [debugging.md](debugging.md).
 
-A code you define yourself must end in the host the card shows while the folder is loaded, and changes once when you
-publish: [types-and-codes.md](types-and-codes.md).
+A code you define yourself must end in the host the card shows while the folder is loaded, and you write your own host
+when you publish: [own-codes.md](own-codes.md).
 
 ## 6. Pack
 
@@ -120,6 +126,8 @@ Orivon's ports tool (`dev --recipe > recipe.json` keeps it alone) and four steps
 
 The steps are the same for every template. `dev` prints them in place of the Unpacked steps when the Orivon it targets
 cannot load a folder ([versioning.md](versioning.md)).
+
+What to expect: the released Orivon serves the folder at `<id>.eth` as a plain website. `index.html`, `resolver.js` and `names.js` load, and nothing runs your integration: no resolver answers a name of your namespace and no code is provided. It shows your pages, not your integration, so test the integration with `orivon-sdk test`. Orivon reads `ORIVON_ETH_NAMES_FILE` only when it is started with `ORIVON_DEV_ORIGINS=1`, which `npm run dev` sets: set it yourself in any other launch.
 
 ## Next
 

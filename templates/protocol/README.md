@@ -40,8 +40,10 @@ A real protocol fetches its pages from somewhere. Two ways, each declared in the
 - **Codes, in `uses`.** Each entry is `{ "code": "IPFS_0_1", "why": "..." }`, and `context.use('IPFS_0_1')` returns the code's
   functions or `null`. The person grants each one at install.
 
-`followsNames: true` makes `{{scheme}}://vitalik.eth` open that name's own site without asking this integration, and `loadingScreen` is the
-title and detail shown over the tab while one of your pages loads.
+`followsNames: true` makes `{{scheme}}://vitalik.eth` open that name's own site without asking this integration. `loadingScreen` is the
+`title` and `detail` of the screen over the tab while one of your pages loads. The `title` is always shown. The `detail` shows only in the plain
+screen the tab starts with, before the browser has reported the steps of the load: the steps screen that replaces it (Name, Content, Page) shows
+the `title`, the steps and the line your page gives through `progress`, and never the `detail`.
 
 ## The commands
 
@@ -79,7 +81,7 @@ Put the project in a public git host first: a provider reads the source from `li
 at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and `orivon-sdk listing`, and in the Store's publish
 page pick the `site/` folder and paste the draft's fields.
 
-Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+Besides the draft, the Store's publish page asks three things of you, and `docs/publishing.md` in your clone of the SDK explains each:
 
 - An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
 - A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.

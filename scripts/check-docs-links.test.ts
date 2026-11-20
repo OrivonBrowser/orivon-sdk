@@ -189,10 +189,10 @@ describe('checkDocsLinks: the commit a link names', () => {
 describe('checkDocsLinks: pages copied out of the repository', () => {
   const tree = { 'docs/a.md': '# A\n', 'templates/t/README.md': '[own](LICENSE) [docs](../../docs/a.md)\n', 'templates/t/LICENSE': 'MIT\n', 'skills/s/SKILL.md': '[page](more.md) [docs](../../docs/a.md)\n', 'skills/s/more.md': '# More\n' }
 
-  it('names a relative link that leaves the template or the skill, with the address to use, and accepts one inside it', async () => {
+  it('names a relative link that leaves the template or the skill, with the path to write in plain text, and accepts one inside it', async () => {
     expect(await checkDocsLinks(await makeTree(tree))).toEqual([
-      { file: 'skills/s/SKILL.md', line: 1, what: expect.stringContaining(`which leaves skills/s/: this page is copied out of the repository, so link the page by its address, ${SDK_BLOB}/docs/a.md`) },
-      { file: 'templates/t/README.md', line: 1, what: expect.stringContaining(`which leaves templates/t/: this page is copied out of the repository, so link the page by its address, ${SDK_BLOB}/docs/a.md`) }
+      { file: 'skills/s/SKILL.md', line: 1, what: expect.stringContaining(`which leaves skills/s/: this page is copied out of the repository, so name the page by its path in a clone of the SDK, docs/a.md, and leave it unlinked`) },
+      { file: 'templates/t/README.md', line: 1, what: expect.stringContaining(`which leaves templates/t/: this page is copied out of the repository, so name the page by its path in a clone of the SDK, docs/a.md, and leave it unlinked`) }
     ])
   })
 

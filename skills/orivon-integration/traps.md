@@ -2,7 +2,7 @@
 
 For an agent that has met an unexpected refusal or a silent wrong result while writing an Orivon integration, this page lists the mistakes this SDK's own tests and checks have shown, each with what you see and what to do.
 
-Each row holds for the Orivon this SDK version is synced to; the browser's own words for an install refusal are in [`docs/debugging.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/debugging.md).
+Each row holds for the Orivon this SDK version is synced to; the browser's own words for an install refusal are in `docs/debugging.md` of your clone of the SDK.
 
 ## The folder and its hash
 
@@ -35,7 +35,7 @@ Each row holds for the Orivon this SDK version is synced to; the browser's own w
 | Trap | What you see | What to do |
 |---|---|---|
 | A code of your own with no `@<host>` | `<code> names no definer, so only Orivon can define it` | Write it `CODE@<host>`, the site's own host |
-| A defined code in an unpacked folder | `<code> can be defined only by <definer>, and this site is <host>` | The host is the one the card shows while the folder is loaded; it changes once when you publish ([`docs/types-and-codes.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/types-and-codes.md)) |
+| A defined code in an unpacked folder | `<code> can be defined only by <definer>, and this site is <host>` | The host is the one the card shows while the folder is loaded; you write your own host when you publish (`docs/own-codes.md`) |
 | A top-level domain such as `.test`, `.example`, `.local`, `.orivon`, or a two-letter code | `<namespace> is a name the network, Orivon or a country's two-letter code already uses` | Choose another; `check` refuses these first |
 | A manifest `id` starting with `orivon.`, or whose first label is a number | `check` refuses the first; the Store's publish page refuses the second | Use a reverse-DNS name of your own, such as `com.acme.names` |
 | A type, hosting or field the targeted Orivon does not know | The browser skips the entry or ignores the field; `check --target` warns | Read the warning; target the Orivon the person runs |
@@ -49,4 +49,4 @@ Each row holds for the Orivon this SDK version is synced to; the browser's own w
 | A `listing.git` that is empty | A provider rates the integration Level 1 at most | Ask the person for the public repository |
 | A `listing.git` in ssh form (`git@github.com:acme/names.git`), or a placeholder (`example.com`, `example.org`, the template's `replace-with-your-repository`) | A warning: only someone the host knows can clone an ssh address, and a placeholder clones nothing; an address that is no `https://` repository address is a problem in every command | Ask the person for the `https://` address of the public repository |
 | `listing` after an edit that `pack` did not see | `out/pack.json: was written for another state of the site folder`, with both hashes | Run `hash`, `pack` and `listing` again; raise `version` if the bundle was listed before |
-| Waiting for a Web3 Score level | `Integration not rated`, held at Level 2 | Nothing is owed to you; the verdict is a provider's ([`docs/getting-judged.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/getting-judged.md)) |
+| Waiting for a Web3 Score level | `Integration not rated`, held at Level 2 | Nothing is owed to you; the verdict is a provider's (`docs/getting-judged.md`) |

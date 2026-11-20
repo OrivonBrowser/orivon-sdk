@@ -47,7 +47,7 @@ Everything these pages say about the browser, such as the hostings, the refusals
 | You give | `check` targets |
 |---|---|
 | Nothing | The newest entry |
-| `--target <commit>` or `--target <version>` | That entry: a commit (any prefix of at least 7 digits) or a release version (`v0.1.0` or `0.1.0`) the table holds |
+| `--target <commit>` | That entry: a commit, any prefix of at least 7 digits. A release version (`v0.1.0` or `0.1.0`) names an entry only when the table records one for it, and none does yet: `--target v0.1.0` is a usage error that lists the commits it holds |
 | `orivon` in `orivon-sdk.json` | The same, for the project. `--target` overrides it |
 | A name the table does not hold in `--target` | A usage error (exit 2) that lists the targets it does hold |
 | A name the table does not hold in `orivon` | A problem of the project file (exit 1) that lists them too |

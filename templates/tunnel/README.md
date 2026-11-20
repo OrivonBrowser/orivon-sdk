@@ -5,7 +5,9 @@ package is `{{package}}`. Plain JavaScript, no build step.
 
 As it comes, the tunnel relays each connection straight to its target through a socket of its own (`host.net.connect`), which changes
 nothing about the route. A real tunnel connects to its own entry point and speaks that tunnel's protocol first (a SOCKS5 or HTTP CONNECT
-handshake, a circuit), then returns the streams. That change is the one thing to make.
+handshake, a circuit), then returns the streams. That change is the one thing to make ([a SOCKS5 sample is below](#a-socks5-opener)). The
+entry point is a public address: a tunnel's sockets reach public internet addresses only, so a relay at `127.0.0.1` or on a private
+network, such as a local Tor or SOCKS entry, fails every connection with `ERR_TUNNEL_CONNECTION_FAILED`.
 
 ## What to edit
 
@@ -29,6 +31,83 @@ TCP, and `check` refuses a tunnel that does not list it.
 
 `host.net` is present only for an integration of a type that reaches the network and holds that reach. It has `connect`, `connectSecure`
 and `lookup`, with the checks and errors of `orivon.net`, and the person's own route for the integration lies beneath it.
+
+## A SOCKS5 opener
+
+`site/relay.js` can speak SOCKS5 to a relay of your own, with no sign-in, in a few lines. Set `ENTRY` to the relay's public address, and
+replace the `provideTunnel` call with this. `reading` keeps any bytes a read returns past the count asked for, so the replies can arrive in
+as many chunks as the network cuts them into, and hands them on to the connection once the handshake ends.
+
+```js
+const ENTRY = { host: 'socks.example.net', port: 1080 }
+
+function reading (reader) {
+  let pending = new Uint8Array(0)
+  return {
+    async take (count) {
+      while (pending.length < count) {
+        const { value, done } = await reader.read()
+        if (done) throw refuse('unavailable', 'the relay closed the connection during the handshake')
+        const joined = new Uint8Array(pending.length + value.length)
+        joined.set(pending)
+        joined.set(value, pending.length)
+        pending = joined
+      }
+      const bytes = pending.slice(0, count)
+      pending = pending.slice(count)
+      return bytes
+    },
+    rest: () => new ReadableStream({
+      start (controller) { if (pending.length > 0) controller.enqueue(pending) },
+      async pull (controller) {
+        const { value, done } = await reader.read()
+        if (done) controller.close()
+        else controller.enqueue(value)
+      },
+      cancel: (reason) => reader.cancel(reason)
+    })
+  }
+}
+
+provideTunnel(async (target) => {
+  if (host.net === undefined) throw refuse('unavailable', 'this tunnel holds no network')
+  const socket = await host.net.connect(ENTRY)
+  const writer = socket.writable.getWriter()
+  const relay = reading(socket.readable.getReader())
+  try {
+    await writer.write(Uint8Array.of(5, 1, 0)) // SOCKS version 5, one method: no sign-in
+    const method = await relay.take(2)
+    if (method[0] !== 5 || method[1] !== 0) throw refuse('unavailable', 'the relay asks for a sign-in this tunnel does not give')
+    const name = new TextEncoder().encode(target.host)
+    await writer.write(Uint8Array.of(5, 1, 0, 3, name.length, ...name, target.port >> 8, target.port & 255)) // CONNECT, by name
+    const reply = await relay.take(4) // version, status, reserved, type of the address that follows
+    if (reply[1] !== 0) throw refuse('unavailable', `the relay refused the connection: SOCKS5 status ${reply[1]}`)
+    await relay.take(reply[3] === 1 ? 6 : reply[3] === 4 ? 18 : (await relay.take(1))[0] + 2) // the address and port it bound
+  } catch (error) {
+    await writer.abort(error)
+    throw error
+  }
+  writer.releaseLock()
+  return { readable: relay.rest(), writable: socket.writable }
+})
+```
+
+The shipped test expects the straight relay, so it fails once `relay.js` changes. Replace it with a stand-in relay that answers each write of the
+opener with the next reply and records what was written:
+
+```ts
+function relay (replies: Uint8Array[]) {
+  const written: number[][] = []
+  let push!: (chunk: Uint8Array) => void
+  const readable = new ReadableStream<Uint8Array>({ start (controller) { push = (chunk) => controller.enqueue(chunk) } })
+  const writable = new WritableStream<Uint8Array>({ write (chunk) { written.push([...chunk]); const reply = replies.shift(); if (reply !== undefined) push(reply) } })
+  return { socket: { readable, writable }, written }
+}
+```
+
+Give `createTestHost` a `net` whose `connect` returns `socket`, call `t.opener?.(target)` and assert `written`: `[5, 1, 0]`, then
+`[5, 1, 0, 3, 11, ...'example.com' as bytes, 0, 80]`, after the replies `[5, 0]` and `[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]`. A second test with the
+status `5` in the second reply expects `unavailable`.
 
 ## What a tunnel is trusted with
 
@@ -67,7 +146,8 @@ If `orivon-sdk dev` prints a recipe, follow it: the Orivon it targets cannot loa
 3. Press `Add folder...` and choose `site/`.
 
 The card shows the bundle hash, which must equal the one `orivon-sdk dev` prints. After an edit, run `orivon-sdk hash`
-and press Reload there. Making it carry something is the person's choice, in the browser's settings for tunnels.
+and press Reload there. A tunnel you load is idle: it carries nothing until the person picks it. Settings > Tunnels and the tunnel popover
+of the address bar list it only after Integrations > Tunnel > "Make default" is pressed on its row.
 
 ## Publish it
 
@@ -75,7 +155,7 @@ Put the project in a public git host first: a provider reads the source from `li
 at most. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and `orivon-sdk listing`, and in the Store's publish
 page pick the `site/` folder and paste the draft's fields.
 
-Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+Besides the draft, the Store's publish page asks three things of you, and `docs/publishing.md` in your clone of the SDK explains each:
 
 - An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
 - A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.

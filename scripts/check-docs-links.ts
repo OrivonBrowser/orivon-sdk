@@ -13,7 +13,7 @@ import { promisify } from 'node:util'
 import { isInvokedDirectly, readText, report, rootFromArgv, walk } from './lib.ts'
 import type { Problem } from './lib.ts'
 import { INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, RESERVED_NAMES } from './sync/compat-sources.ts'
-import { LINK_PAGES, ORIVON_LINK, SDK_LINK, SDK_REPOSITORY } from './sync/orivon-links.ts'
+import { LINK_PAGES, ORIVON_LINK, SDK_LINK } from './sync/orivon-links.ts'
 import { SOURCE_FILE, parseSourceFile, readSourceText } from './sync/source-file.ts'
 
 export const ALLOWLIST_FILE = 'scripts/doc-link-allowlist.json'
@@ -162,7 +162,7 @@ export async function checkDocsLinks (root: string, options: DocsLinksOptions = 
       if (target === '' || target.startsWith('#') || SCHEME.test(target) || target.includes('{{')) continue
       const resolved = resolveLink(file, target)
       if (resolved === undefined) problems.push({ file, line, what: `links to ${target}, which leaves the repository` })
-      else if (folder !== undefined && !resolved.startsWith(`${folder}/`)) problems.push({ file, line, what: `links to ${target}, which leaves ${folder}/: this page is copied out of the repository, so link the page by its address, ${SDK_REPOSITORY}/blob/main/${resolved}` })
+      else if (folder !== undefined && !resolved.startsWith(`${folder}/`)) problems.push({ file, line, what: `links to ${target}, which leaves ${folder}/: this page is copied out of the repository, so name the page by its path in a clone of the SDK, ${resolved}, and leave it unlinked` })
       else if (!(await stat(`${root}/${resolved}`).then((found) => found.isFile(), () => false))) problems.push({ file, line, what: `links to ${target}, which is no file here (${resolved})` })
     }
     for (const { target: path, line } of sdkPathsOf(text)) {

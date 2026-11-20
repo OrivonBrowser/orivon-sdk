@@ -1,6 +1,6 @@
 # Types and codes
 
-For a developer choosing what to write: the eighteen integration types, the official Standard codes, and how to declare a code of your own.
+For a developer choosing what to write: the eighteen integration types, the official Standard codes, and where a code goes in the manifest.
 
 | Section | Read it to |
 |---|---|
@@ -8,7 +8,7 @@ For a developer choosing what to write: the eighteen integration types, the offi
 | [Official codes](#official-codes) | See which codes exist and what each is for |
 | [Which types provide which codes](#which-types-provide-which-codes) | Know where a code goes in the manifest |
 | [Namespaces and net servers](#namespaces-and-net-servers) | Write the two members that say where an entry answers and what it reaches |
-| [Declaring a code of your own](#declaring-a-code-of-your-own) | Define a code that is not official |
+| [A code of your own](#a-code-of-your-own) | Find the page that defines a code that is not official |
 
 The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) is the normative source.
 
@@ -24,8 +24,8 @@ A type decides three things: what the integration supplies, which members its en
 | `payment` | Payment legs, answered over `FACILITATOR_0_1` | `legs*` | page | none |
 | `network-node` | Network codes, with fallback among the nodes the person has | `codes*`, `local`, `runner` | page | `network-node` |
 | `tunnel` | A stream to host:port for the browser's own traffic | `kinds*` (`tcp`, `udp`) | page | `tunnel` |
-| `name-resolution` | The records of a namespace such as `.sol`, and the account a name is paid to | `namespaces*`, `codes`, `contracts` | page | `name-resolution` |
-| `data-gathering` | The bytes of a record type such as `arw` | `records*`, `endpoint` | page; data when only `endpoint` is given | none |
+| `name-resolution` | The records of a namespace such as `.sol`, and the account a name is paid to ([name-resolvers.md](name-resolvers.md)) | `namespaces*`, `codes`, `contracts` | page | `name-resolution` |
+| `data-gathering` | The bytes of a record type such as `arw` | `records*`, `endpoint` | page | none |
 | `web3-score` | Judgements about sites | `address*`, `outputs` | data | `web3-score` |
 | `extension` | A Chrome extension that acts on websites | `crx*`, `hash*` | none: it runs as an extension | none |
 | `library` | A shared WebAssembly module with no state and no grants | `library*`, `module*`, `hash*` | component | none |
@@ -48,6 +48,8 @@ This is `runnable` in the compatibility table:
 | component only | `library` |
 | data only | `web3-score`, `standard`, `catalogue` and `search` |
 | none | `extension`, which runs as a browser extension |
+
+`data-gathering` always needs `records`, and it is a page. An entry with an `endpoint` and no `entry` reads as `data`, which this Orivon does not run for the type: `check` says so, and the entry needs an `entry` page as well.
 
 `check --target` reports a type or hosting the target does not run. `orivon-sdk init` lists the templates this SDK version holds.
 
@@ -135,7 +137,7 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 - **A label** starts with a letter, holds lower-case letters, digits and hyphens, does not end in a hyphen and has at most 63 characters: `.acme`, `.a--b`, `.xn--p1ai`. `.-bad`, `.bad-`, `.1a` and `.123` are names Orivon cannot route. `init` refuses them too.
 - **Never** a name the browser keeps for special use (`.local`, `.test`, `.orivon`, ...) or a two-letter label ISO 3166-1 holds (`.uk`, `.io`).
 - **A warning** for a top-level domain ICANN delegates (`.box`, `.com`, `.onion`) and for `*`: the internet's DNS answers them, so the browser installs a resolver of them below its own engine row, and asks it only once the person moves it above. `example.box` keeps opening the ordinary site until then. `.eth`, `.wallet` and `.crypto` are not delegated and get no warning. The list is the public suffix list of the Orivon the SDK is synced to (`tldts`).
-- **`*`** names every other name. `init` asks for a dot and a label, so write `*` in the manifest.
+- **`*`** stands for every top-level domain no other resolver claims: the resolver is asked for every name. `check` accepts it, with the warning above, and `init` refuses it (it asks for a dot and a label), so write `*` in the manifest.
 
 **`net` of a `protocol` entry** says which servers its sockets may reach; no other type has it.
 
@@ -147,35 +149,21 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 
 A list has at most 8 needs, each `{ "server": "host:port", "why": "...", "optional": true }`. The `server` is lower-case, with at least two labels, a last label that is not all digits, and a port from 1 to 65535 with no leading zero: no wildcard, address, path or range, and each one once. The `why` is 1 to 160 characters a person reads, and `optional` is `true` or `false`. `"net": "any"` is not a value: leave `net` out.
 
-## Declaring a code of your own
+## A code of your own
 
-A site defines its own code as `CODE@host`.
-
-1. **Define it.** Add a `standard` entry to the manifest that names the code and its module. `hash` writes the module's hash.
-2. **Provide it.** The integration that provides the code lists it in `codes`.
-
-The browser refuses a bare code that is not an official one. It refuses a code `@host` unless the site is `host`, the site's own `https` host with no port and no subdomain. It refuses a module whose `code` is not its entry's, and so does `check`.
-
-The SDK has no setting that fills the host in: the bundle is the bytes the browser reads. The host is written in each of these places, and a change of host changes them all, then `orivon-sdk hash`:
-
-- the manifest: the `standard` entry's `code`, the `codes` of the entry that provides it, the `code` of each `uses` that asks for it;
-- the module file: its `code`;
-- each page file that names it (`defineIntegration`, `use`), and your tests.
-
-While your folder is loaded as an unpacked integration, the site is not your published host: write the host the Unpacked card shows, and your own when you publish. `check` warns of a code defined elsewhere. `test` loads your own `standard` modules itself.
-
-`@orivon/standards` validates a module (`validateModule`) and runs its vectors.
+A site defines its own code as `CODE@host`: a `standard` entry names it and its module, and the provider lists it in `codes`. [own-codes.md](own-codes.md) walks the path end to end, with an example module, which type provides the code, the places the host is written and what a person is asked.
 
 ## Next
 
 | Read | When |
 |---|---|
+| [Name resolvers](name-resolvers.md) | You write a `name-resolution` entry |
+| [Own codes](own-codes.md) | You define a code that is not official |
 | [Hosting](hosting.md) | You choose between a page, a component and data |
-| [Testing](testing.md) | You run the vectors of a code |
 | [Templates](templates.md) | You want a starter project for a type |
 
 In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 
-[All docs](../README.md#documentation) · Previous: [<- The manifest](manifest.md) · Next: [Hosting ->](hosting.md)
+[All docs](../README.md#documentation) · Previous: [<- The manifest](manifest.md) · Next: [Name resolvers ->](name-resolvers.md)

@@ -39,6 +39,7 @@ defineIntegration({ NAMES_0_3: { async resolve (context, name) { /* ... */ } } }
 - **`progress(detail, fraction?)`** says what the call is doing, for the loading screen. It is plain text cut at 100 characters, and it never throws. It is shown, never logged ([debugging.md](debugging.md)).
 - **`net`** exists only on a type that reaches the network (a network node, data gathering, a tunnel and a protocol), and only while the person holds that reach. It has `connect`, `connectSecure` and `lookup`, as `orivon.net` has them, under the integration's own route. A protocol's `net` list narrows its reach to the servers it names: at most eight, each with a `why` of at most 160 characters. A logic type has no way out but codes.
 - **Other types.** `provideTunnel(open)` exists on a `tunnel` entry only, once. `agent` exists on an `ai-agent` entry only.
+- **A library** (a hash or an ABI coder) is a file of `site/`: copy its browser-ready ES module next to your page, such as `site/vendor/keccak.js`, import it by that relative path and run `orivon-sdk hash`. The host fetches nothing else, and the file counts in the bundle hash.
 
 ## Component
 
@@ -95,9 +96,8 @@ A data integration has no running code. The browser reads what the entry names. 
 | `catalogue` | `feed` | `ipfs://<cid>` of the suggestions feed |
 | `search` | `url`, `suggest` | The engine's address, with `%s` for the query |
 | `standard` | `code`, `module`, `hash` | The definition of one code, as a file of the bundle |
-| `data-gathering` | `endpoint` | An entry with only an `endpoint` and no `entry` is data |
 
-`check` reads the entry's members. A `url`, `suggest` or `endpoint` must be an `https://` address of at most 2048 characters, with no white space, user name or password, as the browser holds it. The content behind an address is the browser's to check. The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/catalogue-feed.md).
+A `data-gathering` entry is not data in this Orivon: it needs `records` and runs as a page, and `check` refuses an entry with an `endpoint` and no `entry` ([types-and-codes.md](types-and-codes.md)). `check` reads the entry's members. A `url`, `suggest` or `endpoint` must be an `https://` address of at most 2048 characters, with no white space, user name or password, as the browser holds it. The content behind an address is the browser's to check. The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/catalogue-feed.md).
 
 ## Next
 
@@ -111,4 +111,4 @@ In Orivon's docs: [integration hosting](https://github.com/OrivonBrowser/orivon-
 
 ---
 
-[All docs](../README.md#documentation) · Previous: [<- Types and codes](types-and-codes.md) · Next: [Testing ->](testing.md)
+[All docs](../README.md#documentation) · Previous: [<- Own codes](own-codes.md) · Next: [Testing ->](testing.md)

@@ -16,8 +16,7 @@
       "module": "logic/names.wasm",
       "hash": "0000000000000000000000000000000000000000000000000000000000000000",
       "export": "orivon:integration/provider",
-      "icon": "icon.svg",
-      "onTheFly": true
+      "icon": "icon.svg"
     }
   ]
 }

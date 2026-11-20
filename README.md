@@ -133,7 +133,7 @@ flowchart LR
 
 ## Documentation
 
-These are the eleven developer pages, each true for the Orivon named at the top of this page.
+These are the thirteen developer pages, each true for the Orivon named at the top of this page.
 
 | | Page | Read it to |
 |---|---|---|
@@ -141,6 +141,8 @@ These are the eleven developer pages, each true for the Orivon named at the top 
 | | [Templates](docs/templates.md) | Pick a starting point |
 | **Write** | [The manifest](docs/manifest.md) | Know which fields of `orivon.json` you write, and which the SDK writes |
 | | [Types and codes](docs/types-and-codes.md) | See every integration type and official code |
+| | [Name resolvers](docs/name-resolvers.md) | Know what the browser keeps of a resolver's answer |
+| | [Own codes](docs/own-codes.md) | Define a code of your own, end to end |
 | | [Hosting](docs/hosting.md) | Choose page, component or data, and know what each cannot do |
 | **Test** | [Testing](docs/testing.md) | Run the official test vectors in Node |
 | | [Debugging](docs/debugging.md) | Read the browser's log lines and `orivon://report` |
@@ -172,7 +174,7 @@ These are the eleven developer pages, each true for the Orivon named at the top 
 [o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/contracts/capability-api.ts
 
 For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
-integration: copy the folder into your project's `.claude/skills/`.
+integration: copy the folder from this clone into your project's `.claude/skills/`. Until the packages are on npm, `npm link` (above) is the install, and the skill stays in the clone: the link puts none in the global modules.
 
 ## Where the rules come from: the sync
 

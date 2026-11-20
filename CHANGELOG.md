@@ -273,6 +273,42 @@ All notable changes to this repository are recorded here. The format follows
   the record types and value forms of the synced Orivon and says what `onTheFly` would and would not do. The template
   writes 14 files where it wrote 13, and its packed CID changes, from `bafybeifw6mcwovz5xt3mwlypdavypoevacb6hrtc3hxps2z3vq3q7r2gbq`
   to `bafybeigol6zq3bxk3rwqe2gzbfslmolsuqcsf3e5d6mae2ztxyorgqozdq`.
+- Two pages join `docs/`, which now holds thirteen: `name-resolvers.md` (the record types and value forms the browser keeps
+  of a resolver's answer, `contentHash` as EIP-1577 hex included; which names reach a resolver; the narrowest profile to
+  ask; what `test` and `--live` do and do not show) and `own-codes.md` (the whole path of a code of your own: the `standard`
+  entry, an example `orivon-standard/1` module that passes the validator, which type provides it by the module's `kind`, the
+  places the host is written, and the install, grant and missing-provider sheets a person meets). `own-codes.md` replaces the
+  section of `types-and-codes.md` that was too short to follow; that page now says what `"*"` means as a namespace (every
+  top-level domain no other resolver claims: `check` accepts it, `init` refuses it) and that `data-gathering` always needs
+  `records` and runs as a page.
+- `docs/manifest.md`, the skill and the name-resolution README say a `uses` row's `why` shows on the integration's Details
+  page and not in the install or update question, and that a row asks a whole code and cannot narrow a group: ask
+  `ETH_NET_0_1_READONLY` to read a chain.
+- `docs/publishing.md` says which sites can offer an install (a name Orivon proves, or an `https` address; not `ipfs://<cid>`,
+  and not a name an installed resolver serves) and what goes where. `docs/debugging.md` lists the `[integration-host] ...
+  failed (<kind>)` and `use(<code>) -> null` lines, the whole host of an unpacked folder in a report, and the refusals of
+  "Add from a site..."; `docs/testing.md` and `docs/getting-started.md` describe Reload, and the lines `dev` and `test`
+  print as they print them. These words are those of Orivon builds newer than the synced one, and each says so.
+- `docs/cli.md` lists every `init` flag of each template and names the doctor row `out folder`. `--target` takes the commit:
+  a release version names an entry only when the compatibility table records one for it, and none does yet, so
+  `--target v0.1.0` stays a usage error, now said in `docs/versioning.md` and the project file's table.
+- The template READMEs name `docs/publishing.md` by its path in a clone of the SDK, where each linked this repository's
+  address: a README is copied into a developer's project, and the skill's pages say the same of every doc they point to.
+  The skill says to rewrite the template's words and `listing.description` before handing over, to run `pack` and `listing`
+  while `listing.git` is a placeholder, to copy `doctor`'s Orivon row and never type a commit, to bring a library in as a
+  file of `site/`, and where it lives until the packages are on npm (`npm link` puts none in the global modules).
+  `check:docs-links` tells a page copied out of the repository to name a doc by its path.
+- `network-node`, `tunnel`, `protocol`, `search`, `web3-score` and `component-rust` READMEs say what the browser does that the
+  template could not show: the three edits `ETH_NET_0_1` plus `sendRawTransaction` needs; a tunnel reaches public addresses
+  only, is offered per tab after "Make default", and a SOCKS5 opener with a stand-in relay for its test; `loadingScreen.detail`
+  shows only in the plain screen; a search engine is a Web2 engine whose suggestions are asked of a public host only; a
+  provider's verdict is capped by how the site loaded; names under a resolver open over https only.
+- The `component-rust` template ships without `onTheFly`, as `name-resolution` does, because on-the-fly never serves the
+  browser's own lookups; its README says it is added only if wanted. Its manifest changes, so the bundle hash its smoke
+  freezes changes, from `sha256:5a86506b1a7449d42e9ff9cfda4bb5be297f30d22a76dc908b68cffb629d4201` to
+  `sha256:6783b673e2a87eb67b19bd45e22a2935f9d96b161858ef3a93f7c7291cb6beae`. No other template's CID changes.
+- The integration package page's test-host example uses `entryId: 'names'`, the id of the template's entry, and the contracts
+  package page no longer says `@orivon/standards` is not held here.
 
 ### Synced from Orivon
 

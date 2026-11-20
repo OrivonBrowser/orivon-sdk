@@ -15,5 +15,5 @@
     "test/component.test.ts"
   ],
   "vendor": [],
-  "smoke": { "bundleHash": "sha256:5a86506b1a7449d42e9ff9cfda4bb5be297f30d22a76dc908b68cffb629d4201", "expectCheck": "logic/names.wasm" }
+  "smoke": { "bundleHash": "sha256:6783b673e2a87eb67b19bd45e22a2935f9d96b161858ef3a93f7c7291cb6beae", "expectCheck": "logic/names.wasm" }
 }
