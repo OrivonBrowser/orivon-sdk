@@ -7,7 +7,7 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | [`init`](#init) | Start a project from a template | The project folder |
 | [`check`](#check) | Read the manifest as the browser does | Nothing |
 | [`doctor`](#doctor) | See what your computer is missing | Nothing |
-| [`hash`](#hash) | Declare the bundle and print its hash | `assets[]`, the ddoc |
+| [`hash`](#hash) | Declare the bundle and print its hash | `assets[]`, each module's `hash`, the ddoc |
 | [`pack`](#pack) | Build the CAR file, its CID and package hash | `<out>/<package>-<version>.car`, `<out>/pack.json` |
 | [`listing`](#listing) | Draft the Store listing | `<out>/listing.draft.json` |
 | [`test`](#test) | Run the official vectors in Node | Nothing |
@@ -82,10 +82,10 @@ orivon-sdk doctor [--config <path>]
 orivon-sdk hash [--check] [--config <path>]
 ```
 
-> write assets[] and the ddoc from the site folder; --check writes nothing and fails when either is stale
+> write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale
 
-- **Writes:** `assets[]` into the manifest and `.well-known/orivon-ddoc.json`. It prints the bundle hash.
-- **`--check`:** writes nothing, for CI.
+- **Writes:** `assets[]` and each entry's `hash` into the manifest, and `.well-known/orivon-ddoc.json`. It prints the bundle hash.
+- **`--check`:** writes nothing, for CI, and names each member that is stale: `assets`, a `hash`, the ddoc.
 - **Exit 1:** a folder that cannot be hashed as a bundle, and with `--check` a stale file.
 - **An edit you save while it runs is kept:** `hash` reads the manifest again right before it writes, and when you changed it meanwhile it reads the folder again with your edit instead of writing over it. `dev` does the same.
 

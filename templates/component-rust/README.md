@@ -17,7 +17,7 @@ as compiled code (a heavy parser, a proof check, a library you already have in R
 | `wit/orivon-integration.wit` | the world the component implements, a copy of the one in `@orivon/contracts`: do not edit it |
 | `build.sh`, `transpile.mjs` | the build; every path comes from the environment |
 
-Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it.
+Leave `assets[]`, `site/.well-known/orivon-ddoc.json` and the entry's `hash` alone: `orivon-sdk hash` writes them. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it.
 
 ## Build it
 
@@ -34,9 +34,8 @@ ORIVON_JCO_DIR=~/orivon-jco OUT_DIR=site/logic sh build.sh
 toolchain or its output live elsewhere. It writes `site/logic/names.wasm` and the jco output beside it in `site/logic/names.p2/`, and
 prints the module's SHA-256. Then:
 
-1. Put that digest in `hash` of the entry in `site/.well-known/orivon.json`. It is the hash of the module alone.
-2. `orivon-sdk hash`, which lists the new files in `assets[]` and writes the bundle hash.
-3. `orivon-sdk check`, which reads `module`, `hash` and `export` as the browser does and holds the module to its hash.
+1. `orivon-sdk hash`, which writes the module's SHA-256 into `hash` of the entry in `site/.well-known/orivon.json`, lists the new files in `assets[]` and writes the bundle hash.
+2. `orivon-sdk check`, which reads `module`, `hash` and `export` as the browser does and holds the module to its hash.
 
 Commit `Cargo.lock` after the first build, so the next build is the same one: with that lock file and the versions above, the module does
 not depend on the folder it is built in. Until the module is built, `orivon-sdk check` ends with one
@@ -79,7 +78,7 @@ cannot load a folder. Otherwise:
 2. Open the Unpacked view of Integrations.
 3. Press `Add folder...` and choose `site/`.
 
-The card shows the bundle hash, which must equal the one `orivon-sdk dev` prints. After an edit to the Rust, rebuild, update `hash`,
+The card shows the bundle hash, which must equal the one `orivon-sdk dev` prints. After an edit to the Rust, rebuild,
 run `orivon-sdk hash` and press Reload there.
 
 ## Publish it

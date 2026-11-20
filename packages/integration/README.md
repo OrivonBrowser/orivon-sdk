@@ -74,7 +74,7 @@ it('passes the official vectors of NAMES_0_3', async () => {
 
 | Export | What it does |
 |---|---|
-| `createTestHost({ manifest, entryId, answers?, decline?, net?, modules?, debug? })` | The fake browser for one entry of the manifest's `integrations`. |
+| `createTestHost({ manifest, entryId, answers?, decline?, net?, siteDir?, modules?, debug? })` | The fake browser for one entry of the manifest's `integrations`. |
 | `loadEntry(siteDir, entryPath, host)` | Stands `host` as `window.orivonIntegration`, reads the entry page and runs its `<script>` tags in order. A `type="module"` script is imported from its file, so `./vendor/orivon-integration.js` resolves; the classic scripts of the page run in a `node:vm` scope made for the load, which holds `window`, `orivonIntegration`, `console`, the timers and `URL`, so the same page loads again in one process; what such a script provides is answered with values and errors of this process. Resolves when every script has settled. |
 | `runCodeVectors(t, code, { includeLive?, now? })` | Calls the vectors of `code` on the functions the page provided, with a context as the browser builds it for an install's tests. Returns the runner's report with `code` and `format()`: the line the browser logs for a failure (`[integrations] <name> failed its tests for <code>: <function> <reason>`), or an empty string. |
 | `createFakeUse(registry, { answers?, decline?, browserOnly? })` | The fake `use` alone, for a test that is not about a page. |
@@ -84,7 +84,7 @@ it('passes the official vectors of NAMES_0_3', async () => {
 - `host` is what the page sees. Its `provide` enforces the browser's rules: the code must be one the entry provides for its type and
   `codes`, once, with exactly the functions the standard defines for the groups the page answers (never a group the browser answers
   itself); a wrong call throws `invalid`. `net` is present only when given, `provideTunnel` only for a `tunnel` entry and `agent` only
-  for an `ai-agent` entry. A code the site defines needs its module in `modules`.
+  for an `ai-agent` entry. With `siteDir`, the module of each `standard` entry of the manifest is read from the site folder and held, so a code the site defines needs nothing else; a module the browser refuses throws. `modules` adds standards from outside the project.
 - `provides` lists the codes the entry provides, as the browser derives them from its type and `codes`: the codes it is tested for at
   install. `provided` holds what the page provided, by code. `context({ deadlineMs?, now?, signal? })` builds the context to call it with.
 - `use` answers from `answers`, keyed `CODE.function` or `function`, each a value or a function of the arguments. A code in `decline`

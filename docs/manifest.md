@@ -7,7 +7,7 @@ For a developer editing `site/.well-known/orivon.json`: which fields of an integ
 | [The file](#the-file) | See a manifest as `init` writes it |
 | [The root](#the-root) | Know the fields of the manifest itself |
 | [An integration entry](#an-integration-entry) | Know the fields every type has |
-| [What `hash` writes](#what-hash-writes) | Leave `assets[]` and the ddoc alone |
+| [What `hash` writes](#what-hash-writes) | Leave `assets[]`, the ddoc and the module hashes to it |
 | [Limits](#limits) | Stay under what the browser holds |
 | [The `package` block](#the-package-block) | Know why the templates write none |
 
@@ -67,7 +67,7 @@ The fields every type has, from the contracts of the synced Orivon:
 | `name` | yes | What the person reads, at most 60 characters |
 | `hosting` | rarely | `page`, `component` or `data`. Left out, the type's default ([hosting.md](hosting.md)) |
 | `entry` | yes | The hidden page of a page integration, as a path in the site |
-| `module`, `hash`, `export` | component only | The `.wasm` file, its SHA-256 (64 lower-case hex digits), and the interface it exports. `check` compares `hash` with the file |
+| `module`, `hash`, `export` | component only | The `.wasm` file, its SHA-256 (64 lower-case hex digits), and the interface it exports. `check` compares `hash` with the file, and `hash` writes it |
 | `onTheFly` | yes | `true` lets the integration run for its own site alone, with no install, while the browser has none for what the site needs |
 | `background` | rarely | `true` asks to keep running with no tab of the site open. It is its own grant, asked at install |
 | `uses` | yes | The codes the integration calls: `{ "code", "optional"?, "why" }`. Each is a grant the person sees at install, and `why` is the one line shown beside it |
@@ -86,6 +86,7 @@ The fields every type has, from the contracts of the synced Orivon:
 ## What `hash` writes
 
 - **`assets[]`** lists every file of the site except the manifest, the entry and the ddoc. Each is a canonical path without its leading `/`, in byte order. A dot-file is never listed, and nothing under a dot folder but `.well-known/` is bundled. With nothing to list the member is left out, because the browser refuses an empty array. `check` warns about a file the list lacks.
+- **`hash` of an entry** that names a `module` or a `crx` is that file's SHA-256. `hash` writes it where it is missing or stale and keeps the rest of your manifest as you wrote it.
 - **`.well-known/orivon-ddoc.json`** is `{ "bundleHash", "leaves" }`: the bundle hash (`orivon-bundle-v1`) and one hash for each file, the manifest included. The ddoc is not a leaf of its own tree, and a manifest that lists it is refused.
 - **The bundle hash** is the identity of the folder everywhere: the Unpacked card, the Store's `pkg-hash`, and the verdict of a Web3 Score provider ([getting-judged.md](getting-judged.md)). Any byte changed in a listed file changes it, so run `hash` after every edit.
 

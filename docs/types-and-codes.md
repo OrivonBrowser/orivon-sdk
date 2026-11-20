@@ -10,7 +10,7 @@ For a developer choosing what to write: the eighteen integration types, the offi
 | [Namespaces and net servers](#namespaces-and-net-servers) | Write the two members that say where an entry answers and what it reaches |
 | [Declaring a code of your own](#declaring-a-code-of-your-own) | Define a code that is not official |
 
-The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). `scripts/docs.test.ts` fails when this page and that file disagree. Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) is the normative source.
+The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) is the normative source.
 
 ## The eighteen types
 
@@ -151,14 +151,20 @@ A list has at most 8 needs, each `{ "server": "host:port", "why": "...", "option
 
 A site defines its own code as `CODE@host`.
 
-1. **Define it.** Add a `standard` entry to the manifest that names the code, its module and the module's hash.
+1. **Define it.** Add a `standard` entry to the manifest that names the code and its module. `hash` writes the module's hash.
 2. **Provide it.** The integration that provides the code lists it in `codes`.
 
-The browser refuses a bare code that is not an official one. It refuses a code `@host` unless the site is `host`. The host is the site's own `https` host, with no port and no subdomain.
+The browser refuses a bare code that is not an official one. It refuses a code `@host` unless the site is `host`, the site's own `https` host with no port and no subdomain. It refuses a module whose `code` is not its entry's, and so does `check`.
 
-While your folder is loaded as an unpacked integration, the site is not your published host. The host is the one the Unpacked card shows. The code you write for testing ends in that host, and you change it once, to your own host, when you publish. `orivon-sdk check` reports a code defined elsewhere as a warning. This is a known friction of this SDK version.
+The SDK has no setting that fills the host in: the bundle is the bytes the browser reads. The host is written in each of these places, and a change of host changes them all, then `orivon-sdk hash`:
 
-Orivon's [Standard module page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/standard-boundary-module.md) holds the grammar and the module format. `@orivon/standards` validates a module (`validateModule`) and runs its vectors.
+- the manifest: the `standard` entry's `code`, the `codes` of the entry that provides it, the `code` of each `uses` that asks for it;
+- the module file: its `code`;
+- each page file that names it (`defineIntegration`, `use`), and your tests.
+
+While your folder is loaded as an unpacked integration, the site is not your published host: write the host the Unpacked card shows, and your own when you publish. `check` warns of a code defined elsewhere. `test` loads your own `standard` modules itself.
+
+`@orivon/standards` validates a module (`validateModule`) and runs its vectors.
 
 ## Next
 
@@ -168,7 +174,7 @@ Orivon's [Standard module page](https://github.com/OrivonBrowser/orivon-mvp/blob
 | [Testing](testing.md) | You run the vectors of a code |
 | [Templates](templates.md) | You want a starter project for a type |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/standard-boundary-module.md), what an official code is.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 

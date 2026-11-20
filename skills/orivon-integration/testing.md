@@ -27,6 +27,7 @@ t.close()
 ```
 
 - `t.close()` always: it puts the console and the globals back.
+- A code your own `standard` entry defines needs `siteDir: 'site'` in `createTestHost`, so its module is read; `orivon-sdk test` passes it itself.
 - A code the entry does not declare, a function the Standard does not define, or a second `provide` throws `invalid` at load, as in the browser.
 - Script what the integration asks of others with `answers: { 'CODE.function': value-or-function }`; `decline: ['CODE']` gives `null`, as when the person granted nothing. `t.uses` and `t.calls` say what was asked.
 - Test a refusal by catching it: `await expect(call()).rejects.toMatchObject({ code: 'invalid' })`.

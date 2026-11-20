@@ -1,12 +1,12 @@
 # The commands of `@orivon/sdk`
 
 What each `orivon-sdk` command checks, writes and prints. The command table, the exit codes and the project file are in
-the [package README](README.md). Every sentence a command prints is in `src/words.ts`.
+the [package README](README.md).
 
 ## `check`
 
-Each finding is one line, `problem`, `warning` or `hint`, then the file relative to the site folder and what is
-wrong, in the words the browser's loader uses where it has them. After the findings comes a summary,
+Each finding is one line, `problem`, `warning` or `hint`, then the file (relative to the site folder) and what is
+wrong, in the browser loader's words where it has them. After the findings comes a summary,
 
 ```
 1 integration · name-resolution · IPFS_0_1, NAMES_0_1 · 0 problems, 0 warnings
@@ -23,7 +23,7 @@ compatibility table) says it has no Unpacked integrations and names `orivon-sdk 
   site that no entry of `assets[]` lists (`hash` writes the list), the member counts.
 - **Every integration:** `id` grammar, length and uniqueness; `name`; every path (`entry`, `module`, `panel`,
   `icon`, `picture`, `runner`, `crx`) exists, stays inside the site and carries no `..`, `\` or leading `/` (decoded
-  as the browser decodes it: `a%20b.js` names `a b.js`); `hash` equals the SHA-256 of `module`; `icon` is within its
+  as the browser decodes it: `a%20b.js` names `a b.js`); `hash` equals the SHA-256 of `module`, and a standard's module its `code`; `icon` is within its
   size bound and an SVG, PNG, WebP or ICO by its first bytes; each `uses[]` code parses, is official or defined by a
   `standard` entry of the manifest, and says why.
 - **By type:** `namespaces` and a protocol's `net` as the install plan reads them (`.-bad` and `.uk` are refused, `*` and
@@ -58,23 +58,25 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 Prints one line, the string the browser's Unpacked card shows for the folder and the Store lists as `pkg-hash`:
 
 ```
-Bundle sha256:<64 hex> · <n> files · <manifest bytes> bytes
+Bundle sha256:<64 hex> · <n> files · <bytes> bytes
 ```
 
 The label is the card's. The hash is the browser's `orivon-bundle-v1`, computed by `src/synced/`'s copies of Orivon's files
-over every file of the site folder but the ddoc.
+over every file of the site folder but the ddoc; `<bytes>` totals them.
 
-- **What it lists:** every regular file, nested folders included, each at the path a request carries (`a b.js` is
+- **What it lists:** every regular file, nested folders included, each at its request path (`a b.js` is
   `a%20b.js`). A file or folder whose name starts with a dot is left out, except `.well-known/` at the top. Problems: a
   symbolic link, a folder named `node_modules` or, at the top, `out`, an `out` setting inside the site folder, a name the
   browser refuses on every platform (`:`, `|`, `\`, a trailing dot or space, a device name such as `CON.txt`, a case or
   Unicode clash), more than `MAX_BUNDLE_ENTRIES`, `MAX_ASSET_BYTES` or `MAX_BUNDLE_BYTES`,
   and a manifest that, with `assets[]` written, is larger than `MAX_MANIFEST_BYTES`.
 - **`assets[]`** is every file but the manifest, the entry and the ddoc, as a canonical path without its `/`, in byte
-  order, written into the manifest's text in the style it has, or right after `entry`; no other byte changes, so a
-  second run writes nothing. With nothing to list the member is removed: the browser refuses an empty array.
+  order, written into the manifest's text in the style it has, or right after `entry`. With nothing to list the member is
+  removed: the browser refuses an empty array.
+- **`hash` of an entry** is the SHA-256 of its `module` or `crx`, set in place or added after that member; no other byte changes, so a
+  second run writes nothing.
 - **The ddoc** is `{ "bundleHash", "leaves" }` as the browser reads it: a leaf for every file but the ddoc, the manifest included.
-- **`--check`** writes nothing, prints a problem for each of the two files that would change and exits 1, for CI.
+- **`--check`** writes nothing, names each stale member (`assets`, a `hash`, the ddoc) and exits 1, for CI.
 
 ## `pack`
 
@@ -102,7 +104,7 @@ Kubo is a problem and nothing is written; no `ipfs` on the PATH is a warning.
 
 `init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
 prints `wrote <dir> from the <template> template · <n> files` (every file, the ddoc among
-them: 13 for `name-resolution`), the files `hash` wrote (from the project's root), the hash line and the three commands to run
+them: 14 for `name-resolution`), the files `hash` wrote (from the project's root), the hash line and the three commands to run
 next. Each question of a template is a flag by its `key` in `template.json`. A question no flag answers is asked at a terminal
 (a refused answer again, three times at most) or, when standard input is a pipe or a file, answered by its next line, in
 the terminal's order; an empty line, the end of the input and `--yes` (which reads nothing) give the default. Refused, with
@@ -154,7 +156,7 @@ acme-names · NAMES_0_3: 1 vector passed, 1 skipped
 ## `dev`
 
 `dev [--no-watch] [--recipe]` does the work of `hash` and keeps it fresh while the site folder changes: it writes
-`assets[]` and the ddoc where they are stale, says which file it wrote, and prints the bundle hash and the steps that load
+`assets[]`, the module hashes and the ddoc where stale, names each file it wrote, and prints the bundle hash and the steps that load
 the folder into Orivon:
 
 ```

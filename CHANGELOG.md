@@ -247,6 +247,32 @@ All notable changes to this repository are recorded here. The format follows
 - The refusal of an asset or a bundle over its limit names the size and the limit, and one of two names that differ only in
   Unicode form or case names both with their code points. `hash`, `dev` and `init` print the files they wrote relative to
   the project's root (`site/.well-known/orivon.json`), as `pack` and `listing` print theirs.
+- `hash` writes the `hash` of every entry that names a `module` or a `crx` (a `standard`, a component, a library, an
+  extension), computed by the function `check` holds it to, into the manifest's own layout: where the member stands, or
+  right after `module` or `crx`, so a second run writes nothing. `hash --check` and `pack` name each member that is stale
+  (`assets`, a `hash` that is missing or differs with its entry and file, the ddoc), where `hash` left a `standard`
+  entry's hash for the developer to compute by hand.
+- The hash line of `hash`, `dev` and `init` counts the bytes of the bundle (every file the hash covers, the ddoc apart),
+  where it counted the manifest's.
+- `check` refuses a `standard` entry whose module is no valid standard or defines another code than the entry's, in the
+  browser's words (`<module> defines <found>, and the site declared <code>.`); the browser refuses both at install.
+- `test` reads the modules of the project's own `standard` entries itself, and says which the browser would refuse where
+  it said the code had no standard. `createTestHost` takes `siteDir` for the same in a project's own tests; `modules`
+  stays for standards from outside the project.
+- `check` holds a `search` entry's `url` and `suggest`, and a `data-gathering` entry's `endpoint`, to the browser's rule
+  for an https address, in its words: 1 to 2048 characters, no white space or unsafe character, written `https://`, no
+  user name or password. The rule comes through the sync like the others: `src/loader/manifest/support.ts` is the ninth
+  source recorded for the compatibility table, whose entry holds `httpsUrlRule` (an entry synced before it leaves the rule
+  off), and `packages/standards/README.md` names it.
+- `docs/types-and-codes.md` lists every place a site's own code `CODE@host` is written (the manifest's `standard` entry,
+  `codes` and `uses`, the module file, the pages and the tests). The SDK sets none of them for you, so that the bundle is
+  the bytes the browser reads.
+- The `name-resolution` template ships without `onTheFly`, which the browser's own lookups never reach, so a name
+  of its table is now answered. Its table answers `shop` with an `ipfs` record for a small site shipped beside it
+  (`sample-site/`, with the steps to publish that folder or any CID) and `docs` with an `ipv4` record, and its README lists
+  the record types and value forms of the synced Orivon and says what `onTheFly` would and would not do. The template
+  writes 14 files where it wrote 13, and its packed CID changes, from `bafybeifw6mcwovz5xt3mwlypdavypoevacb6hrtc3hxps2z3vq3q7r2gbq`
+  to `bafybeigol6zq3bxk3rwqe2gzbfslmolsuqcsf3e5d6mae2ztxyorgqozdq`.
 
 ### Synced from Orivon
 
