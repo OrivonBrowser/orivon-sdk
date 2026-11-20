@@ -39,7 +39,7 @@ describe('the template READMEs', () => {
 
     it('loads the folder in the browser by its words, or by the recipe `dev` prints', async () => {
       const load = section(await readme(), 'Load it in Orivon').replace(/\s+(?!\d\. )/g, ' ')
-      expect(load).toContain('If `orivon-sdk dev` prints a recipe, follow it: the Orivon this SDK is synced to has no Unpacked integrations yet.')
+      expect(load).toContain('If `orivon-sdk dev` prints a recipe, follow it: the Orivon it targets cannot load a folder.')
       expect(load).toContain('1. In Settings > Developer, turn on "Unpacked integrations" (once).')
       expect(load).toContain('2. Open the Unpacked view of Integrations.')
       expect(load).toContain('3. Press `Add folder...` and choose `site/`.')

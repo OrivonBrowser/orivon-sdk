@@ -72,8 +72,8 @@ be held here: that the manifest, `src/lib.rs` and the build output agree. It run
 
 ## Load it in Orivon
 
-Build first, so `site/logic/` holds the module and its output. If `orivon-sdk dev` prints a recipe, follow it: the Orivon this SDK is
-synced to has no Unpacked integrations yet. Otherwise:
+Build first, so `site/logic/` holds the module and its output. If `orivon-sdk dev` prints a recipe, follow it: the Orivon it targets
+cannot load a folder. Otherwise:
 
 1. In Settings > Developer, turn on "Unpacked integrations" (once).
 2. Open the Unpacked view of Integrations.

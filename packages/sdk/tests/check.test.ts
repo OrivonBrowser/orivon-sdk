@@ -137,7 +137,7 @@ describe('check run', () => {
   })
 
   it('closes by saying the targeted Orivon has no Unpacked integrations, and where the from-source steps are, when it has none or does not say', async () => {
-    const said = 'The browser\'s install plan runs more checks, and the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps.'
+    const said = 'The browser\'s install plan runs more checks, and the targeted Orivon has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps.'
     const none = capture(FIXTURES)
     expect(await run(parsed({ config: 'good/orivon-sdk.json' }), none.io, [{ ...REAL, developerMode: false }])).toBe(0)
     expect(none.out.at(-1)).toBe(said)

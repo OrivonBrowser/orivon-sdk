@@ -192,7 +192,7 @@ describe('test on entries that have no page to run', () => {
       await testRun(parsed.parsed, { cwd: root, env: NO_ENV, out: (line) => out.push(line), err: () => undefined }, [{ ...latest, developerMode }])
       return out[0]
     }
-    expect(await firstLine(false)).toBe('wasm-names: component, which only the browser runs, and the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps')
+    expect(await firstLine(false)).toBe('wasm-names: component, which only the browser runs, and the targeted Orivon has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps')
     expect(await firstLine(true)).toBe('wasm-names: component, turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to test it')
   })
 

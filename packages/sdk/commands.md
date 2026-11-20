@@ -10,13 +10,13 @@ wrong, in the words the browser's loader uses where it has them. After the findi
 
 ```
 1 integration · name-resolution · IPFS_0_1, NAMES_0_1 · 0 problems, 0 warnings
-The browser's install plan runs more checks, and the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps.
+The browser's install plan runs more checks: turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to see its verdict.
 ```
 
 and the exit code is 1 when there is a problem, and 2 when the command line is wrong: an unknown option or target. The last
-line follows the targeted Orivon: one that loads a folder (`developerMode` in the compatibility table) gets `The browser's
-install plan runs more checks: turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add
-folder..., to see its verdict.` The checks:
+line follows the targeted Orivon: one that cannot load a folder (`developerMode` false in the compatibility table) gets
+`The browser's install plan runs more checks, and the targeted Orivon has no Unpacked integrations: orivon-sdk dev --recipe
+prints the from-source steps.` The checks:
 
 - **The manifest file:** missing, not UTF-8, not valid JSON (with the line and column), not an object.
 - **The root:** `orivonApiVersion` is 0, `id` is a package name, `name`, `version`, `entry` exists in the site,

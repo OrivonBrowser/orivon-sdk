@@ -174,7 +174,7 @@ export const ORIVON_CARD_HASH_LABEL = 'Bundle'
 /** What a person does in an Orivon that loads a folder, as one clause. */
 export const LOAD_FOLDER = `turn on "${ORIVON_SETTING}" (${ORIVON_SETTING_PATH}), then ${ORIVON_UNPACKED_VIEW} > ${ORIVON_ADD_FOLDER}`
 /** What is true of an Orivon that does not, as one clause. */
-export const NO_UNPACKED = 'the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps'
+export const NO_UNPACKED = 'the targeted Orivon has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps'
 
 // --- the report of check ------------------------------------------------------------------------------------
 
