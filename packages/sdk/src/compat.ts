@@ -37,6 +37,8 @@ export interface CompatEntry {
   /** The pattern the label of a namespace must match for the install plan to route it, and the characters the manifest reader refuses in a text; entries synced before the fields existed say nothing. */
   namespaceLabelPattern?: string
   unsafeTextPattern?: string
+  /** The longest address the manifest reader accepts where it asks for an https: URL, whose other rules the SDK reproduces; an entry synced before the field existed leaves the rule off. */
+  httpsUrlRule?: { maxLength: number }
   /** The package the browser asks which top-level domains the internet's DNS answers, and its version; an entry synced before the field existed says nothing. */
   publicSuffixList?: { package: string, version: string }
 }

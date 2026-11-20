@@ -5,7 +5,7 @@
 // the two-letter labels ISO 3166-1 holds (iso-3166-codes.ts) and the most bytes
 // a manifest may have (`MAX_MANIFEST_BYTES` in manifest.ts), what each type may reach
 // (reach-tables.ts), the grammar of a namespace the install plan routes (protocol.ts)
-// and the rule that puts a resolver below the engine (reserved.ts).
+// the rule that puts a resolver below the engine (reserved.ts) and the rule an https: address of a manifest passes (support.ts).
 // Each is read from the syntax tree and compared with the exact shape it has
 // today; anything else stops the sync.
 import ts from 'typescript'
@@ -19,6 +19,7 @@ export const ISO_CODES = 'src/protocols/iso-3166-codes.ts'
 export const REACH_TABLES = 'src/main/integrations/reach-tables.ts'
 export const PROTOCOL_SOURCE = 'src/protocols/protocol.ts'
 export const ENGINE_RULE_SOURCE = 'src/integrations/reserved.ts'
+export const HTTPS_URL_SOURCE = 'src/loader/manifest/support.ts'
 /** Where `MAX_BUNDLE_ENTRIES`, the one name `MAX_MANIFEST_BYTES` takes from another file, is read: the browser's own file, as this repository holds it. */
 export const SYNCED_CANONICAL_PATH = 'packages/sdk/src/synced/canonical-path.ts'
 
@@ -329,4 +330,38 @@ export function readEngineFirstRule (text: string): { package: string } {
     return fail(ENGINE_RULE_SOURCE, `isEngineFirstNamespace is no longer ${ENGINE_FIRST_STATEMENTS.map((statement) => `\`${statement}\``).join(', ')}`)
   }
   return { package: from.moduleSpecifier.text }
+}
+
+/** The statements of `httpsUrlRejection` the SDK reproduces: the refusals of an https: address, in the order the manifest reader makes them. */
+const HTTPS_URL_STATEMENTS = [
+  'if (issues.length === 0 || issues.length > MAX_ISSUES_LENGTH) return `must be 1 to ${MAX_ISSUES_LENGTH} characters`',
+  "if (UNSAFE_TEXT_CHARS.test(issues) || /\\s/.test(issues)) return 'must not contain whitespace or an unsafe character (a control code, bidi override or zero-width character)'",
+  'let url: URL',
+  "try { url = new URL(issues) } catch { return 'is not an absolute URL' }",
+  "if (url.protocol !== 'https:' || !issues.startsWith('https://')) return 'must be an https: URL written with \"https://\"'",
+  "if (url.username !== '' || url.password !== '') return 'must not carry a user name or password'",
+  'return null'
+] as const
+
+/**
+ * The longest address `httpsUrlRejection` takes (`MAX_ISSUES_LENGTH`), after checking that the function is the statements the SDK reproduces and that
+ * its characters are `UNSAFE_TEXT_CHARS` of the manifest reader, the pattern already recorded.
+ */
+export function readHttpsUrlRule (text: string): { maxLength: number } {
+  const source = parseSource(text, HTTPS_URL_SOURCE)
+  const declaration = source.statements.find((statement): statement is ts.FunctionDeclaration => ts.isFunctionDeclaration(statement) && statement.name?.text === 'httpsUrlRejection')
+  if (declaration?.body === undefined) return fail(HTTPS_URL_SOURCE, 'has no function `httpsUrlRejection`')
+  const written = declaration.body.statements.map((statement) => normalized(statement, source))
+  if (written.length !== HTTPS_URL_STATEMENTS.length || written.some((statement, index) => statement !== HTTPS_URL_STATEMENTS[index])) {
+    return fail(HTTPS_URL_SOURCE, `httpsUrlRejection is no longer ${HTTPS_URL_STATEMENTS.map((statement) => `\`${statement}\``).join(', ')}`)
+  }
+  const fromManifest = source.statements.filter(ts.isImportDeclaration).some((statement) => {
+    const bindings = statement.importClause?.namedBindings
+    return ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === './manifest.js' && bindings !== undefined && ts.isNamedImports(bindings) && bindings.elements.some((element) => element.name.text === 'UNSAFE_TEXT_CHARS' && element.propertyName === undefined)
+  })
+  if (!fromManifest) return fail(HTTPS_URL_SOURCE, 'no longer imports `UNSAFE_TEXT_CHARS` from `./manifest.js`')
+  const initializer = constInitializer(source, 'MAX_ISSUES_LENGTH')
+  if (initializer === undefined) return fail(HTTPS_URL_SOURCE, 'has no `const MAX_ISSUES_LENGTH`')
+  const value = literalOf(initializer, HTTPS_URL_SOURCE, 'MAX_ISSUES_LENGTH')
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? { maxLength: value } : fail(HTTPS_URL_SOURCE, `MAX_ISSUES_LENGTH is ${JSON.stringify(value)}, which is no length`)
 }

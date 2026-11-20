@@ -4,7 +4,7 @@
 // per commit, so a tool can tell what an older Orivon accepted; an entry for a
 // commit not yet public is dropped once a sync lands on a public one, because
 // no release ever ran it.
-import { DATA_WHEN_NO_CODE, readBundleEntries, readEngineFirstRule, readHostingRule, readManifestBytes, readNamespaceLabelPattern, readReachClasses, readReservedNames, readRunnable, readTwoLetterLabels, readUnsafeTextPattern } from './compat-sources.ts'
+import { DATA_WHEN_NO_CODE, readBundleEntries, readEngineFirstRule, readHostingRule, readHttpsUrlRule, readManifestBytes, readNamespaceLabelPattern, readReachClasses, readReservedNames, readRunnable, readTwoLetterLabels, readUnsafeTextPattern } from './compat-sources.ts'
 import type { HostingRule } from './compat-sources.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape, readNetNeedShape } from './compat-contracts.ts'
 import type { ContractConstants, IntegrationShape, ManifestShape, ShapeProperty, SourceText } from './compat-contracts.ts'
@@ -49,6 +49,8 @@ export interface CompatEntry {
   namespaceLabelPattern: string
   /** The characters the manifest reader refuses in a text a person reads (`UNSAFE_TEXT_CHARS`), as the pattern of a regular expression. */
   unsafeTextPattern: string
+  /** What an https: address of a manifest must be, beside `unsafeTextPattern`: the most characters it may have (`httpsUrlRejection`). */
+  httpsUrlRule: { maxLength: number }
   /** The package whose public suffix list decides which top-level domains the internet's DNS answers (`isEngineFirstNamespace`), and the version Orivon pins it to. */
   publicSuffixList: { package: string, version: string }
   /** Whether this Orivon can load an integration from a folder on the computer (`DEVELOPER_MODE_DIR` exists at the commit). The name is the field's, not a screen's. */
@@ -74,6 +76,8 @@ export interface CompatInputs {
   reachTables: string
   protocolSource: string
   engineRuleSource: string
+  /** `src/loader/manifest/support.ts`, where `httpsUrlRejection` is. */
+  httpsUrlSource: string
   publicSuffixVersion: string
   developerMode: boolean
   officialCodes: readonly string[]
@@ -139,6 +143,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     reachClass: reachTable(readReachClasses(inputs.reachTables), constants.integrationTypes),
     namespaceLabelPattern: readNamespaceLabelPattern(inputs.protocolSource),
     unsafeTextPattern: readUnsafeTextPattern(inputs.manifestParser),
+    httpsUrlRule: readHttpsUrlRule(inputs.httpsUrlSource),
     publicSuffixList: { package: readEngineFirstRule(inputs.engineRuleSource).package, version: inputs.publicSuffixVersion },
     developerMode: inputs.developerMode
   }

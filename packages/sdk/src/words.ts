@@ -156,6 +156,12 @@ export const namespaceEngineFirst = (at: string, got: string): string =>
 export const schemeGrammar = (at: string, rule: string, got: unknown): string => `${at} must be ${rule}, got ${shown(got)}`
 export const schemeReserved = (at: string, got: string): string => `${at} ${shown(got)} is a scheme the browser already means something by`
 export const textLength = (path: string, max: number, length: number): string => `${path} must be 1-${String(max)} characters, got ${String(length)}`
+export const httpsUrlLength = (max: number): string => `must be 1 to ${String(max)} characters`
+export const HTTPS_URL_UNSAFE = 'must not contain whitespace or an unsafe character (a control code, bidi override or zero-width character)'
+export const HTTPS_URL_NOT_ABSOLUTE = 'is not an absolute URL'
+export const HTTPS_URL_SCHEME = 'must be an https: URL written with "https://"'
+export const HTTPS_URL_CREDENTIALS = 'must not carry a user name or password'
+export const httpsUrlRefused = (at: string, reason: string, got: string): string => `${at} ${reason}: ${shown(got)}`
 export const textUnsafe = (path: string): string => `${path} contains an unsafe character (a control code, bidi override or zero-width character)`
 export const textBlank = (path: string): string => `${path} must contain a non-whitespace character`
 export const listTooLong = (path: string, count: number, max: number): string => `${path} has ${String(count)} entries, more than the ${String(max)} allowed`
