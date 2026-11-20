@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { generate } from './sync/generate.ts'
 import { MANIFEST } from './sync/manifest.ts'
-import { orivonTree, storeTree } from './sync/orivon-fixture.ts'
+import { PUBLIC_SUFFIX_VERSION, orivonTree, storeTree } from './sync/orivon-fixture.ts'
 import { buildPlan } from './sync/plan.ts'
 import { compatLine } from './sync/readme-line.ts'
 import { REPOSITORY, serializeSourceFile, sha256 } from './sync/source-file.ts'
@@ -50,7 +50,7 @@ const entriesOf = (plan: readonly { from: string, to: string, upstreamHash: stri
 function build (published: boolean): Record<string, string> {
   const planned = buildPlan(bytesOf(orivonTree()), MANIFEST, FIXTURE_COMMIT)
   const storePlanned = buildPlan(bytesOf(storeTree()), MANIFEST, FIXTURE_STORE_COMMIT, 'store')
-  const generated = generate(new Map(planned.map((file) => [file.to, file.here])), { commit: FIXTURE_COMMIT, orivonVersion: FIXTURE_ORIVON_VERSION, published, syncedAt: FIXTURE_SYNCED_AT }, undefined)
+  const generated = generate(new Map(planned.map((file) => [file.to, file.here])), { commit: FIXTURE_COMMIT, orivonVersion: FIXTURE_ORIVON_VERSION, published, syncedAt: FIXTURE_SYNCED_AT, publicSuffixVersion: PUBLIC_SUFFIX_VERSION }, undefined)
   const source = {
     repository: REPOSITORY,
     commit: FIXTURE_COMMIT,

@@ -14,7 +14,7 @@ describe('MANIFEST', () => {
     const standards = MANIFEST.filter((entry) => entry.to.startsWith('packages/standards/'))
     expect(standards.map((entry) => entry.from).sort()).toEqual([
       'src/broker/policy/standard-code.ts',
-      ...['call-shape', 'canonical-json', 'conformance', 'floors', 'meter', 'module-format', 'registry', 'type-spec', 'validate-decoder', 'validate-meter',
+      ...['call-shape', 'canonical-json', 'conformance', 'floors', 'meter', 'module-format', 'net-need', 'registry', 'type-spec', 'validate-decoder', 'validate-meter',
         'validate-module', 'validate-support', 'wasm-limits'].map((name) => `src/standards/${name}.ts`),
       'src/standards/decoders/hidden-characters.ts',
       'src/standards/official/*.json',
@@ -41,16 +41,19 @@ describe('MANIFEST', () => {
     expect(entriesOf(MANIFEST, 'orivon').length + store.length).toBe(MANIFEST.length)
   })
 
-  it('records the five sources the compatibility table is read from, per commit, outside any package', () => {
+  it('records the eight sources the compatibility table is read from, per commit, outside any package', () => {
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true)
     expect(recorded.map((entry) => [entry.from, entry.to])).toEqual([
       ['src/main/integrations/install-plan.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/integrations.ts', COMPAT_INPUTS_DIR],
       ['src/protocols/reserved-names.ts', COMPAT_INPUTS_DIR],
       ['src/protocols/iso-3166-codes.ts', COMPAT_INPUTS_DIR],
-      ['src/loader/manifest/manifest.ts', COMPAT_INPUTS_DIR]
+      ['src/loader/manifest/manifest.ts', COMPAT_INPUTS_DIR],
+      ['src/main/integrations/reach-tables.ts', COMPAT_INPUTS_DIR],
+      ['src/protocols/protocol.ts', COMPAT_INPUTS_DIR],
+      ['src/integrations/reserved.ts', COMPAT_INPUTS_DIR]
     ])
-    expect(recorded.map((entry) => packageOf(entry))).toEqual([undefined, undefined, undefined, undefined, undefined])
+    expect(recorded.map((entry) => packageOf(entry))).toEqual(recorded.map(() => undefined))
   })
 
   it('can be run, and owns the directories of the copies and of the recorded sources', () => {

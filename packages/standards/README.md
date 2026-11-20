@@ -30,6 +30,8 @@ the repository root. If a module is wrong, the fix belongs to Orivon; the next s
 - `src/module-format.ts`, `src/type-spec.ts`: the shape of a module and the bounded type language it
   describes values in (boolean, number, integer, string, bytes, enum, nullable, array, object).
 - `src/standard-code.ts`: the grammar of a code and which provided code serves which requested one.
+- `src/net-need.ts`: the grammar of a server a protocol declares (`parseNetServer`), the bounds of its `net` list and
+  what an absent, an empty and a named list reach (`protocolReachOf`).
 - `generated/codes.ts` and `generated/compat.json`, below.
 
 The files of Orivon's standards folder that read broker or protocol state (the risk table, call context,
@@ -40,7 +42,7 @@ record identity and record types, schemes, agent modes) are not copied;
 
 | Import | What it gives |
 |---|---|
-| `@orivon/standards` | `runConformance`, `validateModule`, `checkArgs`, `checkResult`, the official registry and modules, the code grammar, and the types `StandardModule`, `FunctionSpec`, `BehaviourVector` and `TypeSpec` |
+| `@orivon/standards` | `runConformance`, `validateModule`, `checkArgs`, `checkResult`, the official registry and modules, the code grammar, `parseNetServer` and `protocolReachOf`, and the types `StandardModule`, `FunctionSpec`, `BehaviourVector` and `TypeSpec` |
 | `@orivon/standards/codes` | `Codes` and `CODE_META`, below |
 | `@orivon/standards/compat` | the compatibility table, below |
 
@@ -67,8 +69,12 @@ same for the manifest's own root properties, with `required`), and the names Ori
 `reservedTopLevelDomains`, `reservedSchemes`, `reservedSchemePrefixes` and `reservedTwoLetterLabels` (the two-letter
 labels ISO 3166-1 holds, read from Orivon's `src/protocols/iso-3166-codes.ts`); and `developerMode`, whether that
 Orivon can load an integration from a folder on the computer (the sync records whether `src/main/unpacked/` exists
-at the commit). The five Orivon sources that state `runnable`, the default hosting, the reserved names, the two-letter labels and the
-manifest size limit are recorded under
+at the commit). Five more fields say what a check needs to refuse as the browser does: `netNeedShape` (the members of a server
+a protocol reaches), `reachClass` (what each type can reach in the browser's own table: `logic`, `egress` or `open`),
+`namespaceLabelPattern` (the label the install plan routes), `unsafeTextPattern` (the characters a text may not hold) and
+`publicSuffixList` (the package that says which top-level domains the internet's DNS answers, with the version Orivon pins,
+read from its `package.json`). The eight Orivon sources that state `runnable`, the default hosting, the reserved names, the
+two-letter labels, the manifest size limit, the reach table, the label pattern and the engine rule are recorded under
 `scripts/sync/compat-inputs/<short sha>/` and read with the TypeScript parser; when any changes shape
 the sync stops and says what changed, so the table never holds a guess.
 

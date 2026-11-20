@@ -34,8 +34,8 @@ Where to look for more:
 | Code | Meaning |
 |---|---|
 | 0 | Nothing found. A warning or a hint does not change the code. |
-| 1 | At least one problem was found. |
-| 2 | The command line was wrong: an unknown command or option, a missing value or folder, an unknown template or target. |
+| 1 | At least one problem was found. That includes a project file whose `orivon` names no synced Orivon, and a `pack` or `listing` that stopped because `check` finds a problem. |
+| 2 | The command line was wrong: an unknown command or option, a missing value or folder, an unknown template, an unknown `--target`, a `test --code` or `--entry` that names nothing the manifest has. |
 
 ## `init`
 
@@ -61,7 +61,7 @@ orivon-sdk check [--target <commit|version>] [--score-hints] [--config <path>]
 
 - **Options:** `--target` names the Orivon the manifest is checked against ([versioning.md](versioning.md)). `--score-hints` adds hints about what caps a Web3 Score level ([getting-judged.md](getting-judged.md)).
 - **Writes:** nothing.
-- **Exit 1:** there is a problem.
+- **Exit 1:** there is a problem, or `orivon` in the project file names no Orivon the SDK holds. An unknown `--target` is exit 2.
 
 ## `doctor`
 
@@ -98,7 +98,7 @@ orivon-sdk pack [--kubo] [--config <path>]
 
 - **Writes:** `<out>/<package>-<version>.car` and `<out>/pack.json`. It prints the CID and the package hash.
 - **`--kubo`:** also asks Kubo for the CID.
-- **Exit 1:** `hash --check` would fail, or Kubo computes another CID (nothing is written).
+- **Exit 1:** `hash --check` would fail, `check` finds a problem in the project (the line says to run it), or Kubo computes another CID (nothing is written).
 
 ## `listing`
 
@@ -109,7 +109,7 @@ orivon-sdk listing [--interactions-id <n>] [--config <path>]
 > write the Store listing draft for the packed bundle and say whether the Store's reader accepts it
 
 - **Writes:** `<out>/listing.draft.json`, from the manifest, `<out>/pack.json` and `listing` of the project file.
-- **Exit 1:** the Store's reader refuses the draft (the draft stays), or `pack.json` is of another state of the folder.
+- **Exit 1:** `check` finds a problem in the project (the line says to run it), the Store's reader refuses the draft (the draft stays), or `pack.json` is of another state of the folder.
 
 ## `test`
 
@@ -122,6 +122,7 @@ orivon-sdk test [--live] [--code <CODE>] [--entry <id>] [--config <path>]
 - **Options:** `--live` also runs the vectors that need the real network. `--code` and `--entry` keep one code or one integration.
 - **Writes:** nothing.
 - **Exit 1:** a failed vector, or an entry whose scripts throw ([testing.md](testing.md)).
+- **Exit 2:** `--code` or `--entry` names a code or an integration the manifest does not have.
 
 ## `dev`
 

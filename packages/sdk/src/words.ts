@@ -147,8 +147,18 @@ export const NAMESPACE_EXAMPLE = '.acme'
 export const namespaceGrammar = (at: string, got: unknown): string => `${at} must be a dot and a lower-case label such as ${shown(NAMESPACE_EXAMPLE)}, or "*" for every other name, got ${shown(got)}`
 export const namespaceReserved = (at: string, got: string): string => `${at} ${shown(got)} is a name no resolver may claim: the browser keeps it for special use`
 export const namespaceCountry = (at: string, got: string): string => `${at} ${shown(got)} is a name no resolver may claim: a two-letter label ISO 3166-1 holds is a country's own`
+export const namespaceUnroutable = (at: string, got: string): string => `${at} ${shown(got)} is not a name Orivon can route: it starts with a letter, holds only letters, digits and hyphens, and does not end in a hyphen`
+export const namespaceEngineFirst = (at: string, got: string): string =>
+  `${at} ${shown(got)} ${got === '*' ? 'covers every other name, which' : 'is a name that'} the internet's DNS answers: the browser puts a resolver of it below its own engine row, where it is never asked until the person moves it above`
 export const schemeGrammar = (at: string, rule: string, got: unknown): string => `${at} must be ${rule}, got ${shown(got)}`
 export const schemeReserved = (at: string, got: string): string => `${at} ${shown(got)} is a scheme the browser already means something by`
+export const textLength = (path: string, max: number, length: number): string => `${path} must be 1-${String(max)} characters, got ${String(length)}`
+export const textUnsafe = (path: string): string => `${path} contains an unsafe character (a control code, bidi override or zero-width character)`
+export const textBlank = (path: string): string => `${path} must contain a non-whitespace character`
+export const listTooLong = (path: string, count: number, max: number): string => `${path} has ${String(count)} entries, more than the ${String(max)} allowed`
+export const netServerGrammar = (at: string, got: unknown): string =>
+  `${at}.server must be one lower-case host name and one port, such as rpc.example.org:9545 (no wildcard, address, path or range), got ${shown(got)}`
+export const netServerRepeats = (at: string, got: string): string => `${at}.server repeats an earlier need: ${shown(got)}`
 export const tunnelNeedsTcp = (at: string): string => `${at}.kinds must include "tcp": a tunnel carries the browser's own traffic over it`
 export const SCHEME_RULE_PROTOCOL = 'a lower-case letter, then lower-case letters and digits, at most 31 characters in all'
 export const SCHEME_RULE_LINK = 'a lower-case letter, then lower-case letters, digits, "+", "." or "-"'
@@ -162,8 +172,12 @@ export const codeUnknownToTarget = (at: string, code: string, target: string): s
 // --- hints ----------------------------------------------------------------------------------------------------
 
 export const hintNet = (at: string, id: string): string => `${at} (${id}) reaches servers of its own: a provider rates an integration that does at Level 3 at most`
+export const hintAnyServer = (at: string, id: string): string =>
+  `${at} (${id}) declares no net list, so its sockets reach any public server: a provider rates an integration that reaches servers of its own at Level 3 at most; list the servers in net to narrow it`
+export const hintMayReach = (at: string, id: string, type: string): string =>
+  `${at} (${id}) is a ${type}, which can reach servers of its own: a provider rates one that relies on a server at Level 3 at most, and check cannot tell whether yours does`
 export const hintNoGit = (): string => `${CONFIG_FILE} has no listing.git: a provider reads the source from it, and an integration with none is rated Level 1 at most`
-export const hintNoNet = (at: string, id: string): string => `${at} (${id}) declares no net server: it is eligible for Level 4`
+export const hintReachesNothing = (at: string, id: string): string => `${at} (${id}) reaches no server of its own: it is eligible for Level 4`
 export const HINT_NOT_A_RATING = 'These hints are not a rating: the level comes from a Web3 Score provider\'s own file, and the integration\'s declaration is never read for it. With no rating the integration reads "Integration not rated".'
 
 // --- loading a folder in Orivon ---------------------------------------------------------------------------
@@ -261,6 +275,9 @@ export const limitAsset = (path: string, bytes: number, max: number): string => 
 export const limitBundle = (bytes: number, max: number): string => `bundle exceeds MAX_BUNDLE_BYTES (${String(bytes)} > ${String(max)} bytes, ${mebibytes(max)})`
 export const manifestTooBig = (bytes: number, max: number): string => `manifest exceeds ${String(max)} bytes: it is ${String(bytes)} with the assets[] orivon-sdk hash writes, and the browser refuses a larger one`
 export const packNeedsHash = 'pack packs what hash declared and the site folder differs from it: run orivon-sdk hash first'
+/** The line `pack` and `listing` print when `check` finds problems in the project, before they write anything. */
+export const checkFirst = (count: number, command: string): string =>
+  `orivon-sdk check finds ${counted(count, 'problem')} in this project, which the browser refuses: run orivon-sdk check and fix ${count === 1 ? 'it' : 'them'}, then run ${command} again`
 export const packName = (id: string, version: string): string => `id ${shown(id)} and version ${shown(version)} name the CAR file: use letters, digits and . _ + - only`
 export const packCarLine = (path: string, files: number, blocks: number, bytes: number): string => `car ${path} · ${counted(files, 'file')} · ${counted(blocks, 'block')} · ${counted(bytes, 'byte')}`
 export const packCid = (cid: string): string => `CID ${cid}`
@@ -386,6 +403,7 @@ export const initAnswer = (key: string, value: string, hint: string): string => 
 export const initPackageRefused = (value: string): string => `package ${shown(value)} is not a package name an integration may take: ${PACKAGE_NAME_RULE}, not starting with "orivon." or with a number`
 const NAMESPACE_OPEN = `use a label of your own, such as ${shown(NAMESPACE_EXAMPLE)}`
 export const initNamespaceReserved = (value: string): string => `${namespaceReserved('namespace', value)}; ${NAMESPACE_OPEN}`
+export const initNamespaceUnroutable = (value: string): string => `${namespaceUnroutable('namespace', value)}; ${NAMESPACE_OPEN}`
 export const initNamespaceCountry = (value: string): string => `${namespaceCountry('namespace', value)}; ${NAMESPACE_OPEN}`
 export const initPrompt = (label: string, fallback: string): string => `${label} [${fallback}]: `
 export const initNoAnswer = (key: string): string => `no answer for ${key}: the input ended`

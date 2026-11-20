@@ -151,15 +151,18 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integrations.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/iso-3166-codes.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/manifest.ts`,
-      `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved-names.ts`
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/protocol.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/reach-tables.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved-names.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved.ts`
     ])
-    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([`${next.slice(0, 9)}/install-plan.ts`, `${next.slice(0, 9)}/integrations.ts`, `${next.slice(0, 9)}/iso-3166-codes.ts`, `${next.slice(0, 9)}/manifest.ts`, `${next.slice(0, 9)}/reserved-names.ts`])
+    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([`${next.slice(0, 9)}/install-plan.ts`, `${next.slice(0, 9)}/integrations.ts`, `${next.slice(0, 9)}/iso-3166-codes.ts`, `${next.slice(0, 9)}/manifest.ts`, `${next.slice(0, 9)}/protocol.ts`, `${next.slice(0, 9)}/reach-tables.ts`, `${next.slice(0, 9)}/reserved-names.ts`, `${next.slice(0, 9)}/reserved.ts`])
     expect(await sourceOf(root)).toMatchObject({ commit: next, orivonVersion: '0.5.0', syncedAt: '2026-09-09T09:09:09.000Z' })
     const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8')
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/6 new, 1 changed, \d+ unchanged, 6 removed; 1 of 2 generated files rewritten/)
+    expect(summarize(result)).toMatch(/9 new, 1 changed, \d+ unchanged, 9 removed; 1 of 2 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -175,7 +178,10 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integrations.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/iso-3166-codes.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/manifest.ts`,
-      `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved-names.ts`
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/protocol.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/reach-tables.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved-names.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved.ts`
     ])
     expect(result.generated.map((entry) => entry.status)).toEqual(['same', 'changed'])
   })
@@ -192,6 +198,17 @@ describe('runSync', () => {
     await runSync({ checkout, root, store, compatPages: [], now: LATER })
     expect(await entries()).toEqual([[first, false], [next, true]])
     expect(await checkSynced(root)).toEqual([])
+  })
+
+  it('records the version of the public suffix package Orivon pins at the commit, and stops, writing nothing, when it pins no exact version', async () => {
+    const { root: checkout, commit } = await makeCheckout(ORIVON)
+    const root = await makeTree(SDK)
+    await runSync({ checkout, root, now: NOW })
+    expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]?.publicSuffixList).toEqual({ package: 'tldts', version: '7.4.16' })
+    const next = await commitFiles(checkout, { 'package.json': JSON.stringify({ name: 'orivon', dependencies: { tldts: '^7.5.0' } }) })
+    setPublic(checkout, next)
+    await expect(runSync({ checkout, root, now: LATER })).rejects.toThrow(`package.json at ${next} of ${checkout} does not pin "tldts" to one exact version in its dependencies`)
+    expect((await sourceOf(root)).commit).toBe(commit)
   })
 
   it('writes nothing in a dry run, and says what it would do', async () => {

@@ -3,14 +3,16 @@
 // the one the template freezes (`smoke.cid` in its template.json), and the draft must pass the Store's reader.
 // The project's own test file then runs under vitest, which a developer installs beside it; here the repository's copy is linked in.
 // A template that needs a build the smoke does not run (a component) freezes `smoke.expectCheck`: `check` must then end with exactly one
-// problem, and that problem must name the text it holds (the module the build would write), so the rest of the path still runs.
-// A template or the page runtime that changes on purpose changes the CID: freeze the new one in template.json.
+// problem, and that problem must name the text it holds (the module the build would write). `pack` and `listing` must refuse the
+// project and say to run `check`, so no CID exists to compare: the bundle hash `hash --check` prints is frozen instead, as `smoke.bundleHash`.
+// A template or the page runtime that changes on purpose changes the CID or the hash: freeze the new one in template.json.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
+import { checkFirst } from '../packages/sdk/src/words.ts'
 
 export const TEMPLATES = join(REPO_ROOT, 'templates')
 const CLI = join(REPO_ROOT, 'packages', 'sdk', 'src', 'cli.ts')
@@ -22,6 +24,8 @@ export interface SmokeResult {
   problems: string[]
   /** The CID of the packed bundle, when the path got as far as `pack`. */
   cid?: string
+  /** The bundle hash `hash --check` printed, for a template `pack` must refuse. */
+  bundleHash?: string
   /** The folder the project was written to, kept when something failed. */
   kept?: string
 }
@@ -39,19 +43,30 @@ export function templateNames (root: string = TEMPLATES): string[] {
   }
 }
 
-function frozenCid (name: string): string | undefined {
+/** What a template freezes under `smoke`, as the text `key` holds there. */
+function frozen (name: string, key: string): string | undefined {
   try {
-    const meta = JSON.parse(readFileSync(join(TEMPLATES, name, 'template.json'), 'utf8')) as { smoke?: { cid?: unknown } }
-    return typeof meta.smoke?.cid === 'string' && meta.smoke.cid !== '' ? meta.smoke.cid : undefined
+    const meta = JSON.parse(readFileSync(join(TEMPLATES, name, 'template.json'), 'utf8')) as { smoke?: Record<string, unknown> }
+    const value = meta.smoke?.[key]
+    return typeof value === 'string' && value !== '' ? value : undefined
   } catch {
     return undefined
   }
 }
 
 /** What is wrong when the packed CID is not the frozen one, or none is frozen. */
-export function cidProblem (name: string, frozen: string | undefined, packed: string): string | undefined {
-  if (frozen === undefined) return `templates/${name}/template.json holds no smoke.cid: freeze ${packed}`
-  if (frozen !== packed) return `the bundle packs to ${packed} and templates/${name}/template.json freezes ${frozen}: if the template or the page runtime changed on purpose, freeze the new CID`
+export function cidProblem (name: string, held: string | undefined, packed: string): string | undefined {
+  if (held === undefined) return `templates/${name}/template.json holds no smoke.cid: freeze ${packed}`
+  if (held !== packed) return `the bundle packs to ${packed} and templates/${name}/template.json freezes ${held}: if the template or the page runtime changed on purpose, freeze the new CID`
+  return undefined
+}
+
+/** What is wrong when the bundle hash `hash --check` printed is not the frozen one, or none is frozen. */
+export function bundleHashProblem (name: string, held: string | undefined, text: string): string | undefined {
+  const printed = /^Bundle (sha256:[0-9a-f]{64}) /m.exec(text)?.[1]
+  if (printed === undefined) return `orivon-sdk hash --check printed no bundle hash: ${text.split('\n').slice(-3).join(' | ')}`
+  if (held === undefined) return `templates/${name}/template.json holds no smoke.bundleHash: freeze ${printed}`
+  if (held !== printed) return `the bundle hashes to ${printed} and templates/${name}/template.json freezes ${held}: if the template or the page runtime changed on purpose, freeze the new hash`
   return undefined
 }
 
@@ -64,11 +79,6 @@ function ended (argv: string[], status: number | null, text: string): string {
   return `orivon-sdk ${argv.join(' ')} ended with ${status === null ? 'no exit code' : `exit ${String(status)}`}: ${text.split('\n').slice(-6).join(' | ')}`
 }
 
-function step (cwd: string, argv: string[]): string | undefined {
-  const { status, text } = run(cwd, argv)
-  return status === 0 ? undefined : ended(argv, status, text)
-}
-
 /** What is wrong when `check` was expected to end with exactly one problem, the one that names `mention`. */
 export function expectedCheckProblem (status: number | null, text: string, mention: string): string | undefined {
   const lines = text.split('\n').filter((line) => line.startsWith('problem '))
@@ -79,13 +89,11 @@ export function expectedCheckProblem (status: number | null, text: string, menti
   return undefined
 }
 
-function expectedCheck (name: string): string | undefined {
-  try {
-    const meta = JSON.parse(readFileSync(join(TEMPLATES, name, 'template.json'), 'utf8')) as { smoke?: { expectCheck?: unknown } }
-    return typeof meta.smoke?.expectCheck === 'string' && meta.smoke.expectCheck !== '' ? meta.smoke.expectCheck : undefined
-  } catch {
-    return undefined
-  }
+/** What is wrong when `command` (`pack` or `listing`) was expected to refuse a project `check` finds a problem in, with the line that says to run `check`. */
+export function expectedRefusal (command: string, status: number | null, text: string): string | undefined {
+  const line = `problem .well-known/orivon.json: ${checkFirst(1, `orivon-sdk ${command}`)}`
+  if (status === 1 && text === line) return undefined
+  return `orivon-sdk ${command} was expected to refuse with exit 1 and "${line}", and ended with ${status === null ? 'no exit code' : `exit ${String(status)}`}: ${text.split('\n').slice(-3).join(' | ')}`
 }
 
 /** The project's own test file, run the way a developer runs it once vitest and the SDK's test host are installed beside it. */
@@ -103,27 +111,39 @@ export async function smokeTemplate (name: string): Promise<SmokeResult> {
   const project = join(parent, 'project')
   const problems: string[] = []
   const result: SmokeResult = { template: name, problems }
-  const mention = expectedCheck(name)
+  const mention = frozen(name, 'expectCheck')
+  let hashed = ''
   for (const argv of [['init', 'project', '--template', name], ['check'], ['test'], ['hash', '--check'], ['pack'], ['listing']]) {
+    const [command = ''] = argv
     let failed: string | undefined
-    if (argv[0] === 'check' && mention !== undefined) {
+    if (mention !== undefined && ['check', 'pack', 'listing'].includes(command)) {
       const { status, text } = run(project, argv)
-      failed = expectedCheckProblem(status, text, mention)
-    } else failed = step(argv[0] === 'init' ? parent : project, argv)
+      failed = command === 'check' ? expectedCheckProblem(status, text, mention) : expectedRefusal(command, status, text)
+    } else {
+      const { status, text } = run(command === 'init' ? parent : project, argv)
+      if (command === 'hash') hashed = text
+      failed = status === 0 ? undefined : ended(argv, status, text)
+    }
     if (failed !== undefined) {
       problems.push(failed)
       break
     }
   }
   if (problems.length === 0) {
-    const frozen = frozenCid(name)
-    const packed = JSON.parse(readFileSync(join(project, 'out', 'pack.json'), 'utf8')) as { cid: string }
-    result.cid = packed.cid
-    const moved = cidProblem(name, frozen, packed.cid)
-    if (moved !== undefined) problems.push(moved)
-    const reader = await import(pathToFileURL(READER).href) as Reader
-    const verdict = reader.checkListing(readFileSync(join(project, 'out', 'listing.draft.json'), 'utf8'))
-    if (!verdict.ok) problems.push(`the Store's reader refuses out/listing.draft.json: ${String(verdict.reason)} (${String(verdict.field)})`)
+    if (mention === undefined) {
+      const packed = JSON.parse(readFileSync(join(project, 'out', 'pack.json'), 'utf8')) as { cid: string }
+      result.cid = packed.cid
+      const moved = cidProblem(name, frozen(name, 'cid'), packed.cid)
+      if (moved !== undefined) problems.push(moved)
+      const reader = await import(pathToFileURL(READER).href) as Reader
+      const verdict = reader.checkListing(readFileSync(join(project, 'out', 'listing.draft.json'), 'utf8'))
+      if (!verdict.ok) problems.push(`the Store's reader refuses out/listing.draft.json: ${String(verdict.reason)} (${String(verdict.field)})`)
+    } else {
+      const printed = /^Bundle (sha256:[0-9a-f]{64}) /m.exec(hashed)?.[1]
+      if (printed !== undefined) result.bundleHash = printed
+      const moved = bundleHashProblem(name, frozen(name, 'bundleHash'), hashed)
+      if (moved !== undefined) problems.push(moved)
+    }
     const own = ownTests(project)
     if (own !== undefined) problems.push(own)
   }
@@ -139,7 +159,7 @@ if (isInvokedDirectly(import.meta.url)) {
   for (const name of names) {
     const result = await smokeTemplate(name)
     if (result.problems.length === 0) {
-      process.stdout.write(`smoke ${name}: ok · CID ${String(result.cid)}\n`)
+      process.stdout.write(result.cid === undefined ? `smoke ${name}: ok · pack and listing refuse until the build is run · ${String(result.bundleHash)}\n` : `smoke ${name}: ok · CID ${result.cid}\n`)
       continue
     }
     failed = true

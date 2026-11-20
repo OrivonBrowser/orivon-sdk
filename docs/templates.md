@@ -23,7 +23,7 @@ What the hostings mean: [hosting.md](hosting.md). The integration types, templat
 
 - **The first seven** are plain JavaScript or JSON. They have no build.
 - **`component-rust`** needs a Rust toolchain and jco. Its README names them with their versions.
-- **`npm run smoke`** skips the `component-rust` build and checks that `check` reports only the module the build would write.
+- **`npm run smoke`** skips the `component-rust` build and checks that `check` reports only the module the build would write, and that `pack` and `listing` refuse until it is built.
 
 ## After `init`
 

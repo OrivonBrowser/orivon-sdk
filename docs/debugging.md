@@ -101,7 +101,7 @@ The words are the browser's, from [`install-refusals.ts`](https://github.com/Ori
 | `<code> can be defined only by <definer>, and this site is <host>.` | The definer is not the site's own host. For an unpacked folder, it is the host the Unpacked card shows |
 | `<code> is one of Orivon's own codes. A site cannot define it.` | A `standard` entry names an official code |
 | `<namespace> is a name the network, Orivon or a country's two-letter code already uses, so no name resolver can claim it.` | Choose another top-level domain: `check` refuses the reserved ones |
-| `<namespace> is not a name Orivon can route. It starts with a letter, holds only letters, digits and hyphens, and does not end in a hyphen.` | The namespace grammar |
+| `<namespace> is not a name Orivon can route. It starts with a letter, holds only letters, digits and hyphens, and does not end in a hyphen.` | The namespace grammar: `check` refuses it too ([types-and-codes.md](types-and-codes.md#namespaces-and-net-servers)) |
 | `<scheme> is not an address scheme an integration can serve here: the internet or Orivon already uses it.` | A reserved scheme: `check` refuses it too |
 | `<scheme>: links open in the browser through <by>, which serves <scheme>:// addresses, so no app can take them.` | Another integration already serves it |
 | `<origin> does not offer any integrations.` and `<origin> does not offer an integration called <id>.` | The manifest has none, or no entry with that `id` |

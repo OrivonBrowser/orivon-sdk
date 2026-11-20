@@ -84,13 +84,13 @@ export async function generatedAgainst (
   root: string,
   source: SourceFile,
   plan: ReadonlyMap<string, Buffer>,
-  found: { version: string | null, published: boolean, developerMode: boolean }
+  found: { version: string | null, published: boolean, developerMode: boolean, publicSuffixVersion: string }
 ): Promise<Problem[]> {
   const disk = await onDisk(root, GENERATED_FILES)
   try {
     const compat = disk.get(COMPAT_FILE)?.toString('utf8')
-    const rebuilt = generate(plan, { commit: source.commit, orivonVersion: found.version, published: found.published, syncedAt: source.syncedAt, developerMode: found.developerMode }, compat)
-    const seen = `its Orivon version is ${found.version ?? 'none'}, published ${String(found.published)}, Unpacked integrations ${found.developerMode ? 'present' : 'absent'}`
+    const rebuilt = generate(plan, { commit: source.commit, orivonVersion: found.version, published: found.published, syncedAt: source.syncedAt, developerMode: found.developerMode, publicSuffixVersion: found.publicSuffixVersion }, compat)
+    const seen = `its Orivon version is ${found.version ?? 'none'}, published ${String(found.published)}, Unpacked integrations ${found.developerMode ? 'present' : 'absent'}, its public suffix package pinned to ${found.publicSuffixVersion}`
     return differences(rebuilt, disk, `is not what the generator writes from ${source.commit} of the Orivon checkout (${seen}): ${RESYNC}`)
   } catch (error) {
     if (!(error instanceof SyncError)) throw error

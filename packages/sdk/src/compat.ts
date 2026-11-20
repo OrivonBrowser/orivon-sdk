@@ -25,11 +25,20 @@ export interface CompatEntry {
   developerMode?: boolean
   integrationShape: { base: ShapeProperty[], types: Record<string, ShapeProperty[]> }
   manifestShape: { root: ShapeProperty[] }
+  /** The members of a server a protocol reaches; an entry synced before the field existed says nothing. */
+  netNeedShape?: ShapeProperty[]
   reservedTopLevelDomains: string[]
   /** The two-letter labels ISO 3166-1 holds, a country's own; an entry synced before the field existed says nothing. */
   reservedTwoLetterLabels?: string[]
   reservedSchemes: string[]
   reservedSchemePrefixes: string[]
+  /** What each integration type can reach in the browser's own table (`logic`, `egress` or `open`); an entry synced before the field existed says nothing. */
+  reachClass?: Record<string, string>
+  /** The pattern the label of a namespace must match for the install plan to route it, and the characters the manifest reader refuses in a text; entries synced before the fields existed say nothing. */
+  namespaceLabelPattern?: string
+  unsafeTextPattern?: string
+  /** The package the browser asks which top-level domains the internet's DNS answers, and its version; an entry synced before the field existed says nothing. */
+  publicSuffixList?: { package: string, version: string }
 }
 
 /** What gen-compat.ts writes for a type that hosts a declaration as a page when it names an entry or a module, and as data when it names neither. */

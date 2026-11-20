@@ -89,10 +89,11 @@ export function readTemplate (name: string, root: string = TEMPLATES_ROOT): { te
   return { template: { name, description: raw['description'], prompts: prompts as TemplatePrompt[], placeholders: raw['placeholders'], vendor: raw['vendor'], ...(cid === undefined ? {} : { smokeCid: cid }) } }
 }
 
-/** The labels the targeted Orivon keeps from every name resolver: its special-use top-level domains, and the two-letter labels ISO 3166-1 holds. */
+/** What the targeted Orivon refuses of a namespace: the special-use top-level domains it keeps, the two-letter labels ISO 3166-1 holds, and the pattern a label must match to be routed. */
 export interface ReservedNamespaces {
   domains: readonly string[]
   countries: readonly string[]
+  labelPattern?: string
 }
 
 /** Rules about an answer that come from Orivon, by the prompt they apply to; each gives what is wrong, or nothing. */
@@ -101,7 +102,8 @@ const ANSWER_RULES: Readonly<Record<string, (value: string, reserved: ReservedNa
   namespace: (value, reserved) => {
     const label = value.replace(/^\./, '')
     if (reserved.domains.includes(label)) return words.initNamespaceReserved(value)
-    return reserved.countries.includes(label) ? words.initNamespaceCountry(value) : undefined
+    if (reserved.countries.includes(label)) return words.initNamespaceCountry(value)
+    return reserved.labelPattern !== undefined && !new RegExp(reserved.labelPattern).test(label) ? words.initNamespaceUnroutable(value) : undefined
   }
 }
 
