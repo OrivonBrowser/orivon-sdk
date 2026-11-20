@@ -246,6 +246,16 @@ describe('doctor run', () => {
     expect(out.some((line) => line.startsWith('warn'))).toBe(true)
   })
 
+  it('reads the project folder --config names, and says a folder with no project file holds none', async () => {
+    const out: string[] = []
+    const io = { cwd: FIXTURES, env: { PATH: '' } as NodeJS.ProcessEnv, out: (line: string) => out.push(line), err: () => undefined }
+    expect(await run({ values: { config: 'good' }, switches: new Set(), positional: [] }, io)).toBe(0)
+    expect(out.some((line) => line.includes(words.doctorOut))).toBe(true)
+    const bare: string[] = []
+    expect(await run({ values: { config: 'good/site' }, switches: new Set(), positional: [] }, { ...io, out: (line: string) => bare.push(line) })).toBe(0)
+    expect(bare).toContain(words.checkLine({ level: 'ok', what: words.doctorProject, detail: words.doctorNoProject(join('good/site', 'orivon-sdk.json')) }))
+  })
+
   it('reads the project file --config names', async () => {
     const out: string[] = []
     const io = { cwd: tmpdir(), env: { PATH: '' } as NodeJS.ProcessEnv, out: (line: string) => out.push(line), err: () => undefined }

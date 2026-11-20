@@ -11,6 +11,8 @@ import { MANIFEST } from './bundle-fixtures.ts'
 import { project, run } from './bundle-support.ts'
 
 const DDOC = '.well-known/orivon-ddoc.json'
+/** `written` names each path from the project's root. */
+const FROM_ROOT = [`site/${MANIFEST}`, `site/${DDOC}`]
 const NO_ENV = {}
 
 const read = (root: string, path: string): string => readFileSync(join(root, 'site', path), 'utf8')
@@ -26,7 +28,7 @@ describe('writeStale', () => {
   it('writes the manifest and the ddoc when disk still holds the manifest the declaration was made from', async () => {
     const root = project({ 'index.html': 'x', 'a.js': 'y' })
     const { prepared } = await prepare(root)
-    expect(writeStale(prepared!)).toEqual({ files: [MANIFEST, DDOC], raced: false })
+    expect(writeStale(prepared!)).toEqual({ files: FROM_ROOT, raced: false })
     expect(JSON.parse(read(root, MANIFEST)).assets).toEqual(['a.js'])
   })
 
@@ -63,7 +65,7 @@ describe('prepareAndWrite', () => {
     let landed = 0
     const done = await prepareAndWrite(root, undefined, { beforeCheck: () => { if (landed++ === 0) editManifest(root, 'description', 'typed while hashing') } })
     expect(done.findings).toEqual([])
-    expect(done.written).toEqual([MANIFEST, DDOC])
+    expect(done.written).toEqual(FROM_ROOT)
     expect(landed).toBe(2)
     const manifest = JSON.parse(read(root, MANIFEST))
     expect(manifest.description).toBe('typed while hashing')

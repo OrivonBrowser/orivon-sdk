@@ -63,7 +63,7 @@ describe('dev --no-watch in an Orivon that has Unpacked integrations', () => {
   it('writes the declared files first, as hash does, and says which', async () => {
     const root = project({ 'index.html': 'x', 'a.js': 'y' })
     const ran = await runDev(root, ['--no-watch'], { table: [WITH_MODE] })
-    expect(ran.out.slice(0, 2)).toEqual([words.hashWrote(MANIFEST), words.hashWrote('.well-known/orivon-ddoc.json')])
+    expect(ran.out.slice(0, 2)).toEqual([words.hashWrote(`site/${MANIFEST}`), words.hashWrote('site/.well-known/orivon-ddoc.json')])
     expect(ran.out[2]).toBe(`Bundle ${await hashOf(root)}`)
     expect(JSON.parse(readFileSync(join(root, 'site', MANIFEST), 'utf8')).assets).toEqual(['a.js'])
   })

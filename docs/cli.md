@@ -24,9 +24,10 @@ Where to look for more:
 ## How a command line reads
 
 - **Options.** An option takes its value as `--option value` or `--option=value`. A switch takes none.
-- **Usage errors.** An unknown command or option, a missing value or an unexpected argument is a usage error.
-- **`--config`.** A command that takes it reads `orivon-sdk.json` from the current folder, or from the path `--config` names. Folders it names are relative to that file.
+- **Usage errors.** An unknown command or option, a missing value, an unexpected argument or an option given twice is a usage error.
+- **`--config`.** A command that takes it reads `orivon-sdk.json` from the current folder, or from the path `--config` names: that file, or a folder that holds one. Folders it names are relative to that file.
 - **Help.** `orivon-sdk help`, `--help` and `-h` (anywhere on the line) print the list and exit 0. No command at all prints it and exits 2.
+- **Version.** `orivon-sdk --version` and `-v` print this SDK's version and the Orivon it is synced to, such as `orivon-sdk 0.0.0 · Orivon at 53b541ee7 (no release)`, and exit 0.
 
 ## Exit codes
 
@@ -44,10 +45,11 @@ orivon-sdk init <dir> --template <name> [--<question> <answer>]... [--yes]
 
 > write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing
 
-- **Options:** `--template` names a folder of `templates/`. `--package`, `--name`, `--namespace` and `--codes` answer the template's questions. One left out is asked at a terminal (an empty line takes the default) and takes its default with nobody to ask.
-- **Writes:** the project into `<dir>`, which must not exist or be empty. It copies the page runtime in, runs `hash` and prints the next three commands.
+- **Options:** `--template` names a folder of `templates/` (once). `--package`, `--name`, `--namespace` and `--codes` answer the template's questions. One left out is asked at a terminal (an empty line takes the default).
+- **Piped answers:** when standard input is a pipe or a file, each question no flag answers takes the next line, one per question in the order the terminal asks them (`printf 'com.acme.names\nAcme names\n.acme\nNAMES_0_3\n' | orivon-sdk init names --template name-resolution`). Each question is written with its answer. An empty line takes the default, and so does each question left once the input has ended, or when nothing is on it (`< /dev/null`). A refused line is exit 1: nobody is there to ask again. `--yes` asks nothing and reads nothing, which is how a script takes every default.
+- **Writes:** the project into `<dir>`, which must not exist or hold nothing but `.git`, `.gitattributes`, `.gitkeep` and `.keep`, so `git init` can come first. It copies the page runtime in, runs `hash` and prints the next three commands. The paths it prints are relative to `<dir>`.
 - **Exit 1:** a refused answer or folder, with nothing written.
-- **Exit 2:** a missing or unknown template.
+- **Exit 2:** a missing or unknown template, or `--template` given twice.
 
 ## `check`
 

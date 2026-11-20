@@ -1,7 +1,7 @@
 // `orivon-sdk.json` at the root of a project: where the site is, where output goes, which Orivon it targets and the
 // fields of a listing only its publisher can write. Never throws: what is wrong with it is a list of findings.
-import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { readFileSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { isFields, problem } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
 import { parseGit } from './git-address.ts'
@@ -114,11 +114,22 @@ export interface LoadedConfig {
   findings: Finding[]
 }
 
-/** The project file at `path` (`orivon-sdk.json` in `cwd` when there is none given). */
+/** The file `--config` names: `path` itself, or the `orivon-sdk.json` inside it when `path` is a folder; `orivon-sdk.json` in `cwd` when there is none. */
+export function configFile (cwd: string, path?: string): { full: string, display: string } {
+  const given = path ?? words.CONFIG_FILE
+  const full = resolve(cwd, given)
+  try {
+    if (statSync(full).isDirectory()) return { full: join(full, words.CONFIG_FILE), display: join(given, words.CONFIG_FILE) }
+  } catch {
+    // Nothing there: reading it says so.
+  }
+  return { full, display: given }
+}
+
+/** The project file at `path` (`orivon-sdk.json` in `cwd` when there is none given), or the one inside the folder `path` names. */
 export function loadConfig (cwd: string, path?: string): LoadedConfig {
-  const full = resolve(cwd, path ?? words.CONFIG_FILE)
+  const { full, display: file } = configFile(cwd, path)
   const root = dirname(full)
-  const file = path ?? words.CONFIG_FILE
   let text: string
   try {
     text = readFileSync(full, 'utf8')

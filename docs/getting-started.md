@@ -33,6 +33,7 @@ cd my-names
 ```
 my-names/
   orivon-sdk.json                 the project file
+  package.json                    "type": "module", which Node and vitest read the scripts by
   site/                           the integration itself: this folder is what ships
     .well-known/orivon.json       the manifest
     .well-known/orivon-ddoc.json  the hash of every file, written by hash

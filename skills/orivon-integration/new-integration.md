@@ -19,7 +19,7 @@ Ask what the integration supplies, then take the type from [`docs/types-and-code
 orivon-sdk init <dir> --template <name> --package <id> --name "<text>" [--namespace <.tld>] [--codes <CODE>]
 ```
 
-Pass every answer as a flag: with no terminal a question takes its default, and a default package name such as `com.acme.names` is not the person's. `init` writes the project, copies the page runtime into `site/vendor/`, runs `hash` and prints the next three commands. It refuses a folder that is not empty and writes nothing in that case.
+Pass every answer as a flag, and `--yes` so nothing waits on standard input: a question no flag answers takes the next line of a pipe, or its default, and a default package name such as `com.acme.names` is not the person's. `init` writes the project, copies the page runtime into `site/vendor/`, runs `hash` and prints the next three commands. It refuses a folder that is not empty and writes nothing in that case.
 
 ## 3. Edit only what is yours
 

@@ -101,19 +101,20 @@ Kubo is a problem and nothing is written; no `ipfs` on the PATH is a warning.
 
 `init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
 prints `wrote <dir> from the <template> template · <n> files` (every file of the project, the ddoc `hash` writes among
-them: 12 for `name-resolution`), the hash line and the three commands to run next. Each question of a template is a flag
-by its `key` in `template.json`. An answer comes from its flag, from the person at a terminal (a refused answer is asked again, three times
-at most) or, with nobody there or `--yes`, from the default. Refused, with nothing written: a folder that is not empty, a package name the Store refuses, a reserved
-namespace or an ISO country label, an answer that misses its pattern. No template, an unknown one or an unknown flag is
-exit 2.
+them: 13 for `name-resolution`), the files `hash` wrote (from the project's root), the hash line and the three commands to run
+next. Each question of a template is a flag by its `key` in `template.json`. A question no flag answers is asked at a terminal
+(a refused answer again, three times at most) or, when standard input is a pipe or a file, answered by its next line, in
+the terminal's order; an empty line, the end of the input and `--yes` (which reads nothing) give the default. Refused, with
+nothing written: a folder that holds anything but `.git`, `.gitattributes`, `.gitkeep` or `.keep`, a package name the Store
+refuses, a reserved namespace or an ISO country label, an answer that misses its pattern. No template, two `--template`, an
+unknown template or an unknown flag is exit 2.
 
 ## `listing`
 
 `listing [--interactions-id <n>]` writes `out/listing.draft.json`, the fields of the Store's publish page, from the
 manifest, `out/pack.json` and `listing` in `orivon-sdk.json` (its keys are in the README), then asks the Store's own
 reader (`src/synced-store/`) whether it would show it. A picture is an address or a file of the site folder and defaults to the first integration's `icon`; `reproduce`
-defaults to one line that runs: `git clone --branch v<version> <git> <package> && cd <package> && npx @orivon/sdk@<sdk>
-hash && npx @orivon/sdk@<sdk> pack`, with the CID and pkg-hash after it; `interactionsId` is 1 with a warning, since the
+defaults to one line that clones tag `v<version>` of `git`, then runs this SDK's `hash` and `pack`, with the CID and pkg-hash after it; `interactionsId` is 1 with a warning, since the
 Store fills it in. `listing.git` must be an `https://` address: a placeholder or an ssh one warns, no address is a problem
 ([the table](../../docs/cli.md#the-project-file)).
 
@@ -140,8 +141,7 @@ acme-names · NAMES_0_3: 1 vector passed, 1 skipped
 ```
 
 - **Which entries and codes:** an entry is page-hosted when it declares `hosting: "page"` or its type is by default in
-  the target's compatibility entry. Its codes are the kind its type serves plus its `codes`. A `component` entry prints what loads it (`<id>: component, turn on "Unpacked integrations"
-  (Settings > Developer), then Integrations > Unpacked > Add folder..., to test it`, or that the Orivon has none), a `data`
+  the target's compatibility entry. Its codes are the kind its type serves plus its `codes`. A `component` entry prints the steps that load a folder, or that the Orivon has none, a `data`
   entry `<id>: data, nothing to run`; a type the target does not know says so.
 - **A failure** prints the line the browser prints, `[integrations] <name> failed its tests for <code>: <fn> <reason>`,
   and the exit code is 1. So does an entry whose scripts throw at load: the line names the script and, when the error

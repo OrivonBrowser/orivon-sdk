@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, fill, isEmptyFolder, listTemplates, projectFiles, readTemplate, templateProblems, writeProject } from '../src/scaffold.ts'
@@ -47,6 +47,20 @@ describe('the templates of this repository', () => {
     expect(projectFiles(join(TEMPLATES_ROOT, 'name-resolution'))).not.toContain('template.json')
     expect(projectFiles(join(TEMPLATES_ROOT, 'name-resolution'))).not.toContain('smoke.test.ts')
     expect(existsSync(RUNTIME_COPY)).toBe(true)
+  })
+
+  it('gives each template that has a test a package.json that makes the project modules, outside site/ so the bundle is the same', () => {
+    for (const name of listTemplates()) {
+      const dir = join(TEMPLATES_ROOT, name)
+      const read = readTemplate(name)
+      if ('reason' in read) throw new Error(read.reason)
+      expect(existsSync(join(dir, 'test')), name).toBe(true)
+      expect(projectFiles(dir), name).toContain('package.json')
+      expect(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')), name).toMatchObject({ private: true, type: 'module' })
+      expect(read.template.placeholders, name).not.toContain('package.json')
+      expect(read.template.vendor.every((path) => path.startsWith('site/')), name).toBe(true)
+      expect(projectFiles(dir).filter((path) => path.startsWith('site/') && path.endsWith('package.json')), name).toEqual([])
+    }
   })
 
   it('holds the licence of its files beside them, in the text of the repository\'s MIT licence', () => {
@@ -166,6 +180,26 @@ describe('isEmptyFolder', () => {
     writeFileSync(join(root, 'a.txt'), 'x')
     expect(isEmptyFolder(root)).toBe(false)
     expect(isEmptyFolder(join(root, 'a.txt'))).toBe(false)
+  })
+
+  it('is true for a folder that holds only what a fresh repository leaves, false once anything else is beside it', () => {
+    const root = temporary()
+    for (const name of words.INIT_FOLDER_KEEPS) {
+      mkdirSync(join(root, name), { recursive: true })
+      expect(isEmptyFolder(root), name).toBe(true)
+    }
+    expect(words.INIT_FOLDER_KEEPS).toEqual(['.git', '.gitattributes', '.gitkeep', '.keep'])
+    for (const other of ['.gitignore', '.github', 'README.md', '.DS_Store']) {
+      writeFileSync(join(root, other), 'x')
+      expect(isEmptyFolder(root), other).toBe(false)
+      rmSync(join(root, other))
+    }
+  })
+
+  it('counts none of what a repository keeps in the folder as a file of the project', () => {
+    const root = temporary()
+    writeFiles(root, { '.git/HEAD': 'x', '.git/objects/ab/cd': 'y', '.gitkeep': '', 'a.txt': 'a', 'site/b.txt': 'b', 'site/.git/note': 'kept: it is not at the top' })
+    expect(countFiles(root)).toBe(3)
   })
 })
 

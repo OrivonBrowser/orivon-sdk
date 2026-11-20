@@ -22,6 +22,14 @@ describe('parseArgs', () => {
     expect(parseArgs('check', ['--score-hints=yes'], SPEC)).toEqual({ ok: false, message: words.optionTakesNoValue('--score-hints') })
   })
 
+  it('refuses an option given twice, a value or a switch, and names it', () => {
+    expect(parseArgs('check', ['--target', 'a', '--target', 'b'], SPEC)).toEqual({ ok: false, message: words.optionRepeated('--target') })
+    expect(parseArgs('check', ['--config=a.json', '--config', 'b.json'], SPEC)).toEqual({ ok: false, message: words.optionRepeated('--config') })
+    expect(parseArgs('check', ['--score-hints', '--score-hints'], SPEC)).toEqual({ ok: false, message: words.optionRepeated('--score-hints') })
+    expect(parseArgs('check', ['--nope', '--nope'], SPEC)).toEqual({ ok: false, message: words.unknownOption('check', '--nope') })
+    expect(words.optionRepeated('--template')).toBe('--template is given more than once: give it one time')
+  })
+
   it('refuses an argument that is no option', () => {
     expect(parseArgs('doctor', ['now'], { values: [], switches: [] })).toEqual({ ok: false, message: words.unexpectedArgument('doctor', 'now') })
   })
@@ -44,5 +52,6 @@ describe('parseArgs', () => {
     expect(parseArgs('init', ['d', '--yes=1'], spec)).toEqual({ ok: false, message: words.optionTakesNoValue('--yes') })
     expect(Object.keys((parseArgs('init', ['d', '--__proto__', 'x'], spec) as { parsed: { values: object } }).parsed.values)).toEqual(['__proto__'])
     expect(parseArgs('check', ['--scheme', 'demo'], SPEC)).toEqual({ ok: false, message: words.unknownOption('check', '--scheme') })
+    expect(parseArgs('init', ['d', '--scheme', 'demo', '--scheme', 'other'], spec)).toEqual({ ok: false, message: words.optionRepeated('--scheme') })
   })
 })

@@ -68,7 +68,7 @@ export interface WriteSeams {
 }
 
 export interface Written {
-  /** The paths written. */
+  /** The paths written, each from the project's root. */
   files: string[]
   /** The manifest on disk is no longer the one the declaration was made from, so nothing was written. */
   raced: boolean
@@ -93,7 +93,7 @@ export function writeStale (prepared: Prepared, seams: WriteSeams = {}): Written
   seams.beforeCheck?.()
   if (manifestOnDisk(prepared)?.equals(prepared.read) !== true) return { files: [], raced: true }
   for (const file of files) writeFileSync(join(prepared.siteDir, file), file === MANIFEST_PATH ? prepared.declaration.manifest : prepared.declaration.ddoc)
-  return { files, raced: false }
+  return { files: files.map((file) => `${prepared.config.site}/${file}`), raced: false }
 }
 
 /** How often a folder is read again after an edit of the manifest raced the write, before the command gives up. */

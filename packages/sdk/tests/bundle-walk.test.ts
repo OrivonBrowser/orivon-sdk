@@ -81,13 +81,20 @@ describe('walkSite', () => {
     writeFileSync(join(root, 'README.md'), 'y')
     const names = walkSite(root)
     if (names.files.length === 2) {
-      expect(names.problems).toEqual([{ level: 'problem', file: 'Readme.md', what: words.walkCollision('README.md') }])
+      expect(names.problems).toEqual([{ level: 'problem', file: 'Readme.md', what: words.walkCollision('README.md', 'Readme.md') }])
     } else {
       expect(names.problems).toEqual([])
     }
-    const nfc = writeFiles(temporary(), { 'café.js': 'x', 'café.js': 'y' })
+    const nfc = writeFiles(temporary(), { 'caf\u00e9.js': 'x', 'cafe\u0301.js': 'y' })
     const both = walkSite(nfc)
-    if (both.files.length === 2) expect(both.problems).toHaveLength(1)
+    if (both.files.length === 2) expect(both.problems).toEqual([{ level: 'problem', file: 'caf\u00e9.js', what: words.walkCollision('cafe\u0301.js', 'caf\u00e9.js') }])
+  })
+
+  it('tells the two spellings of a name apart when they differ only in how an accent is written', () => {
+    const what = words.walkCollision('cafe\u0301.js', 'caf\u00e9.js')
+    expect(what).toContain('"cafe<U+0301>.js"')
+    expect(what).toContain('"caf<U+00E9>.js"')
+    expect(what).not.toMatch(/[\u00e9\u0301]/)
   })
 })
 
@@ -124,13 +131,15 @@ describe('the limits the browser holds a bundle to', () => {
     mkdirSync(join(root, 'sparse'))
     writeFileSync(join(root, 'big.bin'), '')
     truncateSync(join(root, 'big.bin'), MAX_ASSET_BYTES + 1)
-    expect(walkSite(root).problems).toEqual([{ level: 'problem', file: 'big.bin', what: words.limitAsset('/big.bin') }])
+    const refusal = walkSite(root).problems
+    expect(refusal).toEqual([{ level: 'problem', file: 'big.bin', what: words.limitAsset('/big.bin', MAX_ASSET_BYTES + 1, MAX_ASSET_BYTES) }])
+    expect(refusal[0]?.what).toBe('asset exceeds MAX_ASSET_BYTES (67108865 > 67108864 bytes, 64 MiB): "/big.bin"')
     const parts = Math.ceil(MAX_BUNDLE_BYTES / MAX_ASSET_BYTES) + 1
     const total = temporary()
     for (let at = 0; at < parts; at += 1) {
       writeFileSync(join(total, `part-${String(at)}.bin`), '')
       truncateSync(join(total, `part-${String(at)}.bin`), MAX_ASSET_BYTES)
     }
-    expect(walkSite(total).problems).toEqual([{ level: 'problem', file: '.well-known/orivon.json', what: words.limitBundle }])
+    expect(walkSite(total).problems).toEqual([{ level: 'problem', file: '.well-known/orivon.json', what: words.limitBundle(parts * MAX_ASSET_BYTES, MAX_BUNDLE_BYTES) }])
   })
 })
