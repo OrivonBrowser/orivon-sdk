@@ -1,58 +1,134 @@
 # Getting started
 
-For a developer who has never written an Orivon integration, this page takes you from an empty folder to a draft Store listing, in about fifteen minutes, and says what each command wrote.
+For a developer who has never written an Orivon integration: an empty folder to a draft Store listing, in about fifteen minutes.
 
-An integration is one entry of `integrations[]` in a site's `/.well-known/orivon.json`: a hidden page, a WebAssembly component or plain data that the browser runs for every other page. The types are in [types-and-codes.md](types-and-codes.md).
+| Step | Command | What you get |
+|---|---|---|
+| 0 | `orivon-sdk doctor` | What your computer is missing |
+| 1 | `orivon-sdk init` | A working project, from a template |
+| 2 | edit `site/` | Your integration |
+| 3 | `orivon-sdk check` | The manifest, read as the browser reads it |
+| 4 | `orivon-sdk test` | The official test vectors, run in Node |
+| 5 | `orivon-sdk dev` | Your folder live in Orivon, re-hashed after every edit |
+| 6 | `orivon-sdk pack` | The bundle as a CAR file, its CID and its package hash |
+| 7 | `orivon-sdk listing` | A Store listing draft, checked by the Store's own reader |
 
-## What you need
+## Before you start
 
-- Node 22.18 or newer, and an editor. `orivon-sdk doctor` checks Node.
-- Orivon, only to try the integration in the real browser (the section on loading the folder below). Steps 1 to 6 need no browser.
-- No wallet, domain, account or node until you publish ([publishing.md](publishing.md)).
+- **Node 22.18 or newer**, git and an editor. `orivon-sdk doctor` checks them.
+- **The command line.** Until the packages are on npm, link it from a clone of this repository: `npm ci`, then
+  `npm link --workspace @orivon/sdk`. Node runs the TypeScript sources directly; nothing is built.
+- **Orivon**, only for step 5. Until the release, that is the pre-release Orivon: [PRE-RELEASE.md](../PRE-RELEASE.md).
+- **No wallet, domain, account or node** until you publish ([publishing.md](publishing.md)).
 
-This SDK version is not published, so the `orivon-sdk` binary comes from a clone of this repository: run `npm ci`, then `npm link --workspace @orivon/sdk`. Node 22.18 runs the TypeScript sources directly; nothing is built.
-
-## The path
+## 1. Write a project
 
 ```bash
-orivon-sdk doctor
 orivon-sdk init my-names --template name-resolution --package com.acme.names --name "Acme names" --namespace .acme
 cd my-names
-orivon-sdk check
-orivon-sdk test
-orivon-sdk dev
-orivon-sdk hash
-orivon-sdk pack
-orivon-sdk listing
 ```
 
-1. **`doctor`** prints one row per check: Node, git, Kubo (optional), Orivon, the Orivon this SDK version is synced to, and, inside a project, the project. It writes nothing.
-2. **`init`** writes the project from a template, asking for what the flags leave out: package name, display name, namespace, code. It writes `orivon-sdk.json` (the project file), `site/` (the integration itself: the manifest in `site/.well-known/orivon.json`, `index.html`, `resolver.js`, `names.js`, `icon.svg`, and `vendor/orivon-integration.js`, the page runtime), `test/resolver.test.ts`, `README.md`, `LICENSE` and `.gitignore`, then runs `hash` and prints the next three commands. The types of template are in [types-and-codes.md](types-and-codes.md).
-3. **Edit** `site/resolver.js` and `site/names.js`, and the manifest fields in [manifest.md](manifest.md).
-4. **`check`** reads the manifest as the browser's loader does and prints each problem, warning or hint, then a summary such as `1 integration · name-resolution · NAMES_0_3 · 0 problems, 0 warnings`. It ends by saying that the browser's install plan runs more checks, and which steps load the folder there, or that the Orivon this SDK is synced to has no Unpacked integrations.
-5. **`test`** runs the official vectors of each code your page declares, in Node, through the browser's own rules ([testing.md](testing.md)). A failure prints the line the browser would log.
-6. **`dev`** writes `assets[]` and the ddoc where they are stale, prints `Bundle sha256:...`, and says how to load the folder (next section). It then watches `site/` and prints a new `Bundle` line after each edit; `--no-watch` stops after the first.
-7. **`hash`** writes `site/.well-known/orivon.json`'s `assets[]` and `site/.well-known/orivon-ddoc.json`, and prints the bundle hash: `Bundle sha256:<64 hex> · <n> files · <bytes> bytes`. Run it after every edit to a file under `site/`.
-8. **`pack`** writes `out/<package>-<version>.car`, `out/pack.json`, and prints the CID and `pkg-hash` (the same bundle hash the Store lists). It refuses to pack a folder `hash` has not declared.
-9. **`listing`** writes `out/listing.draft.json`, the fields of the Store's publish page, and says whether the Store's own reader accepts it. Fill `listing.git` and the rest in `orivon-sdk.json` first ([publishing.md](publishing.md)).
+`init` asks for whatever the flags leave out (package name, display name, namespace, code), then writes:
+
+```
+my-names/
+  orivon-sdk.json                 the project file
+  site/                           the integration itself: this folder is what ships
+    .well-known/orivon.json       the manifest
+    .well-known/orivon-ddoc.json  the hash of every file, written by hash
+    index.html                    loads the scripts below
+    resolver.js, names.js         your code
+    icon.svg
+    vendor/orivon-integration.js  the page runtime
+  test/resolver.test.ts
+  README.md, LICENSE, .gitignore
+```
+
+It ends by running `hash` and printing the next three commands. The other templates: [templates.md](templates.md).
+
+## 2. Edit
+
+Change `site/resolver.js` and `site/names.js`. The manifest's fields are in [manifest.md](manifest.md).
+
+## 3. Check
+
+`orivon-sdk check` reads the manifest as the browser's loader does. It prints each problem, warning or hint, then a
+summary:
+
+```
+1 integration · name-resolution · NAMES_0_3 · 0 problems, 0 warnings
+```
+
+Its last line is a reminder: the browser's install plan runs more checks, and loading the folder (step 5) shows their
+verdict.
+
+## 4. Test
+
+`orivon-sdk test` runs the official vectors of each code your page declares, in Node, through the browser's own rules.
+A failure prints the line the browser would log. More in [testing.md](testing.md).
+
+## 5. Load it in Orivon
+
+`orivon-sdk dev` writes `assets[]` and the ddoc where they are stale and prints the bundle hash:
+
+```
+Bundle sha256:<64 hex> · <n> files · <bytes> bytes
+```
+
+It keeps watching `site/` and prints a new `Bundle` line after each edit; `--no-watch` stops after the first. Then, in
+Orivon:
+
+1. **Settings > Developer:** turn on "Unpacked integrations" (once).
+2. **Integrations > Unpacked:** press `Add folder...` and choose your `site/` folder.
+3. **Compare the hashes.** The card shows a `Bundle sha256:...` line. It must equal the one `dev` printed; if it does
+   not, run `orivon-sdk hash`, then press Reload.
+4. **After each edit**, with `dev` running, press Reload on the card.
+
+The browser asks its normal install question, runs the checks it runs for any site, and runs your page from the pinned
+copy. Errors read as the browser writes them, and reach `orivon://report`: [debugging.md](debugging.md).
+
+A code you define yourself must end in the host the card shows while the folder is loaded, and changes once when you
+publish: [types-and-codes.md](types-and-codes.md).
+
+## 6. Pack
+
+`orivon-sdk hash` declares the bundle (`assets[]` in the manifest, and the ddoc) and prints its hash; `dev` has already
+done it. Run it after every edit to a file under `site/` when `dev` is not running.
+
+`orivon-sdk pack` writes `out/<package>-<version>.car` and `out/pack.json`, and prints the CID and the `pkg-hash`, the
+bundle hash the Store lists. It refuses a folder `hash` has not declared.
+
+## 7. Draft the listing
+
+Fill `listing` in `orivon-sdk.json` first: `git`, `title`, `description` and the rest ([publishing.md](publishing.md)).
+Then `orivon-sdk listing` writes `out/listing.draft.json`, the fields of the Store's publish page, and says whether the
+Store's own reader accepts it.
 
 Every command's flags, writes and exit codes are in [cli.md](cli.md).
 
-## Loading the folder in Orivon
+## If your Orivon cannot load a folder
 
-An Orivon that has Unpacked integrations loads a folder on your computer through the install every site gets. The Orivon this SDK version is synced to has none: `orivon-sdk dev` says so, and prints the from-source steps in its place (next section). Where the setting exists:
+An Orivon with no Unpacked integrations runs a folder another way. `orivon-sdk dev --recipe` prints a `recipe.json` for
+Orivon's ports tool (`dev --recipe > recipe.json` keeps it alone) and three steps, with both repositories' addresses:
 
-1. In Orivon, open Settings > Developer and turn on "Unpacked integrations" (once).
-2. Open the Unpacked view of Integrations, press `Add folder...` and choose your `site/` folder.
-3. The card shows a line `Bundle sha256:...`. It must equal the hash `dev` or `hash` printed. If it does not, run `hash`, then press Reload.
-4. After each edit, run `hash` (or leave `dev` running), then press Reload on the card.
+1. Clone the public Orivon repository and run `npm ci`.
+2. Save the recipe in a clone of the public ports repository, and run its `run` command.
+3. Start Orivon from source with `ORIVON_ETH_NAMES_FILE` set to the ports clone's `out/names.json`, and open `<id>.eth`.
 
-The browser asks its normal install question, runs the same checks as for a site, and runs your page from the pinned copy. A failure reads as the browser writes it, and reaches `orivon://report`: [debugging.md](debugging.md). A code you define yourself must end in the host the card shows while the folder is loaded, and changes once when you publish: [types-and-codes.md](types-and-codes.md).
-
-## When your Orivon has no Unpacked integrations
-
-`orivon-sdk dev --recipe` prints a `recipe.json` for Orivon's ports tool (`dev --recipe > recipe.json` keeps it alone) and the three steps: clone the public Orivon repository and run `npm ci`; save the recipe in a clone of the public ports repository and run its `run` command; start Orivon from source with `ORIVON_ETH_NAMES_FILE` set to the ports clone's `out/names.json`, and open `<id>.eth`. The steps are printed with the addresses of both repositories, and are the same for any template.
+The steps are the same for every template. `dev` prints them in place of the Unpacked steps when the Orivon it targets
+cannot load a folder ([versioning.md](versioning.md)).
 
 ## Next
 
-[manifest.md](manifest.md) for the fields you edit, [hosting.md](hosting.md) for what runs where, [testing.md](testing.md), [publishing.md](publishing.md), [getting-judged.md](getting-judged.md).
+| Read | When |
+|---|---|
+| [The manifest](manifest.md) | You change a field |
+| [Hosting](hosting.md) | You choose between a page, a component and data |
+| [Testing](testing.md) | A vector fails |
+| [Publishing](publishing.md) | You are ready to list |
+
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md), the rules these pages follow.
+
+---
+
+[All docs](../README.md#documentation) · Next: [Templates ->](templates.md)

@@ -2,7 +2,8 @@
 // the commit it was synced from is reachable from the public main (and, when it
 // records the Store site's listing reader, that its commit is public and its
 // repository is named), and the compatibility table must hold no entry for a
-// commit that is not. A sync of a
+// commit that is not. PRE-RELEASE.md, which says how to work before Orivon
+// releases integrations, must be gone. A sync of a
 // commit ahead of the public repository records `published: false` on purpose,
 // for development; this guard is the release's, so it is not part of
 // `npm run check`.
@@ -14,6 +15,8 @@ import { COMPAT_FILE, parseCompat } from './sync/gen-compat.ts'
 import { SOURCE_FILE, parseSourceFile, readSourceText } from './sync/source-file.ts'
 import { SyncError } from './sync/sync-error.ts'
 
+export const PRE_RELEASE_PAGE = 'PRE-RELEASE.md'
+
 export async function checkPublished (root: string): Promise<Problem[]> {
   const text = await readSourceText(root)
   if (text === undefined) return [{ file: SOURCE_FILE, what: 'is missing, so no commit can be shown to be public' }]
@@ -21,6 +24,9 @@ export async function checkPublished (root: string): Promise<Problem[]> {
   if ('problem' in parsed) return [{ file: SOURCE_FILE, what: parsed.problem }]
   const { source } = parsed
   const problems: Problem[] = []
+  if (await readFile(join(root, PRE_RELEASE_PAGE)).then(() => true, () => false)) {
+    problems.push({ file: PRE_RELEASE_PAGE, what: 'describes the time before the release: delete it, and every link to it (npm run check:docs-links finds them), before a release' })
+  }
   if (!source.published) {
     problems.push({ file: SOURCE_FILE, what: `records published: false: ${source.commit} is not in the public Orivon repository; sync from a public commit (npm run sync -- <orivon checkout> --commit <sha>) before a release` })
   }

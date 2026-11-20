@@ -30,7 +30,7 @@ describe('the patterns', () => {
   })
 
   it('LINK_PAGES takes the pages a developer is sent to and leaves a log, the contributing guide and a source folder alone', () => {
-    for (const page of ['README.md', 'docs/a.md', 'skills/s/SKILL.md', '.claude/skills/s/SKILL.md', 'packages/p/README.md', 'packages/p/commands.md', 'templates/t/README.md']) expect(LINK_PAGES.test(page), page).toBe(true)
+    for (const page of ['README.md', 'PRE-RELEASE.md', 'docs/a.md', 'skills/s/SKILL.md', '.claude/skills/s/SKILL.md', 'packages/p/README.md', 'packages/p/commands.md', 'templates/t/README.md']) expect(LINK_PAGES.test(page), page).toBe(true)
     for (const page of ['CHANGELOG.md', 'CONTRIBUTING.md', 'packages/p/src/note.md', 'templates/t/site/note.md', 'docs/a.txt']) expect(LINK_PAGES.test(page), page).toBe(false)
   })
 })

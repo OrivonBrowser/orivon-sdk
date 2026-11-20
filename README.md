@@ -1,144 +1,218 @@
+<div align="center">
+
 # Orivon SDK
 
-**Tools, types and templates for writing an Orivon integration.**
+### Teach every Orivon a new trick.
 
-An Orivon integration is one entry of `integrations[]` in a site's `/.well-known/orivon.json`: a
-hidden page, a WebAssembly component or plain data that the browser runs on behalf of every other
-page, to resolve names, serve a protocol, carry a tunnel, score a site or list others. The SDK aims
-to take a developer from an empty folder to a draft Store listing in about fifteen minutes,
-with the types, the official codes, a test host and the bundle tools all derived from Orivon's own
-sources and never written twice.
+**Tools, types and templates for writing Orivon integrations.**<br>
+An integration is a small piece of code or data that a site offers and a person installs once.
+From then on, Orivon runs it for every page: to resolve a new kind of name, serve a `[name]://`
+protocol, carry traffic through a tunnel, score sites, or list them.
 
-## In this repository today
+[![Status: pre-release](https://img.shields.io/badge/status-pre--release-a7e638)](PRE-RELEASE.md)
+[![Licence: BSL 1.1 and MIT](https://img.shields.io/badge/licence-BSL%201.1%20%2B%20MIT-6d3ff2)](#licence)
+[![Node 22.18+](https://img.shields.io/badge/node-22.18%2B-1fb4ff)](https://nodejs.org)
 
-**The skeleton, the sync tool, `@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, the eight commands and eight templates.**
-Workspaces, tooling, licences, guards and CI, plus `npm run sync`, which copies the files Orivon owns from one of its commits
-and records each with a hash in [`SOURCE.json`](SOURCE.json); [`scripts/sync/manifest.ts`](scripts/sync/manifest.ts)
-lists what is copied and from where. It copies the capability API and the integration types, shipped as
-`@orivon/contracts`, and the official Standard modules with their conformance runner and validator,
-shipped as `@orivon/standards`. After copying, the sync writes two files from them in
-`packages/standards/generated/`: a TypeScript type for every official code, and a compatibility table
-that says which integration types, hostings and codes each synced Orivon runs. `@orivon/integration` is
-what an integration page imports, a one-file runtime that is sugar over `window.orivonIntegration`, and what
-its tests import, a Node test host that loads a site folder and runs the official vectors of a code. The
-`@orivon/sdk` package holds the command line: `orivon-sdk init`, `check`, `doctor`, `hash`, `pack`, `listing`, `test` and
-`dev`. `hash` and `pack` compute with the browser's own bundle hash, copied from Orivon, and with the importer Kubo's CIDs
-are checked against; `listing` asks the Store's own reader, copied from the Store site, whether it would show the draft.
-`npm run smoke` takes each of the eight templates through the whole path (see Templates below).
+**[Quick start](#quick-start)** · [Documentation](#documentation) · [Before the release](PRE-RELEASE.md) · [Orivon](https://github.com/OrivonBrowser/orivon-mvp) · [Orivon docs](https://docs.orivonstack.com) · [Discord](https://discord.gg/DuRg87MvgD)
 
 Synced from Orivon at 53b541ee7 (no release)
 
-## The path this repository supports today
+</div>
+
+> [!IMPORTANT]
+> Integrations are not in a public Orivon release yet. **[Before the release](PRE-RELEASE.md)** says which Orivon to use until then, and how to set both up.
+
+## What you get
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🧰 One command line
+
+`orivon-sdk` writes a project from a template, checks it, tests it, packs it and drafts its Store listing.
+`orivon-sdk doctor` says what your computer is missing.
+
+</td>
+<td width="50%" valign="top">
+
+### 🎯 The browser's own rules
+
+`check`, `test` and `hash` run rules and code copied from Orivon, never rewritten. What they refuse, the
+browser refuses too.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 📦 Eight templates
+
+A working project for each common kind of integration, with its test, README and MIT licence. You edit; you
+never start from zero.
+
+</td>
+<td valign="top">
+
+### 🔤 Types for everything
+
+`@orivon/contracts` types the capability API and every integration. `@orivon/standards` types every official
+code and ships its test vectors.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🔁 Live in the real browser
+
+Turn on Unpacked integrations in Orivon, add your folder, press Reload after each edit. Errors read as the
+browser logs them.
+
+</td>
+<td valign="top">
+
+### 🏪 Ready for the Store
+
+`pack` builds the bundle and its CID. `listing` drafts the Store listing and checks it with the Store's own
+reader.
+
+</td>
+</tr>
+</table>
+
+## Quick start
 
 ```bash
-npm i -g @orivon/sdk                 # until a release: clone, npm ci, npm link --workspace @orivon/sdk
-orivon-sdk doctor                    # Node, Orivon found, its version against the SDK's
+# Until the packages are on npm, the command line comes from a clone of this repository
+npm ci && npm link --workspace @orivon/sdk
+
+orivon-sdk doctor            # Node, git, and the Orivon this computer would use
 orivon-sdk init my-names --template name-resolution --package com.acme.names --namespace .acme
-cd my-names && $EDITOR site/resolver.js
-orivon-sdk check                     # manifest, entries, icon, limits, compatibility warnings
-orivon-sdk test                      # the official vectors of each declared code, in Node
-orivon-sdk dev                       # watch and re-hash; says how to load the folder into Orivon
-orivon-sdk hash                      # writes assets[] and the ddoc; prints the bundle hash
-orivon-sdk pack                      # a CAR, its CID and the package hash, in out/pack.json
-orivon-sdk listing                   # out/listing.draft.json, read back by the Store's own reader
+cd my-names                  # then edit site/resolver.js and site/names.js
+orivon-sdk check             # read the manifest as the browser does
+orivon-sdk test              # run the official test vectors of each declared code
+orivon-sdk dev               # keep the bundle hash fresh, and load site/ in Orivon
+orivon-sdk hash              # declare the bundle and print its hash
+orivon-sdk pack              # the bundle as a CAR file, with its CID
+orivon-sdk listing           # the Store listing draft, checked by the Store's own reader
 ```
 
-Then, in Orivon's Store, the publish page takes the `site/` folder and the draft's fields. Not here yet: a published package
-(`npm i -g` is the plan, not a command you can run).
+From an empty folder to a draft listing takes about fifteen minutes. [Getting started](docs/getting-started.md) walks
+through each command and what it writes.
 
-## Templates
+## From folder to Store
 
-`orivon-sdk init <folder> --template <name>` writes one of eight starting points, each a working project with its own test, README and licence: [`docs/templates.md`](docs/templates.md) lists them.
+```mermaid
+flowchart LR
+    A["init<br/>from a template"] --> B["Edit site/"]
+    B --> C["check · test<br/>in Node"]
+    C --> D["dev<br/>load it in Orivon"]
+    D -- "edit, Reload" --> B
+    D --> E["hash · pack<br/>bundle and CID"]
+    E --> F["listing<br/>Store draft"]
+    F --> G["Publish page<br/>of the Store"]
+    G --> H["People install it"]
+```
+
+## What you can build
+
+| Template | What you get |
+|---|---|
+| `name-resolution` | A resolver for one top-level domain, answering `NAMES_0_3` |
+| `protocol` | A `[scheme]://` served from a table of pages, answering `PROTOCOL_0_1` |
+| `tunnel` | A tunnel for `tcp`, relaying through the sockets the browser grants |
+| `network-node` | An Ethereum node answering the reads of `ETH_NET_0_1` |
+| `web3-score` | A Web3 Score provider, as data: a file and two sample verdicts |
+| `catalogue` | A feed of integrations to suggest, as data |
+| `search` | A search engine for the address bar, as data |
+| `component-rust` | A `NAMES_0_3` resolver in Rust, built to a WebAssembly component |
+
+`orivon-sdk init <folder> --template <name>` writes one. [Templates](docs/templates.md) says what each needs;
+[types and codes](docs/types-and-codes.md) lists every integration type, templated or not.
 
 ## Documentation
 
-The developer pages hold for the Orivon this SDK version is synced to: [getting started](docs/getting-started.md) (an empty folder to a draft listing in fifteen minutes), the [manifest](docs/manifest.md), [types and codes](docs/types-and-codes.md), [hosting](docs/hosting.md), [testing](docs/testing.md), [debugging](docs/debugging.md), [publishing](docs/publishing.md), [getting judged](docs/getting-judged.md), [versioning](docs/versioning.md), [the command line](docs/cli.md) and [the templates](docs/templates.md).
+These are the eleven developer pages, each true for the Orivon named at the top of this page.
 
-For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) is a skill that writes, tests and prepares an integration: copy the folder into your project's `.claude/skills/`.
+| | Page | Read it to |
+|---|---|---|
+| **Start** | [Getting started](docs/getting-started.md) | Go from an empty folder to a draft listing |
+| | [Templates](docs/templates.md) | Pick a starting point |
+| **Write** | [The manifest](docs/manifest.md) | Know which fields of `orivon.json` you write, and which the SDK writes |
+| | [Types and codes](docs/types-and-codes.md) | See every integration type and official code |
+| | [Hosting](docs/hosting.md) | Choose page, component or data, and know what each cannot do |
+| **Test** | [Testing](docs/testing.md) | Run the official test vectors in Node |
+| | [Debugging](docs/debugging.md) | Read the browser's log lines and `orivon://report` |
+| **Ship** | [Publishing](docs/publishing.md) | List in the Store, update, and stay reachable |
+| | [Getting judged](docs/getting-judged.md) | Know how a Web3 Score provider rates you |
+| | [Versioning](docs/versioning.md) | Match an SDK version to an Orivon |
+| **Look up** | [The command line](docs/cli.md) | Find every command, flag and exit code |
 
-## Layout
+### In Orivon's own documentation
 
-`today` marks what this repository holds now; the rest is the SDK as planned.
+| Page | Read it for |
+|---|---|
+| [Orivon's README](https://github.com/OrivonBrowser/orivon-mvp#readme) | What Orivon is, and how to run it |
+| [Architecture][o-arch] | How Orivon's pieces fit, in five minutes |
+| [Integrations][o-int] | The rules for integration types, entries and grants: the pages here follow them |
+| [Integration hosting][o-host] | How a page, a component and data are hosted and sealed |
+| [Bundle hash][o-hash] | How a bundle is hashed, and the file names it may not hold |
+| [Standard modules][o-std] | What an official code is, and where its boundary sits |
+| [Web3 Score providers][o-score] | What a provider rates, and how a level caps a page |
+| [The capability API][o-api] | Every `orivon.*` member, as TypeScript types |
+| [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Real apps ported to Orivon, as worked examples |
 
-```
-orivon-sdk/
-  packages/contracts/     @orivon/contracts    MIT  today: the capability API and integration types, synced from Orivon
-  packages/standards/     @orivon/standards    MIT  today: official codes, conformance runner, validator, generated types and compatibility table
-  packages/integration/   @orivon/integration  MIT  today: the page runtime (one JavaScript file) and the Node test host
-  packages/sdk/           @orivon/sdk          BSL  today: the orivon-sdk command line, with init, check, doctor, hash, pack, listing, test and dev
-  templates/              one starter per integration type (MIT); today: name-resolution, protocol, tunnel, network-node, web3-score, catalogue, search, component-rust
-  docs/                   today: the eleven developer pages
-  skills/                 today: orivon-integration, a Claude Code skill for writing an integration
-  scripts/                today: the sync tool, the guards and the release scripts, each with its tests
-  .github/workflows/      today: ci.yml, release.yml and sync.yml
-```
+[o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/ARCHITECTURE.md
+[o-int]: https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md
+[o-host]: https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integration-hosting.md
+[o-hash]: https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/bundle-hash.md
+[o-std]: https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/standard-boundary-module.md
+[o-score]: https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/web3-score-provider.md
+[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/contracts/capability-api.ts
+
+For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
+integration: copy the folder into your project's `.claude/skills/`.
+
+## Where the rules come from: the sync
+
+The SDK never writes Orivon's rules a second time. It **copies** them from one exact Orivon commit, so the answer
+`check`, `test` and `hash` give you is the answer the browser gives. That copy is the *sync*.
+
+| Copied from | Into | Used by |
+|---|---|---|
+| The capability API and integration types | `@orivon/contracts` | your editor |
+| The official codes, their test vectors and their validator | `@orivon/standards` | `test` |
+| The manifest and install rules, read into a compatibility table | `@orivon/standards` | `check` |
+| The browser's bundle hash | `@orivon/sdk` | `hash`, `pack` |
+| The Store site's listing reader | `@orivon/sdk` | `listing` |
+
+- **You never run it.** The maintainers sync when Orivon changes ([CONTRIBUTING.md](CONTRIBUTING.md#the-sync)).
+- **A copied file is never edited by hand.** `npm run check:synced` fails on any change to one.
+- **[`SOURCE.json`](SOURCE.json) is the receipt:** the Orivon commit, and the hash of every copied file.
+- **The line at the top of this page** names that commit; `orivon-sdk doctor` shows it too. [Versioning](docs/versioning.md)
+  says what a newer or an older Orivon changes.
+
+## Packages
+
+| Package | What it is | Licence |
+|---|---|---|
+| [`@orivon/contracts`](packages/contracts/README.md) | The capability API and the integration types | MIT |
+| [`@orivon/standards`](packages/standards/README.md) | The official codes, their test vectors, the validator and the compatibility table | MIT |
+| [`@orivon/integration`](packages/integration/README.md) | The page runtime (one JavaScript file) and a Node test host | MIT |
+| [`@orivon/sdk`](packages/sdk/README.md) | The `orivon-sdk` command line, with the templates | BSL 1.1 |
 
 ## Licence
 
-This repository is under the [Business Source License 1.1](LICENSE): every use is allowed except a
-commercial product or service that competes, and each version becomes AGPL-3.0-only on the first
-anniversary of its first public release.
+**What you take into your own project is MIT:** `@orivon/contracts`, `@orivon/standards`, `@orivon/integration` and the
+templates ([`LICENSE-MIT`](LICENSE-MIT)). A published integration carries no condition from this repository. Some of their
+files are copied from Orivon: each package's `NOTICE` says which, and under what grant.
 
-The code a developer takes into their own project is MIT, so a published integration carries no
-condition from this repository: `@orivon/contracts`, `@orivon/standards`, `@orivon/integration` and
-the templates are under the [MIT licence](LICENSE-MIT), and each `package.json` says which applies.
-The command line `@orivon/sdk`, the sync tooling, the docs and the rest of the repository are
-BSL 1.1. Some files of the MIT packages are copied from Orivon: the `NOTICE` each of them carries says which, and under what grant.
+**The rest is [BSL 1.1](LICENSE):** the command line, the tooling and the docs. Every use is allowed except a commercial
+product or service that competes, and each version becomes AGPL-3.0-only on the first anniversary of its first public
+release.
 
-## Verify
+## Contributing
 
-```bash
-npm install
-npm run typecheck && npm test && npm run check && npm run smoke
-```
-
-`npm run check` runs every guard in turn and stops at the first failure: `check:size`,
-`check:comments`, `check:no-secrets`, `check:public-words`, `check:version`, `check:licence-files`,
-`check:synced`, `check:pure`, `check:ambient` and `check:docs-links`. Node 22.18 or newer is the requirement; there is no build step for
-this repository's own tooling, as [`CLAUDE.md`](CLAUDE.md) explains. `check:synced` compares the files
-`SOURCE.json` lists with what the manifest yields for its commit, so a key with no place in the manifest
-and a copy with no key both fail, and it rebuilds the two generated files from the copies and fails when
-the committed bytes differ. `check:size` and `check:comments` skip only the paths the manifest yields.
-
-`check:docs-links` reads the pages a developer is sent to (`README.md`, `docs/`, `skills/`, the package pages and the template pages): every relative link must name a file, and every link into Orivon's repository must carry the commit `SOURCE.json` records and name a path
-a synced file comes from or one that [`scripts/doc-link-allowlist.json`](scripts/doc-link-allowlist.json) lists with its reason; `--against <orivon checkout>` also asks that checkout whether each linked path exists at that commit. A template's README and a skill are copied out of this repository, so they link its pages by their address in `main`, which the guard resolves against the tree here.
-
-`check:licence-files` asks npm what each package would publish and fails when a `LICENSE` that equals
-the root file its `license` field names is not among it, and, for an MIT package, when its `NOTICE` is not.
-
-`check:public-words` reads every file git tracks, in a clone of the repository, for each word of its list.
-The list is `.private-words.json` at the repository root (ignored by git) or the file
-`ORIVON_SDK_PRIVATE_WORDS` names, and the guard fails when there is none: the list would name what it
-keeps out, so it is never in the tree, and CI writes it from the repository secret `PRIVATE_WORDS`. A hit in
-a copy taken from Orivon is printed as a warning, since the fix is on the Orivon side or in a re-sync from the
-public repository, and fails only with `--strict`, which the release runs.
-
-Refreshing the copies taken from Orivon is `npm run sync -- <orivon checkout> --commit <sha>`; it also writes that commit into every link to Orivon's repository on the pages.
-Before a release, `node scripts/check-synced.ts --against <orivon checkout>` rebuilds them from the
-commit `SOURCE.json` records and compares every byte.
-
-The Store's listing reader is a second source: `--store <store checkout> --store-commit <sha>` copies
-`listing-schema.js`, `rules.js` and `address.js` of the Store site into `packages/sdk/src/synced-store/`, and
-`SOURCE.json` records them under `store` with their commit. A sync without `--store` leaves that record and
-its copies as they are, and `check:synced --against` takes `--against-store <store checkout>` to rebuild them.
-The Store site has no public repository yet, so its record says `repository: null` and `published: false`;
-`check:published` refuses both at release time.
-
-The sync records whether the commit is reachable from the public Orivon repository's main, as the
-checkout last fetched it into the remote it calls `origin` (`--public-remote <name>` names another).
-A commit that is not is refused unless `--allow-unpublished` is passed, which exists for development
-against a checkout that is ahead of the public repository; `SOURCE.json` then says `published: false`,
-and so does the entry of the compatibility table. `npm run check:published` fails on that and on any
-unpublished entry in the table; it is the first check of a release and is not part of `npm run check`.
-A sync of a published commit drops the table's unpublished entries, since no release ran them.
-
-The Orivon version recorded is that of the `v<semver>` tag on exactly the synced commit. A commit no
-such tag names is recorded with no version and shown as `Orivon at <short sha> (no release)`. The answer
-depends on the tags the Orivon checkout has fetched.
-
-## Releasing
-
-[`release.yml`](.github/workflows/release.yml) is started by hand with a tag (`v<version>`) and a `publish` switch, off by default. It runs the checks of CI and the release's own (`check:published`, `check:public-words --strict`, the synced commit in the public Orivon main, and each linked Orivon path in it through `check:docs-links --against`), builds the four packages to `dist/`, and tries the packed tarballs as a consumer meets them (`npm run verify:packed`); with `publish` it then runs `npm publish --provenance --access public`, which needs the repository secret `NPM_TOKEN`. The source `exports` keep naming `.ts` files: only the staged copy of each `package.json` (`npm run stage:packages`) names `dist/`. [`sync.yml`](.github/workflows/sync.yml), also by hand, syncs from the commits it is given and opens a pull request labelled `sync`; its header names the optional secrets `SYNC_TOKEN` (so that CI runs on that pull request) and `STORE_TOKEN`.
-
-Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md). Reporting a vulnerability:
-[`SECURITY.md`](SECURITY.md).
+[`CONTRIBUTING.md`](CONTRIBUTING.md) covers setup, the checks, the sync and releases. Report a vulnerability privately, as
+[`SECURITY.md`](SECURITY.md) describes, never in a public issue.

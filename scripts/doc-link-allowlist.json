@@ -1,5 +1,6 @@
 {
   "paths": [
+    { "path": "ARCHITECTURE.md", "reason": "how Orivon's pieces fit; the README sends a reader new to Orivon there" },
     { "path": "docs/architecture/integrations.md", "reason": "the normative page for integration types, entries and their grants; the SDK copies its types, not the page" },
     { "path": "docs/architecture/integration-hosting.md", "reason": "the normative page for how a page, a component and data are hosted and sealed" },
     { "path": "docs/architecture/bundle-hash.md", "reason": "the normative rules of the bundle hash and the names a bundle may not hold; the SDK copies the code, not the page" },

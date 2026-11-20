@@ -1,9 +1,17 @@
 # Contributing
 
-A contribution to this repository is one of four things: a **template** (a starter for one
-integration type), a **doc fix**, a **guard** (a `check:*` script under `scripts/` with its test),
-or a **change to the command line**. A change to a template or to the command line is also taken
-through `npm run smoke`, which runs every template through the path a developer takes.
+A contribution to this repository is one of four things:
+
+| Kind | Where | Also run |
+|---|---|---|
+| A **template**, the starter for one integration type | `templates/<name>/` | `npm run smoke` |
+| A **change to the command line** | `packages/sdk/` | `npm run smoke` |
+| A **guard**, a `check:*` script with its test | `scripts/` | its test, failing first |
+| A **doc fix** | `docs/`, the READMEs, `skills/` | `npm run check:docs-links` |
+
+`npm run smoke` takes every template through the path a developer takes: `init` with the default answers, then `check`,
+`test`, `hash --check`, `pack` and `listing`, then the project's own test. It compares the packed CID with `smoke.cid` in the
+template's `template.json`; a template that changes on purpose changes its CID, and you freeze the new one there.
 
 ## Making a change
 
@@ -13,51 +21,114 @@ cd orivon-sdk
 npm install
 ```
 
-Then make the change, and before you open a pull request:
+Before you open a pull request:
 
 ```bash
 npm run typecheck && npm test && npm run check && npm run smoke
 ```
 
-Say in the pull request what you ran and what you saw. A change to a guard says which violation its
-new test shows failing.
+Say in the pull request what you ran and what you saw. A change to a guard says which violation its new test shows
+failing.
+
+## The checks
+
+`npm run check` runs every guard in turn and stops at the first failure. Each has a test that shows it failing.
+
+| Guard | Fails when |
+|---|---|
+| `check:size` | A source file passes 500 lines (800 for a test), or a page a developer reads passes 12 KB |
+| `check:comments` | A file opens with more than 25 lines of comment before its first line of code |
+| `check:no-secrets` | A file, ignored ones included, holds a provider token, a private key or a seed phrase |
+| `check:public-words` | A tracked file holds a word of the private list (below) |
+| `check:version` | A package's version differs from the root's, or a page's `Synced from Orivon` line differs from `SOURCE.json` |
+| `check:licence-files` | A package would publish without the `LICENSE` its `license` field names, or an MIT one without its `NOTICE` |
+| `check:synced` | A copied file differs from `SOURCE.json`, a copy has no record, or the generated files differ from what the copies yield |
+| `check:pure` | A copied file imports anything but a sibling in its package or `@orivon/contracts` |
+| `check:ambient` | The globals of `@orivon/contracts` disagree with what the contracts say |
+| `check:docs-links` | A link of a page names no file, or a link into Orivon's repository names another commit or a path not synced or allowlisted |
+
+Two guards need more than the tree:
+
+- **`check:public-words`** reads the private list from `.private-words.json` at the root (ignored by git) or the file
+  `ORIVON_SDK_PRIVATE_WORDS` names, and fails when there is none: the list would name what it keeps out, so it is never in
+  the tree. CI writes it from the repository secret `PRIVATE_WORDS`. A hit in a file copied from Orivon is a warning, since
+  only Orivon can fix it, and fails with `--strict`, which the release runs.
+- **`check:docs-links`** accepts a link into Orivon's repository only at the commit `SOURCE.json` records, and only to a
+  path a copied file comes from or one [`scripts/doc-link-allowlist.json`](scripts/doc-link-allowlist.json) lists with its
+  reason. `--against <orivon checkout>` asks that checkout whether each path exists at that commit. A template's README and
+  a skill are copied out of this repository, so they link its pages by their address in `main`.
+
+## The sync
+
+The SDK copies what it takes from Orivon, never rewrites it, so its answers are the browser's. The README's section
+[Where the rules come from](README.md#where-the-rules-come-from-the-sync) says why, for a developer. This is how.
+
+```bash
+npm run sync -- <orivon checkout> --commit <sha>
+```
+
+1. It copies the files [`scripts/sync/manifest.ts`](scripts/sync/manifest.ts) lists from that commit, and records each with
+   its hash in [`SOURCE.json`](SOURCE.json). The commit is a sha, never a branch.
+2. It writes two files from the copies, in `packages/standards/generated/`: a TypeScript type for every official code, and
+   the compatibility table, which says what each synced Orivon runs.
+3. It writes the commit into the `Synced from Orivon` line of the READMEs and into every link to Orivon's repository.
+
+| Option | What it does |
+|---|---|
+| `--store <store checkout> --store-commit <sha>` | Also copies the Store site's listing reader into `packages/sdk/src/synced-store/`, recorded under `store` |
+| `--allow-unpublished` | Copies a commit the public Orivon main does not hold, for development; `SOURCE.json` then says `published: false` |
+| `--public-remote <name>` | The remote that holds the public Orivon main, `origin` by default |
+
+**A copied file is never edited by hand.** If Orivon's file is wrong, the fix is in Orivon: say what is wrong in the pull
+request or an issue. A hand edit lasts until the next sync, and `check:synced` fails on it at once.
+
+**The version.** The Orivon version recorded is that of the `v<semver>` tag on exactly the synced commit. A commit no tag
+names is shown as `Orivon at <short sha> (no release)`. The answer depends on the tags the checkout has fetched.
+
+**Checking a sync.** `node scripts/check-synced.ts --against <orivon checkout>` rebuilds every copy from the recorded commit
+and compares each byte; `--against-store <store checkout>` does the same for the Store's reader.
+
+## Releasing
+
+[`release.yml`](.github/workflows/release.yml) is started by hand with a tag (`v<version>`) and a `publish` switch, off by
+default. In order, it:
+
+1. runs CI's checks and the release's own: `check:published` (the synced commits are public, the compatibility table holds
+   no unpublished entry, and `PRE-RELEASE.md` is gone), `check:public-words --strict`, and `check:docs-links --against` the
+   public Orivon;
+2. builds the four packages to `dist/` (`npm run build:packages`) and lays them out with a `package.json` that names
+   `dist/` (`npm run stage:packages`); the source `package.json` files keep naming `.ts`;
+3. installs the packed tarballs alone, as a consumer meets them (`npm run verify:packed`);
+4. with `publish` on, runs `npm publish --provenance --access public`, which needs the secret `NPM_TOKEN`.
+
+[`sync.yml`](.github/workflows/sync.yml), also by hand, syncs from the commits it is given and opens a pull request labelled
+`sync`; its header names the optional secrets `SYNC_TOKEN` and `STORE_TOKEN`.
 
 ## Code
 
-- TypeScript, run directly by Node 22.18 or newer: there is no build step, so relative imports
-  carry the `.ts` extension and nothing that needs code generation (`enum`, `namespace`,
-  decorators) is allowed.
-- No file over 500 lines, 800 for tests. A file's header holds at most 25 lines of comment.
+- TypeScript, run directly by Node 22.18 or newer: relative imports carry the `.ts` extension, and nothing that needs code
+  generation (`enum`, `namespace`, parameter properties, decorators) is allowed.
 - Comments say why, never what.
-- Dependencies: the root has `typescript`, `vitest` and `@types/node`, all for development; `packages/sdk` has five
-  runtime dependencies for `pack`, each with its reason in its README. No native modules.
-- A file `SOURCE.json` lists is synced from Orivon and never edited by hand: refresh it with
-  `npm run sync -- <orivon checkout> --commit <sha>`. When Orivon's file is wrong, the fix is a
-  change on the Orivon side; say what is wrong in the pull request or an issue.
+- Dependencies: the root has `typescript`, `vitest` and `@types/node`, all for development; `packages/sdk` has five runtime
+  dependencies for `pack`, each with its reason in its README. No native modules.
 
 ## Docs, templates and skills
 
-They are published as they are, so they name nothing that is not public:
-`npm run check:public-words` fails on a word of a list the maintainers keep outside the repository
-(`.private-words.json`, or the file `ORIVON_SDK_PRIVATE_WORDS` names), so a fork without that list
-cannot run it: the maintainers do. They say what is true now and never who decided it, and each
-sentence says which scope it bounds.
+They are published as they are, so they name nothing that is not public (`check:public-words`). They say what is true now,
+never who decided it, and each sentence says which scope it bounds.
 
 ## Licence of your contribution
 
-This repository is under the [Business Source License 1.1](LICENSE), and each version becomes
-AGPL-3.0-only a year after its release. The packages `@orivon/contracts`, `@orivon/standards` and
-`@orivon/integration` and the templates are under the [MIT licence](LICENSE-MIT). The licence also
-lets the Licensor offer other terms. For all of that to stay possible, opening a pull request
-means that you confirm you wrote the contribution, or otherwise have the right to submit it, and
-that you license it as follows:
+This repository is under the [Business Source License 1.1](LICENSE), and each version becomes AGPL-3.0-only a year after its
+release. The packages `@orivon/contracts`, `@orivon/standards` and `@orivon/integration` and the templates are under the
+[MIT licence](LICENSE-MIT). The licence also lets the Licensor offer other terms. For all of that to stay possible, opening a
+pull request means that you confirm you wrote the contribution, or otherwise have the right to submit it, and that you
+license it as follows:
 
-- A contribution to an MIT package or to a template is licensed under the MIT licence, the same
-  as the code it joins.
-- Any other contribution is licensed to the Licensor, Davide Martinico, under a perpetual,
-  worldwide, non-exclusive, royalty-free and irrevocable licence to use, change and distribute it,
-  on its own or as part of the Orivon SDK, under any terms, the Business Source License 1.1 and
-  AGPL-3.0-only included.
+- A contribution to an MIT package or to a template is licensed under the MIT licence, the same as the code it joins.
+- Any other contribution is licensed to the Licensor, Davide Martinico, under a perpetual, worldwide, non-exclusive,
+  royalty-free and irrevocable licence to use, change and distribute it, on its own or as part of the Orivon SDK, under any
+  terms, the Business Source License 1.1 and AGPL-3.0-only included.
 
 Code someone else wrote keeps its own licence, stated beside it.
 

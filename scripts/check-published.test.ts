@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { checkPublished } from './check-published.ts'
+import { PRE_RELEASE_PAGE, checkPublished } from './check-published.ts'
 import { cleanFiles, makeTree, removeTrees } from './fixture.ts'
 import { COMPAT_FILE, parseCompat, serializeCompat } from './sync/gen-compat.ts'
 import { serializeSourceFile } from './sync/source-file.ts'
@@ -21,6 +21,12 @@ describe('checkPublished', () => {
     ])
     expect(found[0]?.what).toContain('npm run sync')
     expect(found[1]?.what).toContain('--store <store checkout>')
+  })
+
+  it('fails while the page for the time before the release is still in the tree', async () => {
+    expect(await checkPublished(await makeTree({ ...cleanFiles(), [PRE_RELEASE_PAGE]: '# Before the release\n' }))).toEqual([
+      { file: PRE_RELEASE_PAGE, what: expect.stringContaining('delete it, and every link to it') }
+    ])
   })
 
   it('fails on a Store site with no public repository recorded, even when its commit is flagged published', async () => {
