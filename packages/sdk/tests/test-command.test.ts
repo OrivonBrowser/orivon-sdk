@@ -236,6 +236,12 @@ describe('test on a code the site defines itself', () => {
   it('fails a module that is not one, naming the file and the first reason', async () => {
     const ran = await run(projectOf(entries, { ...files, 'price.json': '{"format": "nonsense"}' }), NO_ENV, 'test')
     expect(ran.code).toBe(1)
-    expect(ran.out[0]).toMatch(/^price-standard: price\.json is not a valid standard module: /)
+    expect(ran.out[0]).toMatch(/^price-standard: price\.json is not a valid standard: /)
+  })
+
+  it('fails a module of another code than its entry declares, in the words the browser refuses it with', async () => {
+    const ran = await run(projectOf(entries, { ...files, 'price.json': JSON.stringify({ ...base, code: 'PRICE_0_2@acme.example' }) }), NO_ENV, 'test')
+    expect(ran.code).toBe(1)
+    expect(ran.out[0]).toBe(words.testStandardRefused('price-standard', 'price.json defines PRICE_0_2@acme.example, and the site declared PRICE_0_1@acme.example.'))
   })
 })

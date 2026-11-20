@@ -14,7 +14,7 @@ Each row holds for the Orivon this SDK version is synced to; the browser's own w
 | `out` inside `site/`, a folder named `node_modules`, a name with `:`, `\`, a trailing dot or a device name such as `CON.txt` | `hash` names the path and refuses | Keep `out` beside `site/`; rename the path |
 | A hand edit of `site/vendor/orivon-integration.js` | `doctor` warns that the runtime differs from the SDK's own copy | Copy the SDK's again; put your code in your own files |
 | A hand edit of `assets[]` or of the ddoc | The next `hash` rewrites it, and a wrong one fails `hash --check` | Never edit them |
-| A rebuilt `.wasm` with the old `hash` in its entry | `check` compares the entry's `hash` with the file and refuses | Put the SHA-256 of the module alone in the entry, then `hash` |
+| A rebuilt `.wasm` with the old `hash` in its entry | `check` compares the entry's `hash` with the file and refuses | Run `hash`: it writes the SHA-256 of the module alone into the entry |
 
 ## The page
 

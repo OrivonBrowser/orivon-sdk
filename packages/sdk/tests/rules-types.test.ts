@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { OFFICIAL_MODULES } from '@orivon/standards'
 import { problem, warning } from '../src/findings.ts'
 import { nameOf } from '../src/compat.ts'
 import { entryShapeRule, typeOf } from '../src/integration-shape.ts'
 import { codesKnownRule, compatRules, hostingRule } from '../src/rules/compat.ts'
-import { codesRule, namespacesRule, schemesRule, tunnelKindsRule, typeRules } from '../src/rules/types.ts'
+import { codesRule, namespacesRule, schemesRule, standardModuleRule, tunnelKindsRule, typeRules } from '../src/rules/types.ts'
 import { MANIFEST_PATH } from '../src/site.ts'
 import * as words from '../src/words.ts'
 import { REAL, TABLE, context, entryOf, olderEntry, withEntry, withRoot } from './support.ts'
@@ -196,5 +197,34 @@ describe('hostingRule and codesKnownRule', () => {
 
   it('runs both from compatRules', () => {
     expect(compatRules(withEntry(replaced({ type: 'protocol', schemes: ['web3'], hosting: 'data', uses: [{ code: 'IPFS_0_1', why: 'x' }] })))).toHaveLength(1)
+  })
+})
+
+describe('standardModuleRule', () => {
+  const CODE = 'PRICE_0_1@acme.eth'
+  const base = OFFICIAL_MODULES.find((module) => module.code === 'BTC_PRICE_0_1') as unknown as Record<string, unknown>
+  const moduleOf = (code: string): string => JSON.stringify({ ...base, code })
+  const findings = (files: Record<string, string>, declared: Record<string, unknown> = {}): ReturnType<typeof standardModuleRule> =>
+    typeRules(withEntry(replaced({ type: 'standard', code: CODE, module: 'price.json', hash: '0'.repeat(64), ...declared }), files))
+
+  it('takes a module of the code its entry declares', () => {
+    expect(findings({ 'price.json': moduleOf(CODE) })).toEqual([])
+  })
+
+  it('refuses a module of another code, in the words the browser refuses it with', () => {
+    expect(findings({ 'price.json': moduleOf('PRICE_0_1@other.eth') })).toEqual(bad(words.standardModuleRefused(AT, 'price.json defines PRICE_0_1@other.eth, and the site declared PRICE_0_1@acme.eth.')))
+    expect(words.standardModuleRefused(AT, 'price.json defines A, and the site declared B.')).toBe('integrations[0]: price.json defines A, and the site declared B.')
+  })
+
+  it('refuses a module that is no standard, naming the first reason', () => {
+    const found = findings({ 'price.json': '{"format": "nonsense"}' })
+    expect(found).toHaveLength(1)
+    expect(found[0]?.what).toMatch(/^integrations\[0\]: price\.json is not a valid standard: /)
+    expect(findings({ 'price.json': 'not json' })[0]?.what).toMatch(/price\.json is not a valid standard: /)
+  })
+
+  it('leaves a file that is not there to the checks of the path, and does not read an entry of another type', () => {
+    expect(findings({})).toEqual([])
+    expect(typeRules(withEntry((entry) => { entry['module'] = 'price.json' }, { 'price.json': '{}' }))).toEqual([])
   })
 })

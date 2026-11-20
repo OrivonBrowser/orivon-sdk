@@ -70,7 +70,7 @@ A failure prints the line the browser would log. More in [testing.md](testing.md
 
 ## 5. Load it in Orivon
 
-`orivon-sdk dev` writes `assets[]` and the ddoc where they are stale and prints the bundle hash:
+`orivon-sdk dev` writes `assets[]`, the module hashes and the ddoc where they are stale and prints the bundle hash and the bytes of the files it covers:
 
 ```
 Bundle sha256:<64 hex> · <n> files · <bytes> bytes
@@ -93,7 +93,7 @@ publish: [types-and-codes.md](types-and-codes.md).
 
 ## 6. Pack
 
-`orivon-sdk hash` declares the bundle (`assets[]` in the manifest, and the ddoc) and prints its hash; `dev` has already
+`orivon-sdk hash` declares the bundle (`assets[]` and each module's `hash` in the manifest, and the ddoc) and prints its hash; `dev` has already
 done it. Run it after every edit to a file under `site/` when `dev` is not running.
 
 `orivon-sdk pack` writes `out/<package>-<version>.car` and `out/pack.json`, and prints the CID and the `pkg-hash`, the

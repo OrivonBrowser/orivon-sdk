@@ -31,7 +31,7 @@ function carried (error: unknown): Error {
  */
 export async function runCodeVectors (testHost: TestHost, code: string, options: VectorOptions = {}): Promise<VectorReport> {
   const module = testHost.registry.lookup(code)
-  if (module === null) throw new Error(`${code} has no standard here: a code the site defines needs its module in createTestHost's modules`)
+  if (module === null) throw new Error(`${code} has no standard here: a code the site defines needs its module: set createTestHost's siteDir, or give it in modules`)
   const invoke: ConformanceInvoke = async (fn, args) => {
     const call = testHost.provided[code]?.[fn]
     if (call === undefined) throw unavailable('the integration has not provided this code')

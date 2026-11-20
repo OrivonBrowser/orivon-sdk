@@ -26,7 +26,7 @@ Pass every answer as a flag, and `--yes` so nothing waits on standard input: a q
 | You edit | You never edit |
 |---|---|
 | `site/*.js`, `site/index.html`, `site/icon.svg` | `site/vendor/orivon-integration.js` |
-| The manifest's `id`, `name`, `version`, the entry's `id`, `name`, its type members, `uses`, `onTheFly` | `assets[]` and `site/.well-known/orivon-ddoc.json` (`hash` writes them) |
+| The manifest's `id`, `name`, `version`, the entry's `id`, `name`, its type members, `uses`, `onTheFly` | `assets[]`, each module's `hash` and `site/.well-known/orivon-ddoc.json` (`hash` writes them) |
 | `orivon-sdk.json`, `README.md`, `test/` | Anything under `packages/` or `SOURCE.json` of the SDK's own repository |
 
 Every code the entry provides is named in the entry (`codes`, `namespaces`, `schemes`, `kinds` by type) and has a function per function of its Standard. A code that is not official is written `CODE@host`, where the host is the site's own; [`docs/types-and-codes.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/types-and-codes.md) says how to declare one.

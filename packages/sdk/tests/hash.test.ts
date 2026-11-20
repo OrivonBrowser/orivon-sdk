@@ -14,7 +14,8 @@ const NO_ENV = {}
 // `hash`: its `assets[]` and its ddoc are committed. Its hash was computed once with the synced browser code and checked
 // against a second, independent implementation (the ports tool's `hash`, which wrote byte-identical manifest and ddoc
 // files). The numbers below never change with this package: a change to either means the bundle hash moved, which
-// invalidates every pin the browser holds and every Store listing.
+// invalidates every pin the browser holds and every Store listing. The 328 bytes of the line are the three files' own: 186 of the
+// manifest, 113 of index.html and 29 of app.js.
 const FROZEN = {
   hash: 'sha256:cf6626b64968a6318587fa8e1cb48b70c26dacf1a17ed14e7a7d36082773e501',
   leaves: {
@@ -22,7 +23,7 @@ const FROZEN = {
     '/app.js': 'sha256:4c47a226204088f7de1f60ba64008a25da09b423d4cc6568c245ab2b2bb7c000',
     '/index.html': 'sha256:d636a06b4f26fda8ac46061f34d918aaf23536839116f7a32dc48f1e6689c041'
   },
-  line: `Bundle sha256:cf6626b64968a6318587fa8e1cb48b70c26dacf1a17ed14e7a7d36082773e501 · 3 files · 186 bytes`
+  line: `Bundle sha256:cf6626b64968a6318587fa8e1cb48b70c26dacf1a17ed14e7a7d36082773e501 · 3 files · 328 bytes`
 }
 const FROZEN_PROJECT = `${FIXTURES}frozen`
 

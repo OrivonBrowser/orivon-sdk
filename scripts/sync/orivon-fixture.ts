@@ -238,6 +238,26 @@ export function isEngineFirstNamespace (namespace: string): boolean {
 }
 `
 
+export const HTTPS_URL_SOURCE = `import { UNSAFE_TEXT_CHARS } from './manifest.js'
+
+const MAX_ISSUES_LENGTH = 2048
+
+/** Why \`issues\` is not an acceptable https: address, or null when it is. */
+export function httpsUrlRejection (issues: string): string | null {
+  if (issues.length === 0 || issues.length > MAX_ISSUES_LENGTH) return \`must be 1 to \${MAX_ISSUES_LENGTH} characters\`
+  if (UNSAFE_TEXT_CHARS.test(issues) || /\\s/.test(issues)) return 'must not contain whitespace or an unsafe character (a control code, bidi override or zero-width character)'
+  let url: URL
+  try {
+    url = new URL(issues)
+  } catch {
+    return 'is not an absolute URL'
+  }
+  if (url.protocol !== 'https:' || !issues.startsWith('https://')) return 'must be an https: URL written with "https://"'
+  if (url.username !== '' || url.password !== '') return 'must not carry a user name or password'
+  return null
+}
+`
+
 /** The version of tldts the fixture's package.json pins. */
 export const PUBLIC_SUFFIX_VERSION = '7.4.16'
 
@@ -282,6 +302,7 @@ export function orivonTree (): Record<string, string> {
     'src/main/integrations/reach-tables.ts': REACH_TABLES,
     'src/protocols/protocol.ts': PROTOCOL_SOURCE,
     'src/integrations/reserved.ts': ENGINE_RULE_SOURCE,
+    'src/loader/manifest/support.ts': HTTPS_URL_SOURCE,
     'package.json': JSON.stringify({ name: 'orivon', dependencies: { tldts: PUBLIC_SUFFIX_VERSION, electron: '39.0.0' } }, null, 2)
   }
 }

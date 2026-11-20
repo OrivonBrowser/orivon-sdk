@@ -63,7 +63,7 @@ Values are the Standard's bounded types, as a table of nodes that is walked to a
 jco transpile logic/calc.wasm --name calc -o calc.p2 --instantiation async --async-mode jspi --no-nodejs-compat
 ```
 
-The output folder sits beside the module (`logic/calc.wasm` and `logic/calc.p2/`) and is part of the bundle. `hash` is the SHA-256 of the module alone.
+The output folder sits beside the module (`logic/calc.wasm` and `logic/calc.p2/`) and is part of the bundle. `hash` is the SHA-256 of the module alone, which `orivon-sdk hash` writes.
 
 ### The JSPI lists
 
@@ -97,7 +97,7 @@ A data integration has no running code. The browser reads what the entry names. 
 | `standard` | `code`, `module`, `hash` | The definition of one code, as a file of the bundle |
 | `data-gathering` | `endpoint` | An entry with only an `endpoint` and no `entry` is data |
 
-`check` reads the entry's members. The content behind an address is the browser's to check. The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/catalogue-feed.md).
+`check` reads the entry's members. A `url`, `suggest` or `endpoint` must be an `https://` address of at most 2048 characters, with no white space, user name or password, as the browser holds it. The content behind an address is the browser's to check. The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/catalogue-feed.md).
 
 ## Next
 

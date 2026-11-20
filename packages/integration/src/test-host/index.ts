@@ -4,5 +4,7 @@ export type { ContextOptions, LogLine, ProgressLine, TestHost, TestHostOptions }
 export { createFakeUse } from './fake-use.ts'
 export type { FakeUse, FakeUseOptions, HandleCall, Registry, UseRequest } from './fake-use.ts'
 export { loadEntry } from './load-entry.ts'
+export { readStandardModule, siteStandards } from './site-standards.ts'
+export type { SiteStandards, StandardRead } from './site-standards.ts'
 export { runCodeVectors } from './report.ts'
 export type { VectorOptions, VectorReport } from './report.ts'

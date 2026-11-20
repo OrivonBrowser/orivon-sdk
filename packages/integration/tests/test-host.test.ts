@@ -79,7 +79,7 @@ describe('the rules of provide, which are the browser\'s', () => {
     const base = OFFICIAL_MODULES.find((candidate) => candidate.code === 'BTC_PRICE_0_1') as StandardModule
     const module = { ...base, code: 'PRICE_0_1@acme.example' } as StandardModule
     const manifest = entry({ type: 'network-node', codes: ['PRICE_0_1@acme.example'] })
-    expect(refusal(() => { start({ manifest }).host.provide('PRICE_0_1@acme.example', { price: async () => null }) }).message).toMatch(/needs its module in createTestHost's modules/)
+    expect(refusal(() => { start({ manifest }).host.provide('PRICE_0_1@acme.example', { price: async () => null }) }).message).toMatch(/needs its module: set createTestHost's siteDir, or give it in modules/)
     const t = start({ manifest, modules: [module] })
     t.host.provide('PRICE_0_1@acme.example', { price: async () => null })
     expect(Object.keys(t.provided)).toEqual(['PRICE_0_1@acme.example'])

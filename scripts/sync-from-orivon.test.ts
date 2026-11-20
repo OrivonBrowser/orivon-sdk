@@ -66,6 +66,7 @@ describe('runSync', () => {
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/integrations.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/integrations.ts'])
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/reserved-names.ts`), 'utf8')).toBe(ORIVON['src/protocols/reserved-names.ts'])
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/manifest.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/manifest.ts'])
+    expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/support.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/support.ts'])
     const source = await sourceOf(root)
     expect(source).toMatchObject({ repository: 'https://github.com/OrivonBrowser/orivon-mvp', commit, orivonVersion: '0.4.0', published: true, syncedAt: '2026-03-04T05:06:07.000Z' })
     expect(source.files['packages/contracts/src/index.ts']).toEqual({
@@ -154,15 +155,16 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/protocol.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reach-tables.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved-names.ts`,
-      `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved.ts`
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/support.ts`
     ])
-    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([`${next.slice(0, 9)}/install-plan.ts`, `${next.slice(0, 9)}/integrations.ts`, `${next.slice(0, 9)}/iso-3166-codes.ts`, `${next.slice(0, 9)}/manifest.ts`, `${next.slice(0, 9)}/protocol.ts`, `${next.slice(0, 9)}/reach-tables.ts`, `${next.slice(0, 9)}/reserved-names.ts`, `${next.slice(0, 9)}/reserved.ts`])
+    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([`${next.slice(0, 9)}/install-plan.ts`, `${next.slice(0, 9)}/integrations.ts`, `${next.slice(0, 9)}/iso-3166-codes.ts`, `${next.slice(0, 9)}/manifest.ts`, `${next.slice(0, 9)}/protocol.ts`, `${next.slice(0, 9)}/reach-tables.ts`, `${next.slice(0, 9)}/reserved-names.ts`, `${next.slice(0, 9)}/reserved.ts`, `${next.slice(0, 9)}/support.ts`])
     expect(await sourceOf(root)).toMatchObject({ commit: next, orivonVersion: '0.5.0', syncedAt: '2026-09-09T09:09:09.000Z' })
     const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8')
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/9 new, 1 changed, \d+ unchanged, 9 removed; 1 of 2 generated files rewritten/)
+    expect(summarize(result)).toMatch(/10 new, 1 changed, \d+ unchanged, 10 removed; 1 of 2 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -181,7 +183,8 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/protocol.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reach-tables.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved-names.ts`,
-      `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved.ts`
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/support.ts`
     ])
     expect(result.generated.map((entry) => entry.status)).toEqual(['same', 'changed'])
   })

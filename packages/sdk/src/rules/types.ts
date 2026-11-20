@@ -1,5 +1,6 @@
 // The rules that belong to one integration type: the namespaces of a name resolver, the codes of a type that
-// provides codes, the schemes of a protocol or a link scheme, and the kinds a tunnel carries.
+// provides codes, the schemes of a protocol or a link scheme, the kinds a tunnel carries, the module of a standard and the https addresses of a search or a data source.
+import { readStandardModule } from '@orivon/integration/test-host'
 import { parseStandardCode } from '@orivon/standards'
 import { isEngineFirstNamespace } from '../engine-first.ts'
 import { problem, warning } from '../findings.ts'
@@ -8,6 +9,7 @@ import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
 import { definitionRule, kindOf } from './codes.ts'
 import type { EntryContext } from './context.ts'
+import { httpsUrlRule } from './https-url.ts'
 import { netRule } from './net.ts'
 
 const NAMESPACE = /^(?:\.[a-z0-9-]{1,63}|\*)$/
@@ -91,6 +93,15 @@ export function tunnelKindsRule (ec: EntryContext): Finding[] {
   return Array.isArray(kinds) && !kinds.includes('tcp') ? [problem(MANIFEST_PATH, words.tunnelNeedsTcp(ec.at))] : []
 }
 
+/** A `standard` entry's module is a valid standard of the code the entry declares, which the browser's install refuses otherwise. */
+export function standardModuleRule (ec: EntryContext): Finding[] {
+  const { module, code } = ec.raw
+  const bytes = typeof module === 'string' ? ec.ctx.site.read(module) : undefined
+  if (typeof module !== 'string' || typeof code !== 'string' || bytes === undefined) return []
+  const read = readStandardModule(module, code, bytes)
+  return 'refusal' in read ? [problem(MANIFEST_PATH, words.standardModuleRefused(ec.at, read.refusal))] : []
+}
+
 /** The rules of the entry's own type. */
 export function typeRules (ec: EntryContext): Finding[] {
   switch (ec.type) {
@@ -99,6 +110,9 @@ export function typeRules (ec: EntryContext): Finding[] {
     case 'protocol': return [...schemesRule(ec), ...netRule(ec)]
     case 'link-scheme': return schemesRule(ec)
     case 'tunnel': return tunnelKindsRule(ec)
+    case 'standard': return standardModuleRule(ec)
+    case 'search': return [...httpsUrlRule(ec, 'url'), ...httpsUrlRule(ec, 'suggest')]
+    case 'data-gathering': return httpsUrlRule(ec, 'endpoint')
     default: return []
   }
 }

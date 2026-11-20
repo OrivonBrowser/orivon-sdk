@@ -1,5 +1,6 @@
-// `orivon-sdk hash`: writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site
-// folder, and prints the bundle hash the browser pins and the Unpacked card shows.
+// `orivon-sdk hash`: writes the manifest's `assets[]` and the `hash` of each integration's module, and
+// `.well-known/orivon-ddoc.json`, from the files of the site folder, and prints the bundle hash the browser pins and the
+// Unpacked card shows.
 import type { CommandSpec, Parsed } from '../args.ts'
 import { prepare, prepareAndWrite, staleFindings } from '../bundle/prepare.ts'
 import type { WriteSeams } from '../bundle/prepare.ts'
@@ -21,6 +22,6 @@ export async function run (parsed: Parsed, io: Io, seams: WriteSeams = {}): Prom
     return 1
   }
   for (const file of written) io.out(words.hashWrote(file))
-  io.out(words.hashLine(declaration.bundleHash, declaration.leaves, declaration.manifest.length))
+  io.out(words.hashLine(declaration.bundleHash, declaration.leaves, declaration.bytes))
   return 0
 }

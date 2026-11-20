@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DATA_WHEN_NO_CODE, readBundleEntries, readEngineFirstRule, readHostingRule, readManifestBytes, readNamespaceLabelPattern, readReachClasses, readReservedNames, readRunnable, readTwoLetterLabels, readUnsafeTextPattern } from './compat-sources.ts'
-import { ENGINE_RULE_SOURCE, INSTALL_PLAN, ISO_CODES, ISO_LABELS, MANIFEST_LOADER, MANIFEST_PARSER, MAX_MANIFEST_BYTES, PROTOCOL_SOURCE, REACH_TABLES, RESERVED_NAMES, UNSAFE_PATTERN } from './orivon-fixture.ts'
+import { DATA_WHEN_NO_CODE, readBundleEntries, readEngineFirstRule, readHostingRule, readHttpsUrlRule, readManifestBytes, readNamespaceLabelPattern, readReachClasses, readReservedNames, readRunnable, readTwoLetterLabels, readUnsafeTextPattern } from './compat-sources.ts'
+import { ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, ISO_CODES, ISO_LABELS, MANIFEST_LOADER, MANIFEST_PARSER, MAX_MANIFEST_BYTES, PROTOCOL_SOURCE, REACH_TABLES, RESERVED_NAMES, UNSAFE_PATTERN } from './orivon-fixture.ts'
 import { SyncError } from './sync-error.ts'
 
 function failureOf (run: () => unknown): string {
@@ -279,5 +279,21 @@ describe('readEngineFirstRule', () => {
     expect(failureOf(() => readEngineFirstRule(ENGINE_RULE_SOURCE.replace('isEngineFirstNamespace', 'isEngineNamespace')))).toContain('has no function `isEngineFirstNamespace`')
     expect(failureOf(() => readEngineFirstRule(ENGINE_RULE_SOURCE.replace("import { parse } from 'tldts'\n", "import { parse } from 'tldts'\nimport { parse } from 'psl'\n")))).toContain('no longer imports `parse` from exactly one package')
     expect(failureOf(() => readEngineFirstRule(ENGINE_RULE_SOURCE.replace("import { parse } from 'tldts'\n", '')))).toContain('no longer imports `parse` from exactly one package')
+  })
+})
+
+describe('readHttpsUrlRule', () => {
+  it('names the longest address, once the function is the statements the SDK reproduces', () => {
+    expect(readHttpsUrlRule(HTTPS_URL_SOURCE)).toEqual({ maxLength: 2048 })
+    expect(readHttpsUrlRule(HTTPS_URL_SOURCE.replace('= 2048', '= 100'))).toEqual({ maxLength: 100 })
+  })
+
+  it('stops when the function changes a statement, adds one or is gone, or the constants or the import it relies on move', () => {
+    expect(failureOf(() => readHttpsUrlRule(HTTPS_URL_SOURCE.replace("url.protocol !== 'https:'", "url.protocol !== 'http:'")))).toContain('httpsUrlRejection is no longer')
+    expect(failureOf(() => readHttpsUrlRule(HTTPS_URL_SOURCE.replace("  return null\n}", "  if (url.port !== '') return 'must not name a port'\n  return null\n}")))).toContain('httpsUrlRejection is no longer')
+    expect(failureOf(() => readHttpsUrlRule(HTTPS_URL_SOURCE.replace('httpsUrlRejection', 'urlRejection')))).toContain('has no function `httpsUrlRejection`')
+    expect(failureOf(() => readHttpsUrlRule(HTTPS_URL_SOURCE.replace('{ UNSAFE_TEXT_CHARS }', '{ OTHER }')))).toContain('no longer imports `UNSAFE_TEXT_CHARS` from `./manifest.js`')
+    expect(failureOf(() => readHttpsUrlRule(HTTPS_URL_SOURCE.replace('const MAX_ISSUES_LENGTH = 2048\n', '')))).toContain('has no `const MAX_ISSUES_LENGTH`')
+    expect(failureOf(() => readHttpsUrlRule(HTTPS_URL_SOURCE.replace('= 2048', "= 'long'")))).toContain('MAX_ISSUES_LENGTH is "long", which is no length')
   })
 })

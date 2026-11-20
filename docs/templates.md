@@ -34,7 +34,7 @@ Each template is a project you edit. Its README says what to change first. `oriv
 | `init` | Writes a project from a template and declares its bundle |
 | `check` | Reads the manifest the way the browser does and says what it refuses |
 | `doctor` | Checks this computer and the project folder |
-| `hash` | Writes `assets[]` and the ddoc, prints the bundle hash |
+| `hash` | Writes `assets[]`, each module's hash and the ddoc, prints the bundle hash |
 | `pack` | The site folder as a CAR, its CID and its package hash; `--kubo` cross-checks the CID |
 | `listing` | The Store listing draft, judged by the Store's own reader |
 | `test` | The official vectors of each declared code, through the browser's own host |

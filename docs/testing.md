@@ -77,7 +77,7 @@ it('answers a name of its table and passes the official vectors', async () => {
 | `uses`, `calls` | Each request and each passed call ([next section](#script-use-answers)) |
 | `close()` | Puts the console and the globals back: call it at the end |
 
-Its `provide` enforces the browser's rules. A code the entry does not declare, a function the Standard does not define, or a second `provide` throws `invalid` at load. Every export and option is in [the package page](../packages/integration/README.md).
+Its `provide` enforces the browser's rules. A code the entry does not declare, a function the Standard does not define, or a second `provide` throws `invalid` at load. When your own `standard` entry defines a code, add `siteDir: SITE` so its module is read; `orivon-sdk test` does it for you. Every export and option is in [the package page](../packages/integration/README.md).
 
 ## Script `use` answers
 

@@ -3,9 +3,8 @@
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Integration } from '@orivon/contracts'
-import { createTestHost, loadEntry, runCodeVectors } from '@orivon/integration/test-host'
+import { createTestHost, loadEntry, runCodeVectors, siteStandards } from '@orivon/integration/test-host'
 import type { TestHost } from '@orivon/integration/test-host'
-import { createOfficialRegistry, validateModule } from '@orivon/standards'
 import type { StandardModule } from '@orivon/standards'
 import { CODE_META } from '@orivon/standards/codes'
 import type { CommandSpec, Parsed } from '../args.ts'
@@ -60,32 +59,6 @@ function plan (project: Project, raw: Fields, id: string): Planned {
   const hasCode = raw['entry'] !== undefined || raw['module'] !== undefined
   const hosting = typeof type === 'string' ? effectiveHosting(project.target, type, raw['hosting'], hasCode) : undefined
   return { raw, id, hosting, provides: hosting === 'page' ? providesOf(project.integrations, id) : [] }
-}
-
-/** The modules the manifest's `standard` entries ship, held as the browser holds them: a code it has already is left to it. */
-function standardModules (integrations: readonly Fields[], site: Site, out: (line: string) => void): { modules: StandardModule[], failures: number } {
-  const held = createOfficialRegistry()
-  const modules: StandardModule[] = []
-  let failures = 0
-  for (const raw of integrations) {
-    if (raw['type'] !== 'standard' || typeof raw['module'] !== 'string') continue
-    const bytes = site.read(raw['module'])
-    if (bytes === undefined) continue
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(bytes.toString('utf8'))
-    } catch {
-      parsed = undefined
-    }
-    const result = validateModule(parsed)
-    if (!result.ok) {
-      out(words.testStandardInvalid(String(raw['id']), raw['module'], result.errors[0] ?? ''))
-      failures += 1
-    } else if (held.lookup(result.module.code) === null) {
-      modules.push(result.module)
-    }
-  }
-  return { modules, failures }
 }
 
 /** `path:line:column` of the first frame of the error's stack inside the site folder, spelled as the folder spells it; a header that has only the line is the fallback. */
@@ -208,8 +181,9 @@ export async function run (parsed: Parsed, io: Io, table: readonly CompatEntry[]
     return 2
   }
   const tally: Tally = { codes: 0, passed: 0, skipped: 0, failures: 0 }
-  const standards = standardModules(integrations, site, out)
-  tally.failures += standards.failures
+  const standards = siteStandards(manifestOf(integrations).integrations, (path) => site.read(path))
+  for (const refused of standards.refusals) out(words.testStandardRefused(refused.id, refused.refusal))
+  tally.failures += standards.refusals.length
   const project: Project = { siteDir: join(loaded.root, loaded.config.site), integrations, modules: standards.modules, target }
   const selected = integrations.filter((raw) => entry === undefined || raw['id'] === entry).map((raw) => plan(project, raw, String(raw['id'])))
   const wanted = parsed.values['code']
