@@ -107,7 +107,7 @@ describe('hash', () => {
     let landed = 0
     const ran = await hashWith(root, { beforeCheck: () => { if (landed++ === 0) editManifest(root, 'description', 'typed while hashing') } })
     expect(ran.code).toBe(0)
-    expect(ran.out).toEqual([words.hashWrote(MANIFEST), words.hashWrote(DDOC), expect.stringMatching(/^Bundle sha256:[0-9a-f]{64} /)])
+    expect(ran.out).toEqual([...FROM_ROOT.map(words.hashWrote), expect.stringMatching(/^Bundle sha256:[0-9a-f]{64} /)])
     expect(JSON.parse(read(root, MANIFEST)).description).toBe('typed while hashing')
     expect((await run(root, NO_ENV, 'hash', '--check')).out).toEqual([ran.out[2]])
   })
