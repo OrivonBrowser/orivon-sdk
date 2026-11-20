@@ -54,11 +54,13 @@ export async function prepare (cwd: string, path?: string): Promise<Preparation>
   return { findings: [], prepared: { root: loaded.root, siteDir, config, manifest: read.manifest, read: bytes, declaration: declared.declaration, stale: declared.stale } }
 }
 
-/** One problem for each declared file that disk does not hold as declared. */
+/** One problem for each declared file that disk does not hold as declared, and for the manifest one for each member `hash` would write. */
 export function staleFindings (prepared: Prepared): Finding[] {
-  return prepared.stale.map((file) => {
-    if (file === MANIFEST_PATH) return problem(file, words.assetsStale)
-    return problem(file, existsSync(join(prepared.siteDir, DDOC_PATH)) ? words.ddocStale : words.ddocMissing)
+  const { assetsChanged, hashesChanged } = prepared.declaration
+  return prepared.stale.flatMap((file): Finding[] => {
+    if (file !== MANIFEST_PATH) return [problem(file, existsSync(join(prepared.siteDir, DDOC_PATH)) ? words.ddocStale : words.ddocMissing)]
+    const hashes = hashesChanged.map((one) => problem(file, one.missing ? words.hashMissing(one.at, one.file) : words.hashDiffers(one.at, one.file, one.hash)))
+    return assetsChanged || hashes.length === 0 ? [problem(file, words.assetsStale), ...hashes] : hashes
   })
 }
 

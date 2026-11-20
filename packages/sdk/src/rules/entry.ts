@@ -1,10 +1,10 @@
 // The rules every integration shares, whatever its type: its id and name, the files it names, the hash of its module,
 // its icon, the codes it uses and its two switches.
-import { createHash } from 'node:crypto'
 import { parseStandardCode } from '@orivon/standards'
 import { integrationLimit } from '../compat.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
+import { hashedFileKey, moduleHash } from '../module-hash.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
 import { definitionRule } from './codes.ts'
@@ -43,7 +43,7 @@ export function pathsRule (ec: EntryContext): Finding[] {
 /** The hash is of the module (of the `.crx` for an extension): 64 digits, present with its file, and equal to the file's SHA-256. */
 export function hashRule (ec: EntryContext): Finding[] {
   const { at, raw } = ec
-  const file = ec.type === 'extension' ? 'crx' : 'module'
+  const file = hashedFileKey(ec.type)
   const hash = raw['hash']
   const path = raw[file]
   const found: Finding[] = []
@@ -56,7 +56,7 @@ export function hashRule (ec: EntryContext): Finding[] {
   }
   if (typeof path === 'string' && typeof hash === 'string' && SHA256_HEX.test(hash)) {
     const bytes = ec.ctx.site.read(path)
-    const actual = bytes === undefined ? undefined : createHash('sha256').update(bytes).digest('hex')
+    const actual = bytes === undefined ? undefined : moduleHash(bytes)
     if (actual !== undefined && actual !== hash) found.push(problem(MANIFEST_PATH, words.hashDiffers(at, path, actual)))
   }
   return found

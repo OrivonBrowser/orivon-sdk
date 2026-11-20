@@ -1,17 +1,33 @@
-// What a site folder declares about itself: the manifest's `assets` list and `.well-known/orivon-ddoc.json`, the bundle
-// hash and every leaf it was built from. Both are written from one walk of one folder, with the browser's own hash.
+// What a site folder declares about itself: the manifest's `assets` list and the `hash` of each integration's module, and
+// `.well-known/orivon-ddoc.json`, the bundle hash and every leaf it was built from. All are written from one walk of one folder,
+// with the browser's own hash.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { problem } from '../findings.ts'
+import { isFields, problem } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
+import { hashedFileKey, moduleHash } from '../module-hash.ts'
 import { pathFindings } from '../rules/paths.ts'
 import { DDOC_PATH, MANIFEST_PATH, diskSite, fileName } from '../site.ts'
 import { bundleTree } from '../synced/bundle-hash.ts'
 import { MANIFEST_PATH as MANIFEST_LEAF } from '../synced/canonical-path.ts'
 import * as words from '../words.ts'
 import { withAssets } from './assets-text.ts'
+import { withModuleHashes } from './hashes-text.ts'
+import type { WantedHash } from './hashes-text.ts'
 import { DDOC_LEAF, walkSite } from './walk.ts'
 import type { BundleFile } from './walk.ts'
+
+/** An integration whose `hash` is not what its module's file hashes to, or is not there. */
+export interface StaleHash {
+  /** `integrations[1]`. */
+  at: string
+  /** The module (or `.crx`) the hash is of, as the entry writes it. */
+  file: string
+  /** What the hash is to be. */
+  hash: string
+  /** The entry has no `hash` yet. */
+  missing: boolean
+}
 
 export interface Declaration {
   /** The manifest and the ddoc as they should be on disk. */
@@ -21,6 +37,12 @@ export interface Declaration {
   bundleHash: string
   /** Every leaf of the bundle: the manifest, the entry and `assets[]`. */
   leaves: number
+  /** The bytes of those leaves, the manifest as declared. */
+  bytes: number
+  /** Whether the manifest's `assets` is not what disk holds. */
+  assetsChanged: boolean
+  /** The integrations whose `hash` is not what disk holds. */
+  hashesChanged: StaleHash[]
   /** The folder's files, the ddoc among them: what the CAR holds. */
   files: BundleFile[]
 }
@@ -48,6 +70,22 @@ function listed (files: readonly BundleFile[], entry: unknown): string[] {
   return files.filter((file) => file.canonical !== MANIFEST_LEAF && file.canonical !== DDOC_LEAF && file.relative !== entryName).map((file) => file.canonical.slice(1))
 }
 
+/** A hash to write, with the file it is of and whether the entry already has a `hash`. */
+type Wanted = WantedHash & { file: string, had: boolean }
+
+/** The hash of the file each integration names as its module, for each whose file the folder holds: what `check` holds `hash` to. */
+function wantedHashes (root: string, manifest: Fields): Wanted[] {
+  const site = diskSite(root)
+  const integrations = Array.isArray(manifest['integrations']) ? manifest['integrations'] as unknown[] : []
+  return integrations.flatMap((raw, index) => {
+    if (!isFields(raw)) return []
+    const key = hashedFileKey(raw['type'])
+    const file = raw[key]
+    const bytes = typeof file === 'string' ? site.read(file) : undefined
+    return typeof file === 'string' && bytes !== undefined ? [{ index, key, file, hash: moduleHash(bytes), had: raw['hash'] !== undefined }] : []
+  })
+}
+
 function differs (path: string, wanted: Buffer): boolean {
   try {
     return !readFileSync(path).equals(wanted)
@@ -66,18 +104,25 @@ export async function declareSite (root: string, manifest: Fields, bytes: Buffer
   if (found.length > 0) return { findings: found, stale: [] }
   const text = new TextDecoder('utf-8').decode(bytes)
   const withBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
-  const manifestBytes = Buffer.from(`${withBom ? BOM : ''}${withAssets(text, listed(walked.files, manifest['entry']))}`, 'utf8')
+  const listedText = withAssets(text, listed(walked.files, manifest['entry']))
+  const wanted = wantedHashes(root, manifest)
+  const hashed = withModuleHashes(listedText, wanted)
+  const manifestBytes = Buffer.from(`${withBom ? BOM : ''}${hashed.text}`, 'utf8')
   let tree: Awaited<ReturnType<typeof bundleTree>>
+  let leafBytes = 0
   try {
-    tree = await bundleTree(walked.files.filter((file) => file.canonical !== DDOC_LEAF).map((file) => ({
+    const leaves = walked.files.filter((file) => file.canonical !== DDOC_LEAF).map((file) => ({
       path: file.canonical,
       content: file.canonical === MANIFEST_LEAF ? manifestBytes : readFileSync(file.absolute)
-    })))
+    }))
+    leafBytes = leaves.reduce((sum, leaf) => sum + leaf.content.length, 0)
+    tree = await bundleTree(leaves)
   } catch (error) {
     return { findings: [problem(MANIFEST_PATH, words.bundleRefused((error as Error).message))], stale: [] }
   }
   const ddoc = Buffer.from(`${JSON.stringify({ bundleHash: tree.root, leaves: Object.fromEntries(tree.assets.map((leaf) => [leaf.path, leaf.leaf])) }, null, 2)}\n`, 'utf8')
-  const declaration: Declaration = { manifest: manifestBytes, ddoc, bundleHash: tree.root, leaves: tree.assets.length, files: walked.files }
+  const hashesChanged = wanted.filter((one) => hashed.changed.includes(one.index)).map((one): StaleHash => ({ at: `integrations[${String(one.index)}]`, file: one.file, hash: one.hash, missing: !one.had }))
+  const declaration: Declaration = { manifest: manifestBytes, ddoc, bundleHash: tree.root, leaves: tree.assets.length, bytes: leafBytes, assetsChanged: listedText !== text, hashesChanged, files: walked.files }
   const stale = [
     ...(differs(join(root, MANIFEST_PATH), manifestBytes) ? [MANIFEST_PATH] : []),
     ...(differs(join(root, DDOC_PATH), ddoc) ? [DDOC_PATH] : [])

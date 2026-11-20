@@ -1,10 +1,13 @@
 // A fake browser for one integration: the `window.orivonIntegration` the browser stands in the host document of a page, holding the
 // rules the browser holds the page to, so a mistake that would fail the install fails the test.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { format } from 'node:util'
 import type { Integration, IntegrationCallContext, IntegrationImplementation, OrivonAgentHost, OrivonIntegrationHost, TunnelOpener } from '@orivon/contracts'
 import { createOfficialRegistry, parseStandardCode } from '@orivon/standards'
 import type { StandardModule } from '@orivon/standards'
 import { createFakeUse } from './fake-use.ts'
+import { siteStandards } from './site-standards.ts'
 import type { FakeUseOptions, HandleCall, Registry, UseRequest } from './fake-use.ts'
 
 /** The most functions one `provide` may name, as the browser allows. */
@@ -18,7 +21,9 @@ export interface TestHostOptions extends FakeUseOptions {
   readonly entryId: string
   /** Present as `host.net` when given; the browser hands it only to a type that reaches the network. */
   readonly net?: NonNullable<OrivonIntegrationHost['net']>
-  /** Standards the site defines with a `standard` entry, which the browser holds once it has installed them. */
+  /** The site folder. The module of each `standard` entry of the manifest is read from it and held, as the browser holds it once it has installed them, so a code the site defines needs no `modules`. A module the browser refuses throws. */
+  readonly siteDir?: string
+  /** Standards from outside the project, which the browser holds once it has installed them; one of a code the project defines itself replaces it. */
   readonly modules?: readonly StandardModule[]
   /** Also write the captured log lines to the real console. */
   readonly debug?: boolean
@@ -105,6 +110,22 @@ export function installHost (host: OrivonIntegrationHost): void {
   })
 }
 
+/** The modules the manifest's own `standard` entries ship, read from `siteDir`; none without it. */
+function ownStandards (siteDir: string | undefined, entries: readonly Integration[]): readonly StandardModule[] {
+  if (siteDir === undefined) return []
+  const root = resolve(siteDir)
+  const found = siteStandards(entries, (path) => {
+    try {
+      return readFileSync(resolve(root, decodeURI(path)))
+    } catch {
+      return undefined
+    }
+  })
+  const [refused] = found.refusals
+  if (refused !== undefined) throw new Error(refused.refusal)
+  return found.modules
+}
+
 /** A fake browser for the entry `entryId` of `manifest`. Call `close()` when the test is over. */
 export function createTestHost (options: TestHostOptions): TestHost {
   const { entryId, manifest } = options
@@ -114,7 +135,8 @@ export function createTestHost (options: TestHostOptions): TestHost {
   const provides = providedBy(entry)
 
   const registry = createOfficialRegistry()
-  for (const module of options.modules ?? []) {
+  const given = options.modules ?? []
+  for (const module of [...ownStandards(options.siteDir, entries).filter((own) => !given.some((other) => other.code === own.code)), ...given]) {
     const installed = registry.install(module)
     if (!installed.ok) throw new Error(`the standard ${module.code} is not a valid module: ${installed.errors.join('; ')}`)
   }
@@ -139,7 +161,7 @@ export function createTestHost (options: TestHostOptions): TestHost {
     if (names.length === 0 || names.length > MAX_FUNCTIONS) throw refusal('invalid', `provide takes between one and ${MAX_FUNCTIONS} functions`)
     if (!provides.includes(code)) throw refusal('invalid', `${code} is not a code this integration provides`)
     const defined = answeredBy(code)
-    if (registry.lookup(code) === null) throw refusal('invalid', `${code} has no standard here: a code the site defines needs its module in createTestHost's modules`)
+    if (registry.lookup(code) === null) throw refusal('invalid', `${code} has no standard here: a code the site defines needs its module: set createTestHost's siteDir, or give it in modules`)
     if (defined.length === 0) throw refusal('invalid', `${code} is not a code this integration provides`)
     const unknown = names.find((name) => !defined.includes(name))
     if (unknown !== undefined) throw refusal('invalid', `${unknown} is not a function this integration provides for ${code}`)

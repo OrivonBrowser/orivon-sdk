@@ -31,7 +31,7 @@ export const HELP_ROWS: readonly (readonly [string, string])[] = [
   ['init <dir> --template <name> [--<question> <answer>]... [--yes]', 'write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing'],
   ['check [--target <commit|version>] [--score-hints] [--config <path>]', 'read the manifest the way the browser does and say what it refuses'],
   ['doctor [--config <path>]', 'check this computer and this project folder'],
-  ['hash [--check] [--config <path>]', 'write assets[] and the ddoc from the site folder; --check writes nothing and fails when either is stale'],
+  ['hash [--check] [--config <path>]', 'write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale'],
   ['pack [--kubo] [--config <path>]', 'write the site folder as a CAR file and print its CID and pkg-hash'],
   ['listing [--interactions-id <n>] [--config <path>]', 'write the Store listing draft for the packed bundle and say whether the Store\'s reader accepts it'],
   ['test [--live] [--code <CODE>] [--entry <id>] [--config <path>]', 'run the official vectors of each code a page integration declares, through the browser\'s own host and runner'],
@@ -128,8 +128,10 @@ export const nameTooLong = (at: string, length: number, max: number): string => 
 export const listRepeats = (path: string, got: string): string => `${path} lists ${shown(got)} twice`
 export const hashFormat = (at: string, key: string, got: unknown): string => `${at}.${key} must be 64 lower-case hexadecimal digits, got ${shown(got)}`
 export const hashDiffers = (at: string, file: string, actual: string): string => `${at}.hash is not the SHA-256 of ${shown(file)}: run orivon-sdk hash, or set it to ${actual}`
+export const standardModuleRefused = (at: string, refusal: string): string => `${at}: ${refusal}`
+export const hashMissing = (at: string, file: string): string => `${at}.hash is missing for ${shown(file)}: run orivon-sdk hash`
 export const hashNeedsModule = (at: string, key: string): string => `${at}.hash needs the ${key} it is the hash of`
-export const moduleNeedsHash = (at: string, key: string): string => `${at}.hash is required with ${key}: a module is run by its hash`
+export const moduleNeedsHash = (at: string, key: string): string => `${at}.hash is required with ${key}: a module is run by its hash, which orivon-sdk hash writes`
 export const componentNeedsModule = (at: string): string => `${at}.module is required when hosting is "component"`
 export const exportNeedsModule = (at: string): string => `${at}.export needs the module that exports it`
 export const iconTooBig = (at: string, bytes: number, max: number): string => `${at}.icon is ${String(bytes)} bytes, past the ${String(max)} allowed`
@@ -247,8 +249,8 @@ export const doctorSummary = (checks: number, warnings: number, failures: number
 
 // --- hash and pack: the bundle ------------------------------------------------------------------------------
 
-/** The line `hash` ends with: the card's own label and hash, as the Unpacked card of the browser reads them, then what was hashed. */
-export const hashLine = (bundleHash: string, files: number, manifestBytes: number): string => `${ORIVON_CARD_HASH_LABEL} ${bundleHash} · ${counted(files, 'file')} · ${counted(manifestBytes, 'byte')}`
+/** The line `hash` ends with: the card's own label and hash, as the Unpacked card of the browser reads them, then the files and the bytes the bundle hash covers. */
+export const hashLine = (bundleHash: string, files: number, bytes: number): string => `${ORIVON_CARD_HASH_LABEL} ${bundleHash} · ${counted(files, 'file')} · ${counted(bytes, 'byte')}`
 export const hashWrote = (file: string): string => `wrote ${file}`
 export const manifestKeepsChanging = (attempts: number): string => `the manifest changed on disk each of the ${String(attempts)} times it was read, so nothing was written: stop editing it, then run the command again`
 export const assetsStale = 'assets is not the list of files the site folder holds, as orivon-sdk hash writes it: run orivon-sdk hash'
@@ -309,7 +311,7 @@ export const testTypeUnknown = (id: string, type: unknown, target: string): stri
 export const testLoadFailed = (id: string, page: string, reason: string, place: string | undefined): string => `${id}: ${page} failed to load: ${reason}${place === undefined ? '' : ` (${place})`}`
 export const testRunFailed = (id: string, code: string, reason: string): string => `${id} · ${code}: the vectors could not be run: ${reason}`
 export const testLog = (level: string, text: string): string => `  ${level}: ${text}`
-export const testStandardInvalid = (id: string, path: string, reason: string): string => `${id}: ${path} is not a valid standard module: ${reason}`
+export const testStandardRefused = (id: string, refusal: string): string => `${id}: ${refusal}`
 export const testSummary = (integrations: number, codes: number, passed: number, skipped: number, failures: number): string =>
   `${counted(integrations, 'integration')} · ${counted(codes, 'code')} tested · ${counted(passed, 'vector')} passed, ${String(skipped)} skipped · ${counted(failures, 'failure')}`
 export const TEST_SKIPPED_NOTE = 'Skipped vectors are the ones that need the real network, which the browser leaves out when it installs an integration (--live runs them), and the ones the browser answers itself.'
