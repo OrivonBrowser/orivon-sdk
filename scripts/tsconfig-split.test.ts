@@ -57,3 +57,17 @@ describe('the standards package configs', () => {
     expect(steps).toContain('tsc --noEmit -p packages/standards/tsconfig.tests.json')
   })
 })
+
+describe('erasableSyntaxOnly', () => {
+  const CONFIGS = ['tsconfig.json', 'tsconfig.build.json', 'packages/contracts/tsconfig.json', 'packages/standards/tsconfig.json', 'packages/standards/tsconfig.tests.json', 'packages/integration/tsconfig.json', 'packages/sdk/tsconfig.json']
+
+  it('is on in every config: Node runs each file by stripping its types, so a copy that needs a transform fails the typecheck', () => {
+    for (const config of CONFIGS) {
+      const path = join(REPO_ROOT, config)
+      const read = ts.readConfigFile(path, ts.sys.readFile)
+      expect(read.error, config).toBeUndefined()
+      const options = ts.parseJsonConfigFileContent(read.config, ts.sys, join(path, '..'), undefined, path).options
+      expect(options.erasableSyntaxOnly, config).toBe(true)
+    }
+  })
+})

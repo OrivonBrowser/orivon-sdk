@@ -45,7 +45,6 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 |---|---|
 | Node | older than the minimum this package asks for (fail); otherwise shows the version |
 | Node runs a `.ts` file | type stripping does not run a file (fail) |
-| Node accepts `--experimental-transform-types` | the flag the SDK re-runs itself with is refused (fail) |
 | git, Kubo | not on the PATH (warn) |
 | Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`, older than the newest synced Orivon or with no readable version (warn): the version is a checkout's `package.json` or `resources/app/package.json` beside an app's program; a commit that is no release is compared by `src/main/unpacked/` only |
 | Unpacked integrations | the newest synced Orivon has none, or does not say (warn: `dev` prints the from-source steps); otherwise the steps that turn the setting on |

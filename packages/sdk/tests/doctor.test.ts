@@ -90,11 +90,10 @@ describe.skipIf(process.platform === 'win32')('doctorChecks with a fake PATH', (
 })
 
 describe('doctorChecks', () => {
-  it('has Node run a .ts file as it is and with the flag the SDK re-runs itself with', () => {
+  it('has Node run a .ts file as it is, with no flag', () => {
     const checks = doctorChecks(input({ PATH: folder() }))
     expect(rowOf(checks, words.doctorNode)).toEqual({ level: 'ok', what: words.doctorNode, detail: process.version })
     expect(rowOf(checks, words.doctorNodeTypes)).toEqual({ level: 'ok', what: words.doctorNodeTypes, detail: words.doctorNodeTypesOk })
-    expect(rowOf(checks, words.doctorNodeFlag)).toEqual({ level: 'ok', what: words.doctorNodeFlag, detail: words.doctorNodeFlagOk })
   })
 
   it('names the synced commit with its release version, or as no release', () => {

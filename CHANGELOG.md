@@ -186,8 +186,17 @@ All notable changes to this repository are recorded here. The format follows
   `Bundle sha256:...` as the card labels it, and a component or a `check` that says which steps load the folder, or that the
   Orivon this SDK is synced to has no Unpacked integrations; `packages/standards/README.md` names the compat entry's
   `reservedTwoLetterLabels` and its five recorded Orivon sources; `check:synced` says "Unpacked integrations present".
+- Node runs the SDK from source with no flag. The two synced standards files that declared constructor parameter
+  properties are plain TypeScript at the new Orivon commit, so every file the command line, the test host and the standards
+  package load runs under type stripping (checked by importing each under Node 22.18 and 24 with the transform flag off):
+  `orivon-sdk` no longer re-runs itself with `--experimental-transform-types`, `doctor` has no row for that flag, and the
+  standards, integration and SDK `tsconfig.json` files and `tsconfig.build.json` keep `erasableSyntaxOnly` on, so a synced
+  file that needs a transform fails the typecheck.
+- `compat.json` gains the entry for Orivon at 53b541ee7, which loads an integration from a folder (Unpacked integrations,
+  `developerMode: true`): `dev`, `check`, `test` and `doctor` print the browser's own steps instead of the from-source recipe.
 
 ### Synced from Orivon
 
 - Synced from Orivon at 389060ba5 (no release)
 - Synced the listing reader from the Store site at 373f89c72
+- Synced from Orivon at 53b541ee7 (no release)

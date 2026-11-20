@@ -26,7 +26,7 @@ its tests import, a Node test host that loads a site folder and runs the officia
 are checked against; `listing` asks the Store's own reader, copied from the Store site, whether it would show the draft.
 `npm run smoke` takes each of the eight templates through the whole path (see Templates below).
 
-Synced from Orivon at 389060ba5 (no release)
+Synced from Orivon at 53b541ee7 (no release)
 
 ## The path this repository supports today
 

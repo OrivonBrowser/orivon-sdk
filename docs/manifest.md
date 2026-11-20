@@ -2,7 +2,7 @@
 
 For a developer editing `/.well-known/orivon.json`, this page says which fields of an integration's manifest you write, which `orivon-sdk` writes, and what the browser limits.
 
-The normative description is Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/integrations.md); this page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
+The normative description is Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md); this page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
 
 ## The file
 
@@ -73,7 +73,7 @@ Every path is relative to the site folder: no leading `/`, no `..`, no `\`, no U
 - **`.well-known/orivon-ddoc.json`** is `{ "bundleHash", "leaves" }`: the bundle hash (`orivon-bundle-v1`) and one hash for each file, the manifest included. The ddoc is not a leaf of its own tree, and a manifest that lists it is refused.
 - **The bundle hash** is the identity of the folder everywhere: the Unpacked card, the Store's `pkg-hash`, and the verdict of a Web3 Score provider ([getting-judged.md](getting-judged.md)). Any byte changed in a listed file changes it, so run `hash` after every edit.
 
-The limits, as the browser holds them for the synced Orivon: a manifest of at most 278,400 bytes, `assets` of at most 4,094 entries, 4,096 entries in a bundle, 64 MiB for one file and 512 MiB in all. The rules of the hash, and the names a bundle may not hold, are in Orivon's [bundle hash page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/bundle-hash.md); `hash` reports each as the browser words it.
+The limits, as the browser holds them for the synced Orivon: a manifest of at most 278,400 bytes, `assets` of at most 4,094 entries, 4,096 entries in a bundle, 64 MiB for one file and 512 MiB in all. The rules of the hash, and the names a bundle may not hold, are in Orivon's [bundle hash page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/bundle-hash.md); `hash` reports each as the browser words it.
 
 ## The `package` block
 

@@ -2,7 +2,7 @@
 
 For a developer deciding how an integration runs, this page describes the three hostings (page, component and data), what each is handed, and what each cannot do.
 
-The normative description is Orivon's [integration hosting page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/integration-hosting.md); the types are the `Integration` interfaces of `@orivon/contracts`. Everything here holds for the Orivon this SDK version is synced to. Which hostings a type has, and which the browser runs, are in [types-and-codes.md](types-and-codes.md).
+The normative description is Orivon's [integration hosting page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integration-hosting.md); the types are the `Integration` interfaces of `@orivon/contracts`. Everything here holds for the Orivon this SDK version is synced to. Which hostings a type has, and which the browser runs, are in [types-and-codes.md](types-and-codes.md).
 
 ## What is common
 
@@ -44,7 +44,7 @@ jco transpile logic/calc.wasm --name calc -o calc.p2 --instantiation async --asy
 
 The output folder sits beside the module (`logic/calc.wasm` and `logic/calc.p2/`), is part of the bundle, and `hash` is the SHA-256 of the module alone.
 
-**The JSPI lists.** The browser answers some imports and exports with a promise, and jco must be told which: every one named in `ASYNC_IMPORTS` and `ASYNC_EXPORTS` of Orivon's [`jco-output.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/src/shim/wasi-p2/jco-output.ts) is asynchronous, and a function with no result stays synchronous. For the integration world they are the import `orivon:integration/uses#call` and the export `orivon:integration/provider#call`, with `orivon:integration/background#run` when the component exports it; for what the WASI imports are, they are the blocking calls of `wasi:io/poll`, `wasi:io/streams` and `wasi:filesystem/types` and the two `finish-` calls of `wasi:sockets`. The install refuses output that lowers an asynchronous import as a synchronous one.
+**The JSPI lists.** The browser answers some imports and exports with a promise, and jco must be told which: every one named in `ASYNC_IMPORTS` and `ASYNC_EXPORTS` of Orivon's [`jco-output.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/shim/wasi-p2/jco-output.ts) is asynchronous, and a function with no result stays synchronous. For the integration world they are the import `orivon:integration/uses#call` and the export `orivon:integration/provider#call`, with `orivon:integration/background#run` when the component exports it; for what the WASI imports are, they are the blocking calls of `wasi:io/poll`, `wasi:io/streams` and `wasi:filesystem/types` and the two `finish-` calls of `wasi:sockets`. The install refuses output that lowers an asynchronous import as a synchronous one.
 
 **What a component cannot do.**
 
@@ -66,4 +66,4 @@ A data integration has no running code; the browser reads what the entry names. 
 | `standard` | `code`, `module`, `hash` | the definition of one code, as a file of the bundle |
 | `data-gathering` | `endpoint` | an entry with only an `endpoint` and no `entry` is data |
 
-The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/389060ba561628c69193938436fd8c4dd0a0ecdf/docs/architecture/catalogue-feed.md). `check` reads the entry's members; the content behind an address is the browser's to check.
+The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/catalogue-feed.md). `check` reads the entry's members; the content behind an address is the browser's to check.

@@ -98,5 +98,4 @@ it('passes the official vectors of NAMES_0_3', async () => {
 The host has no DOM: a script that reads `document` fails. A module script's own imports load once per process, and an inline module
 script cannot import a relative file. Scripted answers are returned as given, not checked against the standard's result shape.
 
-The test host is TypeScript: it runs under vitest, or any loader that transforms TypeScript. Under plain `node` it needs
-`--experimental-transform-types`, because two copied files of `@orivon/standards` declare constructor parameter properties.
+The test host is TypeScript: it runs under vitest, or under plain `node` (22.18 or newer), which strips its types, with no flag.

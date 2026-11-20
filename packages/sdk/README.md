@@ -18,10 +18,9 @@ node packages/sdk/src/cli.ts test --config path/to/orivon-sdk.json
 node packages/sdk/src/cli.ts dev --config path/to/orivon-sdk.json
 ```
 
-`npm link --workspace @orivon/sdk` puts `orivon-sdk` on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source the file re-runs itself with
-Node's `--experimental-transform-types`, because the standards package this repository copies from Orivon
-declares constructor parameter properties, which plain type stripping cannot run; a release is built to
-JavaScript and does not need that. Node 22.18 or newer is required.
+`npm link --workspace @orivon/sdk` puts `orivon-sdk` on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
+are, by stripping their types, with no flag: every file the command line loads, the synced standards package included,
+is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is required.
 
 ## Commands
 
@@ -90,7 +89,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 
 | File | Holds |
 |---|---|
-| `src/cli.ts` | the executable: re-runs itself with the flag, then calls `main` |
+| `src/cli.ts` | the executable: ends a closed pipe quietly, then calls `main` |
 | `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the command registry, dispatch, the argument parser and the questions put to a terminal |
 | `src/words.ts` | every sentence the command prints, so none is written twice |
 | `src/config.ts`, `src/manifest-read.ts`, `src/json-position.ts` | the project file, the manifest as text, the position of a syntax error |

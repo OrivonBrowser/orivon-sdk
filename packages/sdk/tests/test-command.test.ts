@@ -178,18 +178,22 @@ describe('test on entries that have no page to run', () => {
       { type: 'web3-score', id: 'scores', name: 'Scores', hosting: 'data' },
       { type: 'extension', id: 'ext', name: 'Ext', crx: 'ext.crx' }
     ])
+    const latest = loadCompat().at(-1) as CompatEntry
     const ran = await run(root, NO_ENV, 'test')
     expect(ran).toEqual({
       code: 0,
-      out: [words.testComponent('wasm-names', false), words.testNothingToRun('scores', 'data'), words.testNothingToRun('ext', 'extension'), words.testSummary(3, 0, 0, 0, 0)],
+      out: [words.testComponent('wasm-names', latest.developerMode === true), words.testNothingToRun('scores', 'data'), words.testNothingToRun('ext', 'extension'), words.testSummary(3, 0, 0, 0, 0)],
       err: []
     })
-    expect(ran.out[0]).toBe('wasm-names: component, which only the browser runs, and the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps')
     const parsed = parseArgs('test', [], spec)
     if (!parsed.ok) throw new Error(parsed.message)
-    const out: string[] = []
-    await testRun(parsed.parsed, { cwd: root, env: NO_ENV, out: (line) => out.push(line), err: () => undefined }, [{ ...(loadCompat().at(-1) as CompatEntry), developerMode: true }])
-    expect(out[0]).toBe('wasm-names: component, turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to test it')
+    const firstLine = async (developerMode: boolean): Promise<string | undefined> => {
+      const out: string[] = []
+      await testRun(parsed.parsed, { cwd: root, env: NO_ENV, out: (line) => out.push(line), err: () => undefined }, [{ ...latest, developerMode }])
+      return out[0]
+    }
+    expect(await firstLine(false)).toBe('wasm-names: component, which only the browser runs, and the Orivon this SDK is synced to has no Unpacked integrations: orivon-sdk dev --recipe prints the from-source steps')
+    expect(await firstLine(true)).toBe('wasm-names: component, turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to test it')
   })
 
   it('fails an entry hosted as a page with no entry, and a type the targeted Orivon does not know', async () => {

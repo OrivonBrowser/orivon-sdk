@@ -3,10 +3,7 @@
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "allowJs": true,
-    "checkJs": true,
-    // The test host imports @orivon/standards, whose two copied files declare constructor parameter properties (see
-    // packages/standards/tsconfig.json), and a program that reads them is checked without the rule.
-    "erasableSyntaxOnly": false
+    "checkJs": true
   },
   // index.js is named in `files` because `include` drops a .js that has a .d.ts beside it.
   "files": ["src/index.js"],

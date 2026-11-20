@@ -13,7 +13,7 @@ Everything in `src/` is copied from Orivon's own sources by the sync tool and is
 `index.ts` is written by hand; `generated/` is written by the sync's two generators. This page describes
 this repository's package today: it is not published yet.
 
-Synced from Orivon at 389060ba5 (no release)
+Synced from Orivon at 53b541ee7 (no release)
 
 The commit, and a hash of every copied and generated file, are in [`SOURCE.json`](../../SOURCE.json) at
 the repository root. If a module is wrong, the fix belongs to Orivon; the next sync brings it.
@@ -128,10 +128,9 @@ The three examples are compiled by `npm run typecheck` and run by `npm test`, fr
 
 ## Running from source
 
-Two copied files (`src/call-shape.ts`, `src/wasm-limits.ts`) declare constructor parameter properties, which
-Node's type stripping cannot run. In this repository `npm test` runs the package through vitest, and a Node
-process that imports it directly needs `--experimental-transform-types`. Its own `tsconfig.json` is the one
-place `erasableSyntaxOnly` is off; it checks the sources with no Node types, so a Node global in them is an
-error, and `tsconfig.tests.json` checks the tests with them.
+Every file, copied or written here, is plain TypeScript that Node's type stripping runs: a Node process (22.18 or newer)
+imports the package directly, with no flag, and `npm test` runs it through vitest as well. `erasableSyntaxOnly` is on, so a
+copy that needs more (a parameter property, an enum) fails the typecheck. Its own `tsconfig.json` checks
+the sources with no Node types, so a Node global in them is an error, and `tsconfig.tests.json` checks the tests with them.
 
 Licence: [MIT](../../LICENSE-MIT). It is a library a developer takes into their own project. The files copied from Orivon are covered by the grant in [`NOTICE`](NOTICE).

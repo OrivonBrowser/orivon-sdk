@@ -56,7 +56,6 @@ export const unexpectedArgument = (command: string, argument: string): string =>
 export const missingArgument = (command: string, name: string): string => `${command} needs <${name}>`
 export const unknownTarget = (wanted: string, known: readonly string[]): string => `${shown(wanted)} is no Orivon this SDK holds a compatibility entry for; known: ${known.join(', ')}`
 export const usageError = (message: string): string => `usage error: ${message}`
-export const cannotRerun = (reason: string): string => `cannot start Node with the flag the SDK needs when it runs from source: ${reason}`
 
 // --- the project file ---------------------------------------------------------------------------------------
 
@@ -194,9 +193,6 @@ export const doctorNodeOld = (version: string, wanted: string): string => `${ver
 export const doctorNodeTypes = 'Node runs a .ts file'
 export const doctorNodeTypesOk = 'type stripping works'
 export const doctorNodeTypesFail = (reason: string): string => `Node 22.18 or newer runs TypeScript directly; this Node did not (${reason})`
-export const doctorNodeFlag = 'Node accepts --experimental-transform-types'
-export const doctorNodeFlagOk = 'the flag the SDK re-runs itself with is accepted'
-export const doctorNodeFlagFail = (reason: string): string => `the SDK needs it for the standards package when it runs from source (${reason})`
 export const doctorGit = 'git'
 export const doctorGitMissing = 'not found: init, listing and the reproduce line of a listing use it'
 export const doctorKubo = 'Kubo'

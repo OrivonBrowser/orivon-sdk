@@ -33,8 +33,6 @@ export interface DoctorInput {
 
 const MIN_NODE = /^>=\s*(\d+)\.(\d+)\.(\d+)$/
 const STRIP_ONLY = 'const answer: number = 42\nconsole.log(answer)\n'
-const NEEDS_TRANSFORM = 'class Point { constructor (public x: number) {} }\nconsole.log(new Point(7).x)\n'
-const FLAGS = ['--experimental-transform-types', '--disable-warning=ExperimentalWarning']
 
 const ok = (what: string, detail: string): Check => ({ level: 'ok', what, detail })
 const warn = (what: string, detail: string): Check => ({ level: 'warn', what, detail })
@@ -57,23 +55,16 @@ function nodeVersionCheck (): Check {
   return older ? fail(words.doctorNode, words.doctorNodeOld(process.version, (minimum ?? []).join('.'))) : ok(words.doctorNode, process.version)
 }
 
-/** The two rows that run a `.ts` file with this Node: as it is, then with the flag the SDK re-runs itself with. */
-function nodeTypeChecks (env: NodeJS.ProcessEnv): Check[] {
+/** The row that runs a `.ts` file with this Node, as the SDK runs from source: by stripping its types, with no flag. */
+function nodeTypeCheck (env: NodeJS.ProcessEnv): Check {
   const folder = mkdtempSync(join(tmpdir(), 'orivon-sdk-doctor-'))
   try {
-    const attempt = (source: string, flags: readonly string[]): { passed: boolean, why: string } => {
-      const file = join(folder, 'probe.ts')
-      writeFileSync(file, source)
-      const run = spawnSync(process.execPath, [...flags, file], { env, encoding: 'utf8' })
-      const why = (run.error?.message ?? run.stderr.split('\n').find((line) => /Error/.test(line)) ?? `exit ${String(run.status)}`).trim()
-      return { passed: run.status === 0 && run.stdout.trim().length > 0, why }
-    }
-    const plain = attempt(STRIP_ONLY, [])
-    const flagged = attempt(NEEDS_TRANSFORM, FLAGS)
-    return [
-      plain.passed ? ok(words.doctorNodeTypes, words.doctorNodeTypesOk) : fail(words.doctorNodeTypes, words.doctorNodeTypesFail(plain.why)),
-      flagged.passed ? ok(words.doctorNodeFlag, words.doctorNodeFlagOk) : fail(words.doctorNodeFlag, words.doctorNodeFlagFail(flagged.why))
-    ]
+    const file = join(folder, 'probe.ts')
+    writeFileSync(file, STRIP_ONLY)
+    const run = spawnSync(process.execPath, [file], { env, encoding: 'utf8' })
+    if (run.status === 0 && run.stdout.trim().length > 0) return ok(words.doctorNodeTypes, words.doctorNodeTypesOk)
+    const why = (run.error?.message ?? run.stderr.split('\n').find((line) => /Error/.test(line)) ?? `exit ${String(run.status)}`).trim()
+    return fail(words.doctorNodeTypes, words.doctorNodeTypesFail(why))
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
@@ -212,7 +203,7 @@ export function doctorChecks (input: DoctorInput): Check[] {
   const kubo = versionOf('ipfs', ['version'], input.env)
   return [
     nodeVersionCheck(),
-    ...nodeTypeChecks(input.env),
+    nodeTypeCheck(input.env),
     git === undefined ? warn(words.doctorGit, words.doctorGitMissing) : ok(words.doctorGit, git),
     kubo === undefined ? warn(words.doctorKubo, words.doctorKuboMissing) : ok(words.doctorKubo, kubo),
     orivonCheck(input.env, input.entries.at(-1)),
