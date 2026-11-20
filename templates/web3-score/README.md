@@ -56,7 +56,7 @@ orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
 orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 ```
 
-`test/score.test.ts` runs with vitest alone: `npm install --save-dev vitest`, then `npx vitest run`.
+`test/score.test.ts` runs with vitest alone: `npm install --save-dev vitest`, then `npx vitest run`. The project's `package.json` holds `"type": "module"`: keep it.
 
 ## Load it in Orivon
 

@@ -25,6 +25,7 @@ export function parseArgs (command: string, argv: readonly string[], spec: Comma
   const values: Record<string, string> = {}
   const switches = new Set<string>()
   const positional: string[] = []
+  const given = new Set<string>()
   const wanted = spec.positional ?? []
   for (let at = 0; at < argv.length; at += 1) {
     const argument = argv[at] as string
@@ -35,6 +36,9 @@ export function parseArgs (command: string, argv: readonly string[], spec: Comma
     }
     const equals = argument.indexOf('=')
     const name = argument.slice(2, equals === -1 ? undefined : equals)
+    const known = spec.switches.includes(name) || spec.values.includes(name) || spec.open === true
+    if (known && given.has(name)) return { ok: false, message: words.optionRepeated(`--${name}`) }
+    if (known) given.add(name)
     if (spec.switches.includes(name)) {
       if (equals !== -1) return { ok: false, message: words.optionTakesNoValue(`--${name}`) }
       switches.add(name)

@@ -4,6 +4,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { main } from '../src/main.ts'
+import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { FIXTURES, REAL } from './support.ts'
 
@@ -21,6 +22,20 @@ describe('main', () => {
     for (const argv of [['help'], ['--help'], ['-h'], ['check', '--help'], ['doctor', '-h']]) {
       expect(await run(...argv), argv.join(' ')).toEqual({ code: 0, out: [words.HELP], err: [] })
     }
+  })
+
+  it('prints the SDK version and the newest Orivon it is synced to, exit 0, for --version and -v', async () => {
+    const line = words.versionLine(SDK_VERSION, words.doctorSyncedAt(REAL.commit, REAL.orivonVersion))
+    expect(await run('--version')).toEqual({ code: 0, out: [line], err: [] })
+    expect(await run('-v')).toEqual({ code: 0, out: [line], err: [] })
+    expect(line).toBe(`orivon-sdk ${SDK_VERSION} · ${words.doctorSyncedAt(REAL.commit, REAL.orivonVersion)}`)
+    expect(line).toContain(REAL.commit.slice(0, 9))
+    expect(words.HELP).toContain('--version, -v')
+  })
+
+  it('takes --version for a command only at the front, and -h before it', async () => {
+    expect(await run('check', '--version')).toEqual({ code: 2, out: [], err: [words.usageError(words.unknownOption('check', '--version'))] })
+    expect(await run('--version', '--help')).toEqual({ code: 0, out: [words.HELP], err: [] })
   })
 
   it('lists a line for each command in the help, and the exit codes', () => {
@@ -56,6 +71,7 @@ describe('the orivon-sdk file', () => {
     expect(good.status).toBe(0)
     expect(node('check', '--config', 'bad/orivon-sdk.json').status).toBe(1)
     expect(node('nonsense').status).toBe(2)
+    expect(node('--version')).toMatchObject({ status: 0, stdout: `${words.versionLine(SDK_VERSION, words.doctorSyncedAt(REAL.commit, REAL.orivonVersion))}\n`, stderr: '' })
   })
 
   it('is an executable script that starts with a shebang for node', () => {

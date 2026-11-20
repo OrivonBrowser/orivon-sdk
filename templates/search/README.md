@@ -43,7 +43,7 @@ orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 ```
 
 `orivon-sdk check` does not read the two addresses: `test/search.test.ts` does, and runs with vitest alone: `npm install --save-dev vitest`,
-then `npx vitest run`.
+then `npx vitest run`. The project's `package.json` holds `"type": "module"`: keep it.
 
 ## Load it in Orivon
 

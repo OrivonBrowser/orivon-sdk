@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { loadConfig, parseConfig } from '../src/config.ts'
 import { problem } from '../src/findings.ts'
@@ -60,6 +60,32 @@ describe('loadConfig', () => {
     expect(loadConfig(folder)).toMatchObject({ root: folder, file: 'orivon-sdk.json', config: { sdk: 1, site: 'site', out: 'out' }, findings: [] })
     writeFileSync(join(folder, 'other.json'), '{ "sdk": 1, "site": "web" }')
     expect(loadConfig(tmpdir(), join(folder, 'other.json'))).toMatchObject({ root: folder, file: join(folder, 'other.json'), config: { site: 'web' } })
+  })
+
+  it('reads orivon-sdk.json inside a folder --config names, with or without a trailing slash, and names it that way in a finding', () => {
+    const folder = project('{ "sdk": 1, "site": "web" }')
+    expect(loadConfig(tmpdir(), folder)).toMatchObject({ root: folder, file: join(folder, 'orivon-sdk.json'), config: { site: 'web' }, findings: [] })
+    expect(loadConfig(tmpdir(), `${folder}/`)).toMatchObject({ root: folder, config: { site: 'web' } })
+    expect(loadConfig(dirname(folder), basename(folder))).toMatchObject({ root: folder, file: join(basename(folder), 'orivon-sdk.json'), config: { site: 'web' } })
+    writeFileSync(join(folder, 'orivon-sdk.json'), '[]')
+    expect(loadConfig(dirname(folder), basename(folder)).findings).toEqual([problem(join(basename(folder), 'orivon-sdk.json'), words.configNotObject([]))])
+  })
+
+  it('says a folder that holds no project file is missing it, naming the file inside the folder, never a raw EISDIR', () => {
+    const folder = project()
+    const loaded = loadConfig(dirname(folder), basename(folder))
+    expect(loaded.findings).toEqual([problem(join(basename(folder), 'orivon-sdk.json'), words.configMissing())])
+    expect(JSON.stringify(loaded.findings)).not.toContain('EISDIR')
+  })
+
+  it('says in plain words what to pass when the path cannot be read at all', () => {
+    const folder = project('{ "sdk": 1 }')
+    const through = join(folder, 'orivon-sdk.json', 'inside')
+    const found = loadConfig(tmpdir(), through).findings
+    expect(found).toHaveLength(1)
+    expect(found[0]?.what).toMatch(/^cannot be read: /)
+    expect(found[0]?.what).toContain('--config takes the path of orivon-sdk.json, or of the folder that holds it')
+    expect(found[0]?.what).not.toContain('EISDIR')
   })
 
   it('says how to make a file that is missing', () => {

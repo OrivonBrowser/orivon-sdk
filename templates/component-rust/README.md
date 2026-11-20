@@ -68,7 +68,7 @@ A name resolver is a logic type: it has no network and no way out but the codes 
 `orivon-sdk test` cannot run a component in Node, and says that only the browser runs it. Loaded there (as below), the install runs the
 official vectors of `NAMES_0_3` in a host of its own, before the person is asked. `test/component.test.ts` holds what can
 be held here: that the manifest, `src/lib.rs` and the build output agree. It runs with vitest alone: `npm install --save-dev vitest`, then
-`npx vitest run`; the check of the built module is skipped until there is one.
+`npx vitest run`; the check of the built module is skipped until there is one. The project's `package.json` holds `"type": "module"`: keep it.
 
 ## Load it in Orivon
 

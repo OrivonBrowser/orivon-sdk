@@ -45,9 +45,10 @@ describe('init with the defaults', () => {
     const ran = await plain(cwd, ...BASE)
     expect(ran.err).toEqual([])
     expect(ran.code).toBe(0)
-    expect(ran.out[0]).toBe(words.initWrote('my-names', 'name-resolution', 12))
-    expect(countFiles(join(cwd, 'my-names'))).toBe(12)
-    expect(ran.out.slice(1, 3)).toEqual([words.hashWrote('.well-known/orivon.json'), words.hashWrote('.well-known/orivon-ddoc.json')])
+    expect(ran.out[0]).toBe(words.initWrote('my-names', 'name-resolution', 13))
+    expect(countFiles(join(cwd, 'my-names'))).toBe(13)
+    expect(ran.out.slice(1, 3)).toEqual([words.hashWrote('site/.well-known/orivon.json'), words.hashWrote('site/.well-known/orivon-ddoc.json')])
+    expect(ran.out.slice(1, 3).map((line) => existsSync(join(cwd, 'my-names', line.replace(/^wrote /, ''))))).toEqual([true, true])
     expect(ran.out[3]).toMatch(/^Bundle sha256:[0-9a-f]{64} · 6 files · \d+ bytes$/)
     expect(ran.out.slice(4)).toEqual(words.initNext('my-names'))
     expect(words.initNext('my-names')).toEqual(['Next, in my-names:', '  orivon-sdk check', '  orivon-sdk test', '  orivon-sdk dev'])
@@ -91,6 +92,43 @@ describe('init with the defaults', () => {
     expect((await plain(cwd, 'init', 'empty', '--template', 'name-resolution')).code).toBe(0)
     expect((await plain(cwd, 'init', 'a/b/c', '--template=name-resolution')).code).toBe(0)
     expect(existsSync(join(cwd, 'a', 'b', 'c', 'orivon-sdk.json'))).toBe(true)
+  })
+})
+
+describe('init into a folder a repository was just made in', () => {
+  it('writes into a folder that holds only what git init and a placeholder leave, and counts none of it as the project', async () => {
+    const empty = await plain(temporary(), ...BASE)
+    for (const left of [['.git/'], ['.git/', '.gitattributes'], ['.git'], ['.keep'], ['.gitkeep', '.git/']]) {
+      const cwd = temporary()
+      const folder = join(cwd, 'my-names')
+      mkdirSync(folder)
+      for (const name of left) {
+        if (name.endsWith('/')) writeFiles(join(folder, name), { HEAD: 'ref: refs/heads/main\n', 'refs/heads/.keep': '' })
+        else writeFileSync(join(folder, name), name === '.git' ? 'gitdir: ../elsewhere\n' : '')
+      }
+      const ran = await plain(cwd, ...BASE)
+      expect(ran, left.join(' ')).toEqual(empty)
+      expect(existsSync(join(folder, 'site', '.well-known', 'orivon.json'))).toBe(true)
+      for (const name of left) expect(existsSync(join(folder, name.replace(/\/$/, '')))).toBe(true)
+    }
+  })
+
+  it('still refuses a folder that holds anything else beside them, as one that holds anything else alone', async () => {
+    for (const other of ['README.md', '.gitignore', '.env', 'site']) {
+      const cwd = temporary()
+      writeFiles(join(cwd, 'my-names', '.git'), { HEAD: 'x' })
+      writeFiles(join(cwd, 'my-names'), { [other]: 'mine\n' })
+      expect(await plain(cwd, ...BASE), other).toEqual({ code: 1, out: [`problem my-names: ${words.initDirNotEmpty}`], err: [] })
+      expect(existsSync(join(cwd, 'my-names', 'orivon-sdk.json')), other).toBe(false)
+    }
+    expect(words.initDirNotEmpty).toBe('is not an empty folder: init writes into a folder that does not exist yet or holds nothing but .git, .gitattributes, .gitkeep, .keep')
+  })
+
+  it('takes a second --template as a wrong command line, writing nothing', async () => {
+    const cwd = temporary()
+    expect(await plain(cwd, 'init', 'x', '--template', 'name-resolution', '--template', 'tunnel')).toEqual({ code: 2, out: [], err: [words.usageError(words.optionRepeated('--template'))] })
+    expect(await plain(cwd, 'init', 'x', '--template=tunnel', '--template=tunnel')).toMatchObject({ code: 2 })
+    expect(existsSync(join(cwd, 'x'))).toBe(false)
   })
 })
 

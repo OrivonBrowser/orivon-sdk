@@ -60,8 +60,13 @@ orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
 orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 ```
 
-`test/node.test.ts` runs with vitest and the SDK's test host: `npm install --save-dev vitest @orivon/integration @orivon/standards`, then
-`npx vitest run`. Until the packages are published, run `npm install` and then `npm link --workspace @orivon/integration --workspace @orivon/standards` in a clone of the SDK, and `npm link @orivon/integration @orivon/standards` in your project in place of the install. The standard marks the vectors that need a live chain `live`, and both skip them.
+`test/node.test.ts` runs with vitest and the SDK's test host. Set it up in this order:
+
+1. `npm install --save-dev vitest`.
+2. Link the SDK's packages, which are not on npm yet: in a clone of the SDK run `npm install` and `npm link --workspace @orivon/integration --workspace @orivon/standards`, then in your project run `npm link @orivon/integration @orivon/standards`. Once they are on npm, `npm install --save-dev @orivon/integration @orivon/standards` replaces this step.
+3. `npx vitest run`. The standard marks the vectors that need a live chain `live`, and both skip them.
+
+The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`. An editor or `tsc` reads the linked packages' TypeScript sources, so a `tsconfig.json` of yours needs `"allowImportingTsExtensions": true` (with `"noEmit": true`); vitest needs no such setting.
 
 ## Load it in Orivon
 
