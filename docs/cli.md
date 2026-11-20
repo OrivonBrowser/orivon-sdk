@@ -152,6 +152,15 @@ orivon-sdk dev [--no-watch] [--recipe] [--config <path>]
 
 The table of keys is in the [package page](../packages/sdk/README.md).
 
+`listing.git` is the address of your source that a provider reads and the `reproduce` line clones, so it is held to what `git clone` does with no account:
+
+| `listing.git` | What the SDK does |
+|---|---|
+| An `https://` repository address, such as `https://github.com/acme/names.git` | Accepts it |
+| A placeholder: `replace-with-your-repository` anywhere in it (the templates' address), `example.com`, `example.org`, or a host ending in `.example`, `.invalid` or `.test` (and any host under `example.com` or `example.org`) | Warns; the listing draft is still written |
+| An ssh address, `git@github.com:acme/names.git` or `ssh://...`, which only someone the host knows can clone | Warns; the listing draft is still written |
+| Anything else: no address, a bare host, `http://` or `git://`, a local path, a space, a password in the address | A problem in `orivon-sdk.json`, from every command that reads it |
+
 In Orivon's docs: [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/bundle-hash.md), how `hash` and `pack` identify a folder.
 
 ---

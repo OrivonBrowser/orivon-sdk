@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { isFields, problem } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
+import { parseGit } from './git-address.ts'
 import { locate } from './json-position.ts'
 import { pathProblem } from './site.ts'
 import * as words from './words.ts'
@@ -56,8 +57,9 @@ function readListing (raw: unknown, file: string, findings: Finding[]): Listing 
   for (const key of LISTING_TEXT_KEYS) {
     const value = raw[key]
     if (value === undefined) continue
-    if (typeof value === 'string' && value !== '') listing[key] = value
-    else findings.push(problem(file, words.configText(`listing.${key}`, value)))
+    if (typeof value !== 'string' || value === '') findings.push(problem(file, words.configText(`listing.${key}`, value)))
+    else if (key === 'git' && parseGit(value) === undefined) findings.push(problem(file, words.configGit(value)))
+    else listing[key] = value
   }
   const screenshots = raw['screenshots']
   if (screenshots !== undefined) {

@@ -35,7 +35,7 @@ prints the from-source steps.` The checks:
 
 `--score-hints` adds hints, never a rating: what the Web3 Score provider documents as capping a level (a `net` server
 caps at Level 3, no `listing.git` Level 1; an entry with no `net` server is eligible for Level 4), and a warning when
-`listing.git` is a placeholder. The line saying the hints are not a rating always follows.
+`listing.git` is a placeholder or ssh. The line saying the hints are not a rating always follows.
 
 ## `doctor`
 
@@ -114,8 +114,8 @@ manifest, `out/pack.json` and `listing` in `orivon-sdk.json` (its keys are in th
 reader (`src/synced-store/`) whether it would show it. A picture is an address or a file of the site folder and defaults to the first integration's `icon`; `reproduce`
 defaults to one line that runs: `git clone --branch v<version> <git> <package> && cd <package> && npx @orivon/sdk@<sdk>
 hash && npx @orivon/sdk@<sdk> pack`, with the CID and pkg-hash after it; `interactionsId` is 1 with a warning, since the
-Store fills it in. A `listing.git` that is the templates' placeholder or on a host that names no real one (`example.com`, `.invalid`,
-`.test`) is a warning too, and the draft is still written.
+Store fills it in. `listing.git` must be an `https://` address: a placeholder or an ssh one warns, no address is a problem
+([the table](../../docs/cli.md#the-project-file)).
 
 ```
 wrote out/listing.draft.json · 890 of 24,575 bytes

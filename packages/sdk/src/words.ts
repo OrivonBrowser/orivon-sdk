@@ -69,6 +69,7 @@ export const configFolder = (key: string, got: unknown, why: string): string => 
 export const configText = (path: string, got: unknown): string => `${path} must be a non-empty string, got ${shown(got)}`
 export const configExtraKey = (path: string, key: string): string => `${path.length === 0 ? '' : `${path}: `}has an unrecognised field: ${shown(key)}`
 export const configListing = (got: unknown): string => `listing must be an object, got ${shown(got)}`
+export const configGit = (got: unknown): string => `listing.git must be the https:// address of a repository, such as https://github.com/acme/names.git (an ssh address only warns), with no spaces and no password, got ${shown(got)}`
 export const configScreenshots = (got: unknown): string => `listing.screenshots must be an array of non-empty strings, got ${shown(got)}`
 export const configOrivon = (wanted: string, known: readonly string[]): string => `orivon names ${shown(wanted)}, which this SDK holds no compatibility entry for; known: ${known.join(', ')}`
 
@@ -362,6 +363,7 @@ const shellWord = (text: string): string => (SHELL_SAFE.test(text) ? text : `'${
 export const listingReproduce = (git: string, version: string, folder: string, sdk: string, cid: string, bundleHash: string): string =>
   `git clone --branch ${shellWord(`v${version}`)} ${shellWord(git)} ${shellWord(folder)} && cd ${shellWord(folder)} && npx @orivon/sdk@${sdk} hash && npx @orivon/sdk@${sdk} pack  # CID ${cid}, pkg-hash ${bundleHash}`
 export const gitPlaceholder = (git: string): string => `listing.git is ${shown(git)}, an address that is a placeholder: set it to the repository that holds the source, which a provider reads and the reproduce line clones`
+export const gitSsh = (git: string): string => `listing.git is ${shown(git)}, an ssh address that only someone the host knows can clone: write the https:// address of the repository, which a provider reads and the reproduce line clones with no account`
 export const listingWrote = (path: string, bytes: number, max: number): string => `wrote ${path} · ${bytesText(bytes)} of ${bytesText(max)} bytes`
 export const listingAccepted = 'the Store\'s reader accepts it'
 export const listingRefused = (reason: string, field: string): string => `the Store's reader refuses it: ${reason} (${field}): ${LISTING_REASONS[reason] ?? `The Store would not show it (${reason}).`}`

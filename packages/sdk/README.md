@@ -66,7 +66,7 @@ relative to the file.
 | `site` | The folder holding `.well-known/orivon.json`. Default `site`. |
 | `out` | Where `pack` writes. Default `out`; it must not be inside the site folder. |
 | `orivon` | Optional. What `check` targets by default: a release version (`v0.1.0` or `0.1.0`) or a commit prefix of at least 7 digits that the compatibility table lists. Default the newest entry; a name the table does not hold is a usage error. |
-| `listing` | The fields only the publisher can write: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. |
+| `listing` | The fields only the publisher can write: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is an `https://` repository address; an ssh address or a placeholder warns, anything else is a problem (the table is in [`commands.md`](commands.md#listing)). |
 
 A key not in the table is a problem; a missing file is a problem that says how to write one.
 
@@ -98,7 +98,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |
 | `src/rules/` | each rule its own small function, grouped as root, entry, types, codes, compat and score hints |
 | `src/commands/` | `init.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
-| `src/scaffold.ts`, `src/listing.ts` | a project written from a template, and the Store listing of a packed bundle |
+| `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
 | `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) and what `hash` and `pack` start from (`prepare.ts`) |
 | `src/synced/` | the browser's bundle hash and the four files it imports, copied from Orivon by the sync; never edited here |
 | `src/synced-store/` | the Store site's listing reader and the rules it uses, copied by the sync from the Store site; never edited here |

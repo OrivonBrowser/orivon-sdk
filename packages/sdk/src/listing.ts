@@ -4,6 +4,7 @@
 import { isFields, warning } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
 import type { Config } from './config.ts'
+import { isPlaceholderGit, parseGit } from './git-address.ts'
 import { parseAddress } from './synced-store/address.js'
 import { SCHEMA } from './synced-store/listing-schema.js'
 import * as words from './words.ts'
@@ -25,32 +26,12 @@ export interface DraftInput {
   sdkVersion: string
 }
 
-/** The name the templates give the repository address until the developer writes their own. */
-const PLACEHOLDER_REPOSITORY = 'replace-with-your-repository'
-const PLACEHOLDER_DOMAINS = ['example.com', 'example.org']
-const PLACEHOLDER_TOP_LEVEL = ['example', 'invalid', 'test']
-
-/** The host of a git address: a URL's, or the one after the `@` of `user@host:path`. */
-function hostOf (git: string): string | undefined {
-  try {
-    return new URL(git).hostname.toLowerCase()
-  } catch {
-    return /^[^@/\s]+@([^:/\s]+):/.exec(git)?.[1]?.toLowerCase()
-  }
-}
-
-/** Whether the address is the template's own or is on a host that names no real one (`example.com`, `example.org`, `.example`, `.invalid`, `.test`). */
-export function isPlaceholderGit (git: string): boolean {
-  if (git.includes(PLACEHOLDER_REPOSITORY)) return true
-  const host = hostOf(git)
-  const under = (name: string): boolean => host === name || host?.endsWith(`.${name}`) === true
-  return host !== undefined && [...PLACEHOLDER_DOMAINS, ...PLACEHOLDER_TOP_LEVEL].some(under)
-}
-
-/** A warning when the project's `listing.git` is a placeholder; nothing when it is a real address or none. */
-export function placeholderGitFindings (config: Config): Finding[] {
+/** The warning for the project's `listing.git` when it is a placeholder or an ssh address only its owner can clone; nothing for a public https address or none. */
+export function gitFindings (config: Config): Finding[] {
   const git = config.listing?.git
-  return git !== undefined && isPlaceholderGit(git) ? [warning(words.CONFIG_FILE, words.gitPlaceholder(git))] : []
+  if (git === undefined) return []
+  if (isPlaceholderGit(git)) return [warning(words.CONFIG_FILE, words.gitPlaceholder(git))]
+  return parseGit(git)?.kind === 'ssh' ? [warning(words.CONFIG_FILE, words.gitSsh(git))] : []
 }
 
 /** Each capability kind a listing names, with the place in the manifest's `capabilities` that asks for it. */

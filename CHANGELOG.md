@@ -147,6 +147,10 @@ All notable changes to this repository are recorded here. The format follows
   `doctor` included, prints `orivon-sdk needs Node 22.18.0 or newer; this is Node 20.20.2.` and exits 1, where it ended in
   `ERR_UNKNOWN_FILE_EXTENSION`. It loads `src/cli.ts` in a clone and `dist/src/cli.js` in a published package, and
   `verify:packed` runs the packed command through it.
+- `listing.git` is held to what `git clone` does with no account: an `https://` repository address is accepted, an ssh address
+  (`git@host:path`, `ssh://`) warns that only someone the host knows can clone it, and anything that is no repository address
+  (words, a bare host, `http://`, `git://`, a local path, a password in the address) is a problem in `orivon-sdk.json`. The
+  pages list every placeholder that warns, `example.org` among them.
 
 ### Changed
 

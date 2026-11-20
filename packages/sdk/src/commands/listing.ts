@@ -7,7 +7,7 @@ import { prepare } from '../bundle/prepare.ts'
 import type { Prepared } from '../bundle/prepare.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
-import { buildListingDraft, pictureSources, placeholderGitFindings } from '../listing.ts'
+import { buildListingDraft, gitFindings, pictureSources } from '../listing.ts'
 import type { PackSummary } from '../listing.ts'
 import type { Io } from '../main.ts'
 import { diskSite, pathProblem } from '../site.ts'
@@ -91,7 +91,7 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     for (const finding of refused) io.out(words.findingLine(finding))
     return 1
   }
-  for (const finding of [...fileNameFindings(prepared, pack.cid), ...placeholderGitFindings(config)]) io.out(words.findingLine(finding))
+  for (const finding of [...fileNameFindings(prepared, pack.cid), ...gitFindings(config)]) io.out(words.findingLine(finding))
   if (chosen === undefined) io.out(words.findingLine(warning(`${config.out}/${words.LISTING_DRAFT_FILE}`, words.listingInteractionsDefault)))
   const draft = buildListingDraft({ config, manifest: prepared.manifest, pack, interactionsId: chosen ?? 1, sdkVersion: SDK_VERSION })
   const text = JSON.stringify(draft)

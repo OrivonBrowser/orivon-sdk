@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
 import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
 import { parseConfig } from '../packages/sdk/src/config.ts'
-import { HELP_ROWS } from '../packages/sdk/src/words.ts'
+import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL } from '../packages/sdk/src/git-address.ts'
+import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 
 const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'templates']
 
@@ -132,5 +133,18 @@ describe('the pages that name what the repository holds', () => {
     const text = (await read('packages/standards/README.md')).replace(/\s+/g, ' ')
     expect(text).toContain('`reservedTwoLetterLabels` (the two-letter labels ISO 3166-1 holds, read from Orivon\'s `src/protocols/iso-3166-codes.ts`)')
     expect(text).toContain('The five Orivon sources')
+  })
+})
+
+describe('listing.git and the recipe of dev', () => {
+  it('has cli.md name every address listing.git warns about as a placeholder, and the ssh form', async () => {
+    const text = await page('cli')
+    for (const name of [...PLACEHOLDER_DOMAINS, ...PLACEHOLDER_TOP_LEVEL.map((top) => `.${top}`), PLACEHOLDER_REPOSITORY]) expect(text, name).toContain(name)
+    expect(text).toContain('git@github.com:acme/names.git')
+  })
+
+  it('has getting-started.md say where the site is copied to, and that it is a copy', async () => {
+    const text = (await page('getting-started')).replace(/\s+/g, ' ')
+    expect(text).toContain(`copy your site folder to \`apps/<id>/${RECIPE_SITE}/\` (a copy, never a link: the ports tool writes into that folder)`)
   })
 })

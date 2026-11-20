@@ -47,5 +47,6 @@ Each row holds for the Orivon this SDK version is synced to; the browser's own w
 |---|---|---|
 | A listing key the Store's reader does not know, or a listing over 24,575 bytes | `listing` prints the field and refuses; the draft stays | Fix the project file; never trim by hand |
 | A `listing.git` that is empty | A provider rates the integration Level 1 at most | Ask the person for the public repository |
+| A `listing.git` in ssh form (`git@github.com:acme/names.git`), or a placeholder (`example.com`, `example.org`, the template's `replace-with-your-repository`) | A warning: only someone the host knows can clone an ssh address, and a placeholder clones nothing; an address that is no `https://` repository address is a problem in every command | Ask the person for the `https://` address of the public repository |
 | `listing` after an edit that `pack` did not see | `out/pack.json: was written for another state of the site folder`, with both hashes | Run `hash`, `pack` and `listing` again; raise `version` if the bundle was listed before |
 | Waiting for a Web3 Score level | `Integration not rated`, held at Level 2 | Nothing is owed to you; the verdict is a provider's ([`docs/getting-judged.md`](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/getting-judged.md)) |
