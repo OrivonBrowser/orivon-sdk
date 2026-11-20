@@ -12,7 +12,7 @@ as compiled code (a heavy parser, a proof check, a library you already have in R
 | File | What it holds |
 |---|---|
 | `src/lib.rs` | the table, and the call: `provider.call(code, function, args, context)` answers `resolve` |
-| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `namespaces`, `module`, `hash`, `export` and `onTheFly` |
+| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `namespaces`, `module`, `hash`, `export`, and `onTheFly` only if you add it ([what it would do](#what-it-answers)) |
 | `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
 | `wit/orivon-integration.wit` | the world the component implements, a copy of the one in `@orivon/contracts`: do not edit it |
 | `build.sh`, `transpile.mjs` | the build; every path comes from the environment |
@@ -62,6 +62,16 @@ that also exports `orivon:integration/background#run` adds that selector to the 
 A name resolver is a logic type: it has no network and no way out but the codes in `uses`. A component of a type that reaches the network
 (a network node) is given sockets by the browser, never its own.
 
+## What it answers
+
+The table answers `ipv4` records, which only a `NAMES_0_3` resolver may give. The record types and value forms the browser keeps are in the
+README of the `name-resolution` template (`orivon-sdk init <dir> --template name-resolution`) and in `docs/name-resolvers.md` of the SDK. Names
+under `{{namespace}}` open over https only: `http://shop{{namespace}}/` is refused with "This name opens only over https".
+
+The manifest ships without `onTheFly`. With `"onTheFly": true` the browser runs the resolver for its own site alone, for a page of that site
+that calls `orivon.use` for `NAMES_0_3`. It does not serve the browser's own lookups, so an `onTheFly` resolver never opens a
+`{{namespace}}` address in a tab; the names open once the resolver is installed.
+
 ## Testing
 
 `orivon-sdk test` cannot run a component in Node, and says that only the browser runs it. Loaded there (as below), the install runs the
@@ -88,7 +98,7 @@ at most. Commit the built module and its output with the release, or say how to 
 out, and a component nobody can rebuild is hard to trust. Tag the release `v<version>`, then `orivon-sdk hash`, `orivon-sdk pack` and
 `orivon-sdk listing`, and in the Store's publish page pick the `site/` folder and paste the draft's fields.
 
-Besides the draft, the Store's publish page asks three things of you, and [the publishing page](https://github.com/Sp3rick/orivon-sdk/blob/main/docs/publishing.md) explains each:
+Besides the draft, the Store's publish page asks three things of you, and `docs/publishing.md` in your clone of the SDK explains each:
 
 - An Orivon ID name: a publisher is a name under `orivonid.eth`, and the Store calls you verified only when your address owns it.
 - A one-time fee: you pay it once to become a publisher, and the publish page shows the amount before you approve it.
