@@ -85,6 +85,7 @@ orivon-sdk hash [--check] [--config <path>]
 - **Writes:** `assets[]` into the manifest and `.well-known/orivon-ddoc.json`. It prints the bundle hash.
 - **`--check`:** writes nothing, for CI.
 - **Exit 1:** a folder that cannot be hashed as a bundle, and with `--check` a stale file.
+- **An edit you save while it runs is kept:** `hash` reads the manifest again right before it writes, and when you changed it meanwhile it reads the folder again with your edit instead of writing over it. `dev` does the same.
 
 ## `pack`
 

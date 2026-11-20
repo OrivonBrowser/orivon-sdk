@@ -151,12 +151,12 @@ describe('dev watches the site folder', () => {
   const bundles = (out: readonly string[]): string[] => out.filter((line) => line.startsWith('Bundle '))
 
   /** `dev` started on the project, watching with a short pause; `finish` ends the watch and answers its exit code. */
-  async function watching (root: string): Promise<{ out: string[], finish: () => Promise<number> }> {
+  async function watching (root: string, extra: DevOptions = {}): Promise<{ out: string[], finish: () => Promise<number> }> {
     const stop = new AbortController()
     const out: string[] = []
     const parsed = parseArgs('dev', [], spec)
     if (!parsed.ok) throw new Error(parsed.message)
-    const ended = dev(parsed.parsed, { cwd: root, env: NO_ENV, out: (line) => out.push(line), err: () => undefined }, { table: [WITH_MODE], debounceMs: 20, signal: stop.signal })
+    const ended = dev(parsed.parsed, { cwd: root, env: NO_ENV, out: (line) => out.push(line), err: () => undefined }, { table: [WITH_MODE], debounceMs: 20, signal: stop.signal, ...extra })
     await until(() => out.includes(words.devWatching(join(root, 'site'))))
     return { out, finish: async () => { stop.abort(); return ended } }
   }
@@ -176,6 +176,29 @@ describe('dev watches the site folder', () => {
     writeFileSync(join(root, 'site', '.DS_Store'), 'x')
     await new Promise((done) => setTimeout(done, 200))
     expect(bundles(out)).toHaveLength(2)
+    expect(await finish()).toBe(0)
+  })
+
+  it('keeps an edit of the manifest that lands after it read the folder and before it wrote, and hashes the folder again with the edit', async () => {
+    const root = pagesCopy()
+    const path = join(root, 'site', MANIFEST)
+    let armed = false
+    let looked = 0
+    const { out, finish } = await watching(root, {
+      beforeCheck: () => {
+        if (!armed) return
+        looked += 1
+        if (looked === 1) writeFileSync(path, `${JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), version: '9.9.9' }, null, 2)}\n`)
+      }
+    })
+    armed = true
+    writeFileSync(join(root, 'site', 'extra.js'), 'export {}\n')
+    await until(() => bundles(out).length === 2)
+    const manifest = JSON.parse(readFileSync(path, 'utf8'))
+    expect(manifest.version).toBe('9.9.9')
+    expect(manifest.assets).toContain('extra.js')
+    expect(looked).toBe(2)
+    expect(bundles(out)[1]).toBe(`Bundle ${await hashOf(root)}`)
     expect(await finish()).toBe(0)
   })
 

@@ -3,8 +3,8 @@
 import { watch } from 'node:fs'
 import { createServer } from 'node:net'
 import type { CommandSpec, Parsed } from '../args.ts'
-import { prepare, writeStale } from '../bundle/prepare.ts'
-import type { Prepared } from '../bundle/prepare.ts'
+import { prepare, prepareAndWrite } from '../bundle/prepare.ts'
+import type { Prepared, WriteSeams } from '../bundle/prepare.ts'
 import { findTarget, knownTargets, loadCompat, nameOf } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
 import { problem } from '../findings.ts'
@@ -15,7 +15,7 @@ import * as words from '../words.ts'
 
 export const spec: CommandSpec = { values: ['config'], switches: ['no-watch', 'recipe'] }
 
-export interface DevOptions {
+export interface DevOptions extends WriteSeams {
   /** The compatibility table that says whether the targeted Orivon loads a folder; the one the package ships by default. */
   table?: readonly CompatEntry[]
   /** How long the folder must be quiet before it is hashed again; 300 ms by default. */
@@ -52,20 +52,14 @@ async function recipeOf (prepared: Prepared): Promise<{ id: string, text: string
 }
 
 /** The folder hashed, and, with `write`, its manifest and ddoc written as `hash` writes them; `say` names each file written. */
-async function hashOnce (cwd: string, config: string | undefined, io: Io, how: { write: boolean, say: boolean }): Promise<Prepared | undefined> {
-  const { findings, prepared } = await prepare(cwd, config)
-  if (prepared === undefined) {
-    for (const finding of findings) io.out(words.findingLine(finding))
+async function hashOnce (cwd: string, config: string | undefined, io: Io, how: { write: boolean, say: boolean, seams?: WriteSeams }): Promise<Prepared | undefined> {
+  const done: Awaited<ReturnType<typeof prepare>> & { written?: string[] } = how.write ? await prepareAndWrite(cwd, config, how.seams) : await prepare(cwd, config)
+  if (done.prepared === undefined) {
+    for (const finding of done.findings) io.out(words.findingLine(finding))
     return undefined
   }
-  if (!how.write) return prepared
-  try {
-    for (const file of writeStale(prepared)) if (how.say) io.out(words.hashWrote(file))
-  } catch (error) {
-    io.out(words.findingLine(problem(MANIFEST_PATH, words.cannotWrite(prepared.siteDir, (error as Error).message))))
-    return undefined
-  }
-  return prepared
+  if (how.say) for (const file of done.written ?? []) io.out(words.hashWrote(file))
+  return done.prepared
 }
 
 /** Hashes the folder again after each quiet stretch that follows a change, until `signal` fires. */
@@ -108,7 +102,8 @@ function interrupt (): AbortSignal {
 export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Promise<number> {
   const config = parsed.values['config']
   const recipeOnly = parsed.switches.has('recipe')
-  const first = await hashOnce(io.cwd, config, io, { write: !recipeOnly, say: true })
+  const seams: WriteSeams = options.beforeCheck === undefined ? {} : { beforeCheck: options.beforeCheck }
+  const first = await hashOnce(io.cwd, config, io, { write: !recipeOnly, say: true, seams })
   if (first === undefined) return 1
   const table = options.table ?? loadCompat()
   const target = findTarget(table, first.config.orivon)
@@ -139,7 +134,7 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
   io.out(words.devWatching(first.siteDir))
   let shown: string | undefined = first.declaration.bundleHash
   const refresh = async (): Promise<void> => {
-    const prepared = await hashOnce(io.cwd, config, io, { write: true, say: false })
+    const prepared = await hashOnce(io.cwd, config, io, { write: true, say: false, seams })
     if (prepared === undefined) {
       shown = undefined
       return

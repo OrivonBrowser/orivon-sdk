@@ -230,6 +230,7 @@ export const doctorSummary = (checks: number, warnings: number, failures: number
 /** The line `hash` ends with: the card's own label and hash, as the Unpacked card of the browser reads them, then what was hashed. */
 export const hashLine = (bundleHash: string, files: number, manifestBytes: number): string => `${ORIVON_CARD_HASH_LABEL} ${bundleHash} · ${counted(files, 'file')} · ${counted(manifestBytes, 'byte')}`
 export const hashWrote = (file: string): string => `wrote ${file}`
+export const manifestKeepsChanging = (attempts: number): string => `the manifest changed on disk each of the ${String(attempts)} times it was read, so nothing was written: stop editing it, then run the command again`
 export const assetsStale = 'assets is not the list of files the site folder holds, as orivon-sdk hash writes it: run orivon-sdk hash'
 export const ddocMissing = 'is missing: run orivon-sdk hash'
 export const ddocStale = 'does not match the files of the site folder: run orivon-sdk hash'

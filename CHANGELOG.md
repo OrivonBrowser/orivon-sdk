@@ -135,6 +135,10 @@ All notable changes to this repository are recorded here. The format follows
   as `_gitignore` in the package, because npm leaves `.gitignore` out, and written back by `init`; the built command does
   not re-run itself with the type-stripping flag.
 - `packages/contracts/index.ts` marks its reference to `globals.d.ts` as `preserve`, so the emitted declaration keeps it.
+- `dev` and `hash` read the manifest again right before they write, and write only while it is the manifest they declared
+  the files from: an edit saved after the folder was read (inside a watch pass, or while `hash` ran) is never written over,
+  and the folder is read again with it, up to five times, after which one problem says the manifest keeps changing and
+  nothing is written.
 
 ### Changed
 
