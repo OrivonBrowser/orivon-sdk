@@ -53,7 +53,7 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'test/app-behaviours/contracts-surface.txt', to: 'packages/contracts/surface.txt', transforms: [] },
   { from: 'resources/wit/orivon-integration.wit', to: 'packages/contracts/wit/orivon-integration.wit', transforms: [] },
   ...['module-format', 'type-spec', 'floors', 'call-shape', 'conformance', 'canonical-json', 'validate-module', 'validate-support',
-    'validate-decoder', 'validate-meter', 'wasm-limits', 'registry', 'meter'].map((name) => standardsFile(`${name}.ts`, '')),
+    'validate-decoder', 'validate-meter', 'wasm-limits', 'registry', 'meter', 'net-need'].map((name) => standardsFile(`${name}.ts`, '')),
   standardsFile('decoders/hidden-characters.ts', 'decoders/'),
   { from: 'src/broker/policy/standard-code.ts', to: 'packages/standards/src/standard-code.ts', transforms: STANDARDS_SOURCE },
   { from: 'src/standards/official/*.json', to: 'packages/standards/src/official/', transforms: [] },
@@ -64,6 +64,9 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/protocols/reserved-names.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/protocols/iso-3166-codes.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/manifest.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/main/integrations/reach-tables.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/protocols/protocol.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/integrations/reserved.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   ...STORE_READER.map((name): SyncEntry => ({ source: 'store', from: `apps/store/site/${name}.js`, to: STORE_READER_DIR, transforms: [] }))
 ]
 
@@ -86,7 +89,6 @@ export const NOT_SYNCED: readonly { path: string, why: string }[] = [
   { path: 'src/standards/call-view.ts', why: NOT_NEEDED },
   { path: 'src/standards/call-words.ts', why: NOT_NEEDED },
   { path: 'src/standards/module-diff.ts', why: NOT_NEEDED },
-  { path: 'src/standards/net-need.ts', why: NOT_NEEDED },
   { path: 'src/standards/record-type.ts', why: NOT_NEEDED },
   { path: 'src/standards/decoders/call-payloads.ts', why: NOT_NEEDED },
   { path: 'src/standards/decoders/ipfs-store.ts', why: NOT_NEEDED },

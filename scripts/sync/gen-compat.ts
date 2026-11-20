@@ -4,10 +4,10 @@
 // per commit, so a tool can tell what an older Orivon accepted; an entry for a
 // commit not yet public is dropped once a sync lands on a public one, because
 // no release ever ran it.
-import { DATA_WHEN_NO_CODE, readBundleEntries, readHostingRule, readManifestBytes, readReservedNames, readRunnable, readTwoLetterLabels } from './compat-sources.ts'
+import { DATA_WHEN_NO_CODE, readBundleEntries, readEngineFirstRule, readHostingRule, readManifestBytes, readNamespaceLabelPattern, readReachClasses, readReservedNames, readRunnable, readTwoLetterLabels, readUnsafeTextPattern } from './compat-sources.ts'
 import type { HostingRule } from './compat-sources.ts'
-import { readContractConstants, readIntegrationShape, readManifestShape } from './compat-contracts.ts'
-import type { ContractConstants, IntegrationShape, ManifestShape, SourceText } from './compat-contracts.ts'
+import { readContractConstants, readIntegrationShape, readManifestShape, readNetNeedShape } from './compat-contracts.ts'
+import type { ContractConstants, IntegrationShape, ManifestShape, ShapeProperty, SourceText } from './compat-contracts.ts'
 import { fail } from './ts-source.ts'
 import { SyncError } from './sync-error.ts'
 
@@ -33,6 +33,8 @@ export interface CompatEntry {
   limits: ContractConstants['limits'] & { manifestBytes: number }
   integrationShape: IntegrationShape
   manifestShape: ManifestShape
+  /** The members of a server a protocol reaches (`IntegrationNet`), each with whether it is required. */
+  netNeedShape: ShapeProperty[]
   /** The top-level domains no integration may claim as a namespace, without the leading dot. */
   reservedTopLevelDomains: string[]
   /** The two-letter labels ISO 3166-1 holds, which are a country's own: no integration may claim one as a namespace. Sorted. */
@@ -41,6 +43,14 @@ export interface CompatEntry {
   reservedSchemes: string[]
   /** A scheme starting with one of these is Orivon's or Chromium's own. */
   reservedSchemePrefixes: string[]
+  /** What each integration type can reach in the browser's own table (`REACH_CLASS_BY_TYPE`): `logic` no network of its own, `egress` the network, `open` data or pages that act as a site does. */
+  reachClass: Record<string, string>
+  /** The pattern the label of a namespace (the text after its dot) must match for the install plan to route it. */
+  namespaceLabelPattern: string
+  /** The characters the manifest reader refuses in a text a person reads (`UNSAFE_TEXT_CHARS`), as the pattern of a regular expression. */
+  unsafeTextPattern: string
+  /** The package whose public suffix list decides which top-level domains the internet's DNS answers (`isEngineFirstNamespace`), and the version Orivon pins it to. */
+  publicSuffixList: { package: string, version: string }
   /** Whether this Orivon can load an integration from a folder on the computer (`DEVELOPER_MODE_DIR` exists at the commit). The name is the field's, not a screen's. */
   developerMode: boolean
 }
@@ -60,6 +70,11 @@ export interface CompatInputs {
   /** Orivon's manifest parser, and this repository's copy of the browser's canonical-path file, which it takes `MAX_BUNDLE_ENTRIES` from. */
   manifestParser: string
   canonicalPath: string
+  /** `src/main/integrations/reach-tables.ts`, `src/protocols/protocol.ts` and `src/integrations/reserved.ts`, and the version of the package the last one asks that Orivon's `package.json` pins. */
+  reachTables: string
+  protocolSource: string
+  engineRuleSource: string
+  publicSuffixVersion: string
   developerMode: boolean
   officialCodes: readonly string[]
 }
@@ -89,6 +104,15 @@ function hostingTable (rule: HostingRule, types: readonly string[], hostings: re
   return Object.fromEntries(types.map((type) => [type, type === 'extension' ? null : rule.byType[type] ?? rule.fallback]))
 }
 
+function reachTable (classes: Record<string, string>, types: readonly string[]): Record<string, string> {
+  for (const type of Object.keys(classes)) {
+    if (!types.includes(type)) return fail('src/main/integrations/reach-tables.ts', `REACH_CLASS_BY_TYPE names the type "${type}", which INTEGRATION_TYPES does not list`)
+  }
+  const missing = types.find((type) => classes[type] === undefined)
+  if (missing !== undefined) return fail('src/main/integrations/reach-tables.ts', `REACH_CLASS_BY_TYPE does not name the type "${missing}", which INTEGRATION_TYPES lists`)
+  return Object.fromEntries(types.map((type) => [type, classes[type] as string]))
+}
+
 /** The entry for one commit, read from the sources the sync recorded. */
 export function compatEntry (inputs: CompatInputs): CompatEntry {
   const constants = readContractConstants(inputs.contracts)
@@ -107,10 +131,15 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     limits: { ...constants.limits, manifestBytes: readManifestBytes(inputs.manifestParser, readBundleEntries(inputs.canonicalPath)) },
     integrationShape: shape,
     manifestShape: readManifestShape(inputs.contracts),
+    netNeedShape: readNetNeedShape(inputs.contracts),
     reservedTopLevelDomains: reserved.topLevelDomains,
     reservedTwoLetterLabels: readTwoLetterLabels(inputs.isoCodes),
     reservedSchemes: reserved.schemes,
     reservedSchemePrefixes: reserved.schemePrefixes,
+    reachClass: reachTable(readReachClasses(inputs.reachTables), constants.integrationTypes),
+    namespaceLabelPattern: readNamespaceLabelPattern(inputs.protocolSource),
+    unsafeTextPattern: readUnsafeTextPattern(inputs.manifestParser),
+    publicSuffixList: { package: readEngineFirstRule(inputs.engineRuleSource).package, version: inputs.publicSuffixVersion },
     developerMode: inputs.developerMode
   }
 }

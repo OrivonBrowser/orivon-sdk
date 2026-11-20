@@ -3,7 +3,9 @@
 // a declaration that names none is hosted (`effectiveHosting` in the manifest
 // loader), the names and schemes no integration may claim (reserved-names.ts),
 // the two-letter labels ISO 3166-1 holds (iso-3166-codes.ts) and the most bytes
-// a manifest may have (`MAX_MANIFEST_BYTES` in manifest.ts).
+// a manifest may have (`MAX_MANIFEST_BYTES` in manifest.ts), what each type may reach
+// (reach-tables.ts), the grammar of a namespace the install plan routes (protocol.ts)
+// and the rule that puts a resolver below the engine (reserved.ts).
 // Each is read from the syntax tree and compared with the exact shape it has
 // today; anything else stops the sync.
 import ts from 'typescript'
@@ -14,6 +16,9 @@ export const MANIFEST_LOADER = 'src/loader/manifest/integrations.ts'
 export const RESERVED_NAMES = 'src/protocols/reserved-names.ts'
 export const MANIFEST_PARSER = 'src/loader/manifest/manifest.ts'
 export const ISO_CODES = 'src/protocols/iso-3166-codes.ts'
+export const REACH_TABLES = 'src/main/integrations/reach-tables.ts'
+export const PROTOCOL_SOURCE = 'src/protocols/protocol.ts'
+export const ENGINE_RULE_SOURCE = 'src/integrations/reserved.ts'
 /** Where `MAX_BUNDLE_ENTRIES`, the one name `MAX_MANIFEST_BYTES` takes from another file, is read: the browser's own file, as this repository holds it. */
 export const SYNCED_CANONICAL_PATH = 'packages/sdk/src/synced/canonical-path.ts'
 
@@ -257,4 +262,71 @@ export function readTwoLetterLabels (text: string): string[] {
   if (odd !== undefined) return fail(ISO_CODES, `ISO_3166_CODES holds ${JSON.stringify(odd)}, which is no two-letter lower-case label`)
   if (labels.length === 0) return fail(ISO_CODES, 'ISO_3166_CODES holds no label')
   return [...new Set(labels)].sort()
+}
+
+/** What a type can reach in the browser's own table: `logic` no network of its own, `egress` the network, `open` data or pages that act as a site does. */
+export const REACH_CLASSES = ['logic', 'egress', 'open'] as const
+
+/** `REACH_CLASS_BY_TYPE` as reach-tables.ts writes it: each integration type with one of the three classes. */
+export function readReachClasses (text: string): Record<string, string> {
+  const source = parseSource(text, REACH_TABLES)
+  const initializer = constInitializer(source, 'REACH_CLASS_BY_TYPE')
+  if (initializer === undefined) return fail(REACH_TABLES, 'has no `const REACH_CLASS_BY_TYPE`')
+  const table = unwrap(initializer)
+  if (!ts.isObjectLiteralExpression(table)) return fail(REACH_TABLES, `REACH_CLASS_BY_TYPE is not an object literal (${normalized(table, source)})`)
+  const classes: Record<string, string> = {}
+  for (const property of table.properties) {
+    const type = ts.isPropertyAssignment(property) ? nameOf(property.name) : undefined
+    const value = ts.isPropertyAssignment(property) ? literalOf(property.initializer, REACH_TABLES, `REACH_CLASS_BY_TYPE.${type ?? '?'}`) : undefined
+    if (type === undefined || typeof value !== 'string') return fail(REACH_TABLES, `REACH_CLASS_BY_TYPE has a member that is not \`type: 'class'\` (${normalized(property, source)})`)
+    if (!(REACH_CLASSES as readonly string[]).includes(value)) return fail(REACH_TABLES, `REACH_CLASS_BY_TYPE.${type} is "${value}", which is none of ${REACH_CLASSES.join(', ')}`)
+    classes[type] = value
+  }
+  return classes
+}
+
+/** The pattern of the regular expression literal `const <name>` in `file`, which must have no flags. */
+function regexPattern (text: string, file: string, name: string): string {
+  const initializer = constInitializer(parseSource(text, file), name)
+  if (initializer === undefined) return fail(file, `has no \`const ${name}\``)
+  const literal = unwrap(initializer)
+  const written = ts.isRegularExpressionLiteral(literal) ? /^\/(.*)\/([a-z]*)$/s.exec(literal.text) : null
+  if (written === null || written[2] !== '') return fail(file, `${name} is not a regular expression literal with no flags (${literal.getText()})`)
+  return written[1] as string
+}
+
+/** The pattern the label of a namespace (the text after its dot) must match for the install plan to route it: `TOP_LEVEL_DOMAIN`, anchored at both ends. */
+export function readNamespaceLabelPattern (text: string): string {
+  const pattern = regexPattern(text, PROTOCOL_SOURCE, 'TOP_LEVEL_DOMAIN')
+  return pattern.startsWith('^') && pattern.endsWith('$') ? pattern : fail(PROTOCOL_SOURCE, `TOP_LEVEL_DOMAIN is not anchored at both ends (${pattern})`)
+}
+
+/** The characters the manifest reader refuses in a text a person reads: `UNSAFE_TEXT_CHARS`, as the pattern of a regular expression. */
+export function readUnsafeTextPattern (text: string): string {
+  return regexPattern(text, MANIFEST_PARSER, 'UNSAFE_TEXT_CHARS')
+}
+
+/** The statements of `isEngineFirstNamespace` the SDK reproduces: `*` is first, a text that is no namespace is not, and the rest is asked of the public suffix list. */
+const ENGINE_FIRST_STATEMENTS = [
+  'if (namespace === OTHER_NAMES_KEY) return true',
+  "if (typeof namespace !== 'string' || !namespace.startsWith('.')) return false",
+  'return parse(`x${namespace}`).isIcann === true'
+] as const
+
+/** The package `isEngineFirstNamespace` asks, after checking that the function is the three statements the SDK reproduces. */
+export function readEngineFirstRule (text: string): { package: string } {
+  const source = parseSource(text, ENGINE_RULE_SOURCE)
+  const imports = source.statements.filter(ts.isImportDeclaration).filter((statement) => {
+    const bindings = statement.importClause?.namedBindings
+    return bindings !== undefined && ts.isNamedImports(bindings) && bindings.elements.some((element) => element.name.text === 'parse' && element.propertyName === undefined)
+  })
+  const [from, ...others] = imports
+  if (from === undefined || others.length > 0 || !ts.isStringLiteral(from.moduleSpecifier)) return fail(ENGINE_RULE_SOURCE, 'no longer imports `parse` from exactly one package')
+  const declaration = source.statements.find((statement): statement is ts.FunctionDeclaration => ts.isFunctionDeclaration(statement) && statement.name?.text === 'isEngineFirstNamespace')
+  if (declaration?.body === undefined) return fail(ENGINE_RULE_SOURCE, 'has no function `isEngineFirstNamespace`')
+  const written = declaration.body.statements.map((statement) => normalized(statement, source))
+  if (written.length !== ENGINE_FIRST_STATEMENTS.length || written.some((statement, index) => statement !== ENGINE_FIRST_STATEMENTS[index])) {
+    return fail(ENGINE_RULE_SOURCE, `isEngineFirstNamespace is no longer ${ENGINE_FIRST_STATEMENTS.map((statement) => `\`${statement}\``).join(', ')}`)
+  }
+  return { package: from.moduleSpecifier.text }
 }

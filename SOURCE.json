@@ -3,7 +3,7 @@
   "commit": "53b541ee769f4cc83f3c22ab501c5cb84cb27747",
   "orivonVersion": null,
   "published": false,
-  "syncedAt": "2026-11-20T06:03:32.325Z",
+  "syncedAt": "2026-11-20T12:13:52.244Z",
   "files": {
     "packages/contracts/src/account-descriptors.ts": {
       "from": "src/contracts/account-descriptors.ts",
@@ -169,6 +169,11 @@
       "from": "src/standards/module-format.ts",
       "upstream": "sha256:d91182962ed828d029fffa1155dc2db5096580e88611d6ac6f9ad3297c22fd7f",
       "here": "sha256:af6ab96a0c89c78522195a1e68f1cbcae62a6a32ee5504b1188b4de69644071c"
+    },
+    "packages/standards/src/net-need.ts": {
+      "from": "src/standards/net-need.ts",
+      "upstream": "sha256:238027a126d161750e5d263838861c6d2cebc71070e20fa09e85361dd243c832",
+      "here": "sha256:238027a126d161750e5d263838861c6d2cebc71070e20fa09e85361dd243c832"
     },
     "packages/standards/src/official/account-0-1.json": {
       "from": "src/standards/official/account-0-1.json",
@@ -400,15 +405,30 @@
       "upstream": "sha256:08ca9ea26058c12583d1cdec5982ac1e08e97f80804e30e3086e29cb0b3ecf09",
       "here": "sha256:08ca9ea26058c12583d1cdec5982ac1e08e97f80804e30e3086e29cb0b3ecf09"
     },
+    "scripts/sync/compat-inputs/53b541ee7/protocol.ts": {
+      "from": "src/protocols/protocol.ts",
+      "upstream": "sha256:6b63a9c811f96f95a45abea2be7de2c4bf6726a9cd3928736dbbedf892e2c14d",
+      "here": "sha256:6b63a9c811f96f95a45abea2be7de2c4bf6726a9cd3928736dbbedf892e2c14d"
+    },
+    "scripts/sync/compat-inputs/53b541ee7/reach-tables.ts": {
+      "from": "src/main/integrations/reach-tables.ts",
+      "upstream": "sha256:c03db1202f30617f3419f57a6ed6ea7df226846b9ca10ebe1185e515e8629b31",
+      "here": "sha256:c03db1202f30617f3419f57a6ed6ea7df226846b9ca10ebe1185e515e8629b31"
+    },
     "scripts/sync/compat-inputs/53b541ee7/reserved-names.ts": {
       "from": "src/protocols/reserved-names.ts",
       "upstream": "sha256:f85161c36142fd82ca7f70fcda593ab833de939dda6847a57fce7a29604e7917",
       "here": "sha256:f85161c36142fd82ca7f70fcda593ab833de939dda6847a57fce7a29604e7917"
+    },
+    "scripts/sync/compat-inputs/53b541ee7/reserved.ts": {
+      "from": "src/integrations/reserved.ts",
+      "upstream": "sha256:0da30d7aa660a19b0ca9a5c9c733cbe9909fd47aa353bed89b6b90b6aaffdbe8",
+      "here": "sha256:0da30d7aa660a19b0ca9a5c9c733cbe9909fd47aa353bed89b6b90b6aaffdbe8"
     }
   },
   "generated": {
     "packages/standards/generated/codes.ts": "sha256:5b051a25c152585aa256a774f1005cc30b50471c4136a690d260fdcc4a2b0c56",
-    "packages/standards/generated/compat.json": "sha256:b5f989fbc132f5058423c68f5b25b3c9ad83092b41eb37b62cd4510acd51c139"
+    "packages/standards/generated/compat.json": "sha256:6acbf2a9d19a82bd173c75e0bc8c7169d66c3a7f5934d2b4a45ca5857bab1f09"
   },
   "store": {
     "repository": null,

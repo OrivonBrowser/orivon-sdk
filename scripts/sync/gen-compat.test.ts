@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compatEntry, generateCompat, parseCompat, serializeCompat, withEntry } from './gen-compat.ts'
 import type { CompatEntry, CompatInputs } from './gen-compat.ts'
-import { INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, RESERVED_NAMES, ISO_CODES, ISO_LABELS, orivonTree } from './orivon-fixture.ts'
+import { ENGINE_RULE_SOURCE, INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PROTOCOL_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, orivonTree } from './orivon-fixture.ts'
 import { applyTransforms } from './transform.ts'
 import { SyncError } from './sync-error.ts'
 
@@ -23,6 +23,10 @@ const INPUTS: CompatInputs = {
   isoCodes: ISO_CODES,
   manifestParser: MANIFEST_PARSER,
   canonicalPath: tree['src/broker/policy/canonical-path.ts'] as string,
+  reachTables: REACH_TABLES,
+  protocolSource: PROTOCOL_SOURCE,
+  engineRuleSource: ENGINE_RULE_SOURCE,
+  publicSuffixVersion: PUBLIC_SUFFIX_VERSION,
   developerMode: false,
   officialCodes: ['NAMES_0_1', 'ASK_0_1']
 }
@@ -41,7 +45,7 @@ describe('compatEntry', () => {
   const entry = compatEntry(INPUTS)
 
   it('holds the commit, the version, whether it is published and the time as given, in the order a reader looks for them', () => {
-    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'developerMode'])
+    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'publicSuffixList', 'developerMode'])
     expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', published: true, syncedAt: '2026-05-05T00:00:00.000Z' })
     expect(compatEntry({ ...INPUTS, orivonVersion: null, published: false })).toMatchObject({ orivonVersion: null, published: false })
   })
@@ -97,6 +101,35 @@ describe('compatEntry', () => {
   it('stops, naming the source, when the manifest parser or the synced browser file takes a shape the generator does not read', () => {
     expect(failureOf(() => compatEntry({ ...INPUTS, manifestParser: MANIFEST_PARSER.replace('MAX_ASSETS * ASSET_LINE_BYTES', 'Math.floor(MAX_ASSETS) * ASSET_LINE_BYTES') }))).toContain('manifest.ts: MAX_MANIFEST_BYTES is not arithmetic on number literals and constants')
     expect(failureOf(() => compatEntry({ ...INPUTS, canonicalPath: 'export const OTHER = 1\n' }))).toContain('canonical-path.ts: has no `const MAX_BUNDLE_ENTRIES`')
+  })
+
+  it('lists the members of a server a protocol reaches, each with whether it is required', () => {
+    expect(entry.netNeedShape).toEqual([{ name: 'server', required: true }, { name: 'optional', required: false }, { name: 'why', required: true }])
+    expect(entry.integrationShape.types['protocol']?.find((property) => property.name === 'net')).toEqual({ name: 'net', required: false })
+  })
+
+  it('says what each type can reach, from the browser\'s own table', () => {
+    expect(entry.reachClass).toEqual({ 'name-resolution': 'logic', tunnel: 'egress', extension: 'open', 'data-gathering': 'egress', protocol: 'egress' })
+  })
+
+  it('records the pattern of a namespace label, the characters a text may not hold and the package that says which top-level domains DNS answers', () => {
+    expect(entry.namespaceLabelPattern).toBe('^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$')
+    expect(entry.unsafeTextPattern).toBe(UNSAFE_PATTERN)
+    expect(entry.publicSuffixList).toEqual({ package: 'tldts', version: PUBLIC_SUFFIX_VERSION })
+  })
+
+  it('stops, naming the source, when the reach table names a type the contracts do not, or leaves one out', () => {
+    expect(failureOf(() => compatEntry({ ...INPUTS, reachTables: REACH_TABLES.replace('tunnel:', 'telepathy:') }))).toContain('reach-tables.ts: REACH_CLASS_BY_TYPE names the type "telepathy", which INTEGRATION_TYPES does not list')
+    expect(failureOf(() => compatEntry({ ...INPUTS, reachTables: REACH_TABLES.replace("  protocol: 'egress'\n", '') }))).toContain('REACH_CLASS_BY_TYPE does not name the type "protocol", which INTEGRATION_TYPES lists')
+    expect(failureOf(() => compatEntry({ ...INPUTS, reachTables: REACH_TABLES.replace("'name-resolution': 'logic'", "'name-resolution': 'telepathic'") }))).toContain('is "telepathic", which is none of logic, egress, open')
+  })
+
+  it('stops, naming the source, when the label pattern, the unsafe characters or the engine rule take a shape the generator does not read', () => {
+    expect(failureOf(() => compatEntry({ ...INPUTS, protocolSource: PROTOCOL_SOURCE.replace('/^[a-z]', '/[a-z]') }))).toContain('TOP_LEVEL_DOMAIN is not anchored at both ends')
+    expect(failureOf(() => compatEntry({ ...INPUTS, protocolSource: 'export const OTHER = 1\n' }))).toContain('has no `const TOP_LEVEL_DOMAIN`')
+    expect(failureOf(() => compatEntry({ ...INPUTS, manifestParser: MANIFEST_PARSER.replace(/export const UNSAFE_TEXT_CHARS.*\n/, '') }))).toContain('has no `const UNSAFE_TEXT_CHARS`')
+    expect(failureOf(() => compatEntry({ ...INPUTS, engineRuleSource: ENGINE_RULE_SOURCE.replace('.isIcann === true', '.isIcann !== false') }))).toContain('isEngineFirstNamespace is no longer')
+    expect(failureOf(() => compatEntry({ ...INPUTS, engineRuleSource: ENGINE_RULE_SOURCE.replace("import { parse } from 'tldts'\n", '') }))).toContain('no longer imports `parse` from exactly one package')
   })
 
   it('stops, naming the source, when the ISO 3166 file takes a shape the generator does not read', () => {

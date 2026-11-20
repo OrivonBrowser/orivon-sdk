@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readContractConstants, readIntegrationShape, readManifestShape } from './compat-contracts.ts'
+import { readContractConstants, readIntegrationShape, readManifestShape, readNetNeedShape } from './compat-contracts.ts'
 import type { SourceText } from './compat-contracts.ts'
 import { orivonTree } from './orivon-fixture.ts'
 import { applyTransforms } from './transform.ts'
@@ -80,6 +80,7 @@ describe('readIntegrationShape', () => {
     expect(shape.types['protocol']).toEqual([
       { name: 'type', required: true, values: ['protocol'] },
       { name: 'schemes', required: true },
+      { name: 'net', required: false },
       { name: 'followsNames', required: false }
     ])
   })
@@ -147,5 +148,23 @@ describe('readManifestShape', () => {
   it('refuses a member that is not a typed property', () => {
     const method = { ...MANIFEST, text: MANIFEST.text.replace('readonly id: string', 'id (): string') }
     expect(failureOf(() => readManifestShape([method]))).toContain('interface Manifest has a member that is not a typed property (id (): string)')
+  })
+})
+
+describe('readNetNeedShape', () => {
+  it('records every member of IntegrationNet in order and whether it is required', () => {
+    expect(readNetNeedShape(FILES)).toEqual([
+      { name: 'server', required: true },
+      { name: 'optional', required: false },
+      { name: 'why', required: true }
+    ])
+  })
+
+  it('names the file or the interface it cannot find, and a member that is not a typed property', () => {
+    expect(failureOf(() => readNetNeedShape(FILES.slice(0, 1)))).toContain('needs integration-protocols.ts to read what a server a protocol reaches may declare')
+    const renamed = changed('integration-protocols.ts', (text) => text.replace('interface IntegrationNet', 'interface IntegrationServer'))
+    expect(failureOf(() => readNetNeedShape(renamed))).toContain('declares no interface IntegrationNet')
+    const method = changed('integration-protocols.ts', (text) => text.replace('readonly why: string', 'why (): string'))
+    expect(failureOf(() => readNetNeedShape(method))).toContain('interface IntegrationNet has a member that is not a typed property (why (): string)')
   })
 })

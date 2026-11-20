@@ -9,11 +9,11 @@ import { isInvokedDirectly, REPO_ROOT, walk } from './lib.ts'
 import { archiveFiles, isPublished, orivonVersionOf, PUBLIC_REMOTE, resolveCommit } from './sync/archive.ts'
 import { addSyncedLine, storeSyncedLine, syncedLine } from './sync/changelog.ts'
 import { COMPAT_FILE, DEVELOPER_MODE_DIR } from './sync/gen-compat.ts'
-import { generate } from './sync/generate.ts'
+import { generate, publicSuffixPackage } from './sync/generate.ts'
 import type { GeneratedFile } from './sync/generate.ts'
 import { MANIFEST, manifestProblems } from './sync/manifest.ts'
 import { LINK_PAGES, pinOrivonLinks } from './sync/orivon-links.ts'
-import { hasDirectory } from './sync/orivon-tree.ts'
+import { hasDirectory, pinnedVersion } from './sync/orivon-tree.ts'
 import type { SyncEntry } from './sync/manifest.ts'
 import { archivePaths, buildPlan, planViolations } from './sync/plan.ts'
 import type { PlannedFile } from './sync/plan.ts'
@@ -187,9 +187,11 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
 
   const previousCompat = options.generated === false ? undefined : (await readBytes(inside(root, COMPAT_FILE)))?.toString('utf8')
   const developerMode = options.generated === false ? false : await hasDirectory(options.checkout, commit, DEVELOPER_MODE_DIR)
+  const plannedFiles = new Map(planned.map((file) => [file.to, file.here]))
+  const publicSuffixVersion = options.generated === false ? undefined : await pinnedVersion(options.checkout, commit, publicSuffixPackage(plannedFiles, commit))
   const generatedFor = (syncedAt: string): GeneratedFile[] => (options.generated === false
     ? []
-    : generate(new Map(planned.map((file) => [file.to, file.here])), { commit, orivonVersion, published, syncedAt, developerMode }, previousCompat))
+    : generate(plannedFiles, { commit, orivonVersion, published, syncedAt, developerMode, ...(publicSuffixVersion === undefined ? {} : { publicSuffixVersion }) }, previousCompat))
   const entriesOfPlan = (plan: readonly PlannedFile[]): SourceFile['files'] => Object.fromEntries(plan.map((file) => [file.to, { from: file.from, upstream: file.upstreamHash, here: file.hereHash }]))
   const storeRecord: StoreSource | undefined = store === undefined
     ? before?.store

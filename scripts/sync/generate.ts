@@ -3,7 +3,7 @@
 // check:synced with what is on disk, so a difference between the two is a
 // hand edit and nothing else.
 import { COMPAT_INPUTS_DIR } from './manifest.ts'
-import { INSTALL_PLAN, ISO_CODES, MANIFEST_LOADER, MANIFEST_PARSER, RESERVED_NAMES, SYNCED_CANONICAL_PATH } from './compat-sources.ts'
+import { ENGINE_RULE_SOURCE, INSTALL_PLAN, ISO_CODES, MANIFEST_LOADER, MANIFEST_PARSER, PROTOCOL_SOURCE, REACH_TABLES, RESERVED_NAMES, SYNCED_CANONICAL_PATH, readEngineFirstRule } from './compat-sources.ts'
 import { COMPAT_FILE, generateCompat, parseCompat } from './gen-compat.ts'
 import { CODES_FILE, generateCodeTypes, OFFICIAL_DIR, parseModule } from './gen-code-types.ts'
 import { shortSha } from './source-file.ts'
@@ -25,6 +25,8 @@ export interface GenerateMeta {
   syncedAt: string
   /** Whether the commit has Unpacked integrations: only a checkout of Orivon can say, so a rebuild with none keeps what the compat entry of the commit recorded. */
   developerMode?: boolean
+  /** The version Orivon's package.json pins the public suffix package to: only a checkout of Orivon can say, so a rebuild with none keeps what the compat entry of the commit recorded. */
+  publicSuffixVersion?: string
 }
 
 /** Where the sync records the Orivon source `from` of `commit`, as `COMPAT_INPUTS_DIR` says. */
@@ -49,11 +51,24 @@ function canonicalPathText (files: ReadonlyMap<string, Buffer>): string {
   return bytes.toString('utf8')
 }
 
+/** The package the recorded `isEngineFirstNamespace` asks, whose pinned version the sync reads in Orivon's package.json. */
+export function publicSuffixPackage (files: ReadonlyMap<string, Buffer>, commit: string): string {
+  return readEngineFirstRule(recorded(files, commit, ENGINE_RULE_SOURCE)).package
+}
+
 /** Whether Unpacked integrations are there: what the sync read in Orivon, else what the compat entry of the commit already says. */
 function developerModeOf (meta: GenerateMeta, previousCompat: string | undefined): boolean {
   if (meta.developerMode !== undefined) return meta.developerMode
   const held = previousCompat === undefined ? undefined : parseCompat(previousCompat).find((entry) => entry.commit === meta.commit)
   return held?.developerMode ?? false
+}
+
+/** The version the public suffix package is pinned to: what the sync read in Orivon, else what the compat entry of the commit already says. */
+function publicSuffixVersionOf (meta: GenerateMeta, previousCompat: string | undefined): string {
+  if (meta.publicSuffixVersion !== undefined) return meta.publicSuffixVersion
+  const held = previousCompat === undefined ? undefined : parseCompat(previousCompat).find((entry) => entry.commit === meta.commit)
+  if (held?.publicSuffixList === undefined) throw new SyncError(`${COMPAT_FILE} does not say which version of its public suffix package Orivon pins at ${meta.commit}, and no Orivon checkout was given to read it from: run npm run sync -- <orivon checkout> --commit <sha>`)
+  return held.publicSuffixList.version
 }
 
 /** codes.ts and compat.json for `meta.commit`; `previousCompat` is the compat.json now on disk, if any. */
@@ -69,6 +84,10 @@ export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta
     isoCodes: recorded(files, meta.commit, ISO_CODES),
     manifestParser: recorded(files, meta.commit, MANIFEST_PARSER),
     canonicalPath: canonicalPathText(files),
+    reachTables: recorded(files, meta.commit, REACH_TABLES),
+    protocolSource: recorded(files, meta.commit, PROTOCOL_SOURCE),
+    engineRuleSource: recorded(files, meta.commit, ENGINE_RULE_SOURCE),
+    publicSuffixVersion: publicSuffixVersionOf(meta, previousCompat),
     developerMode: developerModeOf(meta, previousCompat),
     officialCodes: modules.map((module) => module.code)
   }, previousCompat)

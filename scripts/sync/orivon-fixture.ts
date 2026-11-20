@@ -96,9 +96,17 @@ export type Integration = NameResolutionIntegration | TunnelIntegration | Extens
 
 const CONTRACTS_PROTOCOLS = `import type { IntegrationBase } from './integrations.js'
 
+export interface IntegrationNet {
+  /** A server as host:port. */
+  readonly server: string
+  readonly optional?: boolean
+  readonly why: string
+}
+
 export interface ProtocolIntegration extends IntegrationBase {
   readonly type: 'protocol'
   readonly schemes: readonly string[]
+  readonly net?: 'any' | readonly IntegrationNet[]
   readonly followsNames?: true
 }
 `
@@ -189,7 +197,49 @@ const ASSET_LINE_BYTES = 64
 const NON_ASSET_ALLOWANCE_BYTES = 16 * 1024
 export const MAX_MANIFEST_BYTES = MAX_ASSETS * ASSET_LINE_BYTES + NON_ASSET_ALLOWANCE_BYTES
 export const PATH = MANIFEST_PATH
+export const UNSAFE_TEXT_CHARS = /[\\x00-\\x1f\\x7f-\\x9f\\u200b-\\u200f\\ufeff]/
 `
+
+/** The pattern the fixture's manifest reader refuses in a text, as the pattern of a regular expression. */
+export const UNSAFE_PATTERN = '[\\x00-\\x1f\\x7f-\\x9f\\u200b-\\u200f\\ufeff]'
+
+export const REACH_TABLES = `import type { IntegrationType } from '../../contracts/index.js'
+
+export type ReachClass = 'logic' | 'egress' | 'open'
+
+/** What each type can reach. */
+export const REACH_CLASS_BY_TYPE: Readonly<Record<IntegrationType, ReachClass>> = {
+  'name-resolution': 'logic',
+  tunnel: 'egress',
+  extension: 'open',
+  'data-gathering': 'egress',
+  protocol: 'egress'
+}
+`
+
+export const PROTOCOL_SOURCE = `/** A top-level domain label: a letter first, letters, digits and hyphens, no trailing hyphen. */
+export const TOP_LEVEL_DOMAIN = /^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+export const OTHER = 1
+`
+
+export const ENGINE_RULE_SOURCE = `import { parse } from 'tldts'
+import { OTHER_NAMES_KEY } from './registry-model.js'
+
+export function isReservedNamespace (namespace: string): boolean {
+  return namespace.startsWith('.x')
+}
+
+/** The namespaces the internet's DNS answers. */
+export function isEngineFirstNamespace (namespace: string): boolean {
+  if (namespace === OTHER_NAMES_KEY) return true
+  if (typeof namespace !== 'string' || !namespace.startsWith('.')) return false
+  return parse(\`x\${namespace}\`).isIcann === true
+}
+`
+
+/** The version of tldts the fixture's package.json pins. */
+export const PUBLIC_SUFFIX_VERSION = '7.4.16'
 
 /** What the fixture's canonical-path.ts says: the number `MANIFEST_PARSER` takes. */
 export const MAX_BUNDLE_ENTRIES = 4096
@@ -201,7 +251,7 @@ export const MAX_MANIFEST_BYTES = (MAX_BUNDLE_ENTRIES - 2) * 64 + 16 * 1024
 export function orivonTree (): Record<string, string> {
   const standards: Record<string, string> = {}
   for (const name of ['module-format', 'type-spec', 'floors', 'call-shape', 'conformance', 'canonical-json', 'validate-module', 'validate-support',
-    'validate-decoder', 'validate-meter', 'wasm-limits', 'meter']) standards[`src/standards/${name}.ts`] = `export const ${name.replace(/-/g, '_')} = 1\n`
+    'validate-decoder', 'validate-meter', 'wasm-limits', 'meter', 'net-need']) standards[`src/standards/${name}.ts`] = `export const ${name.replace(/-/g, '_')} = 1\n`
   return {
     'src/contracts/index.ts': "export { INTEGRATION_TYPES } from './integrations.js'\n",
     'src/contracts/capability-api.ts': '// A page reaches this as window.orivon, and window.open is not ours.\nexport interface Orivon { readonly version: 0 }\n',
@@ -228,7 +278,11 @@ export function orivonTree (): Record<string, string> {
     'src/loader/manifest/integrations.ts': MANIFEST_LOADER,
     'src/protocols/reserved-names.ts': RESERVED_NAMES,
     'src/protocols/iso-3166-codes.ts': ISO_CODES,
-    'src/loader/manifest/manifest.ts': MANIFEST_PARSER
+    'src/loader/manifest/manifest.ts': MANIFEST_PARSER,
+    'src/main/integrations/reach-tables.ts': REACH_TABLES,
+    'src/protocols/protocol.ts': PROTOCOL_SOURCE,
+    'src/integrations/reserved.ts': ENGINE_RULE_SOURCE,
+    'package.json': JSON.stringify({ name: 'orivon', dependencies: { tldts: PUBLIC_SUFFIX_VERSION, electron: '39.0.0' } }, null, 2)
   }
 }
 
