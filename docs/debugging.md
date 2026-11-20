@@ -10,6 +10,7 @@ Everything here describes the Orivon this SDK version is synced to. The source o
 | A line that starts `[integrations]`, `[use]` or `[integration-host]` | [The browser's log lines](#the-browsers-log-lines) |
 | A state on the row of the Integrations page | [Health states](#health-states) |
 | The browser refused to add the integration | [Install refusals](#install-refusals-you-meet-most) |
+| "Add from a site..." refused an address | [Add from a site refusals](#add-from-a-site-refusals) |
 
 ## What reaches `orivon://report`
 
@@ -53,12 +54,14 @@ Log what a person fixing the integration needs, once.
 
 ## The browser's log lines
 
-`<principal>` is the integration's name in the browser, `integration:<origin>#<declarationId>`. Each line is the browser's own template literal.
+`<principal>` is the integration's name in the browser, `integration:<origin>#<declarationId>`. Each line is the browser's own template literal. In Orivon builds newer than the synced one, the report masks every host except the one an unpacked folder is served at, which it shows whole, such as `integration:https://names-site-9fd42aa0.unpacked.invalid#names`: the same host the Unpacked card shows, with the entry's `id` after it.
 
 | Line | Means |
 |---|---|
 | `[integrations] <name> failed its tests for <code>: <function> <reason>[; <function> <reason>]` | At install, a vector of a code failed. Source: [`conformance-at-install.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/main/integrations/conformance-at-install.ts). `orivon-sdk test` prints the same line. |
 | `[use] <asker> <method> <asked> failed: <code>: <message>` | A call through `use` ended in an error: `invalid`, `unavailable`, `limit`, `denied` or `timeout`. The message is cut at 300 characters. Source: [`use.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/broker/transport/dispatch/use.ts) |
+| `[integration-host] <principal> <code>.<function> failed (<kind>): <message>` | A call to your integration ended in an error. `<kind>` is `invalid`, `unavailable`, `limit` or `timeout`, and `<message>` is the text of your `refuse(...)` or thrown error, cut to one line of 2,048 characters. A host writes 20 such lines a minute, then one line saying the rest are left out. This line is only in those builds |
+| `[integration-host] <principal> use(<code>) -> null: <reason>` | A call to `use` answered `null`: `not granted`, or `unavailable, nothing answers this code` |
 | `[integration-host] <principal> is failing: <words>` | Three strikes in ten minutes made it Failing ([strikes](#strikes)). Source: [`lifetime-manager.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/main/integration-host/lifetime-manager.ts) |
 | `[integration-host] <principal>: its implementation of <code> lacks <functions>, so <code> is not routed to it` | The page provided the code without every function the Standard defines: provide all of them. |
 | `[integration-host] <principal>: its background run ended`, and ` (<failure>)` when it failed | A `background` integration stopped |
@@ -107,6 +110,19 @@ The words are the browser's, from [`install-refusals.ts`](https://github.com/Ori
 | `<origin> does not offer any integrations.` and `<origin> does not offer an integration called <id>.` | The manifest has none, or no entry with that `id` |
 | `<origin> cannot offer integrations: its address cannot name a publisher.` | The site's address is not one a publisher can be named from |
 | `Integrations cannot be added in a private window. Add them in a normal window.` | Install from a normal window |
+
+## Add from a site refusals
+
+"Add from a site..." checks the typed address, then reads the site's `/.well-known/orivon.json`. In an Orivon newer than the synced one the words are:
+
+| The page says | What to do |
+|---|---|
+| `That is not the address of a site. Type a name such as bisq.eth, or an https address.` | Type a name or an `https` address, with no user name or blank |
+| `<scheme>:// addresses cannot name a publisher, so no integration can be added from one. Type a name such as bisq.eth, or an https address.` | An `ipfs://<cid>` address names content, not a publisher: type the site's name |
+| `Orivon could not read what <origin> offers: <reason>` | The manifest could not be fetched or read: open `<origin>/.well-known/orivon.json` and run `orivon-sdk check` on the folder |
+| `<origin> does not offer any integrations.` | The manifest holds none |
+
+An older Orivon says only "That could not be done." for an `ipfs://` address. The origin is written without a trailing slash.
 
 A vector that fails does not refuse the plan. It is a failed check, and it prints the `[integrations] ... failed its tests` line.
 

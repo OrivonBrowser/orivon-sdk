@@ -34,8 +34,7 @@ Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53
       "namespaces": [".acme"],
       "codes": ["NAMES_0_3"],
       "entry": "index.html",
-      "icon": "icon.svg",
-      "onTheFly": true
+      "icon": "icon.svg"
     }
   ]
 }
@@ -68,9 +67,9 @@ The fields every type has, from the contracts of the synced Orivon:
 | `hosting` | rarely | `page`, `component` or `data`. Left out, the type's default ([hosting.md](hosting.md)) |
 | `entry` | yes | The hidden page of a page integration, as a path in the site |
 | `module`, `hash`, `export` | component only | The `.wasm` file, its SHA-256 (64 lower-case hex digits), and the interface it exports. `check` compares `hash` with the file, and `hash` writes it |
-| `onTheFly` | yes | `true` lets the integration run for its own site alone, with no install, while the browser has none for what the site needs |
+| `onTheFly` | yes | `true` lets the integration run for its own site alone, with no install, while the browser has none for what the site needs. A name resolver that has it is never asked for a tab's address ([name-resolvers.md](name-resolvers.md)), and a code the site defines is answered only once its `standard` entry is added ([own-codes.md](own-codes.md)) |
 | `background` | rarely | `true` asks to keep running with no tab of the site open. It is its own grant, asked at install |
-| `uses` | yes | The codes the integration calls: `{ "code", "optional"?, "why" }`. Each is a grant the person sees at install, and `why` is the one line shown beside it |
+| `uses` | yes | The codes the integration calls: `{ "code", "optional"?, "why" }`. Each is a grant the person sees at install. `why` is one line shown on the integration's Details page, not in the install or update question. A row asks the whole code and cannot narrow a group, so ask the narrowest profile: `ETH_NET_0_1_READONLY` for a chain read (`ETH_NET_0_1` also asks for sending transactions, at a higher risk) |
 | `panel` | rarely | A page the browser draws inside a confirmation it takes part in |
 | `icon` | yes | An image of at most 65,536 bytes, an SVG, PNG, WebP or ICO by its first bytes, as a path in the site |
 

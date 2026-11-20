@@ -55,8 +55,7 @@ window.orivonIntegration?.provide('EXAMPLE_0_1', implementation)
 ```
 
 `EXAMPLE_0_1` and `answer` stand for a standard code and a function of it. The codes of each
-integration type, and the functions a standard defines, are packaged in `@orivon/standards`, which
-this repository does not hold yet.
+integration type, and the functions a standard defines, are packaged in `@orivon/standards`, which sits beside this package in the SDK's repository.
 
 Both examples are compiled by `npm run typecheck`, from `tests/consumer/`.
 

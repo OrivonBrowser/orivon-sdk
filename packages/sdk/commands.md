@@ -14,8 +14,7 @@ The browser's install plan runs more checks: turn on "Unpacked integrations" (Se
 ```
 
 and the exit code is 1 for a problem (an unknown `orivon` is one), 2 for a wrong command line: an unknown option or
-`--target`. The last line follows the targeted Orivon: one that cannot load a folder (`developerMode` false in the
-compatibility table) says it has no Unpacked integrations and names `orivon-sdk dev --recipe`. The checks:
+`--target`. The last line follows the targeted Orivon: one that cannot load a folder (`developerMode` false) says it has no Unpacked integrations and names `orivon-sdk dev --recipe`. The checks:
 
 - **The manifest file:** missing, not UTF-8, not valid JSON (with the line and column), not an object.
 - **The root:** `orivonApiVersion` is 0, `id` is a package name, `name`, `version`, `entry` exists in the site,
@@ -51,7 +50,7 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and its release version, if any |
 | Project | the folder's `orivon-sdk.json` has problems (fail); with none the project checks are skipped |
 | Vendored runtime | in a project folder, `site/vendor/orivon-integration.js` differs from the SDK's own copy (warn) |
-| `out/` writable | in a project folder, the output folder cannot be written (fail) |
+| `out folder` | in a project folder, the output folder cannot be written (fail) |
 
 ## `hash`
 
@@ -139,18 +138,17 @@ declares, through `@orivon/integration`'s test host: the browser's own rules for
 checks and runner, with `use` granted nothing, as at install.
 
 ```
-acme-names · NAMES_0_3: 1 vector passed, 1 skipped
+names · NAMES_0_3: 1 vector passed, 1 skipped
 1 integration · 1 code tested · 1 vector passed, 1 skipped · 0 failures
 ```
 
 - **Which entries and codes:** an entry is page-hosted when it declares `hosting: "page"` or its type is by default in
-  the target's compatibility entry. Its codes are the kind its type serves plus its `codes`. A `component` entry prints the steps that load a folder, or that the Orivon has none, a `data`
+  the target's compatibility entry. Its codes are the kind its type serves plus its `codes`. A `component` entry prints `<id>: component, turn on "Unpacked integrations"...`, or that the Orivon has none, a `data`
   entry `<id>: data, nothing to run`; a type the target does not know says so.
 - **A failure** prints the line the browser prints, `[integrations] <name> failed its tests for <code>: <fn> <reason>`,
-  and the exit code is 1. So does an entry whose scripts throw at load: the line names the script and, if the error
-  has them, the line and column.
+  and the exit code is 1. So does an entry whose scripts throw at load: the line names the script and, when it can, the line and column.
 - **Skipped** counts the vectors the browser does not run at install: the ones that need the real network (`--live`
-  runs them) and the ones it answers itself. A line the integration logs is printed under its code.
+  runs them) and the ones it answers itself. Page `warn` and `error` lines print only after a failure (first 20).
 - **`--code`** keeps one code, **`--entry`** one integration; naming one the manifest lacks is a usage error (exit 2).
 
 ## `dev`

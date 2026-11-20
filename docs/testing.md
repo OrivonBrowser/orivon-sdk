@@ -19,16 +19,20 @@ The browser runs the same vectors when it installs an integration, so a vector t
 ```
 names · NAMES_0_3: 1 vector passed, 1 skipped
 1 integration · 1 code tested · 1 vector passed, 1 skipped · 0 failures
+Skipped vectors are the ones that need the real network, which the browser leaves out when it installs an integration (--live runs them), and the ones the browser answers itself.
 ```
+
+The last line follows the summary whenever a vector was skipped.
 
 | When | `test` does |
 |---|---|
 | A vector fails | Prints the line the browser prints and exits 1: `[integrations] <name> failed its tests for <code>: <function> <reason>` |
 | A script throws while the page loads | Counts a failure and names the script in the line |
+| The page logs `console.warn` or `console.error` | Prints nothing on a pass. When anything of that entry fails, the page's lines follow as `  warn: <text>`, and the `log` helper's budget of 20 lines a minute means the first 20. A `console.log` of the page is printed as written |
 | `--code <CODE>` | Keeps one code |
 | `--entry <id>` | Keeps one integration |
 | `--live` | Also runs the live vectors ([below](#live-vectors)) |
-| A `component` entry | Says that only the browser runs it, with the steps that load the folder there. If the Orivon the project targets cannot load a folder, it says so and points to `dev --recipe` |
+| A `component` entry | Prints `<id>: component, turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to test it`. If the Orivon the project targets cannot load a folder, it says the browser alone runs the component and points to `dev --recipe` |
 | A `data` entry | Prints `data, nothing to run` |
 
 What each line means: [`packages/sdk/commands.md`](../packages/sdk/commands.md).
@@ -103,6 +107,7 @@ const t = createTestHost({
 **Results are not checked.** Scripted answers and the results of your own functions are returned as given. The browser checks them against the Standard's result shape and the test host does not. A wrong shape, such as a record `type` that is not one of the Standard's, is an `invalid` answer in the browser and passes silently here. Assert it:
 
 ```ts
+// needs @orivon/standards: link it as the section above says, or `npm install --save-dev @orivon/standards`
 import { checkResult, createOfficialRegistry } from '@orivon/standards'
 
 const spec = createOfficialRegistry().lookup('NAMES_0_3')?.functions['resolve']
@@ -115,6 +120,7 @@ A vector marked `live` needs the real network. The browser skips it at install, 
 
 - **Run them** with `orivon-sdk test --live`, or `runCodeVectors(t, code, { includeLive: true })`.
 - **When:** before a release. A live vector depends on the network and the data behind it, so keep it out of a gate that must always pass.
+- **Which names they ask.** The official live vector of a resolver asks `vitalik.eth`. A template's resolver of another namespace refuses that name as `invalid`, so `--live` fails on an unmodified template: assert your own names in your own test instead ([name-resolvers.md](name-resolvers.md)).
 
 ## What Node lacks
 
@@ -133,7 +139,10 @@ A component, and anything the checks above cannot see, is tried in Orivon as an 
 1. **Settings > Developer:** turn on "Unpacked integrations" (once).
 2. **Integrations > Unpacked:** press `Add folder...` and choose your `site/` folder.
 
-The browser installs the folder the way it installs a site's, with the same checks and the same vectors in a real sealed host, and shows the verdict on the card ([getting-started.md](getting-started.md)). A failure reaches `orivon://report` ([debugging.md](debugging.md)). An older Orivon may not load a folder: `orivon-sdk dev --recipe` is the way there.
+The browser installs the folder the way it installs a site's, with the same checks and the same vectors in a real sealed host, and shows the verdict on the card ([getting-started.md](getting-started.md)). A failure reaches `orivon://report` ([debugging.md](debugging.md)).
+
+- **Reload.** The card says "Reloading..." while it works. A folder that now declares more entries asks to add the new ones, and one that dropped entries asks before removing them. The card then says what changed: "Added <names>.", "Updated <names>." or "Removed <names>.". These words are those of Orivon builds newer than the synced one.
+- **The card's title** is the integration's name, with the folder's path as a detail line. An older Orivon may not load a folder: `orivon-sdk dev --recipe` is the way there.
 
 In Orivon's docs: [Integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/standard-boundary-module.md), what an official code is and where its boundary sits.
 

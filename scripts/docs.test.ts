@@ -9,8 +9,9 @@ import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
 import { parseConfig } from '../packages/sdk/src/config.ts'
 import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL } from '../packages/sdk/src/git-address.ts'
 import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
+import { validateModule } from '../packages/standards/src/validate-module.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'templates']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'templates']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -29,7 +30,7 @@ describe('the pages of docs/', () => {
     expect(next, name).toBe('')
   })
 
-  it('are the eleven pages and no other', async () => {
+  it('are the thirteen pages and no other', async () => {
     const { readdir } = await import('node:fs/promises')
     expect((await readdir(join(REPO_ROOT, 'docs'))).sort()).toEqual(PAGES.map((name) => `${name}.md`).sort())
   })
@@ -75,6 +76,25 @@ describe('types-and-codes.md', () => {
   it('lists the official codes of the newest compatibility entry, and no other', async () => {
     const found = firstCells(await page('types-and-codes'), /^\| `([A-Z][A-Z0-9_]+_[0-9]+_[0-9]+)` \|/gm)
     expect([...found].sort()).toEqual([...(await newest()).officialCodes].sort())
+  })
+})
+
+describe('name-resolvers.md', () => {
+  it('names every record type the names standard lets a resolver answer, and the three forms of the same address', async () => {
+    const standard = JSON.parse(await read('packages/standards/src/official/names-0-3.json')) as { functions: { resolve: { result: { fields: { records: { items: { fields: { type: { values: string[] } } } } } } } } }
+    const text = await page('name-resolvers')
+    for (const type of standard.functions.resolve.result.fields.records.items.fields.type.values) expect(text, type).toContain(`\`${type}\``)
+    for (const form of ['ipfs://<CID>', 'bzz://<64 hex digits>', 'ar://<43 characters of base64url>', 'web3://0x<40 hex digits>']) expect(text, form).toContain(form)
+  })
+})
+
+describe('own-codes.md', () => {
+  it('holds an example module the validator accepts, whose kind is one a provider lists in codes, and whose code the page uses throughout', async () => {
+    const text = await page('own-codes')
+    const module = JSON.parse(/```json\n([\s\S]*?)\n```/.exec(text)?.[1] as string) as { code: string, kind: string }
+    expect(validateModule(module)).toMatchObject({ ok: true })
+    expect(['network-node', 'name-resolution', 'crypto']).toContain(module.kind)
+    expect(text.split(module.code).length - 1).toBeGreaterThanOrEqual(3)
   })
 })
 

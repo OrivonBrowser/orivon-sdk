@@ -45,11 +45,11 @@ orivon-sdk init <dir> --template <name> [--<question> <answer>]... [--yes]
 
 > write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing
 
-- **Options:** `--template` names a folder of `templates/` (once). `--package`, `--name`, `--namespace` and `--codes` answer the template's questions. One left out is asked at a terminal (an empty line takes the default).
+- **Options:** `--template` names a folder of `templates/` (once). `--package` and `--name` answer a question every template asks. The others belong to the template that asks them: `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`). A flag the template does not ask is a usage error. One left out is asked at a terminal (an empty line takes the default).
 - **Piped answers:** when standard input is a pipe or a file, each question no flag answers takes the next line, one per question in the order the terminal asks them (`printf 'com.acme.names\nAcme names\n.acme\nNAMES_0_3\n' | orivon-sdk init names --template name-resolution`). Each question is written with its answer. An empty line takes the default, and so does each question left once the input has ended, or when nothing is on it (`< /dev/null`). A refused line is exit 1: nobody is there to ask again. `--yes` asks nothing and reads nothing, which is how a script takes every default.
 - **Writes:** the project into `<dir>`, which must not exist or hold nothing but `.git`, `.gitattributes`, `.gitkeep` and `.keep`, so `git init` can come first. It copies the page runtime in, runs `hash` and prints the next three commands. The paths it prints are relative to `<dir>`.
 - **Exit 1:** a refused answer or folder, with nothing written.
-- **Exit 2:** a missing or unknown template, or `--template` given twice.
+- **Exit 2:** a missing or unknown template, `--template` given twice, or a flag the template does not ask.
 
 ## `check`
 
@@ -59,7 +59,7 @@ orivon-sdk check [--target <commit|version>] [--score-hints] [--config <path>]
 
 > read the manifest the way the browser does and say what it refuses
 
-- **Options:** `--target` names the Orivon the manifest is checked against ([versioning.md](versioning.md)). `--score-hints` adds hints about what caps a Web3 Score level ([getting-judged.md](getting-judged.md)).
+- **Options:** `--target` names the Orivon the manifest is checked against, by the commit ([versioning.md](versioning.md)). `--score-hints` adds hints about what caps a Web3 Score level ([getting-judged.md](getting-judged.md)).
 - **Writes:** nothing.
 - **Exit 1:** there is a problem, or `orivon` in the project file names no Orivon the SDK holds. An unknown `--target` is exit 2.
 
@@ -71,7 +71,7 @@ orivon-sdk doctor [--config <path>]
 
 > check this computer and this project folder
 
-- **Rows:** one per check. Node, whether Node runs a `.ts` file, git, Kubo, Orivon, Unpacked integrations and the synced Orivon. In a project folder also the project, its vendored runtime and the output folder.
+- **Rows:** one per check. Node, whether Node runs a `.ts` file, git, Kubo, Orivon, Unpacked integrations and the synced Orivon. In a project folder also the project, its vendored runtime and the `out folder`, the folder `pack` and `listing` write to.
 - **Finding Orivon:** through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`.
 - **Writes:** nothing.
 - **Exit 1:** only for a `fail` row.
@@ -149,7 +149,7 @@ orivon-sdk dev [--no-watch] [--recipe] [--config <path>]
 - `sdk` is exactly `1`.
 - `site` is the folder holding `.well-known/orivon.json`.
 - `out` is where `pack` writes, and it must lie outside `site`.
-- `orivon` is optional and sets the default `--target`: a release version or a commit prefix that the compatibility table lists, or the newest entry when it is left out.
+- `orivon` is optional and sets the default `--target`: a commit prefix that the compatibility table lists (or a release version, for an entry that records one: none does yet), or the newest entry when it is left out.
 - `listing` holds the fields of the Store listing that are yours.
 - A key not in that list is a problem.
 

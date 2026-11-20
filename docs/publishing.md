@@ -99,10 +99,23 @@ The publish page keeps the listing on an IPNS key of your own node and pins the 
 
 ## Offering the install from your own site
 
-A person can add an integration from a site in two ways in the Orivon this SDK version is synced to:
+A person adds what your site brings in two ways in the Orivon this SDK version is synced to:
 
-- **The site info popover's Uses page** lists what a site brings and offers an Add to browser button.
-- **The Integrations section's "Add from a site..."** takes an address the person types.
+- **The site info popover.** For a site that brings integrations the main page says "Brings N integration(s) of its own" and leads to a list, "Brings its own", with an "Add to browser" on each row. A row of an integration marked `onTheFly` reads "runs only on this site".
+- **Integrations > "Add from a site...".** The person types a name such as `acme.eth` or an `https` address. The browser reads the site's `/.well-known/orivon.json` and asks one question about all its integrations: "Add N integrations from <the site> to your browser?".
+
+What goes where:
+
+- **The manifest** is `/.well-known/orivon.json` of the site, the file `init` writes in `site/`. Every integration, `standard` entries too, is an entry of its `integrations[]`.
+- **The site** is a name Orivon can prove, such as `acme.eth`, or an `https` address. A site opened at `ipfs://<cid>` names no publisher and offers nothing.
+- **A name your own resolver serves cannot host the offer.** A site opened through an installed name resolver (`shop.acme`) brings nothing, because the browser cannot prove such a name. Publish the site under a `.eth` name, and let the resolver serve the other names.
+- **A row's Add installs that one declaration.** A resolver or node that uses a code your site defines stays at "Needs setup" until the `standard` entry and the provider of the code are added too ([own-codes.md](own-codes.md)). "Add from a site..." adds them together.
+
+What the typed address says when it is refused ([debugging.md](debugging.md#add-from-a-site-refusals)):
+
+- an `ipfs://<cid>` or another address of content: "ipfs:// addresses cannot name a publisher, so no integration can be added from one. Type a name such as bisq.eth, or an https address.";
+- a site the browser cannot read: "Orivon could not read what <origin> offers: <reason>";
+- a site that holds none: "<origin> does not offer any integrations."
 
 A page calling an install itself (`orivon.integrations.install`) is not in that Orivon's capability API. `packages/contracts/surface.txt` lists the surface, and this page documents only what it lists.
 
