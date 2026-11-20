@@ -105,10 +105,31 @@ describe('the pages a developer reads', () => {
     }
   })
 
-  it('tell the install of the test dependencies how to link them until they are published', async () => {
+  /** The positions of each of `parts` in `text`, which must all be there and follow one another. */
+  const inOrder = (text: string, parts: string[]): boolean => {
+    const at = parts.map((part) => text.indexOf(part))
+    return at.every((position, index) => position > -1 && (index === 0 || position > (at[index - 1] as number)))
+  }
+
+  it('tell the install of the test dependencies to install vitest first, then link the packages until they are published, then run vitest', async () => {
     const text = await read('docs/testing.md')
-    expect(text).toContain('npm install --save-dev vitest @orivon/integration @orivon/standards')
-    expect(text).toContain('Until the packages are published, run `npm install` and then `npm link --workspace @orivon/integration --workspace @orivon/standards`')
-    expect(text).toContain('`npm link @orivon/integration @orivon/standards`')
+    expect(inOrder(text, ['`npm install --save-dev vitest`', 'which are not on npm yet', '`npm link --workspace @orivon/integration --workspace @orivon/standards`', '`npm link @orivon/integration @orivon/standards`', '`npx vitest run`'])).toBe(true)
+    expect(text).toContain('`"type": "module"`')
+    expect(text).toContain('`"allowImportingTsExtensions": true`')
+    expect(text).not.toContain('npm install --save-dev vitest @orivon/integration')
+  })
+
+  it.each([['name-resolution', ['@orivon/integration']], ['protocol', ['@orivon/integration']], ['tunnel', ['@orivon/integration']], ['network-node', ['@orivon/integration', '@orivon/standards']]])('say the same in the %s template README', async (name, packages) => {
+    const text = await read(`templates/${name}/README.md`)
+    const linked = packages.map((one) => `--workspace ${one}`).join(' ')
+    expect(inOrder(text, ['`npm install --save-dev vitest`', 'not on npm yet', `\`npm link ${linked}\``, `\`npm link ${packages.join(' ')}\``, '`npx vitest run`']), name).toBe(true)
+    expect(text, name).toContain('`"type": "module"`')
+    expect(text, name).toContain('`"allowImportingTsExtensions": true`')
+  })
+
+  it.each(['catalogue', 'web3-score', 'search', 'component-rust'])('tell the %s template README that vitest alone runs its test, and that its package.json holds the module type', async (name) => {
+    const text = await read(`templates/${name}/README.md`)
+    expect(text, name).toContain('`npm install --save-dev vitest`')
+    expect(text, name).toContain('`"type": "module"`')
   })
 })
