@@ -60,9 +60,9 @@ export function staleFindings (prepared: Prepared): Finding[] {
   })
 }
 
-/** Writes the manifest and the ddoc where disk differs from the declaration, and returns the paths it wrote. */
+/** Writes the manifest and the ddoc where disk differs from the declaration, and returns the paths it wrote, each from the project's root. */
 export function writeStale (prepared: Prepared): string[] {
   const written = [MANIFEST_PATH, DDOC_PATH].filter((file) => prepared.stale.includes(file))
   for (const file of written) writeFileSync(join(prepared.siteDir, file), file === MANIFEST_PATH ? prepared.declaration.manifest : prepared.declaration.ddoc)
-  return written
+  return written.map((file) => `${prepared.config.site}/${file}`)
 }

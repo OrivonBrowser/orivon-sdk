@@ -40,7 +40,7 @@ describe('hash on the frozen vector', () => {
     writeFileSync(join(root, 'site', MANIFEST), read(root, MANIFEST).replace('  "assets": [\n    "app.js"\n  ],\n', ''))
     rmSync(join(root, 'site', DDOC))
     const ran = await run(root, NO_ENV, 'hash')
-    expect(ran).toEqual({ code: 0, out: [words.hashWrote(MANIFEST), words.hashWrote(DDOC), FROZEN.line], err: [] })
+    expect(ran).toEqual({ code: 0, out: [words.hashWrote(`site/${MANIFEST}`), words.hashWrote(`site/${DDOC}`), FROZEN.line], err: [] })
     expect(read(root, MANIFEST)).toBe(readFileSync(join(FROZEN_PROJECT, 'site', MANIFEST), 'utf8'))
     expect(read(root, DDOC)).toBe(readFileSync(join(FROZEN_PROJECT, 'site', DDOC), 'utf8'))
   })

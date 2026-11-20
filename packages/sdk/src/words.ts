@@ -44,6 +44,8 @@ export const HELP = [
   '',
   ...HELP_ROWS.map(([usage, what]) => `  ${usage.padEnd(HELP_WIDTH)}${what}`),
   '',
+  `  ${'--version, -v'.padEnd(HELP_WIDTH)}print the SDK version and the Orivon it is synced to`,
+  '',
   'exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong'
 ].join('\n')
 
@@ -52,16 +54,19 @@ export const unknownCommand = (name: string): string => `there is no command ${s
 export const unknownOption = (command: string, option: string): string => `${command} has no option ${option}`
 export const optionNeedsValue = (option: string): string => `${option} needs a value`
 export const optionTakesNoValue = (option: string): string => `${option} takes no value`
+export const optionRepeated = (option: string): string => `${option} is given more than once: give it one time`
 export const unexpectedArgument = (command: string, argument: string): string => `${command} takes no argument, got ${shown(argument)}`
 export const missingArgument = (command: string, name: string): string => `${command} needs <${name}>`
 export const unknownTarget = (wanted: string, known: readonly string[]): string => `${shown(wanted)} is no Orivon this SDK holds a compatibility entry for; known: ${known.join(', ')}`
 export const usageError = (message: string): string => `usage error: ${message}`
+/** The line `--version` and `-v` print: this package's version, then the Orivon it is synced to, worded as the `doctor` row words it. */
+export const versionLine = (sdk: string, synced: string): string => `orivon-sdk ${sdk} · ${synced}`
 
 // --- the project file ---------------------------------------------------------------------------------------
 
 export const CONFIG_FILE = 'orivon-sdk.json'
 export const configMissing = (): string => `is missing. orivon-sdk init writes one; by hand it is {"sdk": 1}`
-export const configUnreadable = (reason: string): string => `cannot be read: ${reason}`
+export const configUnreadable = (reason: string): string => `cannot be read: ${reason}; --config takes the path of ${CONFIG_FILE}, or of the folder that holds it`
 export const configSyntax = (line: number, column: number, reason: string): string => `is not valid JSON, at line ${String(line)} column ${String(column)}: ${reason}`
 export const configNotObject = (got: unknown): string => `must be a JSON object, got ${shown(got)}`
 export const configSdk = (got: unknown): string => `sdk must be 1, got ${shown(got)}`
@@ -244,10 +249,16 @@ export const walkNoCanonical = (reason: string): string => `has a name the brows
 export const NAME_RULES = 'control characters, "\\", ":", "|", a name ending in a dot or a space and the Windows device names (CON, PRN, AUX, NUL, COM1-9, LPT1-9) are refused'
 export const notCanonicalPath = (path: string): string => `not a valid canonical path: ${shown(path)} (${NAME_RULES})`
 export const rewrittenByUrlParser = 'a tab, newline, backslash or trailing space in it is rewritten by a URL parser, so a request would name another file'
-export const walkCollision = (other: string): string => `paths collide under percent-decoding/case/Unicode folding with ${shown(other)} -- this bundle cannot have one identity across platforms`
+/** A name with each character that is not plain ASCII written as its code point, so two names that look alike read differently. */
+export const withCodePoints = (name: string): string => name.replace(/[^\u0020-\u007e]/gu, (char) => `<U+${(char.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, '0')}>`)
+export const walkCollision = (other: string, own: string): string => {
+  const alike = /[^\u0020-\u007e]/u.test(`${other}${own}`)
+  return `paths collide under percent-decoding/case/Unicode folding with ${shown(alike ? withCodePoints(other) : other)}${alike ? `, while this name is ${shown(withCodePoints(own))}` : ''} -- this bundle cannot have one identity across platforms`
+}
 export const limitEntries = (count: number, max: number): string => `bundle exceeds MAX_BUNDLE_ENTRIES (${String(count)} > ${String(max)})`
-export const limitAsset = (path: string): string => `asset exceeds MAX_ASSET_BYTES: ${shown(path)}`
-export const limitBundle = 'bundle exceeds MAX_BUNDLE_BYTES'
+const mebibytes = (bytes: number): string => `${String(bytes / 1024 / 1024)} MiB`
+export const limitAsset = (path: string, bytes: number, max: number): string => `asset exceeds MAX_ASSET_BYTES (${String(bytes)} > ${String(max)} bytes, ${mebibytes(max)}): ${shown(path)}`
+export const limitBundle = (bytes: number, max: number): string => `bundle exceeds MAX_BUNDLE_BYTES (${String(bytes)} > ${String(max)} bytes, ${mebibytes(max)})`
 export const manifestTooBig = (bytes: number, max: number): string => `manifest exceeds ${String(max)} bytes: it is ${String(bytes)} with the assets[] orivon-sdk hash writes, and the browser refuses a larger one`
 export const packNeedsHash = 'pack packs what hash declared and the site folder differs from it: run orivon-sdk hash first'
 export const packName = (id: string, version: string): string => `id ${shown(id)} and version ${shown(version)} name the CAR file: use letters, digits and . _ + - only`
@@ -368,7 +379,9 @@ export const listingPublish = (site: string, cid: string): string => `In the Sto
 export const initNeedsTemplate = (known: readonly string[]): string => `init needs --template <name>; the templates are ${list(known, 'none')}`
 export const initUnknownTemplate = (name: string, known: readonly string[]): string => `there is no template ${shown(name)}; the templates are ${list(known, 'none')}`
 export const initTemplateBroken = (name: string, reason: string): string => `the template ${name} cannot be used: ${reason}`
-export const initDirNotEmpty = 'is not an empty folder: init writes into a folder that does not exist yet or holds nothing'
+/** The names a folder may hold and still be empty enough for `init`: what `git init` and a placeholder leave, none of which a template writes. */
+export const INIT_FOLDER_KEEPS: readonly string[] = ['.git', '.gitattributes', '.gitkeep', '.keep']
+export const initDirNotEmpty = `is not an empty folder: init writes into a folder that does not exist yet or holds nothing but ${INIT_FOLDER_KEEPS.join(', ')}`
 export const initAnswer = (key: string, value: string, hint: string): string => `${key} ${shown(value)} is refused: it must be ${hint}`
 export const initPackageRefused = (value: string): string => `package ${shown(value)} is not a package name an integration may take: ${PACKAGE_NAME_RULE}, not starting with "orivon." or with a number`
 const NAMESPACE_OPEN = `use a label of your own, such as ${shown(NAMESPACE_EXAMPLE)}`

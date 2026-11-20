@@ -56,6 +56,29 @@ describe('what the command line calls loading a folder', () => {
   })
 })
 
+describe('the words of a size refusal and of a name clash', () => {
+  it('names the size and the limit of an asset and of a bundle, in bytes and in MiB', () => {
+    expect(words.limitAsset('/big.bin', 68157440, 67108864)).toBe('asset exceeds MAX_ASSET_BYTES (68157440 > 67108864 bytes, 64 MiB): "/big.bin"')
+    expect(words.limitBundle(600 * 1024 * 1024, 512 * 1024 * 1024)).toBe('bundle exceeds MAX_BUNDLE_BYTES (629145600 > 536870912 bytes, 512 MiB)')
+  })
+
+  it('writes each character that is not plain ASCII as its code point, and leaves the plain text as it is', () => {
+    expect(words.withCodePoints('plain-1.js')).toBe('plain-1.js')
+    expect(words.withCodePoints('caf\u00e9.js')).toBe('caf<U+00E9>.js')
+    expect(words.withCodePoints('cafe\u0301.js')).toBe('cafe<U+0301>.js')
+    expect(words.withCodePoints('\u{1F600}.js')).toBe('<U+1F600>.js')
+  })
+
+  it('shows a clash of plain names as before, and of names with other characters by their code points', () => {
+    expect(words.walkCollision('README.md', 'Readme.md')).toBe('paths collide under percent-decoding/case/Unicode folding with "README.md" -- this bundle cannot have one identity across platforms')
+    expect(words.walkCollision('caf\u00e9.js', 'cafe\u0301.js')).toBe('paths collide under percent-decoding/case/Unicode folding with "caf<U+00E9>.js", while this name is "cafe<U+0301>.js" -- this bundle cannot have one identity across platforms')
+  })
+
+  it('puts the version of the SDK first and the Orivon it is synced to after', () => {
+    expect(words.versionLine('1.2.3', 'Orivon 0.1.0 (53b541ee7)')).toBe('orivon-sdk 1.2.3 · Orivon 0.1.0 (53b541ee7)')
+  })
+})
+
 describe('a count and its noun', () => {
   it('takes an s for any count but one', () => {
     expect([0, 1, 2].map((count) => words.counted(count, 'file'))).toEqual(['0 files', '1 file', '2 files'])

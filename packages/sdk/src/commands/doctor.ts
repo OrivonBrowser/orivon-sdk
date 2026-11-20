@@ -4,11 +4,11 @@ import { createHash } from 'node:crypto'
 import { accessSync, constants, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { compareVersions, labelOf, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { loadConfig } from '../config.ts'
+import { configFile, loadConfig } from '../config.ts'
 import type { Io } from '../main.ts'
 import { RUNTIME_COPY } from '../scaffold.ts'
 import * as words from '../words.ts'
@@ -176,8 +176,8 @@ function unpackedCheck (entries: readonly CompatEntry[]): Check[] {
 const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex')
 
 function projectChecks (input: DoctorInput): Check[] {
-  const file = resolve(input.cwd, input.configPath ?? words.CONFIG_FILE)
-  if (!existsSync(file)) return [ok(words.doctorProject, words.doctorNoProject(input.configPath ?? words.CONFIG_FILE))]
+  const { full, display } = configFile(input.cwd, input.configPath)
+  if (!existsSync(full)) return [ok(words.doctorProject, words.doctorNoProject(display))]
   const loaded = loadConfig(input.cwd, input.configPath)
   if (loaded.config === undefined) return [fail(words.doctorProject, loaded.findings.map((finding) => finding.what).join('; '))]
   const checks = [ok(words.doctorProject, words.doctorProjectAt(loaded.root))]
