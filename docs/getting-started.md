@@ -15,7 +15,7 @@ For a developer who has never written an Orivon integration: an empty folder to 
 
 ## Before you start
 
-- **Node 22.18 or newer**, git and an editor. `orivon-sdk doctor` checks them.
+- **Node 22.18 or newer**, git and an editor. `orivon-sdk doctor` checks them. On an older Node every command prints one line, `orivon-sdk needs Node 22.18.0 or newer; this is Node <yours>.`, and exits 1.
 - **The command line.** Until the packages are on npm, link it from a clone of this repository: `npm ci`, then
   `npm link --workspace @orivon/sdk`. Node runs the TypeScript sources directly; nothing is built.
 - **Orivon**, only for step 5. Until the release, that is the pre-release Orivon: [PRE-RELEASE.md](../PRE-RELEASE.md).

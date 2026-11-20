@@ -8,19 +8,20 @@ The `orivon-sdk` command line: init, check, doctor, hash, pack, listing, test an
 package is not published. Run it from a clone, after `npm ci`:
 
 ```bash
-node packages/sdk/src/cli.ts init my-names --template name-resolution
-node packages/sdk/src/cli.ts check --config path/to/orivon-sdk.json
-node packages/sdk/src/cli.ts doctor
-node packages/sdk/src/cli.ts hash --config path/to/orivon-sdk.json
-node packages/sdk/src/cli.ts pack --kubo --config path/to/orivon-sdk.json
-node packages/sdk/src/cli.ts listing --config path/to/orivon-sdk.json
-node packages/sdk/src/cli.ts test --config path/to/orivon-sdk.json
-node packages/sdk/src/cli.ts dev --config path/to/orivon-sdk.json
+node packages/sdk/bin/orivon-sdk.js init my-names --template name-resolution
+node packages/sdk/bin/orivon-sdk.js check --config path/to/orivon-sdk.json
+node packages/sdk/bin/orivon-sdk.js doctor
+node packages/sdk/bin/orivon-sdk.js hash --config path/to/orivon-sdk.json
+node packages/sdk/bin/orivon-sdk.js pack --kubo --config path/to/orivon-sdk.json
+node packages/sdk/bin/orivon-sdk.js listing --config path/to/orivon-sdk.json
+node packages/sdk/bin/orivon-sdk.js test --config path/to/orivon-sdk.json
+node packages/sdk/bin/orivon-sdk.js dev --config path/to/orivon-sdk.json
 ```
 
 `npm link --workspace @orivon/sdk` puts `orivon-sdk` on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
 are, by stripping their types, with no flag: every file the command line loads, the synced standards package included,
-is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is required.
+is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is required: `bin/orivon-sdk.js`, which every
+way of running the command goes through, says so in one line and exits 1 on an older Node.
 
 ## Commands
 
@@ -89,7 +90,8 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 
 | File | Holds |
 |---|---|
-| `src/cli.ts` | the executable: ends a closed pipe quietly, then calls `main` |
+| `bin/orivon-sdk.js`, `bin/node-version.js` | the command `orivon-sdk`, in plain JavaScript so any Node reads it: refuses a Node older than the package's `engines` in one line, then loads `src/cli.ts` (`dist/src/cli.js` in a published package) |
+| `src/cli.ts` | the executable the file above loads: ends a closed pipe quietly, then calls `main` |
 | `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the command registry, dispatch, the argument parser and the questions put to a terminal |
 | `src/words.ts` | every sentence the command prints, so none is written twice |
 | `src/config.ts`, `src/manifest-read.ts`, `src/json-position.ts` | the project file, the manifest as text, the position of a syntax error |

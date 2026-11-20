@@ -184,7 +184,7 @@ export async function verifyPacked (root: string = REPO_ROOT, options: VerifyOpt
   if (compiled.status !== 0) result.problems.push(`the consumer project does not compile under a strict NodeNext tsconfig:\n${compiled.said}`)
   else result.steps.push('the consumer project compiles: one import of each library and a defineIntegration call')
 
-  const cli = join(project, 'node_modules', '@orivon', 'sdk', 'dist', 'src', 'cli.js')
+  const cli = join(project, 'node_modules', '@orivon', 'sdk', 'bin', 'orivon-sdk.js')
   const sdk = (args: string[], cwd: string): Ran => run(process.execPath, [cli, ...args], cwd)
   const answers = ['--package', 'com.acme.names', '--name', 'Acme names', '--namespace', '.acme']
   const written = sdk(['init', 'demo', '--template', TEMPLATE, ...answers], project)

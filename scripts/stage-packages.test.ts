@@ -43,9 +43,9 @@ describe('stagedManifest', () => {
     expect(SHIPPED[name].includes('NOTICE')).toBe(mit)
   })
 
-  it('moves the command of @orivon/sdk to dist/ and ships its templates and the skill', () => {
+  it('keeps the command of @orivon/sdk on its plain JavaScript file, which loads dist/, and ships its templates and the skill', () => {
     const staged = stagedManifest('sdk', source('sdk'), {})
-    expect(staged['bin']).toEqual({ 'orivon-sdk': './dist/src/cli.js' })
+    expect(staged['bin']).toEqual({ 'orivon-sdk': './bin/orivon-sdk.js' })
     expect(staged['files']).toEqual(expect.arrayContaining(['templates', 'skills']))
     expect(stagedManifest('contracts', source('contracts'), {})['files']).not.toContain('skills')
   })

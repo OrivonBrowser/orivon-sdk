@@ -16,7 +16,7 @@ export const SHIPPED: Readonly<Record<PackageName, readonly string[]>> = {
   contracts: ['surface.txt', 'wit', 'README.md', 'LICENSE', 'NOTICE'],
   standards: ['generated/compat.json', 'README.md', 'LICENSE', 'NOTICE'],
   integration: ['src/index.js', 'src/index.d.ts', 'README.md', 'LICENSE', 'NOTICE'],
-  sdk: ['README.md', 'commands.md', 'LICENSE']
+  sdk: ['bin', 'README.md', 'commands.md', 'LICENSE']
 }
 
 /** Names inside a template folder that a project written from it never holds. */

@@ -143,6 +143,10 @@ All notable changes to this repository are recorded here. The format follows
   site folder at `apps/<id>/site/`: it holds `name` (the manifest's), `"site": "site"`, `"manifest": "site/.well-known/orivon.json"`
   and `entry` when that is not `index.html`. The steps say to copy the folder, never to link it (the ports tool writes into
   it), and to copy it again after an edit.
+- `orivon-sdk` starts from `bin/orivon-sdk.js`, plain JavaScript: on a Node older than the package's `engines` every command,
+  `doctor` included, prints `orivon-sdk needs Node 22.18.0 or newer; this is Node 20.20.2.` and exits 1, where it ended in
+  `ERR_UNKNOWN_FILE_EXTENSION`. It loads `src/cli.ts` in a clone and `dist/src/cli.js` in a published package, and
+  `verify:packed` runs the packed command through it.
 
 ### Changed
 
