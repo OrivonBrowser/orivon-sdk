@@ -108,7 +108,7 @@ flowchart LR
     A["init<br/>from a template"] --> B["Edit site/"]
     B --> C["check · test<br/>in Node"]
     C --> D["dev<br/>load it in Orivon"]
-    D -- "edit, Reload" --> B
+    D -->|edit, Reload| B
     D --> E["hash · pack<br/>bundle and CID"]
     E --> F["listing<br/>Store draft"]
     F --> G["Publish page<br/>of the Store"]
