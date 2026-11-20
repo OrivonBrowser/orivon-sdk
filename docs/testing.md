@@ -1,21 +1,41 @@
 # Testing
 
-For a developer testing an integration before it meets the browser, this page covers `orivon-sdk test`, your own vitest tests with the test host, scripting `use` answers, live vectors, and what Node cannot show you.
+For a developer testing an integration before it meets the browser: the official vectors, your own vitest tests, scripted `use` answers, live vectors, and what Node cannot show you.
 
-## `orivon-sdk test`
+| You want | Use | Section |
+|---|---|---|
+| The official vectors, run in Node | `orivon-sdk test` | [Run the official vectors](#run-the-official-vectors) |
+| Assertions about your own data | vitest with `createTestHost` | [Write your own tests](#write-your-own-tests) |
+| Answers for the codes your integration calls | `answers` and `decline` | [Script `use` answers](#script-use-answers) |
+| The vectors that need the real network | `orivon-sdk test --live` | [Live vectors](#live-vectors) |
+| A component, or anything Node cannot see | Orivon, as an unpacked integration | [Try it in Orivon](#try-it-in-orivon) |
 
-`test` loads each page-hosted entry of the manifest in Node through `@orivon/integration`'s test host and runs the official vectors of every code the entry provides, in the browser's own way: its rules for `provide`, its argument checks and its runner. The browser runs the same vectors when it installs an integration, so a vector that passes here passes there. The host's `use` is granted nothing, as at install.
+## Run the official vectors
+
+`orivon-sdk test` loads each page-hosted entry of the manifest in Node through `@orivon/integration`'s test host. It runs the official vectors of every code the entry provides, the browser's way: its rules for `provide`, its argument checks and its runner.
+
+The browser runs the same vectors when it installs an integration, so a vector that passes here passes there. The host's `use` is granted nothing, as at install.
 
 ```
 names · NAMES_0_3: 1 vector passed, 1 skipped
 1 integration · 1 code tested · 1 vector passed, 1 skipped · 0 failures
 ```
 
-A failure prints the line the browser prints and exits 1: `[integrations] <name> failed its tests for <code>: <function> <reason>`. A script that throws while the page loads is a failure too, and the line names the script. `--code` keeps one code, `--entry` one integration. A `component` entry says that only the browser runs it, with the steps that load the folder there (or that the Orivon this SDK is synced to has no Unpacked integrations), and a `data` entry prints `data, nothing to run`. What each line means is in [`packages/sdk/commands.md`](../packages/sdk/commands.md).
+| When | `test` does |
+|---|---|
+| A vector fails | Prints the line the browser prints and exits 1: `[integrations] <name> failed its tests for <code>: <function> <reason>` |
+| A script throws while the page loads | Counts a failure and names the script in the line |
+| `--code <CODE>` | Keeps one code |
+| `--entry <id>` | Keeps one integration |
+| `--live` | Also runs the live vectors ([below](#live-vectors)) |
+| A `component` entry | Says that only the browser runs it, with the steps that load the folder there. If the Orivon the project targets cannot load a folder, it says so and points to `dev --recipe` |
+| A `data` entry | Prints `data, nothing to run` |
 
-The official vectors are thin: a resolver has two, and one needs the real network. Passing them shows that your page loads, provides what the Standard defines and answers well-formed calls; it does not show that your answers are right. The assertions about your own data belong in a test of your own.
+What each line means: [`packages/sdk/commands.md`](../packages/sdk/commands.md).
 
-## Your own tests
+**The official vectors are thin.** A resolver has two, and one needs the real network. Passing them shows that your page loads, provides what the Standard defines and answers well-formed calls. It does not show that your answers are right: assert your own data in a test of your own.
+
+## Write your own tests
 
 The template writes `test/resolver.test.ts`. Install the test dependencies once, then run vitest:
 
@@ -46,11 +66,23 @@ it('answers a name of its table and passes the official vectors', async () => {
 })
 ```
 
-`createTestHost` returns the fake browser: `host` is what the page sees, `provided` holds what it provided by code, `context({ deadlineMs?, now?, signal? })` builds the `context` to call it with, `logs` holds the `console.warn` and `console.error` lines it wrote, and `progress` the lines given to `progress`. Its `provide` enforces the browser's rules, so a code the entry does not declare, a function the Standard does not define, or a second `provide` throws `invalid` at load. Call `t.close()` at the end: it puts the console and the globals back. Every export and option is in [the package page](../packages/integration/README.md).
+`createTestHost` returns the fake browser:
 
-## Scripting `use` answers
+| Member | What it holds |
+|---|---|
+| `host` | What the page sees |
+| `provided` | What the page provided, by code |
+| `context({ deadlineMs?, now?, signal? })` | Builds the `context` to call a provided function with |
+| `logs` | The `console.warn` and `console.error` lines the page wrote |
+| `progress` | The lines given to `progress` |
+| `uses`, `calls` | Each request and each passed call ([next section](#script-use-answers)) |
+| `close()` | Puts the console and the globals back: call it at the end |
 
-An integration that calls other codes (`context.use(code)`, or `window.orivonIntegration.use(code)`) needs answers to those calls. `answers` scripts them:
+Its `provide` enforces the browser's rules. A code the entry does not declare, a function the Standard does not define, or a second `provide` throws `invalid` at load. Every export and option is in [the package page](../packages/integration/README.md).
+
+## Script `use` answers
+
+An integration that calls other codes (`context.use(code)`, or `window.orivonIntegration.use(code)`) needs answers to those calls. `answers` scripts them, and `decline` names the codes the person did not grant:
 
 ```ts
 const t = createTestHost({
@@ -60,9 +92,16 @@ const t = createTestHost({
 })
 ```
 
-An answer is keyed `CODE.function` or `function`, and is a value or a function of the arguments. A code in `decline` gives `null`, as when the person granted nothing. A function with no answer throws `unavailable`. The arguments of every call are held to the Standard's shapes with the runner's own `checkArgs`, and a breach throws `invalid`. `t.uses` lists each request and `t.calls` each call that passed, so a test can assert what your integration asked for and with what. A function that streams is scripted with an async generator or a list of items.
+| Rule | Detail |
+|---|---|
+| Key | `CODE.function` or `function` |
+| Value | A value, or a function of the arguments. A function that streams takes an async generator or a list of items |
+| `decline` | A code listed there gives `null`, as when the person granted nothing |
+| No answer | The function throws `unavailable` |
+| Arguments | Held to the Standard's shapes with the runner's own `checkArgs`: a breach throws `invalid` |
+| Assertions | `t.uses` lists each request and `t.calls` each call that passed: assert what your integration asked for, and with what |
 
-Scripted answers and the results of your own functions are returned as given: the test host does not check them against the Standard's result shape, and the browser does. A wrong shape, such as a record `type` that is not one of the Standard's, is an `invalid` answer in the browser and passes silently here. Assert it:
+**Results are not checked.** Scripted answers and the results of your own functions are returned as given. The browser checks them against the Standard's result shape and the test host does not. A wrong shape, such as a record `type` that is not one of the Standard's, is an `invalid` answer in the browser and passes silently here. Assert it:
 
 ```ts
 import { checkResult, createOfficialRegistry } from '@orivon/standards'
@@ -73,16 +112,32 @@ expect(spec !== undefined && checkResult(spec, answer)).toEqual({ ok: true, byte
 
 ## Live vectors
 
-A vector marked `live` needs the real network, so the browser skips it at install and `test` skips it by default (`skipped` in the summary). `orivon-sdk test --live`, or `runCodeVectors(t, code, { includeLive: true })`, runs them. A live vector depends on the network and the data behind it: run it before a release, not in a gate that must always pass.
+A vector marked `live` needs the real network. The browser skips it at install, and `test` skips it by default (`skipped` in the summary).
+
+- **Run them** with `orivon-sdk test --live`, or `runCodeVectors(t, code, { includeLive: true })`.
+- **When:** before a release. A live vector depends on the network and the data behind it, so keep it out of a gate that must always pass.
 
 ## What Node lacks
 
-- **No DOM.** A script that reads `document` fails. An inline module script cannot import a relative file.
-- **No seal.** The browser's host refuses every request to another origin and every WebSocket; the test host does not, so a module script that calls `fetch` works in Node and fails in the browser. Reach the network through `net`, or through codes.
-- **No clock pressure.** Deadlines fire only when you build a context with `deadlineMs`, and the browser's limits on hosts, calls in flight and progress lines do not apply.
-- **No `net` unless you give it:** `createTestHost({ net })` gives the page a `net` in tests of a type that has one.
-- **No components.** There is no host for WebAssembly components here.
+| Gap | What it means |
+|---|---|
+| **No DOM** | A script that reads `document` fails. An inline module script cannot import a relative file |
+| **No seal** | The browser's host refuses every request to another origin and every WebSocket. The test host does not, so a module script that calls `fetch` works in Node and fails in the browser. Reach the network through `net`, or through codes |
+| **No clock pressure** | Deadlines fire only when you build a context with `deadlineMs`. The browser's limits on hosts, calls in flight and progress lines do not apply |
+| **No `net` unless you give it** | `createTestHost({ net })` gives the page a `net` in tests of a type that has one |
+| **No components** | There is no host for WebAssembly components here |
 
-## Components and the browser
+## Try it in Orivon
 
-A component, and anything the checks above cannot see, is tried in Orivon as an unpacked integration ("Unpacked integrations" in Settings > Developer, then the Unpacked view of Integrations): the browser installs the folder the way it installs a site's, with the same checks and the same vectors in a real sealed host, and shows the verdict on the card ([getting-started.md](getting-started.md)). A failure reaches `orivon://report` ([debugging.md](debugging.md)).
+A component, and anything the checks above cannot see, is tried in Orivon as an unpacked integration. The Orivon this SDK is synced to loads a folder:
+
+1. **Settings > Developer:** turn on "Unpacked integrations" (once).
+2. **Integrations > Unpacked:** press `Add folder...` and choose your `site/` folder.
+
+The browser installs the folder the way it installs a site's, with the same checks and the same vectors in a real sealed host, and shows the verdict on the card ([getting-started.md](getting-started.md)). A failure reaches `orivon://report` ([debugging.md](debugging.md)). An older Orivon may not load a folder: `orivon-sdk dev --recipe` is the way there.
+
+In Orivon's docs: [Integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/standard-boundary-module.md), what an official code is and where its boundary sits.
+
+---
+
+[All docs](../README.md#documentation) · Previous: [<- Hosting](hosting.md) · Next: [Debugging ->](debugging.md)
