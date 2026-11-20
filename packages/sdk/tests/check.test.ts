@@ -60,7 +60,7 @@ describe('checkManifest', () => {
 
   it('hints at Level 1 for a listing with no git, and at Level 4 for an entry that only uses codes', () => {
     const found = checkManifest({ ...input(goodManifest(), true), config: { sdk: 1, site: 'site', out: 'out' } }).findings
-    expect(found).toEqual([hint(words.CONFIG_FILE, words.hintNoGit()), hint(MANIFEST_PATH, words.hintNoNet('integrations[0]', 'acme-names'))])
+    expect(found).toEqual([hint(words.CONFIG_FILE, words.hintNoGit()), hint(MANIFEST_PATH, words.hintReachesNothing('integrations[0]', 'acme-names'))])
   })
 })
 
@@ -93,12 +93,12 @@ describe('check run with --score-hints on what init writes', () => {
     expect(ran.code).toBe(0)
     expect(ran.out).toEqual([
       `warning orivon-sdk.json: ${words.gitPlaceholder('https://example.com/replace-with-your-repository.git')}`,
-      `hint ${MANIFEST_PATH}: ${words.hintNoNet('integrations[0]', 'names')}`,
+      `hint ${MANIFEST_PATH}: ${words.hintReachesNothing('integrations[0]', 'names')}`,
       words.HINT_NOT_A_RATING,
       words.summary(1, ['name-resolution'], ['NAMES_0_3'], 0, 1),
       words.closing(REAL.developerMode === true)
     ])
-    expect(words.hintNoNet('integrations[0]', 'names')).toContain('is eligible for Level 4')
+    expect(words.hintReachesNothing('integrations[0]', 'names')).toContain('is eligible for Level 4')
   })
 
   it('prints the line that says the hints are no rating whenever they were asked for, even when there is nothing to hint at, and never when they were not', async () => {
@@ -118,7 +118,7 @@ describe('check run with --score-hints on what init writes', () => {
     entries.push({ type: 'protocol', id: 'p', name: 'P', schemes: ['web3'], net: [{ server: 'rpc.example.org:443', why: 'x' }] })
     delete entries[0]?.['uses']
     const found = checkManifest({ manifest, site: context(manifest).site, config: CONFIG, entries: TABLE, target: REAL, scoreHints: true }).findings.filter((finding) => finding.level === 'hint')
-    expect(found).toEqual([hint(MANIFEST_PATH, words.hintNoNet('integrations[0]', 'acme-names')), hint(MANIFEST_PATH, words.hintNet('integrations[1]', 'p'))])
+    expect(found).toEqual([hint(MANIFEST_PATH, words.hintReachesNothing('integrations[0]', 'acme-names')), hint(MANIFEST_PATH, words.hintNet('integrations[1]', 'p'))])
   })
 })
 
@@ -209,7 +209,7 @@ describe('check run', () => {
     const { io, out } = capture(FIXTURES)
     expect(await run(parsed({ config: 'good/orivon-sdk.json' }, 'score-hints'), io)).toBe(0)
     expect(out).toEqual([
-      `hint ${MANIFEST_PATH}: ${words.hintNoNet('integrations[0]', 'acme-names')}`,
+      `hint ${MANIFEST_PATH}: ${words.hintReachesNothing('integrations[0]', 'acme-names')}`,
       words.HINT_NOT_A_RATING,
       words.summary(1, ['name-resolution'], ['IPFS_0_1', 'NAMES_0_1'], 0, 0),
       words.closing(REAL.developerMode === true)

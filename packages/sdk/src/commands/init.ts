@@ -77,7 +77,7 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
     return 1
   }
   const targeted = findTarget(loadCompat())
-  const reserved = { domains: targeted?.reservedTopLevelDomains ?? [], countries: targeted?.reservedTwoLetterLabels ?? [] }
+  const reserved = { domains: targeted?.reservedTopLevelDomains ?? [], countries: targeted?.reservedTwoLetterLabels ?? [], ...(targeted?.namespaceLabelPattern === undefined ? {} : { labelPattern: targeted.namespaceLabelPattern }) }
   const answers = await collect(template, parsed.values, parsed.switches.has('yes'), reserved, io)
   if (answers === undefined) return 1
   try {

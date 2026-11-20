@@ -6,6 +6,7 @@ import type { CommandSpec, Parsed } from '../args.ts'
 import { prepare, staleFindings } from '../bundle/prepare.ts'
 import type { Prepared } from '../bundle/prepare.ts'
 import { packFolder } from '../car.ts'
+import { checkGate } from '../check-gate.ts'
 import type { PackedFile } from '../car.ts'
 import { problem, warning } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
@@ -33,10 +34,11 @@ function nameProblems (manifest: Fields): Finding[] {
   return found
 }
 
-/** What stops `pack` before it packs: a folder `hash` has not declared as it stands, or an id and version that cannot name a file. */
+/** What stops `pack` before it packs: a folder `hash` has not declared as it stands, an id and version that cannot name a file, or a problem `check` finds. */
 function refusals (prepared: Prepared): Finding[] {
   if (prepared.stale.length > 0) return [...staleFindings(prepared), problem(MANIFEST_PATH, words.packNeedsHash)]
-  return nameProblems(prepared.manifest)
+  const named = nameProblems(prepared.manifest)
+  return named.length > 0 ? named : checkGate(prepared, 'orivon-sdk pack')
 }
 
 /** Kubo's word on the CID: the line to print when it agrees, a warning when it is not there, the problem when it differs or fails. */

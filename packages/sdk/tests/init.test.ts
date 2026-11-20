@@ -113,6 +113,13 @@ describe('init with flags', () => {
     expect(existsSync(join(cwd, 'my-names'))).toBe(false)
   })
 
+  it('takes a label with two hyphens in it, which the install plan routes, and writes a project check takes', async () => {
+    const cwd = temporary()
+    const ran = await plain(cwd, ...BASE, '--namespace', '.a--b')
+    expect(ran.code, ran.out.join('\n')).toBe(0)
+    expect(manifestOf(join(cwd, 'my-names'))).toMatchObject({ integrations: [{ namespaces: ['.a--b'] }] })
+  })
+
   it('refuses a package name the Store would refuse, a namespace the browser keeps and a name with a quote in it', async () => {
     const cwd = temporary()
     expect((await plain(cwd, ...BASE, '--package', 'orivon.names')).out).toEqual([`problem --package: ${words.initPackageRefused('orivon.names')}`])
@@ -120,6 +127,7 @@ describe('init with flags', () => {
     expect((await plain(cwd, ...BASE, '--namespace', '.test')).out).toEqual([`problem --namespace: ${words.initNamespaceReserved('.test')}`])
     expect((await plain(cwd, ...BASE, '--namespace', '.example')).code).toBe(1)
     expect((await plain(cwd, ...BASE, '--namespace', '.uk')).out).toEqual([`problem --namespace: ${words.initNamespaceCountry('.uk')}`])
+    for (const namespace of ['.-bad', '.bad-', '.1a', '.123']) expect((await plain(cwd, ...BASE, '--namespace', namespace)).out, namespace).toEqual([`problem --namespace: ${words.initNamespaceUnroutable(namespace)}`])
     expect((await plain(cwd, ...BASE, '--name', 'Say "hi"')).code).toBe(1)
     expect((await plain(cwd, ...BASE, '--codes', 'names_0_3')).code).toBe(1)
     expect(existsSync(join(cwd, 'my-names'))).toBe(false)
