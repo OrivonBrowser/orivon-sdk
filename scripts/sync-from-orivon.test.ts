@@ -148,25 +148,49 @@ describe('runSync', () => {
     expect(SYNCED(result, 'packages/contracts/src/')).toEqual(expect.arrayContaining(['new packages/contracts/src/b.ts', 'changed packages/contracts/src/index.ts', 'same packages/contracts/src/integrations.ts']))
     expect(result.removed).toEqual([
       'packages/contracts/src/a.ts',
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/catalogue-feed.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/install-plan.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integration-types.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integration-values.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integrations.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/iso-3166-codes.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/manifest.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/pin.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/protocol.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/provider-checks.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reach-tables.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved-names.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/run-refusals.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/score-provider-client.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/score-provider.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/support.ts`
     ])
-    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([`${next.slice(0, 9)}/install-plan.ts`, `${next.slice(0, 9)}/integration-types.ts`, `${next.slice(0, 9)}/integration-values.ts`, `${next.slice(0, 9)}/integrations.ts`, `${next.slice(0, 9)}/iso-3166-codes.ts`, `${next.slice(0, 9)}/manifest.ts`, `${next.slice(0, 9)}/protocol.ts`, `${next.slice(0, 9)}/reach-tables.ts`, `${next.slice(0, 9)}/reserved-names.ts`, `${next.slice(0, 9)}/reserved.ts`, `${next.slice(0, 9)}/support.ts`])
+    expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([
+      `${next.slice(0, 9)}/catalogue-feed.ts`,
+      `${next.slice(0, 9)}/install-plan.ts`,
+      `${next.slice(0, 9)}/integration-types.ts`,
+      `${next.slice(0, 9)}/integration-values.ts`,
+      `${next.slice(0, 9)}/integrations.ts`,
+      `${next.slice(0, 9)}/iso-3166-codes.ts`,
+      `${next.slice(0, 9)}/manifest.ts`,
+      `${next.slice(0, 9)}/pin.ts`,
+      `${next.slice(0, 9)}/protocol.ts`,
+      `${next.slice(0, 9)}/provider-checks.ts`,
+      `${next.slice(0, 9)}/reach-tables.ts`,
+      `${next.slice(0, 9)}/reserved-names.ts`,
+      `${next.slice(0, 9)}/reserved.ts`,
+      `${next.slice(0, 9)}/run-refusals.ts`,
+      `${next.slice(0, 9)}/score-provider-client.ts`,
+      `${next.slice(0, 9)}/score-provider.ts`,
+      `${next.slice(0, 9)}/support.ts`
+    ])
     expect(await sourceOf(root)).toMatchObject({ commit: next, orivonVersion: '0.5.0', syncedAt: '2026-09-09T09:09:09.000Z' })
     const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8')
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/12 new, 1 changed, \d+ unchanged, 12 removed; 1 of 2 generated files rewritten/)
+    expect(summarize(result)).toMatch(/18 new, 1 changed, \d+ unchanged, 18 removed; 1 of 2 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -178,16 +202,22 @@ describe('runSync', () => {
     const result = await runSync({ checkout, root, now: LATER })
     expect((await sourceOf(root)).commit).toBe(next)
     expect(result.files.filter((entry) => entry.status !== 'same').map((entry) => entry.to)).toEqual([
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/catalogue-feed.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/install-plan.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integration-types.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integration-values.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integrations.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/iso-3166-codes.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/manifest.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/pin.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/protocol.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/provider-checks.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reach-tables.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved-names.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/run-refusals.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/score-provider-client.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/score-provider.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/support.ts`
     ])
     expect(result.generated.map((entry) => entry.status)).toEqual(['same', 'changed'])

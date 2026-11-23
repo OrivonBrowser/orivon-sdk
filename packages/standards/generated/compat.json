@@ -1987,7 +1987,7 @@
       "commit": "be57186effd5050de84a18b242632df7523a46f4",
       "orivonVersion": null,
       "published": false,
-      "syncedAt": "2026-11-23T09:31:33.983Z",
+      "syncedAt": "2026-11-23T14:27:50.539Z",
       "runnable": {
         "account": [
           "page"
@@ -3019,6 +3019,30 @@
         ]
       },
       "supportIssuesRule": true,
+      "addressRule": {
+        "cid": "^b[a-z2-7]{20,200}$",
+        "cidV0": "^Qm[1-9A-HJ-NP-Za-km-z]{44}$",
+        "ethName": "^(?:[a-z0-9-]{1,63}\\.)+eth$",
+        "maxEthName": 253
+      },
+      "feedRule": {
+        "format": "orivon-catalogue/1",
+        "maxBytes": 1048576,
+        "refusal": "This catalogue's feed is not at a content address. Orivon reads a feed only by the ipfs:// identifier of its file, so what it lists cannot change after you add it."
+      },
+      "scoreFilesRule": {
+        "folder": "score",
+        "subjects": [
+          "website",
+          "operation",
+          "integration"
+        ],
+        "hexChars": [
+          1,
+          2
+        ],
+        "algorithm": "sha256"
+      },
       "publicSuffixList": {
         "package": "tldts",
         "version": "7.4.16"

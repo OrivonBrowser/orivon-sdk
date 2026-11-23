@@ -1,0 +1,166 @@
+// The words of every refusal an install makes after the plan: what the checks of a declaration found, and what stopped
+// the run. Each has a stable code, as the plan's refusals (`./install-refusals.ts`) do.
+import type { StandardCode } from '../../contracts/index.js'
+import { keptBundle, tooManyRows as tooManyRowsPlanned } from './install-refusals.js'
+import type { KeptBundleKind } from './kept-words.js'
+
+export type RunRefusalCode =
+  | 'not-runnable'
+  | 'list-unusable'
+  | 'provider-silent'
+  | 'provider-malformed'
+  | 'feed-unreadable'
+  | 'feed-not-content-addressed'
+  | 'bad-search'
+  | 'bundle-unavailable'
+  | 'file-missing'
+  | 'module-hash'
+  | 'module-invalid'
+  | 'module-wrong-code'
+  | 'glue-refused'
+  | 'decoder-unchecked'
+  | 'decoder-failed'
+  | 'conformance-failed'
+  | 'contract-declaration'
+  | 'contract-code'
+  | 'component-stream'
+  | 'account-transport'
+  | 'node-unchecked'
+  | 'node-not-started'
+  | 'node-not-stopped'
+  | 'other-bundle'
+  | 'already-added'
+  | 'declared-differently'
+  | 'extension-not-added'
+  | 'too-large'
+  | 'too-many'
+  | 'too-many-rows'
+  | 'not-saved'
+
+export interface RunRefusal {
+  readonly code: RunRefusalCode
+  readonly words: string
+  /** The words of the same refusal in an update, for one whose words are about adding (`inUpdate`). */
+  readonly update?: string
+  /** What the check found, for a developer reading a report or the log: each failed test with its reason. Never shown in the question. */
+  readonly detail?: string
+}
+
+const refusal = (code: RunRefusalCode, words: string): RunRefusal => ({ code, words })
+
+export const providerSilent = (): RunRefusal =>
+  refusal('provider-silent', 'This score provider did not answer.')
+
+export const providerMalformed = (subject: string): RunRefusal =>
+  refusal('provider-malformed', `This score provider's ${subject} files are not in the Web3 Score format.`)
+
+export const feedUnreadable = (): RunRefusal =>
+  refusal('feed-unreadable', 'This catalogue did not answer with a feed Orivon can read.')
+
+export const feedNotContentAddressed = (): RunRefusal =>
+  refusal('feed-not-content-addressed', 'This catalogue\'s feed is not at a content address. Orivon reads a feed only by the ipfs:// identifier of its file, so what it lists cannot change after you add it.')
+
+export const badSearch = (): RunRefusal =>
+  refusal('bad-search', 'This search engine\'s address cannot be searched with: it has to be an https address with %s where the search goes.')
+
+export const bundleUnavailable = (origin: string, reason: string): RunRefusal =>
+  refusal('bundle-unavailable', `Orivon could not download the files ${origin} publishes: ${reason}`)
+
+export const fileMissing = (origin: string, path: string): RunRefusal =>
+  refusal('file-missing', `${path} is not among the files ${origin} publishes.`)
+
+export const moduleHash = (path: string): RunRefusal =>
+  refusal('module-hash', `${path} is not the file its site declared: its hash is different.`)
+
+export const moduleInvalid = (path: string, problem: string): RunRefusal =>
+  refusal('module-invalid', `${path} is not a valid standard: ${problem}`)
+
+export const moduleWrongCode = (path: string, found: string, wanted: StandardCode): RunRefusal =>
+  refusal('module-wrong-code', `${path} defines ${found}, and the site declared ${wanted}.`)
+
+export const glueRefused = (path: string, why: string): RunRefusal =>
+  refusal('glue-refused', `${path} cannot run here: ${why}.`)
+
+export const decoderUnchecked = (path: string): RunRefusal =>
+  refusal('decoder-unchecked', `This version of Orivon cannot check the decoder in ${path} yet, so it does not add a standard that carries one.`)
+
+export const decoderFailed = (path: string, why: string): RunRefusal =>
+  refusal('decoder-failed', `The decoder in ${path} ${why}.`)
+
+export const conformanceFailed = (name: string, code: string, failed: number, ran: number, detail?: string): RunRefusal => ({
+  ...refusal('conformance-failed', `${name} did not pass the tests for ${code}: ${String(failed)} of ${String(ran)} failed.`),
+  ...(detail === undefined ? {} : { detail })
+})
+
+/** `subject` is what was refused, as a sentence's start ("Its declaration of the contract at 0x1111...1111"), and `why` finishes it. Neither holds a word of the declaration. */
+export const contractDeclarationRefused = (name: string, subject: string, why: string): RunRefusal =>
+  ({ ...refusal('contract-declaration', `${name} was not added. ${subject} is refused: ${why}.`), update: `${name} was not updated, so nothing of this site was. ${subject} is refused: ${why}.` })
+
+/** The same words for a declaration the chain does not bear out: what the person's node showed of the contract is not what the integration says. */
+export const contractCodeRefused = (name: string, subject: string, why: string): RunRefusal =>
+  ({ ...refusal('contract-code', `${name} was not added. ${subject} is refused: ${why}.`), update: `${name} was not updated, so nothing of this site was. ${subject} is refused: ${why}.` })
+
+/** `fn` is the first function of `code` that streams its result, in a group the component would provide. */
+export const componentStreams = (name: string, code: string, fn: string): RunRefusal =>
+  refusal('component-stream', `${name} runs as a WebAssembly component, which cannot stream, and ${code} has a function that streams (${fn}), so it is not added.`)
+
+/** The code an Account's keys are reached through is a module of this site that is not a network node. */
+export const accountTransportKind = (code: string): RunRefusal =>
+  refusal('account-transport', `${code}, the transport this Account reaches its keys through, is not a network code.`)
+
+/** `why` finishes the sentence "gave a path for CODE that ...": the list is held to the coin's keys and to the lists already offered before the question. */
+export const listUnusable = (name: string, code: string, why: string): RunRefusal =>
+  refusal('list-unusable', `${name} gave a path for ${code} that ${why}, so it is not added.`)
+
+export const nodeUnchecked = (name: string): RunRefusal =>
+  refusal('node-unchecked', `This version of Orivon cannot test ${name} yet, so it does not add it.`)
+
+export const nodeNotStarted = (name: string): RunRefusal =>
+  refusal('node-not-started', `Orivon could not start ${name} to test it, so it is not added.`)
+
+export const nodeNotStopped = (name: string): RunRefusal =>
+  refusal('node-not-stopped', `Orivon could not stop ${name} after testing it, so it is not added.`)
+
+export const otherBundle = (origin: string): RunRefusal =>
+  refusal('other-bundle', `Update the integrations of ${origin} first: they run another version of its files.`)
+
+export const keptOtherBundle = (origin: string, kind: KeptBundleKind): RunRefusal =>
+  refusal('other-bundle', keptBundle(origin, kind).words)
+
+export const alreadyAdded = (name: string): RunRefusal =>
+  refusal('already-added', `${name} is added already.`)
+
+export const declaredDifferently = (name: string, origin: string): RunRefusal =>
+  refusal('declared-differently', `${name} is added already, as an older version of what ${origin} declares now.`)
+
+/** `reason` is the extension subsystem's: a refusal of the package begins `install refused:` or `manifest refused:`; any other is already a sentence. The page puts the extension's name before these words. */
+export const extensionNotAdded = (reason: string): RunRefusal => {
+  const refused = /^(?:install|manifest) refused: (.*)$/s.exec(reason)
+  return refusal('extension-not-added', refused === null ? reason : `The package was refused: ${refused[1]}`)
+}
+
+export const tooLarge = (name: string): RunRefusal =>
+  refusal('too-large', `${name} asks for more than one question can show, so it is not added.`)
+
+export const tooMany = (names: readonly string[]): RunRefusal =>
+  refusal('too-many', `${names.join(', ')} ask for more than one question can show together. Add them in smaller groups.`)
+
+export const notSaved = (): RunRefusal =>
+  refusal('not-saved', 'Orivon could not save the change, so nothing was added.')
+
+/**
+ * The refusal of a check, in words about an update: the checks of an install and of an update are the same, and the words of the ones
+ * that start a host say the integration is not added.
+ */
+export function inUpdate (refused: RunRefusal): RunRefusal {
+  switch (refused.code) {
+    case 'node-unchecked': return refusal('node-unchecked', 'This version of Orivon cannot test an integration of this site that runs as a page, so nothing of this site was updated.')
+    case 'node-not-started': return refusal('node-not-started', 'Orivon could not start an integration of this site to test it, so nothing of this site was updated.')
+    case 'node-not-stopped': return refusal('node-not-stopped', 'Orivon could not stop an integration of this site after testing it, so nothing of this site was updated.')
+    default: return refused.update === undefined ? refused : refusal(refused.code, refused.update)
+  }
+}
+
+/** The registry filled up between the plan and the write: the words are those of the plan's refusal for the same cause. */
+export const tooManyRows = (names: string): RunRefusal =>
+  refusal('too-many-rows', tooManyRowsPlanned(names).words)

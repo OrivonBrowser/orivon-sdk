@@ -3,7 +3,7 @@
   "commit": "be57186effd5050de84a18b242632df7523a46f4",
   "orivonVersion": null,
   "published": false,
-  "syncedAt": "2026-11-23T09:31:33.983Z",
+  "syncedAt": "2026-11-23T14:27:50.539Z",
   "files": {
     "packages/contracts/src/account-descriptors.ts": {
       "from": "src/contracts/account-descriptors.ts",
@@ -385,6 +385,11 @@
       "upstream": "sha256:4cf9d663f1237cc22f735dc33d445b7a3d678870e7243da8c18c22667360c215",
       "here": "sha256:500aed0c5a58f5b4d249d50c758987837883f245ef2b256c276883e7393279b1"
     },
+    "scripts/sync/compat-inputs/be57186ef/catalogue-feed.ts": {
+      "from": "src/integrations/catalogue-feed.ts",
+      "upstream": "sha256:15629d7779bd1def0f8c23f96c1ab1e4c6ada34e04418d46e53431a4d09149b9",
+      "here": "sha256:15629d7779bd1def0f8c23f96c1ab1e4c6ada34e04418d46e53431a4d09149b9"
+    },
     "scripts/sync/compat-inputs/be57186ef/install-plan.ts": {
       "from": "src/main/integrations/install-plan.ts",
       "upstream": "sha256:caf4e59b0516387141035e032e58d7c4883ccbffcd82a24beb6b29a4d9537c3c",
@@ -415,10 +420,20 @@
       "upstream": "sha256:f124de289489d23b42b5fab3c22cb138b264e766cc673bff45afa12db126f362",
       "here": "sha256:f124de289489d23b42b5fab3c22cb138b264e766cc673bff45afa12db126f362"
     },
+    "scripts/sync/compat-inputs/be57186ef/pin.ts": {
+      "from": "src/broker/policy/pin.ts",
+      "upstream": "sha256:5940886ce575646985f259e2459cf7d8c209f9e33c14aad40f233f909473b633",
+      "here": "sha256:5940886ce575646985f259e2459cf7d8c209f9e33c14aad40f233f909473b633"
+    },
     "scripts/sync/compat-inputs/be57186ef/protocol.ts": {
       "from": "src/protocols/protocol.ts",
       "upstream": "sha256:6b63a9c811f96f95a45abea2be7de2c4bf6726a9cd3928736dbbedf892e2c14d",
       "here": "sha256:6b63a9c811f96f95a45abea2be7de2c4bf6726a9cd3928736dbbedf892e2c14d"
+    },
+    "scripts/sync/compat-inputs/be57186ef/provider-checks.ts": {
+      "from": "src/main/integrations/provider-checks.ts",
+      "upstream": "sha256:38925bfcbfd2ea259607f34cd34683781c49a828793f81b2b54670c09aad3f6c",
+      "here": "sha256:38925bfcbfd2ea259607f34cd34683781c49a828793f81b2b54670c09aad3f6c"
     },
     "scripts/sync/compat-inputs/be57186ef/reach-tables.ts": {
       "from": "src/main/integrations/reach-tables.ts",
@@ -435,6 +450,21 @@
       "upstream": "sha256:0da30d7aa660a19b0ca9a5c9c733cbe9909fd47aa353bed89b6b90b6aaffdbe8",
       "here": "sha256:0da30d7aa660a19b0ca9a5c9c733cbe9909fd47aa353bed89b6b90b6aaffdbe8"
     },
+    "scripts/sync/compat-inputs/be57186ef/run-refusals.ts": {
+      "from": "src/main/integrations/run-refusals.ts",
+      "upstream": "sha256:83cab54f23903de90414605468fbbef784e21f13957476814037ab9bb8bb2eb7",
+      "here": "sha256:83cab54f23903de90414605468fbbef784e21f13957476814037ab9bb8bb2eb7"
+    },
+    "scripts/sync/compat-inputs/be57186ef/score-provider-client.ts": {
+      "from": "src/main/browsing/score-provider-client.ts",
+      "upstream": "sha256:81f3c5d54929581a42c39641917acf6bc201493866b35cb16073f2062c4aa075",
+      "here": "sha256:81f3c5d54929581a42c39641917acf6bc201493866b35cb16073f2062c4aa075"
+    },
+    "scripts/sync/compat-inputs/be57186ef/score-provider.ts": {
+      "from": "src/trust/score-provider.ts",
+      "upstream": "sha256:82e71dab92b4828030bd189ff1bfdb3159e636621c5e8ccec9e539562a9aedb0",
+      "here": "sha256:82e71dab92b4828030bd189ff1bfdb3159e636621c5e8ccec9e539562a9aedb0"
+    },
     "scripts/sync/compat-inputs/be57186ef/support.ts": {
       "from": "src/loader/manifest/support.ts",
       "upstream": "sha256:dd24c4ddfd1efe52a933020d89fcc57c7d2a250ada4db1c7404b12f28117833f",
@@ -443,7 +473,7 @@
   },
   "generated": {
     "packages/standards/generated/codes.ts": "sha256:5b051a25c152585aa256a774f1005cc30b50471c4136a690d260fdcc4a2b0c56",
-    "packages/standards/generated/compat.json": "sha256:14c70699da9e19dd90f605cd65d8e52f64926a82f6c557178ceb4b5c166bed9d"
+    "packages/standards/generated/compat.json": "sha256:e72cb0af975837bf63a3026b04bfef1a8dad0c8ea27a6ac51b2b118e6eb53547"
   },
   "store": {
     "repository": null,
