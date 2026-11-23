@@ -14,7 +14,7 @@ by content address.
 | `test/catalogue.test.ts` | the checks that the feed keeps to the format |
 
 The two entries here are samples about made-up names: replace them. Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone:
-`orivon-sdk hash` writes them. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it.
+`orivon-sdk hash` writes them. The manifest's optional `package` block describes the package to a person (a summary, a description, a picture, a page of its own and a homepage) and the template writes none: an Orivon older than the one this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target does.
 
 ## The feed
 

@@ -17,7 +17,7 @@ as compiled code (a heavy parser, a proof check, a library you already have in R
 | `wit/orivon-integration.wit` | the world the component implements, a copy of the one in `@orivon/contracts`: do not edit it |
 | `build.sh`, `transpile.mjs` | the build; every path comes from the environment |
 
-Leave `assets[]`, `site/.well-known/orivon-ddoc.json` and the entry's `hash` alone: `orivon-sdk hash` writes them. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it.
+Leave `assets[]`, `site/.well-known/orivon-ddoc.json` and the entry's `hash` alone: `orivon-sdk hash` writes them. The manifest's optional `package` block describes the package to a person (a summary, a description, a picture, a page of its own and a homepage) and the template writes none: an Orivon older than the one this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target does.
 
 ## Build it
 

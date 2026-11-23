@@ -4,14 +4,6 @@ For a developer whose integration misbehaves in Orivon: what the browser records
 
 Everything here describes the Orivon this SDK version is synced to. The source of each line is linked where it appears.
 
-| You see | Go to |
-|---|---|
-| Your own log lines are missing from a report | [What reaches `orivon://report`](#what-reaches-orivonreport) |
-| A line that starts `[integrations]`, `[use]` or `[integration-host]` | [The browser's log lines](#the-browsers-log-lines) |
-| A state on the row of the Integrations page | [Health states](#health-states) |
-| The browser refused to add the integration | [Install refusals](#install-refusals-you-meet-most) |
-| "Add from a site..." refused an address | [Add from a site refusals](#add-from-a-site-refusals) |
-
 ## What reaches `orivon://report`
 
 A bug report made at `orivon://report` carries the browser's log, which holds a thousand lines for the whole browser.
@@ -26,7 +18,7 @@ A bug report made at `orivon://report` carries the browser's log, which holds a 
 
 ### The relay budget
 
-This table is the one home of these numbers. The constants are `HOST_CONSOLE_LINES_PER_MINUTE` and `HOST_CONSOLE_MESSAGE_LIMIT` in Orivon's [`host-console.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integration-host/host-console.ts).
+These numbers are `HOST_CONSOLE_LINES_PER_MINUTE` and `HOST_CONSOLE_MESSAGE_LIMIT` in Orivon's [`host-console.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integration-host/host-console.ts).
 
 | Limit | Value |
 |---|---|
@@ -34,7 +26,7 @@ This table is the one home of these numbers. The constants are `HOST_CONSOLE_LIN
 | Length of a line | 500 characters; a longer line ends in `...` |
 | Past the budget | The browser writes one line, `more lines of this page are left out until the minute ends`, and drops the rest |
 
-`@orivon/integration`'s `log` helper keeps to the same budget. Past 20 lines in a rolling minute it drops a line and, when the minute ends, writes `... <n> more lines dropped this minute`.
+`@orivon/integration`'s `log` helper keeps to the same budget. Past 20 lines in a rolling minute it drops a line and, when the minute ends, writes `... <n> more lines dropped this minute`, which the browser lets through once a minute past its own budget.
 
 A page that logs in a loop therefore never fills a report, and a line you need must be one of the first twenty.
 
@@ -54,14 +46,15 @@ Log what a person fixing the integration needs, once.
 
 ## The browser's log lines
 
-`<principal>` is the integration's name in the browser, `integration:<origin>#<declarationId>`. Each line is the browser's own template literal. In Orivon builds newer than the synced one, the report masks every host except the one an unpacked folder is served at, which it shows whole, such as `integration:https://names-site-9fd42aa0.unpacked.invalid#names`: the same host the Unpacked card shows, with the entry's `id` after it.
+`<principal>` is the integration's name in the browser, `integration:<origin>#<declarationId>`. Each line is the browser's own template literal. The report hides every address in a line but its scheme and the last label of its host, except the host an unpacked folder is served at: that stays whole, with the entry's `id` after it, such as `integration:https://names-site-9fd42aa0.unpacked.invalid#names`. It is the host the Unpacked card shows, so a line is matched to its card.
 
 | Line | Means |
 |---|---|
 | `[integrations] <name> failed its tests for <code>: <function> <reason>[; <function> <reason>]` | At install, a vector of a code failed. Source: [`conformance-at-install.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integrations/conformance-at-install.ts). `orivon-sdk test` prints the same line. |
 | `[use] <asker> <method> <asked> failed: <code>: <message>` | A call through `use` ended in an error: `invalid`, `unavailable`, `limit`, `denied` or `timeout`. The message is cut at 300 characters. Source: [`use.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/broker/transport/dispatch/use.ts) |
-| `[integration-host] <principal> <code>.<function> failed (<kind>): <message>` | A call to your integration ended in an error. `<kind>` is `invalid`, `unavailable`, `limit` or `timeout`, and `<message>` is the text of your `refuse(...)` or thrown error, cut to one line of 2,048 characters. A host writes 20 such lines a minute, then one line saying the rest are left out. This line is only in those builds |
+| `[integration-host] <principal> <code>.<function> failed (<kind>)`, and `: <words>` when there are words | A call to your integration ended in an error (20 such lines a minute for each host, then one saying the rest are left out). `<kind>` is `invalid`, `unavailable`, `limit` or `timeout`. `<words>` is the text of your `refuse(...)` or thrown error on one line of at most 2,048 characters, **only for a folder loaded in Unpacked**: an installed integration's line ends at the kind, because that text may hold a name a person looked up. For a call the browser ended, any integration gets the browser's words: `the integration did not answer before the call's deadline`, `the integration has not provided this code: its document did not call provide for it`, `too many calls in flight on this host`. A failure of the browser's own reads `use(<codes>) failed (<kind>)` or `call of <code>.<function> failed (<kind>)` |
 | `[integration-host] <principal> use(<code>) -> null: <reason>` | A call to `use` answered `null`: `not granted`, or `unavailable, nothing answers this code` |
+| `[integration-host] <principal> tunnel connection to <kind> failed (<code>): <reason>` | A tunnel's code refused a connection or did not answer in time. The kind, the code and the reason are in [the tunnel template](../templates/tunnel/README.md#when-connections-fail) |
 | `[integration-host] <principal> is failing: <words>` | Three strikes in ten minutes made it Failing ([strikes](#strikes)). Source: [`lifetime-manager.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integration-host/lifetime-manager.ts) |
 | `[integration-host] <principal>: its implementation of <code> lacks <functions>, so <code> is not routed to it` | The page provided the code without every function the Standard defines: provide all of them. |
 | `[integration-host] <principal>: its background run ended`, and ` (<failure>)` when it failed | A `background` integration stopped |
@@ -85,7 +78,7 @@ The Integrations page shows one state for each row, as [`model.ts`](https://gith
 | `Off` (or the reason it gives) | The integration is switched off, by the person or by the browser (`Turned off by Orivon: <reason>`) |
 | `Needs setup: <reason>` | Something the integration needs is missing. When the host could not start, the row shows the reason alone. A fifth live host being refused is one such reason |
 | `Needs your OK: <reason>` | The integration waits for something the person must allow |
-| `Failing: <reason>` | Three strikes in ten minutes; the reason names them |
+| `Failing: <reason>` | Three strikes in ten minutes; the reason names them. A tunnel's reason says why its connections failed ([tunnel template](../templates/tunnel/README.md#when-connections-fail)) |
 
 ## Install refusals you meet most
 
@@ -109,11 +102,12 @@ The words are the browser's, from [`install-refusals.ts`](https://github.com/Ori
 | `<scheme>: links open in the browser through <by>, which serves <scheme>:// addresses, so no app can take them.` | Another integration already serves it |
 | `<origin> does not offer any integrations.` and `<origin> does not offer an integration called <id>.` | The manifest has none, or no entry with that `id` |
 | `<origin> cannot offer integrations: its address cannot name a publisher.` | The site's address is not one a publisher can be named from |
+| `<origin> cannot add the package <name>: <holder> added a package of that name to this browser first, and only it may add to it or update it. Remove that package to free the name.` | Another folder or site already holds your manifest's `id`: give each folder an `id` of its own, or remove the first ([testing.md](testing.md#try-it-in-orivon)) |
 | `Integrations cannot be added in a private window. Add them in a normal window.` | Install from a normal window |
 
 ## Add from a site refusals
 
-"Add from a site..." checks the typed address, then reads the site's `/.well-known/orivon.json`. In an Orivon newer than the synced one the words are:
+"Add from a site..." checks the typed address, then reads the site's `/.well-known/orivon.json`. The words are:
 
 | The page says | What to do |
 |---|---|
@@ -121,8 +115,6 @@ The words are the browser's, from [`install-refusals.ts`](https://github.com/Ori
 | `<scheme>:// addresses cannot name a publisher, so no integration can be added from one. Type a name such as bisq.eth, or an https address.` | An `ipfs://<cid>` address names content, not a publisher: type the site's name |
 | `Orivon could not read what <origin> offers: <reason>` | The manifest could not be fetched or read: open `<origin>/.well-known/orivon.json` and run `orivon-sdk check` on the folder |
 | `<origin> does not offer any integrations.` | The manifest holds none |
-
-An older Orivon says only "That could not be done." for an `ipfs://` address. The origin is written without a trailing slash.
 
 A vector that fails does not refuse the plan. It is a failed check, and it prints the `[integrations] ... failed its tests` line.
 

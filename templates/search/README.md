@@ -11,7 +11,7 @@ addresses, and the browser does the rest.
 | `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
 | `test/search.test.ts` | the checks that both addresses keep to the rules below |
 
-Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it. The addresses are answers to the
+Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. The manifest's optional `package` block describes the package to a person (a summary, a description, a picture, a page of its own and a homepage) and the template writes none: an Orivon older than the one this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target does. The addresses are answers to the
 prompts of `init`, and they are only placeholders until you replace them with your engine's.
 
 ## What the browser does with it

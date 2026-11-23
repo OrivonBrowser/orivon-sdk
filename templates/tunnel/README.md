@@ -19,7 +19,7 @@ network, such as a local Tor or SOCKS entry, fails every connection with `ERR_TU
 | `test/relay.test.ts` | the assertions about the opener, with a scripted `net` |
 
 Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. `site/vendor/orivon-integration.js` is the
-page runtime, copied in by `init` and never edited. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it.
+page runtime, copied in by `init` and never edited. The manifest's optional `package` block describes the package to a person (a summary, a description, a picture, a page of its own and a homepage) and the template writes none: an Orivon older than the one this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target does.
 
 ## The opener
 
@@ -117,6 +117,23 @@ tell which site asked, and it is given no cookie, account or setting of the brow
 send through a tunnel, and a tunnel that is installed and not chosen carries nothing. Write the README of your own tunnel with that in
 mind: say who runs the entry point, what it logs and what it keeps. The opener here writes nothing about a destination to the log, and
 yours should not either, because the log is relayed to reports other people read.
+
+## When connections fail
+
+A connection the opener would not open writes one line to the browser's debugging log (`docs/debugging.md` says where to read it):
+
+`[integration-host] <principal> tunnel connection to <kind> failed (<code>): <words>`
+
+`<code>` is the error's own code, or `unreachable` when it has none. `<kind>` says what the browser asked for and never names it: `this computer`, `a local network`, `a reserved address`, `a public address` or `a name`.
+The words are the browser's own: "the tunnel's code tried to connect to <kind>, and a tunnel reaches public addresses only" (your entry point is
+local or on a private network), "the tunnel's code did not answer in time", "the tunnel's code failed", or "the tunnel's code refused a
+connection (<code>)", where `<code>` is the first argument of your `refuse`. Only for a folder loaded for testing does the line also give your own
+text: the message of your `refuse`, in quotes after the words, and `; the code said: "..."` when it was cut. An installed tunnel's line never has it,
+because a relay may quote the name the person looked up.
+
+Three refusals or silences inside ten minutes with no connection carried between them make the tunnel Failing, with the latest words as the
+reason, on the pages that list it. One connection carried clears them, and a Failing tunnel is still tried at the next connection. At most
+twenty lines a minute are written, then one says the rest are left out.
 
 ## The commands
 

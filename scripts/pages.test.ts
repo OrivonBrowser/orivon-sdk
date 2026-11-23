@@ -33,8 +33,8 @@ describe('the template READMEs', () => {
       const text = await readme()
       expect(text).not.toMatch(/\(planned\)/)
       expect(section(text, 'What to edit')).toContain('`onTheFly`')
-      expect(text).toContain("The manifest's optional `package` block is a field the next Orivon reads")
-      expect(text).toContain('`orivon-sdk check` says when the one you target reads it')
+      expect(text).toContain("The manifest's optional `package` block describes the package to a person")
+      expect(text).toContain('`orivon-sdk check` says when the one you target does.')
     })
 
     it('loads the folder in the browser by its words, or by the recipe `dev` prints', async () => {

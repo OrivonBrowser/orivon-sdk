@@ -15,7 +15,7 @@ page the browser runs when a site asks for one of those names. The package is `{
 | `test/resolver.test.ts` | the assertions about your table |
 
 Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. `site/vendor/orivon-integration.js` is the
-page runtime, copied in by `init` and never edited; `orivon-sdk doctor` says when it is older than the SDK's own. The manifest's optional `package` block is a field the next Orivon reads: the Orivon this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target reads it. `{{namespace}}` must not be a name the browser keeps for special use, and `check` refuses
+page runtime, copied in by `init` and never edited; `orivon-sdk doctor` says when it is older than the SDK's own. The manifest's optional `package` block describes the package to a person (a summary, a description, a picture, a page of its own and a homepage) and the template writes none: an Orivon older than the one this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target does. `{{namespace}}` must not be a name the browser keeps for special use, and `check` refuses
 those.
 
 ## What a name can answer
@@ -40,9 +40,10 @@ resolver, <name>, answered something Orivon cannot use". A name the resolver has
 A `link` record is never taken from a resolver. When a reply holds content records and addresses, the content is used and the addresses
 are left out. Several `contentHash` records load in the order the resolver gave them, each pointer once.
 
-The `contentHash` row needs an Orivon newer than the one this SDK is synced to (`orivon-sdk doctor` names it) until the SDK is synced
-again: that Orivon drops a `contentHash` record. The other rows were read at the synced commit, and no test checks them against it
-(provisional). The same table is in `docs/name-resolvers.md` of the SDK.
+A `contentHash` is dropped when it is empty (`0x`), has an odd number of digits or a stray character, is an `ipfs://` text (answer an
+`ipfs` record for that), holds the bytes of an `eth://` address, names a codec Orivon does not read, or is longer than 2048 characters.
+A resolver for a registry on a chain returns the bytes it read and writes no decoder. The forms in the table were read from Orivon's
+source at the synced commit, and no test here checks them against it (provisional). The same table is in `docs/name-resolvers.md` of the SDK.
 
 ## When the answer needs another code
 

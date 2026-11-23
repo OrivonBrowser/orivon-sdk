@@ -24,7 +24,7 @@ The browser keeps a record only when its `type` is in the table and its `value` 
 | Field and `type` | `value` | The browser keeps it as |
 |---|---|---|
 | `ownerDefault`: `ipfs`, `ipns`, `bzz`, `arw`, `web3` | The address with its scheme: `ipfs://<CID>`, `ipns://<key or DNS name>`, `bzz://<64 hex digits>`, `ar://<43 characters of base64url>`, `web3://0x<40 hex digits>` (`:<chain>` after it when the chain is not Ethereum) | The Site Owner Default |
-| `records`: `contentHash` | The contenthash as the chain stores it (EIP-1577): `0x` and whole bytes in hexadecimal, as ENS's `contenthash(bytes32)` returns them. Kept when the bytes name IPFS, IPNS, Swarm or Arweave content, any other value is dropped | The Site Owner Default, after `ownerDefault` |
+| `records`: `contentHash` | The contenthash as the chain stores it (EIP-1577): `0x` and whole bytes in hexadecimal, in either case, as ENS's `contenthash(bytes32)` returns them. Kept when the bytes name IPFS content, an IPNS key or DNS name, Swarm content or an Arweave transaction | The Site Owner Default, after `ownerDefault` |
 | `records`: `ipfs` | `ipfs://<CID>`, `ipns://<key>` or `ipns://<domain>` to follow its DNSLink; never a path | The `content.ipfs` record |
 | `records`: `bzz`, `arw` | `bzz://<64 hex digits>`, `ar://<43 characters of base64url>` | The `content.bzz`, `content.arw` record |
 | `records`: `magnet`, `ethfs`, `web3` | `magnet:?xt=urn:btih:<40 hex or 32 base32 digits>` (or `urn:btmh:1220<64 hex digits>`), `eth://0x<40 hex digits>`, `web3://0x<40 hex digits>` (the bare address also parses) | The `content.magnet`, `content.ethfs` and `contentcontract` record |
@@ -34,8 +34,9 @@ The browser keeps a record only when its `type` is in the table and its `value` 
 
 - **A `link` record** is never taken from a resolver.
 - **Content wins.** When a reply holds content records and addresses, the content is used and the addresses are left out.
-- **Several `contentHash` records** load in the order the resolver gave them, each pointer once.
-- **The `contentHash` row** needs an Orivon newer than the one this SDK is synced to (`orivon-sdk doctor` names it) until the SDK is synced again: that Orivon drops a `contentHash` record. The other rows were read at the synced commit, and no test checks them against it (provisional).
+- **Several `contentHash` records** load after `ownerDefault`, in the order the resolver gave them, each pointer once.
+- **A `contentHash` is dropped** when it is empty (`0x`), has an odd number of digits or a stray character, is an `ipfs://` text (answer an `ipfs` record for that), holds the bytes of an `eth://` address, names a codec Orivon does not read, or is longer than 2048 characters. A resolver for a registry on a chain returns the bytes it read and writes no decoder.
+- **The forms in the table** were read from Orivon's source at the synced commit, and no test here checks them against it (provisional).
 
 A registry that stores EIP-1577 contenthashes returns them as a `contentHash` record. A registry that stores a CID returns an `ipfs` record or an `ownerDefault`.
 
