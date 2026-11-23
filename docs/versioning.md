@@ -84,7 +84,7 @@ A release re-syncs from Orivon's public repository, so that no published package
 
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#releasing) says how a release runs, and [how a change is made](../CONTRIBUTING.md#making-a-change).
 
-In Orivon's docs: [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md), the rules for types, entries and grants that the compatibility table records.
+In Orivon's docs: [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md), the rules for types, entries and grants that the compatibility table records.
 
 ---
 

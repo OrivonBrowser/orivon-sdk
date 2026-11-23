@@ -135,6 +135,18 @@ function newSetItems (source: ts.SourceFile, name: string, suffixes: readonly st
   })
 }
 
+/** The members of `RESERVED_SCHEME_PREFIXES`: string literals, or the name of a top-level `const` of the file that holds one (`ORVINT_SCHEME`). */
+function schemePrefixes (source: ts.SourceFile, prefixes: ts.Expression): string[] {
+  const list = unwrap(prefixes)
+  if (!ts.isArrayLiteralExpression(list)) return stringList(prefixes, RESERVED_NAMES, 'RESERVED_SCHEME_PREFIXES')
+  return list.elements.map((element, index) => {
+    const value = unwrap(element)
+    const named = ts.isIdentifier(value) ? constInitializer(source, value.text) : undefined
+    const text = literalOf(named ?? element, RESERVED_NAMES, `RESERVED_SCHEME_PREFIXES[${String(index)}]`)
+    return typeof text === 'string' ? text : fail(RESERVED_NAMES, `RESERVED_SCHEME_PREFIXES[${String(index)}] is not a string literal (${normalized(element, source)})`)
+  })
+}
+
 /** The reserved top-level domains, address schemes and scheme prefixes, each as the source's own literal lists them. */
 export function readReservedNames (text: string): ReservedNames {
   const source = parseSource(text, RESERVED_NAMES)
@@ -146,7 +158,7 @@ export function readReservedNames (text: string): ReservedNames {
   return {
     topLevelDomains: unique(newSetItems(source, 'RESERVED_TOP_LEVEL_DOMAINS', stringList(home, RESERVED_NAMES, 'HOME_NETWORK_SUFFIXES'))),
     schemes: unique(newSetItems(source, 'RESERVED_SCHEMES', undefined)),
-    schemePrefixes: unique(stringList(prefixes, RESERVED_NAMES, 'RESERVED_SCHEME_PREFIXES'))
+    schemePrefixes: unique(schemePrefixes(source, prefixes))
   }
 }
 

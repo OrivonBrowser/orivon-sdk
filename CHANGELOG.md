@@ -315,3 +315,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced from Orivon at 389060ba5 (no release)
 - Synced the listing reader from the Store site at 373f89c72
 - Synced from Orivon at 53b541ee7 (no release)
+- Synced from Orivon at be57186ef (no release)

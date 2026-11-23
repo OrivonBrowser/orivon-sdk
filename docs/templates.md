@@ -50,7 +50,7 @@ What each command checks, writes and prints: [`packages/sdk/commands.md`](../pac
 | [Types and codes](types-and-codes.md) | Your integration is none of the eight |
 | [The command line](cli.md) | You want every flag and exit code |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md), what each integration type is and supplies.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md), what each integration type is and supplies.
 
 ---
 

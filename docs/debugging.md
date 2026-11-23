@@ -26,7 +26,7 @@ A bug report made at `orivon://report` carries the browser's log, which holds a 
 
 ### The relay budget
 
-This table is the one home of these numbers. The constants are `HOST_CONSOLE_LINES_PER_MINUTE` and `HOST_CONSOLE_MESSAGE_LIMIT` in Orivon's [`host-console.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/main/integration-host/host-console.ts).
+This table is the one home of these numbers. The constants are `HOST_CONSOLE_LINES_PER_MINUTE` and `HOST_CONSOLE_MESSAGE_LIMIT` in Orivon's [`host-console.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integration-host/host-console.ts).
 
 | Limit | Value |
 |---|---|
@@ -58,14 +58,14 @@ Log what a person fixing the integration needs, once.
 
 | Line | Means |
 |---|---|
-| `[integrations] <name> failed its tests for <code>: <function> <reason>[; <function> <reason>]` | At install, a vector of a code failed. Source: [`conformance-at-install.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/main/integrations/conformance-at-install.ts). `orivon-sdk test` prints the same line. |
-| `[use] <asker> <method> <asked> failed: <code>: <message>` | A call through `use` ended in an error: `invalid`, `unavailable`, `limit`, `denied` or `timeout`. The message is cut at 300 characters. Source: [`use.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/broker/transport/dispatch/use.ts) |
+| `[integrations] <name> failed its tests for <code>: <function> <reason>[; <function> <reason>]` | At install, a vector of a code failed. Source: [`conformance-at-install.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integrations/conformance-at-install.ts). `orivon-sdk test` prints the same line. |
+| `[use] <asker> <method> <asked> failed: <code>: <message>` | A call through `use` ended in an error: `invalid`, `unavailable`, `limit`, `denied` or `timeout`. The message is cut at 300 characters. Source: [`use.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/broker/transport/dispatch/use.ts) |
 | `[integration-host] <principal> <code>.<function> failed (<kind>): <message>` | A call to your integration ended in an error. `<kind>` is `invalid`, `unavailable`, `limit` or `timeout`, and `<message>` is the text of your `refuse(...)` or thrown error, cut to one line of 2,048 characters. A host writes 20 such lines a minute, then one line saying the rest are left out. This line is only in those builds |
 | `[integration-host] <principal> use(<code>) -> null: <reason>` | A call to `use` answered `null`: `not granted`, or `unavailable, nothing answers this code` |
-| `[integration-host] <principal> is failing: <words>` | Three strikes in ten minutes made it Failing ([strikes](#strikes)). Source: [`lifetime-manager.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/main/integration-host/lifetime-manager.ts) |
+| `[integration-host] <principal> is failing: <words>` | Three strikes in ten minutes made it Failing ([strikes](#strikes)). Source: [`lifetime-manager.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integration-host/lifetime-manager.ts) |
 | `[integration-host] <principal>: its implementation of <code> lacks <functions>, so <code> is not routed to it` | The page provided the code without every function the Standard defines: provide all of them. |
 | `[integration-host] <principal>: its background run ended`, and ` (<failure>)` when it failed | A `background` integration stopped |
-| `[orivon][integration-host <label>] the renderer died: <reason> (exit <code>)` | The hidden page crashed. Source: [`host-view.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/main/integration-host/host-view.ts) |
+| `[orivon][integration-host <label>] the renderer died: <reason> (exit <code>)` | The hidden page crashed. Source: [`host-view.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integration-host/host-view.ts) |
 
 ### Strikes
 
@@ -76,7 +76,7 @@ Log what a person fixing the integration needs, once.
 
 ## Health states
 
-The Integrations page shows one state for each row, as [`model.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/renderer/pages/integrations/model.ts) words them:
+The Integrations page shows one state for each row, as [`model.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/renderer/pages/integrations/model.ts) words them:
 
 | State | Meaning |
 |---|---|
@@ -91,7 +91,7 @@ The Integrations page shows one state for each row, as [`model.ts`](https://gith
 
 The install runs the plan before it asks the person, and a refusal leaves no row, record or file. `orivon-sdk check` finds most of these first.
 
-The words are the browser's, from [`install-refusals.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/main/integrations/install-refusals.ts), with `<...>` for what varies.
+The words are the browser's, from [`install-refusals.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integrations/install-refusals.ts), with `<...>` for what varies.
 
 | The browser says | What it means and what to do |
 |---|---|
@@ -128,7 +128,7 @@ A vector that fails does not refuse the plan. It is a failed check, and it print
 
 A file the manifest does not list is a missing asset: run `orivon-sdk hash`. [traps.md](../skills/orivon-integration/traps.md) lists the mistakes this repository's own tests have shown.
 
-In Orivon's docs: [Integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integration-hosting.md), how a hosted page is run and sealed; [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md), the rules behind the install refusals.
+In Orivon's docs: [Integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integration-hosting.md), how a hosted page is run and sealed; [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md), the rules behind the install refusals.
 
 ---
 

@@ -144,7 +144,7 @@ The browser installs the folder the way it installs a site's, with the same chec
 - **Reload.** The card says "Reloading..." while it works. A folder that now declares more entries asks to add the new ones, and one that dropped entries asks before removing them. The card then says what changed: "Added <names>.", "Updated <names>." or "Removed <names>.". These words are those of Orivon builds newer than the synced one.
 - **The card's title** is the integration's name, with the folder's path as a detail line. An older Orivon may not load a folder: `orivon-sdk dev --recipe` is the way there.
 
-In Orivon's docs: [Integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/standard-boundary-module.md), what an official code is and where its boundary sits.
+In Orivon's docs: [Integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/standard-boundary-module.md), what an official code is and where its boundary sits.
 
 ---
 

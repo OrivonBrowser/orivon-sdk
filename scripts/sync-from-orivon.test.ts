@@ -210,7 +210,7 @@ describe('runSync', () => {
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]?.publicSuffixList).toEqual({ package: 'tldts', version: '7.4.16' })
     const next = await commitFiles(checkout, { 'package.json': JSON.stringify({ name: 'orivon', dependencies: { tldts: '^7.5.0' } }) })
     setPublic(checkout, next)
-    await expect(runSync({ checkout, root, now: LATER })).rejects.toThrow(`package.json at ${next} of ${checkout} does not pin "tldts" to one exact version in its dependencies`)
+    await expect(runSync({ checkout, root, now: LATER })).rejects.toThrow(`package.json at ${next} of ${checkout} does not pin "tldts" to one exact version in its dependencies or devDependencies`)
     expect((await sourceOf(root)).commit).toBe(commit)
   })
 

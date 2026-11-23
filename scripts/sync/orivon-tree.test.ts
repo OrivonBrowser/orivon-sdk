@@ -42,13 +42,18 @@ describe('pinnedVersion', () => {
   it('stops, naming the package, when it is a range, a tag, absent or not a string', async () => {
     for (const value of ['^7.4.16', '~7.4.16', '>=7.0.0', 'latest', '7.4', 'github:org/tldts', undefined, 7]) {
       const { root, commit } = await makeCheckout({ 'package.json': manifest(value === undefined ? { other: '1.0.0' } : { tldts: value }) })
-      expect(await failureOf(() => pinnedVersion(root, commit, 'tldts')), String(value)).toContain('does not pin "tldts" to one exact version in its dependencies')
+      expect(await failureOf(() => pinnedVersion(root, commit, 'tldts')), String(value)).toContain('does not pin "tldts" to one exact version in its dependencies or devDependencies')
     }
   })
 
-  it('does not take a version from the development dependencies', async () => {
+  it('takes the version from the development dependencies, where the browser lists the libraries it bundles', async () => {
     const { root, commit } = await makeCheckout({ 'package.json': JSON.stringify({ devDependencies: { tldts: '7.4.16' } }) })
-    expect(await failureOf(() => pinnedVersion(root, commit, 'tldts'))).toContain('does not pin "tldts"')
+    expect(await pinnedVersion(root, commit, 'tldts')).toBe('7.4.16')
+  })
+
+  it('stops on a range in the development dependencies too', async () => {
+    const { root, commit } = await makeCheckout({ 'package.json': JSON.stringify({ devDependencies: { tldts: '^7.4.16' } }) })
+    expect(await failureOf(() => pinnedVersion(root, commit, 'tldts'))).toContain('does not pin "tldts" to one exact version')
   })
 
   it('stops when the commit has no package.json, or one that is not JSON', async () => {
