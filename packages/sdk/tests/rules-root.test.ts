@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { nameOf } from '../src/compat.ts'
 import { problem, warning } from '../src/findings.ts'
 import { rootShapeRule } from '../src/integration-shape.ts'
-import { apiVersionRule, assetsRule, capabilitiesRule, declarationCountsRule, entryRule, idRule, nameRule, unlistedAssetsRule, versionRule } from '../src/rules/root.ts'
+import { apiVersionRule, assetsRule, capabilitiesRule, declarationCountsRule, entryRule, idRule, nameRule, supportRule, unlistedAssetsRule, versionRule } from '../src/rules/root.ts'
 import { MANIFEST_PATH } from '../src/site.ts'
 import * as words from '../src/words.ts'
 import { REAL, context, withRoot } from './support.ts'
@@ -12,7 +12,7 @@ const bad = (what: string): ReturnType<typeof problem>[] => [problem(MANIFEST_PA
 describe('the good manifest', () => {
   it('passes every root rule', () => {
     const ctx = context()
-    for (const rule of [rootShapeRule, apiVersionRule, idRule, nameRule, versionRule, entryRule, capabilitiesRule, assetsRule, unlistedAssetsRule, declarationCountsRule]) expect(rule(ctx)).toEqual([])
+    for (const rule of [rootShapeRule, apiVersionRule, idRule, nameRule, versionRule, entryRule, capabilitiesRule, supportRule, assetsRule, unlistedAssetsRule, declarationCountsRule]) expect(rule(ctx)).toEqual([])
   })
 })
 
@@ -164,5 +164,48 @@ describe('rootShapeRule', () => {
   it('holds a member that lists its words to them', () => {
     expect(rootShapeRule(withRoot((manifest) => { manifest['consentGranularity'] = 'maybe' }))).toEqual(bad(words.mustBeOneOf('consentGranularity', ['all-or-nothing', 'per-capability'], 'maybe')))
     expect(rootShapeRule(withRoot((manifest) => { manifest['consentGranularity'] = 'per-capability' }))).toEqual([])
+  })
+})
+
+describe('supportRule', () => {
+  const supportFindings = (support: unknown, options: Parameters<typeof withRoot>[2] = {}): ReturnType<typeof supportRule> => supportRule(withRoot((manifest) => { manifest['support'] = support }, {}, options))
+  const AT = 'support.issues'
+
+  it('takes a manifest with no support, and one whose issues is an https address', () => {
+    expect(supportRule(withRoot(() => {}))).toEqual([])
+    expect(supportFindings({ issues: 'https://github.com/acme/names/issues' })).toEqual([])
+    expect(supportFindings({ issues: 'https://acme.org', other: 1 })).toEqual([])
+  })
+
+  it('refuses a support that is no object, in the browser\'s words', () => {
+    for (const support of [null, 'https://acme.org', 7, ['https://acme.org'], true]) expect(supportFindings(support), String(support)).toEqual(bad(words.supportNotObject(support)))
+    expect(supportFindings(null)).toEqual(bad('support must be an object, got null'))
+    expect(supportFindings([])).toEqual(bad('support must be an object, got an array of length 0'))
+  })
+
+  it('refuses a support with no issues, and an issues that is no text', () => {
+    expect(supportFindings({})).toEqual(bad('support.issues is required when support is present'))
+    expect(supportFindings({ other: 'https://acme.org' })).toEqual(bad(words.SUPPORT_NEEDS_ISSUES))
+    expect(supportFindings({ issues: 7 })).toEqual(bad('support.issues must be a string, got 7'))
+    expect(supportFindings({ issues: null })).toEqual(bad(words.mustBeString(AT, null)))
+  })
+
+  it('holds issues to the https rule with the words of every reason, as an integration\'s address is held', () => {
+    expect(supportFindings({ issues: 'http://acme.org/issues' })).toEqual(bad(words.httpsUrlRefused(AT, words.HTTPS_URL_SCHEME, 'http://acme.org/issues')))
+    expect(supportFindings({ issues: 'mailto:help@acme.org' })).toEqual(bad(words.httpsUrlRefused(AT, words.HTTPS_URL_SCHEME, 'mailto:help@acme.org')))
+    expect(supportFindings({ issues: 'help@acme.org' })).toEqual(bad(words.httpsUrlRefused(AT, words.HTTPS_URL_NOT_ABSOLUTE, 'help@acme.org')))
+    expect(supportFindings({ issues: 'https://u:p@acme.org' })).toEqual(bad(words.httpsUrlRefused(AT, words.HTTPS_URL_CREDENTIALS, 'https://u:p@acme.org')))
+    expect(supportFindings({ issues: 'https://acme.org/a b' })).toEqual(bad(words.httpsUrlRefused(AT, words.HTTPS_URL_UNSAFE, 'https://acme.org/a b')))
+    expect(supportFindings({ issues: '' })).toEqual(bad(words.httpsUrlRefused(AT, words.httpsUrlLength(2048), '')))
+    expect(supportFindings({ issues: 'http://acme.org/issues' })).toEqual(bad('support.issues must be an https: URL written with "https://": "http://acme.org/issues"'))
+  })
+
+  it('is left off for an entry synced before the table held the rule', () => {
+    const old = { ...REAL }
+    delete old.supportIssuesRule
+    expect(supportFindings({ issues: 'http://acme.org' }, { target: old })).toEqual([])
+    const noHttps = { ...REAL }
+    delete noHttps.httpsUrlRule
+    expect(supportFindings({ issues: 'http://acme.org' }, { target: noHttps })).toEqual([])
   })
 })

@@ -162,6 +162,10 @@ export const HTTPS_URL_NOT_ABSOLUTE = 'is not an absolute URL'
 export const HTTPS_URL_SCHEME = 'must be an https: URL written with "https://"'
 export const HTTPS_URL_CREDENTIALS = 'must not carry a user name or password'
 export const httpsUrlRefused = (at: string, reason: string, got: string): string => `${at} ${reason}: ${shown(got)}`
+export const searchUrlPlaceholder = (at: string, placeholder: string, got: string): string => `${at}.url must carry the query exactly once, as ${placeholder}: ${shown(got)}`
+export const endpointNotOrigin = (at: string, got: string): string => `${at}.endpoint must be the address of a server alone on the default port, such as https://host, got ${shown(got)}`
+export const supportNotObject = (got: unknown): string => `support must be an object, got ${shown(got)}`
+export const SUPPORT_NEEDS_ISSUES = 'support.issues is required when support is present'
 export const textUnsafe = (path: string): string => `${path} contains an unsafe character (a control code, bidi override or zero-width character)`
 export const textBlank = (path: string): string => `${path} must contain a non-whitespace character`
 export const listTooLong = (path: string, count: number, max: number): string => `${path} has ${String(count)} entries, more than the ${String(max)} allowed`
