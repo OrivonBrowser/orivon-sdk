@@ -1,6 +1,6 @@
 // The part of the small Orivon (orivon-fixture.ts) that holds the data rules: the pin file's CID pattern, the catalogue feed's content address,
-// the install's checks of a feed and a provider and the words they refuse a feed in, and the client that files a verdict in a bucket. Each is
-// Orivon's own file cut to the statements the sync reads.
+// the install's checks of a feed and a provider and the words they refuse a feed in, the client that files a verdict in a bucket, and the host a
+// folder loaded for testing is served at with the rule that lets its words into the log. Each is Orivon's own file cut to the statements the sync reads.
 
 export const PIN_SOURCE = `/** A CIDv1 in its default base32 string form. */
 export const CID_PATTERN = /^b[a-z2-7]{20,200}$/
@@ -116,5 +116,47 @@ export function findEvaluation (file: unknown, subject: ScoreSubject, bucket: st
   const entry: unknown = entries.find((item) => isFields(item) && item['id'] === id)
   if (!isFields(entry)) return { kind: 'none' }
   return { kind: 'found', evaluation: entry }
+}
+`
+
+export const UNPACKED_ORIGIN_SOURCE = `/** The name every unpacked origin lies under. */
+export const UNPACKED_HOST = 'unpacked.invalid'
+
+const MAX_LABEL = 63
+const HASH_CHARS = 8
+const MAX_NAME = MAX_LABEL - HASH_CHARS - 1
+
+const SLUG = new RegExp(\`^[a-z0-9](?:[a-z0-9-]{0,\${String(MAX_NAME - 2)}}[a-z0-9])?-[0-9a-f]{\${String(HASH_CHARS)}}$\`)
+
+export function isUnpackedHost (host: string): boolean {
+  const name = host.toLowerCase().replace(/\\.$/, '')
+  const suffix = \`.\${UNPACKED_HOST}\`
+  return name.endsWith(suffix) && SLUG.test(name.slice(0, -suffix.length))
+}
+`
+
+export const FAILURE_LOG_SOURCE = `import { parsePrincipal } from '../../broker/policy/principal.js'
+import { isUnpackedHost } from '../../integrations/unpacked-origin.js'
+
+export function isLoadedForTesting (principal: Principal): boolean {
+  const parsed = parsePrincipal(principal)
+  if (parsed?.kind !== 'integration') return false
+  try {
+    const origin = new URL(parsed.origin)
+    return origin.protocol === 'https:' && isUnpackedHost(origin.hostname)
+  } catch {
+    return false
+  }
+}
+
+export function createFailureLog (principal: Principal, write: ((message: string) => void) | undefined, now: () => number): FailureLog {
+  const say = createHostConsoleLimit((text) => { write?.(text) }, now, { messageLimit: 2560, leftOut: 'more lines are left out' })
+  const note: FailureLog['note'] = (what, code, words) => { say(\`[integration-host] \${principal} \${what} failed (\${code})\${words === undefined ? '' : \`: \${words}\`}\`) }
+  const ownText = isLoadedForTesting(principal)
+  return {
+    note,
+    replied: (what, code, detail) => { note(what, code, ownText ? detail : undefined) },
+    refused: (what, error) => failureOf(error)
+  }
 }
 `

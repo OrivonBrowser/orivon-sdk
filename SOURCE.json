@@ -3,7 +3,7 @@
   "commit": "be57186effd5050de84a18b242632df7523a46f4",
   "orivonVersion": null,
   "published": false,
-  "syncedAt": "2026-11-23T14:27:50.539Z",
+  "syncedAt": "2026-11-23T15:09:11.299Z",
   "files": {
     "packages/contracts/src/account-descriptors.ts": {
       "from": "src/contracts/account-descriptors.ts",
@@ -390,6 +390,11 @@
       "upstream": "sha256:15629d7779bd1def0f8c23f96c1ab1e4c6ada34e04418d46e53431a4d09149b9",
       "here": "sha256:15629d7779bd1def0f8c23f96c1ab1e4c6ada34e04418d46e53431a4d09149b9"
     },
+    "scripts/sync/compat-inputs/be57186ef/channel-failure-log.ts": {
+      "from": "src/main/integration-host/channel-failure-log.ts",
+      "upstream": "sha256:cc3ae2d17b8b96cec341a0b0dd105f48bcaecf9d0cd907301d3f0adc0b3d43fa",
+      "here": "sha256:cc3ae2d17b8b96cec341a0b0dd105f48bcaecf9d0cd907301d3f0adc0b3d43fa"
+    },
     "scripts/sync/compat-inputs/be57186ef/install-plan.ts": {
       "from": "src/main/integrations/install-plan.ts",
       "upstream": "sha256:caf4e59b0516387141035e032e58d7c4883ccbffcd82a24beb6b29a4d9537c3c",
@@ -469,11 +474,16 @@
       "from": "src/loader/manifest/support.ts",
       "upstream": "sha256:dd24c4ddfd1efe52a933020d89fcc57c7d2a250ada4db1c7404b12f28117833f",
       "here": "sha256:dd24c4ddfd1efe52a933020d89fcc57c7d2a250ada4db1c7404b12f28117833f"
+    },
+    "scripts/sync/compat-inputs/be57186ef/unpacked-origin.ts": {
+      "from": "src/integrations/unpacked-origin.ts",
+      "upstream": "sha256:2ab872a8a6122f65b561124afd60b71a8ba3893a7426a12cc57b0f3cb41bdf9e",
+      "here": "sha256:2ab872a8a6122f65b561124afd60b71a8ba3893a7426a12cc57b0f3cb41bdf9e"
     }
   },
   "generated": {
     "packages/standards/generated/codes.ts": "sha256:5b051a25c152585aa256a774f1005cc30b50471c4136a690d260fdcc4a2b0c56",
-    "packages/standards/generated/compat.json": "sha256:e72cb0af975837bf63a3026b04bfef1a8dad0c8ea27a6ac51b2b118e6eb53547"
+    "packages/standards/generated/compat.json": "sha256:f705d7ee3f419e33388b37529b14e33f060328d8537e7373e968f51f740b2d17"
   },
   "store": {
     "repository": null,

@@ -1987,7 +1987,7 @@
       "commit": "be57186effd5050de84a18b242632df7523a46f4",
       "orivonVersion": null,
       "published": false,
-      "syncedAt": "2026-11-23T14:27:50.539Z",
+      "syncedAt": "2026-11-23T15:09:11.299Z",
       "runnable": {
         "account": [
           "page"
@@ -3042,6 +3042,11 @@
           2
         ],
         "algorithm": "sha256"
+      },
+      "unpackedHostRule": {
+        "protocol": "https:",
+        "host": "unpacked.invalid",
+        "slug": "^[a-z0-9](?:[a-z0-9-]{0,52}[a-z0-9])?-[0-9a-f]{8}$"
       },
       "publicSuffixList": {
         "package": "tldts",

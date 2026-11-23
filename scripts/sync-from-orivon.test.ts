@@ -149,6 +149,7 @@ describe('runSync', () => {
     expect(result.removed).toEqual([
       'packages/contracts/src/a.ts',
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/catalogue-feed.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/channel-failure-log.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/install-plan.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integration-types.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integration-values.ts`,
@@ -164,10 +165,12 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/run-refusals.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/score-provider-client.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/score-provider.ts`,
-      `scripts/sync/compat-inputs/${first.slice(0, 9)}/support.ts`
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/support.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/unpacked-origin.ts`
     ])
     expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([
       `${next.slice(0, 9)}/catalogue-feed.ts`,
+      `${next.slice(0, 9)}/channel-failure-log.ts`,
       `${next.slice(0, 9)}/install-plan.ts`,
       `${next.slice(0, 9)}/integration-types.ts`,
       `${next.slice(0, 9)}/integration-values.ts`,
@@ -183,14 +186,15 @@ describe('runSync', () => {
       `${next.slice(0, 9)}/run-refusals.ts`,
       `${next.slice(0, 9)}/score-provider-client.ts`,
       `${next.slice(0, 9)}/score-provider.ts`,
-      `${next.slice(0, 9)}/support.ts`
+      `${next.slice(0, 9)}/support.ts`,
+      `${next.slice(0, 9)}/unpacked-origin.ts`
     ])
     expect(await sourceOf(root)).toMatchObject({ commit: next, orivonVersion: '0.5.0', syncedAt: '2026-09-09T09:09:09.000Z' })
     const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8')
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/18 new, 1 changed, \d+ unchanged, 18 removed; 1 of 2 generated files rewritten/)
+    expect(summarize(result)).toMatch(/20 new, 1 changed, \d+ unchanged, 20 removed; 1 of 2 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -203,6 +207,7 @@ describe('runSync', () => {
     expect((await sourceOf(root)).commit).toBe(next)
     expect(result.files.filter((entry) => entry.status !== 'same').map((entry) => entry.to)).toEqual([
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/catalogue-feed.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/channel-failure-log.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/install-plan.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integration-types.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integration-values.ts`,
@@ -218,7 +223,8 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/run-refusals.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/score-provider-client.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/score-provider.ts`,
-      `scripts/sync/compat-inputs/${next.slice(0, 9)}/support.ts`
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/support.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/unpacked-origin.ts`
     ])
     expect(result.generated.map((entry) => entry.status)).toEqual(['same', 'changed'])
   })
