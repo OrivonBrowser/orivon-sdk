@@ -45,6 +45,12 @@ export interface CompatEntry {
   endpointOriginRule?: { pattern: string, records: string[], localHosts: string[] }
   /** Whether the manifest root's `support.issues` is held to the https rule; an entry synced before the field existed leaves the rule off. */
   supportIssuesRule?: true
+  /** What the `address` of a Web3 Score provider and the `feed` of a catalogue may be: an ipfs:// address (a CID of either pattern), an ENS name of at most `maxEthName` characters, or an https: address; an entry synced before the field existed leaves the rule off. */
+  addressRule?: { cid: string, cidV0: string, ethName: string, maxEthName: number }
+  /** What the install does with a catalogue's `feed`: it reads it only at `ipfs://` and a CID, and refuses it in `refusal` otherwise; a feed file carries `format` and weighs at most `maxBytes`. An entry synced before the field existed leaves the rule off. */
+  feedRule?: { format: string, maxBytes: number, refusal: string }
+  /** Where a Web3 Score provider's files are (the folder of the address, then `folder` under it), the subjects it is asked for, the lengths of a bucket's name and the hash a bucket is the start of; an entry synced before the field existed leaves the rule off. */
+  scoreFilesRule?: { folder: string, subjects: string[], hexChars: number[], algorithm: string }
   /** The package the browser asks which top-level domains the internet's DNS answers, and its version; an entry synced before the field existed says nothing. */
   publicSuffixList?: { package: string, version: string }
 }

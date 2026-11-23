@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
+import { loadCompat } from '../packages/sdk/src/compat.ts'
 import * as words from '../packages/sdk/src/words.ts'
 
 const SOURCE = JSON.parse(await readFile(join(REPO_ROOT, 'SOURCE.json'), 'utf8')) as { commit: string }
@@ -41,5 +42,15 @@ describe('the words of the address rules, as the browser\'s source recorded for 
 
   it('has the sentence of an endpoint that is no server alone, as the data-gathering reader gives it', async () => {
     expect(await recorded('integration-types.ts')).toContain(rejecting(withValue(words.endpointNotOrigin('${path}', GOT), 'endpoint')))
+  })
+
+  it('has the sentence of an address that is none of an ipfs:// address, an ENS name and an https: URL, as address gives it', async () => {
+    expect(await recorded('integration-values.ts')).toContain(rejecting(withValue(words.addressRefused('${path}.${key}', GOT), 'value')))
+  })
+
+  it('has the words the compat entry holds for a feed the install refuses in the install\'s own source', async () => {
+    const refusal = loadCompat().at(-1)?.feedRule?.refusal
+    expect(refusal).toBeDefined()
+    expect(await recorded('run-refusals.ts')).toContain(`'${(refusal ?? '').replaceAll("'", "\\'")}'`)
   })
 })

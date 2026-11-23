@@ -8,6 +8,8 @@ import { DATA_WHEN_NO_CODE, readBundleEntries, readEngineFirstRule, readHostingR
 import type { HostingRule } from './compat-sources.ts'
 import { checkHttpsUrlReader, readEndpointOriginRule, readSearchUrlRule, readSupportIssuesRule } from './compat-manifest-rules.ts'
 import type { EndpointOriginRule } from './compat-manifest-rules.ts'
+import { readAddressRule, readFeedRule, readScoreFilesRule } from './compat-data-rules.ts'
+import type { AddressRule, FeedRule, ScoreFilesRule } from './compat-data-rules.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape, readNetNeedShape } from './compat-contracts.ts'
 import type { ContractConstants, IntegrationShape, ManifestShape, ShapeProperty, SourceText } from './compat-contracts.ts'
 import { fail } from './ts-source.ts'
@@ -59,6 +61,12 @@ export interface CompatEntry {
   endpointOriginRule: EndpointOriginRule
   /** That the manifest root's `support.issues` is held to the https rule (`readSupport`). */
   supportIssuesRule: true
+  /** What the `address` of a Web3 Score provider and the `feed` of a catalogue may be: an ipfs:// address, an ENS name or an https: address (`address`). */
+  addressRule: AddressRule
+  /** What a catalogue's `feed` must be for the install to read it (`contentAddress`): `ipfs://` and a CID, and how a feed file is told in a bundle. */
+  feedRule: FeedRule
+  /** Where a Web3 Score provider's files are and which bucket a verdict is filed in (`bucketOf`). */
+  scoreFilesRule: ScoreFilesRule
   /** The package whose public suffix list decides which top-level domains the internet's DNS answers (`isEngineFirstNamespace`), and the version Orivon pins it to. */
   publicSuffixList: { package: string, version: string }
   /** Whether this Orivon can load an integration from a folder on the computer (`DEVELOPER_MODE_DIR` exists at the commit). The name is the field's, not a screen's. */
@@ -90,6 +98,16 @@ export interface CompatInputs {
   integrationTypesSource: string
   /** `src/loader/manifest/integration-values.ts`, where `httpsUrl` puts an integration's address through `httpsUrlRejection`. */
   integrationValuesSource: string
+  /** `src/broker/policy/pin.ts`, where `CID_PATTERN` is. */
+  pinSource: string
+  /** `src/integrations/catalogue-feed.ts`, where `contentAddress` and the format of a feed are. */
+  catalogueFeedSource: string
+  /** `src/main/integrations/provider-checks.ts`, where the install asks a feed and a provider, and `src/main/integrations/run-refusals.ts`, the words it refuses a feed in. */
+  providerChecksSource: string
+  runRefusalsSource: string
+  /** `src/main/browsing/score-provider-client.ts`, where `bucketOf` is, and `src/trust/score-provider.ts`, where a description and a bucket file are read. */
+  scoreClientSource: string
+  scoreProviderSource: string
   publicSuffixVersion: string
   developerMode: boolean
   officialCodes: readonly string[]
@@ -160,6 +178,9 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     searchUrlRule: readSearchUrlRule(inputs.integrationTypesSource),
     endpointOriginRule: readEndpointOriginRule(inputs.integrationTypesSource),
     supportIssuesRule: readSupportIssuesRule(inputs.httpsUrlSource, inputs.manifestParser),
+    addressRule: readAddressRule(inputs.integrationValuesSource, inputs.integrationTypesSource, inputs.pinSource),
+    feedRule: readFeedRule(inputs.catalogueFeedSource, inputs.providerChecksSource, inputs.runRefusalsSource, inputs.integrationValuesSource),
+    scoreFilesRule: readScoreFilesRule(inputs.scoreClientSource, inputs.providerChecksSource, inputs.scoreProviderSource),
     publicSuffixList: { package: readEngineFirstRule(inputs.engineRuleSource).package, version: inputs.publicSuffixVersion },
     developerMode: inputs.developerMode
   }

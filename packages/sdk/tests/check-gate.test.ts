@@ -33,20 +33,20 @@ describe('checkGate', () => {
     for (const namespaces of [['.acme'], ['.box']]) {
       const root = await hashed([{ ...NAMES, namespaces }])
       const { prepared } = await prepare(root)
-      expect(checkGate(prepared as NonNullable<typeof prepared>, 'orivon-sdk pack')).toEqual([])
+      expect(await checkGate(prepared as NonNullable<typeof prepared>, 'orivon-sdk pack')).toEqual([])
     }
   })
 
   it('names the count and the command, once, for a project check finds problems in', async () => {
     const root = await hashed([{ ...NAMES, namespaces: ['.-bad'], codes: ['NAMES_9_9'] }])
     const { prepared } = await prepare(root)
-    expect(checkGate(prepared as NonNullable<typeof prepared>, 'orivon-sdk pack')).toEqual([problem(MANIFEST_PATH, words.checkFirst(2, 'orivon-sdk pack'))])
+    expect(await checkGate(prepared as NonNullable<typeof prepared>, 'orivon-sdk pack')).toEqual([problem(MANIFEST_PATH, words.checkFirst(2, 'orivon-sdk pack'))])
   })
 
   it('names a target this SDK holds no entry for as the project file\'s problem, as check does', async () => {
     const root = await hashed([NAMES], { sdk: 1, orivon: 'v9.9.9' })
     const { prepared } = await prepare(root)
-    expect(checkGate(prepared as NonNullable<typeof prepared>, 'orivon-sdk pack', TABLE)).toEqual([problem(words.CONFIG_FILE, words.configOrivon('v9.9.9', TABLE.map((entry) => entry.orivonVersion ?? entry.commit.slice(0, 9))))])
+    expect(await checkGate(prepared as NonNullable<typeof prepared>, 'orivon-sdk pack', TABLE)).toEqual([problem(words.CONFIG_FILE, words.configOrivon('v9.9.9', TABLE.map((entry) => entry.orivonVersion ?? entry.commit.slice(0, 9))))])
   })
 
   it('says it in the words of the SDK, once for one problem and once for several', () => {

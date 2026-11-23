@@ -3,6 +3,9 @@
 // lists, the files of the bundle hash and two official modules. Every path is Orivon's own.
 // And a small Store site, of the three files the sync takes from it.
 import type { StandardModule } from '../../packages/standards/src/module-format.ts'
+import { CATALOGUE_FEED_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE } from './orivon-fixture-data.ts'
+
+export { CATALOGUE_FEED_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE }
 
 export const MODULE_NAMES = {
   format: 'orivon-standard/1',
@@ -279,7 +282,7 @@ export function readSupport (value: Record<string, unknown>): { readonly issues:
 }
 `
 
-export const INTEGRATION_TYPES_SOURCE = `import { httpsUrl, compact, stringList, skip } from './integration-values.js'
+export const INTEGRATION_TYPES_SOURCE = `import { address, httpsUrl, compact, stringList, skip } from './integration-values.js'
 import { describeValue, reject } from './manifest.js'
 
 function searchUrl (raw: Fields, path: string): string {
@@ -304,12 +307,28 @@ export const TYPE_READERS = {
     if (endpoint !== undefined && records?.some((record) => record === 'ipfs' || record === 'bzz') && (!ORIGIN_ONLY.test(endpoint) || nonDefaultPortOffComputer(endpoint))) reject(\`\${path}.endpoint must be the address of a server alone on the default port, such as https://host, got \${describeValue(endpoint)}\`)
     return compact({ records, endpoint })
   },
+  'web3-score': (raw, path) => compact({
+    address: address(raw, path, 'address'),
+    outputs: stringList(raw, path, 'outputs', (item, at) => { if (!OUTPUT_KIND.test(item)) reject(\`\${at} must be a lower-case word, got \${describeValue(item)}\`) }, false, MAX_OUTPUTS)
+  }),
+  catalogue: (raw, path) => ({ feed: address(raw, path, 'feed') }),
   search: (raw, path) => compact({ url: searchUrl(raw, path), suggest: httpsUrl(raw, path, 'suggest') })
 }
 `
 
 export const INTEGRATION_VALUES_SOURCE = `import { httpsUrlRejection } from './support.js'
 import { describeValue, reject } from './manifest.js'
+import { CID_PATTERN } from '../../broker/policy/pin.js'
+
+const ETH_NAME = /^(?:[a-z0-9-]{1,63}\\.)+eth$/
+const CIDV0 = /^Qm[1-9A-HJ-NP-Za-km-z]{44}$/
+const MAX_ETH_NAME = 253
+
+function ipfsAddress (value: string): boolean {
+  if (!value.startsWith('ipfs://')) return false
+  const cid = value.slice('ipfs://'.length)
+  return CID_PATTERN.test(cid) || CIDV0.test(cid)
+}
 
 export function httpsUrl (raw: Fields, path: string, key: string, required = false): string | undefined {
   const value = present(raw, key)
@@ -317,6 +336,18 @@ export function httpsUrl (raw: Fields, path: string, key: string, required = fal
   if (typeof value !== 'string') reject(\`\${path}.\${key} must be a string, got \${describeValue(value)}\`)
   const problem = httpsUrlRejection(value)
   if (problem !== null) reject(\`\${path}.\${key} \${problem}: \${describeValue(value)}\`)
+  return value
+}
+
+/** Where published results live: an \`ipfs://\` address, an ENS name or an https URL. */
+export function address (raw: Fields, path: string, key: string): string {
+  const value = present(raw, key)
+  if (value === undefined) reject(\`\${path}.\${key} is required\`)
+  if (typeof value !== 'string') reject(\`\${path}.\${key} must be a string, got \${describeValue(value)}\`)
+  const named = value.length <= MAX_ETH_NAME && ETH_NAME.test(value)
+  if (!named && !ipfsAddress(value) && httpsUrlRejection(value) !== null) {
+    reject(\`\${path}.\${key} must be an ipfs:// address, an ENS name or an https: URL, got \${describeValue(value)}\`)
+  }
   return value
 }
 `
@@ -368,6 +399,12 @@ export function orivonTree (): Record<string, string> {
     'src/loader/manifest/support.ts': HTTPS_URL_SOURCE,
     'src/loader/manifest/integration-types.ts': INTEGRATION_TYPES_SOURCE,
     'src/loader/manifest/integration-values.ts': INTEGRATION_VALUES_SOURCE,
+    'src/broker/policy/pin.ts': PIN_SOURCE,
+    'src/integrations/catalogue-feed.ts': CATALOGUE_FEED_SOURCE,
+    'src/main/integrations/provider-checks.ts': PROVIDER_CHECKS_SOURCE,
+    'src/main/integrations/run-refusals.ts': RUN_REFUSALS_SOURCE,
+    'src/main/browsing/score-provider-client.ts': SCORE_CLIENT_SOURCE,
+    'src/trust/score-provider.ts': SCORE_PROVIDER_SOURCE,
     'package.json': JSON.stringify({ name: 'orivon', dependencies: { tldts: PUBLIC_SUFFIX_VERSION, electron: '39.0.0' } }, null, 2)
   }
 }

@@ -1,5 +1,5 @@
 // The rules that belong to one integration type: the namespaces of a name resolver, the codes of a type that
-// provides codes, the schemes of a protocol or a link scheme, the kinds a tunnel carries, the module of a standard and the https addresses of a search or a data source.
+// provides codes, the schemes of a protocol or a link scheme, the kinds a tunnel carries, the module of a standard, the https addresses of a search or a data source and the address of a catalogue's feed or a score provider.
 import { readStandardModule } from '@orivon/integration/test-host'
 import { parseStandardCode } from '@orivon/standards'
 import { isEngineFirstNamespace } from '../engine-first.ts'
@@ -9,6 +9,7 @@ import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
 import { definitionRule, kindOf } from './codes.ts'
 import type { EntryContext } from './context.ts'
+import { addressRule, feedRules } from './address.ts'
 import { endpointOriginRule, httpsUrlRule, searchUrlRule } from './https-url.ts'
 import { netRule } from './net.ts'
 
@@ -113,6 +114,8 @@ export function typeRules (ec: EntryContext): Finding[] {
     case 'standard': return standardModuleRule(ec)
     case 'search': return [...httpsUrlRule(ec, 'url'), ...searchUrlRule(ec), ...httpsUrlRule(ec, 'suggest')]
     case 'data-gathering': return [...httpsUrlRule(ec, 'endpoint'), ...endpointOriginRule(ec)]
+    case 'catalogue': return feedRules(ec)
+    case 'web3-score': return addressRule(ec, 'address')
     default: return []
   }
 }

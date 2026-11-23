@@ -77,7 +77,7 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     for (const finding of findings) io.out(words.findingLine(finding))
     return 1
   }
-  const gate = checkGate(prepared, 'orivon-sdk listing')
+  const gate = await checkGate(prepared, 'orivon-sdk listing')
   if (gate.length > 0) {
     for (const finding of gate) io.out(words.findingLine(finding))
     return 1

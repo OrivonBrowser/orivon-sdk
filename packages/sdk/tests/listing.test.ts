@@ -169,8 +169,8 @@ describe('isPlaceholderGit', () => {
     expect(gitFindings(config())).toEqual([])
   })
 
-  it('warns for each name it lists as a placeholder, example.org among them, and for any host under it', () => {
-    expect(PLACEHOLDER_DOMAINS).toEqual(['example.com', 'example.org'])
+  it('warns for each name it lists as a placeholder, example.org and example.net among them, and for any host under it', () => {
+    expect(PLACEHOLDER_DOMAINS).toEqual(['example.com', 'example.net', 'example.org'])
     expect(PLACEHOLDER_TOP_LEVEL).toEqual(['example', 'invalid', 'test'])
     for (const name of [...PLACEHOLDER_DOMAINS, ...PLACEHOLDER_TOP_LEVEL]) {
       expect(isPlaceholderGit(`https://${name}/a.git`), name).toBe(true)

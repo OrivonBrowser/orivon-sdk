@@ -6,7 +6,7 @@ the [package README](README.md).
 ## `check`
 
 Each finding is one line, `problem`, `warning` or `hint`, then the file (relative to the site folder) and what is
-wrong, in the browser loader's words where it has them. After the findings comes a summary,
+wrong, in the browser loader's words where it has them. A summary follows,
 
 ```
 1 integration · name-resolution · IPFS_0_1, NAMES_0_1 · 0 problems, 0 warnings
@@ -28,12 +28,13 @@ and the exit code is 1 for a problem (an unknown `orivon` is one), 2 for a wrong
 - **By type:** `namespaces` and a protocol's `net` as the install plan reads them (`.-bad` and `.uk` are refused, `*` and
   `.box` a warning: [types-and-codes.md](../../docs/types-and-codes.md#namespaces-and-net-servers)); `codes` of the kind
   the type serves; `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`; a search `url` holds `%s` once, and a
-  `url`, `suggest` or `endpoint` is https ([hosting.md](../../docs/hosting.md)); `onTheFly` and `background` are `true`.
+  `url`, `suggest` or `endpoint` is https ([hosting.md](../../docs/hosting.md)); a `feed` is `ipfs://` and a CID, a score `address` an ipfs, ENS or https
+  address; `onTheFly` and `background` are `true`. A verdict in the wrong bucket's file is a problem; a `feed` that is no feed file's CID, and an
+  address on `example.com`, `.net` or `.org`, are warnings.
 - **Compatibility,** against `--target` (default the newest entry): a type the target does not know, a hosting it does
   not run for the type, a code it lacks with no `standard` entry defining it, a key it ignores (a warning).
 
-`--score-hints` adds hints, never a rating, which [getting-judged.md](../../docs/getting-judged.md) explains: a level an entry is eligible
-for or capped at, and a missing `listing.git`. The line saying the hints are not a rating always follows.
+`--score-hints` adds hints, never a rating ([getting-judged.md](../../docs/getting-judged.md)); a line saying so always follows.
 
 ## `doctor`
 
@@ -44,7 +45,7 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | Node | older than the minimum this package asks for (fail); otherwise shows the version |
 | Node runs a `.ts` file | type stripping does not run a file (fail) |
 | git, Kubo | not on the PATH (warn) |
-| Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`, older than the newest synced Orivon or with no readable version (warn): the version is a checkout's `package.json` or an app's `resources/app/package.json`; a commit that is no release is compared by `src/main/unpacked/` only |
+| Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`, older than the newest synced Orivon or with no readable version (warn): the version is read from a checkout's or an app's `package.json`; a commit that is no release is compared by `src/main/unpacked/` only |
 | Unpacked integrations | the newest synced Orivon has none, or does not say (warn: `dev` prints the from-source steps); otherwise the steps that turn the setting on |
 | Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and its release version, if any |
 | Project | the folder's `orivon-sdk.json` has problems (fail); with none the project checks are skipped |
@@ -74,7 +75,7 @@ over every file of the site folder but the ddoc; `<bytes>` totals them.
 - **`hash` of an entry** is the SHA-256 of its `module` or `crx`, set in place or added after that member; no other byte changes, so a
   second run writes nothing.
 - **The ddoc** is `{ "bundleHash", "leaves" }` as the browser reads it: a leaf for every file but the ddoc, the manifest included.
-- **`--check`** writes nothing, names each stale member (`assets`, a `hash`, the ddoc) and exits 1, for CI.
+- **`--check`** writes nothing, names each stale member and exits 1, for CI.
 
 ## `pack`
 
@@ -102,7 +103,7 @@ Kubo is a problem and nothing is written; no `ipfs` on the PATH is a warning.
 
 `init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
 prints `wrote <dir> from the <template> template · <n> files` (every file, the ddoc among
-them: 14 for `name-resolution`), the files `hash` wrote (from the project's root), the hash line and the three commands to run
+them), the files `hash` wrote (from the project's root), the hash line and the three commands to run
 next. Each question of a template is a flag by its `key` in `template.json`. A question no flag answers is asked at a terminal
 (a refused answer again, three times at most) or, when standard input is a pipe or a file, answered by its next line, in
 the terminal's order; an empty line, the end of the input and `--yes` (which reads nothing) give the default. Refused, with
@@ -117,7 +118,7 @@ manifest, `out/pack.json` and `listing` in `orivon-sdk.json` (its keys are in th
 reader (`src/synced-store/`) whether it would show it. A picture is an address or a file of the site folder and defaults to the first integration's `icon`; `reproduce`
 defaults to one line that clones tag `v<version>` of `git`, then runs this SDK's `hash` and `pack`, with the CID and pkg-hash after it; `interactionsId` is 1 with a warning, since the
 Store fills it in. A `listing.git` that is a placeholder or an ssh address is a warning too, one that is no address a problem
-([the table](../../docs/cli.md#the-project-file)); the draft is still written.
+([the table](../../docs/cli.md#the-project-file)).
 
 ```
 wrote out/listing.draft.json · 890 of 24,575 bytes

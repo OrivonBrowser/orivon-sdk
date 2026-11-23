@@ -3,7 +3,12 @@ import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { findTarget, loadCompat } from '../compat.ts'
-import { problem } from '../findings.ts'
+import { loadConfig } from '../config.ts'
+import { isFields, problem } from '../findings.ts'
+import type { Finding } from '../findings.ts'
+import { readManifest } from '../manifest-read.ts'
+import { manifestPlaceholders } from '../rules/placeholder.ts'
+import { diskSite } from '../site.ts'
 import type { Io } from '../main.ts'
 import { INIT_FLAGS, RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, isEmptyFolder, listTemplates, readTemplate, templateProblems, writeProject } from '../scaffold.ts'
 import type { Answers, ReservedNamespaces, Template } from '../scaffold.ts'
@@ -44,6 +49,14 @@ async function collect (template: Template, flags: Record<string, string>, yes: 
     answers[prompt.key] = value
   }
   return answers
+}
+
+/** The addresses the answers left at a placeholder, which `check` warns of too: said here, where a flag skipped the question that would have shown them. */
+function placeholdersOf (project: string): Finding[] {
+  const loaded = loadConfig(project)
+  if (loaded.config === undefined) return []
+  const read = readManifest(diskSite(join(loaded.root, loaded.config.site)), loaded.config.site)
+  return isFields(read.manifest) ? manifestPlaceholders(read.manifest) : []
 }
 
 /** `init` over the templates under `templatesRoot`. */
@@ -94,6 +107,7 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
   io.out(words.initWrote(dir, template.name, countFiles(target)))
   for (const line of hashing) io.out(line)
   if (hashed !== 0) return hashed
+  for (const finding of placeholdersOf(target)) io.out(words.findingLine(finding))
   for (const line of words.initNext(dir)) io.out(line)
   return 0
 }

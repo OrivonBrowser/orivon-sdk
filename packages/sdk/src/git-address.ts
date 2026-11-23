@@ -35,13 +35,18 @@ export function parseGit (git: string): GitAddress | undefined {
 
 /** The name the templates give the repository address until the developer writes their own. */
 export const PLACEHOLDER_REPOSITORY = 'replace-with-your-repository'
-export const PLACEHOLDER_DOMAINS = ['example.com', 'example.org']
+export const PLACEHOLDER_DOMAINS = ['example.com', 'example.net', 'example.org']
 export const PLACEHOLDER_TOP_LEVEL = ['example', 'invalid', 'test']
 
-/** Whether the address is the template's own or is on a host that names no real one (`example.com`, `example.org`, `.example`, `.invalid`, `.test`, and any host under them). */
+/** Whether `host` names no real one (`example.com`, `example.net`, `example.org`, `.example`, `.invalid`, `.test`, and any host under them). */
+export function isPlaceholderHost (host: string): boolean {
+  const lower = host.toLowerCase()
+  return [...PLACEHOLDER_DOMAINS, ...PLACEHOLDER_TOP_LEVEL].some((name) => lower === name || lower.endsWith(`.${name}`))
+}
+
+/** Whether the address is the template's own or is on a host that names no real one. */
 export function isPlaceholderGit (git: string): boolean {
   if (git.includes(PLACEHOLDER_REPOSITORY)) return true
   const host = parseGit(git)?.host
-  const under = (name: string): boolean => host === name || host?.endsWith(`.${name}`) === true
-  return host !== undefined && [...PLACEHOLDER_DOMAINS, ...PLACEHOLDER_TOP_LEVEL].some(under)
+  return host !== undefined && isPlaceholderHost(host)
 }

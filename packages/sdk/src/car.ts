@@ -6,6 +6,7 @@ import { CarWriter } from '@ipld/car'
 import { code as DAG_PB, decode as decodeNode } from '@ipld/dag-pb'
 import { MemoryBlockstore } from 'blockstore-core/memory'
 import { importer } from 'ipfs-unixfs-importer'
+import type { ImporterOptions } from 'ipfs-unixfs-importer'
 import { fixedSize } from 'ipfs-unixfs-importer/chunker'
 import { balanced } from 'ipfs-unixfs-importer/layout'
 import type { CID } from 'multiformats/cid'
@@ -14,6 +15,16 @@ export const CHUNK_BYTES = 262_144
 /** Kubo's own limits: a node of a file holds 174 links, and a directory turns into a HAMT shard past 256 KiB of links. */
 const MAX_CHILDREN = 174
 const SHARD_THRESHOLD_BYTES = 262_144
+
+/** What `ipfs add` does with a file and a folder: `--cid-version 1` also makes the leaves raw blocks, and version 0 leaves them nodes of the tree. */
+const importOptions = (cidVersion: 0 | 1): ImporterOptions => ({
+  cidVersion,
+  rawLeaves: cidVersion === 1,
+  chunker: fixedSize({ chunkSize: CHUNK_BYTES }),
+  layout: balanced({ maxChildrenPerNode: MAX_CHILDREN }),
+  shardSplitThresholdBytes: SHARD_THRESHOLD_BYTES,
+  shardSplitStrategy: 'links-bytes'
+})
 
 export interface PackedFile {
   /** Relative to the folder, with `/` for every separator. */
@@ -65,15 +76,7 @@ export async function packFolder (files: readonly PackedFile[]): Promise<Packed>
   const candidates = [...files].sort((left, right) => Buffer.compare(Buffer.from(left.relative), Buffer.from(right.relative)))
     .map((file) => ({ path: file.relative, content: readFileSync(file.absolute) }))
   let root: CID | undefined
-  for await (const entry of importer(candidates, store, {
-    cidVersion: 1,
-    rawLeaves: true,
-    chunker: fixedSize({ chunkSize: CHUNK_BYTES }),
-    layout: balanced({ maxChildrenPerNode: MAX_CHILDREN }),
-    shardSplitThresholdBytes: SHARD_THRESHOLD_BYTES,
-    shardSplitStrategy: 'links-bytes',
-    wrapWithDirectory: true
-  })) root = entry.cid
+  for await (const entry of importer(candidates, store, { ...importOptions(1), wrapWithDirectory: true })) root = entry.cid
   if (root === undefined) throw new Error('the importer produced no root')
   const stored = new Map<string, Uint8Array>()
   for await (const pair of store.getAll()) stored.set(keyOf(pair.cid), await readBlock(pair.bytes))
@@ -87,4 +90,12 @@ export async function packFolder (files: readonly PackedFile[]): Promise<Packed>
   for (const block of ordered) await writer.put(block)
   await writer.close()
   return { cid: root.toString(), car: await written, blocks: ordered.length }
+}
+
+/** The content id `ipfs add` prints for one file with `--cid-version` 1 (the default when it is left out is 0): the importer `packFolder` uses, with no folder around the file. */
+export async function fileCid (bytes: Uint8Array, cidVersion: 0 | 1 = 1): Promise<string> {
+  let root: CID | undefined
+  for await (const entry of importer([{ content: bytes }], new MemoryBlockstore(), importOptions(cidVersion))) root = entry.cid
+  if (root === undefined) throw new Error('the importer produced no root')
+  return root.toString()
 }

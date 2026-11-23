@@ -35,7 +35,7 @@ function nameProblems (manifest: Fields): Finding[] {
 }
 
 /** What stops `pack` before it packs: a folder `hash` has not declared as it stands, an id and version that cannot name a file, or a problem `check` finds. */
-function refusals (prepared: Prepared): Finding[] {
+async function refusals (prepared: Prepared): Promise<Finding[]> {
   if (prepared.stale.length > 0) return [...staleFindings(prepared), problem(MANIFEST_PATH, words.packNeedsHash)]
   const named = nameProblems(prepared.manifest)
   return named.length > 0 ? named : checkGate(prepared, 'orivon-sdk pack')
@@ -52,7 +52,7 @@ function kuboFinding (files: readonly PackedFile[], env: NodeJS.ProcessEnv, ours
 
 export async function run (parsed: Parsed, io: Io): Promise<number> {
   const { findings, prepared } = await prepare(io.cwd, parsed.values['config'])
-  const refused = prepared === undefined ? findings : refusals(prepared)
+  const refused = prepared === undefined ? findings : await refusals(prepared)
   if (prepared === undefined || refused.length > 0) {
     for (const finding of refused) io.out(words.findingLine(finding))
     return 1

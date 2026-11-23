@@ -46,8 +46,9 @@ orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
 orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 ```
 
-`orivon-sdk check` does not read the two addresses: `test/search.test.ts` does, and runs with vitest alone: `npm install --save-dev vitest`,
-then `npx vitest run`. The project's `package.json` holds `"type": "module"`: keep it.
+`orivon-sdk check` holds both addresses to the browser's rule (https, `%s` once in `url`) and warns while either is still an `example.com`
+address. `test/search.test.ts` reads them as well and runs with vitest alone: `npm install --save-dev vitest`, then `npx vitest run`. The
+project's `package.json` holds `"type": "module"`: keep it.
 
 ## Load it in Orivon
 

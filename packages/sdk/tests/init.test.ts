@@ -202,6 +202,22 @@ describe('init with a flag for every question of a template', () => {
     expect(manifestOf(join(search, 'proj'))).toMatchObject({ integrations: [{ url: 'https://find.example.org/s?q=%s', suggest: 'https://find.example.org/hint?q=%s' }] })
   })
 
+  it('says which address an init with --yes left at a placeholder, once for each, and says nothing when every address was given', async () => {
+    const said = (key: string, value: string): string => `warning .well-known/orivon.json: ${words.placeholderAddress(`integrations[0].${key}`, value, words.PLACEHOLDER_USE[key] as string)}`
+    const url = 'https://find.acme.org/s?q=%s'
+    const suggest = 'https://find.acme.org/hint?q=%s'
+    const lines = (ran: Ran): string[] => ran.out.filter((line) => line.startsWith('warning '))
+    const mine = await plain(temporary(), ...flagged('search', '--url', url, '--yes'))
+    expect(mine.code, mine.out.join('\n')).toBe(0)
+    expect(lines(mine)).toEqual([said('suggest', 'https://example.com/suggest?q=%s')])
+    const defaults = await plain(temporary(), ...flagged('search', '--yes'))
+    expect(lines(defaults)).toEqual([said('url', 'https://example.com/search?q=%s'), said('suggest', 'https://example.com/suggest?q=%s')])
+    expect(lines(await plain(temporary(), ...flagged('search', '--url', url, '--suggest', suggest, '--yes')))).toEqual([])
+    expect(lines(await plain(temporary(), ...flagged('web3-score', '--yes')))).toEqual([said('address', 'https://example.com/score')])
+    expect(lines(await plain(temporary(), ...flagged('web3-score', '--address', 'scores.acme.eth', '--yes')))).toEqual([])
+    expect(lines(await plain(temporary(), ...flagged('web3-score', '--address', 'https://example.net/score', '--yes')))).toEqual([said('address', 'https://example.net/score')])
+  })
+
   it('asks no more than --yes allows and still asks the questions a flag does not answer without it', async () => {
     const yes = await asking(temporary(), [...BASE, '--yes'], [])
     expect(yes.ran.code, yes.ran.out.join('\n')).toBe(0)

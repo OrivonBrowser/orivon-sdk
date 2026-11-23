@@ -164,6 +164,23 @@ export const HTTPS_URL_CREDENTIALS = 'must not carry a user name or password'
 export const httpsUrlRefused = (at: string, reason: string, got: string): string => `${at} ${reason}: ${shown(got)}`
 export const searchUrlPlaceholder = (at: string, placeholder: string, got: string): string => `${at}.url must carry the query exactly once, as ${placeholder}: ${shown(got)}`
 export const endpointNotOrigin = (at: string, got: string): string => `${at}.endpoint must be the address of a server alone on the default port, such as https://host, got ${shown(got)}`
+export const addressRefused = (at: string, got: string): string => `${at} must be an ipfs:// address, an ENS name or an https: URL, got ${shown(got)}`
+export const feedNotContentAddressed = (at: string, got: string, refusal: string): string => `${at}.feed is ${shown(got)}, which the install refuses: ${refusal}`
+const IPFS_ADD = (version: 0 | 1): string => `ipfs add${version === 1 ? ' --cid-version 1' : ''}`
+export const feedStale = (at: string, got: string, version: 0 | 1, files: readonly { path: string, cid: string }[]): string => {
+  const [only] = files
+  const held = only !== undefined && files.length === 1 ? `${only.path}, the feed file of this folder, is ipfs://${only.cid}` : `no feed file of this folder is that: ${files.map((file) => `${file.path} is ipfs://${file.cid}`).join(', ')}`
+  return `${at}.feed is ${shown(got)}, and ${held}, as ${IPFS_ADD(version)} prints it: set feed to the one you publish, then run orivon-sdk hash`
+}
+export const placeholderAddress = (at: string, got: string, use: string): string => `${at} is ${shown(got)}, an address that is a placeholder: set it to ${use}`
+export const PLACEHOLDER_USE: Readonly<Record<string, string>> = {
+  url: "your engine's search address",
+  suggest: "your engine's suggestions address, or delete suggest",
+  endpoint: 'the server that answers for your data source',
+  address: 'where your provider publishes its verdicts'
+}
+export const scoreWrongBucket = (at: string, got: string, bucket: string, belongs: string, path: string): string =>
+  `${at}.id ${shown(got)} is filed in bucket ${bucket}, and a client asks bucket ${belongs} for it: move the verdict to ${path}`
 export const supportNotObject = (got: unknown): string => `support must be an object, got ${shown(got)}`
 export const SUPPORT_NEEDS_ISSUES = 'support.issues is required when support is present'
 export const textUnsafe = (path: string): string => `${path} contains an unsafe character (a control code, bidi override or zero-width character)`

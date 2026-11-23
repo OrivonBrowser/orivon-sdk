@@ -17,13 +17,13 @@ export interface EndpointOriginRule {
   localHosts: string[]
 }
 
-function functionStatements (source: ts.SourceFile, file: string, name: string): readonly ts.Statement[] {
+export function functionStatements (source: ts.SourceFile, file: string, name: string): readonly ts.Statement[] {
   const declaration = source.statements.find((statement): statement is ts.FunctionDeclaration => ts.isFunctionDeclaration(statement) && statement.name?.text === name)
   return declaration?.body === undefined ? fail(file, `has no function \`${name}\``) : declaration.body.statements
 }
 
 /** Stops the sync unless the statements are exactly `wanted`, saying what the function was meant to be. */
-function sameStatements (file: string, what: string, source: ts.SourceFile, statements: readonly ts.Statement[], wanted: readonly string[]): void {
+export function sameStatements (file: string, what: string, source: ts.SourceFile, statements: readonly ts.Statement[], wanted: readonly string[]): void {
   const written = statements.map((statement) => normalized(statement, source))
   if (written.length !== wanted.length || written.some((statement, index) => statement !== wanted[index])) {
     fail(file, `${what} is no longer ${wanted.map((statement) => `\`${statement}\``).join(', ')}`)
@@ -31,7 +31,7 @@ function sameStatements (file: string, what: string, source: ts.SourceFile, stat
 }
 
 /** The members of an `a && b && c` (or `||`) chain, parentheses stripped. */
-function operands (node: ts.Expression, join: ts.SyntaxKind): ts.Expression[] {
+export function operands (node: ts.Expression, join: ts.SyntaxKind): ts.Expression[] {
   const value = unwrap(node)
   return ts.isBinaryExpression(value) && value.operatorToken.kind === join ? [...operands(value.left, join), ...operands(value.right, join)] : [value]
 }
@@ -44,14 +44,14 @@ function comparedTo (node: ts.Expression, name: string, comparison: ts.SyntaxKin
   return ts.isIdentifier(left) && left.text === name && ts.isStringLiteral(right) ? right.text : undefined
 }
 
-function readersOf (source: ts.SourceFile): ts.ObjectLiteralExpression {
+export function readersOf (source: ts.SourceFile): ts.ObjectLiteralExpression {
   const initializer = constInitializer(source, 'TYPE_READERS')
   const table = initializer === undefined ? undefined : unwrap(initializer)
   if (table === undefined || !ts.isObjectLiteralExpression(table)) return fail(INTEGRATION_TYPES_SOURCE, 'has no `const TYPE_READERS` that is an object literal')
   return table
 }
 
-function readerOf (table: ts.ObjectLiteralExpression, type: string): ts.Expression {
+export function readerOf (table: ts.ObjectLiteralExpression, type: string): ts.Expression {
   const property = table.properties.find((candidate) => ts.isPropertyAssignment(candidate) && nameOf(candidate.name) === type)
   return property !== undefined && ts.isPropertyAssignment(property) ? property.initializer : fail(INTEGRATION_TYPES_SOURCE, `TYPE_READERS has no reader of "${type}"`)
 }

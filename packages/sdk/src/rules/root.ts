@@ -11,6 +11,7 @@ import * as words from '../words.ts'
 import type { Context } from './context.ts'
 import { httpsUrlRejection } from './https-url.ts'
 import { pathFindings } from './paths.ts'
+import { scoreFilesRule } from './score-files.ts'
 
 /** The grammar of a package name's labels, and the label counts that stand in for `PACKAGE_LIMITS` when the targeted Orivon's entry was synced before the contracts held it. */
 const PACKAGE_LABEL = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
@@ -133,5 +134,5 @@ export function declarationCountsRule (ctx: Context): Finding[] {
 }
 
 export const ROOT_RULES: readonly ((ctx: Context) => Finding[])[] = [
-  apiVersionRule, idRule, nameRule, versionRule, entryRule, capabilitiesRule, supportRule, assetsRule, unlistedAssetsRule, declarationCountsRule
+  apiVersionRule, idRule, nameRule, versionRule, entryRule, capabilitiesRule, supportRule, assetsRule, unlistedAssetsRule, declarationCountsRule, scoreFilesRule
 ]

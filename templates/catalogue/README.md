@@ -60,8 +60,9 @@ orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
 orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
 ```
 
-`orivon-sdk check` does not read the feed: `test/catalogue.test.ts` does, and runs with vitest alone: `npm install --save-dev vitest`, then
-`npx vitest run`. The project's `package.json` holds `"type": "module"`: keep it.
+`orivon-sdk check` holds `feed` to `ipfs://` and a content identifier, as the install does, and warns when it is the identifier of none of the
+feed files in `site/` (an edit to `catalogue.json` that left `feed` as it was). `test/catalogue.test.ts` reads the feed itself and runs with vitest
+alone: `npm install --save-dev vitest`, then `npx vitest run`. The project's `package.json` holds `"type": "module"`: keep it.
 
 ## Load it in Orivon
 

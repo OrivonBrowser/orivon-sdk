@@ -69,15 +69,17 @@ same for the manifest's own root properties, with `required`), and the names Ori
 `reservedTopLevelDomains`, `reservedSchemes`, `reservedSchemePrefixes` and `reservedTwoLetterLabels` (the two-letter
 labels ISO 3166-1 holds, read from Orivon's `src/protocols/iso-3166-codes.ts`); and `developerMode`, whether that
 Orivon can load an integration from a folder on the computer (the sync records whether `src/main/unpacked/` exists
-at the commit). Nine more fields say what a check needs to refuse as the browser does: `netNeedShape` (the members of a server
+at the commit). Twelve more fields say what a check needs to refuse as the browser does: `netNeedShape` (the members of a server
 a protocol reaches), `reachClass` (what each type can reach in the browser's own table: `logic`, `egress` or `open`),
 `namespaceLabelPattern` (the label the install plan routes), `unsafeTextPattern` (the characters a text may not hold), `httpsUrlRule` (the longest https: address the manifest reader
 accepts), `searchUrlRule` (the placeholder a search `url` carries once), `endpointOriginRule` (the pattern of a server alone, the record types whose
 `endpoint` must be one and the hosts that may name a port), `supportIssuesRule` (that the root's `support.issues` is held to the https: rule)
-and `publicSuffixList` (the package that says which top-level domains the internet's DNS answers, with the version Orivon pins,
-read from its `package.json`). The eleven Orivon sources that state `runnable`, the default hosting, the reserved names, the
-two-letter labels, the manifest size limit, the reach table, the label pattern, the engine rule, the https: address rule and the three rules that read an address
-(the search `url`, the `endpoint` of a data source, the root's `support`) are recorded under
+`addressRule` (what the `address` of a score provider and the `feed` of a catalogue may be), `feedRule` (that a feed is read only at the content
+identifier of its file, how a feed file is told, and the browser's words for a refusal), `scoreFilesRule` (the folder, subjects, bucket lengths and hash
+of a provider's files) and `publicSuffixList` (the package that says which top-level domains the internet's DNS answers, with the version Orivon pins,
+read from its `package.json`). The seventeen Orivon sources that state `runnable`, the default hosting, the reserved names, the
+two-letter labels, the manifest size limit, the reach table, the label pattern, the engine rule, the https: address rule and the six rules that read an address
+or a file of a data integration (the search `url`, the `endpoint` of a data source, the root's `support`, the `feed` and `address`, the bucket of a verdict) are recorded under
 `scripts/sync/compat-inputs/<short sha>/` and read with the TypeScript parser; when any changes shape
 the sync stops and says what changed, so the table never holds a guess.
 
