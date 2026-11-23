@@ -128,8 +128,8 @@ A connection the opener would not open writes one line to the browser's debuggin
 The words are the browser's own: "the tunnel's code tried to connect to <kind>, and a tunnel reaches public addresses only" (your entry point is
 local or on a private network), "the tunnel's code did not answer in time", "the tunnel's code failed", or "the tunnel's code refused a
 connection (<code>)", where `<code>` is the first argument of your `refuse`. Only for a folder loaded for testing does the line also give your own
-text: the message of your `refuse`, in quotes after the words, and `; the code said: "..."` when it was cut. An installed tunnel's line never has it,
-because a relay may quote the name the person looked up.
+text. The message of your `refuse` follows the words as `: "..."`. An error your code threw that was no `refuse` follows them as `; the code said: "..."`,
+and so does a `refuse` message cut for the page. An installed tunnel's line never has either, because a relay may quote the name the person looked up.
 
 Three refusals or silences inside ten minutes with no connection carried between them make the tunnel Failing, with the latest words as the
 reason, on the pages that list it. One connection carried clears them, and a Failing tunnel is still tried at the next connection. At most

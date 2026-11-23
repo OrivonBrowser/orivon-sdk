@@ -115,8 +115,9 @@ What goes where:
 What the typed address says when it is refused ([debugging.md](debugging.md#add-from-a-site-refusals)):
 
 - an `ipfs://<cid>` or another address of content: "ipfs:// addresses cannot name a publisher, so no integration can be added from one. Type a name such as bisq.eth, or an https address.";
-- a site the browser cannot read: "Orivon could not read what <origin> offers: <reason>";
-- a site that holds none: "<origin> does not offer any integrations."
+- a manifest that does not parse: "Orivon could not read what <origin> offers: <reason>", such as `assets[1] duplicates entry: "index.html"`;
+- a site with no manifest, or one that lists no integration: "<origin> does not offer any integrations.";
+- an integration of the same `id` in the browser already: "<name> is added already."
 - a site whose address cannot give its package a name: "<origin> cannot offer integrations: its address gives no name for the package they would make." Give the manifest an `id` that is a package name.
 - a package name another site added first: "<origin> cannot add the package <id>: <the first site> added a package of that name to this browser first, and only it may add to it or update it. Remove that package to free the name."
 

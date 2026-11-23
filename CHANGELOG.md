@@ -356,6 +356,27 @@ All notable changes to this repository are recorded here. The format follows
   `docs/manifest.md` and `docs/types-and-codes.md` say so, with the words of the question.
 - `docs/debugging.md` and the tunnel template's README list the line written for a connection a tunnel's code would not open,
   what its words say, when Failing starts, and that the line carries the tunnel's own text only for a folder loaded for testing.
+- The page runtime no longer writes an installed integration's own words to the report. When a function throws anything but
+  `refuse(...)`, its line was `<CODE>.<function> failed: <message>` for every integration, and the browser relays `console.error`
+  to `orivon://report`; it is now that line for a folder loaded for testing and `<CODE>.<function> failed: threw <error name>`
+  (`threw TypeError`) for an installed integration, whose message may hold a name a person looked up. The helper reads the
+  folder's host, `https:` and a label under `unpacked.invalid` made of the folder's name, a hyphen and eight hexadecimal digits, as
+  the browser's `isLoadedForTesting` does, and the `refuse` documentation says where the words show. The sync records two more
+  sources (`src/integrations/unpacked-origin.ts` and `src/main/integration-host/channel-failure-log.ts`, the eighteenth and
+  nineteenth), checks their statements and reads the protocol, the host and the label's pattern out of them into `unpackedHostRule`
+  of `compat.json`; the runtime cannot import the table, so a test holds the three constants of `index.js` equal to it. The test
+  host serves its page at `https://integration-00000000.unpacked.invalid` unless `createTestHost` is given an `origin`, so a page
+  tested there logs as a folder does. The four templates that copy the runtime (`name-resolution`, `network-node`, `protocol`,
+  `tunnel`) have new `smoke.cid` values; the other four do not.
+- `init` with no `--package` and no answer takes the package from the folder it writes to: the template's prefix and the
+  folder's name when that is a valid package label (`init my-names` writes `com.acme.my-names`), else the template's default,
+  which is also the default the question shows. A second project no longer collides with the first on one package name. No
+  template's bundle hash changes. `docs/cli.md`, `docs/getting-started.md`, `docs/testing.md` and the skill quote the rule.
+- `docs/debugging.md` says what a line whose principal ends `#<id>.under-test` is (the install's check of the integration, in a
+  host of its own), what the page runtime writes for a thrown error, and the refusals `<name> is added already.` and
+  `<origin> does not offer any integrations.` (a site with no manifest) of "Add from a site...", and that `could not read what
+  <origin> offers` is a manifest that does not parse. The tunnel template's README gives the form of a `refuse` message (`: "..."`)
+  and of a thrown error (`; the code said: "..."`) in the line for a connection that did not open.
 
 ### Synced from Orivon
 
