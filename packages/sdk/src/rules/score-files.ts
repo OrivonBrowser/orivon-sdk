@@ -4,7 +4,6 @@
 import { createHash } from 'node:crypto'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
-import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
 import type { Context } from './context.ts'
 
