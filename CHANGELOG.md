@@ -309,6 +309,23 @@ All notable changes to this repository are recorded here. The format follows
   `sha256:6783b673e2a87eb67b19bd45e22a2935f9d96b161858ef3a93f7c7291cb6beae`. No other template's CID changes.
 - The integration package page's test-host example uses `entryId: 'names'`, the id of the template's entry, and the contracts
   package page no longer says `@orivon/standards` is not held here.
+- The sync reads the version a library is pinned to from the browser's `devDependencies` as well as its `dependencies`
+  (the browser lists the libraries it bundles there), and reads a reserved scheme prefix named by a constant of its own file
+  (`orvint`).
+- `check` reads the number of labels a package name may have from the compatibility table, as it reads its length: the
+  manifest's `id` is a package name of 2 to 8 labels and at most 120 characters, held by the first folder or site that adds
+  it. The synced Orivon also reads a root `package` block (`summary`, `description`, `picture`, `gui`, `homepage`), gives the
+  network-node entries `nodeKind`, and reserves the `orvint` scheme. No template's bundle hash changes.
+- The pages no longer say that the card words, the Reload words, the failed-call log lines, the whole host of an unpacked folder
+  in a report, the refusals of "Add from a site..." and the `contentHash` row of a resolver's answer belong to a build newer than
+  the synced one: each was read against the synced Orivon again. `docs/testing.md`, `docs/getting-started.md`, `docs/publishing.md`
+  and the skill say that a second folder or site with the `id` of one already added is refused, with the words the card shows,
+  and to give each folder its own package name. `docs/manifest.md` describes the `package` block and `id`.
+- A code a site defines itself is never run on the fly: the browser holds no definition of it until the person adds the site's
+  `standard` entry, so a page that calls it is asked a question, and answered `null` after Allow, until then. `docs/own-codes.md`,
+  `docs/manifest.md` and `docs/types-and-codes.md` say so, with the words of the question.
+- `docs/debugging.md` and the tunnel template's README list the line written for a connection a tunnel's code would not open,
+  what its words say, when Failing starts, and that the line carries the tunnel's own text only for a folder loaded for testing.
 
 ### Synced from Orivon
 

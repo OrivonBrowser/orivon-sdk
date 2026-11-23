@@ -28,7 +28,7 @@ orivon-sdk init my-names --template name-resolution --package com.acme.names --n
 cd my-names
 ```
 
-`init` asks for whatever the flags leave out (package name, display name, namespace, code), then writes:
+`init` asks for whatever the flags leave out (package name, display name, namespace, code), then writes. Give each project its own package name: it becomes the manifest's `id`, and Orivon lets only the first folder or site that adds a name hold it ([testing.md](testing.md#try-it-in-orivon)):
 
 ```
 my-names/
@@ -89,10 +89,14 @@ Orivon:
 2. **Integrations > Unpacked:** press `Add folder...` and choose your `site/` folder.
 3. **Compare the hashes.** The card shows a `Bundle sha256:...` line. It must equal the one `dev` printed; if it does
    not, run `orivon-sdk hash`, then press Reload.
-4. **After each edit**, with `dev` running, press Reload on the card. It says "Reloading..." while it works. When the folder now declares entries it did not, or dropped some, Reload asks to add the new ones, asks before removing the others, and the card then says "Added <names>.", "Updated <names>." or "Removed <names>." (Orivon builds newer than the synced one say this).
+4. **After each edit**, with `dev` running, press Reload on the card. It says "Reloading..." while it works. When the folder now declares entries it did not, or dropped some, Reload asks to add the new ones, asks before removing the others, and the card then says "Added <names>.", "Updated <names>." or "Removed <names>.".
 
 The browser asks its normal install question, runs the checks it runs for any site, and runs your page from the pinned
 copy. Errors read as the browser writes them, and reach `orivon://report`: [debugging.md](debugging.md).
+
+A second folder with the package name of one already added is refused, and its card says "<its host> cannot add the package
+<id>: <the first host> added a package of that name to this browser first, and only it may add to it or update it. Remove that
+package to free the name." Give each folder its own `--package`, or press Remove on the first card.
 
 A code you define yourself must end in the host the card shows while the folder is loaded, and you write your own host
 when you publish: [own-codes.md](own-codes.md).

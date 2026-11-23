@@ -108,6 +108,7 @@ What goes where:
 
 - **The manifest** is `/.well-known/orivon.json` of the site, the file `init` writes in `site/`. Every integration, `standard` entries too, is an entry of its `integrations[]`.
 - **The site** is a name Orivon can prove, such as `acme.eth`, or an `https` address. A site opened at `ipfs://<cid>` names no publisher and offers nothing.
+- **The manifest's `id` is the package's name**, and the first site to add it to a browser holds it: a second site offering the same `id` is refused there, and so is a second unpacked folder ([testing.md](testing.md#try-it-in-orivon)). Give your site an `id` of its own, such as `com.acme.shop`.
 - **A name your own resolver serves cannot host the offer.** A site opened through an installed name resolver (`shop.acme`) brings nothing, because the browser cannot prove such a name. Publish the site under a `.eth` name, and let the resolver serve the other names.
 - **A row's Add installs that one declaration.** A resolver or node that uses a code your site defines stays at "Needs setup" until the `standard` entry and the provider of the code are added too ([own-codes.md](own-codes.md)). "Add from a site..." adds them together.
 
@@ -116,6 +117,8 @@ What the typed address says when it is refused ([debugging.md](debugging.md#add-
 - an `ipfs://<cid>` or another address of content: "ipfs:// addresses cannot name a publisher, so no integration can be added from one. Type a name such as bisq.eth, or an https address.";
 - a site the browser cannot read: "Orivon could not read what <origin> offers: <reason>";
 - a site that holds none: "<origin> does not offer any integrations."
+- a site whose address cannot give its package a name: "<origin> cannot offer integrations: its address gives no name for the package they would make." Give the manifest an `id` that is a package name.
+- a package name another site added first: "<origin> cannot add the package <id>: <the first site> added a package of that name to this browser first, and only it may add to it or update it. Remove that package to free the name."
 
 A page calling an install itself (`orivon.integrations.install`) is not in that Orivon's capability API. `packages/contracts/surface.txt` lists the surface, and this page documents only what it lists.
 
