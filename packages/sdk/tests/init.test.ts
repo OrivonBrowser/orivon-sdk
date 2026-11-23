@@ -58,7 +58,7 @@ describe('init with the defaults', () => {
     const cwd = temporary()
     await plain(cwd, ...BASE)
     const root = join(cwd, 'my-names')
-    expect(manifestOf(root)).toMatchObject({ id: 'com.acme.names', name: 'Acme names', integrations: [{ namespaces: ['.acme'], codes: ['NAMES_0_3'], name: 'Acme names' }] })
+    expect(manifestOf(root)).toMatchObject({ id: 'com.acme.my-names', name: 'Acme names', integrations: [{ namespaces: ['.acme'], codes: ['NAMES_0_3'], name: 'Acme names' }] })
     expect(readFileSync(join(root, 'site', 'resolver.js'), 'utf8')).toContain('  NAMES_0_3: {')
     expect(readFileSync(join(root, 'site', 'names.js'), 'utf8')).toContain("export const NAMESPACE = '.acme'")
     expect(readFileSync(join(root, 'orivon-sdk.json'), 'utf8')).toContain('"title": "Acme names"')
@@ -172,6 +172,56 @@ describe('init with flags', () => {
   })
 })
 
+describe('init names the package after the folder', () => {
+  const idOf = async (cwd: string, folder: string, ...flags: string[]): Promise<unknown> => {
+    const ran = await plain(cwd, 'init', folder, '--template', 'name-resolution', '--yes', ...flags)
+    expect(ran.code, `${folder}: ${ran.out.join('\n')}`).toBe(0)
+    return manifestOf(join(cwd, folder))['id']
+  }
+
+  it('takes the template\'s prefix and the folder\'s name, so two projects of one template never share a package name', async () => {
+    const cwd = temporary()
+    expect(await idOf(cwd, 'first')).toBe('com.acme.first')
+    expect(await idOf(cwd, 'second')).toBe('com.acme.second')
+    expect(await idOf(cwd, 'names')).toBe('com.acme.names')
+    expect(await idOf(cwd, 'a/b/shop-names')).toBe('com.acme.shop-names')
+    expect(await idOf(cwd, 'orivon-thing')).toBe('com.acme.orivon-thing')
+    expect(await idOf(cwd, '9')).toBe('com.acme.9')
+  })
+
+  it('keeps the template\'s default for a folder name that is no label of a package name', async () => {
+    const cwd = temporary()
+    for (const folder of ['My_Names', 'Shop', 'my names', 'v1.2', '-names', 'names-', 'a'.repeat(121)]) expect(await idOf(cwd, folder), folder).toBe('com.acme.names')
+  })
+
+  it('names the folder the command runs in for a dot, and lets a flag or an answer win', async () => {
+    const cwd = temporary()
+    mkdirSync(join(cwd, 'in-here'))
+    const ran = await plain(join(cwd, 'in-here'), 'init', '.', '--template', 'name-resolution', '--yes')
+    expect(ran.code, ran.out.join('\n')).toBe(0)
+    expect(manifestOf(join(cwd, 'in-here'))['id']).toBe('com.acme.in-here')
+    expect(await idOf(cwd, 'flagged', '--package', 'com.example.words')).toBe('com.example.words')
+    const { ran: asked, questions } = await asking(cwd, ['init', 'asked-names', '--template', 'name-resolution'], ['', '', '', ''])
+    expect(asked.code, asked.out.join('\n')).toBe(0)
+    expect(questions[0]).toBe(words.initPrompt('Package name', 'com.acme.asked-names'))
+    expect(manifestOf(join(cwd, 'asked-names'))['id']).toBe('com.acme.asked-names')
+    const given = await asking(cwd, ['init', 'given-names', '--template', 'name-resolution'], ['com.example.given', '', '', ''])
+    expect(manifestOf(join(cwd, 'given-names'))['id']).toBe('com.example.given')
+    expect(given.questions[0]).toBe(words.initPrompt('Package name', 'com.acme.given-names'))
+  })
+
+  it('does the same for every template, in the first label of its own default\'s prefix', async () => {
+    for (const name of listTemplates()) {
+      const read = readTemplate(name)
+      if ('reason' in read) throw new Error(read.reason)
+      const cwd = temporary()
+      const ran = await plain(cwd, 'init', 'my-project', '--template', name, '--yes')
+      expect(ran.code, `${name}: ${ran.out.join('\n')}`).toBe(0)
+      expect(manifestOf(join(cwd, 'my-project'))['id'], name).toBe(read.template.prompts.find((prompt) => prompt.key === 'package')?.default.replace(/[^.]*$/, 'my-project'))
+    }
+  })
+})
+
 describe('init with a flag for every question of a template', () => {
   const PROTOCOL = ['init', 'my-pages', '--template', 'protocol']
   const flagged = (template: string, ...flags: string[]): string[] => ['init', 'proj', '--template', template, ...flags]
@@ -181,7 +231,7 @@ describe('init with a flag for every question of a template', () => {
     const { ran, questions } = await asking(cwd, [...PROTOCOL, '--scheme', 'demo', '--yes'], [])
     expect(ran.code, ran.out.join('\n')).toBe(0)
     expect(questions).toEqual([])
-    expect(manifestOf(join(cwd, 'my-pages'))).toMatchObject({ id: 'com.acme.pages', name: 'Acme pages', integrations: [{ schemes: ['demo'] }] })
+    expect(manifestOf(join(cwd, 'my-pages'))).toMatchObject({ id: 'com.acme.my-pages', name: 'Acme pages', integrations: [{ schemes: ['demo'] }] })
     const other = await plain(temporary(), ...PROTOCOL, '--scheme=pages', '--yes')
     expect(other.code, other.out.join('\n')).toBe(0)
   })
@@ -224,7 +274,7 @@ describe('init with a flag for every question of a template', () => {
     expect(yes.questions).toEqual([])
     const some = await asking(temporary(), [...PROTOCOL, '--scheme', 'pages'], ['', ''])
     expect(some.ran.code, some.ran.out.join('\n')).toBe(0)
-    expect(some.questions).toEqual([words.initPrompt('Package name', 'com.acme.pages'), words.initPrompt('Display name', 'Acme pages')])
+    expect(some.questions).toEqual([words.initPrompt('Package name', 'com.acme.my-pages'), words.initPrompt('Display name', 'Acme pages')])
   })
 
   it('holds a flag to the pattern and the rules of its question, with --yes too', async () => {
@@ -255,7 +305,8 @@ describe('init with a flag for every question of a template', () => {
       const read = readTemplate(name)
       if ('reason' in read) throw new Error(read.reason)
       const cwd = temporary()
-      const flags = read.template.prompts.flatMap((prompt) => [`--${prompt.key}`, prompt.default])
+      // The package default ends with the folder's name, which `flagged` makes `proj`.
+      const flags = read.template.prompts.flatMap((prompt) => [`--${prompt.key}`, prompt.key === 'package' ? prompt.default.replace(/[^.]*$/, 'proj') : prompt.default])
       const ran = await plain(cwd, ...flagged(name, ...flags, '--yes'))
       expect(ran.code, `${name}: ${ran.out.join('\n')}`).toBe(0)
       const defaults = await plain(temporary(), ...flagged(name))
@@ -292,7 +343,7 @@ describe('init with a person at the keyboard', () => {
     const { ran, questions } = await asking(cwd, BASE, ['com.example.words', '', '.shop', ''])
     expect(ran.code, ran.out.join('\n')).toBe(0)
     expect(questions).toEqual([
-      words.initPrompt('Package name', 'com.acme.names'),
+      words.initPrompt('Package name', 'com.acme.my-names'),
       words.initPrompt('Display name', 'Acme names'),
       words.initPrompt('Top-level domain to resolve', '.acme'),
       words.initPrompt('Code to provide', 'NAMES_0_3')

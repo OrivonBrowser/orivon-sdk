@@ -47,7 +47,7 @@ export interface ScoreFilesRule {
 }
 
 /** Whether `source` imports `name`, written as it is, from `specifier`. */
-function importsFrom (source: ts.SourceFile, specifier: string, name: string): boolean {
+export function importsFrom (source: ts.SourceFile, specifier: string, name: string): boolean {
   return source.statements.filter(ts.isImportDeclaration).some((statement) => {
     const bindings = statement.importClause?.namedBindings
     return ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === specifier && bindings !== undefined && ts.isNamedImports(bindings) && bindings.elements.some((element) => element.name.text === name && element.propertyName === undefined)
@@ -61,12 +61,12 @@ function numberOf (node: ts.Expression, file: string, what: string): number {
   return fail(file, `${what} is no number or product of numbers (${value.getText()})`)
 }
 
-function constNumber (source: ts.SourceFile, file: string, name: string): number {
+export function constNumber (source: ts.SourceFile, file: string, name: string): number {
   const initializer = constInitializer(source, name)
   return initializer === undefined ? fail(file, `has no \`const ${name}\``) : numberOf(initializer, file, name)
 }
 
-function constString (source: ts.SourceFile, file: string, name: string): string {
+export function constString (source: ts.SourceFile, file: string, name: string): string {
   const initializer = constInitializer(source, name)
   const value = initializer === undefined ? fail(file, `has no \`const ${name}\``) : literalOf(initializer, file, name)
   return typeof value === 'string' ? value : fail(file, `${name} is no string`)

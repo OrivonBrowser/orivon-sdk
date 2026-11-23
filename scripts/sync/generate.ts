@@ -5,6 +5,7 @@
 import { COMPAT_INPUTS_DIR } from './manifest.ts'
 import { ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, ISO_CODES, MANIFEST_LOADER, MANIFEST_PARSER, PROTOCOL_SOURCE, REACH_TABLES, RESERVED_NAMES, SYNCED_CANONICAL_PATH, readEngineFirstRule } from './compat-sources.ts'
 import { CATALOGUE_FEED_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE } from './compat-data-rules.ts'
+import { FAILURE_LOG_SOURCE, UNPACKED_ORIGIN_SOURCE } from './compat-unpacked-host.ts'
 import { COMPAT_FILE, generateCompat, parseCompat } from './gen-compat.ts'
 import { CODES_FILE, generateCodeTypes, OFFICIAL_DIR, parseModule } from './gen-code-types.ts'
 import { shortSha } from './source-file.ts'
@@ -97,6 +98,8 @@ export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta
     runRefusalsSource: recorded(files, meta.commit, RUN_REFUSALS_SOURCE),
     scoreClientSource: recorded(files, meta.commit, SCORE_CLIENT_SOURCE),
     scoreProviderSource: recorded(files, meta.commit, SCORE_PROVIDER_SOURCE),
+    unpackedOriginSource: recorded(files, meta.commit, UNPACKED_ORIGIN_SOURCE),
+    failureLogSource: recorded(files, meta.commit, FAILURE_LOG_SOURCE),
     publicSuffixVersion: publicSuffixVersionOf(meta, previousCompat),
     developerMode: developerModeOf(meta, previousCompat),
     officialCodes: modules.map((module) => module.code)

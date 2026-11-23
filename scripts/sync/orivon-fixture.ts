@@ -3,9 +3,9 @@
 // lists, the files of the bundle hash and two official modules. Every path is Orivon's own.
 // And a small Store site, of the three files the sync takes from it.
 import type { StandardModule } from '../../packages/standards/src/module-format.ts'
-import { CATALOGUE_FEED_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE } from './orivon-fixture-data.ts'
+import { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE } from './orivon-fixture-data.ts'
 
-export { CATALOGUE_FEED_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE }
+export { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE }
 
 export const MODULE_NAMES = {
   format: 'orivon-standard/1',
@@ -405,6 +405,8 @@ export function orivonTree (): Record<string, string> {
     'src/main/integrations/run-refusals.ts': RUN_REFUSALS_SOURCE,
     'src/main/browsing/score-provider-client.ts': SCORE_CLIENT_SOURCE,
     'src/trust/score-provider.ts': SCORE_PROVIDER_SOURCE,
+    'src/integrations/unpacked-origin.ts': UNPACKED_ORIGIN_SOURCE,
+    'src/main/integration-host/channel-failure-log.ts': FAILURE_LOG_SOURCE,
     'package.json': JSON.stringify({ name: 'orivon', dependencies: { tldts: PUBLIC_SUFFIX_VERSION, electron: '39.0.0' } }, null, 2)
   }
 }

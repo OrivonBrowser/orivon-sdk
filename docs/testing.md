@@ -76,7 +76,7 @@ it('answers a name of its table and passes the official vectors', async () => {
 | `host` | What the page sees |
 | `provided` | What the page provided, by code |
 | `context({ deadlineMs?, now?, signal? })` | Builds the `context` to call a provided function with |
-| `logs` | The `console.warn` and `console.error` lines the page wrote |
+| `logs` | The `console.warn` and `console.error` lines the page wrote. A function that throws is logged with its message, as for a folder loaded for testing; with `origin: 'https://acme.org'` the page is an installed integration's, and the line says `threw TypeError` and no more |
 | `progress` | The lines given to `progress` |
 | `uses`, `calls` | Each request and each passed call ([next section](#script-use-answers)) |
 | `close()` | Puts the console and the globals back: call it at the end |
@@ -143,7 +143,7 @@ The browser installs the folder the way it installs a site's, with the same chec
 
 - **Reload.** The button says "Reloading..." while it works, and so does "Removing..." for Remove. A folder that now declares more entries asks to add the new ones, one that dropped entries asks before removing them, and a grant that widened asks the update question. The card then says what changed: "Added <names>.", "Updated <names>." or "Removed <names>.".
 - **The card's title** is the name of each integration the folder loaded, once each and joined by commas. Its first detail line is `Unpacked` and the folder's path, then the bundle hash and the host. A folder whose first add was refused is titled with the folder's own name, and its card says why. An older Orivon may not load a folder: `orivon-sdk dev --recipe` is the way there.
-- **One `id`, one folder.** The manifest's `id` is the package's name, and the first folder or site to add it holds it. A second folder with the same `id`, such as another project made from a template with its default package name, is refused, and its card says: `<its host> cannot add the package <id>: <the first host> added a package of that name to this browser first, and only it may add to it or update it. Remove that package to free the name.` Give each folder an `id` of its own (`init --package`), or press Remove on the first card and Reload the second.
+- **One `id`, one folder.** The manifest's `id` is the package's name, and the first folder or site to add it holds it. A second folder with the same `id`, such as a copy of a project folder, is refused, and its card says: `<its host> cannot add the package <id>: <the first host> added a package of that name to this browser first, and only it may add to it or update it. Remove that package to free the name.` Give each folder an `id` of its own (`init --package`), or press Remove on the first card and Reload the second.
 
 In Orivon's docs: [Integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/standard-boundary-module.md), what an official code is and where its boundary sits.
 

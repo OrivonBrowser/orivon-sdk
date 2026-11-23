@@ -76,6 +76,8 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/main/integrations/run-refusals.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/main/browsing/score-provider-client.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/trust/score-provider.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/integrations/unpacked-origin.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/main/integration-host/channel-failure-log.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   ...STORE_READER.map((name): SyncEntry => ({ source: 'store', from: `apps/store/site/${name}.js`, to: STORE_READER_DIR, transforms: [] }))
 ]
 

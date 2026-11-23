@@ -28,7 +28,7 @@ orivon-sdk init my-names --template name-resolution --package com.acme.names --n
 cd my-names
 ```
 
-`init` asks for whatever the flags leave out (package name, display name, namespace, code), then writes. Give each project its own package name: it becomes the manifest's `id`, and Orivon lets only the first folder or site that adds a name hold it ([testing.md](testing.md#try-it-in-orivon)):
+`init` asks for whatever the flags leave out (package name, display name, namespace, code), then writes. Give each project its own package name: it becomes the manifest's `id`, and Orivon lets only the first folder or site that adds a name hold it ([testing.md](testing.md#try-it-in-orivon)). Left out, it is `com.acme.` and the folder's name, here `com.acme.my-names`: give your own for a project you publish.
 
 ```
 my-names/

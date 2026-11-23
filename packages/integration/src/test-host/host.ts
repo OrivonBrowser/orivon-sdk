@@ -6,6 +6,7 @@ import { format } from 'node:util'
 import type { Integration, IntegrationCallContext, IntegrationImplementation, OrivonAgentHost, OrivonIntegrationHost, TunnelOpener } from '@orivon/contracts'
 import { createOfficialRegistry, parseStandardCode } from '@orivon/standards'
 import type { StandardModule } from '@orivon/standards'
+import compatTable from '@orivon/standards/compat' with { type: 'json' }
 import { createFakeUse } from './fake-use.ts'
 import { siteStandards } from './site-standards.ts'
 import type { FakeUseOptions, HandleCall, Registry, UseRequest } from './fake-use.ts'
@@ -27,6 +28,12 @@ export interface TestHostOptions extends FakeUseOptions {
   readonly modules?: readonly StandardModule[]
   /** Also write the captured log lines to the real console. */
   readonly debug?: boolean
+  /**
+   * The https origin the page is served at, which the page reads as `window.location`. The default is a folder loaded for testing, as a
+   * developer's own project runs, so the log carries the message of an error a function threw; give a site's origin (`https://acme.org`)
+   * to see the lines an installed integration writes, which name what was thrown and no more.
+   */
+  readonly origin?: string
 }
 
 export interface LogLine {
@@ -94,13 +101,28 @@ function providedBy (entry: Integration): readonly string[] {
 }
 
 const restorers = new WeakMap<object, () => void>()
+const origins = new WeakMap<object, URL>()
+
+/**
+ * The origin of a host made of the rule the sync read out of the newest Orivon (`unpackedHostRule`): the name every folder lies under, and a
+ * label of the shape it writes, a name, a hyphen and eight hexadecimal digits. Undefined for a table that has not the rule.
+ */
+function folderOrigin (): string | undefined {
+  const rule = (compatTable as { entries: { unpackedHostRule?: { protocol: string, host: string } }[] }).entries.at(-1)?.unpackedHostRule
+  return rule === undefined ? undefined : `${rule.protocol}//integration-00000000.${rule.host}`
+}
+
+/** What a page of `host` reads as `window.location`: the origin it is served at, which `createTestHost` was given or made. */
+export function locationOf (host: object): URL | undefined {
+  return origins.get(host)
+}
 
 /** Stands `host` as `window.orivonIntegration` and `globalThis.orivonIntegration` until the host is closed. Used by `loadEntry`. */
 export function installHost (host: OrivonIntegrationHost): void {
   if (restorers.has(host)) return
   const scope = globalThis as unknown as Record<string, unknown>
   const before = ['window', 'orivonIntegration'].map((name) => [name, name in scope, scope[name]] as const)
-  scope['window'] = { orivonIntegration: host }
+  scope['window'] = { orivonIntegration: host, location: locationOf(host) }
   scope['orivonIntegration'] = host
   restorers.set(host, () => {
     for (const [name, had, value] of before) {
@@ -126,6 +148,14 @@ function ownStandards (siteDir: string | undefined, entries: readonly Integratio
   return found.modules
 }
 
+function locationFrom (origin: string): URL {
+  try {
+    return new URL(`${origin.replace(/\/+$/, '')}/`)
+  } catch {
+    throw new Error(`origin "${origin}" is not an address: give the origin a page is served at, such as https://acme.org`)
+  }
+}
+
 /** A fake browser for the entry `entryId` of `manifest`. Call `close()` when the test is over. */
 export function createTestHost (options: TestHostOptions): TestHost {
   const { entryId, manifest } = options
@@ -140,6 +170,8 @@ export function createTestHost (options: TestHostOptions): TestHost {
     const installed = registry.install(module)
     if (!installed.ok) throw new Error(`the standard ${module.code} is not a valid module: ${installed.errors.join('; ')}`)
   }
+  const origin = options.origin ?? folderOrigin()
+  const location = origin === undefined ? undefined : locationFrom(origin)
   const fake = createFakeUse(registry, options)
   const provided: Record<string, IntegrationImplementation> = {}
   const logs: LogLine[] = []
@@ -190,6 +222,7 @@ export function createTestHost (options: TestHostOptions): TestHost {
     ...(provideTunnel === undefined ? {} : { provideTunnel }),
     ...(agent === undefined ? {} : { agent })
   })
+  if (location !== undefined) origins.set(host, location)
 
   const previous = { warn: console.warn, error: console.error }
   const capture = (level: LogLine['level']) => (...parts: unknown[]): void => {

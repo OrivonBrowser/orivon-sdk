@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { createContext, Script as VmScript } from 'node:vm'
 import type { Context } from 'node:vm'
 import type { OrivonIntegrationHost } from '@orivon/contracts'
-import { installHost } from './host.ts'
+import { installHost, locationOf } from './host.ts'
 
 const COMMENT = /<!--[\s\S]*?-->/g
 const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
@@ -80,7 +80,7 @@ function answeringIn (implementation: Implementation): Implementation {
 /** The global scope the classic scripts of one load run in: `window` is that scope, which holds the page's host and what Node shares with it. */
 function pageScope (host: OrivonIntegrationHost): Context {
   const hosted: OrivonIntegrationHost = Object.freeze({ ...host, provide: (code: string, implementation: Implementation): void => { host.provide(code, answeringIn(implementation)) } })
-  const scope: Record<string, unknown> = { orivonIntegration: hosted, console, setTimeout, clearTimeout, setInterval, clearInterval, URL }
+  const scope: Record<string, unknown> = { orivonIntegration: hosted, location: locationOf(host), console, setTimeout, clearTimeout, setInterval, clearInterval, URL }
   scope['window'] = scope
   return createContext(scope)
 }

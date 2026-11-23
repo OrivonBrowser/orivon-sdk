@@ -20,6 +20,14 @@ const RELAY_LINE_CHARS = 500
 const PROGRESS_CHARS = 100
 const MINUTE_MS = 60_000
 
+// How the browser tells a page served from a folder loaded for testing from any other: over https, at `<name>-<eight hex digits>.unpacked.invalid`
+// (`isLoadedForTesting` and `isUnpackedHost` in Orivon's src/main/integration-host/channel-failure-log.ts and src/integrations/unpacked-origin.ts).
+// The sync reads these three out of Orivon into `unpackedHostRule` of the standards' compat.json, and tests/helper.test.ts holds them equal to it.
+const FOLDER_PROTOCOL = 'https:'
+const FOLDER_HOST = 'unpacked.invalid'
+const FOLDER_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,52}[a-z0-9])?-[0-9a-f]{8}$/
+const CLASS_NAME = /^[A-Za-z_$][\w$]{0,63}$/
+
 const settings = { prefix: '', debug: false }
 
 /** The host the browser stands in this document, read at the call so a test host installed later is found. */
@@ -66,21 +74,38 @@ function bind (code, impl) {
   return bound
 }
 
+/** Whether this page is served from a folder loaded for testing, as the browser reads it: the only integration whose own words its log carries. */
+function isLoadedForTesting () {
+  const location = typeof window === 'undefined' ? undefined : window.location
+  if (typeof location?.hostname !== 'string' || location.protocol !== FOLDER_PROTOCOL) return false
+  const host = location.hostname.toLowerCase().replace(/\.$/, '')
+  return host.endsWith(`.${FOLDER_HOST}`) && FOLDER_LABEL.test(host.slice(0, -(FOLDER_HOST.length + 1)))
+}
+
+/** What an installed integration's line says of a thrown value: its class, which holds no word of the person's, and never its message. @param {unknown} error */
+function kindOf (error) {
+  if (!(error instanceof Error)) return 'something that is not an Error'
+  return CLASS_NAME.test(error.name) ? error.name : 'Error'
+}
+
 /**
+ * The browser relays `console.error` to the report, and what a function threw may hold the name a person looked up: the line carries the
+ * message only for a folder loaded for testing, and for an installed integration says what was thrown (`threw TypeError`).
  * @param {unknown} error what a function threw
  * @param {string} where `CODE.function`, for the log line
  */
 function refusalOf (error, where) {
   if (typeof error === 'object' && error !== null && REFUSAL_CODES.includes(/** @type {any} */ (error).code)) return error
   const message = error instanceof Error ? error.message : String(error)
-  log.error(`${where} failed: ${message}`)
+  log.error(`${where} failed: ${isLoadedForTesting() ? message : `threw ${kindOf(error)}`}`)
   return Object.assign(new Error(message, { cause: error }), { code: 'unavailable' })
 }
 
 /**
  * An error the browser answers with `code`: the one a function throws to refuse a call.
  * @param {RefusalCode} code `invalid`, `unavailable`, `limit`, `denied` or `timeout`; any other is a bug and throws here
- * @param {string} message what went wrong, in words the person can read in a report
+ * @param {string} message what went wrong. The browser writes it to its log of this integration's calls (`orivon://report`) only while the
+ *   integration is a folder loaded for testing; an installed integration's words never reach the report, since they may hold a name a person looked up
  * @returns {Error & { code: RefusalCode }}
  */
 export function refuse (code, message) {

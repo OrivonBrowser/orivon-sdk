@@ -10,6 +10,8 @@ import { checkHttpsUrlReader, readEndpointOriginRule, readSearchUrlRule, readSup
 import type { EndpointOriginRule } from './compat-manifest-rules.ts'
 import { readAddressRule, readFeedRule, readScoreFilesRule } from './compat-data-rules.ts'
 import type { AddressRule, FeedRule, ScoreFilesRule } from './compat-data-rules.ts'
+import { readUnpackedHostRule } from './compat-unpacked-host.ts'
+import type { UnpackedHostRule } from './compat-unpacked-host.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape, readNetNeedShape } from './compat-contracts.ts'
 import type { ContractConstants, IntegrationShape, ManifestShape, ShapeProperty, SourceText } from './compat-contracts.ts'
 import { fail } from './ts-source.ts'
@@ -67,6 +69,8 @@ export interface CompatEntry {
   feedRule: FeedRule
   /** Where a Web3 Score provider's files are and which bucket a verdict is filed in (`bucketOf`). */
   scoreFilesRule: ScoreFilesRule
+  /** How a page served from a folder loaded for testing is told from any other: the protocol, the name every such host lies under and the pattern of its label (`isLoadedForTesting`, `isUnpackedHost`). */
+  unpackedHostRule: UnpackedHostRule
   /** The package whose public suffix list decides which top-level domains the internet's DNS answers (`isEngineFirstNamespace`), and the version Orivon pins it to. */
   publicSuffixList: { package: string, version: string }
   /** Whether this Orivon can load an integration from a folder on the computer (`DEVELOPER_MODE_DIR` exists at the commit). The name is the field's, not a screen's. */
@@ -108,6 +112,9 @@ export interface CompatInputs {
   /** `src/main/browsing/score-provider-client.ts`, where `bucketOf` is, and `src/trust/score-provider.ts`, where a description and a bucket file are read. */
   scoreClientSource: string
   scoreProviderSource: string
+  /** `src/integrations/unpacked-origin.ts`, where `isUnpackedHost` is, and `src/main/integration-host/channel-failure-log.ts`, where `isLoadedForTesting` and the log that asks it are. */
+  unpackedOriginSource: string
+  failureLogSource: string
   publicSuffixVersion: string
   developerMode: boolean
   officialCodes: readonly string[]
@@ -181,6 +188,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     addressRule: readAddressRule(inputs.integrationValuesSource, inputs.integrationTypesSource, inputs.pinSource),
     feedRule: readFeedRule(inputs.catalogueFeedSource, inputs.providerChecksSource, inputs.runRefusalsSource, inputs.integrationValuesSource),
     scoreFilesRule: readScoreFilesRule(inputs.scoreClientSource, inputs.providerChecksSource, inputs.scoreProviderSource),
+    unpackedHostRule: readUnpackedHostRule(inputs.unpackedOriginSource, inputs.failureLogSource),
     publicSuffixList: { package: readEngineFirstRule(inputs.engineRuleSource).package, version: inputs.publicSuffixVersion },
     developerMode: inputs.developerMode
   }
