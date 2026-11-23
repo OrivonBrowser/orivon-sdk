@@ -1,0 +1,45 @@
+// The sentences `check` prints for the manifest rules that read an address are the browser's own: each is looked up, with its
+// parameters written the way the browser writes them, in the source the sync recorded for the Orivon in SOURCE.json.
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { REPO_ROOT } from './lib.ts'
+import * as words from '../packages/sdk/src/words.ts'
+
+const SOURCE = JSON.parse(await readFile(join(REPO_ROOT, 'SOURCE.json'), 'utf8')) as { commit: string }
+const recorded = (name: string): Promise<string> => readFile(join(REPO_ROOT, 'scripts/sync/compat-inputs', SOURCE.commit.slice(0, 9), name), 'utf8')
+
+/** The value a message shows, which the browser writes `describeValue(<name>)` and the SDK's `shown` stands for. */
+const GOT = 'GOT'
+const withValue = (message: string, name: string): string => message.replace(`"${GOT}"`, `\${describeValue(${name})}`)
+const rejecting = (message: string): string => `reject(\`${message}\`)`
+
+describe('the words of the address rules, as the browser\'s source recorded for SOURCE.json writes them', () => {
+  it('has each reason of the https rule, as support.ts gives it', async () => {
+    const support = await recorded('support.ts')
+    for (const reason of [words.HTTPS_URL_UNSAFE, words.HTTPS_URL_NOT_ABSOLUTE, words.HTTPS_URL_SCHEME, words.HTTPS_URL_CREDENTIALS]) expect(support).toContain(`'${reason}'`)
+    expect(support).toContain(`\`${words.httpsUrlLength(2048).replace('2048', '${MAX_ISSUES_LENGTH}')}\``)
+  })
+
+  it('has the sentence of an integration address that fails the rule, as httpsUrl gives it for a url, a suggest address and an endpoint', async () => {
+    const values = await recorded('integration-values.ts')
+    expect(values).toContain(rejecting(withValue(words.httpsUrlRefused('${path}.${key}', '${problem}', GOT), 'value')))
+    expect(values).toContain(rejecting(withValue(words.mustBeString('${path}.${key}', GOT), 'value')))
+  })
+
+  it('has the sentences of the root\'s support, as readSupport gives them', async () => {
+    const support = await recorded('support.ts')
+    expect(support).toContain(rejecting(withValue(words.supportNotObject(GOT), 'raw')))
+    expect(support).toContain(`reject('${words.SUPPORT_NEEDS_ISSUES}')`)
+    expect(support).toContain(rejecting(withValue(words.mustBeString('support.issues', GOT), 'issues')))
+    expect(support).toContain(rejecting(withValue(words.httpsUrlRefused('support.issues', '${problem}', GOT), 'issues')))
+  })
+
+  it('has the sentence of a search url that lacks its placeholder once, as searchUrl gives it', async () => {
+    expect(await recorded('integration-types.ts')).toContain(rejecting(withValue(words.searchUrlPlaceholder('${path}', '%s', GOT), 'url')))
+  })
+
+  it('has the sentence of an endpoint that is no server alone, as the data-gathering reader gives it', async () => {
+    expect(await recorded('integration-types.ts')).toContain(rejecting(withValue(words.endpointNotOrigin('${path}', GOT), 'endpoint')))
+  })
+})

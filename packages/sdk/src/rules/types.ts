@@ -9,7 +9,7 @@ import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
 import { definitionRule, kindOf } from './codes.ts'
 import type { EntryContext } from './context.ts'
-import { httpsUrlRule } from './https-url.ts'
+import { endpointOriginRule, httpsUrlRule, searchUrlRule } from './https-url.ts'
 import { netRule } from './net.ts'
 
 const NAMESPACE = /^(?:\.[a-z0-9-]{1,63}|\*)$/
@@ -111,8 +111,8 @@ export function typeRules (ec: EntryContext): Finding[] {
     case 'link-scheme': return schemesRule(ec)
     case 'tunnel': return tunnelKindsRule(ec)
     case 'standard': return standardModuleRule(ec)
-    case 'search': return [...httpsUrlRule(ec, 'url'), ...httpsUrlRule(ec, 'suggest')]
-    case 'data-gathering': return httpsUrlRule(ec, 'endpoint')
+    case 'search': return [...httpsUrlRule(ec, 'url'), ...searchUrlRule(ec), ...httpsUrlRule(ec, 'suggest')]
+    case 'data-gathering': return [...httpsUrlRule(ec, 'endpoint'), ...endpointOriginRule(ec)]
     default: return []
   }
 }

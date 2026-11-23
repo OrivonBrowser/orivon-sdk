@@ -1987,7 +1987,7 @@
       "commit": "be57186effd5050de84a18b242632df7523a46f4",
       "orivonVersion": null,
       "published": false,
-      "syncedAt": "2026-11-23T08:33:17.108Z",
+      "syncedAt": "2026-11-23T09:31:33.983Z",
       "runnable": {
         "account": [
           "page"
@@ -3003,6 +3003,22 @@
       "httpsUrlRule": {
         "maxLength": 2048
       },
+      "searchUrlRule": {
+        "placeholder": "%s"
+      },
+      "endpointOriginRule": {
+        "pattern": "^https:\\/\\/[^/?#]+\\/?$",
+        "records": [
+          "ipfs",
+          "bzz"
+        ],
+        "localHosts": [
+          "localhost",
+          "127.0.0.1",
+          "[::1]"
+        ]
+      },
+      "supportIssuesRule": true,
       "publicSuffixList": {
         "package": "tldts",
         "version": "7.4.16"

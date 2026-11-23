@@ -54,7 +54,7 @@ Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/be
 | `standards` | you, rarely | Codes the site expects to ask for through `orivon.use`. At most 16 |
 | `package` | you, optional | How the package is described to a person ([below](#the-package-block)) |
 
-Other root members belong to sites that are pages for people: `consentGranularity`, `crossOriginIsolated`, `domain`, `support` and `widgets`. An integration does not need them. A member the targeted Orivon does not know is ignored, and `check` warns.
+Other root members belong to sites that are pages for people: `consentGranularity`, `crossOriginIsolated`, `domain`, `support` and `widgets`. An integration does not need them. If you write `support`, it is `{ "issues": "https://..." }` with one https address, and `check` holds it to the browser's rule for one, as it holds a search `url`, a `suggest` and an `endpoint` (see [hosting.md](hosting.md)). A member the targeted Orivon does not know is ignored, and `check` warns.
 
 ## An integration entry
 
@@ -75,7 +75,7 @@ The fields every type has, from the contracts of the synced Orivon:
 | `icon` | yes | An image of at most 65,536 bytes, an SVG, PNG, WebP or ICO by its first bytes, as a path in the site |
 
 - **Paths** are relative to the site folder: no leading `/`, no `..`, no `\`, no URL.
-- **Members each type adds** (`namespaces`, `codes`, `schemes`, `kinds`, `feed`, `url`, `address`) are in the table of types.
+- **Members each type adds** (`namespaces`, `codes`, `schemes`, `kinds`, `feed`, `url`, `address`) are in the table of types. A search `url` carries `%s` once, and a data source's `endpoint` is a server alone for `ipfs` or `bzz` records.
 - **A field the type does not have** is named by `check`, because the browser skips an entry with one.
 
 ### What you change after `init`

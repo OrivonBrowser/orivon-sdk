@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compatEntry, generateCompat, parseCompat, serializeCompat, withEntry } from './gen-compat.ts'
 import type { CompatEntry, CompatInputs } from './gen-compat.ts'
-import { ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PROTOCOL_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, orivonTree } from './orivon-fixture.ts'
+import { ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PROTOCOL_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, orivonTree } from './orivon-fixture.ts'
 import { applyTransforms } from './transform.ts'
 import { SyncError } from './sync-error.ts'
 
@@ -27,6 +27,8 @@ const INPUTS: CompatInputs = {
   protocolSource: PROTOCOL_SOURCE,
   engineRuleSource: ENGINE_RULE_SOURCE,
   httpsUrlSource: HTTPS_URL_SOURCE,
+  integrationTypesSource: INTEGRATION_TYPES_SOURCE,
+  integrationValuesSource: INTEGRATION_VALUES_SOURCE,
   publicSuffixVersion: PUBLIC_SUFFIX_VERSION,
   developerMode: false,
   officialCodes: ['NAMES_0_1', 'ASK_0_1']
@@ -46,7 +48,7 @@ describe('compatEntry', () => {
   const entry = compatEntry(INPUTS)
 
   it('holds the commit, the version, whether it is published and the time as given, in the order a reader looks for them', () => {
-    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'httpsUrlRule', 'publicSuffixList', 'developerMode'])
+    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'httpsUrlRule', 'searchUrlRule', 'endpointOriginRule', 'supportIssuesRule', 'publicSuffixList', 'developerMode'])
     expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', published: true, syncedAt: '2026-05-05T00:00:00.000Z' })
     expect(compatEntry({ ...INPUTS, orivonVersion: null, published: false })).toMatchObject({ orivonVersion: null, published: false })
   })
@@ -117,6 +119,9 @@ describe('compatEntry', () => {
     expect(entry.namespaceLabelPattern).toBe('^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$')
     expect(entry.unsafeTextPattern).toBe(UNSAFE_PATTERN)
     expect(entry.httpsUrlRule).toEqual({ maxLength: 2048 })
+    expect(entry.searchUrlRule).toEqual({ placeholder: '%s' })
+    expect(entry.endpointOriginRule).toEqual({ pattern: '^https:\\/\\/[^/?#]+\\/?$', records: ['ipfs', 'bzz'], localHosts: ['localhost', '127.0.0.1', '[::1]'] })
+    expect(entry.supportIssuesRule).toBe(true)
     expect(entry.publicSuffixList).toEqual({ package: 'tldts', version: PUBLIC_SUFFIX_VERSION })
   })
 
@@ -133,6 +138,10 @@ describe('compatEntry', () => {
     expect(failureOf(() => compatEntry({ ...INPUTS, engineRuleSource: ENGINE_RULE_SOURCE.replace('.isIcann === true', '.isIcann !== false') }))).toContain('isEngineFirstNamespace is no longer')
     expect(failureOf(() => compatEntry({ ...INPUTS, engineRuleSource: ENGINE_RULE_SOURCE.replace("import { parse } from 'tldts'\n", '') }))).toContain('no longer imports `parse` from exactly one package')
     expect(failureOf(() => compatEntry({ ...INPUTS, httpsUrlSource: HTTPS_URL_SOURCE.replace("url.protocol !== 'https:'", "url.protocol !== 'http:'") }))).toContain('httpsUrlRejection is no longer')
+    expect(failureOf(() => compatEntry({ ...INPUTS, httpsUrlSource: HTTPS_URL_SOURCE.replace('const problem = httpsUrlRejection(issues)', 'const problem = null') }))).toContain('readSupport is no longer')
+    expect(failureOf(() => compatEntry({ ...INPUTS, integrationTypesSource: INTEGRATION_TYPES_SOURCE.replace('.length !== 2', '.length !== 3') }))).toContain('searchUrl is no longer')
+    expect(failureOf(() => compatEntry({ ...INPUTS, integrationValuesSource: INTEGRATION_VALUES_SOURCE.replace('const problem = httpsUrlRejection(value)', 'const problem = null') }))).toContain('httpsUrl is no longer')
+    expect(failureOf(() => compatEntry({ ...INPUTS, integrationTypesSource: INTEGRATION_TYPES_SOURCE.replace('!ORIGIN_ONLY.test(endpoint) ||', '') }))).toContain('is no longer')
   })
 
   it('stops, naming the source, when the ISO 3166 file takes a shape the generator does not read', () => {

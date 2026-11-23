@@ -6,6 +6,8 @@
 // no release ever ran it.
 import { DATA_WHEN_NO_CODE, readBundleEntries, readEngineFirstRule, readHostingRule, readHttpsUrlRule, readManifestBytes, readNamespaceLabelPattern, readReachClasses, readReservedNames, readRunnable, readTwoLetterLabels, readUnsafeTextPattern } from './compat-sources.ts'
 import type { HostingRule } from './compat-sources.ts'
+import { checkHttpsUrlReader, readEndpointOriginRule, readSearchUrlRule, readSupportIssuesRule } from './compat-manifest-rules.ts'
+import type { EndpointOriginRule } from './compat-manifest-rules.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape, readNetNeedShape } from './compat-contracts.ts'
 import type { ContractConstants, IntegrationShape, ManifestShape, ShapeProperty, SourceText } from './compat-contracts.ts'
 import { fail } from './ts-source.ts'
@@ -51,6 +53,12 @@ export interface CompatEntry {
   unsafeTextPattern: string
   /** What an https: address of a manifest must be, beside `unsafeTextPattern`: the most characters it may have (`httpsUrlRejection`). */
   httpsUrlRule: { maxLength: number }
+  /** The placeholder a search integration's `url` must carry exactly once (`searchUrl`). */
+  searchUrlRule: { placeholder: string }
+  /** What the `endpoint` of a data source must be when it gathers records the browser asks blocks of at paths of their own: the pattern of an origin alone, those record types, and the hosts on this computer that may name a port. */
+  endpointOriginRule: EndpointOriginRule
+  /** That the manifest root's `support.issues` is held to the https rule (`readSupport`). */
+  supportIssuesRule: true
   /** The package whose public suffix list decides which top-level domains the internet's DNS answers (`isEngineFirstNamespace`), and the version Orivon pins it to. */
   publicSuffixList: { package: string, version: string }
   /** Whether this Orivon can load an integration from a folder on the computer (`DEVELOPER_MODE_DIR` exists at the commit). The name is the field's, not a screen's. */
@@ -76,8 +84,12 @@ export interface CompatInputs {
   reachTables: string
   protocolSource: string
   engineRuleSource: string
-  /** `src/loader/manifest/support.ts`, where `httpsUrlRejection` is. */
+  /** `src/loader/manifest/support.ts`, where `httpsUrlRejection` and `readSupport` are. */
   httpsUrlSource: string
+  /** `src/loader/manifest/integration-types.ts`, where the search `url` and the endpoint of a data source are read. */
+  integrationTypesSource: string
+  /** `src/loader/manifest/integration-values.ts`, where `httpsUrl` puts an integration's address through `httpsUrlRejection`. */
+  integrationValuesSource: string
   publicSuffixVersion: string
   developerMode: boolean
   officialCodes: readonly string[]
@@ -123,6 +135,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
   const shape = readIntegrationShape(inputs.contracts, constants.integrationTypes)
   const hostings = hostingsIn(shape)
   const reserved = readReservedNames(inputs.reservedNames)
+  checkHttpsUrlReader(inputs.integrationValuesSource)
   return {
     commit: inputs.commit,
     orivonVersion: inputs.orivonVersion,
@@ -144,6 +157,9 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     namespaceLabelPattern: readNamespaceLabelPattern(inputs.protocolSource),
     unsafeTextPattern: readUnsafeTextPattern(inputs.manifestParser),
     httpsUrlRule: readHttpsUrlRule(inputs.httpsUrlSource),
+    searchUrlRule: readSearchUrlRule(inputs.integrationTypesSource),
+    endpointOriginRule: readEndpointOriginRule(inputs.integrationTypesSource),
+    supportIssuesRule: readSupportIssuesRule(inputs.httpsUrlSource, inputs.manifestParser),
     publicSuffixList: { package: readEngineFirstRule(inputs.engineRuleSource).package, version: inputs.publicSuffixVersion },
     developerMode: inputs.developerMode
   }

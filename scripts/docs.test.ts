@@ -10,6 +10,7 @@ import { parseConfig } from '../packages/sdk/src/config.ts'
 import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL } from '../packages/sdk/src/git-address.ts'
 import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
+import { MANIFEST } from './sync/manifest.ts'
 
 const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'templates']
 
@@ -152,11 +153,13 @@ describe('the pages that name what the repository holds', () => {
     expect(next).toBe('')
   })
 
-  it('name in the README of the standards the nine Orivon sources of a compat entry and the two-letter labels it records', async () => {
+  it('name in the README of the standards the Orivon sources of a compat entry, as many as the sync records, and the two-letter labels it records', async () => {
     const text = (await read('packages/standards/README.md')).replace(/\s+/g, ' ')
+    const recorded = MANIFEST.filter((entry) => entry.recordedInput === true).length
     expect(text).toContain('`reservedTwoLetterLabels` (the two-letter labels ISO 3166-1 holds, read from Orivon\'s `src/protocols/iso-3166-codes.ts`)')
-    expect(text).toContain('The nine Orivon sources')
+    expect(text).toContain(`The ${['nine', 'ten', 'eleven', 'twelve', 'thirteen'][recorded - 9] ?? String(recorded)} Orivon sources`)
   })
+
 })
 
 describe('listing.git and the recipe of dev', () => {

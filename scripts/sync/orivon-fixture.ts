@@ -191,6 +191,7 @@ export function effectiveHosting (declaration: Integration): IntegrationHosting 
 `
 
 export const MANIFEST_PARSER = `import { MANIFEST_PATH, MAX_BUNDLE_ENTRIES } from '../../broker/policy/canonical-path.js'
+import { readSupport } from './support.js'
 
 const MAX_ASSETS = MAX_BUNDLE_ENTRIES - 2
 const ASSET_LINE_BYTES = 64
@@ -198,6 +199,11 @@ const NON_ASSET_ALLOWANCE_BYTES = 16 * 1024
 export const MAX_MANIFEST_BYTES = MAX_ASSETS * ASSET_LINE_BYTES + NON_ASSET_ALLOWANCE_BYTES
 export const PATH = MANIFEST_PATH
 export const UNSAFE_TEXT_CHARS = /[\\x00-\\x1f\\x7f-\\x9f\\u200b-\\u200f\\ufeff]/
+
+export function parseManifest (value: Record<string, unknown>): unknown {
+  const support = readSupport(value)
+  return { ...(support !== undefined && { support }) }
+}
 `
 
 /** The pattern the fixture's manifest reader refuses in a text, as the pattern of a regular expression. */
@@ -239,6 +245,8 @@ export function isEngineFirstNamespace (namespace: string): boolean {
 `
 
 export const HTTPS_URL_SOURCE = `import { UNSAFE_TEXT_CHARS } from './manifest.js'
+import { describeValue, isAny, isRecord, reject } from './manifest.js'
+import { ownProperty } from '../../broker/policy/own-property.js'
 
 const MAX_ISSUES_LENGTH = 2048
 
@@ -255,6 +263,61 @@ export function httpsUrlRejection (issues: string): string | null {
   if (url.protocol !== 'https:' || !issues.startsWith('https://')) return 'must be an https: URL written with "https://"'
   if (url.username !== '' || url.password !== '') return 'must not carry a user name or password'
   return null
+}
+
+/** Absent is legal. */
+export function readSupport (value: Record<string, unknown>): { readonly issues: string } | undefined {
+  const raw = ownProperty(value, 'support', isAny)
+  if (raw === undefined) return undefined
+  if (!isRecord(raw)) reject(\`support must be an object, got \${describeValue(raw)}\`)
+  const issues = ownProperty(raw, 'issues', isAny)
+  if (issues === undefined) reject('support.issues is required when support is present')
+  if (typeof issues !== 'string') reject(\`support.issues must be a string, got \${describeValue(issues)}\`)
+  const problem = httpsUrlRejection(issues)
+  if (problem !== null) reject(\`support.issues \${problem}: \${describeValue(issues)}\`)
+  return { issues }
+}
+`
+
+export const INTEGRATION_TYPES_SOURCE = `import { httpsUrl, compact, stringList, skip } from './integration-values.js'
+import { describeValue, reject } from './manifest.js'
+
+function searchUrl (raw: Fields, path: string): string {
+  const url = httpsUrl(raw, path, 'url', true) as string
+  if (url.split('%s').length !== 2) reject(\`\${path}.url must carry the query exactly once, as %s: \${describeValue(url)}\`)
+  return url
+}
+
+const ORIGIN_ONLY = /^https:\\/\\/[^/?#]+\\/?$/
+
+/** The fence dials port 443 only, except for a server on this computer in a test build. */
+function nonDefaultPortOffComputer (endpoint: string): boolean {
+  const { port, hostname } = new URL(endpoint)
+  return port !== '' && hostname !== 'localhost' && hostname !== '127.0.0.1' && hostname !== '[::1]'
+}
+
+export const TYPE_READERS = {
+  'data-gathering': (raw, path) => {
+    const records = stringList(raw, path, 'records', (item, at) => { if (recordTypeDefinition(item) === undefined) skip(\`\${at} is not a record type this Orivon defines: \${describeValue(item)}\`) }, true)
+    const endpoint = httpsUrl(raw, path, 'endpoint')
+    // An IPFS or Swarm source is asked for blocks at paths of its own, so the declaration names the server, never a page of it.
+    if (endpoint !== undefined && records?.some((record) => record === 'ipfs' || record === 'bzz') && (!ORIGIN_ONLY.test(endpoint) || nonDefaultPortOffComputer(endpoint))) reject(\`\${path}.endpoint must be the address of a server alone on the default port, such as https://host, got \${describeValue(endpoint)}\`)
+    return compact({ records, endpoint })
+  },
+  search: (raw, path) => compact({ url: searchUrl(raw, path), suggest: httpsUrl(raw, path, 'suggest') })
+}
+`
+
+export const INTEGRATION_VALUES_SOURCE = `import { httpsUrlRejection } from './support.js'
+import { describeValue, reject } from './manifest.js'
+
+export function httpsUrl (raw: Fields, path: string, key: string, required = false): string | undefined {
+  const value = present(raw, key)
+  if (value === undefined) return required ? reject(\`\${path}.\${key} is required\`) : undefined
+  if (typeof value !== 'string') reject(\`\${path}.\${key} must be a string, got \${describeValue(value)}\`)
+  const problem = httpsUrlRejection(value)
+  if (problem !== null) reject(\`\${path}.\${key} \${problem}: \${describeValue(value)}\`)
+  return value
 }
 `
 
@@ -303,6 +366,8 @@ export function orivonTree (): Record<string, string> {
     'src/protocols/protocol.ts': PROTOCOL_SOURCE,
     'src/integrations/reserved.ts': ENGINE_RULE_SOURCE,
     'src/loader/manifest/support.ts': HTTPS_URL_SOURCE,
+    'src/loader/manifest/integration-types.ts': INTEGRATION_TYPES_SOURCE,
+    'src/loader/manifest/integration-values.ts': INTEGRATION_VALUES_SOURCE,
     'package.json': JSON.stringify({ name: 'orivon', dependencies: { tldts: PUBLIC_SUFFIX_VERSION, electron: '39.0.0' } }, null, 2)
   }
 }

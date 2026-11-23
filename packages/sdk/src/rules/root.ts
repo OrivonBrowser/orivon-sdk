@@ -9,6 +9,7 @@ import type { Finding } from '../findings.ts'
 import { DDOC_PATH, MANIFEST_PATH, fileName } from '../site.ts'
 import * as words from '../words.ts'
 import type { Context } from './context.ts'
+import { httpsUrlRejection } from './https-url.ts'
 import { pathFindings } from './paths.ts'
 
 /** The grammar of a package name's labels, and the label counts that stand in for `PACKAGE_LIMITS` when the targeted Orivon's entry was synced before the contracts held it. */
@@ -62,6 +63,19 @@ export function capabilitiesRule (ctx: Context): Finding[] {
   if (capabilities === undefined) return []
   const isObject = typeof capabilities === 'object' && capabilities !== null && !Array.isArray(capabilities)
   return isObject ? [] : [problem(MANIFEST_PATH, words.capabilitiesNotObject(capabilities))]
+}
+
+/** `support`, when present, is an object whose `issues` is one https address, as the manifest reader holds it (`readSupport`); the browser refuses the whole manifest otherwise. */
+export function supportRule (ctx: Context): Finding[] {
+  const support = ctx.manifest['support']
+  const https = ctx.target.httpsUrlRule
+  if (support === undefined || ctx.target.supportIssuesRule !== true || https === undefined) return []
+  if (typeof support !== 'object' || support === null || Array.isArray(support)) return [problem(MANIFEST_PATH, words.supportNotObject(support))]
+  const issues = (support as Record<string, unknown>)['issues']
+  if (issues === undefined) return [problem(MANIFEST_PATH, words.SUPPORT_NEEDS_ISSUES)]
+  if (typeof issues !== 'string') return [problem(MANIFEST_PATH, words.mustBeString('support.issues', issues))]
+  const reason = httpsUrlRejection(issues, https.maxLength, ctx.target.unsafeTextPattern)
+  return reason === undefined ? [] : [problem(MANIFEST_PATH, words.httpsUrlRefused('support.issues', reason, issues))]
 }
 
 export function assetsRule (ctx: Context): Finding[] {
@@ -119,5 +133,5 @@ export function declarationCountsRule (ctx: Context): Finding[] {
 }
 
 export const ROOT_RULES: readonly ((ctx: Context) => Finding[])[] = [
-  apiVersionRule, idRule, nameRule, versionRule, entryRule, capabilitiesRule, assetsRule, unlistedAssetsRule, declarationCountsRule
+  apiVersionRule, idRule, nameRule, versionRule, entryRule, capabilitiesRule, supportRule, assetsRule, unlistedAssetsRule, declarationCountsRule
 ]
