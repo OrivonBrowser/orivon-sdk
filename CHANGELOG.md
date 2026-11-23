@@ -277,6 +277,23 @@ All notable changes to this repository are recorded here. The format follows
   and the hosts on this computer are read from them, not typed here) and stops when one changes. The entry of `compat.json`
   holds `searchUrlRule`, `endpointOriginRule` and `supportIssuesRule`; an entry synced before them leaves the rules off.
   The sentences are looked up in the recorded sources by `scripts/rules-words.test.ts`.
+- `check` reads the three data templates' fields as the browser does, with the member's path in each line. A catalogue's
+  `feed` must be `ipfs://` and a content identifier of either version, and a score provider's `address` an `ipfs://` address,
+  an ENS name or an https address (`integrations[0].address must be an ipfs:// address, an ENS name or an https: URL, got ...`);
+  a `feed` that is a name or a web address says what the install says (`which the install refuses: This catalogue's feed is
+  not at a content address...`). A verdict filed in another bucket than its `id` hashes to is a problem that names the file it
+  belongs in: the bucket is the first `bucketHexChars` characters of the SHA-256 of the whole `id`, `sha256:` included. Three
+  things are warnings, since the browser accepts them: a `feed` that is the identifier of none of the project's feed files
+  (the `.json` files in the feed's format, whose identifier is computed the way `ipfs add --cid-version 1` does, by the same
+  importer `pack` uses), an `example.com`, `example.net` or `example.org` address in a search `url` or `suggest`, a data
+  source's `endpoint` or a score `address`, and the same placeholders `init` leaves when a flag skipped their question: it
+  prints one warning line for each after writing the project. The templates still pass `check` as shipped. `example.net` is
+  now a placeholder host of `listing.git` too. The rules come through the sync, which records six more sources (`src/broker/policy/pin.ts`,
+  `src/integrations/catalogue-feed.ts`, `src/main/integrations/provider-checks.ts` and `run-refusals.ts`,
+  `src/main/browsing/score-provider-client.ts` and `src/trust/score-provider.ts`, the twelfth to seventeenth), checks their statements and reads the patterns, the feed's format and
+  size, the install's refusal words, the score folder, the subjects and the bucket's width and hash out of them; the entry
+  of `compat.json` holds `addressRule`, `feedRule` and `scoreFilesRule`, and an entry synced before them leaves the rules
+  off. The three template READMEs no longer say `check` does not read the data.
 - `docs/types-and-codes.md` lists every place a site's own code `CODE@host` is written (the manifest's `standard` entry,
   `codes` and `uses`, the module file, the pages and the tests). The SDK sets none of them for you, so that the bundle is
   the bytes the browser reads.

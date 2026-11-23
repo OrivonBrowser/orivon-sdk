@@ -27,8 +27,10 @@ empty `entries`, both mean "no score"; any other failure means "this provider di
 An identifier is `<type>:<value>`: `sha256:<bundle hash>` for a website with a declared bundle, `cid:<cid>` for IPFS content,
 `integration:<hash>#<declaration id>` for an installed integration, and others. Each verdict has an `id`, a `name`, `evaluated`
 (`YYYY-MM-DD`), a `trustlessity` of `level` and `privacy`, and optionally `summary`, `evidence`, `warnings`, `security` and `names`. The
-scale of each subject, what each level means and the identifier types are in Orivon's page on Web3 Score providers; `orivon-sdk check`
-does not read these files, and `test/score.test.ts` holds them to the parts that are easy to get wrong.
+scale of each subject, what each level means and the identifier types are in Orivon's page on Web3 Score providers. `orivon-sdk check` reads
+the place of each verdict: the bucket is the first `bucketHexChars` hexadecimal characters of the SHA-256 of the whole `id`, `sha256:` included,
+and a verdict in another bucket's file is a problem that names the file it belongs in. `test/score.test.ts` holds the files to the other parts
+that are easy to get wrong.
 
 A verdict is not the level a person sees. The page shows the lower of the verdict and the rating of whatever loaded the site: the name resolver
 that chose the record and the source that fetched the content. Something no provider has rated lends Level 2, so a judged Level 4 can show as
@@ -43,7 +45,7 @@ publishes none leaves every third-party integration unrated.
 
 `address` is where the files are published: an `https` address, an `ipfs://` address or an ENS name. The browser asks `address/provider.json`
 and, when that is not there, `address/score/provider.json`, so the folder is named `score`, and an ENS name that points at a site holding
-`score/` works as it is. The default answer to the prompt is a placeholder: replace it.
+`score/` works as it is. The default answer to the prompt is a placeholder, and `orivon-sdk check` warns while `address` is one: replace it.
 
 - An ENS name keeps `address` the same when the verdicts change; you update the name's content instead.
 - An `ipfs://` address is the folder's own CID, so it changes with every edit and so does the manifest.

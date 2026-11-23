@@ -75,7 +75,7 @@ The fields every type has, from the contracts of the synced Orivon:
 | `icon` | yes | An image of at most 65,536 bytes, an SVG, PNG, WebP or ICO by its first bytes, as a path in the site |
 
 - **Paths** are relative to the site folder: no leading `/`, no `..`, no `\`, no URL.
-- **Members each type adds** (`namespaces`, `codes`, `schemes`, `kinds`, `feed`, `url`, `address`) are in the table of types. A search `url` carries `%s` once, and a data source's `endpoint` is a server alone for `ipfs` or `bzz` records.
+- **Members each type adds** (`namespaces`, `codes`, `schemes`, `kinds`, `feed`, `url`, `address`) are in the table of types. A search `url` carries `%s` once, and a data source's `endpoint` is a server alone for `ipfs` or `bzz` records. A catalogue's `feed` is `ipfs://` and a CID, and a score provider's `address` is an `ipfs://` address, an ENS name or an https address. `check` warns when a `feed` is the CID of none of the site's feed files, and for an address on `example.com`, `example.net` or `example.org`.
 - **A field the type does not have** is named by `check`, because the browser skips an entry with one.
 
 ### What you change after `init`
