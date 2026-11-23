@@ -1,6 +1,6 @@
 // `orivon-sdk init <dir> --template <name>`: a new project written from a template, its bundle declared, ready for `check`.
 import { fileURLToPath } from 'node:url'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { findTarget, loadCompat } from '../compat.ts'
 import { loadConfig } from '../config.ts'
@@ -11,7 +11,7 @@ import { manifestPlaceholders } from '../rules/placeholder.ts'
 import { diskSite } from '../site.ts'
 import type { Io } from '../main.ts'
 import { INIT_FLAGS, RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, isEmptyFolder, listTemplates, readTemplate, templateProblems, writeProject } from '../scaffold.ts'
-import type { Answers, ReservedNamespaces, Template } from '../scaffold.ts'
+import type { Answers, ReservedNamespaces, Template, TemplatePrompt } from '../scaffold.ts'
 import * as words from '../words.ts'
 import { run as hash } from './hash.ts'
 
@@ -21,23 +21,35 @@ export const spec: CommandSpec = { ...INIT_FLAGS, positional: ['dir'], open: tru
 /** How often a person is asked again after an answer is refused; a script that wrote its answers ahead cannot correct one, so it is asked once. */
 const ASKS = 3
 
+/**
+ * What a question takes when nothing answers it: the template's default, except for the package name, which is the folder's own name after the
+ * default's prefix (`com.acme.` and `my-names`) when that name is one label of a package name the browser takes. A browser lets one folder or
+ * site hold a package name, so a default shared by every project would make the second one refused.
+ */
+function defaultOf (prompt: TemplatePrompt, folder: string, reserved: ReservedNamespaces): string {
+  if (prompt.key !== 'package' || folder.includes('.')) return prompt.default
+  const named = `${prompt.default.slice(0, prompt.default.lastIndexOf('.') + 1)}${folder}`
+  return answerProblem(prompt, named, reserved) === undefined ? named : prompt.default
+}
+
 /** Each answer to a question of the template, from its flag, from whoever answers on the input (never with `--yes`), or its default; undefined once something is refused and said. */
-async function collect (template: Template, flags: Record<string, string>, yes: boolean, reserved: ReservedNamespaces, io: Io): Promise<Answers | undefined> {
+async function collect (template: Template, flags: Record<string, string>, yes: boolean, folder: string, reserved: ReservedNamespaces, io: Io): Promise<Answers | undefined> {
   const answers: Answers = {}
   const asking = io.ask !== undefined && !yes
   const attempts = io.scripted === true ? 1 : ASKS
   for (const prompt of template.prompts) {
     const flagged = flags[prompt.key]
-    let value = flagged ?? prompt.default
+    const fallback = defaultOf(prompt, folder, reserved)
+    let value = flagged ?? fallback
     let found = answerProblem(prompt, value, reserved)
     for (let asked = 0; flagged === undefined && asking && io.ask !== undefined && asked < attempts; asked += 1) {
-      const given = await io.ask(words.initPrompt(prompt.label, prompt.default))
+      const given = await io.ask(words.initPrompt(prompt.label, fallback))
       if (given === undefined && io.scripted === true) break
       if (given === undefined) {
         io.out(words.findingLine(problem(prompt.key, words.initNoAnswer(prompt.key))))
         return undefined
       }
-      value = given.trim() === '' ? prompt.default : given.trim()
+      value = given.trim() === '' ? fallback : given.trim()
       found = answerProblem(prompt, value, reserved)
       if (found === undefined) break
       io.out(words.findingLine(problem(prompt.key, found)))
@@ -93,7 +105,7 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
   }
   const targeted = findTarget(loadCompat())
   const reserved = { domains: targeted?.reservedTopLevelDomains ?? [], countries: targeted?.reservedTwoLetterLabels ?? [], ...(targeted?.namespaceLabelPattern === undefined ? {} : { labelPattern: targeted.namespaceLabelPattern }) }
-  const answers = await collect(template, parsed.values, parsed.switches.has('yes'), reserved, io)
+  const answers = await collect(template, parsed.values, parsed.switches.has('yes'), basename(target), reserved, io)
   if (answers === undefined) return 1
   try {
     writeProject(templateDir, template, target, answers, fileURLToPath(RUNTIME_COPY))

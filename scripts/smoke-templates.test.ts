@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkFirst } from '../packages/sdk/src/words.ts'
-import { bundleHashProblem, cidProblem, expectedCheckProblem, expectedRefusal, smokeTemplate, templateNames } from './smoke-templates.ts'
+import { bundleHashProblem, cidProblem, expectedCheckProblem, expectedRefusal, folderOf, smokeTemplate, templateNames } from './smoke-templates.ts'
 
 describe('smoke templates', () => {
   it('lists the folders that hold a template.json, in order', () => {
@@ -19,6 +19,12 @@ describe('smoke templates', () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+
+  it('names the folder of a template as its package default ends, so init takes that default, and falls back to project', () => {
+    expect(folderOf('name-resolution')).toBe('names')
+    expect(folderOf('network-node')).toBe('ethnode')
+    expect(folderOf('no-such-template')).toBe('project')
   })
 
   it('accepts the frozen CID and names the two ways it can be wrong', () => {

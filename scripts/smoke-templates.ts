@@ -1,5 +1,5 @@
 // `npm run smoke`: every template through the whole path a developer takes, on the command line as a developer runs it:
-// init with the default answers, then check, test, hash --check, pack and listing. The CID of the packed bundle must be
+// init with the default answers (in a folder named as the package default ends, so the package is that default), then check, test, hash --check, pack and listing. The CID of the packed bundle must be
 // the one the template freezes (`smoke.cid` in its template.json), and the draft must pass the Store's reader.
 // The project's own test file then runs under vitest, which a developer installs beside it; here the repository's copy is linked in.
 // A template that needs a build the smoke does not run (a component) freezes `smoke.expectCheck`: `check` must then end with exactly one
@@ -51,6 +51,16 @@ function frozen (name: string, key: string): string | undefined {
     return typeof value === 'string' && value !== '' ? value : undefined
   } catch {
     return undefined
+  }
+}
+
+/** The folder `init` is given, which a developer names as the package default ends (`names` for `com.acme.names`) to take that default; `project` for a template with none. */
+export function folderOf (name: string): string {
+  try {
+    const meta = JSON.parse(readFileSync(join(TEMPLATES, name, 'template.json'), 'utf8')) as { prompts?: { key?: string, default?: string }[] }
+    return meta.prompts?.find((prompt) => prompt.key === 'package')?.default?.split('.').pop() || 'project'
+  } catch {
+    return 'project'
   }
 }
 
@@ -108,12 +118,13 @@ function ownTests (project: string): string | undefined {
 /** One template through the path, in a folder of its own that goes away when everything passed. */
 export async function smokeTemplate (name: string): Promise<SmokeResult> {
   const parent = mkdtempSync(join(tmpdir(), 'orivon-sdk-smoke-'))
-  const project = join(parent, 'project')
+  const folder = folderOf(name)
+  const project = join(parent, folder)
   const problems: string[] = []
   const result: SmokeResult = { template: name, problems }
   const mention = frozen(name, 'expectCheck')
   let hashed = ''
-  for (const argv of [['init', 'project', '--template', name], ['check'], ['test'], ['hash', '--check'], ['pack'], ['listing']]) {
+  for (const argv of [['init', folder, '--template', name], ['check'], ['test'], ['hash', '--check'], ['pack'], ['listing']]) {
     const [command = ''] = argv
     let failed: string | undefined
     if (mention !== undefined && ['check', 'pack', 'listing'].includes(command)) {
