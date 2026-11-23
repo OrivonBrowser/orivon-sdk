@@ -61,8 +61,9 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
 5. **No secrets, ever.** `npm run check:no-secrets`.
 6. **One version.** The four packages carry the root's version. `npm run check:version`.
 7. **No native modules, ever, and no dependency without a written reason.** The root holds development
-   dependencies only (`typescript`, `vitest` and `@types/node`); `packages/sdk` has five runtime
-   dependencies, all for `pack`, each pure JavaScript with its reason in `packages/sdk/README.md`.
+   dependencies only (`typescript`, `vitest` and `@types/node`); `packages/sdk` has six third-party
+   runtime dependencies, five for `pack` and `tldts` for `check`'s namespace warning, each pure JavaScript with its reason
+   in `packages/sdk/README.md`.
 8. **A template is a project a developer edits: plain JavaScript, no build, MIT, nothing hardcoded that `init` fills.**
    Every value `init` asks for is a `{{placeholder}}` in a file `template.json` lists, with a default that meets its own
    pattern; `npm run smoke` and `packages/sdk/tests/scaffold.test.ts` fail on a placeholder no prompt answers or a file
@@ -80,24 +81,19 @@ Node 22.18 or newer runs the TypeScript directly by stripping its types. Two con
 - **Relative imports carry the `.ts` extension**: `import { walk } from './lib.ts'`.
 - **No TypeScript that needs code generation**: no `enum`, no `namespace`, no parameter
   properties, no decorators. Use string-literal unions and plain assignment; `tsc` refuses the
-  rest (`erasableSyntaxOnly`). One exception, for a file nobody here may edit:
-  `packages/standards` is checked by its own `tsconfig.json` without that rule, because two of
-  Orivon's files declare parameter properties, and it runs under vitest, or under Node with
-  `--experimental-transform-types`, until Orivon's files change. `packages/sdk` imports it, so it has
-  its own `tsconfig.json` too (a program that imports those files is checked with them), and
-  `src/cli.ts` re-runs itself with that flag; its own files follow the rule by convention.
+  rest (`erasableSyntaxOnly`). The files synced from Orivon follow the rule too, so every package's
+  `tsconfig.json` keeps it on and Node runs the command line with no flag.
 
 - **One JavaScript file**: `packages/integration/src/index.js` is plain JavaScript with no imports, because a developer
   copies it into their site. Its types are `index.d.ts` beside it, written by hand, and `tests/exports.test.ts` keeps
-  the two lists of exports equal. `packages/integration` has its own `tsconfig.json` (`checkJs` on, the same
-  `erasableSyntaxOnly` exception as `packages/standards`) and is left out of the root one, because its test host imports
-  `@orivon/standards`.
+  the two lists of exports equal. `packages/integration` has its own `tsconfig.json` (`checkJs` on) and is left out of
+  the root one, because its test host imports `@orivon/standards`.
 
 The packages are emitted to plain JavaScript only when a release is cut, never in a normal change: `npm run build:packages`
 writes `dist/` (the compiler leaves `.ts` specifiers in declaration files, so the build rewrites them), `npm run stage:packages`
 lays each package out in `out/release/` with a `package.json` that names `dist/` and `templates/` copied into `@orivon/sdk`,
 and `npm run verify:packed` uses the tarballs alone. The `package.json` files in `packages/` are never switched to `dist/`,
-and `src/cli.ts` re-runs itself with the type-stripping flag only when it runs from source.
+and `bin/orivon-sdk.js` loads `dist/` when it is there and `src/cli.ts` from a clone.
 
 ## Verifying
 
