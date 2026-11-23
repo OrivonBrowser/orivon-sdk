@@ -264,6 +264,19 @@ All notable changes to this repository are recorded here. The format follows
   user name or password. The rule comes through the sync like the others: `src/loader/manifest/support.ts` is the ninth
   source recorded for the compatibility table, whose entry holds `httpsUrlRule` (an entry synced before it leaves the rule
   off), and `packages/standards/README.md` names it.
+- `check` refuses three more manifests the browser refuses at install, in its words, with the member's path: a search `url`
+  that does not hold `%s` exactly once (`integrations[0].url must carry the query exactly once, as %s: ...`), the `endpoint`
+  of a data source that gathers `ipfs` or `bzz` records when it is more than a server alone on the default port
+  (`integrations[0].endpoint must be the address of a server alone on the default port, such as https://host, got ...`; a
+  server on this computer may name a port, and an `https` record's endpoint may carry a path), and the root's `support` when
+  it is no object, has no `issues`, or its `issues` is no https address (`support.issues ...`, the rule above). The `%s` and
+  the endpoint rule are said only once the https rule has accepted the address, as the browser reads it. All three come through the sync: the
+  sync records `src/loader/manifest/integration-types.ts` and `integration-values.ts` as the tenth and eleventh sources,
+  checks the statements of `searchUrl`, of the readers of `search` and `data-gathering`, of `nonDefaultPortOffComputer`, of
+  `readSupport` and of `httpsUrl` against the ones the SDK reproduces (the placeholder, the origin pattern, the record types
+  and the hosts on this computer are read from them, not typed here) and stops when one changes. The entry of `compat.json`
+  holds `searchUrlRule`, `endpointOriginRule` and `supportIssuesRule`; an entry synced before them leaves the rules off.
+  The sentences are looked up in the recorded sources by `scripts/rules-words.test.ts`.
 - `docs/types-and-codes.md` lists every place a site's own code `CODE@host` is written (the manifest's `standard` entry,
   `codes` and `uses`, the module file, the pages and the tests). The SDK sets none of them for you, so that the bundle is
   the bytes the browser reads.

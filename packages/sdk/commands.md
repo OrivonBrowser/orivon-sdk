@@ -18,8 +18,8 @@ and the exit code is 1 for a problem (an unknown `orivon` is one), 2 for a wrong
 
 - **The manifest file:** missing, not UTF-8, not valid JSON (with the line and column), not an object.
 - **The root:** `orivonApiVersion` is 0, `id` is a package name, `name`, `version`, `entry` exists in the site,
-  `capabilities` is present, `assets[]` lists files that exist and are safe paths, and a warning for each file of the
-  site that no entry of `assets[]` lists (`hash` writes the list), the member counts.
+  `capabilities` is present, `support` (if written) holds an https `issues`, `assets[]` lists files that exist and are safe
+  paths, and a warning for each file of the site that no entry of `assets[]` lists (`hash` writes the list), the member counts.
 - **Every integration:** `id` grammar, length and uniqueness; `name`; every path (`entry`, `module`, `panel`,
   `icon`, `picture`, `runner`, `crx`) exists, stays inside the site and carries no `..`, `\` or leading `/` (decoded
   as the browser decodes it: `a%20b.js` names `a b.js`); `hash` equals the SHA-256 of `module`, and a standard's module its `code`; `icon` is within its
@@ -27,14 +27,13 @@ and the exit code is 1 for a problem (an unknown `orivon` is one), 2 for a wrong
   `standard` entry of the manifest, and says why.
 - **By type:** `namespaces` and a protocol's `net` as the install plan reads them (`.-bad` and `.uk` are refused, `*` and
   `.box` a warning: [types-and-codes.md](../../docs/types-and-codes.md#namespaces-and-net-servers)); `codes` of the kind
-  the type serves; `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`; `onTheFly` and `background`
-  are `true`.
+  the type serves; `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`; a search `url` holds `%s` once, and a
+  `url`, `suggest` or `endpoint` is https ([hosting.md](../../docs/hosting.md)); `onTheFly` and `background` are `true`.
 - **Compatibility,** against `--target` (default the newest entry): a type the target does not know, a hosting it does
   not run for the type, a code it lacks with no `standard` entry defining it, a key it ignores (a warning).
 
-`--score-hints` adds hints, never a rating, from what the Web3 Score provider documents ([getting-judged.md](../../docs/getting-judged.md)):
-an entry reaching no server of its own is eligible for Level 4, one that may is capped at Level 3, no `listing.git` caps
-at Level 1; a placeholder or ssh `listing.git` warns. The line saying the hints are not a rating always follows.
+`--score-hints` adds hints, never a rating, which [getting-judged.md](../../docs/getting-judged.md) explains: a level an entry is eligible
+for or capped at, and a missing `listing.git`. The line saying the hints are not a rating always follows.
 
 ## `doctor`
 
@@ -60,11 +59,11 @@ Prints one line, the string the browser's Unpacked card shows for the folder and
 Bundle sha256:<64 hex> · <n> files · <bytes> bytes
 ```
 
-The label is the card's. The hash is the browser's `orivon-bundle-v1`, computed by `src/synced/`'s copies of Orivon's files
+The hash is the browser's `orivon-bundle-v1`, computed by `src/synced/`'s copies of Orivon's files
 over every file of the site folder but the ddoc; `<bytes>` totals them.
 
 - **What it lists:** every regular file, nested folders included, each at its request path (`a b.js` is
-  `a%20b.js`). A file or folder whose name starts with a dot is left out, except `.well-known/` at the top. Problems: a
+  `a%20b.js`). A name that starts with a dot is left out, except `.well-known/` at the top. Problems: a
   symbolic link, a folder named `node_modules` or, at the top, `out`, an `out` setting inside the site folder, a name the
   browser refuses on every platform (`:`, `|`, `\`, a trailing dot or space, a device name such as `CON.txt`, a case or
   Unicode clash), more than `MAX_BUNDLE_ENTRIES`, `MAX_ASSET_BYTES` or `MAX_BUNDLE_BYTES`,
