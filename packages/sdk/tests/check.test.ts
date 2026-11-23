@@ -30,36 +30,63 @@ function copyOfGood (): string {
 describe('checkManifest', () => {
   const input = (manifest = goodManifest(), scoreHints = false): Parameters<typeof checkManifest>[0] => ({ manifest, site: context(manifest).site, config: CONFIG, entries: TABLE, target: REAL, scoreHints })
 
-  it('finds nothing in the good manifest, and counts its integrations, types and codes', () => {
-    expect(checkManifest(input())).toEqual({ findings: [], integrations: 1, types: ['name-resolution'], codes: ['IPFS_0_1', 'NAMES_0_1'] })
+  it('finds nothing in the good manifest, and counts its integrations, types and codes', async () => {
+    expect(await checkManifest(input())).toEqual({ findings: [], integrations: 1, types: ['name-resolution'], codes: ['IPFS_0_1', 'NAMES_0_1'] })
   })
 
-  it('counts an entry that is no object as declared but not as a type, and the standards the root lists as codes', () => {
+  it('counts an entry that is no object as declared but not as a type, and the standards the root lists as codes', async () => {
     const manifest = goodManifest()
     manifest['standards'] = ['ETH_0_1']
     ;(manifest['integrations'] as unknown[]).push('x')
-    const result = checkManifest(input(manifest))
+    const result = await checkManifest(input(manifest))
     expect(result).toMatchObject({ integrations: 2, types: ['name-resolution'], codes: ['ETH_0_1', 'IPFS_0_1', 'NAMES_0_1'] })
     expect(result.findings.map((finding) => finding.what)).toEqual([words.entryNotObject('integrations[1]', 'x')])
   })
 
-  it('refuses a namespace that is a country\'s two-letter label and takes one that is not', () => {
+  it('refuses a namespace that is a country\'s two-letter label and takes one that is not', async () => {
     const manifest = goodManifest()
     ;(manifest['integrations'] as Record<string, unknown>[])[0]!['namespaces'] = ['.uk']
-    expect(checkManifest(input(manifest)).findings).toEqual([problem(MANIFEST_PATH, words.namespaceCountry('integrations[0].namespaces[0]', '.uk'))])
+    expect((await checkManifest(input(manifest))).findings).toEqual([problem(MANIFEST_PATH, words.namespaceCountry('integrations[0].namespaces[0]', '.uk'))])
     ;(manifest['integrations'] as Record<string, unknown>[])[0]!['namespaces'] = ['.acme']
-    expect(checkManifest(input(manifest)).findings).toEqual([])
+    expect((await checkManifest(input(manifest))).findings).toEqual([])
   })
 
-  it('adds the hints of --score-hints only when asked', () => {
+  it('reads the data a catalogue and a score provider ship the way the browser does: a stale feed and a misfiled verdict, with a placeholder address beside them', async () => {
+    const manifest = goodManifest()
+    const feed = '{"format":"orivon-catalogue/1","name":"Acme","entries":[]}\n'
+    const stale = 'bafkreigvyhxlqn4ibss5rawjhnm2h6tpw7tivccvdjr5cizi3j3a2mh2wa'
+    const id = `sha256:${'a'.repeat(64)}`
+    manifest['integrations'] = [
+      { type: 'catalogue', id: 'c', name: 'C', feed: `ipfs://${stale}` },
+      { type: 'web3-score', id: 's', name: 'S', address: 'https://example.com/score', outputs: ['website'] }
+    ]
+    const files = {
+      [MANIFEST_PATH]: JSON.stringify(manifest),
+      'catalogue.json': feed.replace('Acme', 'Beta'),
+      'score/provider.json': '{"standard":"orivon-web3-score/1","name":"S","bucketHexChars":2}',
+      'score/website/79.json': JSON.stringify({ standard: 'orivon-web3-score/1', subject: 'website', bucket: '79', entries: [{ id }] })
+    }
+    const site = memorySite({ ...goodFiles(), ...files })
+    const { findings } = await checkManifest({ manifest, site, config: CONFIG, entries: TABLE, target: REAL, scoreHints: false })
+    // The files the manifest does not list as assets are a finding of their own, which this test is not about.
+    const data = findings.filter((finding) => !finding.what.includes('not in assets'))
+    expect(data.map((finding) => `${finding.level} ${finding.file} ${finding.what.split(' ')[0] ?? ''}`)).toEqual([
+      'problem score/website/79.json entries[0].id',
+      `warning ${MANIFEST_PATH} integrations[1].address`,
+      `warning ${MANIFEST_PATH} integrations[0].feed`
+    ])
+    expect(data[0]?.what).toContain('move the verdict to score/website/9f.json')
+  })
+
+  it('adds the hints of --score-hints only when asked', async () => {
     const manifest = goodManifest()
     ;(manifest['integrations'] as Record<string, unknown>[])[0] = { type: 'protocol', id: 'p', name: 'P', schemes: ['web3'], net: [{ server: 'rpc.example.org:443', why: 'x' }] }
-    expect(checkManifest(input(manifest)).findings.filter((finding) => finding.level === 'hint')).toEqual([])
-    expect(checkManifest(input(manifest, true)).findings).toContainEqual(hint(MANIFEST_PATH, words.hintNet('integrations[0]', 'p')))
+    expect((await checkManifest(input(manifest))).findings.filter((finding) => finding.level === 'hint')).toEqual([])
+    expect((await checkManifest(input(manifest, true))).findings).toContainEqual(hint(MANIFEST_PATH, words.hintNet('integrations[0]', 'p')))
   })
 
-  it('hints at Level 1 for a listing with no git, and at Level 4 for an entry that only uses codes', () => {
-    const found = checkManifest({ ...input(goodManifest(), true), config: { sdk: 1, site: 'site', out: 'out' } }).findings
+  it('hints at Level 1 for a listing with no git, and at Level 4 for an entry that only uses codes', async () => {
+    const found = (await checkManifest({ ...input(goodManifest(), true), config: { sdk: 1, site: 'site', out: 'out' } })).findings
     expect(found).toEqual([hint(words.CONFIG_FILE, words.hintNoGit()), hint(MANIFEST_PATH, words.hintReachesNothing('integrations[0]', 'acme-names'))])
   })
 })
@@ -112,12 +139,12 @@ describe('check run with --score-hints on what init writes', () => {
     expect((await runCommand(root, {}, 'check')).out).not.toContain(words.HINT_NOT_A_RATING)
   })
 
-  it('hints at Level 3 for an entry that declares a net server, and at Level 4 for one that does not', () => {
+  it('hints at Level 3 for an entry that declares a net server, and at Level 4 for one that does not', async () => {
     const manifest = goodManifest()
     const entries = manifest['integrations'] as Record<string, unknown>[]
     entries.push({ type: 'protocol', id: 'p', name: 'P', schemes: ['web3'], net: [{ server: 'rpc.example.org:443', why: 'x' }] })
     delete entries[0]?.['uses']
-    const found = checkManifest({ manifest, site: context(manifest).site, config: CONFIG, entries: TABLE, target: REAL, scoreHints: true }).findings.filter((finding) => finding.level === 'hint')
+    const found = (await checkManifest({ manifest, site: context(manifest).site, config: CONFIG, entries: TABLE, target: REAL, scoreHints: true })).findings.filter((finding) => finding.level === 'hint')
     expect(found).toEqual([hint(MANIFEST_PATH, words.hintReachesNothing('integrations[0]', 'acme-names')), hint(MANIFEST_PATH, words.hintNet('integrations[1]', 'p'))])
   })
 })

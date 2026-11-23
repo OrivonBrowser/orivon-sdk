@@ -11,10 +11,10 @@ import * as words from './words.ts'
  * The problems `check` finds in the folder `prepared` holds, as the one line that says to run it, or none; a project that
  * names an Orivon the SDK holds no entry for is a problem of its own, as it is for `check`. Warnings and hints are not a gate.
  */
-export function checkGate (prepared: Prepared, command: string, entries = loadCompat()): Finding[] {
+export async function checkGate (prepared: Prepared, command: string, entries = loadCompat()): Promise<Finding[]> {
   const target = findTarget(entries, prepared.config.orivon)
   if (target === undefined) return [problem(words.CONFIG_FILE, words.configOrivon(prepared.config.orivon ?? '', knownTargets(entries)))]
-  const result = checkManifest({ manifest: prepared.manifest, site: diskSite(prepared.siteDir), config: prepared.config, entries, target, scoreHints: false })
+  const result = await checkManifest({ manifest: prepared.manifest, site: diskSite(prepared.siteDir), config: prepared.config, entries, target, scoreHints: false })
   const count = result.findings.filter((finding) => finding.level === 'problem').length
   return count === 0 ? [] : [problem(MANIFEST_PATH, words.checkFirst(count, command))]
 }

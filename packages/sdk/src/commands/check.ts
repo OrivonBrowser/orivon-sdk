@@ -14,7 +14,9 @@ import { readManifest } from '../manifest-read.ts'
 import { definedBy } from '../rules/codes.ts'
 import { compatRules } from '../rules/compat.ts'
 import type { Context, EntryContext } from '../rules/context.ts'
+import { feedFileRule } from '../rules/feed-file.ts'
 import { flagsRule, hashRule, iconRule, idRule, nameRule, pathsRule, usesRule } from '../rules/entry.ts'
+import { placeholderRule } from '../rules/placeholder.ts'
 import { ROOT_RULES } from '../rules/root.ts'
 import { scoreHints } from '../rules/score-hints.ts'
 import { typeRules } from '../rules/types.ts'
@@ -53,7 +55,7 @@ function codesOf (manifest: Fields, entries: readonly Fields[]): string[] {
 }
 
 /** Every finding about a manifest that parsed to an object, with what the summary line counts. Pure: the files are read through `site`. */
-export function checkManifest (input: CheckInput): CheckResult {
+export async function checkManifest (input: CheckInput): Promise<CheckResult> {
   const { manifest } = input
   const ctx: Context = { manifest, site: input.site, config: input.config, target: input.target, entries: input.entries, definedHere: definedBy(manifest) }
   const findings: Finding[] = [...rootShapeRule(ctx), ...ROOT_RULES.flatMap((rule) => rule(ctx))]
@@ -69,8 +71,9 @@ export function checkManifest (input: CheckInput): CheckResult {
     const { type, found } = typeOf(ctx, at, raw)
     const ec: EntryContext = { ctx, at, raw, type }
     checked.push(ec)
-    findings.push(...found, ...entryShapeRule(ec), ...idRule(ec, seenIds), ...nameRule(ec), ...pathsRule(ec), ...hashRule(ec), ...iconRule(ec), ...usesRule(ec), ...flagsRule(ec), ...typeRules(ec), ...compatRules(ec))
+    findings.push(...found, ...entryShapeRule(ec), ...idRule(ec, seenIds), ...nameRule(ec), ...pathsRule(ec), ...hashRule(ec), ...iconRule(ec), ...usesRule(ec), ...flagsRule(ec), ...typeRules(ec), ...placeholderRule(ec), ...compatRules(ec))
   })
+  findings.push(...await feedFileRule(ctx, checked))
   if (input.scoreHints) findings.push(...scoreHints(ctx, checked))
   const raws = checked.map((ec) => ec.raw)
   const types = [...new Set(raws.map((raw) => raw['type']).filter((type): type is string => typeof type === 'string'))]
@@ -113,6 +116,6 @@ export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry
   const read = readManifest(site, loaded.config.site)
   if (!isFields(read.manifest)) return report(io, read.problems)
   const scoreHints = parsed.switches.has('score-hints')
-  const result = checkManifest({ manifest: read.manifest, site, config: loaded.config, entries, target, scoreHints })
+  const result = await checkManifest({ manifest: read.manifest, site, config: loaded.config, entries, target, scoreHints })
   return report(io, [...read.problems, ...result.findings], { result, developerMode: target.developerMode === true, scoreHints })
 }
