@@ -31,8 +31,8 @@ defineIntegration({
 
 | Export | What it does |
 |---|---|
-| `defineIntegration(impls, { id?, debug? })` | `provide`s each code of `impls` with its functions, and returns the host. A thrown `refuse(...)` keeps its code; any other thrown value is logged with `log.error` and answered `unavailable`. `id` prefixes every log line; `debug` turns `log.debug` on. Throws `this page is run by the browser as an integration` when no browser hosts the page. |
-| `refuse(code, message)` | An error carrying `code`: `invalid`, `unavailable`, `limit`, `denied` or `timeout`. Any other code throws at once. |
+| `defineIntegration(impls, { id?, debug? })` | `provide`s each code of `impls` with its functions, and returns the host. A thrown `refuse(...)` keeps its code; any other thrown value is answered `unavailable` and logged with `log.error`: with its message for a folder loaded for testing, and as `threw <the error's name>` for an installed integration, since the message may hold a name a person looked up. `id` prefixes every log line; `debug` turns `log.debug` on. Throws `this page is run by the browser as an integration` when no browser hosts the page. |
+| `refuse(code, message)` | An error carrying `code`: `invalid`, `unavailable`, `limit`, `denied` or `timeout`. Any other code throws at once. The browser writes `message` to its log of the integration's calls only while the integration is a folder loaded for testing, never for an installed one. |
 | `log.warn(...)`, `log.error(...)` | One line to `console.warn` or `console.error`, which the browser relays to `orivon://report`. |
 | `log.debug(...)` | `console.log`, only with `debug: true`. The browser never relays it. |
 | `progress(context, detail, fraction?)` | Says what the call is doing, for the loading screen. Cut to 100 characters. Never throws. |
@@ -74,8 +74,8 @@ it('passes the official vectors of NAMES_0_3', async () => {
 
 | Export | What it does |
 |---|---|
-| `createTestHost({ manifest, entryId, answers?, decline?, net?, siteDir?, modules?, debug? })` | The fake browser for one entry of the manifest's `integrations`. |
-| `loadEntry(siteDir, entryPath, host)` | Stands `host` as `window.orivonIntegration`, reads the entry page and runs its `<script>` tags in order. A `type="module"` script is imported from its file, so `./vendor/orivon-integration.js` resolves; the classic scripts of the page run in a `node:vm` scope made for the load, which holds `window`, `orivonIntegration`, `console`, the timers and `URL`, so the same page loads again in one process; what such a script provides is answered with values and errors of this process. Resolves when every script has settled. |
+| `createTestHost({ manifest, entryId, answers?, decline?, net?, siteDir?, modules?, debug?, origin? })` | The fake browser for one entry of the manifest's `integrations`. The page reads `window.location` from `origin`, which is a folder loaded for testing unless you give a site's origin (`https://acme.org`), as the lines of an error a function threw differ between the two. |
+| `loadEntry(siteDir, entryPath, host)` | Stands `host` as `window.orivonIntegration`, reads the entry page and runs its `<script>` tags in order. A `type="module"` script is imported from its file, so `./vendor/orivon-integration.js` resolves; the classic scripts of the page run in a `node:vm` scope made for the load, which holds `window`, `orivonIntegration`, `location`, `console`, the timers and `URL`, so the same page loads again in one process; what such a script provides is answered with values and errors of this process. Resolves when every script has settled. |
 | `runCodeVectors(t, code, { includeLive?, now? })` | Calls the vectors of `code` on the functions the page provided, with a context as the browser builds it for an install's tests. Returns the runner's report with `code` and `format()`: the line the browser logs for a failure (`[integrations] <name> failed its tests for <code>: <function> <reason>`), or an empty string. |
 | `createFakeUse(registry, { answers?, decline?, browserOnly? })` | The fake `use` alone, for a test that is not about a page. |
 

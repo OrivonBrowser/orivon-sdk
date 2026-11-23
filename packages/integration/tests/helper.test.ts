@@ -1,6 +1,7 @@
 import { getEventListeners } from 'node:events'
 import { mkdtemp, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import compatTable from '@orivon/standards/compat' with { type: 'json' }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { agent, defineIntegration, progress, provideTunnel, refuse, useCode, withDeadline } from '../src/index.js'
 import { createTestHost, loadEntry } from '../src/test-host/index.ts'
@@ -56,7 +57,7 @@ describe('defineIntegration', () => {
     expect(Object.keys(t.provided)).toEqual(['NAMES_0_3'])
   })
 
-  it('leaves a thrown refusal with its code, and answers any other failure unavailable after logging it', async () => {
+  it('leaves a thrown refusal with its code, and answers any other failure unavailable after logging it, with its message for a folder loaded for testing', async () => {
     const t = await standing()
     defineIntegration({
       NAMES_0_3: {
@@ -90,6 +91,89 @@ describe('defineIntegration', () => {
   it('leaves a member that is not a function for the host to refuse', async () => {
     await standing()
     expect(await caught(() => defineIntegration({ NAMES_0_3: { resolve: 'x' as never } }))).toMatchObject({ code: 'invalid', message: 'resolve is not a function' })
+  })
+})
+
+/** The rule the sync read out of the newest Orivon: how a page served from a folder loaded for testing is told from any other. */
+const FOLDER = (compatTable as { entries: { unpackedHostRule?: { protocol: string, host: string, slug: string } }[] }).entries.at(-1)?.unpackedHostRule
+
+describe('the line of a thrown error', () => {
+  const FOLDER_ORIGIN = 'https://acme-names-0123abcd.unpacked.invalid'
+  const TRAP = 'looking up shop.acme: the registry says no'
+  let hour = 0
+
+  // The helper's log budget is module state, 20 lines a minute: each test, and each failure in a loop, starts a minute later than the one before.
+  beforeEach(() => {
+    hour += 1
+    vi.useFakeTimers({ now: Date.now() + hour * 3_600_000 })
+  })
+
+  /** The log lines of one failing resolve on a host served at `origin`; `thrown` is what the function throws. */
+  async function lines (origin: string | undefined, thrown: unknown = new TypeError(TRAP)): Promise<string[]> {
+    vi.advanceTimersByTime(61_000)
+    const t = await standing('acme-names', origin === undefined ? {} : { origin })
+    defineIntegration({ NAMES_0_3: { async resolve () { throw thrown } } }, { id: 'acme-names' })
+    await caught(async () => await t.provided['NAMES_0_3']!['resolve']!(t.context(), 'shop.acme'))
+    return t.logs.map((line) => line.text)
+  }
+
+  it('carries the message for a folder loaded for testing, which is what a test host serves by default', async () => {
+    expect(await lines(undefined)).toEqual([`[acme-names] NAMES_0_3.resolve failed: ${TRAP}`])
+    expect(await lines(FOLDER_ORIGIN)).toEqual([`[acme-names] NAMES_0_3.resolve failed: ${TRAP}`])
+  })
+
+  it('names only what was thrown for an installed integration, and still answers unavailable with the message', async () => {
+    const t = await standing('acme-names', { origin: 'https://acme.org' })
+    defineIntegration({ NAMES_0_3: { async resolve () { throw new TypeError(TRAP) } } }, { id: 'acme-names' })
+    const failure = await caught(async () => await t.provided['NAMES_0_3']!['resolve']!(t.context(), 'shop.acme'))
+    expect(failure).toMatchObject({ code: 'unavailable', message: TRAP, cause: expect.any(TypeError) as unknown })
+    expect(t.logs).toEqual([{ level: 'error', text: '[acme-names] NAMES_0_3.resolve failed: threw TypeError' }])
+  })
+
+  it('names the class of what was thrown, and nothing a person could have put in a name', async () => {
+    class ResolverError extends Error { override name = 'ResolverError' }
+    expect(await lines('https://acme.org', new ResolverError(TRAP))).toEqual(['[acme-names] NAMES_0_3.resolve failed: threw ResolverError'])
+    expect(await lines('https://acme.org', Object.assign(new Error(TRAP), { name: 'Cannot resolve shop.acme' }))).toEqual(['[acme-names] NAMES_0_3.resolve failed: threw Error'])
+    expect(await lines('https://acme.org', Object.assign(new Error(TRAP), { code: 'ECONNRESET' }))).toEqual(['[acme-names] NAMES_0_3.resolve failed: threw Error'])
+    expect(await lines('https://acme.org', TRAP)).toEqual(['[acme-names] NAMES_0_3.resolve failed: threw something that is not an Error'])
+    expect(await lines('https://acme.org', { message: TRAP })).toEqual(['[acme-names] NAMES_0_3.resolve failed: threw something that is not an Error'])
+  })
+
+  it('is a folder only at the host the browser serves one at: over https, a name and eight hex digits under the unpacked name', async () => {
+    const said = (host: string): string => `[acme-names] NAMES_0_3.resolve failed: ${host === 'folder' ? TRAP : 'threw TypeError'}`
+    const folders = ['https://a-0123abcd.unpacked.invalid', 'https://acme-names-0123abcd.unpacked.invalid:8443', 'https://ACME-NAMES-0123ABCD.UNPACKED.INVALID', 'https://acme-names-0123abcd.unpacked.invalid.', `https://${'a'.repeat(54)}-0123abcd.unpacked.invalid`]
+    const others = [
+      'http://acme-names-0123abcd.unpacked.invalid', 'https://unpacked.invalid', 'https://acme.unpacked.invalid', 'https://acme-names-0123abc.unpacked.invalid', 'https://acme-names-0123abcg.unpacked.invalid',
+      'https://-acme-0123abcd.unpacked.invalid', 'https://x.acme-names-0123abcd.unpacked.invalid', 'https://acme-names-0123abcd.unpacked.invalid.example.com', 'https://acme-names-0123abcd.example.com',
+      `https://${'a'.repeat(55)}-0123abcd.unpacked.invalid`, 'https://acme.org'
+    ]
+    for (const origin of folders) expect(await lines(origin), origin).toEqual([said('folder')])
+    for (const origin of others) expect(await lines(origin), origin).toEqual([said('other')])
+  })
+
+  it('says only what was thrown when the page has no location at all', async () => {
+    const t = await standing()
+    ;(globalThis as unknown as { window: { location?: unknown } }).window.location = undefined
+    defineIntegration({ NAMES_0_3: { async resolve () { throw new TypeError(TRAP) } } }, { id: 'acme-names' })
+    await caught(async () => await t.provided['NAMES_0_3']!['resolve']!(t.context(), 'shop.acme'))
+    expect(t.logs).toEqual([{ level: 'error', text: '[acme-names] NAMES_0_3.resolve failed: threw TypeError' }])
+  })
+
+  it('reads the host of a folder as the sync read it out of Orivon, in the helper and in the host a test serves', async () => {
+    expect(FOLDER).toBeDefined()
+    const written = await readFile(join(import.meta.dirname, '..', 'src', 'index.js'), 'utf8')
+    expect(/^const FOLDER_PROTOCOL = '(.+)'$/m.exec(written)?.[1]).toBe(FOLDER?.protocol)
+    expect(/^const FOLDER_HOST = '(.+)'$/m.exec(written)?.[1]).toBe(FOLDER?.host)
+    expect(/^const FOLDER_LABEL = \/(.+)\/$/m.exec(written)?.[1]).toBe(FOLDER?.slug)
+    await standing()
+    const served = (globalThis as unknown as { window: { location: URL } }).window.location
+    expect(served.protocol).toBe(FOLDER?.protocol)
+    expect(served.hostname.endsWith(`.${String(FOLDER?.host)}`)).toBe(true)
+    expect(new RegExp(String(FOLDER?.slug)).test(served.hostname.slice(0, -String(FOLDER?.host).length - 1))).toBe(true)
+  })
+
+  it('refuses a test host made for an origin that is no address', () => {
+    expect(() => createTestHost({ manifest, entryId: 'acme-names', origin: 'acme' })).toThrow('origin "acme" is not an address')
   })
 })
 
