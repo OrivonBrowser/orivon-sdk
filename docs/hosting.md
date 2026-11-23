@@ -8,7 +8,7 @@ For a developer deciding how an integration runs: the three hostings (page, comp
 | [Component](#component) | A WebAssembly component in a Worker | Orivon only |
 | [Data](#data) | Nothing: the browser reads the entry | `orivon-sdk check` |
 
-Orivon's [integration hosting page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integration-hosting.md) is the normative description. The types are the `Integration` interfaces of `@orivon/contracts`. Which hostings a type has, and which the browser runs, are in [types-and-codes.md](types-and-codes.md). Everything here holds for the Orivon this SDK version is synced to.
+Orivon's [integration hosting page](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integration-hosting.md) is the normative description. The types are the `Integration` interfaces of `@orivon/contracts`. Which hostings a type has, and which the browser runs, are in [types-and-codes.md](types-and-codes.md). Everything here holds for the Orivon this SDK version is synced to.
 
 ## What every hosting shares
 
@@ -68,7 +68,7 @@ The output folder sits beside the module (`logic/calc.wasm` and `logic/calc.p2/`
 
 ### The JSPI lists
 
-The browser answers some imports and exports with a promise, and jco must be told which. Every one named in `ASYNC_IMPORTS` and `ASYNC_EXPORTS` of Orivon's [`jco-output.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/src/shim/wasi-p2/jco-output.ts) is asynchronous. A function with no result stays synchronous.
+The browser answers some imports and exports with a promise, and jco must be told which. Every one named in `ASYNC_IMPORTS` and `ASYNC_EXPORTS` of Orivon's [`jco-output.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/shim/wasi-p2/jco-output.ts) is asynchronous. A function with no result stays synchronous.
 
 | For | Asynchronous |
 |---|---|
@@ -97,7 +97,7 @@ A data integration has no running code. The browser reads what the entry names. 
 | `search` | `url`, `suggest` | The engine's address, with `%s` for the query |
 | `standard` | `code`, `module`, `hash` | The definition of one code, as a file of the bundle |
 
-A `data-gathering` entry is not data in this Orivon: it needs `records` and runs as a page, and `check` refuses an entry with an `endpoint` and no `entry` ([types-and-codes.md](types-and-codes.md)). `check` reads the entry's members. A `url`, `suggest` or `endpoint` must be an `https://` address of at most 2048 characters, with no white space, user name or password, as the browser holds it. The content behind an address is the browser's to check. The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/catalogue-feed.md).
+A `data-gathering` entry is not data in this Orivon: it needs `records` and runs as a page, and `check` refuses an entry with an `endpoint` and no `entry` ([types-and-codes.md](types-and-codes.md)). `check` reads the entry's members. A `url`, `suggest` or `endpoint` must be an `https://` address of at most 2048 characters, with no white space, user name or password, as the browser holds it. The content behind an address is the browser's to check. The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/catalogue-feed.md).
 
 ## Next
 
@@ -107,7 +107,7 @@ A `data-gathering` entry is not data in this Orivon: it needs `records` and runs
 | [Debugging](debugging.md) | A host goes Failing |
 | [Templates](templates.md) | You start from `component-rust` or another template |
 
-In Orivon's docs: [integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed.
+In Orivon's docs: [integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed.
 
 ---
 

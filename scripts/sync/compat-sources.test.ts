@@ -166,6 +166,15 @@ describe('readReservedNames', () => {
     const prefixes = RESERVED_NAMES.replace("['orivon', 'chrome-']", "['orivon', PREFIX]")
     expect(failureOf(() => readReservedNames(prefixes))).toContain('RESERVED_SCHEME_PREFIXES[1] is not made of literals (PREFIX)')
   })
+
+  it('reads a prefix that is the name of a constant of the file holding a string literal, and refuses one that holds anything else', () => {
+    const named = RESERVED_NAMES.replace("export const RESERVED_SCHEME_PREFIXES: readonly string[] = ['orivon', 'chrome-']", "export const LINK_SCHEME = 'orvint'\n\nexport const RESERVED_SCHEME_PREFIXES: readonly string[] = ['orivon', LINK_SCHEME, 'chrome-']")
+    expect(readReservedNames(named).schemePrefixes).toEqual(['chrome-', 'orivon', 'orvint'])
+    const computed = named.replace("export const LINK_SCHEME = 'orvint'", "export const LINK_SCHEME = pick('orvint')")
+    expect(failureOf(() => readReservedNames(computed))).toContain('RESERVED_SCHEME_PREFIXES[1] is not made of literals (pick(\'orvint\'))')
+    const number = named.replace("export const LINK_SCHEME = 'orvint'", 'export const LINK_SCHEME = 7')
+    expect(failureOf(() => readReservedNames(number))).toContain('RESERVED_SCHEME_PREFIXES[1] is not a string literal (LINK_SCHEME)')
+  })
 })
 
 describe('readTwoLetterLabels', () => {

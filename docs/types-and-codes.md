@@ -10,7 +10,7 @@ For a developer choosing what to write: the eighteen integration types, the offi
 | [Namespaces and net servers](#namespaces-and-net-servers) | Write the two members that say where an entry answers and what it reaches |
 | [A code of your own](#a-code-of-your-own) | Find the page that defines a code that is not official |
 
-The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md) is the normative source.
+The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md) is the normative source.
 
 ## The eighteen types
 
@@ -151,7 +151,7 @@ A list has at most 8 needs, each `{ "server": "host:port", "why": "...", "option
 
 ## A code of your own
 
-A site defines its own code as `CODE@host`: a `standard` entry names it and its module, and the provider lists it in `codes`. [own-codes.md](own-codes.md) walks the path end to end, with an example module, which type provides the code, the places the host is written and what a person is asked.
+A site defines its own code as `CODE@host`: a `standard` entry names it and its module, and the provider lists it in `codes`. [own-codes.md](own-codes.md) walks the path end to end, with an example module, which type provides the code, the places the host is written and what a person is asked. A code the site defines itself is never run on the fly: the browser holds no definition of it until the person adds the `standard` entry ([own-codes.md](own-codes.md#a-node-that-runs-on-the-fly)).
 
 ## Next
 
@@ -162,7 +162,7 @@ A site defines its own code as `CODE@host`: a `standard` entry names it and its 
 | [Hosting](hosting.md) | You choose between a page, a component and data |
 | [Templates](templates.md) | You want a starter project for a type |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/standard-boundary-module.md), the grammar and the module format.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 

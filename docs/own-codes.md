@@ -79,7 +79,9 @@ The module's `kind` decides which type provides the code. Only four types list t
 
 The example's `kind` is `network-node`, so the provider is a `network-node` entry whose `codes` lists `ACME_PRICE_0_1@acme.eth`. `check` refuses a code listed in an entry of another kind ([types-and-codes.md](types-and-codes.md#which-types-provide-which-codes)).
 
-`onTheFly` and an own code do not combine. A node that runs for its site alone answers only a code the browser describes, and the browser describes your code only once its `standard` entry is added with the rest. Leave `onTheFly` out of the provider, and bring the `standard` entry and the provider as installs ([below](#what-a-person-is-asked)).
+### A node that runs on the fly
+
+A node marked `onTheFly` answers a code the browser describes, and the browser describes your code only once the person adds its `standard` entry: a standard is added to the browser, never run for one site. Until then a page that calls `orivon.use` for your code is asked a question saying the site defines it and nothing answers it yet ([the words](#what-a-person-is-asked)), is answered `null` after Allow, and is offered no on-the-fly sheet. The node is not chosen or started. Once the `standard` entry is added (with the rest of what the site brings, or on its own row), the page's next call asks the question again and the site's `onTheFly` node answers it as it answers any code the browser describes.
 
 ## Where the host is written
 
@@ -96,7 +98,7 @@ The SDK has no setting that fills the host in: the bundle is the bytes the brows
 Three sheets can appear, and they use the browser's words, which may change between builds:
 
 - **The install question**, from the site info popover's "Add to browser" or from Integrations > "Add from a site...". It lists everything the site brings, `standard` entries too: "Add 3 integrations from <the site> to your browser?". The person presses "Add to browser". The install runs the module's vectors against the provider first, and a provider that fails one is refused with the count.
-- **The grant question**, when a page calls `orivon.use` for a code. It is built from the module's `words`, `risk` and `learns`. For a code your site defines and the browser does not yet hold, it says so and tells the person to add what the site brings: nothing answers the code until the standard and a provider are added.
+- **The grant question**, when a page calls `orivon.use` for a code. It is built from the module's `words`, `risk` and `learns`. For a code your site defines that the browser holds no definition of, the row reads "Use <code>, a standard <site> defines", then "Your browser does not hold <site>'s definition of it, so nothing answers it yet." and "Add the integrations <site> brings to define and answer it: one that runs only for <site> cannot."; Allow answers `null`.
 - **The missing-provider sheet**, for an official code with no provider. It lists the site's own integration first, if the site declares one with `onTheFly`, and it runs for that site alone.
 
 Adding the pieces one by one leaves the resolver or node that uses the code at "Needs setup" until a provider of the code is added too: add the `standard` entry and its provider together, or use the install question's "Add N integrations". The site info popover of a site that brings integrations says "Brings N integration(s) of its own", and a row of one that runs on the fly reads "runs only on this site". An integration's Details page shows `Version <hash>`: that is the declaration's hash, not the manifest's `version` or the bundle hash.
@@ -109,7 +111,7 @@ Adding the pieces one by one leaves the resolver or node that uses the code at "
 | [Testing](testing.md) | You run the vectors of your module |
 | [Publishing](publishing.md) | You offer the integrations from your site |
 
-In Orivon's docs: [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/53b541ee769f4cc83f3c22ab501c5cb84cb27747/docs/architecture/standard-boundary-module.md), the grammar and the module format.
+In Orivon's docs: [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 

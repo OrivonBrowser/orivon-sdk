@@ -11,7 +11,7 @@ Ask what the integration supplies, then take the type from `docs/types-and-codes
 - A template exists only for some types. For a type with none, start from the nearest template and change the entry's `type` and its members by `docs/manifest.md`; `check` then names what the type needs.
 - A type that is only data (`web3-score`, `catalogue`, `search`) has no script to test: its work is the declaration.
 - A type that reaches the network (a network node, a tunnel, a protocol, data gathering) asks the person for that reach at install. Say so before writing it.
-- Two questions only the person can answer: the package name (`id` of the manifest, such as `com.acme.names`, never starting with `orivon.`) and what the integration is called.
+- Two questions only the person can answer: the package name (`id` of the manifest, such as `com.acme.names`, never starting with `orivon.`, and one no other folder or site in their browser has added: a second folder with the same one is refused) and what the integration is called.
 
 ## 2. Scaffold
 

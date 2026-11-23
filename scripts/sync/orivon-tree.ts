@@ -19,7 +19,8 @@ export async function hasDirectory (checkout: string, commit: string, directory:
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
 /**
- * The version `package.json` at `commit` pins `name` to, in its `dependencies`. Only an exact version counts: a range names no
+ * The version `package.json` at `commit` pins `name` to, in its `dependencies` or, since the browser bundles its libraries and
+ * lists them as development dependencies, in its `devDependencies`. Only an exact version counts: a range names no
  * single version, and this repository asks the package the browser asks, at the browser's version.
  */
 export async function pinnedVersion (checkout: string, commit: string, name: string): Promise<string> {
@@ -30,15 +31,15 @@ export async function pinnedVersion (checkout: string, commit: string, name: str
     const failed = error as { stderr?: string, message: string }
     throw new SyncError(`git show ${commit}:package.json failed in ${checkout}: ${(failed.stderr ?? failed.message).trim()}`)
   }
-  let manifest: { dependencies?: Record<string, unknown> }
+  let manifest: { dependencies?: Record<string, unknown>, devDependencies?: Record<string, unknown> }
   try {
     manifest = JSON.parse(text) as typeof manifest
   } catch {
     throw new SyncError(`package.json at ${commit} of ${checkout} is not valid JSON`)
   }
-  const version = manifest.dependencies?.[name]
+  const version = manifest.dependencies?.[name] ?? manifest.devDependencies?.[name]
   if (typeof version !== 'string' || !EXACT_VERSION.test(version)) {
-    throw new SyncError(`package.json at ${commit} of ${checkout} does not pin "${name}" to one exact version in its dependencies (it says ${JSON.stringify(version)}): the compatibility table records the version the browser asks it at`)
+    throw new SyncError(`package.json at ${commit} of ${checkout} does not pin "${name}" to one exact version in its dependencies or devDependencies (it says ${JSON.stringify(version)}): the compatibility table records the version the browser asks it at`)
   }
   return version
 }

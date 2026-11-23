@@ -10,7 +10,7 @@ It holds for the Orivon this SDK version is synced to. The long form is `docs/te
 2. `orivon-sdk test` loads each page entry in Node and runs the official vectors of each code it provides. It is the browser's own runner, so a vector that passes here passes at install. A failure prints `[integrations] <name> failed its tests for <code>: <function> <reason>` and exits 1.
 3. Your own vitest file, `test/*.test.ts`: the answers that are yours (a table, a parser, an error path). The official vectors are thin: a resolver has two, and one is `live`.
 4. `orivon-sdk hash --check`, so a stale `assets[]` or ddoc shows before the pack does.
-5. The folder loaded in Orivon as an unpacked integration, for a component and for what Node cannot see.
+5. The folder loaded in Orivon as an unpacked integration, for a component and for what Node cannot see. Each folder needs a package name (`id`) no other folder or site in that browser has added: a second one with the same `id` is refused.
 
 Report the tails of `check` and `test` to the person as they are printed, and say which of the five were run.
 

@@ -43,10 +43,14 @@ describe('idRule', () => {
     expect(idFindings(7)).toEqual(bad(words.mustBeString('id', 7)))
   })
 
-  it('holds the id to the length of PACKAGE_LIMITS only when the table has one', () => {
-    const limited = { ...REAL, limits: { ...REAL.limits, package: { nameLength: 12 } } }
+  it('holds the id to the length and the label counts of PACKAGE_LIMITS when the table has them, and to this SDK\'s own counts when it has none', () => {
+    const limited = { ...REAL, limits: { ...REAL.limits, package: { nameLength: 12, nameMinLabels: 3, nameMaxLabels: 3 } } }
     expect(idFindings('com.example.names', { target: limited })).toEqual(bad(words.idTooLong(17, 12)))
+    expect(idFindings('com.example', { target: limited })).toEqual(bad(words.idNotPackage('com.example')))
     expect(idFindings('com.example.names')).toEqual([])
+    const { package: _held, ...limits } = REAL.limits
+    expect(idFindings('com.example.names', { target: { ...REAL, limits } })).toEqual([])
+    expect(idFindings('a.b.c.d.e.f.g.h', { target: { ...REAL, limits } })).toEqual([])
   })
 })
 

@@ -11,7 +11,7 @@ import * as words from '../words.ts'
 import type { Context } from './context.ts'
 import { pathFindings } from './paths.ts'
 
-/** Packages are not in the contracts yet, so the grammar of a package name is this SDK's own until `PACKAGE_LIMITS` states it. */
+/** The grammar of a package name's labels, and the label counts that stand in for `PACKAGE_LIMITS` when the targeted Orivon's entry was synced before the contracts held it. */
 const PACKAGE_LABEL = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
 const MIN_LABELS = 2
 const MAX_LABELS = 8
@@ -28,7 +28,9 @@ export function idRule (ctx: Context): Finding[] {
   if (id === undefined) return []
   if (typeof id !== 'string') return [problem(MANIFEST_PATH, words.mustBeString('id', id))]
   const labels = id.split('.')
-  if (labels.length < MIN_LABELS || labels.length > MAX_LABELS || !labels.every((label) => PACKAGE_LABEL.test(label))) return [problem(MANIFEST_PATH, words.idNotPackage(id))]
+  const fewest = packageLimit(ctx.target, 'nameMinLabels') ?? MIN_LABELS
+  const most = packageLimit(ctx.target, 'nameMaxLabels') ?? MAX_LABELS
+  if (labels.length < fewest || labels.length > most || !labels.every((label) => PACKAGE_LABEL.test(label))) return [problem(MANIFEST_PATH, words.idNotPackage(id))]
   const found: Finding[] = []
   if (id.startsWith('orivon.')) found.push(problem(MANIFEST_PATH, words.idStartsOrivon(id)))
   const max = packageLimit(ctx.target, 'nameLength')
