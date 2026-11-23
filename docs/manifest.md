@@ -9,7 +9,7 @@ For a developer editing `site/.well-known/orivon.json`: which fields of an integ
 | [An integration entry](#an-integration-entry) | Know the fields every type has |
 | [What `hash` writes](#what-hash-writes) | Leave `assets[]`, the ddoc and the module hashes to it |
 | [Limits](#limits) | Stay under what the browser holds |
-| [The `package` block](#the-package-block) | Know why the templates write none |
+| [The `package` block](#the-package-block) | Describe your package to a person |
 
 Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md) is the normative description. This page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
 
@@ -45,13 +45,14 @@ Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/be
 | Field | Who writes it | Rule |
 |---|---|---|
 | `orivonApiVersion` | you, once | Exactly `0` |
-| `id` | you | A package name: 2 to 8 lower-case labels of letters, digits and hyphens, joined by dots (`com.acme.names`). `check` refuses a name starting with `orivon.`. The Store's publish page also refuses one whose first label is a number |
+| `id` | you | The package's name: 2 to 8 lower-case labels of letters, digits and hyphens, joined by dots (`com.acme.names`), at most 120 characters. `check` refuses a name starting with `orivon.`. The Store's publish page also refuses one whose first label is a number. On one browser the first folder or site to add a name holds it, and a second one with the same `id` is refused ([testing.md](testing.md#try-it-in-orivon)) |
 | `name`, `version` | you | `name` has a visible character. `version` is semver, and names the CAR file `pack` writes |
 | `entry` | you | A file of the site, the site's own page. The template's is `index.html`, which loads the integration's scripts |
 | `capabilities` | you | Required. `{}` for a site that is only an integration |
 | `integrations` | you | At most 16 entries, each told apart by `type` |
 | `assets` | `hash` | Never edit it by hand ([below](#what-hash-writes)) |
 | `standards` | you, rarely | Codes the site expects to ask for through `orivon.use`. At most 16 |
+| `package` | you, optional | How the package is described to a person ([below](#the-package-block)) |
 
 Other root members belong to sites that are pages for people: `consentGranularity`, `crossOriginIsolated`, `domain`, `support` and `widgets`. An integration does not need them. A member the targeted Orivon does not know is ignored, and `check` warns.
 
@@ -67,7 +68,7 @@ The fields every type has, from the contracts of the synced Orivon:
 | `hosting` | rarely | `page`, `component` or `data`. Left out, the type's default ([hosting.md](hosting.md)) |
 | `entry` | yes | The hidden page of a page integration, as a path in the site |
 | `module`, `hash`, `export` | component only | The `.wasm` file, its SHA-256 (64 lower-case hex digits), and the interface it exports. `check` compares `hash` with the file, and `hash` writes it |
-| `onTheFly` | yes | `true` lets the integration run for its own site alone, with no install, while the browser has none for what the site needs. A name resolver that has it is never asked for a tab's address ([name-resolvers.md](name-resolvers.md)), and a code the site defines is answered only once its `standard` entry is added ([own-codes.md](own-codes.md)) |
+| `onTheFly` | yes | `true` lets the integration run for its own site alone, with no install, while the browser has none for what the site needs. A name resolver that has it is never asked for a tab's address ([name-resolvers.md](name-resolvers.md)). For a code your site defines (`CODE@host`) it answers only once the person has added that `standard` entry: until then the page is answered `null` after Allow and shown no sheet ([own-codes.md](own-codes.md#a-node-that-runs-on-the-fly)) |
 | `background` | rarely | `true` asks to keep running with no tab of the site open. It is its own grant, asked at install |
 | `uses` | yes | The codes the integration calls: `{ "code", "optional"?, "why" }`. Each is a grant the person sees at install. `why` is one line shown on the integration's Details page, not in the install or update question. A row asks the whole code and cannot narrow a group, so ask the narrowest profile: `ETH_NET_0_1_READONLY` for a chain read (`ETH_NET_0_1` also asks for sending transactions, at a higher risk) |
 | `panel` | rarely | A page the browser draws inside a confirmation it takes part in |
@@ -105,13 +106,19 @@ The rules of the hash, and the names a bundle may not hold, are in Orivon's [bun
 
 ## The `package` block
 
-A `package` block (a summary, a description and a page for the package) belongs to Orivon's integration packages. The `id` of the manifest is already the package's name.
+The origin that offers a manifest is one package, and its `id` is the package's name. An optional `package` block describes it to a person on the package's card and Info page. Every member is optional and the block is not empty when present:
 
-The Orivon this SDK version is synced to has no `package` member:
+| Member | Holds | Bound |
+|---|---|---|
+| `summary` | One line | 1 to 120 characters |
+| `description` | Plain text, line breaks allowed | 1 to 4,000 characters |
+| `picture` | The image on the card: a path in the site, vetted as `icon` is | 512 KiB |
+| `gui` | The package's own page: an HTML file in the site, shown at `orivon://integrations/GUI/<id>` and linked from a website as `orvint://GUI/<id>` | A path in the site |
+| `homepage` | One absolute `https` address | As `support.issues` is |
 
-- `check` warns that the browser ignores it.
-- The templates of this SDK version write none.
-- When a targeted Orivon reads the block, `check --target` stops warning, and this page will say what the block holds.
+- **The browser refuses the manifest** when `package` is not an object, is empty, or a member breaks its bound. It skips a member it does not know. `check` does not read the members yet.
+- **The templates write none.** Add the block by hand and run `hash`, which lists the `picture` and `gui` files in `assets[]`.
+- **A target older than the synced Orivon** does not read the block: `check --target` warns that the browser ignores it.
 
 ## Next
 

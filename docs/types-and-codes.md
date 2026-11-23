@@ -151,7 +151,7 @@ A list has at most 8 needs, each `{ "server": "host:port", "why": "...", "option
 
 ## A code of your own
 
-A site defines its own code as `CODE@host`: a `standard` entry names it and its module, and the provider lists it in `codes`. [own-codes.md](own-codes.md) walks the path end to end, with an example module, which type provides the code, the places the host is written and what a person is asked.
+A site defines its own code as `CODE@host`: a `standard` entry names it and its module, and the provider lists it in `codes`. [own-codes.md](own-codes.md) walks the path end to end, with an example module, which type provides the code, the places the host is written and what a person is asked. A code the site defines itself is never run on the fly: the browser holds no definition of it until the person adds the `standard` entry ([own-codes.md](own-codes.md#a-node-that-runs-on-the-fly)).
 
 ## Next
 
