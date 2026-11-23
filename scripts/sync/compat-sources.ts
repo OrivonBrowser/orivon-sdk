@@ -5,7 +5,9 @@
 // the two-letter labels ISO 3166-1 holds (iso-3166-codes.ts) and the most bytes
 // a manifest may have (`MAX_MANIFEST_BYTES` in manifest.ts), what each type may reach
 // (reach-tables.ts), the grammar of a namespace the install plan routes (protocol.ts)
-// the rule that puts a resolver below the engine (reserved.ts) and the rule an https: address of a manifest passes (support.ts).
+// the rule that puts a resolver below the engine (reserved.ts), the rule an https: address of a manifest passes (support.ts)
+// and, in compat-manifest-rules.ts, the rules of a search url, a data source's endpoint and the root's `support` (integration-types.ts, support.ts)
+// with the reader of an integration's https address (integration-values.ts).
 // Each is read from the syntax tree and compared with the exact shape it has
 // today; anything else stops the sync.
 import ts from 'typescript'
@@ -20,6 +22,8 @@ export const REACH_TABLES = 'src/main/integrations/reach-tables.ts'
 export const PROTOCOL_SOURCE = 'src/protocols/protocol.ts'
 export const ENGINE_RULE_SOURCE = 'src/integrations/reserved.ts'
 export const HTTPS_URL_SOURCE = 'src/loader/manifest/support.ts'
+export const INTEGRATION_TYPES_SOURCE = 'src/loader/manifest/integration-types.ts'
+export const INTEGRATION_VALUES_SOURCE = 'src/loader/manifest/integration-values.ts'
 /** Where `MAX_BUNDLE_ENTRIES`, the one name `MAX_MANIFEST_BYTES` takes from another file, is read: the browser's own file, as this repository holds it. */
 export const SYNCED_CANONICAL_PATH = 'packages/sdk/src/synced/canonical-path.ts'
 
@@ -299,7 +303,7 @@ export function readReachClasses (text: string): Record<string, string> {
 }
 
 /** The pattern of the regular expression literal `const <name>` in `file`, which must have no flags. */
-function regexPattern (text: string, file: string, name: string): string {
+export function regexPattern (text: string, file: string, name: string): string {
   const initializer = constInitializer(parseSource(text, file), name)
   if (initializer === undefined) return fail(file, `has no \`const ${name}\``)
   const literal = unwrap(initializer)
