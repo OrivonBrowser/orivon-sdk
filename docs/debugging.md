@@ -17,7 +17,7 @@ A bug report made at `orivon://report` carries the browser's log, which holds a 
 
 ### The relay budget
 
-These numbers are `HOST_CONSOLE_LINES_PER_MINUTE` and `HOST_CONSOLE_MESSAGE_LIMIT` in Orivon's [`host-console.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integration-host/host-console.ts).
+These numbers are `HOST_CONSOLE_LINES_PER_MINUTE` and `HOST_CONSOLE_MESSAGE_LIMIT` in Orivon's [`host-console.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/src/main/integration-host/host-console.ts).
 
 | Limit | Value |
 |---|---|
@@ -51,16 +51,16 @@ When a function throws anything but `refuse(...)`, the helper writes `<CODE>.<fu
 
 | Line | Means |
 |---|---|
-| `[integrations] <name> failed its tests for <code>: <function> <reason>[; <function> <reason>]` | At install, a vector of a code failed. Source: [`conformance-at-install.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integrations/conformance-at-install.ts). `orivon-sdk test` prints the same line. |
-| `[use] <asker> <method> <asked> failed: <code>: <message>` | A call through `use` ended in an error: `invalid`, `unavailable`, `limit`, `denied` or `timeout`. The message is cut at 300 characters. Source: [`use.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/broker/transport/dispatch/use.ts) |
+| `[integrations] <name> failed its tests for <code>: <function> <reason>[; <function> <reason>]` | At install, a vector of a code failed. Source: [`conformance-at-install.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/src/main/integrations/conformance-at-install.ts). `orivon-sdk test` prints the same line. |
+| `[use] <asker> <method> <asked> failed: <code>: <message>` | A call through `use` ended in an error: `invalid`, `unavailable`, `limit`, `denied` or `timeout`. The message is cut at 300 characters. Source: [`use.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/src/broker/transport/dispatch/use.ts) |
 | `[integration-host] <principal> <code>.<function> failed (<kind>)`, and `: <words>` when there are words | A call to your integration ended in an error (at most 20 such lines a minute for each host). `<kind>` is `invalid`, `unavailable`, `limit` or `timeout`. `<words>` is the text of your `refuse(...)` or thrown error on one line of at most 2,048 characters, **only for a folder loaded in Unpacked**: an installed integration's line ends at the kind, because that text may hold a name a person looked up. For a call the browser ended, any integration gets the browser's words: `the integration did not answer before the call's deadline`, `the integration has not provided this code: its document did not call provide for it`, `too many calls in flight on this host`. A failure of the browser's own reads `use(<codes>) failed (<kind>)` or `call of <code>.<function> failed (<kind>)` |
 | An `[integration-host]` line whose principal ends `#<id>.under-test` | The install's check of the integration, run in a host of its own before anything is written: not the installed integration |
 | `[integration-host] <principal> use(<code>) -> null: <reason>` | A call to `use` answered `null`: `not granted`, or `unavailable, nothing answers this code` |
 | `[integration-host] <principal> tunnel connection to <kind> failed (<code>): <reason>` | A tunnel's code refused a connection or did not answer in time. The kind, the code and the reason are in [the tunnel template](../templates/tunnel/README.md#when-connections-fail) |
-| `[integration-host] <principal> is failing: <words>` | Three strikes in ten minutes made it Failing ([strikes](#strikes)). Source: [`lifetime-manager.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integration-host/lifetime-manager.ts) |
+| `[integration-host] <principal> is failing: <words>` | Three strikes in ten minutes made it Failing ([strikes](#strikes)). Source: [`lifetime-manager.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/src/main/integration-host/lifetime-manager.ts) |
 | `[integration-host] <principal>: its implementation of <code> lacks <functions>, so <code> is not routed to it` | The page provided the code without every function the Standard defines: provide all of them. |
 | `[integration-host] <principal>: its background run ended`, and ` (<failure>)` when it failed | A `background` integration stopped |
-| `[orivon][integration-host <label>] the renderer died: <reason> (exit <code>)` | The hidden page crashed. Source: [`host-view.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integration-host/host-view.ts) |
+| `[orivon][integration-host <label>] the renderer died: <reason> (exit <code>)` | The hidden page crashed. Source: [`host-view.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/src/main/integration-host/host-view.ts) |
 
 ### Strikes
 
@@ -68,7 +68,7 @@ A strike is a missed deadline, a result that is not the shape the Standard defin
 
 ## Health states
 
-The Integrations page shows one state for each row, as [`model.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/renderer/pages/integrations/model.ts) words them:
+The Integrations page shows one state for each row, as [`model.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/src/renderer/pages/integrations/model.ts) words them:
 
 | State | Meaning |
 |---|---|
@@ -83,7 +83,7 @@ The Integrations page shows one state for each row, as [`model.ts`](https://gith
 
 The install runs the plan before it asks the person, and a refusal leaves no row, record or file. `orivon-sdk check` finds most of these first.
 
-The words are the browser's, from [`install-refusals.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/src/main/integrations/install-refusals.ts), with `<...>` for what varies.
+The words are the browser's, from [`install-refusals.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/src/main/integrations/install-refusals.ts), with `<...>` for what varies.
 
 | The browser says | What it means and what to do |
 |---|---|
