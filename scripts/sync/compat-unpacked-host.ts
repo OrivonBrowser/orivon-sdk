@@ -39,7 +39,7 @@ const IS_LOADED_FIRST = ['const parsed = parsePrincipal(principal)', "if (parsed
 const IS_LOADED_ORIGIN = /^try \{ const origin = new URL\(parsed\.origin\) return origin\.protocol === '([a-z]+:)' && isUnpackedHost\(origin\.hostname\) \} catch \{ return false \}$/
 
 const OWN_TEXT = 'const ownText = isLoadedForTesting(principal)'
-const REPLIED = '(what, code, detail) => { note(what, code, ownText ? detail : undefined) }'
+const OWN_WORDS = 'ownText ? detail : undefined'
 
 /** The `replied` member of what `createFailureLog` returns, which writes the integration's own text only when `ownText` says so. */
 function repliedOf (statements: readonly ts.Statement[]): ts.Expression | undefined {
@@ -47,6 +47,25 @@ function repliedOf (statements: readonly ts.Statement[]): ts.Expression | undefi
   const object = given !== undefined && ts.isReturnStatement(given) && given.expression !== undefined ? unwrap(given.expression) : undefined
   const member = object !== undefined && ts.isObjectLiteralExpression(object) ? object.properties.find((property): property is ts.PropertyAssignment => ts.isPropertyAssignment(property) && ts.isIdentifier(property.name) && property.name.text === 'replied') : undefined
   return member?.initializer
+}
+
+/**
+ * Whether `replied` is an arrow function of `(what, code, detail)` in which `detail`, the integration's own words, is read only as `ownText ? detail : undefined`
+ * and is read at least once. The line that carries an install's own check and the one for any other call may be written any way, as long as neither names `detail` unguarded.
+ */
+function givesOwnWordsOnlyToTestedFolders (replied: ts.Expression, log: ts.SourceFile): boolean {
+  if (!ts.isArrowFunction(replied) || replied.parameters.map((parameter) => parameter.name.getText(log)).join(',') !== 'what,code,detail') return false
+  let reads = 0
+  let unguarded = false
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && node.text === 'detail') {
+      reads += 1
+      if (!ts.isConditionalExpression(node.parent) || node.parent.whenTrue !== node || normalized(node.parent, log) !== OWN_WORDS) unguarded = true
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(replied.body)
+  return reads > 0 && !unguarded
 }
 
 /**
@@ -70,6 +89,6 @@ export function readUnpackedHostRule (originText: string, logText: string): Unpa
   const writing = functionStatements(log, FAILURE_LOG_SOURCE, 'createFailureLog')
   if (!writing.some((statement) => normalized(statement, log) === OWN_TEXT)) fail(FAILURE_LOG_SOURCE, `createFailureLog no longer holds \`${OWN_TEXT}\``)
   const replied = repliedOf(writing)
-  if (replied === undefined || normalized(replied, log) !== REPLIED) fail(FAILURE_LOG_SOURCE, `createFailureLog no longer returns \`replied: ${REPLIED}\``)
+  if (replied === undefined || !givesOwnWordsOnlyToTestedFolders(replied, log)) fail(FAILURE_LOG_SOURCE, `createFailureLog no longer returns \`replied: (what, code, detail) => ...\` that reads \`detail\` only as \`${OWN_WORDS}\``)
   return { protocol, host: constString(origin, UNPACKED_ORIGIN_SOURCE, 'UNPACKED_HOST'), slug: slugPattern(maxLabel - hashChars - 1, hashChars) }
 }

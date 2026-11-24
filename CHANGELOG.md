@@ -311,9 +311,9 @@ All notable changes to this repository are recorded here. The format follows
   section of `types-and-codes.md` that was too short to follow; that page now says what `"*"` means as a namespace (every
   top-level domain no other resolver claims: `check` accepts it, `init` refuses it) and that `data-gathering` always needs
   `records` and runs as a page.
-- `docs/manifest.md`, the skill and the name-resolution README say a `uses` row's `why` shows on the integration's Details
-  page and not in the install or update question, and that a row asks a whole code and cannot narrow a group: ask
-  `ETH_NET_0_1_READONLY` to read a chain.
+- `docs/manifest.md`, the skill and the name-resolution README say a `uses` row's `why`, like a `net` server's, shows under
+  its grant in the install and update questions, quoted as the integration's own words, and on its Details page, and that a
+  row asks a whole code and cannot narrow a group: ask `ETH_NET_0_1_READONLY` to read a chain.
 - `docs/publishing.md` says which sites can offer an install (a name Orivon proves, or an `https` address; not `ipfs://<cid>`,
   and not a name an installed resolver serves) and what goes where. `docs/debugging.md` lists the `[integration-host] ...
   failed (<kind>)` and `use(<code>) -> null` lines, the whole host of an unpacked folder in a report, and the refusals of
@@ -377,6 +377,27 @@ All notable changes to this repository are recorded here. The format follows
   `<origin> does not offer any integrations.` (a site with no manifest) of "Add from a site...", and that `could not read what
   <origin> offers` is a manifest that does not parse. The tunnel template's README gives the form of a `refuse` message (`: "..."`)
   and of a thrown error (`; the code said: "..."`) in the line for a connection that did not open.
+- The sync reads the failure log's `replied` member by what it must guarantee and no longer by one statement: `detail`, the
+  integration's own words, is read only as `ownText ? detail : undefined`, in the line for the install's check as in any other, and
+  at least once. A line that names it unguarded, or a member that never writes it, stops the sync. The compatibility table gains the
+  entry for the Orivon at 9040ed78d, which holds what the entry for be57186ef holds: no synced file of the contracts, the standards
+  or the official entries changes, and no template's bundle hash or packed CID does.
+- `docs/types-and-codes.md`, `docs/manifest.md`, `docs/name-resolvers.md`, the skill and the name-resolution README say the
+  `why` of a `uses` row and of a `net` server shows under its row in the install and update questions as `<integration name> says:
+  "<why>"` (an optional server's after `Off until you turn it on.`), so the person never reads it as the browser's.
+- `docs/manifest.md`, `docs/own-codes.md`, `docs/debugging.md` and the skill's traps say that "Use the site's own <name>" in the
+  missing-provider sheet starts the integration's host when the person presses Continue, before the page's next call, and that a
+  call whose deadline comes before the host has connected or before its document has called `provide` ends as `timeout`, with
+  `the call's deadline came while the integration's host was still starting` or `the call's deadline came before the integration's
+  document called provide for this code` in the log; `the integration has not provided this code` is `unavailable`, three seconds
+  after the host connected.
+- `docs/debugging.md` and `docs/testing.md` say that a vector of the install's check that expects a refusal writes
+  `<principal> (install check) <code>.<function> refused (<kind>)` as news, not a warning, in a budget of its own, and that a
+  check host that ends with code 0 writes nothing while a crash still warns.
+- The tunnel template's README says what Make default does: it asks "Use <name> as the default tunnel?" and, on "Use <name>",
+  switches the tunnel on and sets the Default tunnel of Settings > Tunnels, which Make default and that page both write; and what
+  the pages of a tunnel show of its code's words: a `refuse` message quoted for any tunnel, and for a folder loaded for testing
+  the words of a thrown error, `the tunnel's code failed; the code said: "<words>"`, cut at 120 characters.
 
 ### Synced from Orivon
 
@@ -384,3 +405,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the listing reader from the Store site at 373f89c72
 - Synced from Orivon at 53b541ee7 (no release)
 - Synced from Orivon at be57186ef (no release)
+- Synced from Orivon at 9040ed78d (no release)

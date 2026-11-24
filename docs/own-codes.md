@@ -99,7 +99,7 @@ Three sheets can appear, and they use the browser's words, which may change betw
 
 - **The install question**, from the site info popover's "Add to browser" or from Integrations > "Add from a site...". It lists everything the site brings, `standard` entries too: "Add 3 integrations from <the site> to your browser?". The person presses "Add to browser". The install runs the module's vectors against the provider first, and a provider that fails one is refused with the count.
 - **The grant question**, when a page calls `orivon.use` for a code. It is built from the module's `words`, `risk` and `learns`. For a code your site defines that the browser holds no definition of, the row reads "Use <code>, a standard <site> defines", then "Your browser does not hold <site>'s definition of it, so nothing answers it yet." and "Add the integrations <site> brings to define and answer it: one that runs only for <site> cannot."; Allow answers `null`.
-- **The missing-provider sheet**, for an official code with no provider. It lists the site's own integration first, if the site declares one with `onTheFly`, and it runs for that site alone.
+- **The missing-provider sheet**, for an official code with no provider. It lists the site's own integration first and selected, if the site declares one with `onTheFly`, as "Use the site's own <name>" with "runs only inside <the site>"; it runs for that site alone, only while a page of the site is open. Continue starts its host at once, before the page's next call. A call whose deadline comes before the host has connected and the page has called `provide` ends as `timeout`, and the log says which of the two it was ([debugging.md](debugging.md)).
 
 Adding the pieces one by one leaves the resolver or node that uses the code at "Needs setup" until a provider of the code is added too: add the `standard` entry and its provider together, or use the install question's "Add N integrations". The site info popover of a site that brings integrations says "Brings N integration(s) of its own", and a row of one that runs on the fly reads "runs only on this site". An integration's Details page shows `Version <hash>`: that is the declaration's hash, not the manifest's `version` or the bundle hash.
 
@@ -111,7 +111,7 @@ Adding the pieces one by one leaves the resolver or node that uses the code at "
 | [Testing](testing.md) | You run the vectors of your module |
 | [Publishing](publishing.md) | You offer the integrations from your site |
 
-In Orivon's docs: [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/standard-boundary-module.md), the grammar and the module format.
+In Orivon's docs: [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 

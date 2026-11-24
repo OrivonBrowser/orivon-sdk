@@ -10,7 +10,7 @@ For a developer choosing what to write: the eighteen integration types, the offi
 | [Namespaces and net servers](#namespaces-and-net-servers) | Write the two members that say where an entry answers and what it reaches |
 | [A code of your own](#a-code-of-your-own) | Find the page that defines a code that is not official |
 
-The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md) is the normative source.
+The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/integrations.md) is the normative source.
 
 ## The eighteen types
 
@@ -147,7 +147,7 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `[]` | No server | Eligible for Level 4 |
 | A list | The servers it names | Level 3 at most |
 
-A list has at most 8 needs, each `{ "server": "host:port", "why": "...", "optional": true }`. The `server` is lower-case, with at least two labels, a last label that is not all digits, and a port from 1 to 65535 with no leading zero: no wildcard, address, path or range, and each one once. The `why` is 1 to 160 characters a person reads, and `optional` is `true` or `false`. `"net": "any"` is not a value: leave `net` out.
+A list has at most 8 needs, each `{ "server": "host:port", "why": "...", "optional": true }`. The `server` is lower-case, with at least two labels, a last label that is not all digits, and a port from 1 to 65535 with no leading zero: no wildcard, address, path or range, and each one once. The `why` is 1 to 160 characters the person reads under that server's row in the install and update questions, as `<integration name> says: "<why>"` (after `Off until you turn it on.` for an optional one), and `optional` is `true` or `false`. `"net": "any"` is not a value: leave `net` out.
 
 ## A code of your own
 
@@ -162,7 +162,7 @@ A site defines its own code as `CODE@host`: a `standard` entry names it and its 
 | [Hosting](hosting.md) | You choose between a page, a component and data |
 | [Templates](templates.md) | You want a starter project for a type |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/standard-boundary-module.md), the grammar and the module format.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 

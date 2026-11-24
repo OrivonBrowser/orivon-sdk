@@ -50,8 +50,8 @@ source at the synced commit, and no test here checks them against it (provisiona
 A resolver that reads a chain, IPFS or another resolver calls that code through `uses` in its entry: `{ "code": "...", "why": "..." }`, each
 a grant the person sees when installing. A row asks the whole code and cannot narrow one of its groups, so ask the narrowest code that
 holds what you read: `ETH_NET_0_1_READONLY` for chain reads. `ETH_NET_0_1` also asks for sending transactions, and the person is asked
-for that at a higher risk (Medium). The `why` is shown on the integration's Details page, under "Uses from your browser", and not in the
-install or update question.
+for that at a higher risk (Medium). The `why` is shown under that grant in the install and update questions, quoted as the integration's
+words, and on its Details page, under "Uses from your browser".
 
 ## What `onTheFly` would do
 

@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/OrivonBrowser/orivon-mvp",
-  "commit": "be57186effd5050de84a18b242632df7523a46f4",
+  "commit": "9040ed78d101500204f787439f3a20a3fb7e36d5",
   "orivonVersion": null,
   "published": false,
-  "syncedAt": "2026-11-23T15:09:11.299Z",
+  "syncedAt": "2026-11-24T17:19:59.678Z",
   "files": {
     "packages/contracts/src/account-descriptors.ts": {
       "from": "src/contracts/account-descriptors.ts",
@@ -385,97 +385,97 @@
       "upstream": "sha256:4cf9d663f1237cc22f735dc33d445b7a3d678870e7243da8c18c22667360c215",
       "here": "sha256:500aed0c5a58f5b4d249d50c758987837883f245ef2b256c276883e7393279b1"
     },
-    "scripts/sync/compat-inputs/be57186ef/catalogue-feed.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/catalogue-feed.ts": {
       "from": "src/integrations/catalogue-feed.ts",
       "upstream": "sha256:15629d7779bd1def0f8c23f96c1ab1e4c6ada34e04418d46e53431a4d09149b9",
       "here": "sha256:15629d7779bd1def0f8c23f96c1ab1e4c6ada34e04418d46e53431a4d09149b9"
     },
-    "scripts/sync/compat-inputs/be57186ef/channel-failure-log.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/channel-failure-log.ts": {
       "from": "src/main/integration-host/channel-failure-log.ts",
-      "upstream": "sha256:cc3ae2d17b8b96cec341a0b0dd105f48bcaecf9d0cd907301d3f0adc0b3d43fa",
-      "here": "sha256:cc3ae2d17b8b96cec341a0b0dd105f48bcaecf9d0cd907301d3f0adc0b3d43fa"
+      "upstream": "sha256:4d1644ac0d7d1f2dbab920b8ad638fd2e003fefe2e4c048bc9272bdf29511e5a",
+      "here": "sha256:4d1644ac0d7d1f2dbab920b8ad638fd2e003fefe2e4c048bc9272bdf29511e5a"
     },
-    "scripts/sync/compat-inputs/be57186ef/install-plan.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/install-plan.ts": {
       "from": "src/main/integrations/install-plan.ts",
-      "upstream": "sha256:caf4e59b0516387141035e032e58d7c4883ccbffcd82a24beb6b29a4d9537c3c",
-      "here": "sha256:caf4e59b0516387141035e032e58d7c4883ccbffcd82a24beb6b29a4d9537c3c"
+      "upstream": "sha256:98b818dd2e3b14bc0ece55ae5e6fcd6855e49ca5e81a166ab892a71176066219",
+      "here": "sha256:98b818dd2e3b14bc0ece55ae5e6fcd6855e49ca5e81a166ab892a71176066219"
     },
-    "scripts/sync/compat-inputs/be57186ef/integration-types.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/integration-types.ts": {
       "from": "src/loader/manifest/integration-types.ts",
       "upstream": "sha256:79c93ab63ddfba214a3ea02db00bbbd0a1279a3129407435ce2828eba39f3d3c",
       "here": "sha256:79c93ab63ddfba214a3ea02db00bbbd0a1279a3129407435ce2828eba39f3d3c"
     },
-    "scripts/sync/compat-inputs/be57186ef/integration-values.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/integration-values.ts": {
       "from": "src/loader/manifest/integration-values.ts",
       "upstream": "sha256:521fc5bb621edf57bee7d8c496ff2d40f938a041e14b4971cfcffe52b60572f0",
       "here": "sha256:521fc5bb621edf57bee7d8c496ff2d40f938a041e14b4971cfcffe52b60572f0"
     },
-    "scripts/sync/compat-inputs/be57186ef/integrations.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/integrations.ts": {
       "from": "src/loader/manifest/integrations.ts",
       "upstream": "sha256:f3fd13aa42a52254ab28d0a0b75cb1840c711c03435967a53ae0ee5eed44887c",
       "here": "sha256:f3fd13aa42a52254ab28d0a0b75cb1840c711c03435967a53ae0ee5eed44887c"
     },
-    "scripts/sync/compat-inputs/be57186ef/iso-3166-codes.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/iso-3166-codes.ts": {
       "from": "src/protocols/iso-3166-codes.ts",
       "upstream": "sha256:81b5dbc63ae269dc395911ac76a93889f8a4b55e9b78fb02276f82b98d8e9dab",
       "here": "sha256:81b5dbc63ae269dc395911ac76a93889f8a4b55e9b78fb02276f82b98d8e9dab"
     },
-    "scripts/sync/compat-inputs/be57186ef/manifest.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/manifest.ts": {
       "from": "src/loader/manifest/manifest.ts",
       "upstream": "sha256:f124de289489d23b42b5fab3c22cb138b264e766cc673bff45afa12db126f362",
       "here": "sha256:f124de289489d23b42b5fab3c22cb138b264e766cc673bff45afa12db126f362"
     },
-    "scripts/sync/compat-inputs/be57186ef/pin.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/pin.ts": {
       "from": "src/broker/policy/pin.ts",
       "upstream": "sha256:5940886ce575646985f259e2459cf7d8c209f9e33c14aad40f233f909473b633",
       "here": "sha256:5940886ce575646985f259e2459cf7d8c209f9e33c14aad40f233f909473b633"
     },
-    "scripts/sync/compat-inputs/be57186ef/protocol.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/protocol.ts": {
       "from": "src/protocols/protocol.ts",
       "upstream": "sha256:6b63a9c811f96f95a45abea2be7de2c4bf6726a9cd3928736dbbedf892e2c14d",
       "here": "sha256:6b63a9c811f96f95a45abea2be7de2c4bf6726a9cd3928736dbbedf892e2c14d"
     },
-    "scripts/sync/compat-inputs/be57186ef/provider-checks.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/provider-checks.ts": {
       "from": "src/main/integrations/provider-checks.ts",
       "upstream": "sha256:38925bfcbfd2ea259607f34cd34683781c49a828793f81b2b54670c09aad3f6c",
       "here": "sha256:38925bfcbfd2ea259607f34cd34683781c49a828793f81b2b54670c09aad3f6c"
     },
-    "scripts/sync/compat-inputs/be57186ef/reach-tables.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/reach-tables.ts": {
       "from": "src/main/integrations/reach-tables.ts",
       "upstream": "sha256:c03db1202f30617f3419f57a6ed6ea7df226846b9ca10ebe1185e515e8629b31",
       "here": "sha256:c03db1202f30617f3419f57a6ed6ea7df226846b9ca10ebe1185e515e8629b31"
     },
-    "scripts/sync/compat-inputs/be57186ef/reserved-names.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/reserved-names.ts": {
       "from": "src/protocols/reserved-names.ts",
       "upstream": "sha256:abfec79f40bd6de7a1fb37445a5cba2b653a837b036498a62486694f7ea7160f",
       "here": "sha256:abfec79f40bd6de7a1fb37445a5cba2b653a837b036498a62486694f7ea7160f"
     },
-    "scripts/sync/compat-inputs/be57186ef/reserved.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/reserved.ts": {
       "from": "src/integrations/reserved.ts",
       "upstream": "sha256:0da30d7aa660a19b0ca9a5c9c733cbe9909fd47aa353bed89b6b90b6aaffdbe8",
       "here": "sha256:0da30d7aa660a19b0ca9a5c9c733cbe9909fd47aa353bed89b6b90b6aaffdbe8"
     },
-    "scripts/sync/compat-inputs/be57186ef/run-refusals.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/run-refusals.ts": {
       "from": "src/main/integrations/run-refusals.ts",
       "upstream": "sha256:83cab54f23903de90414605468fbbef784e21f13957476814037ab9bb8bb2eb7",
       "here": "sha256:83cab54f23903de90414605468fbbef784e21f13957476814037ab9bb8bb2eb7"
     },
-    "scripts/sync/compat-inputs/be57186ef/score-provider-client.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/score-provider-client.ts": {
       "from": "src/main/browsing/score-provider-client.ts",
       "upstream": "sha256:81f3c5d54929581a42c39641917acf6bc201493866b35cb16073f2062c4aa075",
       "here": "sha256:81f3c5d54929581a42c39641917acf6bc201493866b35cb16073f2062c4aa075"
     },
-    "scripts/sync/compat-inputs/be57186ef/score-provider.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/score-provider.ts": {
       "from": "src/trust/score-provider.ts",
       "upstream": "sha256:82e71dab92b4828030bd189ff1bfdb3159e636621c5e8ccec9e539562a9aedb0",
       "here": "sha256:82e71dab92b4828030bd189ff1bfdb3159e636621c5e8ccec9e539562a9aedb0"
     },
-    "scripts/sync/compat-inputs/be57186ef/support.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/support.ts": {
       "from": "src/loader/manifest/support.ts",
       "upstream": "sha256:dd24c4ddfd1efe52a933020d89fcc57c7d2a250ada4db1c7404b12f28117833f",
       "here": "sha256:dd24c4ddfd1efe52a933020d89fcc57c7d2a250ada4db1c7404b12f28117833f"
     },
-    "scripts/sync/compat-inputs/be57186ef/unpacked-origin.ts": {
+    "scripts/sync/compat-inputs/9040ed78d/unpacked-origin.ts": {
       "from": "src/integrations/unpacked-origin.ts",
       "upstream": "sha256:2ab872a8a6122f65b561124afd60b71a8ba3893a7426a12cc57b0f3cb41bdf9e",
       "here": "sha256:2ab872a8a6122f65b561124afd60b71a8ba3893a7426a12cc57b0f3cb41bdf9e"
@@ -483,7 +483,7 @@
   },
   "generated": {
     "packages/standards/generated/codes.ts": "sha256:5b051a25c152585aa256a774f1005cc30b50471c4136a690d260fdcc4a2b0c56",
-    "packages/standards/generated/compat.json": "sha256:f705d7ee3f419e33388b37529b14e33f060328d8537e7373e968f51f740b2d17"
+    "packages/standards/generated/compat.json": "sha256:df3860f8dc1bc0b13b781f4933dd3cd36d91f6b7f932f4e287887a41857eb7c2"
   },
   "store": {
     "repository": null,

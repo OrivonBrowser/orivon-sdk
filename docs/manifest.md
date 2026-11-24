@@ -11,7 +11,7 @@ For a developer editing `site/.well-known/orivon.json`: which fields of an integ
 | [Limits](#limits) | Stay under what the browser holds |
 | [The `package` block](#the-package-block) | Describe your package to a person |
 
-Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md) is the normative description. This page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
+Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/integrations.md) is the normative description. This page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
 
 ## The file
 
@@ -68,9 +68,9 @@ The fields every type has, from the contracts of the synced Orivon:
 | `hosting` | rarely | `page`, `component` or `data`. Left out, the type's default ([hosting.md](hosting.md)) |
 | `entry` | yes | The hidden page of a page integration, as a path in the site |
 | `module`, `hash`, `export` | component only | The `.wasm` file, its SHA-256 (64 lower-case hex digits), and the interface it exports. `check` compares `hash` with the file, and `hash` writes it |
-| `onTheFly` | yes | `true` lets the integration run for its own site alone, with no install, while the browser has none for what the site needs. A name resolver that has it is never asked for a tab's address ([name-resolvers.md](name-resolvers.md)). For a code your site defines (`CODE@host`) it answers only once the person has added that `standard` entry: until then the page is answered `null` after Allow and shown no sheet ([own-codes.md](own-codes.md#a-node-that-runs-on-the-fly)) |
+| `onTheFly` | yes | `true` lets the integration run for its own site alone, with no install, while the browser has none for what the site needs. For a code with no provider the missing-provider sheet lists it as "Use the site's own <name>", and its host starts when the person presses Continue, before the page's next call; a call whose deadline comes before the host has connected and the page has called `provide` ends as `timeout`, and the log says which ([debugging.md](debugging.md)). A name resolver that has it is never asked for a tab's address ([name-resolvers.md](name-resolvers.md)). For a code your site defines (`CODE@host`) it answers only once the person has added that `standard` entry: until then the page is answered `null` after Allow and shown no sheet ([own-codes.md](own-codes.md#a-node-that-runs-on-the-fly)) |
 | `background` | rarely | `true` asks to keep running with no tab of the site open. It is its own grant, asked at install |
-| `uses` | yes | The codes the integration calls: `{ "code", "optional"?, "why" }`. Each is a grant the person sees at install. `why` is one line shown on the integration's Details page, not in the install or update question. A row asks the whole code and cannot narrow a group, so ask the narrowest profile: `ETH_NET_0_1_READONLY` for a chain read (`ETH_NET_0_1` also asks for sending transactions, at a higher risk) |
+| `uses` | yes | The codes the integration calls: `{ "code", "optional"?, "why" }`. Each is a grant the person sees at install. `why` is one line the person reads under that grant in the install and update questions, as `<integration name> says: "<why>"`, and on the integration's Details page. A row asks the whole code and cannot narrow a group, so ask the narrowest profile: `ETH_NET_0_1_READONLY` for a chain read (`ETH_NET_0_1` also asks for sending transactions, at a higher risk) |
 | `panel` | rarely | A page the browser draws inside a confirmation it takes part in |
 | `icon` | yes | An image of at most 65,536 bytes, an SVG, PNG, WebP or ICO by its first bytes, as a path in the site |
 
@@ -102,7 +102,7 @@ As the browser holds them for the synced Orivon:
 | One file | 64 MiB |
 | All files | 512 MiB |
 
-The rules of the hash, and the names a bundle may not hold, are in Orivon's [bundle hash page](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/bundle-hash.md). `hash` reports each as the browser words it.
+The rules of the hash, and the names a bundle may not hold, are in Orivon's [bundle hash page](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/bundle-hash.md). `hash` reports each as the browser words it.
 
 ## The `package` block
 
@@ -128,7 +128,7 @@ The origin that offers a manifest is one package, and its `id` is the package's 
 | [Hosting](hosting.md) | You choose between a page, a component and data |
 | [Testing](testing.md) | You run the vectors of your codes |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/integrations.md), the entries and grants; [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/be57186effd5050de84a18b242632df7523a46f4/docs/architecture/bundle-hash.md), how a folder is hashed.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/integrations.md), the entries and grants; [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/bundle-hash.md), how a folder is hashed.
 
 ---
 
