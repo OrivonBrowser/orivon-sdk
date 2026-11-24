@@ -52,9 +52,23 @@ describe('readUnpackedHostRule', () => {
     expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace("import { isUnpackedHost } from '../../integrations/unpacked-origin.js'", "import { isUnpackedHost } from './other.js'")))).toContain('no longer imports `isUnpackedHost`')
   })
 
-  it('stops when the log gives an integration\'s own text to more than a folder loaded for testing', () => {
-    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('note(what, code, ownText ? detail : undefined)', 'note(what, code, detail)')))).toContain('createFailureLog no longer returns `replied:')
+  it('stops when the log gives an integration\'s own text to more than a folder loaded for testing, in the install check\'s line too', () => {
+    const said = 'createFailureLog no longer returns `replied:'
+    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('else note(what, code, ownText ? detail : undefined)', 'else note(what, code, detail)')))).toContain(said)
+    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace("'refused', code, ownText ? detail : undefined)", "'refused', code, detail)")))).toContain(said)
+    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('ownText ? detail : undefined)', 'ownText ? undefined : detail)')))).toContain(said)
     expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('const ownText = isLoadedForTesting(principal)', 'const ownText = true')))).toContain('createFailureLog no longer holds `const ownText')
-    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('    replied: (what', '    answered: (what')))).toContain('createFailureLog no longer returns `replied:')
+    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('    replied: (what', '    answered: (what')))).toContain(said)
+  })
+
+  it('stops when `replied` no longer takes the words or never writes them, since the SDK says a folder loaded for testing shows them', () => {
+    const said = 'createFailureLog no longer returns `replied:'
+    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('replied: (what, code, detail) =>', 'replied: (what, code) =>')))).toContain(said)
+    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace(/replied: \(what, code, detail\) => \{[^]*?\n    \},/, 'replied: (what, code, detail) => { note(what, code, undefined) },')))).toContain(said)
+  })
+
+  it('follows a `replied` written another way, as long as `detail` is read only as the guarded words', () => {
+    const plain = FAILURE_LOG_SOURCE.replace(/replied: \(what, code, detail\) => \{[^]*?\n    \},/, 'replied: (what, code, detail) => { note(what, code, ownText ? detail : undefined) },')
+    expect(rule(UNPACKED_ORIGIN_SOURCE, plain).host).toBe('unpacked.invalid')
   })
 })

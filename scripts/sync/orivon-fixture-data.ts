@@ -149,13 +149,18 @@ export function isLoadedForTesting (principal: Principal): boolean {
   }
 }
 
-export function createFailureLog (principal: Principal, write: ((message: string) => void) | undefined, now: () => number): FailureLog {
+export function createFailureLog (principal: Principal, write: HostLogSink | undefined, now: () => number, installCheck = false): FailureLog {
   const say = createHostConsoleLimit((text) => { write?.(text) }, now, { messageLimit: 2560, leftOut: 'more lines are left out' })
-  const note: FailureLog['note'] = (what, code, words) => { say(\`[integration-host] \${principal} \${what} failed (\${code})\${words === undefined ? '' : \`: \${words}\`}\`) }
+  const sayCheck = createHostConsoleLimit((text) => { write?.(text, 'log') }, now, { messageLimit: 2560, leftOut: 'more lines about the check are left out' })
+  const words = (what: string, verb: string, code: OrivonErrorCode, said: string | undefined): string => \`\${what} \${verb} (\${code})\${said === undefined ? '' : \`: \${said}\`}\`
+  const note: FailureLog['note'] = (what, code, said) => { say(\`[integration-host] \${principal} \${words(what, 'failed', code, said)}\`) }
   const ownText = isLoadedForTesting(principal)
   return {
     note,
-    replied: (what, code, detail) => { note(what, code, ownText ? detail : undefined) },
+    replied: (what, code, detail) => {
+      if (installCheck) sayCheck(\`[integration-host] \${principal} (install check) \${words(what, 'refused', code, ownText ? detail : undefined)}\`)
+      else note(what, code, ownText ? detail : undefined)
+    },
     refused: (what, error) => failureOf(error)
   }
 }
