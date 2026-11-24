@@ -30,7 +30,7 @@ between identities; it names no origin, and the browser does not check that the 
 TCP, and `check` refuses a tunnel that does not list it.
 
 `host.net` is present only for an integration of a type that reaches the network and holds that reach. It has `connect`, `connectSecure`
-and `lookup`, with the checks and errors of `orivon.net`, and the person's own route for the integration lies beneath it.
+and `lookup`, with the checks and errors of `orivon.net`, over the person's own route for the integration.
 
 ## A SOCKS5 opener
 
@@ -112,11 +112,11 @@ status `5` in the second reply expects `unavailable`.
 ## What a tunnel is trusted with
 
 A tunnel sees where the person goes: the host and port of every connection routed through it, when each is made and how much it
-carries. It carries the bytes of each connection, so what it can read of them is whatever the connection leaves readable. It cannot
+carries. It carries each connection's bytes, so it reads whatever the connection leaves readable. It cannot
 tell which site asked, and it is given no cookie, account or setting of the browser. The browser routes only what the person chose to
-send through a tunnel, and a tunnel that is installed and not chosen carries nothing. Write the README of your own tunnel with that in
-mind: say who runs the entry point, what it logs and what it keeps. The opener here writes nothing about a destination to the log, and
-yours should not either, because the log is relayed to reports other people read.
+send through a tunnel, and a tunnel that is installed and not chosen carries nothing. Say in your own README who runs the entry
+point, what it logs and what it keeps. The opener here writes no destination to the log, and yours should not either: the log reaches
+reports other people read.
 
 ## When connections fail
 
@@ -128,11 +128,13 @@ A connection the opener would not open writes one line to the browser's debuggin
 The words are the browser's own: "the tunnel's code tried to connect to <kind>, and a tunnel reaches public addresses only" (your entry point is
 local or on a private network), "the tunnel's code did not answer in time", "the tunnel's code failed", or "the tunnel's code refused a
 connection (<code>)", where `<code>` is the first argument of your `refuse`. Only for a folder loaded for testing does the line also give your own
-text. The message of your `refuse` follows the words as `: "..."`. An error your code threw that was no `refuse` follows them as `; the code said: "..."`,
-and so does a `refuse` message cut for the page. An installed tunnel's line never has either, because a relay may quote the name the person looked up.
+text: the message of your `refuse` as `: "..."`, and an error your code threw that was no `refuse` as `; the code said: "..."` (so does a `refuse`
+message cut for the page). An installed tunnel's line never has either, because a relay may quote the name the person looked up. The tunnel's
+row, its Details page and Settings > Tunnels give the same reason cut at 120 characters: a `refuse` message quoted for any tunnel, and for a
+folder loaded for testing a thrown error as `the tunnel's code failed; the code said: "<words>"`.
 
 Three refusals or silences inside ten minutes with no connection carried between them make the tunnel Failing, with the latest words as the
-reason, on the pages that list it. One connection carried clears them, and a Failing tunnel is still tried at the next connection. At most
+reason. One connection carried clears them, and a Failing tunnel is still tried. At most
 twenty lines a minute are written, then one says the rest are left out.
 
 ## The commands
@@ -163,8 +165,10 @@ If `orivon-sdk dev` prints a recipe, follow it: the Orivon it targets cannot loa
 3. Press `Add folder...` and choose `site/`.
 
 The card shows the bundle hash, which must equal the one `orivon-sdk dev` prints. After an edit, run `orivon-sdk hash`
-and press Reload there. A tunnel you load is idle: it carries nothing until the person picks it. Settings > Tunnels and the tunnel popover
-of the address bar list it only after Integrations > Tunnel > "Make default" is pressed on its row.
+and press Reload there. A tunnel you load is idle: it carries nothing until the person picks it. To try it, press "Make default" on its row in
+Integrations > Tunnel: Orivon asks "Use <name> as the default tunnel?", and on "Use <name>" the tunnel is switched on and set as the Default
+tunnel of Settings > Tunnels, the one setting both pages write. The tunnel button of the address bar then offers it, and sends a tab or a
+site through it when the person picks it there; "Send all of Orivon's traffic through the default tunnel" in Settings > Tunnels sends the rest.
 
 ## Publish it
 
