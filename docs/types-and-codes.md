@@ -147,7 +147,7 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `[]` | No server | Eligible for Level 4 |
 | A list | The servers it names | Level 3 at most |
 
-A list has at most 8 needs, each `{ "server": "host:port", "why": "...", "optional": true }`. The `server` is lower-case, with at least two labels, a last label that is not all digits, and a port from 1 to 65535 with no leading zero: no wildcard, address, path or range, and each one once. The `why` is 1 to 160 characters the person reads under that server's row in the install and update questions, quoted as the integration's words, and `optional` is `true` or `false`. `"net": "any"` is not a value: leave `net` out.
+A list has at most 8 needs, each `{ "server": "host:port", "why": "...", "optional": true }`. The `server` is lower-case, with at least two labels, a last label that is not all digits, and a port from 1 to 65535 with no leading zero: no wildcard, address, path or range, and each one once. The `why` is 1 to 160 characters the person reads under that server's row in the install and update questions, as `<integration name> says: "<why>"` (after `Off until you turn it on.` for an optional one), and `optional` is `true` or `false`. `"net": "any"` is not a value: leave `net` out.
 
 ## A code of your own
 
