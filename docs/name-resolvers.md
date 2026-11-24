@@ -53,7 +53,7 @@ A resolver that reads a chain, IPFS or another resolver lists the code in `uses`
 
 - **A row asks the whole code.** It cannot narrow one of its groups: a row for `ETH_NET_0_1` asks for reading and for sending transactions.
 - **Ask the narrowest code that holds what you read.** `ETH_NET_0_1_READONLY` is the read-only profile. With `ETH_NET_0_1` the person is asked to allow broadcast, at a higher risk (Medium), for a resolver that never sends.
-- **`why` is not in the question.** The person reads it on the integration's Details page, under "Uses from your browser". The install and update questions list the grants, not the reasons.
+- **`why` is in the question, as your words.** The install and update questions show it under the grant it explains, as `<integration name> says: "<why>"`, so the person never reads it as the browser's. The Details page shows it too, under "Uses from your browser".
 
 ## Testing a resolver
 

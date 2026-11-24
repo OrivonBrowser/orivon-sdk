@@ -31,7 +31,7 @@ Pass every answer as a flag, and `--yes` so nothing waits on standard input: a q
 
 Every code the entry provides is named in the entry (`codes`, `namespaces`, `schemes`, `kinds` by type) and has a function per function of its Standard. A code that is not official is written `CODE@host`, where the host is the site's own; `docs/own-codes.md` says how to declare one, and `docs/name-resolvers.md` what a resolver's answer must hold.
 
-For each code the page calls, add a `uses` row with a `why` of one plain line, for the narrowest profile that holds what is read (`ETH_NET_0_1_READONLY` to read a chain). The person reads the `why` on the integration's Details page; the install question lists the grant and not the reason.
+For each code the page calls, add a `uses` row with a `why` of one plain line, for the narrowest profile that holds what is read (`ETH_NET_0_1_READONLY` to read a chain). The person reads the `why` under that grant in the install and update questions, quoted as your integration's words, and on its Details page.
 
 A library (a hash function, an ABI coder) is a file of `site/`: copy its browser-ready ES module next to the page (`site/vendor/keccak.js`), import it by a relative path and run `hash`. The page may fetch nothing else.
 

@@ -311,9 +311,9 @@ All notable changes to this repository are recorded here. The format follows
   section of `types-and-codes.md` that was too short to follow; that page now says what `"*"` means as a namespace (every
   top-level domain no other resolver claims: `check` accepts it, `init` refuses it) and that `data-gathering` always needs
   `records` and runs as a page.
-- `docs/manifest.md`, the skill and the name-resolution README say a `uses` row's `why` shows on the integration's Details
-  page and not in the install or update question, and that a row asks a whole code and cannot narrow a group: ask
-  `ETH_NET_0_1_READONLY` to read a chain.
+- `docs/manifest.md`, the skill and the name-resolution README say a `uses` row's `why`, like a `net` server's, shows under
+  its grant in the install and update questions, quoted as the integration's own words, and on its Details page, and that a
+  row asks a whole code and cannot narrow a group: ask `ETH_NET_0_1_READONLY` to read a chain.
 - `docs/publishing.md` says which sites can offer an install (a name Orivon proves, or an `https` address; not `ipfs://<cid>`,
   and not a name an installed resolver serves) and what goes where. `docs/debugging.md` lists the `[integration-host] ...
   failed (<kind>)` and `use(<code>) -> null` lines, the whole host of an unpacked folder in a report, and the refusals of
