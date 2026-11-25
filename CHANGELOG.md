@@ -406,3 +406,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced from Orivon at 53b541ee7 (no release)
 - Synced from Orivon at be57186ef (no release)
 - Synced from Orivon at 9040ed78d (no release)
+- Synced from Orivon at d5f674039 (no release)

@@ -15,7 +15,7 @@ protocol, carry traffic through a tunnel, score sites, or list them.
 
 **[Quick start](#quick-start)** · [Documentation](#documentation) · [Before the release](PRE-RELEASE.md) · [Orivon](https://github.com/OrivonBrowser/orivon-mvp) · [Orivon docs](https://docs.orivonstack.com) · [Discord](https://discord.gg/DuRg87MvgD)
 
-Synced from Orivon at 9040ed78d (no release)
+Synced from Orivon at d5f674039 (no release)
 
 </div>
 
@@ -165,13 +165,13 @@ These are the thirteen developer pages, each true for the Orivon named at the to
 | [The capability API][o-api] | Every `orivon.*` member, as TypeScript types |
 | [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Real apps ported to Orivon, as worked examples |
 
-[o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/ARCHITECTURE.md
-[o-int]: https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/integrations.md
-[o-host]: https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/integration-hosting.md
-[o-hash]: https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/bundle-hash.md
-[o-std]: https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/standard-boundary-module.md
-[o-score]: https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/web3-score-provider.md
-[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/src/contracts/capability-api.ts
+[o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/ARCHITECTURE.md
+[o-int]: https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/integrations.md
+[o-host]: https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/integration-hosting.md
+[o-hash]: https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/bundle-hash.md
+[o-std]: https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/standard-boundary-module.md
+[o-score]: https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/web3-score-provider.md
+[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/src/contracts/capability-api.ts
 
 For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
 integration: copy the folder from this clone into your project's `.claude/skills/`. Until the packages are on npm, `npm link` (above) is the install, and the skill stays in the clone: the link puts none in the global modules.
