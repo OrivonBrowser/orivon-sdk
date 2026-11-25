@@ -46,7 +46,7 @@ Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/90
 |---|---|---|
 | `orivonApiVersion` | you, once | Exactly `0` |
 | `id` | you | The package's name: 2 to 8 lower-case labels of letters, digits and hyphens, joined by dots (`com.acme.names`), at most 120 characters. `check` refuses a name starting with `orivon.`. The Store's publish page also refuses one whose first label is a number. On one browser the first folder or site to add a name holds it, and a second one with the same `id` is refused ([testing.md](testing.md#try-it-in-orivon)) |
-| `name`, `version` | you | `name` has a visible character. `version` is semver, and names the CAR file `pack` writes |
+| `name`, `version` | you | `name` has a visible character. `version` is semver, and names the CAR file `pack` writes. Once the package is added, its integration's Details read "Version <version> · added <date>" over "Declaration <short hash>" |
 | `entry` | you | A file of the site, the site's own page. The template's is `index.html`, which loads the integration's scripts |
 | `capabilities` | you | Required. `{}` for a site that is only an integration |
 | `integrations` | you | At most 16 entries, each told apart by `type` |

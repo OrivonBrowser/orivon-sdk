@@ -101,7 +101,7 @@ The publish page keeps the listing on an IPNS key of your own node and pins the 
 
 A person adds what your site brings in two ways in the Orivon this SDK version is synced to:
 
-- **The site info popover.** For a site that brings integrations the main page says "Brings N integration(s) of its own" and leads to a list, "Brings its own", with an "Add to browser" on each row. A row of an integration marked `onTheFly` reads "runs only on this site".
+- **The site info popover.** For a site that brings integrations the main page says "Brings N integration(s) of its own" and leads to a list, "Brings its own", with an "Add to browser" on each row. A row of an integration marked `onTheFly` reads "runs only on this site". A row of an integration the browser holds already reads "Added", with an "Open" link to its card in Integrations.
 - **Integrations > "Add from a site...".** The person types a name such as `acme.eth` or an `https` address. The browser reads the site's `/.well-known/orivon.json` and asks one question about all its integrations: "Add N integrations from <the site> to your browser?".
 
 What goes where:
