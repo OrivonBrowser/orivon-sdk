@@ -11,7 +11,7 @@ For a developer editing `site/.well-known/orivon.json`: which fields of an integ
 | [Limits](#limits) | Stay under what the browser holds |
 | [The `package` block](#the-package-block) | Describe your package to a person |
 
-Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/integrations.md) is the normative description. This page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
+Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/integrations.md) is the normative description. This page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
 
 ## The file
 
@@ -46,7 +46,7 @@ Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/90
 |---|---|---|
 | `orivonApiVersion` | you, once | Exactly `0` |
 | `id` | you | The package's name: 2 to 8 lower-case labels of letters, digits and hyphens, joined by dots (`com.acme.names`), at most 120 characters. `check` refuses a name starting with `orivon.`. The Store's publish page also refuses one whose first label is a number. On one browser the first folder or site to add a name holds it, and a second one with the same `id` is refused ([testing.md](testing.md#try-it-in-orivon)) |
-| `name`, `version` | you | `name` has a visible character. `version` is semver, and names the CAR file `pack` writes |
+| `name`, `version` | you | `name` has a visible character. `version` is semver, and names the CAR file `pack` writes. Once the package is added, its integration's Details read "Version <version> · added <date>" over "Declaration <short hash>" |
 | `entry` | you | A file of the site, the site's own page. The template's is `index.html`, which loads the integration's scripts |
 | `capabilities` | you | Required. `{}` for a site that is only an integration |
 | `integrations` | you | At most 16 entries, each told apart by `type` |
@@ -102,7 +102,7 @@ As the browser holds them for the synced Orivon:
 | One file | 64 MiB |
 | All files | 512 MiB |
 
-The rules of the hash, and the names a bundle may not hold, are in Orivon's [bundle hash page](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/bundle-hash.md). `hash` reports each as the browser words it.
+The rules of the hash, and the names a bundle may not hold, are in Orivon's [bundle hash page](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/bundle-hash.md). `hash` reports each as the browser words it.
 
 ## The `package` block
 
@@ -128,7 +128,7 @@ The origin that offers a manifest is one package, and its `id` is the package's 
 | [Hosting](hosting.md) | You choose between a page, a component and data |
 | [Testing](testing.md) | You run the vectors of your codes |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/integrations.md), the entries and grants; [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/bundle-hash.md), how a folder is hashed.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/integrations.md), the entries and grants; [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/bundle-hash.md), how a folder is hashed.
 
 ---
 

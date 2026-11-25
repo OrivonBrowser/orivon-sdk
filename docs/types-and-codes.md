@@ -10,7 +10,7 @@ For a developer choosing what to write: the eighteen integration types, the offi
 | [Namespaces and net servers](#namespaces-and-net-servers) | Write the two members that say where an entry answers and what it reaches |
 | [A code of your own](#a-code-of-your-own) | Find the page that defines a code that is not official |
 
-The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/integrations.md) is the normative source.
+The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/integrations.md) is the normative source.
 
 ## The eighteen types
 
@@ -162,7 +162,7 @@ A site defines its own code as `CODE@host`: a `standard` entry names it and its 
 | [Hosting](hosting.md) | You choose between a page, a component and data |
 | [Templates](templates.md) | You want a starter project for a type |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/9040ed78d101500204f787439f3a20a3fb7e36d5/docs/architecture/standard-boundary-module.md), the grammar and the module format.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 
