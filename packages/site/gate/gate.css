@@ -1,0 +1,400 @@
+/* The gate's own styles, loaded into its shadow root by gate.js. The page's CSS cannot reach inside; the host element is the one
+   part it can touch, which is why every declaration on it is !important. System fonts only: a site that carries the gate has no
+   font file of ours to serve. */
+
+:host {
+  all: initial !important;
+  display: block !important;
+  position: fixed !important;
+  z-index: 2147483647 !important;
+  color-scheme: light dark !important;
+  direction: ltr !important;
+}
+
+:host([data-mode="page"]) {
+  inset: 0 !important;
+  overflow: auto !important;
+}
+
+/* The card is physically at the bottom right, whatever the direction of the page. */
+:host([data-mode="card"]) {
+  right: 16px !important;
+  bottom: 16px !important;
+  left: auto !important;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.page,
+.card {
+  --bg: #ffffff;
+  --fg: #111113;
+  --muted: #55555c;
+  --line: rgba(0, 0, 0, 0.14);
+  --primary-bg: #111113;
+  --primary-fg: #ffffff;
+  --hover: rgba(0, 0, 0, 0.06);
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
+
+  box-sizing: border-box;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  text-align: left;
+}
+
+@media (prefers-color-scheme: dark) {
+  .page,
+  .card {
+    --bg: #0c0c0e;
+    --fg: #f4f4f6;
+    --muted: #b4b4bc;
+    --line: rgba(255, 255, 255, 0.18);
+    --primary-bg: #ffffff;
+    --primary-fg: #0c0c0e;
+    --hover: rgba(255, 255, 255, 0.1);
+    --shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  }
+}
+
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+p:empty {
+  display: none;
+}
+
+.mark {
+  display: block;
+  flex: none;
+}
+
+.word {
+  font-weight: 650;
+}
+
+/* The page: the whole window, one centred column. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 100%;
+  padding: max(24px, 10vh) max(16px, calc((100vw - 520px) / 2)) 32px;
+  font-size: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+}
+
+.title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.status {
+  display: grid;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: 100%;
+}
+
+.page .actions {
+  margin-top: 8px;
+}
+
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Controls: a link or a button, drawn the same. */
+
+.primary,
+.secondary,
+.text {
+  box-sizing: border-box;
+  font-family: inherit;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.primary {
+  border: 1px solid var(--primary-bg);
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+}
+
+.primary:hover {
+  opacity: 0.88;
+}
+
+.secondary {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+}
+
+.secondary:hover {
+  background: var(--hover);
+}
+
+.text {
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.text:hover {
+  color: var(--fg);
+}
+
+[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.text:focus-visible,
+.chip:focus-visible,
+.tool:focus-visible,
+.field:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* The card: a corner of the site, kept small so it never hides what the visitor is using. */
+
+.card {
+  position: relative;
+  width: min(360px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  animation: enter 220ms ease-out both;
+}
+
+.panel {
+  display: grid;
+  gap: 8px;
+  max-height: 33vh;
+  padding: 12px 12px 12px 14px;
+  overflow-y: auto;
+  font-size: 14px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tools {
+  display: flex;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+.tool {
+  box-sizing: border-box;
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tool:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+/* The glyphs are drawn here, so that no file holds a character outside ASCII. */
+.tool::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: -7px 0 0 -5px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) scale(0.9);
+  content: "";
+}
+
+.tool.close::before {
+  width: 0;
+  height: 16px;
+  margin: -8px 0 0 -1px;
+  border-right: 2px solid currentColor;
+  border-bottom: 0;
+  transform: rotate(45deg);
+}
+
+.tool.close::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  width: 0;
+  height: 16px;
+  margin: -8px 0 0 -1px;
+  border-right: 2px solid currentColor;
+  transform: rotate(-45deg);
+  content: "";
+}
+
+.card .primary,
+.card .secondary {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 13.5px;
+}
+
+.card .actions {
+  gap: 6px 8px;
+}
+
+.chip {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.card[data-fold="folded"] {
+  width: auto;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (max-width: 420px) {
+  .page .actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .page .text {
+    text-align: center;
+  }
+
+  :host([data-mode="card"]) {
+    right: 12px !important;
+    bottom: 12px !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .card {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .primary,
+  .secondary,
+  .chip,
+  .field {
+    border: 1px solid ButtonText;
+  }
+
+  .primary:focus-visible,
+  .secondary:focus-visible,
+  .text:focus-visible,
+  .chip:focus-visible,
+  .tool:focus-visible,
+  .field:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}
+
+@media print {
+  :host {
+    display: none !important;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

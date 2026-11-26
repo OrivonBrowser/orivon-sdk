@@ -76,15 +76,15 @@ relative to the file.
 | `sdk` | Required. Exactly `1`. |
 | `site` | The folder holding `.well-known/orivon.json`. Default `site`. |
 | `out` | Where `pack` writes. Default `out`; it must not be inside the site folder. |
-| `orivon` | Optional. What `check` targets by default: a commit prefix of at least 7 digits that the compatibility table lists, or a release version when an entry records one (none does yet, so `v0.1.0` is refused: give the commit). Default the newest entry. A name the table does not hold is a problem of the project file (exit 1); the same name in `--target` is a usage error (exit 2). |
+| `orivon` | Optional. What `check` targets by default: a commit prefix of at least 7 digits that the compatibility table lists, or a release version when an entry records one. Default the newest entry. A name the table does not hold is a problem of the project file (exit 1); the same name in `--target` is a usage error (exit 2). |
 | `listing` | The fields only the publisher can write: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is an `https://` repository address; an ssh address or a placeholder warns, anything else is a problem (the table is in [`docs/cli.md`](../../docs/cli.md#the-project-file)). |
 
 A key not in the table is a problem; a missing file is a problem that says how to write one.
 
 ## Dependencies
 
-Besides the three workspace packages (`@orivon/contracts`, `@orivon/standards` and `@orivon/integration`, whose test host
-`test` runs), the command line has seven dependencies, five for `pack`, one for `check` and `init` and one for fitting pages. Each is pure JavaScript (WebAssembly counts) under a
+Besides the four workspace packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, whose test host
+`test` runs, and `@orivon/site`, whose file `init` copies into a site), the command line has seven dependencies, five for `pack`, one for `check` and `init` and one for fitting pages. Each is pure JavaScript (WebAssembly counts) under a
 permissive licence. Before a dependency is added here, it and everything it installs are
 checked for `install` scripts and native binaries: none of these has either (`npm run check:natives` is not a guard of
 this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).

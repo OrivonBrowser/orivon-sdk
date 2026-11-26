@@ -5,6 +5,7 @@ What a Web3site's page imports to work with `window.orivon`, whatever it is buil
 - **`src/index.js`**: one plain JavaScript file with no imports, no framework and no build step. It touches no global until a function is called, so it can be
   imported where there is no window (server rendering, a prerender step, a unit test), where every function answers as a browser without Orivon would.
 - **`src/testing/`**: a fake `window.orivon` for unit tests, in the state a test picks.
+- **`gate/`**: the files a built Web3site carries so that a visitor outside Orivon sees a page that says what the site needs, in place of one that cannot run. See below.
 
 In this repository today the package is not published; its only dependencies are `@orivon/contracts` (the types), and, for `@orivon/site/testing`,
 `@orivon/integration` and `@orivon/standards`. Licence: [MIT](../../LICENSE-MIT). Its [`NOTICE`](NOTICE) says which files of the MIT packages are copied from Orivon.
@@ -59,6 +60,13 @@ export const grantsStore = {
   subscribe: (run) => { run(grants.get()); return grants.subscribe(() => run(grants.get())) }
 }
 ```
+
+## The gate
+
+`gate/` holds two classic scripts, a stylesheet, a mark and a `noscript` fragment that a build places in a Web3site's `<head>` and `<body>`. A visitor whose
+browser is not Orivon sees "You are accessing a Web3site" with **Open in Orivon**, and can continue in the browser they have; inside Orivon, and in a frame, the
+gate does nothing. It is provisional: tested against a fake page here, and not yet against real browsers. [`gate/README.md`](gate/README.md) is the contract for whoever
+places the files: the tags and where they go, each `data-*` attribute, what the gate stores, the two fixed addresses and what it never does.
 
 ## Testing a site
 

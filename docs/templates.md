@@ -4,7 +4,7 @@ For a developer choosing a starting point: what each template of this SDK versio
 
 `orivon-sdk init <folder> --template <name>` writes one. Each is a working project with its own test, README and licence.
 
-## The eight templates
+## The nine templates
 
 | Template | What you get | Hosting |
 |---|---|---|
@@ -16,13 +16,15 @@ For a developer choosing a starting point: what each template of this SDK versio
 | `catalogue` | A feed of integrations as data: `catalogue.json` with two entries, no code | data |
 | `search` | A search engine for the address bar as data: an address with `%s`, and an optional suggest address | data |
 | `component-rust` | A `NAMES_0_3` resolver written in Rust as a WebAssembly component, with the build script and the jco step | component |
+| `site` | A Web3site with no build: one page, one stylesheet and one script that save a note in the site's private storage; no integration | no integration |
 
 What the hostings mean: [hosting.md](hosting.md). The integration types, templated or not: [types-and-codes.md](types-and-codes.md).
 
 ## What each one needs
 
-- **The first seven** are plain JavaScript or JSON. They have no build.
+- **Every template but `component-rust`** is plain JavaScript or JSON. They have no build.
 - **`component-rust`** needs a Rust toolchain and jco. Its README names them with their versions.
+- **`site`** declares no integration, so `test` has nothing to run, `listing` has nothing to draft and `dev` says how to serve the folder and open it in Orivon. Its own test runs with vitest.
 - **`npm run smoke`** skips the `component-rust` build and checks that `check` reports only the module the build would write, and that `pack` and `listing` refuse until it is built.
 
 ## After `init`

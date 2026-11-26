@@ -10,7 +10,7 @@ import { compareVersions, labelOf, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
 import { configFile, loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import type { Io } from '../main.ts'
-import { RUNTIME_COPY } from '../scaffold.ts'
+import { RUNTIME_COPY, SITE_RUNTIME_COPY, SITE_RUNTIME_FILE } from '../scaffold.ts'
 import * as words from '../words.ts'
 
 export const spec: CommandSpec = { values: ['config'], switches: [] }
@@ -33,7 +33,7 @@ export interface DoctorInput {
   entries: readonly CompatEntry[]
   /** `--config`, when given. */
   configPath?: string
-  /** The runtimes a project may vendor, each compared with the SDK's own copy; the page runtime of an integration by default. */
+  /** The runtimes a project may vendor, each compared with the SDK's own copy; the page runtime of an integration and the one of a site by default. */
   runtimes?: readonly VendoredRuntime[]
 }
 
@@ -181,7 +181,11 @@ function unpackedCheck (entries: readonly CompatEntry[]): Check[] {
 
 const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex')
 
-const vendoredRuntimes = (): readonly VendoredRuntime[] => [{ file: 'vendor/orivon-integration.js', copy: fileURLToPath(RUNTIME_COPY) }]
+/** The two runtimes a template vendors, each held to the file its package holds: the integration's page runtime, and the one a Web3site's page imports. */
+const vendoredRuntimes = (): readonly VendoredRuntime[] => [
+  { file: 'vendor/orivon-integration.js', copy: fileURLToPath(RUNTIME_COPY) },
+  { file: `vendor/${SITE_RUNTIME_FILE}`, copy: fileURLToPath(SITE_RUNTIME_COPY) }
+]
 
 /** A row for each runtime the project vendors that the SDK has a copy of: ok when it is that copy, a warning when it differs. A project that vendors none has no row. */
 function runtimeChecks (siteDir: string, siteName: string, runtimes: readonly VendoredRuntime[]): Check[] {

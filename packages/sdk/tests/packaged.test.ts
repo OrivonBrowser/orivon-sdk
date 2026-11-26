@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { RUNTIME_COPY, TEMPLATES_ROOT, countFiles, firstFolder, listTemplates, projectFiles, projectPath, readTemplate, writeProject } from '../src/scaffold.ts'
+import { RUNTIME_COPY, SITE_RUNTIME_COPY, TEMPLATES_ROOT, countFiles, firstFolder, listTemplates, projectFiles, projectPath, readTemplate, writeProject } from '../src/scaffold.ts'
 
 const made: string[] = []
 const temp = (): string => {
@@ -29,11 +29,13 @@ describe('firstFolder', () => {
 })
 
 describe('from source', () => {
-  it('finds the repository templates and the page runtime of the @orivon/integration package', () => {
+  it('finds the repository templates and the page runtimes of the @orivon/integration and @orivon/site packages', () => {
     expect(existsSync(TEMPLATES_ROOT)).toBe(true)
     expect(listTemplates()).toContain('name-resolution')
     expect(fileURLToPath(RUNTIME_COPY).replace(/\\/g, '/')).toMatch(/\/packages\/integration\/src\/index\.js$/)
     expect(readFileSync(RUNTIME_COPY, 'utf8')).toContain('defineIntegration')
+    expect(fileURLToPath(SITE_RUNTIME_COPY).replace(/\\/g, '/')).toMatch(/\/packages\/site\/src\/index\.js$/)
+    expect(readFileSync(SITE_RUNTIME_COPY, 'utf8')).toContain('export async function siteState')
   })
 })
 
