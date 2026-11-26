@@ -181,7 +181,7 @@ These are the nineteen developer pages, each true for the Orivon named at the to
 [o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/src/contracts/capability-api.ts
 
 For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
-integration: copy the folder from this clone into your project's `.claude/skills/`. Until the packages are on npm, `npm link` (above) is the install, and the skill stays in the clone: the link puts none in the global modules.
+integration: copy the folder from this clone into your project's `.claude/skills/`. Until the packages are on npm, `npm link` (above) is the install, and the skill stays in the clone: the link puts none in the global modules. [`skills/orivon-web3site/`](skills/orivon-web3site/README.md) does the same for a Web3site built with a framework.
 
 ## Where the rules come from: the sync
 

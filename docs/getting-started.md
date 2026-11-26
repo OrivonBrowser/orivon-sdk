@@ -131,6 +131,8 @@ Orivon's ports tool (`dev --recipe > recipe.json` keeps it alone) and four steps
 The steps are the same for every template. `dev` prints them in place of the Unpacked steps when the Orivon it targets
 cannot load a folder ([versioning.md](versioning.md)).
 
+The recipe is one JSON object. It holds `id` (the package name's last label), `name` (the manifest's), a free `port` from 8900 to 8999, `eth` (`<id>.eth`), `"site": "site"`, `"manifest": "site/.well-known/orivon.json"`, and `entry` when the manifest's is not `index.html`.
+
 What to expect: the released Orivon serves the folder at `<id>.eth` as a plain website. `index.html`, `resolver.js` and `names.js` load, and nothing runs your integration: no resolver answers a name of your namespace and no code is provided. It shows your pages, not your integration, so test the integration with `orivon-sdk test`. Orivon reads `ORIVON_ETH_NAMES_FILE` only when it is started with `ORIVON_DEV_ORIGINS=1`, which `npm run dev` sets: set it yourself in any other launch.
 
 ## Next

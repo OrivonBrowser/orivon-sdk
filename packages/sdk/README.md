@@ -2,9 +2,9 @@
 
 For a developer who writes an integration for Orivon, this page says what the `orivon-sdk` command line does, how its project file is written and what its exit codes mean.
 
-The `orivon-sdk` command line: init, build, check, doctor, hash, pack, listing, test and dev.
+The `orivon-sdk` command line: init, build, check, doctor, hash, pack, listing, test, dev and preview.
 
-**In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `listing`, `test` and `dev`.** The
+**In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `listing`, `test`, `dev` and `preview`.** The
 package is not published. Run it from a clone, after `npm ci`:
 
 ```bash
@@ -22,14 +22,15 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | Command | What it does |
 |---|---|
 | `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template under `templates/`, asking the questions the flags leave open (none with `--yes`), copies the page runtime in, declares the bundle and prints the next three commands. |
-| `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [below](#init-in-a-project). |
+| `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [templates.md](../../docs/templates.md#init-in-a-project). |
 | `build [--no-run] [--config <path>]` | Runs the project's `build.command`, copies its output to `<out>/site`, fits its pages and gives them the visitor page, writes the manifest from its source and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `hash [--check] [--config <path>]` | Writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash. With `--check` it writes nothing and fails when either file is stale. |
 | `pack [--kubo] [--config <path>]` | Writes the site folder as a CAR file in the out folder and prints its CID and the package hash. With `--kubo` it asks Kubo for the CID too. It stops, saying to run `check`, when `check` finds a problem. |
 | `test [--live] [--code <CODE>] [--entry <id>] [--config <path>]` | Runs the official vectors of each code a page-hosted integration declares, through the browser's own host and runner, in Node. |
-| `dev [--no-watch] [--recipe] [--config <path>]` | Keeps the bundle hash fresh while the site folder changes and says where to load the folder in Orivon; with `--recipe`, prints how to run it from source. |
+| `dev [--no-watch] [--recipe] [--no-run] [--config <path>]` | Keeps the bundle hash fresh while the site folder changes and says where to load the folder in Orivon; with `--recipe`, prints how to run it from source. In a project with a `build`, runs your dev server behind a proxy that makes its pages run as an installed site's do, and `--no-run` leaves starting that server to you ([cli-site.md](../../docs/cli-site.md#your-dev-server)). |
+| `preview [--port <n>] [--quiet] [--config <path>]` | Serves the site folder on 127.0.0.1 and answers each path the way Orivon answers an installed site ([cli-site.md](../../docs/cli-site.md#preview)). |
 | `listing [--interactions-id <n>] [--config <path>]` | Writes `out/listing.draft.json`, the fields of the Store's publish page, from the manifest, `out/pack.json` and the project file, and says whether the Store's own reader accepts it. It stops, saying to run `check`, when `check` finds a problem. |
 
 `orivon-sdk help`, `--help` and `-h` print the list; `--version` and `-v` print this SDK's version and the Orivon it is synced to. What each command checks, writes and prints is in [commands.md](commands.md).
@@ -42,15 +43,6 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | 1 | At least one problem was found. That includes a project file whose `orivon` names no synced Orivon, and a `pack` or `listing` that stopped because `check` finds a problem. |
 | 2 | The command line was wrong: an unknown command or option, a missing value or folder, an unknown template, an unknown `--target`, a `test --code` or `--entry` that names nothing the manifest has. |
 
-
-## `init` in a project
-
-In a folder that holds a `package.json`, `init` with no `<dir>` and no `--template` takes the project for one row of the table in `src/frameworks.ts` (Next.js, Nuxt, SvelteKit, Astro, React Router, Gatsby, Angular, Create React App, Parcel, Vite, or plain HTML), the first row that matches by a dependency or a config file at the root, so a framework comes before the one it is built on. It writes `orivon-sdk.json` (`sdk`, `build`, `dev` with the dev server's `url` and the `port` that `orivon-sdk dev` serves on, 4780 or the next of 4782 and 4783 when the dev server holds it, `manifest`, `out`) and the manifest source `orivon.json` (`orivonApiVersion`, an `id`, `name` and `version` taken from `package.json` where the manifest rules take them, `entry`, an empty `capabilities`), and prints what it detected, the build and dev commands it wrote, the one setting that makes asset addresses relative, one caveat about pages and routes, and the next three commands. It runs nothing of the project and edits no file the framework owns; the one line it adds to an existing file is the `out` folder in `.gitignore`, which moves to `orivon-out` when the framework's own output is `out`, as Next.js's is.
-
-- **Plain HTML** is an `index.html` in `site/`, `public/`, `www/` or `docs/`, in a project with no `build` script. It writes `site` in place of `build`, and puts the manifest in that folder at `.well-known/orivon.json`. A site at the project root is refused: its `package.json` and `node_modules` would go into the bundle.
-- **A framework no row matches** is asked three things, each also a flag: the build command (`--build`), the folder it writes (`--output`), and the command that serves it while you edit with its address (`--dev` and `--dev-url`). `--yes` takes the project's own `build` script as the command. Without a terminal a missing `--build` or `--output` is exit 2. A flag also overrides what a row says.
-- **A row not confirmed** against the framework's current documentation says so after its two lines. A row's facts are printed and written, never applied: the table can be wrong without breaking a project.
-- **Exit 1:** `orivon-sdk.json` or the manifest source already there (nothing is written), a `package.json` that cannot be read, a value the project file refuses. **Exit 2:** a folder with no template, no `package.json`, a flag `init` has no question for.
 
 ## The project file
 
@@ -110,6 +102,8 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/commands/` | `init.ts`, `init-site.ts`, `build.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
 | `src/frameworks.ts`, `src/detect.ts`, `src/site-project.ts` | the table of frameworks `init` knows, the choice of a row from a folder listing and a package.json, and the text of the two files `init` writes in a project |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
+| `src/dev/` | what `dev` does in a project with a build: the proxy in front of your dev server (`proxy.ts`, with `proxy-guard.ts` for who may use it, `proxy-headers.ts`, `proxy-upstream.ts` for how it reaches the dev server, `proxy-upgrade.ts` for the hot-reload socket, `proxy-store.ts` and `proxy-log.ts`), the fitting of its pages (`proxy-fit.ts`), the dev server as a process (`server-process.ts`) and the wait for its address (`wait.ts`) |
+| `src/preview/` | what `preview` does: which file answers a path (`answer.ts`, the browser's own decision over the files the folder holds) and the server on loopback (`serve.ts`) |
 | `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) what `hash` and `pack` start from (`prepare.ts`), the fitting of a site's pages (`page.ts`, `tree.ts`), what `build` writes and reads back (`build-record.ts`, `build-source.ts`), and the visitor page (`visitor.ts`) |
 | `src/synced/` | the browser's bundle hash and the four files it imports, copied from Orivon by the sync; never edited here |
 | `src/synced-store/` | the Store site's listing reader and the rules it uses, copied by the sync from the Store site; never edited here |
