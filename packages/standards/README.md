@@ -65,7 +65,8 @@ empty list for a type it does not run), `defaultHosting` (how a declaration with
 integration types, the official codes, the limits (`INTEGRATION_LIMITS`, `USE_LIMITS`, `PACKAGE_LIMITS`
 when the contracts have it, and `manifestBytes`, the most bytes a manifest may have) and `integrationShape` (each type's properties, which are required, and the
 literal values of `hosting`, `kinds` and any other property typed as a union of strings), `manifestShape` (the
-same for the manifest's own root properties, with `required`), and the names Orivon keeps for itself:
+same for the manifest's own root properties, with `required`), `capabilitiesShape` (the keys the manifest reader accepts at each level of `capabilities`, with the levels
+that lie under an object member and the one that is a list of objects: it refuses the whole manifest for any other key), and the names Orivon keeps for itself:
 `reservedTopLevelDomains`, `reservedSchemes`, `reservedSchemePrefixes` and `reservedTwoLetterLabels` (the two-letter
 labels ISO 3166-1 holds, read from Orivon's `src/protocols/iso-3166-codes.ts`); and `developerMode`, whether that
 Orivon can load an integration from a folder on the computer (the sync records whether `src/main/unpacked/` exists
@@ -78,10 +79,10 @@ accepts), `searchUrlRule` (the placeholder a search `url` carries once), `endpoi
 identifier of its file, how a feed file is told, and the browser's words for a refusal), `scoreFilesRule` (the folder, subjects, bucket lengths and hash
 of a provider's files), `unpackedHostRule` (the protocol, the name and the label's pattern of the host a folder loaded for testing is served at, which
 is how the browser tells it from an installed integration when it writes the words a function gave) and `publicSuffixList` (the package that says which top-level domains the internet's DNS answers, with the version Orivon pins,
-read from its `package.json`). The nineteen Orivon sources that state `runnable`, the default hosting, the reserved names, the
+read from its `package.json`). The twenty-three Orivon sources that state `runnable`, the default hosting, the reserved names, the
 two-letter labels, the manifest size limit, the reach table, the label pattern, the engine rule, the https: address rule, the six rules that read an address
-or a file of a data integration (the search `url`, the `endpoint` of a data source, the root's `support`, the `feed` and `address`, the bucket of a verdict)
-and the host of a folder loaded for testing are recorded under
+or a file of a data integration (the search `url`, the `endpoint` of a data source, the root's `support`, the `feed` and `address`, the bucket of a verdict),
+the host of a folder loaded for testing and the four files that list the keys of `capabilities` are recorded under
 `scripts/sync/compat-inputs/<short sha>/` and read with the TypeScript parser; when any changes shape
 the sync stops and says what changed, so the table never holds a guess.
 

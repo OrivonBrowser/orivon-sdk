@@ -9,6 +9,14 @@ export interface ShapeProperty {
   values?: string[]
 }
 
+/** The keys the browser's manifest reader accepts at one level of `capabilities`, and the levels under its members. */
+export interface CapabilityLevel {
+  keys: string[]
+  /** The value here is a list of objects that each hold these keys, not one object. */
+  list?: true
+  below?: Record<string, CapabilityLevel>
+}
+
 /** The entry of one synced Orivon commit: the part of `generated/compat.json` the command line reads. */
 export interface CompatEntry {
   commit: string
@@ -25,6 +33,8 @@ export interface CompatEntry {
   developerMode?: boolean
   integrationShape: { base: ShapeProperty[], types: Record<string, ShapeProperty[]> }
   manifestShape: { root: ShapeProperty[] }
+  /** The keys the manifest reader accepts at each level of `capabilities`, which it refuses the whole manifest for any other of; an entry synced before the field existed says nothing, and the rule that reads it checks nothing. */
+  capabilitiesShape?: CapabilityLevel
   /** The members of a server a protocol reaches; an entry synced before the field existed says nothing. */
   netNeedShape?: ShapeProperty[]
   reservedTopLevelDomains: string[]

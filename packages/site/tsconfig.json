@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "allowJs": true,
+    "checkJs": true
+  },
+  // index.js is named in `files` because `include` drops a .js that has a .d.ts beside it.
+  "files": ["src/index.js"],
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
+}

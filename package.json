@@ -12,7 +12,7 @@
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/contracts/tsconfig.json && tsc --noEmit -p packages/standards/tsconfig.json && tsc --noEmit -p packages/standards/tsconfig.tests.json && tsc --noEmit -p packages/integration/tsconfig.json && tsc --noEmit -p packages/sdk/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/contracts/tsconfig.json && tsc --noEmit -p packages/standards/tsconfig.json && tsc --noEmit -p packages/standards/tsconfig.tests.json && tsc --noEmit -p packages/integration/tsconfig.json && tsc --noEmit -p packages/site/tsconfig.json && tsc --noEmit -p packages/sdk/tsconfig.json",
     "sync": "node scripts/sync-from-orivon.ts",
     "smoke": "node scripts/smoke-templates.ts",
     "build:packages": "node scripts/build-packages.ts",

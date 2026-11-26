@@ -1,6 +1,6 @@
 name: Release
 
-# A release is cut by hand, from a tag. A run builds the four packages and proves them as a consumer meets them; only a
+# A release is cut by hand, from a tag. A run builds the five packages and proves them as a consumer meets them; only a
 # run started with `publish` sends them to npm, with provenance, and needs the repository secret NPM_TOKEN.
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
         type: string
         required: true
       publish:
-        description: Publish the four packages to npm after every check passed (a run without it only checks)
+        description: Publish the five packages to npm after every check passed (a run without it only checks)
         type: boolean
         default: false
 
@@ -88,7 +88,7 @@ jobs:
       - run: npm run stage:packages
       - name: What each package would publish
         run: |
-          for name in contracts standards integration sdk; do
+          for name in contracts standards integration site sdk; do
             npm pack --dry-run "./out/release/$name"
           done
 
@@ -108,6 +108,6 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           version="$(node -p "require('./package.json').version")"
-          for name in contracts standards integration sdk; do
+          for name in contracts standards integration site sdk; do
             npm publish "./out/tarballs/orivon-$name-$version.tgz" --provenance --access public
           done

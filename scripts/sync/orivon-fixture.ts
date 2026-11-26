@@ -4,8 +4,10 @@
 // And a small Store site, of the three files the sync takes from it.
 import type { StandardModule } from '../../packages/standards/src/module-format.ts'
 import { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE } from './orivon-fixture-data.ts'
+import { CAPABILITIES_SOURCE, CONTRACTS_CAPABILITIES, CONTRACTS_DEVICES, CONTRACTS_EMBED, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE } from './orivon-fixture-capabilities.ts'
 
 export { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE }
+export { CAPABILITIES_SOURCE, DEVICES_SOURCE, EMBED_SOURCE, FIXTURE_CAPABILITIES_SHAPE, MEDIA_SOURCE } from './orivon-fixture-capabilities.ts'
 
 export const MODULE_NAMES = {
   format: 'orivon-standard/1',
@@ -121,7 +123,10 @@ const CONTRACTS_STANDARDS = `export const USE_LIMITS = {
 } as const
 `
 
-const CONTRACTS_MANIFEST = `export type ConsentGranularity = 'all-or-nothing' | 'per-capability'
+const CONTRACTS_MANIFEST = `import type { DevicesCapability } from './devices.js'
+import type { EmbedCapability } from './embed.js'
+
+export type ConsentGranularity = 'all-or-nothing' | 'per-capability'
 
 export interface Manifest {
   readonly orivonApiVersion: 0
@@ -130,11 +135,12 @@ export interface Manifest {
   readonly version: string
   readonly entry: string
   readonly assets?: readonly string[]
-  readonly capabilities: Record<string, never>
+  readonly capabilities: Capabilities
   readonly consentGranularity?: ConsentGranularity
   readonly crossOriginIsolated?: true
 }
-`
+
+${CONTRACTS_CAPABILITIES}`
 
 export const RESERVED_NAMES = `export const HOME_NETWORK_SUFFIXES: readonly string[] = ['local', 'home.arpa', 'lan']
 
@@ -373,6 +379,8 @@ export function orivonTree (): Record<string, string> {
     'src/contracts/integrations.ts': CONTRACTS_INTEGRATIONS,
     'src/contracts/integration-protocols.ts': CONTRACTS_PROTOCOLS,
     'src/contracts/manifest.ts': CONTRACTS_MANIFEST,
+    'src/contracts/devices.ts': CONTRACTS_DEVICES,
+    'src/contracts/embed.ts': CONTRACTS_EMBED,
     'src/contracts/standards.ts': CONTRACTS_STANDARDS,
     'test/app-behaviours/contracts-surface.txt': '== capability-api.ts\nexport interface Orivon {\n  readonly version: 0\n}\n== integration-host.ts\nexport interface OrivonIntegrationHost {\n}\n',
     'resources/wit/orivon-integration.wit': 'package orivon:integration\n',
@@ -393,6 +401,10 @@ export function orivonTree (): Record<string, string> {
     'src/protocols/reserved-names.ts': RESERVED_NAMES,
     'src/protocols/iso-3166-codes.ts': ISO_CODES,
     'src/loader/manifest/manifest.ts': MANIFEST_PARSER,
+    'src/loader/manifest/capabilities.ts': CAPABILITIES_SOURCE,
+    'src/loader/manifest/media.ts': MEDIA_SOURCE,
+    'src/loader/manifest/devices.ts': DEVICES_SOURCE,
+    'src/loader/manifest/embed.ts': EMBED_SOURCE,
     'src/main/integrations/reach-tables.ts': REACH_TABLES,
     'src/protocols/protocol.ts': PROTOCOL_SOURCE,
     'src/integrations/reserved.ts': ENGINE_RULE_SOURCE,

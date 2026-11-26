@@ -1,4 +1,4 @@
-// `npm run stage:packages`: the four packages laid out as a release publishes them, in `out/release/<name>/`. From source
+// `npm run stage:packages`: the five packages laid out as a release publishes them, in `out/release/<name>/`. From source
 // each package's `exports` name `.ts` files and the package is `private`; the folder staged here has `dist/` (from
 // `npm run build:packages`), the files a package ships, a `package.json` whose `exports` and `bin` name `dist/`, and for
 // `@orivon/sdk` a copy of `templates/` and of the Claude Code skill in `skills/`. The source `package.json` files are never
@@ -8,14 +8,16 @@ import { basename, join } from 'node:path'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
 import { BUILD_OUT } from './build-packages.ts'
 
-export const PACKAGES = ['contracts', 'standards', 'integration', 'sdk'] as const
+/** In the order they must be published: a package after those it depends on. */
+export const PACKAGES = ['contracts', 'standards', 'integration', 'site', 'sdk'] as const
 export type PackageName = typeof PACKAGES[number]
 
 /** What each package publishes, besides `package.json` and `dist/`: the files of the package folder that are not TypeScript sources. */
 export const SHIPPED: Readonly<Record<PackageName, readonly string[]>> = {
-  contracts: ['surface.txt', 'wit', 'README.md', 'LICENSE', 'NOTICE'],
+  contracts: ['manifest.schema.json', 'surface.txt', 'wit', 'README.md', 'LICENSE', 'NOTICE'],
   standards: ['generated/compat.json', 'README.md', 'LICENSE', 'NOTICE'],
   integration: ['src/index.js', 'src/index.d.ts', 'README.md', 'LICENSE', 'NOTICE'],
+  site: ['src/index.js', 'src/index.d.ts', 'README.md', 'LICENSE', 'NOTICE'],
   sdk: ['bin', 'README.md', 'commands.md', 'LICENSE']
 }
 
@@ -85,7 +87,7 @@ export interface StageResult {
   problems: string[]
 }
 
-/** Lays out the four packages under `out` from `dist/` and the package folders of `root`. */
+/** Lays out the five packages under `out` from `dist/` and the package folders of `root`. */
 export function stagePackages (root: string = REPO_ROOT, out: string = join(root, 'out', 'release')): StageResult {
   rmSync(out, { recursive: true, force: true })
   const problems: string[] = []

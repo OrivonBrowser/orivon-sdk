@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CAPABILITY_SOURCES } from './compat-capabilities.ts'
 import { COMPAT_INPUTS_DIR, MANIFEST, NOT_SYNCED, STORE_READER_DIR, entriesOf, globPattern, isGlob, manifestProblems, manifestYields, packageOf, packageOfPath, plainTargets, syncedDirectories } from './manifest.ts'
 
 describe('MANIFEST', () => {
@@ -41,7 +42,7 @@ describe('MANIFEST', () => {
     expect(entriesOf(MANIFEST, 'orivon').length + store.length).toBe(MANIFEST.length)
   })
 
-  it('records the nineteen sources the compatibility table is read from, per commit, outside any package', () => {
+  it('records the twenty-three sources the compatibility table is read from, per commit, outside any package', () => {
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true)
     expect(recorded.map((entry) => [entry.from, entry.to])).toEqual([
       ['src/main/integrations/install-plan.ts', COMPAT_INPUTS_DIR],
@@ -49,6 +50,10 @@ describe('MANIFEST', () => {
       ['src/protocols/reserved-names.ts', COMPAT_INPUTS_DIR],
       ['src/protocols/iso-3166-codes.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/manifest.ts', COMPAT_INPUTS_DIR],
+      ['src/loader/manifest/capabilities.ts', COMPAT_INPUTS_DIR],
+      ['src/loader/manifest/media.ts', COMPAT_INPUTS_DIR],
+      ['src/loader/manifest/devices.ts', COMPAT_INPUTS_DIR],
+      ['src/loader/manifest/embed.ts', COMPAT_INPUTS_DIR],
       ['src/main/integrations/reach-tables.ts', COMPAT_INPUTS_DIR],
       ['src/protocols/protocol.ts', COMPAT_INPUTS_DIR],
       ['src/integrations/reserved.ts', COMPAT_INPUTS_DIR],
@@ -65,6 +70,11 @@ describe('MANIFEST', () => {
       ['src/main/integration-host/channel-failure-log.ts', COMPAT_INPUTS_DIR]
     ])
     expect(recorded.map((entry) => packageOf(entry))).toEqual(recorded.map(() => undefined))
+  })
+
+  it('records every file the capability key lists are read from', () => {
+    const recorded = MANIFEST.filter((entry) => entry.recordedInput === true).map((entry) => entry.from)
+    for (const path of CAPABILITY_SOURCES) expect(recorded, path).toContain(path)
   })
 
   it('can be run, and owns the directories of the copies and of the recorded sources', () => {

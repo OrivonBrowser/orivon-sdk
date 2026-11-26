@@ -81,7 +81,7 @@ describe('release.yml', () => {
     expect(at.every((index) => index >= 0), order.join(', ')).toBe(true)
     expect(at).toEqual([...at].sort((a, b) => a - b))
     expect(text).toContain('npm pack --dry-run "./out/release/$name"')
-    expect(text).toMatch(/for name in contracts standards integration sdk; do\n\s+npm pack --dry-run/)
+    expect(text).toMatch(/for name in contracts standards integration site sdk; do\n\s+npm pack --dry-run/)
   })
 
   it('asks the public repository whether the synced commit is in its main, by ancestry', async () => {
@@ -111,7 +111,7 @@ describe('release.yml', () => {
     const publish = text.slice(text.indexOf('- name: Publish'))
     expect(publish).toContain('if: ${{ inputs.publish }}')
     expect(publish).toContain('npm publish "./out/tarballs/orivon-$name-$version.tgz" --provenance --access public')
-    expect(publish).toMatch(/for name in contracts standards integration sdk; do/)
+    expect(publish).toMatch(/for name in contracts standards integration site sdk; do/)
     expect(publish).toContain('NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}')
     expect(text.match(/npm publish/g)).toHaveLength(1)
     expect(text).toMatch(/^ {6}id-token: write$/m)

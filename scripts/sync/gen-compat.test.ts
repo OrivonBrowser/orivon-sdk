@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { compatEntry, generateCompat, parseCompat, serializeCompat, withEntry } from './gen-compat.ts'
 import type { CompatEntry, CompatInputs } from './gen-compat.ts'
-import { CATALOGUE_FEED_SOURCE, ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PIN_SOURCE, PROTOCOL_SOURCE, PROVIDER_CHECKS_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, orivonTree } from './orivon-fixture.ts'
+import { CATALOGUE_FEED_SOURCE, ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PIN_SOURCE, PROTOCOL_SOURCE, PROVIDER_CHECKS_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, FIXTURE_CAPABILITIES_SHAPE, orivonTree } from './orivon-fixture.ts'
+import { CAPABILITY_SOURCES } from './compat-capabilities.ts'
 import { applyTransforms } from './transform.ts'
 import { SyncError } from './sync-error.ts'
 
@@ -13,7 +14,7 @@ const INPUTS: CompatInputs = {
   orivonVersion: '1.2.3',
   published: true,
   syncedAt: '2026-05-05T00:00:00.000Z',
-  contracts: ['integrations.ts', 'integration-protocols.ts', 'standards.ts', 'manifest.ts'].map((name) => ({
+  contracts: ['integrations.ts', 'integration-protocols.ts', 'standards.ts', 'manifest.ts', 'devices.ts', 'embed.ts'].map((name) => ({
     path: `packages/contracts/src/${name}`,
     text: applyTransforms(tree[`src/contracts/${name}`] as string, ['tsSpecifiers'], { from: `src/contracts/${name}`, to: `packages/contracts/src/${name}` })
   })),
@@ -22,6 +23,7 @@ const INPUTS: CompatInputs = {
   reservedNames: RESERVED_NAMES,
   isoCodes: ISO_CODES,
   manifestParser: MANIFEST_PARSER,
+  capabilitySources: Object.fromEntries(CAPABILITY_SOURCES.map((path) => [path, tree[path] as string])),
   canonicalPath: tree['src/broker/policy/canonical-path.ts'] as string,
   reachTables: REACH_TABLES,
   protocolSource: PROTOCOL_SOURCE,
@@ -56,7 +58,7 @@ describe('compatEntry', () => {
   const entry = compatEntry(INPUTS)
 
   it('holds the commit, the version, whether it is published and the time as given, in the order a reader looks for them', () => {
-    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'httpsUrlRule', 'searchUrlRule', 'endpointOriginRule', 'supportIssuesRule', 'addressRule', 'feedRule', 'scoreFilesRule', 'unpackedHostRule', 'publicSuffixList', 'developerMode'])
+    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'capabilitiesShape', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'httpsUrlRule', 'searchUrlRule', 'endpointOriginRule', 'supportIssuesRule', 'addressRule', 'feedRule', 'scoreFilesRule', 'unpackedHostRule', 'publicSuffixList', 'developerMode'])
     expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', published: true, syncedAt: '2026-05-05T00:00:00.000Z' })
     expect(compatEntry({ ...INPUTS, orivonVersion: null, published: false })).toMatchObject({ orivonVersion: null, published: false })
   })
@@ -99,6 +101,12 @@ describe('compatEntry', () => {
     expect(entry.reservedTwoLetterLabels).toEqual(ISO_LABELS)
     expect(entry.reservedSchemes).toEqual(['file', 'http', 'https'])
     expect(entry.reservedSchemePrefixes).toEqual(['chrome-', 'orivon'])
+  })
+
+  it('lists the keys the manifest reader accepts at each level of capabilities, and stops when a list it reads has moved', () => {
+    expect(entry.capabilitiesShape).toEqual(FIXTURE_CAPABILITIES_SHAPE)
+    const sources = { ...INPUTS.capabilitySources, [CAPABILITY_SOURCES[0]]: (INPUTS.capabilitySources[CAPABILITY_SOURCES[0]] as string).replace('const NET_KEYS', 'const NETWORK_KEYS') }
+    expect(failureOf(() => compatEntry({ ...INPUTS, capabilitySources: sources }))).toContain('capabilities.ts: declares NETWORK_KEYS')
   })
 
   it('records the manifest size limit from the parser and the bundle limit of the synced browser file, and whether Developer mode is there', () => {
