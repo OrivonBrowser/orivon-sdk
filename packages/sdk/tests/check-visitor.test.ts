@@ -10,6 +10,8 @@ import { parseConfig } from '../src/config.ts'
 import type { Config } from '../src/config.ts'
 import { hint } from '../src/findings.ts'
 import { pageRules } from '../src/rules/pages.ts'
+import { missingFileFindings } from '../src/rules/reach-missing.ts'
+import { diskSite } from '../src/site.ts'
 import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { ENV, built, pagesBuilt } from './build-support.ts'
@@ -77,6 +79,18 @@ describe('what check says of a tree that holds the visitor page', () => {
     const ran = await run(root, ENV, 'check')
     expect(ran.out.join('\n')).toContain('api.example.com')
     expect(ran.out.filter((line) => line.includes('orivon-gate'))).toEqual([])
+  })
+
+  it('has two tags on every page that lead to files of the site folder, which the rule for a file a page loads and the site lacks would say if they did not', async () => {
+    const { root } = await pagesBuilt({ address: 'mysite.eth' })
+    const site = diskSite(join(root, 'out/site'))
+    const files = site.files()
+    expect(files).toContain('orivon-gate/core.js')
+    expect(missingFileFindings(site, files)).toEqual([])
+    const lacking = missingFileFindings(site, files.filter((file) => file !== 'orivon-gate/core.js'))
+    expect(lacking.length).toBeGreaterThan(0)
+    expect(lacking.every((found) => found.what.includes('orivon-gate/core.js'))).toBe(true)
+    expect(lacking.map((found) => found.file).sort()).toEqual(['docs/guide/index.html', 'docs/page.html', 'index.html'])
   })
 
   it('is left out of the page rules: the visitor page\'s text is no page of the site, so it is not asked for a link to the manifest', () => {
