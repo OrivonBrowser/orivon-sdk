@@ -1,9 +1,9 @@
 # `gate/`: the page a visitor without Orivon sees
 
 A built Web3site carries these files so that a visitor whose browser is not Orivon is told what the site needs and can open it in Orivon, in place of a
-page that cannot run. Inside Orivon, and in a frame, the gate does nothing. MIT-licensed, like the rest of `@orivon/site`. **Provisional** in this
-repository today: it is tested against a fake page. Real browsers, the wait before "Did Orivon open?" and the command that copies these files into a
-build are the steps after this one.
+page that cannot run. Inside Orivon, and in a frame, the gate does nothing. MIT-licensed, like the rest of `@orivon/site`. **Provisional**: it is tested
+against a fake page and in Chromium, Firefox and WebKit (section Tests). The wait before "Did Orivon open?" is 2.5 s (`WAIT_MS` in `core.js`) and
+`MEASURED`, the rows where the download starts by itself, is empty: no browser and system is measured against a real Orivon yet.
 
 | File | What it is |
 |---|---|
@@ -56,8 +56,14 @@ data attributes. They are classic scripts and must be synchronous: no `async`, n
   history marker both refused) the page says so and does not reload into itself.
 - **The card** shows "This Web3site works best in Orivon.", **Open in Orivon** and a fold control, at the bottom right whatever the direction of the page. It
   covers at most a third of the height of a short screen and does not take the focus.
-- **A held page** shows once its stylesheet has loaded or failed. It adds a viewport tag when the site has none. A gate loaded after the document was parsed
-  (an `async`, `defer` or module tag) holds nothing and draws no page, because writing then would replace the document.
+- **A held page** shows once its stylesheet has loaded or failed, or after 3 s without either (a slow connection then shows the text unstyled, and
+  styled as soon as the sheet arrives); the card always waits for its sheet. It adds a viewport tag when the site has none. A gate loaded after the
+  document was parsed (an `async`, `defer` or module tag) holds nothing and draws no page, because writing then would replace the document.
+- **How the site is held:** the gate writes `<plaintext>`, so the parser reads the rest of the document as text and starts no script, and removes the text
+  when the document is parsed. Browsers still request the site's files ahead of the parse (the preload scanner), and never run them. A site that sets
+  `require-trusted-types-for 'script'` gets the write through a Trusted Types policy named `orivon-gate`, which hands out that one constant: a policy
+  list (`trusted-types`) that omits the name makes the browser refuse it, and the gate then leaves the site running, as if it were absent. The gate never
+  calls `window.stop()`: Chromium draws nothing after it.
 
 ## What it stores, and the two addresses
 
@@ -99,3 +105,18 @@ the functions and waits for one event on the document, `orivon-gate:core`, whose
 (`gate-dom.ts`: a document, a window and shadow roots with just what the script touches). `gate-served.test.ts` holds what each served file may not contain.
 `gate-parity.test.ts` imports the browser's own link parser from an Orivon checkout (`ORIVON_MVP_ROOT`, else `~/git/orivon-mvp`) and checks every link the gate
 emits against it; without a checkout it is skipped and says so.
+
+`packages/site/tests/browser/` runs the served files in real Chromium, Firefox and WebKit. Each test serves a small site from a loopback port (`site.ts`:
+`index.html` with the two tags, the five files unchanged, a script that sets a marker) and drives it with Playwright. The repository does not carry the
+driver: `ORIVON_GATE_DRIVER` names the folder of a `playwright-core` package (its own `PLAYWRIGHT_BROWSERS_PATH` holds the engines), and without it every
+browser test is skipped with a line saying so.
+
+```sh
+ORIVON_GATE_DRIVER=<folder of playwright-core> npx vitest run packages/site/tests/browser --maxWorkers=1
+```
+
+`ORIVON_GATE_ENGINES=chromium,firefox,webkit` limits the engines (`chromium` is the headless shell; `chromium-full` is the whole browser, which holds a
+tab behind its own prompt after an `orivon:` link, so only the tests that never press Open in Orivon belong to it). `ORIVON_GATE_SHOTS=<folder>` takes a PNG
+per state, `<engine>-<state>-<width>-<scheme>.png`, and `ORIVON_GATE_FACTS=<file>` collects what an engine did where that is a finding, not a pass. A
+test that waits for a real timer (the 2.5 s of "Did Orivon open?", the 3 s of a slow stylesheet) reads what the page recorded or what the site server sent,
+not what the browser can be asked from outside, so a busy machine does not fail it.

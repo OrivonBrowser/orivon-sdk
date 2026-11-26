@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FakeEvent, MARK_SRC, SHEET_SRC, loadPage } from './gate-dom.ts'
+import { FakeEvent, MARK_SRC, SHEET_SRC, loadPage, pressable } from './gate-dom.ts'
 import type { PageOptions } from './gate-dom.ts'
 import { sharedCore } from './gate-harness.ts'
 
@@ -18,8 +18,8 @@ function shown (options: PageOptions = {}): ReturnType<typeof loadPage> {
   return page
 }
 
-/** Whether the gate kept the site from starting: it wrote the parser's input, or stopped the window. */
-const held = (page: ReturnType<typeof loadPage>): boolean => page.world.log.includes('write') || page.world.log.includes('stop')
+/** Whether the gate kept the site from starting: it wrote the parser's input. */
+const held = (page: ReturnType<typeof loadPage>): boolean => page.world.log.includes('write')
 
 describe('which page a visitor gets', () => {
   type Row = [string, PageOptions, 'page' | 'card' | 'nothing']
@@ -97,16 +97,38 @@ describe('holding the site', () => {
     expect(page.world.errors).toEqual([])
   })
 
-  it('stops the window where the page refuses a write, and still draws', () => {
-    const page = shown({ writeThrows: true })
-    expect(page.world.log).toContain('stop')
-    expect(page.world.log).not.toContain('write')
+  it('holds through a Trusted Types policy of its own where the page requires TrustedHTML, and draws', () => {
+    const page = shown({ trustedTypes: 'required' })
+    expect(page.world.policies).toEqual(['orivon-gate'])
+    expect(page.world.log).toContain('write')
+    expect(page.world.log).not.toContain('stop')
     expect(page.box()?.tag).toBe('main')
+    expect(page.world.errors).toEqual([])
   })
 
-  it('leaves the site alone when it can neither write nor stop: nothing is drawn, nothing listens', () => {
-    const page = shown({ writeThrows: true, stopThrows: true })
+  it('writes the one constant through that policy, and the same plain text where the browser has no Trusted Types', () => {
+    for (const trustedTypes of [undefined, 'available'] as const) {
+      const page = shown({ ...(trustedTypes === undefined ? {} : { trustedTypes }) })
+      expect(page.world.log, String(trustedTypes)).toContain('write')
+      expect(page.document.querySelector('plaintext'), String(trustedTypes)).not.toBeNull()
+      expect(page.world.policies).toEqual(trustedTypes === undefined ? [] : ['orivon-gate'])
+    }
+  })
+
+  it('leaves the site running where the page\'s policy list refuses the gate\'s own, and never stops the window: nothing is drawn, nothing listens', () => {
+    const page = shown({ trustedTypes: 'allow-list' })
     expect(page.host()).toBeUndefined()
+    expect(page.world.log).not.toContain('stop')
+    expect(page.world.log).not.toContain('write')
+    expect(page.world.log.filter((entry) => entry.startsWith('insert:') || entry.startsWith('listen:'))).toEqual([])
+    expect(page.document.head.children).toEqual([])
+    expect(page.world.errors).toEqual([])
+  })
+
+  it('leaves the site alone where the page refuses the write, whatever the reason: nothing is drawn, nothing listens', () => {
+    const page = shown({ writeThrows: true })
+    expect(page.host()).toBeUndefined()
+    expect(page.world.log).not.toContain('stop')
     expect(page.world.log.filter((entry) => entry.startsWith('insert:') || entry.startsWith('listen:'))).toEqual([])
     expect(page.document.head.children).toEqual([])
     expect(page.world.errors).toEqual([])
@@ -153,6 +175,45 @@ describe('the page', () => {
     const page = loadPage({ address: NAMED })
     page.settle('error')
     expect(page.box()?.tag).toBe('main')
+  })
+
+  it('shows a held page once 3 s passed without its stylesheet, unstyled but usable, and styles it when it arrives', () => {
+    const page = loadPage({ address: NAMED })
+    vi.advanceTimersByTime(2999)
+    expect(page.box()).toBeUndefined()
+    vi.advanceTimersByTime(1)
+    expect(page.box()?.tag).toBe('main')
+    expect(page.controls().map((control) => control.id)).toEqual(['open', 'continue'])
+    expect(page.world.focused?.tag).toBe('h1')
+    pressable(page, 'continue').click()
+    expect(page.world.reloads).toBe(1)
+    page.settle()
+    expect(page.all().filter((node) => node.tag === 'main')).toHaveLength(1)
+    expect(page.world.errors).toEqual([])
+  })
+
+  it('waits for no timer once its stylesheet has come, and does not draw twice when the wait ends after it', () => {
+    const page = loadPage({ address: NAMED })
+    page.settle()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.advanceTimersByTime(60000)
+    expect(page.all().filter((node) => node.tag === 'main')).toHaveLength(1)
+  })
+
+  it('shows a page whose stylesheet failed at once, and still draws once when the wait ends', () => {
+    const page = loadPage({ address: NAMED })
+    page.settle('error')
+    expect(page.box()?.tag).toBe('main')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('keeps a card waiting for its stylesheet however long that takes: the site runs meanwhile', () => {
+    const page = loadPage({ address: NAMED, data: { mode: 'card' } })
+    vi.advanceTimersByTime(600000)
+    expect(page.box()).toBeUndefined()
+    expect(held(page)).toBe(false)
+    page.settle()
+    expect(page.box()?.tag).toBe('aside')
   })
 
   it('says it is a Web3site, and puts the focus on the heading, which is not in the tab order', () => {
