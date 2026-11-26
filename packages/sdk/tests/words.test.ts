@@ -109,9 +109,12 @@ function printsWords (text: string): boolean {
   return [...text.matchAll(CALL)].some((found) => /[A-Za-z]/.test((found[2] ?? '').replace(/\$\{[^}]*\}/g, '').replace(/\\./g, '')))
 }
 
+/** `src/words.ts` and every file of `src/words/`: the one home of the sentences. */
+const inWords = (file: string): boolean => /(?:^|[\\/])words(?:\.ts|[\\/])/.test(file)
+
 describe('where the sentences are', () => {
-  it('has no file but words.ts print a sentence, build a finding from one or write to a stream with one', () => {
-    const offenders = sources().filter((file) => !file.endsWith('words.ts')).flatMap((file) => readFileSync(file, 'utf8').split('\n')
+  it('has no file but words.ts and the files of words/ print a sentence, build a finding from one or write to a stream with one', () => {
+    const offenders = sources().filter((file) => !inWords(file)).flatMap((file) => readFileSync(file, 'utf8').split('\n')
       .map((text, index) => ({ file, line: index + 1, text }))
       .filter(({ text }) => printsWords(text)))
     expect(offenders).toEqual([])

@@ -1,0 +1,44 @@
+// A sentence a developer reads is not edited by moving it: the help text and a few long messages, each written out in
+// full, so a change to a file under src/words/ that alters one shows here as a changed sentence and nowhere else.
+import { describe, expect, it } from 'vitest'
+import * as words from '../src/words.ts'
+
+const HELP = [
+  'usage: orivon-sdk <command> [options]',
+  '',
+  '  init <dir> --template <name> [--<question> <answer>]... [--yes]       write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing',
+  '  check [--target <commit|version>] [--score-hints] [--config <path>]   read the manifest the way the browser does and say what it refuses',
+  '  doctor [--config <path>]                                              check this computer and this project folder',
+  '  hash [--check] [--config <path>]                                      write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale',
+  '  pack [--kubo] [--config <path>]                                       write the site folder as a CAR file and print its CID and pkg-hash',
+  '  listing [--interactions-id <n>] [--config <path>]                     write the Store listing draft for the packed bundle and say whether the Store\'s reader accepts it',
+  '  test [--live] [--code <CODE>] [--entry <id>] [--config <path>]        run the official vectors of each code a page integration declares, through the browser\'s own host and runner',
+  '  dev [--no-watch] [--recipe] [--config <path>]                         keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon',
+  '',
+  '  --version, -v                                                         print the SDK version and the Orivon it is synced to',
+  '',
+  'exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong'
+].join('\n')
+
+describe('the sentences the command line prints', () => {
+  it('prints the help text as it always read', () => {
+    expect(words.HELP).toBe(HELP)
+  })
+
+  it('words the long messages of check, pack and listing as they always read', () => {
+    expect(words.hintAnyServer('integrations[0]', 'names')).toBe('integrations[0] (names) declares no net list, so its sockets reach any public server: a provider rates an integration that reaches servers of its own at Level 3 at most; list the servers in net to narrow it')
+    expect(words.namespaceEngineFirst('integrations[0].namespace', '.box')).toBe('integrations[0].namespace ".box" is a name that the internet\'s DNS answers: the browser puts a resolver of it below its own engine row, where it is never asked until the person moves it above')
+    expect(words.feedStale('integrations[0]', 'ipfs://bafyold', 1, [{ path: 'feed.json', cid: 'bafynew' }])).toBe('integrations[0].feed is "ipfs://bafyold", and feed.json, the feed file of this folder, is ipfs://bafynew, as ipfs add --cid-version 1 prints it: set feed to the one you publish, then run orivon-sdk hash')
+    expect(words.listingReproduce('https://github.com/acme/names.git', '1.2.3', 'names', '0.0.0', 'bafycid', 'sha256:ab')).toBe('git clone --branch v1.2.3 https://github.com/acme/names.git names && cd names && npx @orivon/sdk@0.0.0 hash && npx @orivon/sdk@0.0.0 pack  # CID bafycid, pkg-hash sha256:ab')
+  })
+
+  it('words the closing line of check and the steps of dev as they always read', () => {
+    expect(words.closing(true)).toBe('The browser\'s install plan runs more checks: turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to see its verdict.')
+    expect(words.devFromSource('names', 'site')).toEqual([
+      '1. Clone https://github.com/OrivonBrowser/orivon-mvp and run npm ci there.',
+      '2. In a clone of https://github.com/OrivonBrowser/orivon-ports, save the recipe as apps/names/recipe.json, copy site to apps/names/site/ (a copy, never a link: the ports tool writes into that folder), and run: node src/cli.ts run names',
+      '3. In the Orivon clone, start the browser with ORIVON_ETH_NAMES_FILE set to the out/names.json of the ports clone, run npm run dev, and open names.eth.',
+      '4. After an edit, copy site to apps/names/site/ again and run the command of step 2 again.'
+    ])
+  })
+})

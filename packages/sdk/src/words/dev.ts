@@ -1,0 +1,27 @@
+// What `dev` prints: the steps in the browser, and the recipe for an Orivon that cannot load a folder.
+import { ORIVON_ADD_FOLDER, ORIVON_CARD_HASH_LABEL, ORIVON_RELOAD, ORIVON_SETTING, ORIVON_SETTING_PATH, ORIVON_UNPACKED_VIEW } from './folder.ts'
+
+export const devHash = (bundleHash: string): string => `${ORIVON_CARD_HASH_LABEL} ${bundleHash}`
+export const devSteps = (site: string): string[] => [
+  `In Orivon: ${ORIVON_SETTING_PATH}, turn on "${ORIVON_SETTING}" (once).`,
+  `Then ${ORIVON_UNPACKED_VIEW} > ${ORIVON_ADD_FOLDER} and choose ${site}.`,
+  `The card's line "${ORIVON_CARD_HASH_LABEL} sha256:..." must show the hash above; after an edit here, press ${ORIVON_RELOAD} there.`,
+  'A code you define yourself must end in @ the host the card shows while the folder is loaded; set it to your site\'s host before you publish.'
+]
+export const devNoUnpacked = (target: string, released: boolean): string => released
+  ? `${target} has no Unpacked integrations, so it cannot load a folder: run Orivon from source with the recipe below instead.`
+  : `${target} is no release, and no released Orivon runs integrations yet: run Orivon from source with the recipe below to load a folder.`
+export const ORIVON_REPOSITORY = 'https://github.com/OrivonBrowser/orivon-mvp'
+export const ORIVON_PORTS_REPOSITORY = 'https://github.com/OrivonBrowser/orivon-ports'
+/** The folder of the ports clone's `apps/<id>/` that holds the copy of the site; the recipe names it and the steps say where to copy. */
+export const RECIPE_SITE = 'site'
+export const devFromSource = (id: string, site: string): string[] => [
+  `1. Clone ${ORIVON_REPOSITORY} and run npm ci there.`,
+  `2. In a clone of ${ORIVON_PORTS_REPOSITORY}, save the recipe as apps/${id}/recipe.json, copy ${site} to apps/${id}/${RECIPE_SITE}/ (a copy, never a link: the ports tool writes into that folder), and run: node src/cli.ts run ${id}`,
+  `3. In the Orivon clone, start the browser with ORIVON_ETH_NAMES_FILE set to the out/names.json of the ports clone, run npm run dev, and open ${id}.eth.`,
+  `4. After an edit, copy ${site} to apps/${id}/${RECIPE_SITE}/ again and run the command of step 2 again.`
+]
+export const devWatching = (site: string): string => `Watching ${site}; press Ctrl-C to stop.`
+export const devNoPackageName = 'id is not a package name, so there is no last label to name the recipe after'
+export const devNoPort = 'no free port between 8900 and 8999 for the recipe'
+export const devWatchFailed = (reason: string): string => `cannot watch the site folder: ${reason}`
