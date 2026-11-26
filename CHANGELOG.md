@@ -8,6 +8,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `@orivon/sdk` fits an HTML page to the policy a registered site is served under (`src/bundle/page.ts`, `tree.ts`): each inline script that
+  runs becomes a file beside the page, each `on...=` attribute a listener, the page gets the link that points a browser at the manifest, and what
+  cannot move (an inline import map, a `javascript:` address, a `<base>` outside the site) is a warning. It adds `parse5` as a seventh
+  dependency, and no command calls it yet.
 - The `site` template (`orivon-sdk init <dir> --template site`): a Web3site with no build step and no integration, as a project to edit.
   One page, one stylesheet and one module script with no inline script or style, which ask for private storage and save a note in it,
   the runtime of `@orivon/site` copied in as `site/vendor/orivon-site.js`, and a test against the fake `window.orivon`. `doctor` holds

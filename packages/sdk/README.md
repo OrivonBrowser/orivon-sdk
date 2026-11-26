@@ -76,7 +76,7 @@ relative to the file.
 | `sdk` | Required. Exactly `1`. |
 | `site` | The folder holding `.well-known/orivon.json`. Default `site`. |
 | `out` | Where `pack` writes. Default `out`; it must not be inside the site folder. |
-| `orivon` | Optional. What `check` targets by default: a commit prefix of at least 7 digits that the compatibility table lists, or a release version when an entry records one (none does yet, so `v0.1.0` is refused: give the commit). Default the newest entry. A name the table does not hold is a problem of the project file (exit 1); the same name in `--target` is a usage error (exit 2). |
+| `orivon` | Optional. What `check` targets by default: a commit prefix of at least 7 digits that the compatibility table lists, or a release version when an entry records one. Default the newest entry. A name the table does not hold is a problem of the project file (exit 1); the same name in `--target` is a usage error (exit 2). |
 | `listing` | The fields only the publisher can write: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is an `https://` repository address; an ssh address or a placeholder warns, anything else is a problem (the table is in [`docs/cli.md`](../../docs/cli.md#the-project-file)). |
 
 A key not in the table is a problem; a missing file is a problem that says how to write one.
@@ -84,10 +84,10 @@ A key not in the table is a problem; a missing file is a problem that says how t
 ## Dependencies
 
 Besides the four workspace packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, whose test host
-`test` runs, and `@orivon/site`, whose file `init` copies into a site), the command line has six dependencies, five for `pack` and one for `check` and `init`. Each is pure JavaScript (WebAssembly counts) under a
+`test` runs, and `@orivon/site`, whose file `init` copies into a site), the command line has seven dependencies, five for `pack`, one for `check` and `init` and one for fitting pages. Each is pure JavaScript (WebAssembly counts) under a
 permissive licence. Before a dependency is added here, it and everything it installs are
 checked for `install` scripts and native binaries: none of these has either (`npm run check:natives` is not a guard of
-this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use.
+this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
 
 | Dependency | Why | Licence |
 |---|---|---|
@@ -96,6 +96,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `@ipld/car` | Writes the CAR v1 file. | Apache-2.0 OR MIT |
 | `blockstore-core` | The in-memory block store the importer writes to. | Apache-2.0 OR MIT |
 | `multiformats` | The CID type: reads Kubo's answer and prints the root. | Apache-2.0 OR MIT |
+| `parse5` | Reads a page as the HTML standard builds its tree and says where each tag is written, so `src/bundle/page.ts` edits by splices and every other byte stays. Pinned: the splices rely on its offsets. | MIT |
 | `tldts` | The public suffix list the browser asks which top-level domains the internet's DNS answers, so `check` warns of a namespace such as `.box` as the browser would treat it. Pinned to the version the synced Orivon pins. | MIT |
 
 ## Layout
@@ -113,7 +114,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/commands/` | `init.ts`, `init-site.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
 | `src/frameworks.ts`, `src/detect.ts`, `src/site-project.ts` | the table of frameworks `init` knows, the choice of a row from a folder listing and a package.json, and the text of the two files `init` writes in a project |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
-| `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) and what `hash` and `pack` start from (`prepare.ts`) |
+| `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) what `hash` and `pack` start from (`prepare.ts`), and the fitting of a site's pages (`page.ts`, `tree.ts`) |
 | `src/synced/` | the browser's bundle hash and the four files it imports, copied from Orivon by the sync; never edited here |
 | `src/synced-store/` | the Store site's listing reader and the rules it uses, copied by the sync from the Store site; never edited here |
 | `src/car.ts`, `src/kubo.ts` | the folder as a CAR and its CID; the cross-check with Kubo |
