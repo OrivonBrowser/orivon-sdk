@@ -28,7 +28,17 @@ describe('the address the visitor is on, when it maps', () => {
     ['an ipfs path gateway page', `https://ipfs.io/ipfs/${CID}/docs/index.html?x=1#top`, `ipfs://${CID}/docs/index.html?x=1#top`],
     ['an ipfs path gateway page keeps what is already escaped', `https://ipfs.io/ipfs/${CID}/a%20b/`, `ipfs://${CID}/a%20b/`],
     ['an ipns path gateway on a local node', `http://127.0.0.1:8080/ipns/${KEY}/x`, `ipns://${KEY}/x`],
-    ['an ipns path gateway holding a domain', 'https://gateway.example/ipns/docs.ipfs.tech/a', 'ipns://docs.ipfs.tech/a']
+    ['an ipns path gateway holding a domain', 'https://gateway.example/ipns/docs.ipfs.tech/a', 'ipns://docs.ipfs.tech/a'],
+    ['a path gateway whose host looks like a subdomain gateway but has no hash label', `https://gateway.ipfs.io/ipfs/${CID}/about`, `ipfs://${CID}/about`],
+    ['an ipns path gateway whose host looks like a subdomain gateway', `https://dweb.ipns.example/ipns/${KEY}/x?y=1#z`, `ipns://${KEY}/x?y=1#z`],
+    ['an ipns path gateway holding a .eth name, which Orivon reads by its own verified path', 'https://ipfs.io/ipns/name.eth/about?x=1#top', 'name.eth/about?x=1#top'],
+    ['an ipns path gateway holding a .eth name and nothing after it', 'https://ipfs.io/ipns/name.eth/', 'name.eth'],
+    ['an ipns path gateway holding a .eth name in capitals', 'https://ipfs.io/ipns/Name.ETH/x', 'name.eth/x'],
+    ['an ipns path gateway on a host that looks like a subdomain gateway, holding a .eth name', 'https://gateway.ipfs.io/ipns/name.eth/x', 'name.eth/x'],
+    ['an ipns subdomain gateway holding a .eth name, as the gateway spells one name in a label', 'https://name-eth.ipns.dweb.link/a', 'name.eth/a'],
+    ['an ipns subdomain gateway holding a .eth name whose hyphen is doubled', 'https://my--site-eth.ipns.dweb.link/', 'my-site.eth'],
+    ['an ipns domain that only contains eth, which stays an ipns address', 'https://ipfs.io/ipns/name.etherscan.io/x', 'ipns://name.etherscan.io/x'],
+    ['an ipns subdomain gateway holding a .eth name with a subdomain', 'https://blog-name-eth.ipns.localhost:8080/p', 'blog.name.eth/p']
   ])('%s', (_name, address, target) => {
     expect(core.targetOf(at(address), {})).toBe(target)
   })
@@ -49,7 +59,12 @@ describe('the address the visitor is on, when it maps', () => {
     ['a gateway path with no name', 'https://example.com/ipfs/'],
     ['a name that is escaped', `https://example.com/ipfs/${CID}%2f/`],
     ['an ipfs label with a hyphen, which is no hash', 'https://my-site.ipfs.dweb.link/'],
-    ['a gateway with no domain after it', `https://${CID}.ipfs/`]
+    ['a gateway with no domain after it', `https://${CID}.ipfs/`],
+    ['a short name on a path gateway whose host looks like a subdomain gateway', 'https://gateway.ipfs.io/ipfs/short/'],
+    ['a subdomain gateway host with no hash label and a path that is no gateway path', 'https://gateway.ipfs.io/about'],
+    ['an ipns .eth name the browser would refuse, on a path gateway', 'https://ipfs.io/ipns/-a.eth/'],
+    ['an ipns .eth name the browser would refuse, in a subdomain label', 'https://-a-eth.ipns.dweb.link/'],
+    ['an ipns name that holds no .eth name', 'https://ipfs.io/ipns/name-eth/x']
   ])('does not map %s', (_name, address) => {
     expect(core.targetOf(at(address), {})).toBe(none)
   })

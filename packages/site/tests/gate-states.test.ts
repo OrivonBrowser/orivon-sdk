@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CORE_SOURCE, loadCore, sharedCore } from './gate-harness.ts'
-import type { Core, Effect, Env, State } from './gate-harness.ts'
+import type { Core, Effect, Env, State, ViewFacts } from './gate-harness.ts'
 
 const core = sharedCore()
 const STATES: State[] = ['idle', 'opening', 'opened', 'not-installed', 'unsure']
@@ -275,9 +275,16 @@ describe('the words', () => {
     expect(words.nothing).toBe('Nothing happened?')
     expect(words.download).toBe('Download Orivon')
     expect(words.again).toBe('Try again')
+    expect(words.copy).toBe('Copy this address')
+    expect(words.copied).toBe('Copied. Open it in Orivon.')
+    expect(words.card).toBe('This Web3site works best in Orivon.')
   })
 
-  const labelsOf = (state: string, facts: { link: string | undefined, name: string }): string[] => core.viewOf(state, facts).actions.map((action) => `${action.id}${action.disabled ? '*' : ''}:${action.label}`)
+  it('never call the download Get Orivon, in any word', () => {
+    for (const value of Object.values(core.WORDS)) expect(typeof value === 'string' ? value : value('x')).not.toMatch(/Get Orivon/i)
+  })
+
+  const labelsOf = (state: string, facts: ViewFacts): string[] => core.viewOf(state, facts).actions.map((action) => `${action.id}${action.disabled ? '*' : ''}:${action.label}`)
 
   it('say, in the idle state, what the page is and offer Open in Orivon and Continue', () => {
     const view = core.viewOf('idle', { link, name: 'vitalik.eth' })
@@ -285,8 +292,29 @@ describe('the words', () => {
     expect(labelsOf('idle', { link, name: 'vitalik.eth' })).toEqual(['open:Open in Orivon', 'continue:Continue in this browser. It may not work here.'])
   })
 
-  it('offer the download instead of Open in Orivon when there is no link to hand over', () => {
-    expect(labelsOf('idle', { link: undefined, name: '' })).toEqual(['download:Download Orivon', 'continue:Continue in this browser. It may not work here.'])
+  it('offer the download and a copy of the address instead of Open in Orivon when there is no link to hand over', () => {
+    expect(labelsOf('idle', { link: undefined, name: '' })).toEqual(['download:Download Orivon', 'copy:Copy this address', 'continue:Continue in this browser. It may not work here.'])
+  })
+
+  it('say after a copy that the address is copied and to open it in Orivon, and only then', () => {
+    expect(core.viewOf('idle', { link: undefined, name: '', copied: true }).hint).toBe('Copied. Open it in Orivon.')
+    expect(core.viewOf('idle', { link: undefined, name: '', copied: false }).hint).toBe('')
+    expect(core.viewOf('idle', { link: undefined, name: '' }).hint).toBe('')
+    expect(core.viewOf('idle', { link, name: 'vitalik.eth', copied: true }).hint).toBe('')
+    expect(labelsOf('idle', { link: undefined, name: '', copied: true })).toEqual(labelsOf('idle', { link: undefined, name: '' }))
+  })
+
+  it('offer the download in place of Open in Orivon on a phone, which the download address then names the link for', () => {
+    expect(labelsOf('idle', { link, name: 'vitalik.eth', phone: true })).toEqual(['download:Download Orivon', 'continue:Continue in this browser. It may not work here.'])
+    expect(core.downloadFor(link)).toBe(`${core.DOWNLOAD}#open=vitalik.eth`)
+    expect(labelsOf('idle', { link, name: 'vitalik.eth', phone: false })).toEqual(['open:Open in Orivon', 'continue:Continue in this browser. It may not work here.'])
+    expect(labelsOf('idle', { link: undefined, name: '', phone: true })).toEqual(['download:Download Orivon', 'copy:Copy this address', 'continue:Continue in this browser. It may not work here.'])
+  })
+
+  it('leave every other state as it is on a phone', () => {
+    for (const state of STATES.filter((one) => one !== 'idle')) {
+      expect(core.viewOf(state, { link, name: 'vitalik.eth', phone: true })).toEqual(core.viewOf(state, { link, name: 'vitalik.eth' }))
+    }
   })
 
   it('say Opening Orivon... while opening, with the button held down', () => {

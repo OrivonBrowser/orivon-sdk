@@ -117,8 +117,10 @@
    * mount the site is served under there. Undefined where the name is one the browser would refuse, or not what a gateway holds.
    */
   function built (kind, name, path, tail, mount) {
-    if (kind !== 'eth' && !HASH.test(name) && !(kind === 'ipns' && isDomain(name))) return undefined
-    const base = canonical(kind === 'eth' ? name : `${kind}://${name}`)
+    // Orivon reads a .eth name by its own verified path, so an IPNS name that is one maps to the name, not to an ipns address.
+    const as = kind === 'ipns' && /\.eth$/i.test(name) ? 'eth' : kind
+    if (as !== 'eth' && !HASH.test(name) && !(as === 'ipns' && isDomain(name))) return undefined
+    const base = canonical(as === 'eth' ? name : `${as}://${name}`)
     if (base === undefined) return undefined
     const rest = path + tail
     return { target: base + (rest === '/' ? '' : rest), mount }
@@ -136,7 +138,9 @@
     if (labels.length > 2 && (labels[1] === 'ipfs' || labels[1] === 'ipns')) {
       // A domain in an ipns label has each hyphen doubled and each dot made a hyphen.
       const name = labels[1] === 'ipns' && labels[0].includes('-') ? labels[0].replace(/--|-/g, (hyphens) => (hyphens === '--' ? '-' : '.')) : labels[0]
-      return built(labels[1], name, path, tail, '')
+      const found = built(labels[1], name, path, tail, '')
+      // A host whose first label is no hash can still be a path gateway: gateway.ipfs.io/ipfs/<cid>.
+      if (found !== undefined) return found
     }
     const gateway = /^\/(ipfs|ipns)\/([^/?#]+)(\/[^]*)?$/.exec(path)
     return gateway === null ? undefined : built(gateway[1], gateway[2], gateway[3] ?? '', tail, `/${gateway[1]}/${gateway[2]}`)
@@ -268,6 +272,15 @@
     continueShort: 'Continue',
     again: 'Try again',
     download: 'Download Orivon',
+    copy: 'Copy this address',
+    copied: 'Copied. Open it in Orivon.',
+    selected: 'Copy the address below, then open it in Orivon.',
+    address: 'The address of this page',
+    stuck: 'This browser will not remember the choice, so the site cannot start here.',
+    card: 'This Web3site works best in Orivon.',
+    hide: 'Hide this message',
+    show: 'Show the Orivon message',
+    close: 'Close',
     nothing: 'Nothing happened?',
     // The ellipsis is written as an escape so that the file stays ASCII.
     opening: 'Opening Orivon\u2026',
@@ -278,8 +291,9 @@
 
   /**
    * What the page shows in `state`: a heading, a line, a hint that goes before the download and the actions, each `open`, `again`,
-   * `download` or `continue` with its label and whether it is held down. `facts` is the `link` (undefined where there is none) and
-   * the `name` of what is opening.
+   * `download`, `copy` or `continue` with its label and whether it is held down. `facts` is the `link` (undefined where there is
+   * none), the `name` of what is opening, `phone` (true on a phone, which offers the download in place of Open in Orivon) and
+   * `copied` (true once the address was copied, where there is no link).
    */
   function viewOf (state, facts) {
     const link = facts?.link
@@ -291,7 +305,11 @@
       case 'opened': return view(WORDS.nothing, WORDS.opened(text(facts?.name)), way)
       case 'not-installed': return view('', WORDS.notInstalled, way)
       case 'unsure': return view('', WORDS.unsure, way)
-      default: return view('', WORDS.line, [link === undefined ? act('download', WORDS.download) : act('open', WORDS.open), act('continue', WORDS.continue)])
+      default: {
+        const first = link === undefined || facts?.phone === true ? act('download', WORDS.download) : act('open', WORDS.open)
+        const copy = link === undefined ? [act('copy', WORDS.copy)] : []
+        return view(link === undefined && facts?.copied === true ? WORDS.copied : '', WORDS.line, [first, ...copy, act('continue', WORDS.continue)])
+      }
     }
   }
 

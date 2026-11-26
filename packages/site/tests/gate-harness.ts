@@ -17,8 +17,9 @@ export type Effect = 'open' | 'download' | 'continue'
 export interface Where { hostname: string, pathname: string, search: string, hash: string }
 export interface Config { mode: Mode, address: string, mount: string }
 export interface Facts { framed: boolean, inOrivon: boolean, mode: string, state: string | undefined }
-export interface Action { id: 'open' | 'again' | 'download' | 'continue', label: string, disabled: boolean }
+export interface Action { id: 'open' | 'again' | 'download' | 'copy' | 'continue', label: string, disabled: boolean }
 export interface View { heading: string, line: string, hint: string, actions: Action[] }
+export interface ViewFacts { link: string | undefined, name: string, phone?: boolean, copied?: boolean }
 export interface Event { type: string, focused?: boolean, row?: string }
 export interface Env {
   set: (fn: () => void, ms: number) => unknown
@@ -50,7 +51,7 @@ export interface Core {
   downloadFor: (link: string | undefined) => string
   reduce: (state: string, event: Event) => { state: State, effect?: Effect }
   createMachine: (env: Env) => { send: (type: string) => void, readonly state: State }
-  viewOf: (state: string, facts: { link: string | undefined, name: string }) => View
+  viewOf: (state: string, facts: ViewFacts) => View
   createMemory: (env: MemoryEnv) => { read: () => Remembered | undefined, write: (value: Remembered) => boolean }
 }
 
