@@ -8,6 +8,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `orivon-sdk dev` runs a framework project's own dev server behind the proxy of `src/dev/`. In a project with a `build` and a `dev` section it
+  checks the manifest source, listens on `dev.port` (4780 when left out) and takes no other port, starts `dev.command` as `build` starts its
+  command (in a process group of its own, its output passed through, its input closed), waits until `dev.url` accepts a connection (`localhost`
+  on both loopback families, a notice after ten seconds, no deadline) and prints the address to open in Orivon. `--no-run` expects a dev server
+  you started yourself. Ctrl+C or a termination request closes the proxy and ends the dev server and everything it started (asked to end, then
+  ended after five seconds) and exits 0; a dev server that ends by itself ends the command with its code. A project with a `build` and no `dev`
+  section is a problem that names the two keys to add. `preview` answers only a request addressed to `127.0.0.1`, `localhost` or `[::1]`, by the
+  guard the proxy uses, since its folder is a site not yet published. `build` and `dev` share the `PATH` their commands run with (`command-env.ts`),
+  and `preview` and `dev` the signals that end them (`interrupt.ts`, which now also ends on SIGHUP). The section "The visitor page" of
+  `docs/cli-site.md` is the page `docs/visitor-page.md`.
 - A site with no build step carries the visitor page too. The `site` template copies the five files of `@orivon/site`'s `gate/` folder into
   `site/orivon-gate/` and its `index.html` holds the two tags and the `<noscript>` text exactly as `build` writes them for a page at the
   root; `init` in a plain HTML project copies the five files into the site folder it found and prints the tags to add, editing no page.
@@ -195,6 +205,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `orivon-sdk init` tells a Next.js project to set `assetPrefix: '.'` for the production build only, as a function of the phase
+  (`phase === PHASE_PRODUCTION_BUILD`, imported from `next/constants`, or `next/constants.js` in a `next.config.mjs`, where the name
+  without the extension is not found; a `next.config.ts` types the phase). Written as `assetPrefix: '.'` in every phase, the line left
+  the page `next dev` serves unhydrated. With Next 16.4.6, `next build` writes the same `./_next/...` addresses as before in all three
+  config forms (`.ts`, `.mjs`, `.js`), and `next dev` serves the addresses and the hot-reload socket path it serves with no `assetPrefix`
+  and hydrates; setting it from `process.env.NODE_ENV` does the same except in a shell that exports `NODE_ENV=production`, so the line
+  does not suggest it.
 - The visitor page of `@orivon/site` (`gate/`) stands in the middle of the window, a little above its middle, in place of a column that
   started a tenth of the window's height from the top: the page grows and shrinks around that middle as its state changes, and a window shorter than the page
   starts it at the top with its padding and scrolls. A long address shown in the field after a refused copy shows its start. The words,

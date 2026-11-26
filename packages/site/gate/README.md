@@ -18,7 +18,7 @@ against a fake page and in Chromium, Firefox and WebKit (section Tests). The wai
 
 Copy the five files into one folder of the site, say `orivon-gate/`, and put two tags in `<head>`: the first script, then the second, which carries the
 data attributes. They are classic scripts and must be synchronous: no `async`, no `defer`, no `type="module"`. `orivon-sdk build` does all of this on
-every page of a site it builds, with the folder `orivon-gate/` and the attributes of the project file's `gate` key ([the build page](../../../docs/cli-site.md#the-visitor-page)).
+every page of a site it builds, with the folder `orivon-gate/` and the attributes of the project file's `gate` key ([the visitor page](../../../docs/visitor-page.md)).
 
 ```html
 <script src="orivon-gate/core.js"></script>

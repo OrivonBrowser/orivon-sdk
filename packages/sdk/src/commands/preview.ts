@@ -7,6 +7,7 @@ import { prepare } from '../bundle/prepare.ts'
 import { loadCompat } from '../compat.ts'
 import { PORT_RANGE, siteNameOf } from '../config.ts'
 import { problem } from '../findings.ts'
+import { interrupts } from '../interrupt.ts'
 import type { Io } from '../main.ts'
 import { holdSite } from '../preview/answer.ts'
 import { listen } from '../preview/serve.ts'
@@ -27,15 +28,6 @@ export interface PreviewOptions {
   signal?: AbortSignal
   /** Called once the server listens, with where. */
   listening?: (at: { address: string, port: number }) => void
-}
-
-/** The signals that end the command, as an abort, and the way to stop listening for them. */
-function interrupts (): { signal: AbortSignal, release: () => void } {
-  const stop = new AbortController()
-  const end = (): void => { stop.abort() }
-  const names = ['SIGINT', 'SIGTERM'] as const
-  for (const name of names) process.once(name, end)
-  return { signal: stop.signal, release: () => { for (const name of names) process.off(name, end) } }
 }
 
 /** The port `--port` names, undefined when it names none, or null when it is not one. */

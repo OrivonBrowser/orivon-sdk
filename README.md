@@ -134,7 +134,7 @@ flowchart LR
 
 ## Documentation
 
-These are the sixteen developer pages, each true for the Orivon named at the top of this page.
+These are the seventeen developer pages, each true for the Orivon named at the top of this page.
 
 | | Page | Read it to |
 |---|---|---|
@@ -154,6 +154,7 @@ These are the sixteen developer pages, each true for the Orivon named at the top
 | | [Versioning](docs/versioning.md) | Match an SDK version to an Orivon |
 | **Look up** | [The command line](docs/cli.md) | Find every command, flag and exit code |
 | | [The commands of a site](docs/cli-site.md) | Build a site with your framework and turn its output into the folder Orivon runs |
+| | [The visitor page](docs/visitor-page.md) | Know what a visitor without Orivon is shown, and set it |
 
 ### In Orivon's own documentation
 
