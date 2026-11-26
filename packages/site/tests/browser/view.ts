@@ -102,6 +102,43 @@ export async function boxes (page: Page): Promise<{ host: { x: number, y: number
   }) as never
 }
 
+export interface Placed {
+  /** The page's content: the mark, the heading, the status, the controls and the address field, whatever is shown, in pixels from the window's top left. */
+  top: number, bottom: number, left: number, right: number, height: number, width: number
+  /** The middle of the content, from the window's top. */
+  middle: number
+  /** The window the page is drawn in, without a scrollbar of its own. */
+  window: { width: number, height: number }
+  /** The page's own scroll: where it is, how much it holds, and whether it scrolls sideways. */
+  scroll: { top: number, height: number, sideways: boolean }
+  /** The top padding of the page, which is where its content starts when it does not fit. */
+  padding: number
+}
+
+/**
+ * Where the page's content stands in the window, as the visitor sees it. The page is the gate's own scroll area, so the window is its
+ * host element, and the content is what each part of the page draws, so a read does not depend on how the page groups them. Read it
+ * after `drawn`.
+ */
+export async function placed (page: Page): Promise<Placed> {
+  return page.evaluate(() => {
+    const host = document.querySelector('orivon-gate') as HTMLElement
+    const root = host.shadowRoot as ShadowRoot
+    const area = host.getBoundingClientRect()
+    const parts = [...root.querySelectorAll('.brand, .title, .status, .actions, input.field')].filter((node) => node.getClientRects().length > 0).map((node) => node.getBoundingClientRect())
+    const top = Math.min(...parts.map((part) => part.top)) - area.top
+    const bottom = Math.max(...parts.map((part) => part.bottom)) - area.top
+    const left = Math.min(...parts.map((part) => part.left)) - area.left
+    const right = Math.max(...parts.map((part) => part.right)) - area.left
+    return {
+      top, bottom, left, right, height: bottom - top, width: right - left, middle: (top + bottom) / 2,
+      window: { width: host.clientWidth, height: host.clientHeight },
+      scroll: { top: host.scrollTop, height: host.scrollHeight, sideways: host.scrollWidth > host.clientWidth },
+      padding: parseFloat(getComputedStyle(root.querySelector('main') as Element).paddingTop)
+    }
+  }) as Promise<Placed>
+}
+
 /** A computed style of a node inside the gate, by selector, optionally of a pseudo-element. */
 export async function styleOf (page: Page, selector: string, properties: string[], pseudo?: string): Promise<Record<string, string>> {
   return page.evaluate(([css, names, after]: [string, string[], string | null]) => {

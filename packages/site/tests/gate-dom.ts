@@ -80,7 +80,12 @@ export class FakeElement extends Target {
   parent: FakeElement | null = null
   text = ''
   value = ''
+  /** The whole value is selected. */
   selected = false
+  /** The direction the selection was made in, `none` for `select()`. */
+  direction = 'none'
+  /** How far an input is scrolled sideways; a selection that ends at the end of a long value leaves it there, as an engine does. */
+  scrollLeft = 0
   shadow: FakeShadow | null = null
   dataset: Record<string, string> = {}
   src = ''
@@ -136,7 +141,8 @@ export class FakeElement extends Target {
   }
   get shadowRoot (): FakeShadow | null { return this.shadow }
   focus (): void { if (this.isConnected) this.world.focused = this }
-  select (): void { this.selected = true }
+  select (): void { this.selected = true; this.scrollLeft = this.value.length }
+  setSelectionRange (start: number, end: number, direction = 'none'): void { this.selected = start === 0 && end === this.value.length; this.direction = direction }
   /** A click runs the listeners, and then the link's own navigation unless one prevented it, as a browser does, even for a link taken out of the page meanwhile. */
   click (): void {
     const event = new FakeEvent('click')
