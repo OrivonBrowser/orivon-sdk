@@ -3,6 +3,7 @@
 import { cpSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { reachRules } from '../src/rules/reach.ts'
+import type { CompatEntry } from '../src/compat.ts'
 import { hint, warning } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
 import { MANIFEST_PATH, diskSite } from '../src/site.ts'
@@ -15,12 +16,19 @@ import { CONFIG, FIXTURES, REAL, TABLE, memorySite } from './support.ts'
 
 const MANIFEST = { orivonApiVersion: 0, id: 'com.example.site', name: 'Site', version: '1.0.0', entry: 'index.html' }
 
-function over (site: Site, capabilities?: Record<string, unknown>): Finding[] {
+/** An Orivon synced before the script sources its pages are served with were recorded: the pages rule says nothing of a script's address. */
+const NO_POLICY: CompatEntry = ((): CompatEntry => {
+  const older = structuredClone(REAL)
+  delete older.pagePolicy
+  return older
+})()
+
+function over (site: Site, capabilities?: Record<string, unknown>, target: CompatEntry = REAL): Finding[] {
   const manifest = capabilities === undefined ? { ...MANIFEST } : { ...MANIFEST, capabilities }
-  return reachRules({ manifest, site, config: CONFIG, target: REAL, entries: TABLE, definedHere: new Set<string>() })
+  return reachRules({ manifest, site, config: CONFIG, target, entries: TABLE, definedHere: new Set<string>() })
 }
 
-const reach = (files: Record<string, string | Buffer>, capabilities?: Record<string, unknown>): Finding[] => over(memorySite(files), capabilities)
+const reach = (files: Record<string, string | Buffer>, capabilities?: Record<string, unknown>, target?: CompatEntry): Finding[] => over(memorySite(files), capabilities, target)
 const connect = (...patterns: unknown[]): Record<string, unknown> => ({ net: { https: { connect: patterns } } })
 const page = (body: string): string => `<!doctype html>\n<html>\n<head>\n<title>t</title>\n</head>\n<body>\n${body}\n</body>\n</html>\n`
 
@@ -270,13 +278,35 @@ describe('a server the site reaches', () => {
       warning('index.html', words.reachNeverFromServer('mods.example.net:443', 10, 'script')),
       warning('index.html', words.reachNeverFromServer('styles.example.net:443', 11, 'style sheet'))
     ]
-    expect(reach({ 'index.html': page(body) }, declared)).toEqual(expected)
-    expect(reach({ 'index.html': page(body) })).toEqual(expected)
+    expect(reach({ 'index.html': page(body) }, declared, NO_POLICY)).toEqual(expected)
+    expect(reach({ 'index.html': page(body) }, undefined, NO_POLICY)).toEqual(expected)
+  })
+
+  it('leaves a <script src> to the pages rule when the policy admits the site\'s own files only, and says all the rest', () => {
+    const body = '<script src="https://cdn.example.com/lib.js"></script>\n<link rel="stylesheet" href="https://fonts.example.net/css">\n<iframe src="https://embed.example.org/"></iframe>\n<link rel="modulepreload" href="https://mods.example.net/m.js">\n<link rel="preload" as="script" href="https://pre.example.net/p.js">\n<script type="text/plain" src="https://data.example.net/d.txt"></script>'
+    expect(reach({ 'index.html': page(body) })).toEqual([
+      warning('index.html', words.reachNeverFromServer('fonts.example.net:443', 8, 'style sheet')),
+      warning('index.html', words.reachNeverFromServer('embed.example.org:443', 9, 'frame')),
+      warning('index.html', words.reachNeverFromServer('mods.example.net:443', 10, 'script')),
+      warning('index.html', words.reachNeverFromServer('pre.example.net:443', 11, 'script')),
+      warning('index.html', words.reachNeverFromServer('data.example.net:443', 12, 'script'))
+    ])
+  })
+
+  it('says a script again when the policy admits a host, as it says one for an Orivon that records none', () => {
+    const body = '<script src="https://cdn.example.com/lib.js"></script>'
+    const wide = { ...REAL, pagePolicy: { scriptSources: ["'self'", 'https://cdn.example.com'] } }
+    expect(reach({ 'index.html': page(body) }, undefined, wide)).toEqual([warning('index.html', words.reachNeverFromServer('cdn.example.com:443', 7, 'script'))])
   })
 
   it('is one finding for a server a page both shows and runs, and the stronger one is the one told', () => {
     const body = '<img src="https://cdn.example.com/a.png">\n<script src="https://cdn.example.com/lib.js"></script>'
-    expect(reach({ 'index.html': page(body) })).toEqual([warning('index.html', words.reachNeverFromServer('cdn.example.com:443', 8, 'script'))])
+    expect(reach({ 'index.html': page(body) }, undefined, NO_POLICY)).toEqual([warning('index.html', words.reachNeverFromServer('cdn.example.com:443', 8, 'script'))])
+  })
+
+  it('is one finding for a server whose script the pages rule says: what else the page shows of it', () => {
+    const body = '<img src="https://cdn.example.com/a.png">\n<script src="https://cdn.example.com/lib.js"></script>\n<link rel="stylesheet" href="https://cdn.example.com/a.css">'
+    expect(reach({ 'index.html': page(body) })).toEqual([warning('index.html', words.reachNeverFromServer('cdn.example.com:443', 9, 'style sheet'))])
   })
 
   it('is read in a style sheet: a font or an image by url(...), a style sheet by @import', () => {

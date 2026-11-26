@@ -11,7 +11,8 @@ All notable changes to this repository are recorded here. The format follows
 - `orivon-sdk check` says what on the pages of a site will not run in Orivon, before the site is opened there: each inline script, `on...=`
   attribute, inline import map and script from another host, with its page and line, at most three of a kind on a page and one line for the
   rest, what `fitPage` cannot fit as warnings, and, for a project with no build, a hint on each page with no link to the manifest.
-  A folder a build wrote says to run the build again. The sync records the script sources a registered site's pages are served with (the
+  A folder a build wrote says to run the build again only for a page the build could still fit, and the script of another host is a problem
+  here and no longer also a warning of the reach rule. The sync records the script sources a registered site's pages are served with (the
   twenty-sixth recorded source, `src/loader/serve/csp.ts`, read into `pagePolicy` of each compat entry, and the sync stops when the list or the
   statement that writes it into the header changes); an Orivon synced before it checks no page and says so once.
 - `@orivon/sdk` fits an HTML page to the policy a registered site is served under (`src/bundle/page.ts`, `tree.ts`): each inline script that

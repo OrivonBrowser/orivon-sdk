@@ -11,6 +11,7 @@ import { scriptKind } from '../bundle/page-script.ts'
 import { PAGE, UTF8 } from '../bundle/tree.ts'
 import { isBundled } from '../bundle/walk.ts'
 import { nameOf } from '../compat.ts'
+import type { CompatEntry } from '../compat.ts'
 import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { declaredIntegrations } from '../manifest-read.ts'
@@ -55,6 +56,14 @@ function admitsOtherHosts (sources: readonly string[]): boolean {
   return sources.some((source) => !source.startsWith("'") && !HOSTLESS_SCHEMES.includes(source))
 }
 
+/**
+ * Whether a script of another host is a problem for this target: it records the script sources a registered site's pages are served
+ * with, and they admit the site's own files only. The pages rule and the reach rule both ask, so a script address is said once.
+ */
+export function refusesOtherHostScripts (target: CompatEntry): boolean {
+  return target.pagePolicy !== undefined && !admitsOtherHosts(target.pagePolicy.scriptSources)
+}
+
 /** The first `MOST_OF_A_KIND` of each kind, in the order found, then one line for the rest of each kind, at the level of its kind. */
 function limited (found: readonly Found[], path: string): Finding[] {
   const shown = new Map<string, number>()
@@ -78,9 +87,12 @@ interface Read {
 }
 
 /** What on the page at `path` will not run in Orivon, in the order the page holds it, and whether it carries the link to the manifest. */
-function readFindings (text: string, path: string, built: boolean, hostsAdmitted: boolean): Read {
+function readFindings (text: string, path: string, built: boolean, otherHostsRefused: boolean): Read {
   const source = text.startsWith('﻿') ? text.slice(1) : text
   const page = readPage(source)
+  const fit = fitPage(source, path)
+  // A build moves what it can, so a folder it wrote that still holds a script was changed after it; for a page it cannot fit, it moves nothing.
+  const buildMoves = built && fit.files.length > 0
   const found: Found[] = []
   const add = (kind: string, finding: Finding): void => { found.push({ kind, finding }) }
   const importMaps = new Set<string>()
@@ -94,21 +106,21 @@ function readFindings (text: string, path: string, built: boolean, hostsAdmitted
       const kind = scriptKind(element.attrs)
       const address = element.attrs.get('src')
       if (address !== undefined) {
-        if ((kind === 'classic' || kind === 'module') && !hostsAdmitted && hostOf(address) !== undefined) add('remote', problem(path, words.pageRemoteScript(line, address)))
+        if ((kind === 'classic' || kind === 'module') && otherHostsRefused && hostOf(address) !== undefined) add('remote', problem(path, words.pageRemoteScript(line, address)))
       } else if (kind === 'importmap') {
         importMaps.add(words.pageImportMap(line))
         add('import map', problem(path, words.pageImportMap(line)))
       } else if ((kind === 'classic' || kind === 'module') && element.close !== undefined) {
         const body = source.slice(open.end, element.close.start)
-        if (body.trim() !== '') add('inline script', problem(path, words.pageInlineScript(line, startOf(body), built)))
+        if (body.trim() !== '') add('inline script', problem(path, words.pageInlineScript(line, startOf(body), buildMoves)))
       }
     }
     for (const [name, value] of element.attrs) {
-      if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, built)))
+      if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, buildMoves)))
     }
   }
   // fitPage's hints describe the move it makes, which check does not; its import map warning is said above as a problem.
-  for (const finding of fitPage(source, path).findings) {
+  for (const finding of fit.findings) {
     if (finding.level === 'warning' && !importMaps.has(finding.what)) add(finding.what.replace(/^line \d+: /, ''), finding)
   }
   return { found, linked }
@@ -126,7 +138,7 @@ export function pageRules (ctx: Context): Finding[] {
   const built = ctx.config.build !== undefined
   // Orivon finds a site's manifest by the link in a page; an integration's folder is added from the browser's own screens.
   const askedForLink = !built && declaredIntegrations(ctx.manifest).length === 0
-  const hostsAdmitted = admitsOtherHosts(policy.scriptSources)
+  const otherHostsRefused = refusesOtherHostScripts(ctx.target)
   const found: Finding[] = []
   const unlinked: string[] = []
   for (const path of pages) {
@@ -139,7 +151,7 @@ export function pageRules (ctx: Context): Finding[] {
       found.push(warning(path, words.pageNotUtf8))
       continue
     }
-    const read = readFindings(text, path, built, hostsAdmitted)
+    const read = readFindings(text, path, built, otherHostsRefused)
     found.push(...limited(read.found, path))
     // A built tree always has the link; for a project with no build, the page is where it is written.
     if (!read.linked && askedForLink) unlinked.push(path)

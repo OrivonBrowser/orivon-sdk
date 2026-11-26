@@ -61,6 +61,23 @@ describe('the committed trees as written', () => {
     expect(pageRules(over(tree('next-export'), TARGET, BUILT)).filter((one) => one.file === 'index.html')).toEqual(['self.__next_f=self.__next_f||[]', 'self.__next_f.push([1,"0:[\\"$\\",\\"main\\"...', 'self.__next_f.push([1,"done"])'].map((start) => inline(1, start, true)))
   })
 
+  it('says move the script, not run the build again, for a built page the build cannot fit: its base points outside the site', () => {
+    const text = page('<script>run()</script>\n<button onclick="go()">go</button>\n', '<base href="https://elsewhere.example/">\n')
+    const fits = fitPage(text, 'index.html')
+    expect(fits.files).toEqual([])
+    const said = fits.findings.find((one) => one.level === 'warning')
+    expect(said?.what).toContain('<base')
+    const expected = [inline(9, 'run()'), handler(10, 'button', 'onclick'), warning('index.html', said?.what ?? '')]
+    expect(findings({ 'index.html': text }, TARGET, BUILT)).toEqual(expected)
+    expect(findings({ 'index.html': text })).toEqual(expected)
+  })
+
+  it('says run the build again for a built page only when the build would move something on it', () => {
+    expect(fitPage(page('<script>run()</script>\n'), 'index.html').files).not.toEqual([])
+    expect(findings({ 'index.html': page('<script>run()</script>\n') }, TARGET, BUILT)).toEqual([inline(8, 'run()', true)])
+    expect(findings({ 'index.html': page('<script>run()</script>\n', '<base href="https://elsewhere.example/">\n') }, TARGET, BUILT).filter((one) => one.level === 'problem')).toEqual([inline(9, 'run()')])
+  })
+
   it('names an on... attribute with its element, its event and its line, on a stylesheet link as well as a button', () => {
     expect(pageRules(over(tree('handlers')))).toEqual([handler(5, 'link', 'onload'), handler(8, 'button', 'onclick'), noLink('index.html')])
     expect(pageRules(over(tree('handlers'), TARGET, BUILT))).toEqual([handler(5, 'link', 'onload', true), handler(8, 'button', 'onclick', true)])

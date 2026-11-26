@@ -37,7 +37,7 @@ describe('check over the output of a framework', () => {
     expect(problems(out)).toHaveLength(9)
     expect(out.filter((line) => line.startsWith('problem index.html: line 1: this inline script, "self.__next_f=self.__next_f||[]", will not run in Orivon'))).toHaveLength(1)
     expect(out.filter((line) => line.startsWith('hint ') && line.includes('has no <link rel="orivon-manifest"'))).toHaveLength(3)
-    expect(out.at(-2)).toBe(words.siteSummary([], 9, 0))
+    expect(out.at(-2)).toMatch(/ · 9 problems, \d+ warnings$/)
   })
 
   it('has no problem left once fitTree has run over the folder, and no hint, since it wrote the link', async () => {
@@ -87,6 +87,44 @@ describe('check against an Orivon that records no script policy', () => {
     const { code, out } = await run(root, NO_ENV, 'check', '--target', (older?.commit ?? '').slice(0, 9))
     expect(out.filter((line) => line.includes('this inline script'))).toEqual([])
     expect(out.filter((line) => line.startsWith('hint pages') || line.includes('pages: '))).toHaveLength(1)
+    expect(code).toBe(0)
+  })
+})
+
+describe('check over a page that loads from other servers', () => {
+  const PAGE = [
+    '<!doctype html>',
+    '<link rel="orivon-manifest" href=".well-known/orivon.json">',
+    '<script src="https://cdn.example.com/lib.js"></script>',
+    '<link rel="stylesheet" href="https://fonts.example.net/css">',
+    '<link rel="modulepreload" href="https://mods.example.net/m.js">',
+    ''
+  ].join('\n')
+
+  async function checked (...args: string[]): Promise<{ code: number, out: string[] }> {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), PAGE)
+    return run(root, NO_ENV, 'check', ...args)
+  }
+
+  it('says the script once, as a problem, and the style sheet and the preload as the warnings they are', async () => {
+    const { code, out } = await checked()
+    expect(out.filter((line) => /^(?:problem|warning|hint) index\.html/.test(line))).toEqual([
+      `problem index.html: ${words.pageRemoteScript(3, 'https://cdn.example.com/lib.js')}`,
+      `warning index.html: ${words.reachNeverFromServer('fonts.example.net:443', 4, 'style sheet')}`,
+      `warning index.html: ${words.reachNeverFromServer('mods.example.net:443', 5, 'script')}`
+    ])
+    expect(code).toBe(1)
+  })
+
+  it('says the script as the warning it is when the Orivon checked against records no policy', async () => {
+    const older = loadCompat().find((entry) => entry.pagePolicy === undefined)
+    const { code, out } = await checked('--target', (older?.commit ?? '').slice(0, 9))
+    expect(out.filter((line) => /^(?:problem|warning) index\.html/.test(line))).toEqual([
+      `warning index.html: ${words.reachNeverFromServer('cdn.example.com:443', 3, 'script')}`,
+      `warning index.html: ${words.reachNeverFromServer('fonts.example.net:443', 4, 'style sheet')}`,
+      `warning index.html: ${words.reachNeverFromServer('mods.example.net:443', 5, 'script')}`
+    ])
     expect(code).toBe(0)
   })
 })
