@@ -61,7 +61,7 @@ The first is a page or a style sheet that loads an image, a font or other media 
 warning about/index.html: line 5: this page loads "./assets/app.js", which is "about/assets/app.js" in the site folder, and no such file is there: an installed site answers only the files it holds, so the script will not load and nothing it does will happen; a relative address is read from the folder of its page, or from the one its <base href> names
 ```
 
-A script or a style sheet whose address leads to a file the folder does not hold. A page reads a relative address from its own folder, so one written for a page at the root leads nowhere from a page in a folder. Put the file where the line says, or change the address. Images and fonts are not checked.
+A script or a style sheet whose address leads to a file the folder does not hold. A page reads a relative address from its own folder, so one written for a page at the root leads nowhere from a page in a folder. Put the file where the line says, or change the address; [the routing page](site-routing.md#addresses-of-scripts-and-style-sheets) gives each framework's setting for addresses beside the page. Images and fonts are not checked.
 
 ## A page with no visitor page
 
