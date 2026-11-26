@@ -154,7 +154,10 @@
       note = WORDS.selected
       render()
       field.focus()
-      field.select()
+      // The whole address is selected backwards, so that Firefox and WebKit keep the caret and the view at its start where select() would
+      // scroll a long one to its end; Chromium keeps the view where it was, so that one is put back.
+      field.setSelectionRange(0, address.length, 'backward')
+      field.scrollLeft = 0
     }
 
     function copy () {
@@ -248,7 +251,9 @@
       const heading = el('h1', 'title', WORDS.title)
       heading.setAttribute('id', 'title')
       heading.setAttribute('tabindex', '-1')
-      box.append(brand, heading, status, list, slot)
+      const stack = el('div', 'stack')
+      stack.append(brand, heading, status, list, slot)
+      box.append(stack)
       return { box, focus: heading }
     }
 

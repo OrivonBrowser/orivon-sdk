@@ -49,9 +49,9 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 
 - **The page** says "You are accessing a Web3site" and has **Open in Orivon**, a link to `orivon:open?u=<address>` drawn as a button, and a text button to
   continue. The states are core.js's: opening, "Orivon is opening <name>. You can close this tab." (with Download Orivon, Try again and Continue), "Did Orivon
-  open?" and "Orivon is not installed". Each change is announced through one `role="status"` element. There is no close control and Escape does nothing.
+  open?" and "Orivon is not installed". Each change is announced through one `role="status"` element. There is no close control and Escape does nothing. The page stands in the middle of the window, a little above its middle, and where the window is shorter than the page it starts at the top and scrolls.
 - **Without an address to hand over** (an ordinary domain with no `data-address`, or an address the browser would refuse) it offers **Download Orivon** and
-  **Copy this address**; where the clipboard is refused, the address is shown selected in a read-only field.
+  **Copy this address**; where the clipboard is refused, the address is shown selected, from its start, in a read-only field.
 - **A phone** (`navigator.userAgentData.mobile`, else `Mobi` in the user agent) goes straight to the download address, which says to open the address on a
   computer; the `orivon:` link is not tried.
 - **Continue** records the choice and loads the page again, so the site starts as it would have. Where nothing can remember the choice (session storage and the

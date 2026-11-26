@@ -184,6 +184,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The visitor page of `@orivon/site` (`gate/`) stands in the middle of the window, a little above its middle, in place of a column that
+  started a tenth of the window's height from the top: the page grows and shrinks around that middle as its state changes, and a window shorter than the page
+  starts it at the top with its padding and scrolls. A long address shown in the field after a refused copy shows its start. The words,
+  the colours, the widths, the card and the chip do not change, and neither does `core.js`; the bundle hash of a built site moves with
+  `gate.js` and `gate.css`.
 - `loadEntry` runs the classic scripts of a page in a `node:vm` scope made for each load (`window`, `orivonIntegration`,
   `console`, the timers and `URL`), so a page whose scripts declare top-level names loads twice in one process; what
   such a script provides is answered with arrays, objects and errors of the test process, which the browser's checks read.
