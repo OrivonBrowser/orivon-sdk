@@ -58,6 +58,14 @@ describe('stagedManifest', () => {
     })
   })
 
+  it('keeps the runtime of @orivon/site where it is and moves only the testing half', () => {
+    const exports = stagedManifest('site', source('site'), {})['exports']
+    expect(exports).toEqual({
+      '.': { types: './src/index.d.ts', default: './src/index.js' },
+      './testing': { types: './dist/src/testing/index.d.ts', default: './dist/src/testing/index.js' }
+    })
+  })
+
   it('names the repository that builds it when the build runs in GitHub Actions, and none otherwise', () => {
     expect(stagedManifest('contracts', source('contracts'), {})['repository']).toBeUndefined()
     const env = { GITHUB_REPOSITORY: 'example/sdk', GITHUB_SERVER_URL: 'https://github.com' }
@@ -101,7 +109,7 @@ describe('stagePackages', () => {
     expect(problems).toEqual([])
     expect(readFileSync(join(folders.sdk, 'skills', 'orivon-integration', 'SKILL.md'), 'utf8')).toBe('# skill\n')
     expect(existsSync(join(folders.sdk, 'templates', 't', 'a.txt'))).toBe(true)
-    for (const name of ['contracts', 'standards', 'integration'] as const) expect(existsSync(join(folders[name], 'NOTICE')), name).toBe(true)
+    for (const name of ['contracts', 'standards', 'integration', 'site'] as const) expect(existsSync(join(folders[name], 'NOTICE')), name).toBe(true)
     expect(existsSync(join(folders.contracts, 'skills'))).toBe(false)
   })
 

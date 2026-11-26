@@ -1,4 +1,4 @@
-// The four packages release together: each package.json carries the root's
+// The five packages release together: each package.json carries the root's
 // version, so a release is one number and the compatibility table has one row.
 // The line that says which Orivon version and commit the copies came from is
 // read from SOURCE.json and must be the same on every page that states it.
@@ -8,7 +8,7 @@ import type { Problem } from './lib.ts'
 import { COMPAT_PAGES, compatLine, findCompatLine } from './sync/readme-line.ts'
 import { SOURCE_FILE, parseSourceFile, readSourceText } from './sync/source-file.ts'
 
-export const PACKAGES = ['contracts', 'standards', 'integration', 'sdk'] as const
+export const PACKAGES = ['contracts', 'standards', 'integration', 'site', 'sdk'] as const
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 

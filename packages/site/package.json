@@ -1,0 +1,30 @@
+{
+  "name": "@orivon/site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "What a Web3site's page imports to find window.orivon, follow its permissions, hear the links sent to it and word errors",
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
+    }
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dependencies": {
+    "@orivon/contracts": "0.0.0",
+    "@orivon/integration": "0.0.0",
+    "@orivon/standards": "0.0.0"
+  }
+}

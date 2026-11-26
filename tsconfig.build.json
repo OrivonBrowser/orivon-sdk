@@ -17,6 +17,7 @@
     "packages/standards/src/**/*.ts",
     "packages/standards/generated/**/*.ts",
     "packages/integration/src/test-host/**/*.ts",
+    "packages/site/src/testing/**/*.ts",
     "packages/sdk/src/**/*.ts"
   ]
 }

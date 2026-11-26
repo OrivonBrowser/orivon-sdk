@@ -1,4 +1,4 @@
-// `npm run verify:packed`: the four packages built, staged, packed, and then used the way a developer who installed
+// `npm run verify:packed`: the five packages built, staged, packed, and then used the way a developer who installed
 // them would: a project that holds only the tarballs compiles one import of each library under a strict NodeNext
 // `tsconfig.json`, and the packed `orivon-sdk` writes a project, checks, tests and packs it on its own. This is the
 // release's proof that what is published works without this repository; it publishes nothing.
@@ -18,16 +18,20 @@ export const TEMPLATE = 'name-resolution'
 /** The file that makes the folder `@orivon/sdk` carries a skill Claude Code loads. */
 export const SKILL_FILE = 'skills/orivon-integration/SKILL.md'
 
-/** What the consumer project compiles: one import of each library, the runtime, and the globals the contracts bring. */
+/** What the consumer project compiles: one import of each library, the page runtimes, and the globals the contracts bring. */
 export const CONSUMER_SOURCE = `import type { OrivonIntegrationHost } from '@orivon/contracts'
 import { createOfficialRegistry } from '@orivon/standards'
 import { CODE_META } from '@orivon/standards/codes'
 import compat from '@orivon/standards/compat' with { type: 'json' }
 import { defineIntegration, refuse } from '@orivon/integration'
 import { createTestHost } from '@orivon/integration/test-host'
+import { explain, getOrivon, grants, siteState } from '@orivon/site'
+import { createFakeOrivon } from '@orivon/site/testing'
 
 export const known: number = (createOfficialRegistry().lookup('NAMES_0_3') === null ? 0 : 1) + Object.keys(CODE_META).length + compat.entries.length
 export const testHost: typeof createTestHost = createTestHost
+export const siteApi: [typeof explain, typeof getOrivon, typeof siteState, typeof createFakeOrivon] = [explain, getOrivon, siteState, createFakeOrivon]
+export const grantsLoaded: boolean = grants.get().loaded
 export const host: OrivonIntegrationHost | undefined = typeof window === 'undefined' ? undefined : window.orivonIntegration
 
 defineIntegration({

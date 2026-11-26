@@ -24,13 +24,13 @@ describe('wantedFiles', () => {
   })
 })
 
-describe('the four packages as published', () => {
+describe('the five packages as published', () => {
   it('compile for a consumer under a strict NodeNext tsconfig, and the packed orivon-sdk writes, checks, tests and packs a project on its own', async () => {
     const stage = mkdtempSync(join(tmpdir(), 'orivon-sdk-stage-'))
     try {
       const result = await verifyPacked(REPO_ROOT, { stage: join(stage, 'release') })
       expect(result.problems, result.problems.join('\n')).toEqual([])
-      expect(result.tarballs).toHaveLength(4)
+      expect(result.tarballs).toHaveLength(5)
       expect(result.steps.some((step) => step.includes('the consumer project compiles'))).toBe(true)
       expect(result.steps.some((step) => step.includes('the packed orivon-sdk wrote, checked, tested and packed'))).toBe(true)
     } finally {
