@@ -263,6 +263,14 @@ describe('init in a project, with plain HTML', () => {
     expect((await init(root)).code).toBe(0)
   })
 
+  it('refuses an orivon-gate that is a file, since nothing can be copied into it', async () => {
+    const root = copyOf('plain')
+    writeFileSync(join(root, 'public', 'orivon-gate'), 'mine\n')
+    const before = snapshot(root)
+    expect((await init(root)).out).toEqual([words.findingLine({ level: 'problem', file: 'public/orivon-gate', what: words.initVisitorTaken })])
+    expect(snapshot(root)).toEqual(before)
+  })
+
   it('copies nothing for a framework with a build, whose pages `build` gives the visitor page', async () => {
     const root = copyOf('vite')
     expect((await init(root)).code).toBe(0)

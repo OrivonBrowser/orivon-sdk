@@ -71,14 +71,18 @@ export function visitorTaken (output: string, files: readonly BundleFile[]): Fin
   return taken ? [problem(`${output}/${VISITOR_FOLDER}`, words.buildVisitorTaken)] : []
 }
 
-/** Whether the site folder at `siteDir` holds an `orivon-gate/` with anything in it but the package's own files, which a copy must not write over or beside. */
+/** Whether the site folder at `siteDir` holds an `orivon-gate` with anything in it but the package's own files, or that is no folder: a copy must not write over or beside what is there. */
 export function visitorFolderTaken (siteDir: string): boolean {
   const folder = join(siteDir, VISITOR_FOLDER)
   if (!existsSync(folder)) return false
-  return readdirSync(folder, { recursive: true, withFileTypes: true }).some((entry) => {
-    const absolute = join(entry.parentPath, entry.name)
-    return !entry.isFile() || isForeign(relative(siteDir, absolute).split(sep).join('/'), absolute)
-  })
+  try {
+    return readdirSync(folder, { recursive: true, withFileTypes: true }).some((entry) => {
+      const absolute = join(entry.parentPath, entry.name)
+      return !entry.isFile() || isForeign(relative(siteDir, absolute).split(sep).join('/'), absolute)
+    })
+  } catch {
+    return true
+  }
 }
 
 /** The one of the five files that the project path `path` is the vendored copy of, when its last two parts are `orivon-gate/<name>`. */
