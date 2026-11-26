@@ -1,4 +1,5 @@
 // What `dev` prints: the steps in the browser, and the recipe for an Orivon that cannot load a folder.
+import { shown } from './shared.ts'
 import { ORIVON_ADD_FOLDER, ORIVON_CARD_HASH_LABEL, ORIVON_RELOAD, ORIVON_SETTING, ORIVON_SETTING_PATH, ORIVON_UNPACKED_VIEW } from './folder.ts'
 
 export const devHash = (bundleHash: string): string => `${ORIVON_CARD_HASH_LABEL} ${bundleHash}`
@@ -25,10 +26,33 @@ export const devWatching = (site: string): string => `Watching ${site}; press Ct
 export const devNoPackageName = 'id is not a package name, so there is no last label to name the recipe after'
 export const devNoPort = 'no free port between 8900 and 8999 for the recipe'
 export const devWatchFailed = (reason: string): string => `cannot watch the site folder: ${reason}`
-export const devSiteLater = 'in this version orivon-sdk dev does not serve a project with a build: that arrives with the proxy to your dev server, so until then run orivon-sdk build to make the site and orivon-sdk check to read its manifest'
 /** The command that serves a site folder on this computer alone, and the address it answers at: what `dev` says to a site and a site template's README repeats. */
 export const devServeCommand = (folder: string, port: number): string => `python3 -m http.server ${String(port)} --bind 127.0.0.1 --directory ${folder}`
 export const devServeAddress = (port: number): string => `http://127.0.0.1:${String(port)}/`
 /** What `dev` says in a project with no build whose manifest declares no integration: a site is opened from an address on this computer, so it is served, and Orivon asks once. */
 export const devSiteFolder = (folder: string, port: number): string =>
   `this Web3site has no integration to load: serve ${folder} from this computer with any static file server, for instance ${devServeCommand(folder, port)}, and open ${devServeAddress(port)} in Orivon, which asks once and lets the page use what its manifest declares until Orivon closes`
+
+/** What `dev` says in a project with a build: the command it starts, where the dev server answers, and the address to open in Orivon. */
+export const devStarting = (command: string): string => `Starting your dev server: ${command}`
+export const devAnswersAt = (url: string): string => `Your dev server answers at ${url}`
+export const devOpen = (address: string, started: boolean): string =>
+  `Open ${address} in Orivon and answer its question once. ${started ? 'Ctrl+C stops both.' : 'Ctrl+C stops this proxy and leaves your dev server running.'}`
+/** Said once, after ten seconds with no answer: where it waits, and that `dev.url` is what names that address. */
+export const devWaiting = (url: string): string =>
+  `Still waiting for a dev server at ${url}: dev.url in orivon-sdk.json names that address, so your dev server must answer there, or dev.url must name where it does. Ctrl+C stops.`
+export const devServerEnded = (code: number): string => `Your dev server exited with ${String(code)}, so the proxy is closed.`
+export const devServerSignalled = (signal: string): string => `Your dev server was ended by ${signal}, so the proxy is closed.`
+
+/** What stops `dev` in a project with a build. */
+export const devNoDevSection = 'orivon-sdk.json has a build and no dev section: add dev.command, the command that starts your dev server, and dev.url, the address it answers at (orivon-sdk init writes both for the framework it detects); orivon-sdk build and then orivon-sdk preview need no dev server'
+export const devPortInUse = (port: number): string =>
+  `port ${String(port)} on 127.0.0.1 is in use, so nothing was started: stop what holds it, or set dev.port in orivon-sdk.json to another (Orivon keeps a site's grant for its address, so a changed port asks again)`
+export const devListenFailed = (port: number, reason: string): string => `cannot listen on 127.0.0.1:${String(port)}: ${reason}`
+export const devServerNotStarted = (command: string, reason: string): string => `dev.command ${shown(command)} could not be started: ${reason}`
+export const devServerEndedFirst = (command: string, code: number, url: string): string =>
+  `dev.command ${shown(command)} exited with ${String(code)} before anything answered at ${url}: fix what it printed above, then run orivon-sdk dev again`
+export const devServerSignalledFirst = (command: string, signal: string, url: string): string =>
+  `dev.command ${shown(command)} was ended by ${signal} before anything answered at ${url}: run orivon-sdk dev again`
+export const devFlagWithBuild = (flag: string): string => `${flag} is for a project with no build, whose folder dev loads in Orivon: a project with a build runs its dev server instead`
+export const devFlagNeedsBuild = (flag: string): string => `${flag} is for a project with a build, whose dev server dev starts: this project has none`
