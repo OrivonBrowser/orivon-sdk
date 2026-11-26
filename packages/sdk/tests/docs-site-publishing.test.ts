@@ -5,17 +5,19 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { CarReader } from '@ipld/car'
 import { describe, expect, it, vi } from 'vitest'
-import { parseConfig } from '../packages/sdk/src/config.ts'
-import * as words from '../packages/sdk/src/words.ts'
-import { pagesBuilt } from '../packages/sdk/tests/build-support.ts'
-import { frozenCopy, run } from '../packages/sdk/tests/bundle-support.ts'
-import { REPO_ROOT } from './lib.ts'
+import { parseConfig } from '../src/config.ts'
+import * as words from '../src/words.ts'
+import { pagesBuilt } from './build-support.ts'
+import { frozenCopy, run } from './bundle-support.ts'
 
 // Packing writes a CAR and builds run a command of their own: on a loaded machine that takes longer than five seconds.
 vi.setConfig({ testTimeout: 60_000 })
 
+/** The root of this repository, from this file's place. */
+const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (): Promise<string> => read('docs/site-publishing.md')
 const NO_KUBO = { PATH: '/nonexistent' }
@@ -74,6 +76,12 @@ describe('site-publishing.md, what pack prints and writes', () => {
     expect(after.cid).not.toBe(before.cid)
     expect(after.hash).not.toBe(before.hash)
     expect(await page()).toContain('a changed byte gives another bundle hash and another CID')
+  })
+
+  it('names the flags Kubo is asked the CID with, which `pack --kubo` passes it', async () => {
+    expect(await read('packages/sdk/src/kubo.ts')).toContain("run(['add', '--only-hash', '-r', '-H', '--cid-version=1', '-Q', folder])")
+    expect(await page()).toContain('`ipfs add --only-hash -r -H --cid-version=1`')
+    expect(await read('docs/cli.md')).toContain('**`--kubo`:** also asks Kubo for the CID.')
   })
 
   it('says the Store lists integrations and a site is published as the folder pack writes, as `listing` says it', async () => {
