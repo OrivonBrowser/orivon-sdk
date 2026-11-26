@@ -134,7 +134,7 @@ flowchart LR
 
 ## Documentation
 
-These are the fourteen developer pages, each true for the Orivon named at the top of this page.
+These are the sixteen developer pages, each true for the Orivon named at the top of this page.
 
 | | Page | Read it to |
 |---|---|---|
@@ -145,9 +145,11 @@ These are the fourteen developer pages, each true for the Orivon named at the to
 | | [Name resolvers](docs/name-resolvers.md) | Know what the browser keeps of a resolver's answer |
 | | [Own codes](docs/own-codes.md) | Define a code of your own, end to end |
 | | [Hosting](docs/hosting.md) | Choose page, component or data, and know what each cannot do |
+| | [Pages and routes of a site](docs/site-routing.md) | Know which file Orivon answers for each address of an installed site |
 | **Test** | [Testing](docs/testing.md) | Run the official test vectors in Node |
 | | [Debugging](docs/debugging.md) | Read the browser's log lines and `orivon://report` |
 | **Ship** | [Publishing](docs/publishing.md) | List in the Store, update, and stay reachable |
+| | [Publishing a site](docs/site-publishing.md) | Go from a built folder to an address someone can open |
 | | [Getting judged](docs/getting-judged.md) | Know how a Web3 Score provider rates you |
 | | [Versioning](docs/versioning.md) | Match an SDK version to an Orivon |
 | **Look up** | [The command line](docs/cli.md) | Find every command, flag and exit code |

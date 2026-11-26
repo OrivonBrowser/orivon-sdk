@@ -1,0 +1,100 @@
+# Pages and routes of a site
+
+For a developer whose site has a client-side router or several HTML pages: which file Orivon answers for each address of an installed site, and what that asks of your build.
+
+An installed site is one a person accepted in Orivon's install question. Orivon then answers its addresses from the files of its bundle (the files `orivon-sdk hash` declares) and from nothing else. Everything here holds for the Orivon this SDK version is synced to: `orivon-sdk --version`, `orivon-sdk doctor` and the first line `preview` prints name it ([versioning.md](versioning.md#the-orivon-it-is-synced-to)). `orivon-sdk preview` answers with the same code, so it shows you each row below before you publish ([cli-site.md](cli-site.md#preview)).
+
+## What each kind of address gets
+
+<!-- routing-table:begin -->
+
+Answers of Orivon at e45fe72ce (no release), asked of a bundle of `index.html`, `contact.html`, `about/index.html`, `assets/app.js`, `docs/a b.css` and `.well-known/orivon.json`. The folder also holds `.env` and `.git/config`, which a bundle leaves out.
+
+| A request for | Address | A page load gets | A script, a style sheet or `fetch()` gets |
+|---|---|---|---|
+| The root | `/` | 200, the entry | 200, the entry |
+| The root, when the entry is `app/index.html` | `/` | 302 to `/app/index.html` | 302 to `/app/index.html` |
+| A hash route | `/#/about` | 200, the entry | 200, the entry |
+| A file the site holds | `/assets/app.js` | 200, that file | 200, that file |
+| The same, with a query | `/assets/app.js?v=3` | 200, that file | 200, that file |
+| A page that is a file in a folder | `/about/index.html` | 200, that file | 200, that file |
+| A file whose name needs an escape | `/docs/a%20b.css` | 200, that file | 200, that file |
+| The manifest | `/.well-known/orivon.json` | 200, that file | 200, that file |
+| A route no file names | `/inbox/42` | 200, the entry | 404 |
+| A route with a dot in its query | `/people?name=jane.doe` | 200, the entry | 404 |
+| A route whose last part has a dot | `/people/jane.doe` | 404 | 404 |
+| A page file, without its extension | `/contact` | 200, the entry | 404 |
+| A folder | `/about/` | 200, the entry | 404 |
+| A folder, without its slash | `/about` | 200, the entry | 404 |
+| A file the site does not hold | `/missing.js` | 404 | 404 |
+| A name the bundle leaves out | `/.env` | 404 | 404 |
+
+<!-- routing-table:end -->
+
+The table follows the SDK's sync: a test asks that Orivon's decision for each row and fails when this page differs, so the table is written again when the SDK is synced to another Orivon, and the rows for a folder are the ones to read twice.
+
+- **A page load** is the browser opening an address: typed, followed from a link, or reloaded. Orivon tells it by `Sec-Fetch-Mode: navigate` or, where that header is missing, by `Upgrade-Insecure-Requests: 1` with an `Accept` that names `text/html`. Everything else is the last column: a `<script>`, a style sheet, an image, an `import()` or a `fetch()`. A plain `curl` is the last column too; ask as a page load with `curl -H 'Sec-Fetch-Mode: navigate' http://127.0.0.1:4781/inbox/42`.
+- **A route** is an address whose last part has no `.`. One that no file names is answered with the entry, to a page load only.
+- **A file** is answered with itself when its name is the one the bundle holds it under: a name that needs an escape is asked for by it (`/docs/a%20b.css`), and a query is ignored. What the bundle leaves out, a name that starts with a dot apart from `.well-known/`, is no file there: it is answered 404, or as a route (the entry) when its last part has no `.` and the request is a page load.
+- **A folder** is a row to read twice. This Orivon answers it as the table says; a later Orivon may answer `/about/` with the folder's own `about/index.html`, and the SDK follows when it is synced there. A link that names the file (`/about/index.html`, `/contact.html`) is the row "A file" and does not depend on it.
+- **The part after `#`** never reaches Orivon, so every hash route is the root.
+- **An entry in a folder** (the manifest's `entry`, such as `app/index.html`): the root moves to it, so that its relative addresses resolve from its own folder.
+
+## A single-page app with a router
+
+A router that writes `/inbox/42` in the address bar (the history API) works: a reload, or a link followed from outside, is a page load of a route, so Orivon answers with the entry and your router reads the address. Three things to know:
+
+- Your own request for the same address is not a page load: `fetch('/inbox/42')` is answered 404.
+- A route whose last part has a dot (`/people/jane.doe`, `/v1.2`) is read as a file name and answered 404 to a page load. Put the value in the query (`/people?name=jane.doe`) or after the `#`.
+- The entry is `index.html` unless the manifest's `entry` names another ([cli-site.md](cli-site.md#build)). It is what every route starts, so it must load the whole app.
+
+A hash router (`/#/about`) needs none of this: the root is answered and your router reads what follows. It works however the site is opened.
+
+## A site of several HTML pages
+
+Each page is a file of the bundle and is answered at the name it has: `contact.html` at `/contact.html`, `about/index.html` at `/about/index.html`.
+
+- **`/contact` is not `contact.html`.** It is a route, so a page load gets the entry. Link with the extension, or let a client-side router take the click.
+- **`/about/` follows the folder rows.** Until they say a folder gets its own `index.html`, link to `about/index.html`.
+- **What a framework writes.** Next.js writes `about.html` unless `trailingSlash: true`, which writes `about/index.html`. Astro writes `about/index.html` unless `build.format: 'file'`, which writes `about.html`. The next section says why that matters.
+
+## Addresses of scripts and style sheets
+
+A built page names its scripts and style sheets by address. One that starts with `/` (`/assets/app.js`) is read from the root of the place that serves the site. One that does not (`./assets/app.js`, `assets/app.js`) is read beside the page. One build is opened in more than one place: at the root of an address of its own (a name), and, for a visitor in another browser who continues on [the visitor page](cli-site.md#the-visitor-page), under a path: a gateway's `/ipfs/<cid>/`, or the `gate.mount` you name, such as `/repo`. Under a path a root-absolute address leaves the site: the file is not found, and in the builds measured the page stays blank and no message says why: the only trace is the 404s of the browser's network panel. `preview` serves the root of an address, so it cannot show that; the settings below are how you avoid it.
+
+| Framework | Setting that makes asset addresses relative |
+|---|---|
+| Next.js | `output: 'export'` and `assetPrefix: '.'` in `next.config.*` |
+| Nuxt | `NUXT_APP_BASE_URL=./` in the environment of the build |
+| SvelteKit | `@sveltejs/adapter-static`, with `paths.relative` left at its default, `true` |
+| Astro | `build: { assetsPrefix: '.' }` in `astro.config.*` |
+| React Router | `ssr: false` in `react-router.config.ts` and `base: './'` in `vite.config.ts` |
+| Gatsby | none: Gatsby documents `pathPrefix` for a sub-path only (not confirmed) |
+| Angular | `<base href="./">` in `src/index.html` (not confirmed) |
+| Create React App | `"homepage": "."` in `package.json` |
+| Parcel | `--public-url ./` in the build command |
+| Vite | `base: './'` in `vite.config.*` |
+| plain HTML | every address written without a leading slash |
+
+`orivon-sdk init` prints the row of your framework. The rows of Gatsby and Angular are not confirmed against the framework's current documentation. What was built and opened in Orivon:
+
+- **Next.js with no `assetPrefix`**, and **Astro with no setting**, work at the root of an origin (a name) and not under a path.
+- **Nuxt works at the root of an origin only.** With `NUXT_APP_BASE_URL=./` the site works at the root of an origin; under a path the router replaces the address, so a later chunk and a reload answer 404 and the site does not work there.
+- **A page in a folder is blank.** With the settings above, a page at the root of the site, or a page that is a file beside the asset folder (`about.html` beside `_next/`), finds its files at both places. A page at `about/index.html` names `./_next/...` or `./_astro/...`, which is read as `/about/_next/...`, a file the site lacks. So leave `trailingSlash` at its default, `false`, in Next.js, and give Astro `build.format: 'file'`.
+- **A `public/` file named in a component** (`/next.svg` in Next.js, `/favicon.svg` in Astro) stays root-absolute with the setting, so under a path it is not found.
+- **Not measured** (provisional): a page in a folder for any other row. Build a site of two pages with it, run `preview`, and open each page in Orivon.
+
+## Seeing it before you publish
+
+`orivon-sdk preview` serves your site folder on 127.0.0.1 and answers each address with the table's decision. Open the address it prints in Orivon, which asks once, and walk through the site. Each request is a line:
+
+```
+GET /inbox/42  200  index.html (the entry: no file at this path)
+GET /missing.js  404
+```
+
+A 404 on a script or a style sheet is a file the site lacks, or an address that left the folder. A 404 on a page load is a route with a dot, or a name the bundle leaves out. `preview` reads the folder once, when it starts: start it again after a build ([cli-site.md](cli-site.md#preview)).
+
+---
+
+[All docs](../README.md#documentation)
