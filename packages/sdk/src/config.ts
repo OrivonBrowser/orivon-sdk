@@ -83,7 +83,7 @@ const TOP_KEYS = ['sdk', 'site', 'out', 'orivon', 'build', 'dev', 'manifest', 'g
 const BUILD_KEYS = ['command', 'output']
 const DEV_KEYS = ['command', 'url', 'port']
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]']
-const PORT_RANGE = { min: 1024, max: 65535 } as const
+export const PORT_RANGE = { min: 1024, max: 65535 } as const
 const LISTING_TEXT_KEYS = ['title', 'description', 'git', 'reproduce', 'license', 'changelog', 'bzz', 'picture'] as const
 const LISTING_KEYS = [...LISTING_TEXT_KEYS, 'screenshots']
 

@@ -16,6 +16,7 @@ const HELP = [
   '  listing [--interactions-id <n>] [--config <path>]                                              write the Store listing draft for the packed bundle and say whether the Store\'s reader accepts it',
   '  test [--live] [--code <CODE>] [--entry <id>] [--config <path>]                                 run the official vectors of each code a page integration declares, through the browser\'s own host and runner',
   '  dev [--no-watch] [--recipe] [--config <path>]                                                  keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon',
+  '  preview [--port <n>] [--quiet] [--config <path>]                                               serve the site folder on 127.0.0.1 and answer each path the way Orivon answers an installed site',
   '',
   '  --version, -v                                                                                  print the SDK version and the Orivon it is synced to',
   '',
@@ -170,5 +171,28 @@ describe('the sentences the command line prints', () => {
     expect(words.configGateMount('repo')).toBe('gate.mount must be the path the site is served under on an ordinary host: it starts with "/" and holds no "?" or "#", such as "/repo", got "repo"')
     expect(words.configGateUnchecked('ENOENT')).toBe('gate.address and gate.mount cannot be checked, since the visitor page\'s script could not be read from @orivon/site: ENOENT')
     expect(words.reachVisitorNoAddress).toBe('gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon: write one in orivon-sdk.json, as "gate": { "address": "mysite.eth" }, with the .eth name or the ipfs:// or ipns:// address the site is published at (a visitor on a gateway or an .eth gateway needs none)')
+  })
+})
+
+describe('the sentences preview prints', () => {
+  it('words the first lines, the line of a request and the problems as they always read', () => {
+    expect(words.previewServing('out/site', 'http://127.0.0.1:4781', 'Orivon at e45fe72ce (no release)')).toBe('Serving out/site at http://127.0.0.1:4781 the way Orivon at e45fe72ce (no release) answers an installed site')
+    expect(words.previewOpen).toBe('Open that address in Orivon. Ctrl+C stops it.')
+    expect(words.previewNot).toBe('It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.')
+    expect(words.previewRequest('GET', '/about/', 200, 'about/index.html')).toBe('GET /about/  200  about/index.html')
+    expect(words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute)).toBe('GET /inbox/42  200  index.html (the entry: no file at this path)')
+    expect(words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot)).toBe('GET /  200  index.html (the entry)')
+    expect(words.previewRequest('GET', '/', 302, 'app/index.html', words.previewWhyMoved)).toBe('GET /  302  app/index.html (the entry is in a folder: the address moves there)')
+    expect(words.previewRequest('GET', '/missing.js', 404)).toBe('GET /missing.js  404')
+    expect(words.previewRequest('POST', '/', 405)).toBe('POST /  405')
+    expect(words.previewRequest('GET', '/a\u0000\u00e9b', 404)).toBe('GET /a<U+0000><U+00E9>b  404')
+    expect(words.previewRequest('GET', `/${'a'.repeat(120)}`, 404)).toBe(`GET /${'a'.repeat(99)}...(121 chars)  404`)
+    expect(words.previewPortInUse(4781)).toBe('port 4781 on 127.0.0.1 is in use, so nothing was started: stop what holds it, or give another with --port (Orivon keeps a site\'s grant for its address, so a changed port asks again)')
+    expect(words.previewPortInvalid('80')).toBe('--port is "80", which is not a whole number from 1024 to 65535')
+    expect(words.previewListenFailed(4781, 'EACCES')).toBe('cannot listen on 127.0.0.1:4781: EACCES')
+    expect(words.previewDenied('not in the pinned asset set')).toBe('Orivon: not in the pinned asset set')
+    expect(words.previewGone).toBe('the file is no longer in the site folder')
+    expect(words.previewLinked).toBe('the file is now a symbolic link, which the folder held none of when it was read')
+    expect(words.previewOutside).toBe('the file is no longer inside the site folder')
   })
 })
