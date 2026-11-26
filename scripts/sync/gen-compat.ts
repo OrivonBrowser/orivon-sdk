@@ -12,6 +12,8 @@ import { readAddressRule, readFeedRule, readScoreFilesRule } from './compat-data
 import type { AddressRule, FeedRule, ScoreFilesRule } from './compat-data-rules.ts'
 import { readUnpackedHostRule } from './compat-unpacked-host.ts'
 import type { UnpackedHostRule } from './compat-unpacked-host.ts'
+import { readPagePolicy } from './compat-page-policy.ts'
+import type { PagePolicy } from './compat-page-policy.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape, readNetNeedShape } from './compat-contracts.ts'
 import { readCapabilitiesShape } from './compat-capabilities.ts'
 import type { CapabilityLevel, CapabilitySources } from './compat-capabilities.ts'
@@ -75,6 +77,8 @@ export interface CompatEntry {
   scoreFilesRule: ScoreFilesRule
   /** How a page served from a folder loaded for testing is told from any other: the protocol, the name every such host lies under and the pattern of its label (`isLoadedForTesting`, `isUnpackedHost`). */
   unpackedHostRule: UnpackedHostRule
+  /** What a registered site's pages are told to run: the sources of the `script-src` they are served with (`SCRIPT_SOURCES`), which no inline script, `on...=` attribute or script of another host is admitted by. An entry synced before the field existed says nothing. */
+  pagePolicy: PagePolicy
   /** The package whose public suffix list decides which top-level domains the internet's DNS answers (`isEngineFirstNamespace`), and the version Orivon pins it to. */
   publicSuffixList: { package: string, version: string }
   /** Whether this Orivon can load an integration from a folder on the computer (`DEVELOPER_MODE_DIR` exists at the commit). The name is the field's, not a screen's. */
@@ -121,6 +125,8 @@ export interface CompatInputs {
   /** `src/integrations/unpacked-origin.ts`, where `isUnpackedHost` is, and `src/main/integration-host/channel-failure-log.ts`, where `isLoadedForTesting` and the log that asks it are. */
   unpackedOriginSource: string
   failureLogSource: string
+  /** `src/loader/serve/csp.ts`, where the script sources of a registered site's pages are. */
+  cspSource: string
   publicSuffixVersion: string
   developerMode: boolean
   officialCodes: readonly string[]
@@ -196,6 +202,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     feedRule: readFeedRule(inputs.catalogueFeedSource, inputs.providerChecksSource, inputs.runRefusalsSource, inputs.integrationValuesSource),
     scoreFilesRule: readScoreFilesRule(inputs.scoreClientSource, inputs.providerChecksSource, inputs.scoreProviderSource),
     unpackedHostRule: readUnpackedHostRule(inputs.unpackedOriginSource, inputs.failureLogSource),
+    pagePolicy: readPagePolicy(inputs.cspSource),
     publicSuffixList: { package: readEngineFirstRule(inputs.engineRuleSource).package, version: inputs.publicSuffixVersion },
     developerMode: inputs.developerMode
   }

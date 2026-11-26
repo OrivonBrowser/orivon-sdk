@@ -3,8 +3,10 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { run, temporary } from './bundle-support.ts'
+import { digestOf } from './build-support.ts'
 import { FIXTURES } from './support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -21,13 +23,16 @@ function siteCopy (): string {
   return root
 }
 
-/** The same project with a `build`: its site folder is `out/site`, which a build makes and this moves in by hand, or leaves out. */
+/** The same project with a `build`: its site folder is `out/site`, which a build makes and this moves in by hand, with the manifest source and the record the build would have written, or leaves out. */
 function builtCopy (made = true): string {
   const root = siteCopy()
   writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'npm run build', output: 'dist' } }))
   if (made) {
     mkdirSync(join(root, 'out'))
     renameSync(join(root, 'site'), join(root, 'out', 'site'))
+    const source = readFileSync(join(root, 'out', 'site', MANIFEST))
+    writeFileSync(join(root, 'orivon.json'), source)
+    writeFileSync(join(root, 'out', 'build.json'), `${JSON.stringify({ sdk: SDK_VERSION, manifest: digestOf(source), output: digestOf(''), site: digestOf('') }, null, 2)}\n`)
   } else {
     rmSync(join(root, 'site'), { recursive: true })
   }
@@ -80,7 +85,9 @@ describe('a project with a build whose folder is not made yet', () => {
   it('names out/site in every sentence that names the folder, whatever the site key says elsewhere', async () => {
     const root = builtCopy(false)
     const missing = `problem ${MANIFEST}: ${words.manifestMissing('out/site', MANIFEST)}`
-    for (const command of ['check', 'test', 'hash', 'pack', 'listing']) expect(await run(root, NO_ENV, command), command).toEqual({ code: 1, out: [missing], err: [] })
+    for (const command of ['test', 'listing']) expect(await run(root, NO_ENV, command), command).toEqual({ code: 1, out: [missing], err: [] })
+    const unbuilt = { code: 1, out: [`problem out/build.json: ${words.buildFirst}`], err: [] }
+    for (const command of ['check', 'hash', 'pack']) expect(await run(root, NO_ENV, command), command).toEqual(unbuilt)
   })
 })
 

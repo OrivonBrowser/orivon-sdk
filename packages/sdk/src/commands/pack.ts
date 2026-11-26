@@ -3,6 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
+import { refuseStale } from '../bundle/build-record.ts'
 import { prepare, staleFindings } from '../bundle/prepare.ts'
 import type { Prepared } from '../bundle/prepare.ts'
 import { packFolder } from '../car.ts'
@@ -49,6 +50,7 @@ function kuboFinding (files: readonly PackedFile[], env: NodeJS.ProcessEnv, ours
 }
 
 export async function run (parsed: Parsed, io: Io): Promise<number> {
+  if (refuseStale(io, parsed.values['config'])) return 1
   const { findings, prepared } = await prepare(io.cwd, parsed.values['config'])
   const refused = prepared === undefined ? findings : await refusals(prepared)
   if (prepared === undefined || refused.length > 0) {

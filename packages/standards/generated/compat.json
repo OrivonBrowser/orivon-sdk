@@ -5312,7 +5312,7 @@
       "commit": "e45fe72cedcd72a1b0931894be29e065b4084aae",
       "orivonVersion": null,
       "published": false,
-      "syncedAt": "2026-11-26T16:15:14.213Z",
+      "syncedAt": "2026-11-26T18:10:19.674Z",
       "runnable": {
         "account": [
           "page"
@@ -6502,6 +6502,13 @@
         "protocol": "https:",
         "host": "unpacked.invalid",
         "slug": "^[a-z0-9](?:[a-z0-9-]{0,52}[a-z0-9])?-[0-9a-f]{8}$"
+      },
+      "pagePolicy": {
+        "scriptSources": [
+          "'self'",
+          "'unsafe-eval'",
+          "'wasm-unsafe-eval'"
+        ]
       },
       "publicSuffixList": {
         "package": "tldts",

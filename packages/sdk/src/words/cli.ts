@@ -5,6 +5,7 @@ import { shown } from './shared.ts'
 export const HELP_ROWS: readonly (readonly [string, string])[] = [
   ['init <dir> --template <name> [--<question> <answer>]... [--yes]', 'write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing'],
   ['init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]', 'add Orivon to the project in this folder: detect its framework and write orivon-sdk.json and orivon.json'],
+  ['build [--no-run] [--config <path>]', 'run the project\'s build command, copy its output to <out>/site, fit its pages and declare the bundle; --no-run builds from an output already there'],
   ['check [--target <commit|version>] [--score-hints] [--config <path>]', 'read the manifest the way the browser does and say what it refuses'],
   ['doctor [--config <path>]', 'check this computer and this project folder'],
   ['hash [--check] [--config <path>]', 'write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale'],

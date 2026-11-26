@@ -20,6 +20,10 @@ export function orList (items: readonly string[]): string {
 
 export const list = (items: readonly string[], none: string): string => (items.length === 0 ? none : items.join(', '))
 
+/** The place a sentence about a page starts with, and the clause that bounds what it says: the policy is the one of a registered site in Orivon, not of any other host. */
+export const atLine = (line: number): string => `line ${String(line)}`
+export const NOT_IN_ORIVON = 'will not run in Orivon'
+
 /** `1 file`, `2 files`: the count and its noun, which takes an `s` for any count but one. */
 export const counted = (count: number, noun: string): string => `${String(count)} ${noun}${count === 1 ? '' : 's'}`
 

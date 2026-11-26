@@ -1,0 +1,65 @@
+// What `build` says, and what the page fitting says: `fitPage` and `fitTree` make an HTML page fit the policy Orivon
+// serves a registered site under (no inline script, no `on...=` attribute), and say what they could not move. A finding
+// names its page, so each sentence starts with the line.
+import { NOT_IN_ORIVON, atLine as at, counted, shown } from './shared.ts'
+
+export const pageNotUtf8 = `is not valid UTF-8 text, so it was left as written: an inline script or an on... attribute in it ${NOT_IN_ORIVON}`
+export const pageBaseOutside = (line: number, href: string): string =>
+  `${at(line)}: <base href=${shown(href)}> points outside the site, so no relative address of this page can reach a file of the site: the page was left as written and ${NOT_IN_ORIVON}`
+export const pageImportMap = (line: number): string =>
+  `${at(line)}: an inline import map ${NOT_IN_ORIVON}: a browser reads an import map from the page only, never from a file, and the policy of a registered site refuses inline scripts, so write the addresses of the modules in full`
+export const pageSpeculationRules = (line: number): string =>
+  `${at(line)}: inline speculation rules ${NOT_IN_ORIVON}: the policy of a registered site refuses them`
+export const pageJavascriptAddress = (line: number, element: string, attribute: string): string =>
+  `${at(line)}: the ${attribute} of <${element}> is a javascript: address, which ${NOT_IN_ORIVON}: the policy of a registered site refuses it, so use an event listener`
+export const pageUnclosedScript = (line: number): string =>
+  `${at(line)}: this <script> is never closed, so no browser runs it and it was left as written: close it with </script>`
+export const pageManifestLinkElsewhere = (line: number, href: string): string =>
+  `${at(line)}: the orivon-manifest link names ${shown(href)}, which does not resolve to the .well-known/orivon.json at the root of this site, so Orivon would not find the manifest from this page: point it there, or remove it and let the link be written`
+export const pageCurrentScript = (line: number): string =>
+  `${at(line)}: this script reads document.currentScript: it still names the script element, which now has a src and no text`
+export const pageImportMeta = (line: number): string =>
+  `${at(line)}: this script reads import.meta: import.meta.url now names the file the script was moved to, not the page`
+export const pageHandlersMoved = (count: number, file: string): string =>
+  `${String(count)} on... attribute${count === 1 ? ' was' : 's were'} moved into ${file}, which attaches ${count === 1 ? 'it as a listener' : 'them as listeners'} once the page is read: this, event and return false work as they did; the attribute's own scope (document, the form and the element as bare names) does not, and an event that fires before the page is read is missed, except the load of a stylesheet or an image`
+export const pageMetaPolicyPatched = (line: number): string =>
+  `${at(line)}: the script-src of this meta policy had no 'self', which would refuse the files the scripts were moved to, so 'self' was added`
+export const pageMetaPolicyStrictDynamic = (line: number): string =>
+  `${at(line)}: the script-src of this meta policy has 'strict-dynamic', which ignores 'self', so the files the scripts were moved to are refused by it: remove the policy from the page`
+export const pageMetaPolicyUnpatched = (line: number): string =>
+  `${at(line)}: the script-src of this meta policy has no 'self' and could not be edited where it is written, so the files the scripts were moved to are refused by it: add 'self' to it`
+/** The finding is about the file that holds the name; nothing is written, so no page refers to a file that is not its own. */
+export const pageFileTaken = 'has other content, and fitting the pages of this site would write a file of this name: nothing was written; rename this file'
+
+// `orivon-sdk build`: each sentence that follows a file name (`problem dist: ...`) says what is wrong with that file, and the others stand alone.
+export const buildNone = (site: string): string => `orivon-sdk.json has no build section, so ${shown(site)} is the site as it is and there is nothing to build: orivon-sdk hash declares it`
+export const buildRunning = (command: string): string => `> ${command}`
+export const buildCommandFailed = (command: string, status: number): string => `build.command ${shown(command)} exited with ${String(status)}, so nothing was copied: fix what it printed above, then run orivon-sdk build again`
+export const buildCommandSignal = (command: string, signal: string): string => `build.command ${shown(command)} was ended by ${signal}, so nothing was copied: run orivon-sdk build again`
+export const buildCommandNotStarted = (command: string, reason: string): string => `build.command ${shown(command)} could not be started: ${reason}`
+export const buildNoOutput = 'is not a folder, so the build command wrote nothing there: set build.output in orivon-sdk.json to the folder it writes'
+export const buildNoOutputNoRun = 'is not a folder, and --no-run runs no command: build the site first, or run orivon-sdk build without --no-run'
+export const buildNoEntry = (entry: string): string => `holds no ${shown(entry)}, the entry page the manifest names: set entry in the manifest source, or build.output in orivon-sdk.json to the folder the build writes`
+export const buildSourceMissing = 'is missing: it is the manifest that orivon-sdk build writes into the site as .well-known/orivon.json, and orivon-sdk init writes one; manifest in orivon-sdk.json names another file'
+export const buildSourceAssets = 'has assets, which orivon-sdk build writes from the files of the site: remove assets from the manifest source'
+export const buildManifestReplaced = (source: string): string => `was replaced by ${source} at the root of the project, the one manifest source orivon-sdk build reads: a copy in a folder the build reads from, such as public/, is never read`
+export const buildCopied = (output: string, site: string, files: number): string => `Copied ${output} to ${site}: ${counted(files, 'file')}`
+export const buildNoPages = 'The output holds no HTML page, so no page was prepared'
+export const buildAllFit = (pages: number): string => `${pages === 1 ? 'The page already fits' : `All ${String(pages)} pages already fit`}, with the link to the manifest written`
+export const buildPrepared = (pages: number, scripts: number, handlers: number): string => {
+  const moved = [
+    ...(scripts === 0 ? [] : [`inline scripts moved into ${counted(scripts, 'file')}`]),
+    ...(handlers === 0 ? [] : [`on... attributes moved into ${counted(handlers, 'file')}`])
+  ]
+  return `Prepared ${counted(pages, 'page')}: ${moved.length === 0 ? 'nothing to move, the link to the manifest written' : moved.join(' and ')}`
+}
+
+// What a command that reads the built site says when the site was not built from this project as it stands. The file is the record `build` writes.
+export const buildFirst = 'is missing, so nothing says the site folder was built from this project as it stands: run orivon-sdk build first'
+export const buildRecordUnreadable = (reason: string): string => `is not a record orivon-sdk build wrote (${reason}): run orivon-sdk build again`
+export const buildUnfinished = 'says the last orivon-sdk build put the site folder in place and did not finish: run orivon-sdk build again'
+/** The finding is about the site folder, which `build` removes to put the built site in its place: it removes only a folder a build made. */
+export const buildSiteNotBuilt = (record: string): string => `exists and no orivon-sdk build made it (${record} is missing): build replaces this folder with the built site, so move it away or remove it, or name another out in orivon-sdk.json`
+export const buildManifestSource = (name: string): string => `manifest source ${name}`
+export const buildOutputFolder = (name: string): string => `build output ${name}`
+export const buildChanged = (what: readonly string[]): string => `the ${what.join(' and the ')} changed since orivon-sdk build made the site folder: run orivon-sdk build again`

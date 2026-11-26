@@ -1,0 +1,240 @@
+// One HTML page made to fit the policy Orivon serves a registered site under: no inline script runs and no `on...=`
+// attribute does. Each inline script that runs becomes a file beside the page, each `on...=` attribute a listener in
+// one more file, and the page gets the link a browser follows to the manifest. What cannot move is said, never guessed.
+// A pure function of the page's text: the same text gives the same bytes, and a second pass over its own result changes nothing.
+import { createHash } from 'node:crypto'
+import { hint, warning } from '../findings.ts'
+import type { Finding } from '../findings.ts'
+import * as words from '../words.ts'
+import { MARKER, eventOf, isWindowEvent, listenerFile } from './page-handlers.ts'
+import type { HandlerRow } from './page-handlers.ts'
+import { baseFolder, folderOf, isManifestLink, leadsToManifest, manifestHref, placeTag, relOf, selfInPolicy, stemOf } from './page-head.ts'
+import { readPage } from './page-read.ts'
+import type { PageElement, ReadPage, Span } from './page-read.ts'
+import { isJavascriptAddress, readsCurrentScript, readsImportMeta, scriptKind } from './page-script.ts'
+import { applySplices } from './page-splice.ts'
+import type { Splice } from './page-splice.ts'
+
+export interface PageOptions {
+  /** Text placed ahead of the first thing that runs or loads code: the first script, stylesheet, style or preload of one; else before `</head>`. */
+  aheadOfCode?: string
+  /** Text placed first in `<body>`. */
+  firstInBody?: string
+}
+
+export interface PageFile {
+  /** From the site's root. */
+  path: string
+  text: string
+}
+
+export interface FittedPage {
+  text: string
+  /** The files the page now refers to, to write beside it. */
+  files: PageFile[]
+  findings: Finding[]
+}
+
+/** The attributes of each element that a browser follows as an address, and so may run when it is a `javascript:` one. */
+const ADDRESS_ATTRIBUTES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['href', new Set(['a', 'area'])], ['xlink:href', new Set(['a'])], ['action', new Set(['form'])], ['formaction', new Set(['button', 'input'])],
+  ['src', new Set(['iframe', 'frame', 'embed'])], ['data', new Set(['object'])]
+])
+
+interface TagEdit {
+  remove: Set<string>
+  add: string[]
+  /** For a script: where its text ends, which goes with the text itself. */
+  contentEnd?: number
+}
+
+const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)
+const BLANK = /[ \t\n\f\r]/
+
+interface State {
+  source: string
+  path: string
+  page: ReadPage
+  /** The folder the page's own relative addresses resolve against. */
+  folder: string
+  stem: string
+  /** The `<base>` that applies, and the folder it resolves to; none when the page has none. */
+  base: PageElement | undefined
+  baseDir: string
+  /** False when the page's `<base>` leads outside the site: nothing can then be moved, and the page is left as it is. */
+  editable: boolean
+  tags: Map<PageElement, TagEdit>
+  files: Map<string, string>
+  found: { at: number, finding: Finding }[]
+}
+
+/** The folder a relative address written at `offset` resolves against: a `<base>` applies to what follows it. */
+function folderAt (state: State, offset: number): string {
+  const start = state.base?.open?.start
+  return start !== undefined && offset > start ? state.baseDir : state.folder
+}
+
+function tagOf (state: State, element: PageElement): TagEdit {
+  let edit = state.tags.get(element)
+  if (edit === undefined) {
+    edit = { remove: new Set(), add: [] }
+    state.tags.set(element, edit)
+  }
+  return edit
+}
+
+function note (state: State, at: number, finding: Finding): void {
+  state.found.push({ at, finding })
+}
+
+/** An inline script that runs becomes a file in the folder its addresses resolve against, and its tag takes a `src`. */
+function moveScript (state: State, element: PageElement, open: Span): void {
+  if (element.attrs.has('src')) return
+  const kind = scriptKind(element.attrs)
+  const line = state.page.lineAt(open.start)
+  if (kind === 'importmap') note(state, open.start, warning(state.path, words.pageImportMap(line)))
+  else if (kind === 'speculationrules') note(state, open.start, warning(state.path, words.pageSpeculationRules(line)))
+  if (kind !== 'classic' && kind !== 'module') return
+  if (element.close === undefined) {
+    note(state, open.start, warning(state.path, words.pageUnclosedScript(line)))
+    return
+  }
+  const body = state.source.slice(open.end, element.close.start)
+  if (!state.editable || body.trim() === '') return
+  const name = `${state.stem}.inline.${digest(body)}.js`
+  state.files.set(`${folderAt(state, open.start)}${name}`, body)
+  const edit = tagOf(state, element)
+  for (const attribute of kind === 'classic' ? ['async', 'defer', 'integrity', 'nonce'] : ['integrity', 'nonce']) if (element.attrs.has(attribute)) edit.remove.add(attribute)
+  edit.add.push(` src="./${encodeURIComponent(name)}"`)
+  edit.contentEnd = element.close.start
+  if (readsCurrentScript(body)) note(state, open.start, hint(state.path, words.pageCurrentScript(line)))
+  if (readsImportMeta(body)) note(state, open.start, hint(state.path, words.pageImportMeta(line)))
+}
+
+/** The splices that make one element's start tag what `edit` says: attributes out, others in at the end of the last one, a script's text gone. */
+function tagSplices (source: string, element: PageElement, open: Span, edit: TagEdit): Splice[] {
+  const nameEnd = open.start + 1 + element.name.length
+  const splices: Splice[] = []
+  for (const name of edit.remove) {
+    const span = element.spans.get(name)
+    if (span === undefined) continue
+    let from = span.start
+    while (from > nameEnd && BLANK.test(source[from - 1] ?? '')) from -= 1
+    const next = source[span.end]
+    // Taking the blanks before an attribute must not glue the one after it to the tag name or to the attribute before.
+    const separate = from < span.start && next !== undefined && !BLANK.test(next) && next !== '>' && next !== '/'
+    splices.push({ from, to: span.end, text: separate ? ' ' : '', rank: 4 })
+  }
+  const kept = [...element.spans].filter(([name]) => !edit.remove.has(name)).map(([, span]) => span.end)
+  const insertAt = kept.length === 0 ? nameEnd : Math.max(...kept)
+  if (edit.add.length > 0) splices.push({ from: insertAt, to: insertAt, text: edit.add.join(''), rank: 4 })
+  if (edit.contentEnd !== undefined) splices.push({ from: open.end, to: edit.contentEnd, text: '', rank: 4 })
+  return splices
+}
+
+/** Whether the element runs code or loads code the page's own text did not hold: the visitor page goes ahead of the first. */
+function loadsCode (element: PageElement): boolean {
+  if (!element.html) return false
+  if (element.name === 'script' || element.name === 'style') return true
+  if (element.name !== 'link') return false
+  const rel = relOf(element)
+  return rel.includes('stylesheet') || rel.includes('modulepreload') || (rel.includes('preload') && (element.attrs.get('as') ?? '').toLowerCase() === 'script')
+}
+
+/** The `on...=` attributes of one element taken out of its tag: the rows they become, and the marker that ties them back to it. */
+function takeHandlers (state: State, element: PageElement, rows: HandlerRow[], owners: Map<PageElement, number>): void {
+  for (const [name, value] of element.attrs) {
+    const event = eventOf(name)
+    if (event === undefined || value.trim() === '') continue
+    const edit = tagOf(state, element)
+    edit.remove.add(name)
+    let id = owners.get(element)
+    if (id === undefined) {
+      id = owners.size + 1
+      owners.set(element, id)
+      edit.add.push(` ${MARKER}="${String(id)}"`)
+    }
+    rows.push({ id, event, window: isWindowEvent(element.name, event), code: value })
+  }
+}
+
+/**
+ * `text`, the page at `path` from the site's root, made to fit; the files that go beside it, each with its path from the
+ * site's root; and what could not be made to fit. Every change is a splice where the parser said the thing is written.
+ */
+export function fitPage (text: string, path: string, options: PageOptions = {}): FittedPage {
+  const bom = text.startsWith('﻿') ? '﻿' : ''
+  const source = text.slice(bom.length)
+  const page = readPage(source)
+  const folder = folderOf(path)
+  const base = page.elements.find((element) => element.html && element.name === 'base' && element.attrs.has('href'))
+  const baseDir = base === undefined ? folder : baseFolder(base.attrs.get('href') ?? '', folder)
+  const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, tags: new Map(), files: new Map(), found: [] }
+  if (base?.open !== undefined && baseDir === undefined) note(state, base.open.start, warning(path, words.pageBaseOutside(page.lineAt(base.open.start), base.attrs.get('href') ?? '')))
+
+  const rows: HandlerRow[] = []
+  const owners = new Map<PageElement, number>()
+  const policies: PageElement[] = []
+  let firstCode: PageElement | undefined
+  let existingLink: PageElement | undefined
+  for (const element of page.elements) {
+    const open = element.open
+    if (open === undefined) continue
+    if (element.html && element.name === 'script') moveScript(state, element, open)
+    if (element.html && element.name === 'meta' && (element.attrs.get('http-equiv') ?? '').toLowerCase() === 'content-security-policy') policies.push(element)
+    if (isManifestLink(element)) existingLink ??= element
+    if (loadsCode(element)) firstCode ??= element
+    for (const [name, value] of element.attrs) {
+      if (ADDRESS_ATTRIBUTES.get(name)?.has(element.name) === true && isJavascriptAddress(value)) note(state, open.start, warning(path, words.pageJavascriptAddress(page.lineAt(open.start), element.name, name)))
+    }
+    if (state.editable) takeHandlers(state, element, rows, owners)
+  }
+
+  const splices: Splice[] = []
+  const place = (offset: number, tag: string, rank: number): void => {
+    const placed = placeTag(source, offset, tag)
+    splices.push({ from: placed.at, to: placed.at, text: placed.text, rank })
+  }
+  if (state.editable) {
+    if (rows.length > 0) {
+      const file = listenerFile(path.slice(path.lastIndexOf('/') + 1), rows)
+      const name = `${state.stem}.handlers.${digest(file)}.js`
+      const late = [...owners.keys()].some((owner) => (owner.open?.start ?? 0) >= page.bodyEnd)
+      const at = late ? source.length : page.bodyEnd
+      const written = `${folderAt(state, at)}${name}`
+      state.files.set(written, file)
+      place(at, `<script src="./${encodeURIComponent(name)}"></script>`, 3)
+      note(state, source.length + 1, hint(path, words.pageHandlersMoved(rows.length, written)))
+    }
+    if (state.files.size > 0) {
+      for (const policy of policies) {
+        const edit = selfInPolicy(source, policy)
+        const at = policy.open?.start ?? 0
+        const line = page.lineAt(at)
+        if (edit.kind === 'patch') {
+          splices.push({ from: edit.at, to: edit.at, text: edit.text, rank: 4 })
+          note(state, at, hint(path, words.pageMetaPolicyPatched(line)))
+        } else if (edit.kind === 'strict-dynamic') note(state, at, warning(path, words.pageMetaPolicyStrictDynamic(line)))
+        else if (edit.kind === 'unpatched') note(state, at, warning(path, words.pageMetaPolicyUnpatched(line)))
+      }
+    }
+    if (existingLink === undefined) {
+      const at = Math.max(page.headEnd, base?.open?.end ?? 0)
+      place(at, `<link rel="orivon-manifest" href="${manifestHref(folderAt(state, at))}">`, 1)
+    } else if (existingLink.open !== undefined) {
+      const href = existingLink.attrs.get('href') ?? ''
+      if (!leadsToManifest(href, folderAt(state, existingLink.open.start))) note(state, existingLink.open.start, warning(path, words.pageManifestLinkElsewhere(page.lineAt(existingLink.open.start), href)))
+    }
+    if (options.aheadOfCode !== undefined) {
+      const at = firstCode?.open?.start ?? page.headEnd
+      splices.push({ from: at, to: at, text: options.aheadOfCode, rank: 0 })
+    }
+    if (options.firstInBody !== undefined) splices.push({ from: page.bodyStart, to: page.bodyStart, text: options.firstInBody, rank: 2 })
+    for (const [element, edit] of state.tags) if (element.open !== undefined) splices.push(...tagSplices(source, element, element.open, edit))
+  }
+  return {
+    text: bom + applySplices(source, splices),
+    files: [...state.files].map(([filePath, fileText]) => ({ path: filePath, text: fileText })),
+    findings: state.found.sort((left, right) => left.at - right.at).map((one) => one.finding)
+  }
+}

@@ -5,6 +5,7 @@ import type { Site } from '../site.ts'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { findTarget, knownTargets, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
+import { refuseStale } from '../bundle/build-record.ts'
 import { loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import type { Config } from '../config.ts'
 import { countOf, isFields, problem } from '../findings.ts'
@@ -16,7 +17,9 @@ import { compatRules } from '../rules/compat.ts'
 import type { Context, EntryContext } from '../rules/context.ts'
 import { feedFileRule } from '../rules/feed-file.ts'
 import { flagsRule, hashRule, iconRule, idRule, nameRule, pathsRule, usesRule } from '../rules/entry.ts'
+import { pageRules } from '../rules/pages.ts'
 import { placeholderRule } from '../rules/placeholder.ts'
+import { reachRules } from '../rules/reach.ts'
 import { ROOT_RULES } from '../rules/root.ts'
 import { scoreHints } from '../rules/score-hints.ts'
 import { typeRules } from '../rules/types.ts'
@@ -57,7 +60,7 @@ function codesOf (manifest: Fields, entries: readonly Fields[]): string[] {
 export async function checkManifest (input: CheckInput): Promise<CheckResult> {
   const { manifest } = input
   const ctx: Context = { manifest, site: input.site, config: input.config, target: input.target, entries: input.entries, definedHere: definedBy(manifest) }
-  const findings: Finding[] = [...rootShapeRule(ctx), ...ROOT_RULES.flatMap((rule) => rule(ctx))]
+  const findings: Finding[] = [...rootShapeRule(ctx), ...ROOT_RULES.flatMap((rule) => rule(ctx)), ...pageRules(ctx)]
   const declared = declaredIntegrations(manifest)
   const seenIds = new Set<string>()
   const checked: EntryContext[] = []
@@ -74,6 +77,7 @@ export async function checkManifest (input: CheckInput): Promise<CheckResult> {
   })
   findings.push(...await feedFileRule(ctx, checked))
   if (input.scoreHints) findings.push(...scoreHints(ctx, checked))
+  findings.push(...reachRules(ctx))
   const raws = checked.map((ec) => ec.raw)
   const types = [...new Set(raws.map((raw) => raw['type']).filter((type): type is string => typeof type === 'string'))]
   return { findings, integrations: declared.length, types, codes: codesOf(manifest, raws) }
@@ -102,6 +106,7 @@ function report (io: Io, findings: readonly Finding[], ending?: Ending): number 
 }
 
 export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry[] = loadCompat()): Promise<number> {
+  if (refuseStale(io, parsed.values['config'])) return 1
   const loaded = loadConfig(io.cwd, parsed.values['config'])
   if (loaded.config === undefined) return report(io, loaded.findings)
   const wanted = parsed.values['target']

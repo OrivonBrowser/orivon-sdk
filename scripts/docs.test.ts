@@ -8,11 +8,12 @@ import { REPO_ROOT } from './lib.ts'
 import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
 import { parseConfig } from '../packages/sdk/src/config.ts'
 import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL } from '../packages/sdk/src/git-address.ts'
+import * as words from '../packages/sdk/src/words.ts'
 import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'templates']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'templates']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -31,7 +32,7 @@ describe('the pages of docs/', () => {
     expect(next, name).toBe('')
   })
 
-  it('are the thirteen pages and no other', async () => {
+  it('are the fourteen pages and no other', async () => {
     const { readdir } = await import('node:fs/promises')
     expect((await readdir(join(REPO_ROOT, 'docs'))).sort()).toEqual(PAGES.map((name) => `${name}.md`).sort())
   })
@@ -45,20 +46,53 @@ describe('the pages of docs/', () => {
   })
 })
 
-describe('cli.md', () => {
-  it.each(HELP_ROWS)('has a section for %s with the usage and the description `help` prints', async (usage, what) => {
-    const text = await page('cli')
+/** The pages that document the commands: a command has its section in one of them. */
+const COMMAND_PAGES = ['cli', 'cli-site']
+
+/** The section of `text` that starts at `## \`name\``, up to the next `## `, or undefined when there is none. */
+function sectionOf (text: string, name: string): string | undefined {
+  const at = text.indexOf(`\n## \`${name}\`\n`)
+  return at === -1 ? undefined : text.slice(at, text.indexOf('\n## ', at + 1) === -1 ? undefined : text.indexOf('\n## ', at + 1))
+}
+
+describe('cli.md and cli-site.md', () => {
+  it.each(HELP_ROWS)('have one section for %s, with the usage and the description `help` prints', async (usage, what) => {
     const name = usage.split(' ')[0] as string
-    const at = text.indexOf(`\n## \`${name}\`\n`)
-    expect(at, name).toBeGreaterThan(-1)
-    const section = text.slice(at, text.indexOf('\n## ', at + 1))
-    expect(section).toContain(`\n\`\`\`\norivon-sdk ${usage}\n\`\`\`\n`)
-    expect(section).toContain(`\n> ${what}\n`)
+    const found = (await Promise.all(COMMAND_PAGES.map(async (file) => sectionOf(await page(file), name)))).filter((one): one is string => one !== undefined)
+    expect(found, name).toHaveLength(1)
+    expect(found[0]).toContain(`\n\`\`\`\norivon-sdk ${usage}\n\`\`\`\n`)
+    expect(found[0]).toContain(`\n> ${what}\n`)
   })
 
-  it('has a section for no command `help` does not list, and a command with two forms has one section', async () => {
-    const sections = [...(await page('cli')).matchAll(/^## `([a-z]+)`$/gm)].map((match) => match[1])
-    expect(sections).toEqual([...new Set(HELP_ROWS.map(([usage]) => usage.split(' ')[0]))])
+  it('have a section for no command `help` does not list, a command with two forms has one section, and each page lists them in the order `help` does', async () => {
+    const order = [...new Set(HELP_ROWS.map(([usage]) => usage.split(' ')[0]))]
+    const sections = await Promise.all(COMMAND_PAGES.map(async (file) => [...(await page(file)).matchAll(/^## `([a-z]+)`$/gm)].map((match) => match[1])))
+    expect(sections.flat().sort()).toEqual([...order].sort())
+    for (const names of sections) expect(names).toEqual(order.filter((name) => names.includes(name)))
+  })
+
+  it('has the table of cli.md name each command that cli.md or cli-site.md documents, once', async () => {
+    const rows = [...(await page('cli')).matchAll(/^\| \[`([a-z]+)`\]\((?:cli-site\.md)?#[a-z]+\) \|/gm)].map((match) => match[1])
+    expect([...rows].sort()).toEqual([...new Set(HELP_ROWS.map(([usage]) => usage.split(' ')[0]))].sort())
+  })
+})
+
+describe('cli-site.md', () => {
+  it('shows the lines `build` prints, as its words write them, and what `build.json` holds', async () => {
+    const text = await page('cli-site')
+    for (const line of [words.buildRunning('vite build'), words.buildCopied('dist', 'out/site', 14), words.buildPrepared(1, 2, 0), words.hashLine('sha256:<64 hex>', 17, 183402)]) expect(text, line).toContain(line)
+    const record = /```json\n(\{\n {2}"sdk"[\s\S]*?\n\})\n```/.exec(text)?.[1]
+    expect(Object.keys(JSON.parse(record as string) as object)).toEqual(['sdk', 'manifest', 'output', 'site'])
+    expect(text).toContain('they say to run `orivon-sdk build` first')
+    expect(text).toContain('and say to run `orivon-sdk build` again')
+  })
+
+  it('names the project file keys that make a site, and the project example parses with no finding', async () => {
+    const example = /```json\n(\{ "sdk": 1, "build"[^\n]*\})\n```/.exec(await page('cli-site'))?.[1]
+    const { config, findings } = parseConfig(example as string)
+    expect(findings.map((finding) => finding.what)).toEqual([])
+    expect(config?.build).toEqual({ command: 'vite build', output: 'dist' })
+    expect(config?.manifest).toBe('orivon.json')
   })
 })
 
@@ -184,7 +218,7 @@ describe('the pages that name what the repository holds', () => {
     const text = (await read('packages/standards/README.md')).replace(/\s+/g, ' ')
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true).length
     expect(text).toContain('`reservedTwoLetterLabels` (the two-letter labels ISO 3166-1 holds, read from Orivon\'s `src/protocols/iso-3166-codes.ts`)')
-    expect(text).toContain(`The ${['nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five'][recorded - 9] ?? String(recorded)} Orivon sources`)
+    expect(text).toContain(`The ${['nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six'][recorded - 9] ?? String(recorded)} Orivon sources`)
   })
 
 })

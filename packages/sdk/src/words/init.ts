@@ -58,7 +58,7 @@ export const initNextSite = (built: boolean): string[] => ['Next:', `  orivon-sd
 
 // What each framework of the table needs, as clauses the two lines above end with. The facts are the frameworks' own documentation's; what a router does once a site is installed in Orivon is read from Orivon's loader.
 const HASH_ROUTING = 'history routing (/about) works only once the site is installed in Orivon, and hash routing (/#/about) works however it is opened'
-const MULTI_PAGE = 'each page is its own HTML file; once the site is installed in Orivon an address with no file extension is answered with the entry page, never with about/index.html, so reach the other pages by client-side navigation, or open the site by ipfs:// or a name, which serve a folder\'s index.html'
+export const MULTI_PAGE = 'each page is its own HTML file; once the site is installed in Orivon an address with no file extension is answered with the entry page, never with about/index.html, so reach the other pages by client-side navigation, or open the site by ipfs:// or a name, which serve a folder\'s index.html'
 export const fwViteRelative = 'set base: \'./\' in vite.config.* (in the object defineConfig takes), so the built pages find their files at relative addresses'
 export const fwViteRouting = `Vite chooses no router: ${HASH_ROUTING}`
 export const fwCraRelative = 'add "homepage": "." to package.json, so every asset address in the build is relative to index.html'
