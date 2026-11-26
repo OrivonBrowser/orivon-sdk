@@ -72,7 +72,7 @@ Against its target, `check` warns or refuses for:
 
   Use a field of a newer Orivon only after the SDK is synced to an Orivon that has it.
 - **An Orivon older than the entry you target** may lack a type, a hosting or a code that your manifest uses. `check --target` reports each. It may also lack Unpacked integrations (`developerMode` is `false` in its entry), and then the from-source path of `dev --recipe` is its way to run a folder.
-- **The vendored runtime.** `init` copies `site/vendor/orivon-integration.js` into a project, and its first line carries the SDK version. `orivon-sdk doctor` warns when a project's copy differs from the SDK's own: copy it again after updating the SDK.
+- **The vendored runtime.** `init` copies `site/vendor/orivon-integration.js` into a project, and its first line carries the SDK version. `orivon-sdk doctor` warns when a project's copy differs from the SDK's own: copy it again after updating the SDK. The five files of the visitor page that a site template copies into `site/orivon-gate/` are held the same way.
 
 ## What changes at a release
 

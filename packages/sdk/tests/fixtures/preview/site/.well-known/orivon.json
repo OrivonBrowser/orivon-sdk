@@ -1,0 +1,13 @@
+{
+  "orivonApiVersion": 0,
+  "id": "com.example.preview",
+  "name": "Preview vector",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "assets": [
+    "about/index.html",
+    "app.js",
+    "docs/a%20b.css"
+  ],
+  "capabilities": {}
+}

@@ -95,6 +95,11 @@ describe.each(SITE_TEMPLATES)('the README of %s, a site', (name) => {
     expect(text.replace(/\s+/g, ' ')).toContain('The Store lists integrations, so `orivon-sdk listing` has nothing to draft for a site')
   })
 
+  it('says where the settings of the visitor page are, and how to drop it', async () => {
+    const text = section(await readme(), 'What a visitor without Orivon sees').replace(/\s+/g, ' ')
+    for (const part of ['`data-address="yourname.eth"`', '`data-mode="card"`', '`data-mode="off"`', '`../` before `orivon-gate` for each folder', '`"gate": "off"` in `orivon-sdk.json`']) expect(text, part).toContain(part)
+  })
+
   it('names none of the steps that load an integration\'s folder, which are false for a site', async () => {
     const text = await readme()
     for (const line of ['Unpacked integrations', 'Add folder...', 'onTheFly', 'Unpacked view']) expect(text, line).not.toContain(line)

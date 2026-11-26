@@ -39,7 +39,7 @@ describe('main', () => {
   })
 
   it('lists a line for each command in the help (two for init), and the exit codes', () => {
-    expect([...new Set(words.HELP.split('\n').filter((line) => /^ {2}\w/.test(line)).map((line) => line.trim().split(' ')[0]))]).toEqual(['init', 'build', 'check', 'doctor', 'hash', 'pack', 'listing', 'test', 'dev'])
+    expect([...new Set(words.HELP.split('\n').filter((line) => /^ {2}\w/.test(line)).map((line) => line.trim().split(' ')[0]))]).toEqual(['init', 'build', 'check', 'doctor', 'hash', 'pack', 'listing', 'test', 'dev', 'preview'])
     expect(words.HELP).toContain('exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong')
   })
 

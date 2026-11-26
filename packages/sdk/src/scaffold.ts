@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSyn
 import { createRequire } from 'node:module'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { visitorBytes, visitorFileAt } from './bundle/visitor.ts'
 import { isFields } from './findings.ts'
 import { isClaimablePackageName } from './synced-store/rules.js'
 import * as words from './words.ts'
@@ -195,7 +196,7 @@ export function countFiles (root: string): number {
   return found.filter((path) => !words.INIT_FOLDER_KEEPS.includes(path.split('/')[0] as string)).length
 }
 
-/** The file name a site template vendors its runtime under, so `writeProject` copies `@orivon/site` there and the integration runtime to every other vendor path. */
+/** The file name a site template vendors its runtime under, so `writeProject` copies `@orivon/site` there, a file of its `gate/` folder to `orivon-gate/<name>`, and the integration runtime to every other vendor path. */
 export const SITE_RUNTIME_FILE = 'orivon-site.js'
 
 /** Writes the project into `target`. Throws when a file cannot be written or the template is at fault. */
@@ -210,6 +211,8 @@ export function writeProject (templateDir: string, template: Template, target: s
   }
   for (const path of template.vendor) {
     mkdirSync(dirname(join(target, path)), { recursive: true })
-    copyFileSync(basename(path) === SITE_RUNTIME_FILE ? siteRuntimeCopy : runtimeCopy, join(target, path))
+    const gate = visitorFileAt(path)
+    if (gate !== undefined) writeFileSync(join(target, path), visitorBytes(gate))
+    else copyFileSync(basename(path) === SITE_RUNTIME_FILE ? siteRuntimeCopy : runtimeCopy, join(target, path))
   }
 }

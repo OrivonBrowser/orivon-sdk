@@ -74,7 +74,7 @@ export interface Config {
   dev?: Dev
   /** The developer's manifest source, a file inside the project; meant for a project with `build`. */
   manifest?: string
-  /** What a visitor without Orivon is shown: a page of its own, a card over the site, or nothing; a bare word is the mode. Meant for a project with `build`. */
+  /** What a visitor without Orivon is shown: a page of its own, a card over the site, or nothing; a bare word is the mode. `build` places it from this; a project with no `build` has the tags in its pages, and `off` here only stops `check` asking for them. */
   gate?: Gate | GateSettings
   listing?: Listing
 }
@@ -83,7 +83,7 @@ const TOP_KEYS = ['sdk', 'site', 'out', 'orivon', 'build', 'dev', 'manifest', 'g
 const BUILD_KEYS = ['command', 'output']
 const DEV_KEYS = ['command', 'url', 'port']
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]']
-const PORT_RANGE = { min: 1024, max: 65535 } as const
+export const PORT_RANGE = { min: 1024, max: 65535 } as const
 const LISTING_TEXT_KEYS = ['title', 'description', 'git', 'reproduce', 'license', 'changelog', 'bzz', 'picture'] as const
 const LISTING_KEYS = [...LISTING_TEXT_KEYS, 'screenshots']
 

@@ -54,6 +54,14 @@ export const initRelativeLine = (setting: string): string => `For relative asset
 export const initRoutingLine = (caveat: string): string => `Routing: ${caveat}.`
 export const initUnconfirmed = (name: string): string => `The two lines above are not confirmed against the current documentation of ${name}: check them there before you rely on them.`
 export const initIgnored = (out: string): string => `added ${out}/ to .gitignore`
+export const initVisitorCopied = (folder: string): string => `copied the visitor page's five files into ${folder}/`
+/** `site` is the folder of the pages and `tags` the two script tags as a page at its root takes them. */
+export const initVisitorTags = (site: string, tags: string): string[] => [
+  `add these two tags to the <head> of each page of ${site}/, ahead of its first script or style sheet, and the text of ${site}/orivon-gate/noscript.html first in its <body> (init edits no page):`,
+  `  ${tags}`,
+  'a page in a folder takes one ../ before orivon-gate for each folder; orivon-sdk check names each page that has none of it, and "gate": "off" in orivon-sdk.json says you want none'
+]
+export const initVisitorTaken = 'has other content than the visitor page, which init copies into a folder of this name in the site and never over a file of yours: rename this folder, then run init again'
 export const initNextSite = (built: boolean): string[] => ['Next:', `  orivon-sdk ${built ? 'build' : 'hash'}`, '  orivon-sdk check', '  orivon-sdk dev']
 
 // What each framework of the table needs, as clauses the two lines above end with. The facts are the frameworks' own documentation's; what a router does once a site is installed in Orivon is read from Orivon's loader.

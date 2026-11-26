@@ -5,6 +5,7 @@ For a developer whose Web3site is made by a framework's own build, this page say
 | Command | Use it to | Writes |
 |---|---|---|
 | [`build`](#build) | Run your build and turn its output into the site folder | `<out>/site`, `<out>/build.json` |
+| [`preview`](#preview) | Open the site folder in Orivon, answered as an installed site is | Nothing |
 
 The usage and the one-line description of each command are the ones `orivon-sdk help` prints, and `scripts/docs.test.ts` fails when this page and `help` differ. Every other command, `--config` and the exit codes are in [cli.md](cli.md).
 
@@ -37,6 +38,45 @@ The first line is your build command, followed by what it prints, untouched. The
 - **`--no-run`** skips the command, for an output a CI job already built. With no output folder it says so.
 - **Exit 1:** a project file or a manifest source that is refused, an output that cannot be copied, pages that cannot be fitted, or a folder that cannot be hashed. **Exit code of the command:** a build command that fails ends `build` with its own exit code and one sentence.
 
+## `preview`
+
+```
+orivon-sdk preview [--port <n>] [--quiet] [--config <path>]
+```
+
+> serve the site folder on 127.0.0.1 and answer each path the way Orivon answers an installed site
+
+Serves the folder you will publish (`<out>/site` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. What it prints:
+
+```
+Serving out/site at http://127.0.0.1:4781 the way Orivon at e45fe72ce (no release) answers an installed site
+Open that address in Orivon. Ctrl+C stops it.
+It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.
+GET /  200  index.html (the entry)
+GET /inbox/42  200  index.html (the entry: no file at this path)
+GET /missing.js  404
+```
+
+- **Which file answers a path** is decided by Orivon's own code, taken from it at the commit this SDK is synced at (`src/synced/path.ts`), over the files `hash` walks; it is never a second copy of the rules. What that commit answers:
+
+| A request for | Answer |
+|---|---|
+| `/` | 200 with the entry, or 302 to it when the entry is in a folder |
+| A file the bundle holds, by its escaped path (`/app.js`, `/docs/a%20b.css`, `/.well-known/orivon.json`) | 200 with the folder's own file, byte for byte |
+| A route no file names (the last part has no `.`), when a page is loading | 200 with the entry |
+| The same route, asked by a script, a style sheet or `fetch()` | 404 |
+| A folder such as `/about/` | The same as a route: the entry, never `about/index.html` |
+| A name with an extension that the folder does not hold | 404, a page load or not |
+| What the bundle leaves out: a name under a dot folder other than `.well-known/`, and the ddoc | 404 |
+| A path with a `.` or `..` part, plain or as `%2e`, or one no bundle can hold | 404 |
+| Any method but GET and HEAD | 405 |
+
+- **A later Orivon** may answer a folder with its own `index.html`; the SDK follows when it is synced there.
+- **What it reads once:** the files are walked when it starts and a file added after is not answered, so start it again after a build. A path only picks among the files it walked: `..`, a backslash, a null byte, or a file that became a link cannot reach a file outside the folder, and a folder that holds a link is refused as `hash` refuses it.
+- **Headers:** a content type by extension, `Cache-Control: no-store`, and none of the policy header an installed site is served under.
+- **`--port`** is 1024 to 65535, and 4781 without it. A port in use is a problem (exit 1) and no other is taken, because Orivon keeps a grant for each address. **`--quiet`** prints no line for a request.
+- **It ends** on Ctrl+C or a termination request, closing every connection, with exit code 0. A wrong `--port` is exit 2.
+
 ## The build section
 
 ```json
@@ -61,7 +101,8 @@ A Web3site opened in a browser that is not Orivon cannot work, so `build` gives 
 - `gate` is a mode as a bare word, or an object of `mode`, `address` and `mount`, each optional. **`page`** (the default): outside Orivon the visitor page replaces the site until the visitor continues. **`card`**: the site runs, with a card in a corner. **`off`**: nothing is placed.
 - `address` is where Orivon opens the site when the visitor is on an ordinary domain: a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name. On a gateway or an `.eth` gateway the page knows it from where it is, so it is only for an ordinary domain; `check` hints when a project with a build names none. `mount` is the path the site is served under there, such as `/repo`. Each is refused when the visitor page itself would not take it.
 - `build` copies the five files of `@orivon/site`'s `gate/` folder into `<out>/site/orivon-gate/`, writes two script tags ahead of the first script or stylesheet of every page and the text for a visitor with no JavaScript first in `<body>`, and changes no other byte of a page. A meta policy gets `'self'` in its `script-src` when it needs it; one that would refuse the visitor page's stylesheet or mark is left as written, with a warning.
-- A folder `orivon-gate` in the build output with other content, and a page that already loads `orivon-gate/gate.js`, are refused with nothing written. `check` says nothing about the visitor page's own files.
+- A folder `orivon-gate` in the build output with other content, and a page that already loads `orivon-gate/gate.js`, are refused with nothing written. `check` reads none of the visitor page's own files as yours.
+- A site with no `build` carries the visitor page itself: the `site` template has it, and `init` in a plain HTML project copies the five files into `<site>/orivon-gate/` and prints the two tags to add, editing no page. `check` hints on each page that has none (not when `gate` is `off`) and warns of a file of the five that a page carrying them lacks; `doctor` names a file that differs from the package's.
 
 What a visitor sees, the attributes and the files are in the [contract](../packages/site/gate/README.md).
 

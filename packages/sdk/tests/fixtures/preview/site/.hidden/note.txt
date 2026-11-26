@@ -1,0 +1,1 @@
+a file under a dot folder: the bundle leaves it out

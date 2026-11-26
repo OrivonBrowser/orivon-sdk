@@ -1,13 +1,14 @@
 // The visitor page: five files of `@orivon/site`, in its gate/ folder, that tell a visitor whose browser is not Orivon what a Web3site needs. `build`
 // copies them byte for byte into `orivon-gate/` of the site (a name with no leading dot, since some hosts serve no dot folder) and writes two tags
 // into every page and the text for a visitor with no JavaScript. The files are read from the installed package, as `init` finds the runtime it vendors.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import type { Gate } from '../config.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
+import { fitPage } from './page.ts'
 import type { PageOptions } from './page.ts'
 import { rootPrefix } from './page-head.ts'
 import type { BundleFile } from './walk.ts'
@@ -61,11 +62,37 @@ export function visitorOptions (settings: VisitorSettings): PageOptions {
   return { aheadOfCode: (folder) => visitorTags(folder, settings), firstInBody: visitorNoscript(), placedScript: VISITOR_SCRIPT, loadsSheetAndImage: true }
 }
 
+/** Whether the file at `absolute`, which stands at `relative` from the site's root, is anything but the package's own file of that name. */
+const isForeign = (relative: string, absolute: string): boolean => !(isVisitorFile(relative) && readFileSync(absolute).equals(visitorBytes(relative.slice(VISITOR_FOLDER.length + 1))))
+
 /** The problem there is when the output already holds a file under `orivon-gate/` that is not the package's own file of that name: nothing of the developer's is overwritten. */
 export function visitorTaken (output: string, files: readonly BundleFile[]): Finding[] {
-  const taken = files.some((file) => file.relative.startsWith(`${VISITOR_FOLDER}/`) && !(isVisitorFile(file.relative) && readFileSync(file.absolute).equals(visitorBytes(file.relative.slice(VISITOR_FOLDER.length + 1)))))
+  const taken = files.some((file) => file.relative.startsWith(`${VISITOR_FOLDER}/`) && isForeign(file.relative, file.absolute))
   return taken ? [problem(`${output}/${VISITOR_FOLDER}`, words.buildVisitorTaken)] : []
 }
+
+/** Whether the site folder at `siteDir` holds an `orivon-gate` with anything in it but the package's own files, or that is no folder: a copy must not write over or beside what is there. */
+export function visitorFolderTaken (siteDir: string): boolean {
+  const folder = join(siteDir, VISITOR_FOLDER)
+  if (!existsSync(folder)) return false
+  try {
+    return readdirSync(folder, { recursive: true, withFileTypes: true }).some((entry) => {
+      const absolute = join(entry.parentPath, entry.name)
+      return !entry.isFile() || isForeign(relative(siteDir, absolute).split(sep).join('/'), absolute)
+    })
+  } catch {
+    return true
+  }
+}
+
+/** The one of the five files that the project path `path` is the vendored copy of, when its last two parts are `orivon-gate/<name>`. */
+export function visitorFileAt (path: string): (typeof VISITOR_FILES)[number] | undefined {
+  const parts = path.split('/')
+  return parts.at(-2) === VISITOR_FOLDER ? VISITOR_FILES.find((name) => name === parts.at(-1)) : undefined
+}
+
+/** Whether the page `text`, at `path` from the site's root, already loads the visitor page's script: `build` refuses to place it again, and `check` takes the page for one that has it. */
+export const carriesVisitor = (text: string, path: string): boolean => fitPage(text, path, visitorOptions({ mode: 'page' })).holdsPlaced === true
 
 /** The five files written into `orivon-gate/` of the folder at `root`. */
 export function writeVisitorFiles (root: string): void {

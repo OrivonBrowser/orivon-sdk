@@ -16,6 +16,7 @@ const HELP = [
   '  listing [--interactions-id <n>] [--config <path>]                                              write the Store listing draft for the packed bundle and say whether the Store\'s reader accepts it',
   '  test [--live] [--code <CODE>] [--entry <id>] [--config <path>]                                 run the official vectors of each code a page integration declares, through the browser\'s own host and runner',
   '  dev [--no-watch] [--recipe] [--config <path>]                                                  keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon',
+  '  preview [--port <n>] [--quiet] [--config <path>]                                               serve the site folder on 127.0.0.1 and answer each path the way Orivon answers an installed site',
   '',
   '  --version, -v                                                                                  print the SDK version and the Orivon it is synced to',
   '',
@@ -131,6 +132,24 @@ describe('the sentences the command line prints', () => {
     expect(words.pageFileTaken).toBe('has other content, and fitting the pages of this site would write a file of this name: nothing was written; rename this file')
   })
 
+  it('words what the proxy to a dev server says in the log and to a browser, as it always will', () => {
+    const AS_IT_CAME = 'so it was sent as it came: an inline script or an on... attribute in it will not run in Orivon'
+    expect(words.devProxyNotHttp('https://localhost:5173')).toBe('the dev server at "https://localhost:5173" is not an http address, and the proxy that puts its pages under Orivon\'s policy speaks http only in this version: run the dev server without https')
+    expect(words.devProxyUnreached('localhost:5173', 'ECONNREFUSED')).toBe('the dev server at localhost:5173 did not answer: ECONNREFUSED')
+    expect(words.devProxyAnswers('localhost:5173')).toBe('the dev server at localhost:5173 answers again')
+    expect(words.devProxyNoManifest).toBe('this project has no manifest to answer with: its manifest source could not be read')
+    expect(words.devProxyManifestFailed('EACCES')).toBe('the manifest source of this project could not be read: EACCES')
+    expect(words.devProxyFailed('boom')).toBe('the proxy failed on this request: boom')
+    expect(words.devProxyEncodingUnknown('zstd')).toBe(`has a "zstd" compression the proxy does not decode, ${AS_IT_CAME}`)
+    expect(words.devProxyDecodeFailed('gzip')).toBe(`could not be decoded from its "gzip" compression, ${AS_IT_CAME}`)
+    expect(words.devProxyFitFailed('boom')).toBe(`could not be fitted (boom), ${AS_IT_CAME}`)
+    const ANSWERS_ONLY = 'the proxy to the dev server answers only requests addressed to 127.0.0.1, localhost or [::1]'
+    expect(words.devProxyForeignHost('evil.example:4780')).toBe(`refused a request addressed to "evil.example:4780": ${ANSWERS_ONLY}, so a page of another site whose name has been pointed at this computer cannot reach the dev server through it`)
+    expect(words.devProxyNoHost).toBe(`refused a request that names no host: ${ANSWERS_ONLY}`)
+    expect(words.devProxyForeignOrigin('http://evil.example')).toBe('refused a WebSocket opened from "http://evil.example": the proxy to the dev server connects a WebSocket only for a page of its own, whose origin is http:// with 127.0.0.1, localhost or [::1] and the proxy\'s own port, or for a client that sends no origin')
+    expect(words.devProxyTooLarge(16 * 1024 * 1024)).toBe(`is more than 16 MiB, as much of a page as the proxy holds to fit it, ${AS_IT_CAME}`)
+  })
+
   it('words what build says and what the commands that read its site say of a stale tree, as it always will', () => {
     expect(words.buildNone('site')).toBe('orivon-sdk.json has no build section, so "site" is the site as it is and there is nothing to build: orivon-sdk hash declares it')
     expect(words.buildRunning('vite build')).toBe('> vite build')
@@ -170,5 +189,42 @@ describe('the sentences the command line prints', () => {
     expect(words.configGateMount('repo')).toBe('gate.mount must be the path the site is served under on an ordinary host: it starts with "/" and holds no "?" or "#", such as "/repo", got "repo"')
     expect(words.configGateUnchecked('ENOENT')).toBe('gate.address and gate.mount cannot be checked, since the visitor page\'s script could not be read from @orivon/site: ENOENT')
     expect(words.reachVisitorNoAddress).toBe('gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon: write one in orivon-sdk.json, as "gate": { "address": "mysite.eth" }, with the .eth name or the ipfs:// or ipns:// address the site is published at (a visitor on a gateway or an .eth gateway needs none)')
+    expect(words.pageNoVisitor('<script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>')).toBe('has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script> in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the five files of the gate/ folder of @orivon/site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon-sdk.json says you want none')
+    expect(words.pagesNoVisitorMore(1)).toBe('and 1 more page with no visitor page')
+    expect(words.pagesNoVisitorMore(4)).toBe('and 4 more pages with no visitor page')
+    expect(words.reachVisitorFileMissing('orivon-gate/gate.css')).toBe('loads the visitor page, whose five files are copied together from the gate/ folder of @orivon/site, and orivon-gate/gate.css is not in the site folder: copy it again from there')
+    expect(words.doctorVisitorSame('site/orivon-gate')).toBe('site/orivon-gate/ holds the SDK\'s own copy of its five files')
+    expect(words.doctorVisitorDiffers('site/orivon-gate', ['gate.js'], [], false)).toBe('site/orivon-gate/: gate.js differs from the SDK\'s own copy: copy the five files again from the gate/ folder of @orivon/site')
+    expect(words.doctorVisitorDiffers('out/site/orivon-gate', ['core.js', 'gate.js', 'gate.css'], ['noscript.html'], true)).toBe('out/site/orivon-gate/: core.js, gate.js and gate.css differ from the SDK\'s own copy and noscript.html is missing: run orivon-sdk build again')
+    expect(words.initVisitorCopied('public/orivon-gate')).toBe('copied the visitor page\'s five files into public/orivon-gate/')
+    expect(words.initVisitorTags('public', '<tags>')).toEqual([
+      'add these two tags to the <head> of each page of public/, ahead of its first script or style sheet, and the text of public/orivon-gate/noscript.html first in its <body> (init edits no page):',
+      '  <tags>',
+      'a page in a folder takes one ../ before orivon-gate for each folder; orivon-sdk check names each page that has none of it, and "gate": "off" in orivon-sdk.json says you want none'
+    ])
+    expect(words.initVisitorTaken).toBe('has other content than the visitor page, which init copies into a folder of this name in the site and never over a file of yours: rename this folder, then run init again')
+  })
+})
+
+describe('the sentences preview prints', () => {
+  it('words the first lines, the line of a request and the problems as they always read', () => {
+    expect(words.previewServing('out/site', 'http://127.0.0.1:4781', 'Orivon at e45fe72ce (no release)')).toBe('Serving out/site at http://127.0.0.1:4781 the way Orivon at e45fe72ce (no release) answers an installed site')
+    expect(words.previewOpen).toBe('Open that address in Orivon. Ctrl+C stops it.')
+    expect(words.previewNot).toBe('It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.')
+    expect(words.previewRequest('GET', '/about/', 200, 'about/index.html')).toBe('GET /about/  200  about/index.html')
+    expect(words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute)).toBe('GET /inbox/42  200  index.html (the entry: no file at this path)')
+    expect(words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot)).toBe('GET /  200  index.html (the entry)')
+    expect(words.previewRequest('GET', '/', 302, 'app/index.html', words.previewWhyMoved)).toBe('GET /  302  app/index.html (the entry is in a folder: the address moves there)')
+    expect(words.previewRequest('GET', '/missing.js', 404)).toBe('GET /missing.js  404')
+    expect(words.previewRequest('POST', '/', 405)).toBe('POST /  405')
+    expect(words.previewRequest('GET', '/a\u0000\u00e9b', 404)).toBe('GET /a<U+0000><U+00E9>b  404')
+    expect(words.previewRequest('GET', `/${'a'.repeat(120)}`, 404)).toBe(`GET /${'a'.repeat(99)}...(121 chars)  404`)
+    expect(words.previewPortInUse(4781)).toBe('port 4781 on 127.0.0.1 is in use, so nothing was started: stop what holds it, or give another with --port (Orivon keeps a site\'s grant for its address, so a changed port asks again)')
+    expect(words.previewPortInvalid('80')).toBe('--port is "80", which is not a whole number from 1024 to 65535')
+    expect(words.previewListenFailed(4781, 'EACCES')).toBe('cannot listen on 127.0.0.1:4781: EACCES')
+    expect(words.previewDenied('not in the pinned asset set')).toBe('Orivon: not in the pinned asset set')
+    expect(words.previewGone).toBe('the file is no longer in the site folder')
+    expect(words.previewLinked).toBe('the file is now a symbolic link, which the folder held none of when it was read')
+    expect(words.previewOutside).toBe('the file is no longer inside the site folder')
   })
 })

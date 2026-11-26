@@ -132,7 +132,7 @@ describe('check run with --score-hints on what init writes', () => {
     const root = await scaffold()
     const manifestPath = join(root, 'site', MANIFEST_PATH)
     writeFileSync(manifestPath, JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')) as object, integrations: [] }))
-    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, listing: { git: 'https://github.com/acme-names/names.git' } }))
+    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, gate: 'off', listing: { git: 'https://github.com/acme-names/names.git' } }))
     // With no integration the manifest is a site's, whose page carries the link that makes Orivon find it.
     appendFileSync(join(root, 'site', 'index.html'), '<link rel="orivon-manifest" href=".well-known/orivon.json">\n')
     const asked = await runCommand(root, {}, 'check', '--score-hints')

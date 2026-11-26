@@ -13,8 +13,7 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | [`listing`](#listing) | Draft the Store listing | `<out>/listing.draft.json` |
 | [`test`](#test) | Run the official vectors in Node | Nothing |
 | [`dev`](#dev) | Keep the hash fresh and load the folder in Orivon | What `hash` writes |
-
-The usage and description of each command are the ones `orivon-sdk help` prints, and `scripts/docs.test.ts` fails when a page differs.
+| [`preview`](cli-site.md#preview) | Serve the built site as Orivon answers an installed one | Nothing |
 
 Where to look for more:
 
@@ -80,7 +79,7 @@ orivon-sdk doctor [--config <path>]
 
 > check this computer and this project folder
 
-- **Rows:** one per check. Node, whether Node runs a `.ts` file, git, Kubo, Orivon, Unpacked integrations and the synced Orivon. In a project folder also the project, its vendored runtime and the `out folder`, the folder `pack` and `listing` write to.
+- **Rows:** one per check. Node, whether Node runs a `.ts` file, git, Kubo, Orivon, Unpacked integrations and the synced Orivon. In a project folder also the project, its vendored runtime, its visitor page and the `out folder`, the folder `pack` and `listing` write to.
 - **Finding Orivon:** through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`.
 - **Writes:** nothing.
 - **Exit 1:** only for a `fail` row.

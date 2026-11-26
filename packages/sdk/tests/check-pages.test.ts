@@ -27,7 +27,7 @@ function projectOf (name: string, assets: string[] = [], build = false): { root:
   cpSync(join(FIXTURES, 'site-outputs', name), site, { recursive: true })
   mkdirSync(join(site, '.well-known'), { recursive: true })
   writeFileSync(join(site, '.well-known/orivon.json'), JSON.stringify({ ...MANIFEST, assets }))
-  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify(build ? { sdk: 1, build: { command: 'npm run build', output: 'dist' }, gate: 'off' } : { sdk: 1 }))
+  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify(build ? { sdk: 1, build: { command: 'npm run build', output: 'dist' }, gate: 'off' } : { sdk: 1, gate: 'off' }))
   if (build) {
     const source = Buffer.from(JSON.stringify(MANIFEST))
     writeFileSync(join(root, 'orivon.json'), source)

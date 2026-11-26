@@ -5,7 +5,7 @@
 import { posix } from 'node:path'
 import { shortSha } from './source-file.ts'
 
-export type TransformName = 'tsSpecifiers' | 'jsonAttributes' | 'contractsPackage' | 'standardCodeSibling'
+export type TransformName = 'tsSpecifiers' | 'jsonAttributes' | 'contractsPackage' | 'standardCodeSibling' | 'policySibling'
 
 /** The checkout an entry is read from: Orivon's, or the Store site's. */
 export type SyncSource = 'orivon' | 'store'
@@ -45,6 +45,13 @@ function standardsFile (from: string, to: string): SyncEntry {
 /** The browser's own bundle hash and the files it imports: `orivon-sdk hash` and `pack` compute with these, never with a second implementation. */
 const BUNDLE_HASH_CLOSURE = ['bundle-hash', 'canonical-path', 'windows-device-names', 'bytes', 'errors']
 
+/**
+ * The browser's own answer to which file a request path names, and the files it imports (the pin's record, the origin that
+ * reads, the address ranges that tell a loopback one): `orivon-sdk preview` answers a path with these, never with a second copy
+ * of the rules. `path` is the one that lives outside the policy folder; its imports become siblings.
+ */
+const PATH_DECISION_CLOSURE = ['pin', 'origin', 'own-property', 'address', 'address-ranges', 'address-parse', 'canonical-host', 'extension-id']
+
 /** The Store site's own reader of a listing and the two files it imports: `orivon-sdk listing` checks a draft with these, never with a second reader. */
 const STORE_READER = ['listing-schema', 'rules', 'address']
 
@@ -59,6 +66,9 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/standards/official/*.json', to: 'packages/standards/src/official/', transforms: [] },
   standardsFile('official/index.ts', 'official/'),
   ...BUNDLE_HASH_CLOSURE.map((name): SyncEntry => ({ from: `src/broker/policy/${name}.ts`, to: 'packages/sdk/src/synced/', transforms: ['contractsPackage', 'tsSpecifiers'] })),
+  ...PATH_DECISION_CLOSURE.map((name): SyncEntry => ({ from: `src/broker/policy/${name}.ts`, to: 'packages/sdk/src/synced/', transforms: ['contractsPackage', 'tsSpecifiers'] })),
+  { from: 'src/loader/serve/path.ts', to: 'packages/sdk/src/synced/', transforms: ['contractsPackage', 'policySibling', 'tsSpecifiers'] },
+  { from: 'src/loader/serve/content-type.ts', to: 'packages/sdk/src/synced/', transforms: ['contractsPackage', 'tsSpecifiers'] },
   { from: 'src/main/integrations/install-plan.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/integrations.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/protocols/reserved-names.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
