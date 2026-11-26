@@ -3,15 +3,17 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes } from '../src/bundle/visitor.ts'
 import { checkManifest } from '../src/commands/check.ts'
 import { loadCompat } from '../src/compat.ts'
 import { parseConfig } from '../src/config.ts'
 import type { Config } from '../src/config.ts'
 import { hint } from '../src/findings.ts'
+import { pageRules } from '../src/rules/pages.ts'
 import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { ENV, built, pagesBuilt } from './build-support.ts'
-import { REAL, goodManifest, memorySite } from './support.ts'
+import { CONFIG, REAL, goodManifest, memorySite } from './support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -75,6 +77,14 @@ describe('what check says of a tree that holds the visitor page', () => {
     const ran = await run(root, ENV, 'check')
     expect(ran.out.join('\n')).toContain('api.example.com')
     expect(ran.out.filter((line) => line.includes('orivon-gate'))).toEqual([])
+  })
+
+  it('is left out of the page rules: the visitor page\'s text is no page of the site, so it is not asked for a link to the manifest', () => {
+    const own = { 'index.html': '<!doctype html>\n<html>\n<head>\n<title>t</title>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n</head>\n<body></body>\n</html>\n' }
+    const visitor = Object.fromEntries(VISITOR_FILES.map((name) => [`${VISITOR_FOLDER}/${name}`, visitorBytes(name)]))
+    const over = (files: Record<string, string | Buffer>): Parameters<typeof pageRules>[0] => ({ manifest: {}, site: memorySite(files), config: CONFIG, target: { ...REAL, pagePolicy: { scriptSources: ["'self'"] } }, entries: [REAL], definedHere: new Set() })
+    expect(pageRules(over({ ...own, ...visitor }))).toEqual(pageRules(over(own)))
+    expect(pageRules(over({ ...own, ...visitor }))).toEqual([])
   })
 
   it('is as quiet as it was for a project with the gate off, but for the hint about the address', async () => {

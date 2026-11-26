@@ -27,11 +27,11 @@ function projectOf (name: string, assets: string[] = [], build = false): { root:
   cpSync(join(FIXTURES, 'site-outputs', name), site, { recursive: true })
   mkdirSync(join(site, '.well-known'), { recursive: true })
   writeFileSync(join(site, '.well-known/orivon.json'), JSON.stringify({ ...MANIFEST, assets }))
-  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify(build ? { sdk: 1, build: { command: 'npm run build', output: 'dist' } } : { sdk: 1 }))
+  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify(build ? { sdk: 1, build: { command: 'npm run build', output: 'dist' }, gate: 'off' } : { sdk: 1 }))
   if (build) {
     const source = Buffer.from(JSON.stringify(MANIFEST))
     writeFileSync(join(root, 'orivon.json'), source)
-    writeFileSync(join(root, 'out', RECORD_FILE), recordText({ sdk: SDK_VERSION, manifest: digestOf(source), output: digestOf(Buffer.from('')), site: `sha256:${'0'.repeat(64)}` }))
+    writeFileSync(join(root, 'out', RECORD_FILE), recordText({ sdk: SDK_VERSION, manifest: digestOf(source), output: digestOf(Buffer.from('')), gate: { mode: 'off' }, site: `sha256:${'0'.repeat(64)}` }))
   }
   return { root, site }
 }
