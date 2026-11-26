@@ -68,6 +68,8 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/loader/manifest/media.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/devices.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/embed.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/loader/manifest/presence-capabilities.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/loader/manifest/browser-reads.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/main/integrations/reach-tables.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/protocols/protocol.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/integrations/reserved.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },

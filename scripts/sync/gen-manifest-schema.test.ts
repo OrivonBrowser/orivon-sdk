@@ -50,7 +50,10 @@ describe('generateManifestSchema', () => {
     const schema = schemaOf()
     expect(schema['additionalProperties']).toBeUndefined()
     expect(schemaProblems(schema, manifestWith({}, { $schema: 'x', homepage: 'https://acme.example' }))).toEqual([])
-    expect(schemaProblems(schema, manifestWith({ fetch: {} }))).toEqual(['$.capabilities.fetch is not allowed'])
+    expect(schemaProblems(schema, manifestWith({ printing: {} }))).toEqual(['$.capabilities.printing is not allowed'])
+    expect(schemaProblems(schema, manifestWith({ fetch: { hosts: [] } }))).toEqual(['$.capabilities.fetch.hosts is not allowed'])
+    expect(schemaProblems(schema, manifestWith({ integrations: { list: true, id: true } }))).toEqual(['$.capabilities.integrations.id is not allowed'])
+    expect(schemaProblems(schema, manifestWith({ install: { list: true } }))).toEqual(['$.capabilities.install.list is not allowed'])
     expect(schemaProblems(schema, manifestWith({ clipboard: { read: true } }))).toEqual(['$.capabilities.clipboard is not allowed'])
     expect(schemaProblems(schema, manifestWith({ net: { https: { connectt: [] } } }))).toEqual(['$.capabilities.net.https.connectt is not allowed'])
     expect(schemaProblems(schema, manifestWith({ net: { tcp: { listen: { everyone: [] } } } }))).toEqual(['$.capabilities.net.tcp.listen.everyone is not allowed'])
@@ -63,9 +66,10 @@ describe('generateManifestSchema', () => {
     expect(schemaProblems(schema, manifestWith({
       net: { tcp: { connect: ['a:1'], listen: { local: ['1024'] } }, https: { connect: ['*:*'] }, concurrentSockets: 2 },
       fs: { quotaBytes: 5 }, id: { curves: ['secp256k1'] }, web: { contexts: [], embed: { origins: ['*'] } },
-      media: { camera: true }, secrets: {}, trust: { score: true }, devices: { hid: [{ vendorId: 1, usage: 2 }] }, protocols: ['magnet']
+      media: { camera: true }, secrets: {}, trust: { score: true }, fetch: {}, integrations: { list: true }, install: { id: true }, devices: { hid: [{ vendorId: 1, usage: 2 }] }, protocols: ['magnet']
     }))).toEqual([])
     expect(schemaProblems(schema, manifestWith({ media: { camera: false } }))).toEqual(['$.capabilities.media.camera must be true'])
+    expect(schemaProblems(schema, manifestWith({ integrations: { list: false }, install: { id: 'yes' } }))).toEqual(['$.capabilities.integrations.list must be true', '$.capabilities.install.id must be true'])
     expect(schemaProblems(schema, manifestWith({ net: { concurrentSockets: 'many' } }))).toEqual(['$.capabilities.net.concurrentSockets must be number'])
     expect(schemaProblems(schema, manifestWith({ devices: { hid: [{}] } }))).toEqual(['$.capabilities.devices.hid[0].vendorId is required'])
   })
