@@ -13,8 +13,7 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | [`listing`](#listing) | Draft the Store listing | `<out>/listing.draft.json` |
 | [`test`](#test) | Run the official vectors in Node | Nothing |
 | [`dev`](#dev) | Keep the hash fresh and load the folder in Orivon | What `hash` writes |
-
-The usage and description of each command are the ones `orivon-sdk help` prints, and `scripts/docs.test.ts` fails when a page differs.
+| [`preview`](cli-site.md#preview) | Serve the built site as Orivon answers an installed one | Nothing |
 
 Where to look for more:
 
