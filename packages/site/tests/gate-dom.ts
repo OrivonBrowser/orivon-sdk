@@ -38,6 +38,8 @@ export interface World {
   copied: string[]
   stored: Map<string, string>
   replaced: unknown[]
+  /** The names of the Trusted Types policies the page's scripts made. */
+  policies: string[]
   document: FakeDocument
   focused: FakeElement | null
   hasFocus: boolean
@@ -177,8 +179,10 @@ export class FakeDocument extends Target {
   get title (): string { return '' }
   createElement (tag: string): FakeElement { return new FakeElement(tag.toLowerCase(), this.world) }
   hasFocus (): boolean { return this.world.hasFocus }
-  write (text: string): void {
-    if (this.world.options.writeThrows === true) throw new TypeError('This document requires TrustedHTML assignment')
+  write (input: string | { trusted: string }): void {
+    const { options } = this.world
+    if (options.writeThrows === true || (options.trustedTypes !== undefined && options.trustedTypes !== 'available' && typeof input === 'string')) throw new TypeError('This document requires TrustedHTML assignment')
+    const text = typeof input === 'string' ? input : input.trusted
     this.world.log.push('write')
     // A <plaintext> tag turns the rest of the document into text; the page then holds this element and nothing the site wrote.
     if (text === '<plaintext>') this.body.append(this.createElement('plaintext'))
@@ -207,7 +211,8 @@ export interface PageOptions {
   mobile?: boolean
   clipboard?: 'works' | 'refused' | 'throws' | 'absent'
   writeThrows?: boolean
-  stopThrows?: boolean
+  /** Whether the page has Trusted Types: `available` where it does not require them, `required` where a write needs TrustedHTML, and `allow-list` where it also names the policies that may be made, the gate's not among them. */
+  trustedTypes?: 'available' | 'required' | 'allow-list'
   attachShadowThrows?: boolean
   appendThrows?: boolean
   navigatorThrows?: boolean
@@ -253,7 +258,7 @@ export interface Page {
 
 /** Runs the first script and then the second in a fresh page. Fake timers are the test's to install (`vi.useFakeTimers()`). */
 export function loadPage (options: PageOptions = {}): Page {
-  const world = { log: [], errors: [], navigations: [], reloads: 0, copied: [], stored: new Map(Object.entries(options.stored ?? {})), replaced: [], focused: null, hasFocus: options.hasFocus ?? true, options } as unknown as World
+  const world = { log: [], errors: [], navigations: [], reloads: 0, copied: [], stored: new Map(Object.entries(options.stored ?? {})), replaced: [], policies: [], focused: null, hasFocus: options.hasFocus ?? true, options } as unknown as World
   const document = new FakeDocument(world)
   world.document = document
   document.readyState = options.readyState ?? 'loading'
@@ -293,7 +298,16 @@ export function loadPage (options: PageOptions = {}): Page {
     addEventListener: (type: string, fn: Listener) => { windowListeners.addEventListener(type, fn) },
     removeEventListener: (type: string, fn: Listener) => { windowListeners.removeEventListener(type, fn) },
     dispatchEvent: (event: FakeEvent) => windowListeners.dispatchEvent(event),
-    stop: () => { if (options.stopThrows === true) throw new Error('stop failed'); world.log.push('stop') }
+    stop: () => { world.log.push('stop') }
+  }
+  if (options.trustedTypes !== undefined) {
+    sandbox['trustedTypes'] = {
+      createPolicy: (name: string, rules: { createHTML: (text: string) => string }) => {
+        if (options.trustedTypes === 'allow-list') throw new TypeError(`Policy "${name}" disallowed`)
+        world.policies.push(name)
+        return { createHTML: (text: string) => ({ trusted: rules.createHTML(text) }) }
+      }
+    }
   }
   // The window is the realm's own global, as in a browser; an Orivon tab has `orivon`, and a frame has another `top`.
   // A getter that throws is read as undefined by the realm, so a location that cannot be read is one whose parts throw.

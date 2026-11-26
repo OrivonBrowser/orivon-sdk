@@ -14,6 +14,11 @@
   const TAKE = 'orivon-gate:core'
   const MARK = 'orivon-mark.png'
   const SHEET = 'gate.css'
+  const PLAINTEXT = '<plaintext>'
+  /** The name of the Trusted Types policy that hands the parser that one constant. */
+  const POLICY = 'orivon-gate'
+  /** How long a held page waits for its stylesheet before it shows unstyled; a card waits for ever, since the site is running meanwhile. */
+  const SHEET_WAIT_MS = 3000
 
   /** `fn` made safe to hand to the browser: what goes wrong inside the gate never reaches the site or the visitor. */
   const quiet = (fn) => (...args) => {
@@ -45,18 +50,32 @@
   }
 
   /**
+   * What the parser is told to read: a start tag that makes the rest of the document one run of text. A page that requires Trusted
+   * Types takes it from a policy, which the gate makes for this one constant; where no policy can be made (a list of allowed names
+   * that leaves the gate out) or the browser has none, the plain text is written, and a page that refuses plain text refuses the hold.
+   */
+  function markup () {
+    try {
+      return window.trustedTypes.createPolicy(POLICY, { createHTML: () => PLAINTEXT }).createHTML('')
+    } catch (error) {
+      return PLAINTEXT
+    }
+  }
+
+  /**
    * Keeps the site from starting, and says whether it did. A `<plaintext>` start tag makes the parser read the rest of the document
    * as one run of text, so no script after this one is reached, whether inline, external, deferred, async or a module, and the
-   * document still ends and fires its load events; the text is removed at DOMContentLoaded. Where the page refuses document.write
-   * (a Trusted Types policy) window.stop() keeps the site away instead. Only a parser still reading may be written to: later, a
-   * write would replace the whole document, so a gate loaded late holds nothing.
+   * document still ends and fires its load events; the text is removed at DOMContentLoaded. Where the page refuses the write the
+   * site is left to start: `window.stop()` would keep it away in Firefox and WebKit, but Chromium draws nothing in a document that
+   * was stopped inside a script of its head. Only a parser still reading may be written to: later, a write would replace the whole
+   * document, so a gate loaded late holds nothing.
    */
   function hold () {
     if (document.readyState !== 'loading') return false
     try {
-      document.write('<plaintext>')
+      document.write(markup())
     } catch (error) {
-      try { window.stop(); return true } catch (again) { return false }
+      return false
     }
     quiet(() => document.addEventListener('DOMContentLoaded', quiet(() => { document.querySelector('plaintext')?.remove() }), { once: true }))()
     return true
@@ -287,16 +306,21 @@
     try {
       if (held) quiet(fitScreen)()
       let placed = false
+      let waiting
       const show = quiet(() => {
         if (placed) return
         placed = true
+        clearTimeout(waiting)
         try {
           root.append(ui.box)
           if (ui.focus !== undefined) ui.focus.focus()
         } catch (error) { release() }
       })
       sheet.addEventListener('load', show, { once: true })
-      if (isPage) sheet.addEventListener('error', show, { once: true })
+      if (isPage) {
+        sheet.addEventListener('error', show, { once: true })
+        waiting = setTimeout(show, SHEET_WAIT_MS)
+      }
       root.append(sheet)
       window.addEventListener('blur', quiet(() => { machine.send('blurred') }))
       window.addEventListener('pagehide', quiet(() => { machine.send('hidden') }))
