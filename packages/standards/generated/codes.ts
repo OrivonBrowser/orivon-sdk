@@ -858,6 +858,197 @@ export interface Codes {
       }
     }
   }
+  IPFS_0_3: {
+    get: {
+      args: [cid: string, path?: string]
+      result: Uint8Array
+    }
+    stat: {
+      args: [cid: string, path?: string]
+      result: { size: number, kind: 'file' | 'directory' }
+    }
+    nameGet: {
+      args: [name: string, path?: string]
+      result: Uint8Array
+    }
+    resolve: {
+      args: [name: string]
+      result: { cid: string, sequence?: number }
+    }
+    block: {
+      args: [cid: string, options?: { network?: boolean }]
+      result: Uint8Array
+    }
+    providers: {
+      args: [cid: string, options?: { timeoutMs?: number, max?: number }]
+      result: { count: number, complete: boolean, peers: readonly string[] }
+    }
+    nameRecord: {
+      args: [name: string]
+      result: {
+        state: 'found' | 'none' | 'ended'
+        record?: Uint8Array
+        value?: string
+        sequence?: number
+        validUntil?: number
+      }
+    }
+    add: {
+      args: [bytes: Uint8Array, name?: string]
+      result: { cid: string }
+    }
+    pin: {
+      args: [cid: string]
+      result: { cid: string, bytes: number }
+    }
+    unpin: {
+      args: [cid: string]
+      result: boolean
+    }
+    pins: {
+      args: []
+      result: readonly string[]
+    }
+    importBegin: {
+      args: [importId: string, totalBytes: number]
+      result: { chunkBytes: number }
+    }
+    importChunk: {
+      args: [importId: string, bytes: Uint8Array]
+      result: { received: number }
+    }
+    importEnd: {
+      args: [importId: string]
+      result: { cid: string, bytes: number }
+    }
+    previewOpen: {
+      args: [cid: string]
+      result: boolean
+    }
+    previewInspect: {
+      args: [cid: string, options?: { path?: string, width?: number, height?: number, fullPage?: boolean, settleMs?: number }]
+      result: {
+        status: 'loaded' | 'failed' | 'timeout' | 'crashed'
+        title: string
+        errors: readonly { message: string, source: string, line: number }[]
+        console: readonly { level: 'warning' | 'error', message: string, source: string, line: number }[]
+        loads: readonly { path: string, reason: string }[]
+        omitted: number
+        text: string
+        textCut: boolean
+        screenshot?: Uint8Array
+        mediaType?: 'image/png' | 'image/jpeg'
+        width?: number
+        height?: number
+        cut?: boolean
+      }
+    }
+    previewInspectFolder: {
+      args: [car: Uint8Array, options?: { path?: string, width?: number, height?: number, fullPage?: boolean, settleMs?: number }]
+      result: {
+        status: 'loaded' | 'failed' | 'timeout' | 'crashed'
+        title: string
+        errors: readonly { message: string, source: string, line: number }[]
+        console: readonly { level: 'warning' | 'error', message: string, source: string, line: number }[]
+        loads: readonly { path: string, reason: string }[]
+        omitted: number
+        text: string
+        textCut: boolean
+        screenshot?: Uint8Array
+        mediaType?: 'image/png' | 'image/jpeg'
+        width?: number
+        height?: number
+        cut?: boolean
+      }
+    }
+    provide: {
+      args: [cid: string]
+      result: {
+        verdict: 'ok' | 'exclude' | 'ask-agent' | 'dismissed' | 'declined' | 'unscanned'
+        blocks?: number
+        bytes?: number
+        paths?: readonly string[]
+        kinds?: readonly ('secret' | 'location' | 'image-metadata' | 'source-map' | 'other-server' | 'limit' | 'unreadable')[]
+        reason?: 'invalid' | 'not-kept' | 'unavailable' | 'cancelled'
+      }
+    }
+    unprovide: {
+      args: [cid: string]
+      result: boolean
+    }
+    published: {
+      args: []
+      result: {
+        relay: 'none' | 'set'
+        reachable: boolean
+        reach: 'direct' | 'punch' | 'relay' | 'checking' | 'unreachable' | 'off'
+        reason?: 'no-port-mapping' | 'router-not-public' | 'blocked' | 'tunnel' | 'no-public-relay' | 'symmetric-nat'
+        sites: readonly {
+          cid: string
+          held: 'this-computer'
+          announced: 'no' | 'pending' | 'yes'
+          names: readonly string[]
+          pin: {
+            state: 'none' | 'queued' | 'pinning' | 'pinned' | 'failed' | 'unknown'
+            reason?: string
+          }
+        }[]
+      }
+    }
+    peerAddresses: {
+      args: []
+      result: { peer: string, addresses: readonly string[] }
+    }
+    keyCreate: {
+      args: [label: string]
+      result: { label: string, name: string }
+    }
+    namePublish: {
+      args: [label: string, cid: string, options?: { lifetime?: number }]
+      result: {
+        verdict: 'ok' | 'exclude' | 'ask-agent' | 'dismissed' | 'declined' | 'unscanned'
+        name?: string
+        sequence?: number
+        peers?: number
+        put?: 'done' | 'pending'
+        paths?: readonly string[]
+        kinds?: readonly ('secret' | 'location' | 'image-metadata' | 'source-map' | 'other-server' | 'limit' | 'unreadable')[]
+        reason?: 'invalid' | 'not-kept' | 'unavailable' | 'cancelled'
+      }
+    }
+    namePut: {
+      args: [name: string, record: Uint8Array, options?: { every?: number }]
+      result: {
+        verdict: 'ok' | 'stale'
+        sequence?: number
+        validUntil?: number
+        checked?: 'network' | 'local'
+        put?: 'done' | 'pending'
+        peers?: number
+        highest?: number
+      }
+    }
+    nameKept: {
+      args: []
+      result: readonly {
+        name: string
+        value: string
+        sequence?: number
+        validUntil: number
+        every: number
+        published?: number
+        peers?: number
+      }[]
+    }
+    nameUnkeep: {
+      args: [name: string]
+      result: boolean
+    }
+    keys: {
+      args: []
+      result: readonly { label: string, name: string, cid?: string, sequence?: number, published?: number }[]
+    }
+  }
   LLM_0_1: {
     models: {
       args: []
@@ -1056,6 +1247,46 @@ export interface Codes {
   }
   SWARM_0_2: {
     get: {
+      args: [reference: string, path?: string]
+      result: Uint8Array
+    }
+    upload: {
+      args: [cid: string]
+      result: {
+        verdict: 'ok' | 'uploading' | 'exclude' | 'ask-agent' | 'dismissed' | 'declined' | 'unscanned'
+        reference?: string
+        bytes?: number
+        files?: number
+        state?: 'sending' | 'paused'
+        paths?: readonly string[]
+        kinds?: readonly ('secret' | 'location' | 'image-metadata' | 'source-map' | 'other-server' | 'limit' | 'unreadable')[]
+        reason?: 'invalid' | 'not-kept' | 'unavailable' | 'cancelled'
+      }
+    }
+    feedCreate: {
+      args: [label: string]
+      result: { owner: string, topic: string, manifest: string, sealed: boolean }
+    }
+    feedUpdate: {
+      args: [label: string, reference: string]
+      result: { owner: string, index: number }
+    }
+    batches: {
+      args: []
+      result: readonly {
+        state: 'waiting' | 'usable' | 'nearly-full' | 'nearly-expired' | 'full' | 'expired' | 'rejected'
+        holds: number
+        used: number
+        secondsLeft: number
+      }[]
+    }
+  }
+  SWARM_0_3: {
+    get: {
+      args: [reference: string, path?: string]
+      result: Uint8Array
+    }
+    feedGet: {
       args: [reference: string, path?: string]
       result: Uint8Array
     }
@@ -1402,6 +1633,38 @@ export const CODE_META = {
       namePublish: { group: 'address', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false }
     }
   },
+  IPFS_0_3: {
+    kind: 'network-node',
+    functions: {
+      get: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      stat: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      nameGet: { group: 'read', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      resolve: { group: 'read', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      block: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      providers: { group: 'read', deadlineMs: 45000, coreAnswered: false, browserOnly: false, stream: false },
+      nameRecord: { group: 'read', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      add: { group: 'store', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      pin: { group: 'store', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      unpin: { group: 'store', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false },
+      pins: { group: 'store', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false },
+      importBegin: { group: 'store', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false },
+      importChunk: { group: 'store', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      importEnd: { group: 'store', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      previewOpen: { group: 'preview', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
+      previewInspect: { group: 'inspect', deadlineMs: 30000, coreAnswered: true, browserOnly: false, stream: false },
+      previewInspectFolder: { group: 'inspect', deadlineMs: 30000, coreAnswered: true, browserOnly: false, stream: false },
+      provide: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
+      unprovide: { group: 'publish', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
+      published: { group: 'publish', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
+      peerAddresses: { group: 'publish', deadlineMs: 10000, coreAnswered: true, browserOnly: false, stream: false },
+      keyCreate: { group: 'address', deadlineMs: 30000, coreAnswered: true, browserOnly: false, stream: false },
+      namePublish: { group: 'address', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
+      namePut: { group: 'address', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
+      nameKept: { group: 'address', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
+      nameUnkeep: { group: 'address', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
+      keys: { group: 'address', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false }
+    }
+  },
   LLM_0_1: {
     kind: 'network-node',
     functions: {
@@ -1476,6 +1739,17 @@ export const CODE_META = {
     kind: 'network-node',
     functions: {
       get: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      upload: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
+      feedCreate: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
+      feedUpdate: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
+      batches: { group: 'publish', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false }
+    }
+  },
+  SWARM_0_3: {
+    kind: 'network-node',
+    functions: {
+      get: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      feedGet: { group: 'read', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
       upload: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
       feedCreate: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
       feedUpdate: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },

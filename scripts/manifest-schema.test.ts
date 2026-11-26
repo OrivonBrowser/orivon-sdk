@@ -36,8 +36,16 @@ describe('the manifest schema', () => {
   it('refuses a manifest with an unknown key at the top of capabilities, and one with an unknown key at a nested level', async () => {
     const wanted = await schema()
     const base = await manifestOf('name-resolution')
-    expect(schemaProblems(wanted, { ...base, capabilities: { fetch: {} } })).toEqual(['$.capabilities.fetch is not allowed'])
+    expect(schemaProblems(wanted, { ...base, capabilities: { printing: {} } })).toEqual(['$.capabilities.printing is not allowed'])
     expect(schemaProblems(wanted, { ...base, capabilities: { net: { https: { connectt: ['api.example:443'] } } } })).toEqual(['$.capabilities.net.https.connectt is not allowed'])
+  })
+
+  it('accepts the three capabilities the browser learned after the first schema, and refuses what each does not carry', async () => {
+    const wanted = await schema()
+    const base = await manifestOf('name-resolution')
+    expect(schemaProblems(wanted, { ...base, capabilities: { fetch: {}, integrations: { list: true }, install: { id: true } } })).toEqual([])
+    expect(schemaProblems(wanted, { ...base, capabilities: { fetch: { hosts: [] } } })).toEqual(['$.capabilities.fetch.hosts is not allowed'])
+    expect(schemaProblems(wanted, { ...base, capabilities: { install: { id: false } } })).toEqual(['$.capabilities.install.id must be true'])
   })
 
   it('is open at the root, as the browser ignores a member it does not know', async () => {
