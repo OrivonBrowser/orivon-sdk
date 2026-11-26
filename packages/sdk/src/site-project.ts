@@ -8,6 +8,7 @@ import { isFields } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
 import type { Context } from './rules/context.ts'
 import { idRule, nameRule, versionRule } from './rules/root.ts'
+import { CAR_NAME } from './site.ts'
 import type { Site } from './site.ts'
 
 /** What the project file is made of: how the site is built and served, or the folder that holds a site that is files already. */
@@ -21,9 +22,8 @@ export interface Plan {
 const OUT_CHOICES = ['out', 'orivon-out'] as const
 /** The ports `orivon-sdk dev` may serve on, in order: the default, then two more; 4781 is left for the preview the SDK serves. */
 const DEV_PORTS = [DEFAULTS.devPort, 4782, 4783] as const
-/** The reverse-DNS prefix of an id the project's own name cannot make; the developer replaces it with a name they own. */
-const ID_PREFIX = 'com.example.'
-const FALLBACK_ID = `${ID_PREFIX}site`
+/** The id of a project whose own names no rule takes: a reverse-DNS name under the example domain, which the developer replaces with one they own. */
+const FALLBACK_ID = 'com.example.site'
 const NO_SITE: Site = { files: () => [], read: () => undefined }
 const NO_CONFIG: Config = { sdk: 1, site: 'site', out: 'out' }
 
@@ -68,13 +68,17 @@ function fits (rule: (ctx: Context) => Finding[], member: string, value: unknown
   return rule({ manifest: { [member]: value }, site: NO_SITE, config: NO_CONFIG, target, entries: [target], definedHere: new Set() }).length === 0
 }
 
-/** The manifest source: package.json's name, version and a package name made of it where the rules take them, else the folder's name, 0.1.0 and a name under `com.example.`. */
+/**
+ * The manifest source: package.json's name, version and id where the rules take them, else the folder's name and 0.1.0. A site's id is
+ * any text the browser takes, so the package's own name is the id when `pack` can name a file after it; a scoped name is
+ * written with dots (`@acme/shop` is `acme.shop`), then the folder's name, and a name under `com.example.` when none is taken.
+ */
 export function manifestTextOf (pkg: Fields, folder: string, entry: string): string {
   const target = findTarget(loadCompat())
-  const scoped = typeof pkg['name'] === 'string' ? labelOf(pkg['name']) : ''
-  const dotted = typeof pkg['name'] === 'string' ? pkg['name'].toLowerCase().replace(/^@/, '').replace(/\//g, '.').split('.').map(labelOf).filter((label) => label !== '').join('.') : ''
-  const ids = [dotted, `${ID_PREFIX}${scoped}`, `${ID_PREFIX}${labelOf(folder)}`, FALLBACK_ID]
-  const id = ids.find((candidate) => candidate !== '' && !candidate.endsWith('.') && fits(idRule, 'id', candidate, target)) ?? FALLBACK_ID
+  const named = typeof pkg['name'] === 'string' ? pkg['name'] : ''
+  const dotted = named.toLowerCase().replace(/^@/, '').replace(/\//g, '.').split('.').map(labelOf).filter((label) => label !== '').join('.')
+  const ids = [named, dotted, labelOf(folder)]
+  const id = ids.find((candidate) => candidate !== '' && CAR_NAME.test(candidate) && fits(idRule, 'id', candidate, target)) ?? FALLBACK_ID
   const name = [pkg['name'], folder].find((candidate) => typeof candidate === 'string' && candidate.trim() !== '' && fits(nameRule, 'name', candidate, target)) ?? 'site'
   const version = pkg['version'] !== undefined && fits(versionRule, 'version', pkg['version'], target) ? pkg['version'] : '0.1.0'
   return `${JSON.stringify({ orivonApiVersion: 0, id, name, version, entry, capabilities: {} }, null, 2)}\n`

@@ -1,0 +1,8 @@
+{
+  "orivonApiVersion": 0,
+  "id": "my-site",
+  "name": "My site",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "capabilities": {}
+}

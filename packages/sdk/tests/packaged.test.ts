@@ -51,7 +51,7 @@ describe('a template stored for npm', () => {
     mkdirSync(templateDir)
     writeFileSync(join(templateDir, '_gitignore'), 'out/\n')
     writeFileSync(join(templateDir, 'a.txt'), 'a\n')
-    const template = { name: 't', description: 'd', prompts: [], placeholders: [], vendor: [] }
+    const template = { name: 't', kind: 'integration' as const, description: 'd', prompts: [], placeholders: [], vendor: [] }
     expect(projectFiles(templateDir)).toEqual(['_gitignore', 'a.txt'])
     const runtime = join(root, 'runtime.js')
     writeFileSync(runtime, '// runtime\n')

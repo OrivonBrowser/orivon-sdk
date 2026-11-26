@@ -207,8 +207,8 @@ describe('test on entries that have no page to run', () => {
     expect(ran.out[1]).toBe(words.testTypeUnknown('odd', 'telepathy', nameOf(loadCompat().at(-1) as CompatEntry)))
   })
 
-  it('fails a manifest that declares nothing to test, and a project that is not one', async () => {
-    expect(await run(project({ 'index.html': 'x' }), NO_ENV, 'test')).toEqual({ code: 1, out: [words.testNoIntegrations], err: [] })
+  it('has nothing to test in a manifest that declares no integrations, which is no failure, and fails a project that is not one', async () => {
+    expect(await run(project({ 'index.html': 'x' }), NO_ENV, 'test')).toEqual({ code: 0, out: [words.testNoIntegrations], err: [] })
     expect(await run(temporary(), NO_ENV, 'test')).toEqual({ code: 1, out: [`problem orivon-sdk.json: ${words.configMissing()}`], err: [] })
   })
 })

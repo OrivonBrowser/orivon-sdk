@@ -1,5 +1,6 @@
 {
   "name": "web3-score",
+  "kind": "integration",
   "description": "A Web3 Score provider: data only, a folder of verdicts laid out as the format says, published at an address.",
   "prompts": [
     { "key": "package", "label": "Package name", "default": "com.acme.scores", "hint": "a package name such as com.example.scores" },

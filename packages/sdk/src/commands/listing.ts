@@ -6,11 +6,13 @@ import type { CommandSpec, Parsed } from '../args.ts'
 import { prepare } from '../bundle/prepare.ts'
 import type { Prepared } from '../bundle/prepare.ts'
 import { checkGate } from '../check-gate.ts'
+import { siteNameOf } from '../config.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { buildListingDraft, gitFindings, pictureSources } from '../listing.ts'
 import type { PackSummary } from '../listing.ts'
 import type { Io } from '../main.ts'
+import { declaredIntegrations } from '../manifest-read.ts'
 import { diskSite, pathProblem } from '../site.ts'
 import { parseAddress } from '../synced-store/address.js'
 import { checkListing, MAX_LISTING_BYTES } from '../synced-store/listing-schema.js'
@@ -46,8 +48,8 @@ function pictureFindings (prepared: Prepared): Finding[] {
   const found: Finding[] = []
   for (const { field, value } of pictureSources(prepared.config, prepared.manifest)) {
     if (parseAddress(value) !== null) continue
-    if (pathProblem(value) !== undefined) found.push(problem(`${prepared.config.site}/${value}`, words.listingPictureUnreadable(field, value)))
-    else if (site.read(value) === undefined) found.push(problem(`${prepared.config.site}/${value}`, words.listingPictureFile(field, value)))
+    if (pathProblem(value) !== undefined) found.push(problem(`${siteNameOf(prepared.config)}/${value}`, words.listingPictureUnreadable(field, value)))
+    else if (site.read(value) === undefined) found.push(problem(`${siteNameOf(prepared.config)}/${value}`, words.listingPictureFile(field, value)))
   }
   return found
 }
@@ -56,7 +58,7 @@ function pictureFindings (prepared: Prepared): Finding[] {
 function fileNameFindings (prepared: Prepared, cid: string): Finding[] {
   const refused = prepared.declaration.files.map((file) => file.relative).filter((relative) => parseAddress(`ipfs://${cid}/${relative}`) === null)
   const shown = refused.slice(0, NAMES_SHOWN).map((relative) => warning(relative, words.listingFileName(relative)))
-  return refused.length > NAMES_SHOWN ? [...shown, warning(prepared.config.site, words.listingFileNameMore(refused.length - NAMES_SHOWN))] : shown
+  return refused.length > NAMES_SHOWN ? [...shown, warning(siteNameOf(prepared.config), words.listingFileNameMore(refused.length - NAMES_SHOWN))] : shown
 }
 
 function interactionsIdOf (given: string | undefined): number | undefined | 'refused' {
@@ -76,6 +78,10 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
   if (prepared === undefined) {
     for (const finding of findings) io.out(words.findingLine(finding))
     return 1
+  }
+  if (declaredIntegrations(prepared.manifest).length === 0) {
+    io.out(words.listingNoIntegrations)
+    return 0
   }
   const gate = await checkGate(prepared, 'orivon-sdk listing')
   if (gate.length > 0) {
@@ -116,7 +122,7 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     return 1
   }
   io.out(words.listingAccepted)
-  io.out(words.listingPublish(config.site, pack.cid))
+  io.out(words.listingPublish(siteNameOf(config), pack.cid))
   io.out(words.KEEP_REMINDER)
   return 0
 }

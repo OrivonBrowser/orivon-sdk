@@ -2,7 +2,8 @@
 import { counted, list, shown } from './shared.ts'
 import { LOAD_FOLDER, NO_UNPACKED } from './folder.ts'
 
-export const testNoIntegrations = 'the manifest declares no integrations to test'
+export const testNoIntegrations = 'this project has no integration to test: its manifest declares none'
+export const testNoUsableIntegrations = 'the manifest declares integrations and none of them has an id to test: run orivon-sdk check'
 export const testUnknownEntry = (id: string, ids: readonly string[]): string => `${shown(id)} is no integration of the manifest, which declares ${list(ids.map((one) => shown(one)), 'none')}`
 export const testUnknownCode = (code: string, codes: readonly string[]): string => `no integration to test provides ${shown(code)}; they provide ${list(codes, 'no code')}`
 export const testCodeLine = (id: string, code: string, passed: number, skipped: number): string => `${id} · ${code}: ${counted(passed, 'vector')} passed, ${String(skipped)} skipped`

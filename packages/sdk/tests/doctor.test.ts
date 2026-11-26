@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { doctorChecks, findOnPath, run } from '../src/commands/doctor.ts'
 import { labelOf } from '../src/compat.ts'
 import type { CompatEntry } from '../src/compat.ts'
-import type { Check, DoctorInput } from '../src/commands/doctor.ts'
+import type { Check, DoctorInput, VendoredRuntime } from '../src/commands/doctor.ts'
 import * as words from '../src/words.ts'
 import { FIXTURES, REAL, TABLE } from './support.ts'
 
@@ -127,19 +127,44 @@ describe('doctorChecks', () => {
     expect(rowOf(doctorChecks({ cwd: project, env: { PATH: '' }, entries: TABLE }), words.doctorProject)).toEqual({ level: 'fail', what: words.doctorProject, detail: words.configSdk(2) })
   })
 
-  it('compares the vendored runtime with the SDK copy when the SDK has one, and says nothing when it has none', () => {
+  it('compares each vendored runtime with the SDK copy of it, and has no row for one the project does not vendor or the SDK has no copy of', () => {
     const project = folder()
     writeFileSync(join(project, 'orivon-sdk.json'), '{ "sdk": 1 }')
     const copy = join(folder(), 'index.js')
     writeFileSync(copy, 'runtime')
-    const at = (runtimeCopy: string): Check | undefined => rowOf(doctorChecks({ cwd: project, env: { PATH: '' }, entries: TABLE, runtimeCopy }), words.doctorRuntime)
-    expect(at(join(project, 'no-copy.js'))).toBeUndefined()
-    expect(at(copy)?.detail).toBe(words.doctorRuntimeMissing)
+    const other = join(folder(), 'site.js')
+    writeFileSync(other, 'site runtime')
+    const rows = (runtimes: readonly VendoredRuntime[]): Check[] => doctorChecks({ cwd: project, env: { PATH: '' }, entries: TABLE, runtimes }).filter((check) => check.what === words.doctorRuntime)
+    const integration = { file: 'vendor/orivon-integration.js', copy }
+    const site = { file: 'vendor/orivon-site.js', copy: other }
+    expect(rows([integration, site])).toEqual([])
+    expect(rows([{ ...integration, copy: join(project, 'no-copy.js') }])).toEqual([])
     mkdirSync(join(project, 'site/vendor'), { recursive: true })
     writeFileSync(join(project, 'site/vendor/orivon-integration.js'), 'runtime')
-    expect(at(copy)).toEqual({ level: 'ok', what: words.doctorRuntime, detail: words.doctorRuntimeSame })
+    expect(rows([integration, site])).toEqual([{ level: 'ok', what: words.doctorRuntime, detail: words.doctorRuntimeSame('site/vendor/orivon-integration.js') }])
     writeFileSync(join(project, 'site/vendor/orivon-integration.js'), 'older runtime')
-    expect(at(copy)).toEqual({ level: 'warn', what: words.doctorRuntime, detail: words.doctorRuntimeDiffers })
+    writeFileSync(join(project, 'site/vendor/orivon-site.js'), 'site runtime')
+    expect(rows([integration, site])).toEqual([
+      { level: 'warn', what: words.doctorRuntime, detail: words.doctorRuntimeDiffers('site/vendor/orivon-integration.js') },
+      { level: 'ok', what: words.doctorRuntime, detail: words.doctorRuntimeSame('site/vendor/orivon-site.js') }
+    ])
+  })
+
+  it('names the folder the project says, and out/site with a build, where a runtime is vendored', () => {
+    const copy = join(folder(), 'index.js')
+    writeFileSync(copy, 'runtime')
+    const runtimes = [{ file: 'vendor/orivon-integration.js', copy }]
+    const project = folder()
+    writeFileSync(join(project, 'orivon-sdk.json'), '{ "sdk": 1, "site": "web" }')
+    mkdirSync(join(project, 'web/vendor'), { recursive: true })
+    writeFileSync(join(project, 'web/vendor/orivon-integration.js'), 'runtime')
+    const detail = (root: string): string | undefined => doctorChecks({ cwd: root, env: { PATH: '' }, entries: TABLE, runtimes }).find((check) => check.what === words.doctorRuntime)?.detail
+    expect(detail(project)).toBe(words.doctorRuntimeSame('web/vendor/orivon-integration.js'))
+    const built = folder()
+    writeFileSync(join(built, 'orivon-sdk.json'), '{ "sdk": 1, "build": { "command": "npm run build", "output": "dist" } }')
+    mkdirSync(join(built, 'out/site/vendor'), { recursive: true })
+    writeFileSync(join(built, 'out/site/vendor/orivon-integration.js'), 'runtime')
+    expect(detail(built)).toBe(words.doctorRuntimeSame('out/site/vendor/orivon-integration.js'))
   })
 })
 

@@ -54,3 +54,4 @@ export const listingWrote = (path: string, bytes: number, max: number): string =
 export const listingAccepted = 'the Store\'s reader accepts it'
 export const listingRefused = (reason: string, field: string): string => `the Store's reader refuses it: ${reason} (${field}): ${LISTING_REASONS[reason] ?? `The Store would not show it (${reason}).`}`
 export const listingPublish = (site: string, cid: string): string => `In the Store's publish page, pick the folder ${site}/ (the page must show CID ${cid}) and paste the draft's fields.`
+export const listingNoIntegrations = 'the Store lists integrations and this manifest declares none: a Web3site is published as the folder orivon-sdk pack writes, at the ipfs:// address of the CID it prints'

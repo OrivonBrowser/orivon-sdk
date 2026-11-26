@@ -15,7 +15,7 @@ const RESERVED = { domains: ['example', 'test'], countries: ['uk', 'eu'] }
 /** A template folder with a manifest-like JSON file, an HTML page and a file that is no text, and a template.json listing what it should. */
 function sampleTemplate (extra: Record<string, unknown> = {}): { root: string, dir: string, template: Template } {
   const root = temporary()
-  const meta = { name: 'sample', description: 'A sample.', prompts: [NAME, NAMESPACE], placeholders: ['a.json', 'index.html'], vendor: ['vendor/runtime.js'], ...extra }
+  const meta = { name: 'sample', kind: 'integration', description: 'A sample.', prompts: [NAME, NAMESPACE], placeholders: ['a.json', 'index.html'], vendor: ['vendor/runtime.js'], ...extra }
   writeFiles(join(root, 'sample'), {
     'template.json': JSON.stringify(meta),
     'smoke.test.ts': 'not part of a project\n',
@@ -37,6 +37,7 @@ describe('the templates of this repository', () => {
       const read = readTemplate(name)
       expect('template' in read, name).toBe(true)
       if ('template' in read) expect(templateProblems(join(TEMPLATES_ROOT, name), read.template), name).toEqual([])
+      if ('template' in read) expect(read.template.kind, name).toBe('integration')
     }
   })
 
@@ -81,12 +82,26 @@ describe('listTemplates and readTemplate', () => {
     expect(readTemplate('sample', root)).toMatchObject({ template: { name: 'sample', placeholders: ['a.json', 'index.html'], smokeCid: 'bafy' } })
     expect(template.prompts.map((prompt) => prompt.key)).toEqual(['name', 'namespace'])
     expect(readTemplate('absent', root)).toEqual({ reason: expect.stringContaining('template.json cannot be read') })
-    writeFileSync(join(root, 'sample', 'template.json'), JSON.stringify({ name: 'other', description: 'x', prompts: [], placeholders: [], vendor: [] }))
+    writeFileSync(join(root, 'sample', 'template.json'), JSON.stringify({ name: 'other', kind: 'integration', description: 'x', prompts: [], placeholders: [], vendor: [] }))
     expect(readTemplate('sample', root)).toEqual({ reason: words.templateShape })
-    writeFileSync(join(root, 'sample', 'template.json'), JSON.stringify({ name: 'sample', description: 'x', prompts: [{ key: 'a' }], placeholders: [], vendor: [] }))
+    writeFileSync(join(root, 'sample', 'template.json'), JSON.stringify({ name: 'sample', kind: 'integration', description: 'x', prompts: [{ key: 'a' }], placeholders: [], vendor: [] }))
     expect(readTemplate('sample', root)).toEqual({ reason: words.templatePromptShape })
     writeFileSync(join(root, 'sample', 'template.json'), '{')
     expect(readTemplate('sample', root)).toEqual({ reason: expect.stringContaining('template.json cannot be read') })
+  })
+})
+
+describe('the kind of a template', () => {
+  it('is integration or site, as template.json says, and one that says neither, or nothing, is a template that cannot be used', () => {
+    const { root, template } = sampleTemplate()
+    expect(template.kind).toBe('integration')
+    const meta = { name: 'sample', description: 'x', prompts: [], placeholders: [], vendor: [] }
+    writeFileSync(join(root, 'sample', 'template.json'), JSON.stringify({ ...meta, kind: 'site' }))
+    expect(readTemplate('sample', root)).toMatchObject({ template: { name: 'sample', kind: 'site' } })
+    for (const kind of [undefined, 'Integration', 'app', 3, null]) {
+      writeFileSync(join(root, 'sample', 'template.json'), JSON.stringify({ ...meta, kind }))
+      expect(readTemplate('sample', root), String(kind)).toEqual({ reason: words.templateShape })
+    }
   })
 })
 

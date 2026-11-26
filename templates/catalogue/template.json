@@ -1,5 +1,6 @@
 {
   "name": "catalogue",
+  "kind": "integration",
   "description": "A catalogue: data only, a feed of integrations the browser may offer when a site needs one.",
   "prompts": [
     { "key": "package", "label": "Package name", "default": "com.acme.catalogue", "hint": "a package name such as com.example.catalogue" },

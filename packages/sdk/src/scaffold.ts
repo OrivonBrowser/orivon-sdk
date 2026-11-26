@@ -43,8 +43,13 @@ export interface TemplatePrompt {
   hint: string
 }
 
+/** What a template makes: a project whose manifest declares integrations, or a Web3site, whose does not. */
+export const TEMPLATE_KINDS = ['integration', 'site'] as const
+export type TemplateKind = (typeof TEMPLATE_KINDS)[number]
+
 export interface Template {
   name: string
+  kind: TemplateKind
   description: string
   prompts: TemplatePrompt[]
   /** The files, relative to the template folder, that hold `{{key}}` placeholders: the only ones filled. */
@@ -83,12 +88,13 @@ export function readTemplate (name: string, root: string = TEMPLATES_ROOT): { te
   } catch (error) {
     return { reason: words.templateUnreadable((error as Error).message) }
   }
-  if (!isFields(raw) || raw['name'] !== name || !isText(raw['description']) || !Array.isArray(raw['prompts']) || !isTexts(raw['placeholders']) || !isTexts(raw['vendor'])) return { reason: words.templateShape }
+  const kind = TEMPLATE_KINDS.find((one) => isFields(raw) && raw['kind'] === one)
+  if (!isFields(raw) || raw['name'] !== name || kind === undefined || !isText(raw['description']) || !Array.isArray(raw['prompts']) || !isTexts(raw['placeholders']) || !isTexts(raw['vendor'])) return { reason: words.templateShape }
   const prompts = raw['prompts'].map(promptOf)
   if (prompts.some((prompt) => prompt === undefined)) return { reason: words.templatePromptShape }
   const smoke = raw['smoke']
   const cid = isFields(smoke) && isText(smoke['cid']) ? smoke['cid'] : undefined
-  return { template: { name, description: raw['description'], prompts: prompts as TemplatePrompt[], placeholders: raw['placeholders'], vendor: raw['vendor'], ...(cid === undefined ? {} : { smokeCid: cid }) } }
+  return { template: { name, kind, description: raw['description'], prompts: prompts as TemplatePrompt[], placeholders: raw['placeholders'], vendor: raw['vendor'], ...(cid === undefined ? {} : { smokeCid: cid }) } }
 }
 
 /** What the targeted Orivon refuses of a namespace: the special-use top-level domains it keeps, the two-letter labels ISO 3166-1 holds, and the pattern a label must match to be routed. */

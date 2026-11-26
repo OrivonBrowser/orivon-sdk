@@ -35,7 +35,7 @@ describe('a file name the URL parser escapes', () => {
     expect(manifest.assets).toEqual(['%C3%A9.js', '100%25.js', 'a%20b.css', 'dir%20one/x%20y.txt'])
     const checked = await run(root, NO_ENV, 'check')
     expect(checked.out.filter((line) => /^(problem|warning)/.test(line))).toEqual([])
-    expect(checked.out).toContain('0 integrations · no types · no codes · 0 problems, 0 warnings')
+    expect(checked.out).toContain('the manifest, the files and the capability keys checked · 0 problems, 0 warnings')
     expect(checked.code).toBe(0)
   })
 

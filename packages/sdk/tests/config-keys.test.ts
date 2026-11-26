@@ -2,7 +2,7 @@
 // one function that answers which folder is the site.
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEFAULTS, devPortOf, parseConfig, siteDirOf } from '../src/config.ts'
+import { DEFAULTS, devPortOf, parseConfig, siteDirOf, siteNameOf } from '../src/config.ts'
 import type { Config } from '../src/config.ts'
 import * as words from '../src/words.ts'
 
@@ -191,5 +191,20 @@ describe('siteDirOf', () => {
     const built = read({ build: BUILD, out: 'pack' }) as Config
     expect(siteDirOf('/p', plain)).toBe(join('/p', 'web'))
     expect(siteDirOf('/p', built)).toBe(join('/p', 'pack', 'site'))
+  })
+})
+
+describe('siteNameOf', () => {
+  const config = (more: Partial<Config> = {}): Config => ({ sdk: 1, site: 'site', out: 'out', ...more })
+
+  it('is the folder as a developer types it from the project: the one site names, or out/site when a build makes it', () => {
+    expect(siteNameOf(config())).toBe('site')
+    expect(siteNameOf(config({ site: 'web/public' }))).toBe('web/public')
+    expect(siteNameOf(config({ build: BUILD }))).toBe('out/site')
+    expect(siteNameOf(config({ build: BUILD, out: 'dist/pack', site: 'ignored' }))).toBe('dist/pack/site')
+  })
+
+  it('names the folder siteDirOf gives, from the project folder', () => {
+    for (const one of [config(), config({ site: 'web' }), config({ build: BUILD }), config({ build: BUILD, out: 'dist/pack' })]) expect(siteDirOf('/p', one)).toBe(join('/p', ...siteNameOf(one).split('/')))
   })
 })

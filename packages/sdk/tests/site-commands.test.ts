@@ -1,0 +1,133 @@
+// What each command does in a project that is a Web3site: a manifest that declares no integrations, whose site folder is the
+// one `site` names, or `<out>/site` when a `build` makes it. The committed project is `fixtures/site/`.
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import * as words from '../src/words.ts'
+import { run, temporary } from './bundle-support.ts'
+import { FIXTURES } from './support.ts'
+
+vi.setConfig({ testTimeout: 60_000 })
+
+const SITE = `${FIXTURES}site`
+const NO_ENV = { PATH: '' }
+const MANIFEST = '.well-known/orivon.json'
+const HASH_LINE = /^Bundle sha256:[0-9a-f]{64} · \d+ files · \d+ bytes$/
+
+/** The committed project in a folder of its own, so a command may write beside it. */
+function siteCopy (): string {
+  const root = temporary()
+  cpSync(SITE, root, { recursive: true })
+  return root
+}
+
+/** The same project with a `build`: its site folder is `out/site`, which a build makes and this moves in by hand, or leaves out. */
+function builtCopy (made = true): string {
+  const root = siteCopy()
+  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'npm run build', output: 'dist' } }))
+  if (made) {
+    mkdirSync(join(root, 'out'))
+    renameSync(join(root, 'site'), join(root, 'out', 'site'))
+  } else {
+    rmSync(join(root, 'site'), { recursive: true })
+  }
+  return root
+}
+
+const manifestOf = (root: string, folder: string): Record<string, unknown> => JSON.parse(readFileSync(join(root, folder, MANIFEST), 'utf8')) as Record<string, unknown>
+
+describe.each([['site', siteCopy], ['out/site', builtCopy]])('a Web3site whose folder is %s', (folder, copy) => {
+  it('is checked as a manifest, files and capability keys, with no count of integrations, and the closing line does not send a site to the integrations screens', async () => {
+    const ran = await run(copy(), NO_ENV, 'check')
+    expect(ran).toEqual({ code: 0, out: [words.siteSummary([], 0, 0), words.SITE_CLOSING], err: [] })
+    expect(ran.out.join('\n')).not.toMatch(/\b0 integrations\b/)
+  })
+
+  it('has no integration to test, and says so with exit 0', async () => {
+    expect(await run(copy(), NO_ENV, 'test')).toEqual({ code: 0, out: [words.testNoIntegrations], err: [] })
+  })
+
+  it('says the Store lists integrations and how a site is published instead, with exit 0 and nothing written', async () => {
+    const root = copy()
+    expect(await run(root, NO_ENV, 'listing')).toEqual({ code: 0, out: [words.listingNoIntegrations], err: [] })
+    expect(existsSync(join(root, 'out', words.LISTING_DRAFT_FILE))).toBe(false)
+  })
+
+  it('finds no problem in the project, and no vendored runtime to compare', async () => {
+    const ran = await run(copy(), NO_ENV, 'doctor')
+    expect(ran.code).toBe(0)
+    expect(ran.out.some((line) => line.includes(words.doctorRuntime))).toBe(false)
+    expect(ran.out.some((line) => line.includes(words.doctorProject))).toBe(true)
+    expect(ran.out.at(-1)).toMatch(/, 0 failures$/)
+  })
+
+  it('hashes the folder it names, then checks, packs and still has no listing to write', async () => {
+    const root = copy()
+    const hashed = await run(root, NO_ENV, 'hash')
+    expect(hashed.code).toBe(0)
+    expect(hashed.out.slice(0, -1)).toEqual([words.hashWrote(`${folder}/.well-known/orivon-ddoc.json`)])
+    expect(hashed.out.at(-1)).toMatch(HASH_LINE)
+    expect(await run(root, NO_ENV, 'hash', '--check')).toMatchObject({ code: 0 })
+    const packed = await run(root, NO_ENV, 'pack')
+    expect(packed.code).toBe(0)
+    expect(existsSync(join(root, 'out', 'my-site-1.0.0.car'))).toBe(true)
+    expect(await run(root, NO_ENV, 'listing')).toEqual({ code: 0, out: [words.listingNoIntegrations], err: [] })
+    expect(manifestOf(root, folder)['id']).toBe('my-site')
+  })
+})
+
+describe('a project with a build whose folder is not made yet', () => {
+  it('names out/site in every sentence that names the folder, whatever the site key says elsewhere', async () => {
+    const root = builtCopy(false)
+    const missing = `problem ${MANIFEST}: ${words.manifestMissing('out/site', MANIFEST)}`
+    for (const command of ['check', 'test', 'hash', 'pack', 'listing']) expect(await run(root, NO_ENV, command), command).toEqual({ code: 1, out: [missing], err: [] })
+  })
+})
+
+describe('dev in a project with a build', () => {
+  it('says in one sentence that dev for a site arrives later and names build and check, exits 0 and writes and watches nothing', async () => {
+    const root = builtCopy(false)
+    expect(await run(root, NO_ENV, 'dev')).toEqual({ code: 0, out: [words.devSiteLater], err: [] })
+    expect(existsSync(join(root, 'out'))).toBe(false)
+    expect(words.devSiteLater).toContain('orivon-sdk build')
+    expect(words.devSiteLater).toContain('orivon-sdk check')
+    expect(words.devSiteLater).not.toContain('\n')
+  })
+
+  it('does so also when the folder a build makes is there, which dev does not read', async () => {
+    expect(await run(builtCopy(), NO_ENV, 'dev', '--no-watch')).toEqual({ code: 0, out: [words.devSiteLater], err: [] })
+  })
+
+  it('still hashes and prints the steps of a project with no build, as before', async () => {
+    const ran = await run(siteCopy(), NO_ENV, 'dev', '--no-watch')
+    expect(ran.code).toBe(0)
+    expect(ran.out).not.toContain(words.devSiteLater)
+    expect(ran.out.some((line) => /^Bundle sha256:[0-9a-f]{64}$/.test(line))).toBe(true)
+  })
+})
+
+describe('check of a site manifest that lists standards', () => {
+  it('names the codes between what was read and the counts, as it does for an integration', async () => {
+    const root = siteCopy()
+    writeFileSync(join(root, 'site', MANIFEST), JSON.stringify({ ...manifestOf(root, 'site'), standards: ['ETH_0_1'] }))
+    expect(await run(root, NO_ENV, 'check')).toEqual({ code: 0, out: [words.siteSummary(['ETH_0_1'], 0, 0), words.SITE_CLOSING], err: [] })
+  })
+
+  it('counts a problem in the manifest as one, and still says what was read', async () => {
+    const root = siteCopy()
+    writeFileSync(join(root, 'site', MANIFEST), JSON.stringify({ ...manifestOf(root, 'site'), id: '' }))
+    expect(await run(root, NO_ENV, 'check')).toEqual({
+      code: 1,
+      out: [`problem ${MANIFEST}: ${words.idLength(0, 255)}`, words.siteSummary([], 1, 0), words.SITE_CLOSING],
+      err: []
+    })
+  })
+})
+
+describe('a project whose manifest declares integrations but none with an id', () => {
+  it('fails test, as a project that has something to test and cannot', async () => {
+    const root = siteCopy()
+    writeFileSync(join(root, 'site', MANIFEST), JSON.stringify({ ...manifestOf(root, 'site'), integrations: [{ type: 'name-resolution' }] }))
+    expect(await run(root, NO_ENV, 'test')).toEqual({ code: 1, out: [words.testNoUsableIntegrations], err: [] })
+  })
+})

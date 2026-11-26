@@ -10,11 +10,11 @@ import { CODE_META } from '@orivon/standards/codes'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { effectiveHosting, findTarget, knownTargets, loadCompat, nameOf } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { loadConfig, siteDirOf } from '../config.ts'
+import { loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Io } from '../main.ts'
-import { readManifest } from '../manifest-read.ts'
+import { declaredIntegrations, readManifest } from '../manifest-read.ts'
 import { diskSite } from '../site.ts'
 import type { Site } from '../site.ts'
 import * as words from '../words.ts'
@@ -163,15 +163,19 @@ export async function run (parsed: Parsed, io: Io, table: readonly CompatEntry[]
     return 1
   }
   const site = diskSite(siteDirOf(loaded.root, loaded.config))
-  const read = readManifest(site, loaded.config.site)
+  const read = readManifest(site, siteNameOf(loaded.config))
   if (!isFields(read.manifest)) {
     for (const finding of read.problems) out(words.findingLine(finding))
     return 1
   }
-  const declared = Array.isArray(read.manifest['integrations']) ? read.manifest['integrations'] as unknown[] : []
+  const declared = declaredIntegrations(read.manifest)
   const integrations = declared.filter((raw): raw is Fields => isFields(raw) && typeof raw['id'] === 'string')
-  if (integrations.length === 0) {
+  if (declared.length === 0) {
     out(words.testNoIntegrations)
+    return 0
+  }
+  if (integrations.length === 0) {
+    out(words.testNoUsableIntegrations)
     return 1
   }
   const entry = parsed.values['entry']

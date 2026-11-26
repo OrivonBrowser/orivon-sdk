@@ -1,5 +1,6 @@
 {
   "name": "search",
+  "kind": "integration",
   "description": "A search engine for the address bar: data only, an address with the query where %s stands.",
   "prompts": [
     { "key": "package", "label": "Package name", "default": "com.acme.search", "hint": "a package name such as com.example.search" },

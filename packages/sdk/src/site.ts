@@ -6,6 +6,8 @@ import { decodePercentEscapes } from './synced/canonical-path.ts'
 
 export const MANIFEST_PATH = '.well-known/orivon.json'
 export const DDOC_PATH = '.well-known/orivon-ddoc.json'
+/** What an id and a version may be made of for `pack`, which names the CAR file after them. */
+export const CAR_NAME = /^[A-Za-z0-9._+-]+$/
 
 export interface Site {
   /** Every regular file under the folder, as forward-slash paths relative to it, sorted. */
