@@ -1,4 +1,4 @@
-// Both generated files from the files the sync copied, as bytes in a map keyed
+// The generated files from the files the sync copied, as bytes in a map keyed
 // by repository path. The sync calls it with the plan it is about to write and
 // check:synced with what is on disk, so a difference between the two is a
 // hand edit and nothing else.
@@ -6,12 +6,14 @@ import { COMPAT_INPUTS_DIR } from './manifest.ts'
 import { ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, ISO_CODES, MANIFEST_LOADER, MANIFEST_PARSER, PROTOCOL_SOURCE, REACH_TABLES, RESERVED_NAMES, SYNCED_CANONICAL_PATH, readEngineFirstRule } from './compat-sources.ts'
 import { CATALOGUE_FEED_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE } from './compat-data-rules.ts'
 import { FAILURE_LOG_SOURCE, UNPACKED_ORIGIN_SOURCE } from './compat-unpacked-host.ts'
+import { CAPABILITY_SOURCES, readCapabilitiesShape } from './compat-capabilities.ts'
+import { MANIFEST_SCHEMA_FILE, generateManifestSchema } from './gen-manifest-schema.ts'
 import { COMPAT_FILE, generateCompat, parseCompat } from './gen-compat.ts'
 import { CODES_FILE, generateCodeTypes, OFFICIAL_DIR, parseModule } from './gen-code-types.ts'
 import { shortSha } from './source-file.ts'
 import { SyncError } from './sync-error.ts'
 
-export const GENERATED_FILES = [CODES_FILE, COMPAT_FILE] as const
+export const GENERATED_FILES = [CODES_FILE, COMPAT_FILE, MANIFEST_SCHEMA_FILE] as const
 
 const CONTRACTS_DIR = 'packages/contracts/src/'
 
@@ -73,13 +75,15 @@ function publicSuffixVersionOf (meta: GenerateMeta, previousCompat: string | und
   return held.publicSuffixList.version
 }
 
-/** codes.ts and compat.json for `meta.commit`; `previousCompat` is the compat.json now on disk, if any. */
+/** codes.ts, compat.json and the manifest's schema for `meta.commit`; `previousCompat` is the compat.json now on disk, if any. */
 export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta, previousCompat: string | undefined): GeneratedFile[] {
   const modules = textsUnder(files, OFFICIAL_DIR, '.json').map((file) => parseModule(file.text, file.path))
   if (modules.length === 0) throw new SyncError(`${OFFICIAL_DIR} holds no module: the generators have nothing to read`)
+  const contracts = textsUnder(files, CONTRACTS_DIR, '.ts')
+  const capabilitySources = Object.fromEntries(CAPABILITY_SOURCES.map((path) => [path, recorded(files, meta.commit, path)]))
   const compat = generateCompat({
     ...meta,
-    contracts: textsUnder(files, CONTRACTS_DIR, '.ts'),
+    contracts,
     installPlan: recorded(files, meta.commit, INSTALL_PLAN),
     manifestLoader: recorded(files, meta.commit, MANIFEST_LOADER),
     reservedNames: recorded(files, meta.commit, RESERVED_NAMES),
@@ -89,6 +93,7 @@ export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta
     reachTables: recorded(files, meta.commit, REACH_TABLES),
     protocolSource: recorded(files, meta.commit, PROTOCOL_SOURCE),
     engineRuleSource: recorded(files, meta.commit, ENGINE_RULE_SOURCE),
+    capabilitySources,
     httpsUrlSource: recorded(files, meta.commit, HTTPS_URL_SOURCE),
     integrationTypesSource: recorded(files, meta.commit, INTEGRATION_TYPES_SOURCE),
     integrationValuesSource: recorded(files, meta.commit, INTEGRATION_VALUES_SOURCE),
@@ -104,5 +109,9 @@ export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta
     developerMode: developerModeOf(meta, previousCompat),
     officialCodes: modules.map((module) => module.code)
   }, previousCompat)
-  return [{ path: CODES_FILE, text: generateCodeTypes(modules) }, { path: COMPAT_FILE, text: compat }]
+  return [
+    { path: CODES_FILE, text: generateCodeTypes(modules) },
+    { path: COMPAT_FILE, text: compat },
+    { path: MANIFEST_SCHEMA_FILE, text: generateManifestSchema(contracts, readCapabilitiesShape(capabilitySources, contracts)) }
+  ]
 }

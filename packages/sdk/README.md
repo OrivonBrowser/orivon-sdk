@@ -28,6 +28,7 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | Command | What it does |
 |---|---|
 | `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template under `templates/`, asking the questions the flags leave open (none with `--yes`), copies the page runtime in, declares the bundle and prints the next three commands. |
+| `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [below](#init-in-a-project). |
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `hash [--check] [--config <path>]` | Writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash. With `--check` it writes nothing and fails when either file is stale. |
@@ -45,6 +46,16 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | 0 | Nothing found. A warning or a hint does not change the code. |
 | 1 | At least one problem was found. That includes a project file whose `orivon` names no synced Orivon, and a `pack` or `listing` that stopped because `check` finds a problem. |
 | 2 | The command line was wrong: an unknown command or option, a missing value or folder, an unknown template, an unknown `--target`, a `test --code` or `--entry` that names nothing the manifest has. |
+
+
+## `init` in a project
+
+In a folder that holds a `package.json`, `init` with no `<dir>` and no `--template` takes the project for one row of the table in `src/frameworks.ts` (Next.js, Nuxt, SvelteKit, Astro, React Router, Gatsby, Angular, Create React App, Parcel, Vite, or plain HTML), the first row that matches by a dependency or a config file at the root, so a framework comes before the one it is built on. It writes `orivon-sdk.json` (`sdk`, `build`, `dev` with the dev server's `url` and the `port` that `orivon-sdk dev` serves on, 4780 or the next of 4782 and 4783 when the dev server holds it, `manifest`, `out`) and the manifest source `orivon.json` (`orivonApiVersion`, an `id`, `name` and `version` taken from `package.json` where the manifest rules take them, `entry`, an empty `capabilities`), and prints what it detected, the build and dev commands it wrote, the one setting that makes asset addresses relative, one caveat about pages and routes, and the next three commands. It runs nothing of the project and edits no file the framework owns; the one line it adds to an existing file is the `out` folder in `.gitignore`, which moves to `orivon-out` when the framework's own output is `out`, as Next.js's is.
+
+- **Plain HTML** is an `index.html` in `site/`, `public/`, `www/` or `docs/`, in a project with no `build` script. It writes `site` in place of `build`, and puts the manifest in that folder at `.well-known/orivon.json`. A site at the project root is refused: its `package.json` and `node_modules` would go into the bundle.
+- **A framework no row matches** is asked three things, each also a flag: the build command (`--build`), the folder it writes (`--output`), and the command that serves it while you edit with its address (`--dev` and `--dev-url`). `--yes` takes the project's own `build` script as the command. Without a terminal a missing `--build` or `--output` is exit 2. A flag also overrides what a row says.
+- **A row not confirmed** against the framework's current documentation says so after its two lines. A row's facts are printed and written, never applied: the table can be wrong without breaking a project.
+- **Exit 1:** `orivon-sdk.json` or the manifest source already there (nothing is written), a `package.json` that cannot be read, a value the project file refuses. **Exit 2:** a folder with no template, no `package.json`, a flag `init` has no question for.
 
 ## The project file
 
@@ -98,8 +109,9 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/config.ts`, `src/manifest-read.ts`, `src/json-position.ts` | the project file, the manifest as text, the position of a syntax error |
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |
 | `src/check-gate.ts`, `src/engine-first.ts` | what `pack` and `listing` ask of `check`, and whether the browser installs a namespace's resolver below its engine row |
-| `src/rules/` | each rule its own small function, grouped as root, entry, types, codes, compat and score hints |
-| `src/commands/` | `init.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
+| `src/rules/` | each rule its own small function, grouped as root, capabilities, entry, types, codes, compat and score hints |
+| `src/commands/` | `init.ts`, `init-site.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
+| `src/frameworks.ts`, `src/detect.ts`, `src/site-project.ts` | the table of frameworks `init` knows, the choice of a row from a folder listing and a package.json, and the text of the two files `init` writes in a project |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
 | `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) and what `hash` and `pack` start from (`prepare.ts`) |
 | `src/synced/` | the browser's bundle hash and the four files it imports, copied from Orivon by the sync; never edited here |

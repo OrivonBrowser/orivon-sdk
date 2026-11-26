@@ -38,7 +38,7 @@ Everything these pages say about the browser, such as the hostings, the refusals
 - the integration types, and the hostings it runs for each (`runnable`);
 - how a declaration with no `hosting` is hosted;
 - the official codes and the limits;
-- the shape of the manifest and of each type;
+- the shape of the manifest and of each type, and the keys it accepts inside `capabilities`;
 - the names and schemes it reserves;
 - `developerMode`: whether it can load a folder from the computer.
 
@@ -57,7 +57,8 @@ Against its target, `check` warns or refuses for:
 - a type the target does not know (the browser skips the entry);
 - a hosting it does not run for the type;
 - a code it does not have, unless your manifest defines it;
-- a field it does not know (the browser ignores it).
+- a field it does not know (the browser ignores it);
+- a key inside `capabilities` it does not know, at any level (the browser refuses the whole manifest). An entry synced before the keys were recorded checks none, and `check` says so with a hint.
 
 `dev` reads `developerMode` of the target. The newest entry has `true`, so `dev` prints the steps that load the folder in Orivon. When the target has `false`, `dev` says the Orivon has no Unpacked integrations and prints the from-source steps ([getting-started.md](getting-started.md)).
 

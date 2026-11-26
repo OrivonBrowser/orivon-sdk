@@ -6,16 +6,17 @@ import * as words from '../src/words.ts'
 const HELP = [
   'usage: orivon-sdk <command> [options]',
   '',
-  '  init <dir> --template <name> [--<question> <answer>]... [--yes]       write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing',
-  '  check [--target <commit|version>] [--score-hints] [--config <path>]   read the manifest the way the browser does and say what it refuses',
-  '  doctor [--config <path>]                                              check this computer and this project folder',
-  '  hash [--check] [--config <path>]                                      write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale',
-  '  pack [--kubo] [--config <path>]                                       write the site folder as a CAR file and print its CID and pkg-hash',
-  '  listing [--interactions-id <n>] [--config <path>]                     write the Store listing draft for the packed bundle and say whether the Store\'s reader accepts it',
-  '  test [--live] [--code <CODE>] [--entry <id>] [--config <path>]        run the official vectors of each code a page integration declares, through the browser\'s own host and runner',
-  '  dev [--no-watch] [--recipe] [--config <path>]                         keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon',
+  '  init <dir> --template <name> [--<question> <answer>]... [--yes]                                write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing',
+  '  init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]   add Orivon to the project in this folder: detect its framework and write orivon-sdk.json and orivon.json',
+  '  check [--target <commit|version>] [--score-hints] [--config <path>]                            read the manifest the way the browser does and say what it refuses',
+  '  doctor [--config <path>]                                                                       check this computer and this project folder',
+  '  hash [--check] [--config <path>]                                                               write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale',
+  '  pack [--kubo] [--config <path>]                                                                write the site folder as a CAR file and print its CID and pkg-hash',
+  '  listing [--interactions-id <n>] [--config <path>]                                              write the Store listing draft for the packed bundle and say whether the Store\'s reader accepts it',
+  '  test [--live] [--code <CODE>] [--entry <id>] [--config <path>]                                 run the official vectors of each code a page integration declares, through the browser\'s own host and runner',
+  '  dev [--no-watch] [--recipe] [--config <path>]                                                  keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon',
   '',
-  '  --version, -v                                                         print the SDK version and the Orivon it is synced to',
+  '  --version, -v                                                                                  print the SDK version and the Orivon it is synced to',
   '',
   'exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong'
 ].join('\n')
@@ -30,6 +31,12 @@ describe('the sentences the command line prints', () => {
     expect(words.namespaceEngineFirst('integrations[0].namespace', '.box')).toBe('integrations[0].namespace ".box" is a name that the internet\'s DNS answers: the browser puts a resolver of it below its own engine row, where it is never asked until the person moves it above')
     expect(words.feedStale('integrations[0]', 'ipfs://bafyold', 1, [{ path: 'feed.json', cid: 'bafynew' }])).toBe('integrations[0].feed is "ipfs://bafyold", and feed.json, the feed file of this folder, is ipfs://bafynew, as ipfs add --cid-version 1 prints it: set feed to the one you publish, then run orivon-sdk hash')
     expect(words.listingReproduce('https://github.com/acme/names.git', '1.2.3', 'names', '0.0.0', 'bafycid', 'sha256:ab')).toBe('git clone --branch v1.2.3 https://github.com/acme/names.git names && cd names && npx @orivon/sdk@0.0.0 hash && npx @orivon/sdk@0.0.0 pack  # CID bafycid, pkg-hash sha256:ab')
+  })
+
+  it('words what check says of a capabilities key the browser would refuse the manifest for, and of an Orivon that records none', () => {
+    expect(words.capabilityKeyUnknown('capabilities.net.https.connectt', ['connect'], 'the targeted Orivon at d5f674039 (no release)')).toBe('capabilities.net.https.connectt is not a key the targeted Orivon at d5f674039 (no release) reads there (it reads "connect"): it refuses the whole manifest')
+    expect(words.capabilityKeyUnknown('capabilities.secrets.all', [], 'the targeted Orivon 0.1.0')).toBe('capabilities.secrets.all is not a key the targeted Orivon 0.1.0 reads there (it reads none): it refuses the whole manifest')
+    expect(words.capabilityKeysNotRecorded('the targeted Orivon 0.1.0')).toBe('capabilities: the targeted Orivon 0.1.0 was synced before the keys it reads inside capabilities were recorded, so none is checked: check against a later Orivon with --target')
   })
 
   it('words the closing line of check and the steps of dev as they always read', () => {

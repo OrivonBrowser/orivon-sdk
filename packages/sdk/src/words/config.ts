@@ -20,4 +20,5 @@ export const configOutputInOut = (output: string, out: string): string => `build
 export const configOutputNodeModules = (output: string): string => `build.output ${shown(output)} is node_modules or inside it, which a package manager owns: set it to the folder your build command writes`
 export const configDevUrl = (got: unknown): string => `dev.url must be an http:// address on this computer (localhost, 127.0.0.1 or [::1]), such as http://localhost:5173, with no user name or password, got ${shown(got)}`
 export const configDevPort = (got: unknown): string => `dev.port must be a whole number from 1024 to 65535, got ${shown(got)}`
+export const configDevPortClash = (port: number): string => `dev.port is the port orivon-sdk dev serves the site on, so it cannot be the dev server's own, ${String(port)} (the port of dev.url): set dev.port to another from 1024 to 65535, or leave it out`
 export const configSiteWithBuild = (out: string): string => `site and build are both set, and each says where the site folder is (with build it is ${out}/site): remove site to keep build, or remove build to keep site`

@@ -1,5 +1,5 @@
 // The manifest file and its root: what is wrong with the file as text and with the fields every manifest has.
-import { PACKAGE_NAME_RULE, counted, shown } from './shared.ts'
+import { PACKAGE_NAME_RULE, counted, orList, shown } from './shared.ts'
 
 export const manifestMissing = (site: string, file: string): string => `is missing: the manifest is read from ${site}/${file}`
 export const manifestUnreadable = (reason: string): string => `cannot be read: ${reason}`
@@ -17,6 +17,8 @@ export const idTooLong = (length: number, max: number): string => `id is ${Strin
 export const nameEmpty = (got: string): string => `name must contain a non-whitespace character, got ${shown(got)}`
 export const versionNotSemver = (got: string): string => `version does not parse as orderable semver: ${shown(got)}`
 export const capabilitiesNotObject = (got: unknown): string => `capabilities must be an object, got ${shown(got)}`
+export const capabilityKeyUnknown = (path: string, accepted: readonly string[], target: string): string => `${path} is not a key ${target} reads there (${accepted.length === 0 ? 'it reads none' : `it reads ${orList(accepted)}`}): it refuses the whole manifest`
+export const capabilityKeysNotRecorded = (target: string): string => `capabilities: ${target} was synced before the keys it reads inside capabilities were recorded, so none is checked: check against a later Orivon with --target`
 export const notAFile = (field: string, value: string): string => `${field} names ${shown(value)}, which is not a file in the site folder`
 export const mustBeArray = (path: string, got: unknown): string => `${path} must be an array, got ${shown(got)}`
 export const mustNotBeEmpty = (path: string): string => `${path} must not be empty when present -- omit the field instead`

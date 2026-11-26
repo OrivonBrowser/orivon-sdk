@@ -21,6 +21,7 @@ Orivon; the next sync brings it.
   document of a page-hosted integration also gets `window.orivonIntegration`. Both are absent in any
   other document, so both are typed as possibly `undefined`. Importing anything from the package
   root brings these declarations along.
+- `manifest.schema.json`: a JSON Schema for the manifest at `/.well-known/orivon.json`, written by the sync from `interface Manifest` and the keys the browser reads inside `capabilities`. It is closed there, where the browser refuses the whole manifest for an unknown key, and open elsewhere, as the browser is. Import it as `@orivon/contracts/manifest.schema.json`, or point an editor at the file.
 - `surface.txt`: the contracts with their comments removed, as Orivon records them, so a reader can
   see the whole surface in one file.
 - `wit/orivon-integration.wit`: the same operations for an integration built as a WebAssembly

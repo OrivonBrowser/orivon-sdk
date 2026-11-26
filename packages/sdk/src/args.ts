@@ -6,8 +6,10 @@ export interface CommandSpec {
   values: readonly string[]
   /** Options that take none. */
   switches: readonly string[]
-  /** The arguments that are no option, by name; each is required, in this order, and no more are taken. */
+  /** The arguments that are no option, by name, in this order; no more are taken. Each is required unless `required` says fewer are. */
   positional?: readonly string[]
+  /** How many of `positional` must be given; the rest may be left out. All of them when absent. */
+  required?: number
   /** Any other `--name value` is read as an option with a value, for the command to accept or refuse by name: `init` takes a flag per question of its template. */
   open?: boolean
 }
@@ -51,7 +53,7 @@ export function parseArgs (command: string, argv: readonly string[], spec: Comma
       return { ok: false, message: words.unknownOption(command, `--${name}`) }
     }
   }
-  const missing = wanted[positional.length]
+  const missing = positional.length < (spec.required ?? wanted.length) ? wanted[positional.length] : undefined
   if (missing !== undefined) return { ok: false, message: words.missingArgument(command, missing) }
   return { ok: true, parsed: { values, switches, positional } }
 }

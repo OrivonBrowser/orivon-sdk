@@ -13,6 +13,8 @@ import type { AddressRule, FeedRule, ScoreFilesRule } from './compat-data-rules.
 import { readUnpackedHostRule } from './compat-unpacked-host.ts'
 import type { UnpackedHostRule } from './compat-unpacked-host.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape, readNetNeedShape } from './compat-contracts.ts'
+import { readCapabilitiesShape } from './compat-capabilities.ts'
+import type { CapabilityLevel, CapabilitySources } from './compat-capabilities.ts'
 import type { ContractConstants, IntegrationShape, ManifestShape, ShapeProperty, SourceText } from './compat-contracts.ts'
 import { fail } from './ts-source.ts'
 import { SyncError } from './sync-error.ts'
@@ -39,6 +41,8 @@ export interface CompatEntry {
   limits: ContractConstants['limits'] & { manifestBytes: number }
   integrationShape: IntegrationShape
   manifestShape: ManifestShape
+  /** The keys the manifest reader accepts at each level of `capabilities`: it refuses the whole manifest for any other. An entry synced before the field existed says nothing. */
+  capabilitiesShape: CapabilityLevel
   /** The members of a server a protocol reaches (`IntegrationNet`), each with whether it is required. */
   netNeedShape: ShapeProperty[]
   /** The top-level domains no integration may claim as a namespace, without the leading dot. */
@@ -96,6 +100,8 @@ export interface CompatInputs {
   reachTables: string
   protocolSource: string
   engineRuleSource: string
+  /** The four files of `src/loader/manifest/` that list the keys `capabilities` accepts, by their path in Orivon. */
+  capabilitySources: CapabilitySources
   /** `src/loader/manifest/support.ts`, where `httpsUrlRejection` and `readSupport` are. */
   httpsUrlSource: string
   /** `src/loader/manifest/integration-types.ts`, where the search `url` and the endpoint of a data source are read. */
@@ -173,6 +179,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     limits: { ...constants.limits, manifestBytes: readManifestBytes(inputs.manifestParser, readBundleEntries(inputs.canonicalPath)) },
     integrationShape: shape,
     manifestShape: readManifestShape(inputs.contracts),
+    capabilitiesShape: readCapabilitiesShape(inputs.capabilitySources, inputs.contracts),
     netNeedShape: readNetNeedShape(inputs.contracts),
     reservedTopLevelDomains: reserved.topLevelDomains,
     reservedTwoLetterLabels: readTwoLetterLabels(inputs.isoCodes),
