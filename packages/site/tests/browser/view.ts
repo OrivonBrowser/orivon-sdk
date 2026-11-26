@@ -67,9 +67,18 @@ export async function snapshot (page: Page): Promise<Snapshot> {
   }) as Promise<Snapshot>
 }
 
-/** Waits for the page (`main`) or the card (`aside`) to be drawn, then reads it. */
+/**
+ * Waits for the page (`main`) or the card (`aside`) to be drawn and at rest, then reads it. The box slides in over a few frames, and a
+ * place read while it moves is not the place it keeps, so every animation of the gate that ends is waited for.
+ */
 export async function drawn (page: Page, kind: 'page' | 'card' = 'page', timeout = 15000): Promise<Snapshot> {
   await page.locator(kind === 'page' ? 'orivon-gate main h1' : 'orivon-gate aside').first().waitFor({ state: 'visible', timeout })
+  await page.evaluate(async () => {
+    const root = document.querySelector('orivon-gate')?.shadowRoot
+    if (root === null || root === undefined) return
+    const ending = root.getAnimations().filter((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+    await Promise.all(ending.map(async (animation) => { await animation.finished.catch(() => undefined) }))
+  })
   return snapshot(page)
 }
 
