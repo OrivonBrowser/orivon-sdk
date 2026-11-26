@@ -1,0 +1,243 @@
+// The proxy `orivon-sdk dev` puts on loopback in front of a project's own dev server, so the pages the dev server writes run under
+// the policy Orivon serves a registered site with. It answers the manifest, fits each HTML page as `build` does (the same `fitPage`)
+// and keeps the files that gives, and passes everything else through: the request as the browser sent it, the answer as it came,
+// the hot-reload socket included. It names no framework: what a dev server writes into its pages is read from the pages.
+import { Agent, createServer, request } from 'node:http'
+import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
+import type { Duplex } from 'node:stream'
+import { warning } from '../findings.ts'
+import { MANIFEST_PATH } from '../site.ts'
+import * as words from '../words.ts'
+import { encodingOf, fitReceived, isDecodable, isWholePage, sayOnce } from './proxy-fit.ts'
+import { fittedHeaders, isPageRequest, passedHeaders, requestHeaders } from './proxy-headers.ts'
+import { createFileStore } from './proxy-store.ts'
+import { codeOf, pipeUpgrade } from './proxy-upgrade.ts'
+import type { Reach } from './proxy-upgrade.ts'
+import { reaching, targetOf } from './proxy-upstream.ts'
+
+export interface DevProxyOptions {
+  /** The dev server: only its host and port are used; every request keeps its own path. */
+  upstream: URL
+  /** The port on 127.0.0.1; 0 lets the system pick one. */
+  port: number
+  /** The manifest, read at every request; `undefined` when it cannot be read. */
+  manifest: () => Buffer | undefined
+  /** Where the proxy says what a developer must know: what a page could not be fitted to, a dev server that stopped answering. */
+  log?: (line: string) => void
+}
+
+export interface DevProxy {
+  port: number
+  /** Ends the listener, every connection and every piped upgrade; the port is free again when it settles. */
+  close: () => Promise<void>
+}
+
+/**
+ * A dev server closes a connection it has kept idle now and then, as the next request is on its way to it. A request that ends in one
+ * of these before any answer byte came is asked once more, on a new connection, when it can be (see `repeatable`).
+ */
+const RETRIED = new Set(['ECONNRESET', 'EPIPE'])
+
+/** A GET, HEAD or OPTIONS with no body can be sent again; every other request has a body that is read once, and is never repeated. */
+function repeatable (req: IncomingMessage): boolean {
+  const bodiless = (req.headers['content-length'] === undefined || req.headers['content-length'] === '0') && req.headers['transfer-encoding'] === undefined
+  return bodiless && (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS')
+}
+
+const decoded = (text: string): string | undefined => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return undefined
+  }
+}
+
+function pathnameOf (url: string | undefined): string {
+  try {
+    return new URL((url ?? '/').startsWith('/') ? `http://x${url ?? '/'}` : url ?? '/').pathname
+  } catch {
+    return '/'
+  }
+}
+
+/** The path a page is fitted at, from the site's root: `/a/b` is `a/b`, `/a/b/` is `a/b/index.html`, and the query is not part of it. */
+function pagePathOf (pathname: string): string {
+  const path = decoded(pathname) ?? pathname
+  return (path.endsWith('/') ? `${path}index.html` : path).replace(/^\/+/, '')
+}
+
+function sendText (res: ServerResponse, status: number, headers: Record<string, string>, body: string | Buffer, head = false): void {
+  const bytes = Buffer.from(body)
+  res.writeHead(status, { ...headers, 'content-length': String(bytes.length) })
+  res.end(head ? undefined : bytes)
+}
+
+export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy> {
+  if (options.upstream.protocol !== 'http:') throw new Error(words.devProxyNotHttp(options.upstream.origin))
+  const target = targetOf(options.upstream)
+  const log = options.log ?? ((): void => undefined)
+  const say = sayOnce(log)
+  const store = createFileStore()
+  /** The connections to the dev server that requests which can be repeated share; every other request has one of its own. */
+  const pool = new Agent({ keepAlive: true })
+  const piped = new Set<Duplex>()
+  let reachable: boolean | undefined
+  const reach: Reach = {
+    answered: () => {
+      if (reachable === false) log(words.devProxyAnswers(target.label))
+      reachable = true
+    },
+    failed: (code) => {
+      if (reachable !== false) log(words.devProxyUnreached(target.label, code))
+      reachable = false
+    }
+  }
+
+  function answerManifest (req: IncomingMessage, res: ServerResponse): void {
+    const head = req.method === 'HEAD'
+    let manifest: Buffer | undefined
+    try {
+      manifest = options.manifest()
+    } catch (error) {
+      sendText(res, 500, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, words.devProxyManifestFailed(error instanceof Error ? error.message : String(error)), head)
+      return
+    }
+    if (manifest === undefined || manifest.length === 0) sendText(res, 404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, words.devProxyNoManifest, head)
+    else sendText(res, 200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, manifest, head)
+  }
+
+  /** The request, on to the dev server; an answer to a page is read whole and fitted, any other is streamed back. */
+  function forward (req: IncomingMessage, res: ServerResponse, pathname: string): void {
+    const headers = requestHeaders(req.rawHeaders, isPageRequest(req.method, req.headers))
+    const again = repeatable(req)
+    const pagePath = pagePathOf(pathname)
+    let answered = false
+    let gone = false
+    let current: ClientRequest | undefined
+
+    let failed = false
+    const fail = (error: unknown): void => {
+      if (gone || failed || res.destroyed) return
+      failed = true
+      const code = codeOf(error)
+      reach.failed(code)
+      if (res.headersSent) res.destroy()
+      else sendText(res, 502, { 'content-type': 'text/plain; charset=utf-8' }, words.devProxyUnreached(target.label, code))
+    }
+
+    const onAnswer = (up: IncomingMessage): void => {
+      const status = up.statusCode ?? 0
+      const encoding = encodingOf(up.headers)
+      const whole = isWholePage(req.method, status, up.headers)
+      if (whole && !isDecodable(encoding)) say(warning(pagePath, words.devProxyEncodingUnknown(encoding)))
+      if (!whole || !isDecodable(encoding)) {
+        res.writeHead(status, up.statusMessage, passedHeaders(up.rawHeaders))
+        up.on('error', () => { res.destroy() })
+        up.pipe(res)
+        return
+      }
+      const chunks: Buffer[] = []
+      up.on('data', (chunk: Buffer) => chunks.push(chunk))
+      up.on('error', fail)
+      up.on('end', () => {
+        const received = Buffer.concat(chunks)
+        void fitReceived(received, encoding, pagePath).then((fitted) => {
+          if (gone) return
+          if (fitted.kind === 'as-received') {
+            say(fitted.finding)
+            res.writeHead(status, up.statusMessage, passedHeaders(up.rawHeaders))
+            res.end(received)
+            return
+          }
+          store.keep(fitted.files)
+          for (const finding of fitted.findings) say(finding)
+          res.writeHead(status, up.statusMessage, fittedHeaders(up.rawHeaders, fitted.body.length))
+          res.end(fitted.body)
+        }).catch(fail)
+      })
+    }
+
+    const attempt = (first: boolean): void => {
+      const out = request({ ...reaching(target), method: req.method, path: req.url, headers, agent: again ? pool : false }, (up) => {
+        answered = true
+        reach.answered()
+        try {
+          onAnswer(up)
+        } catch (error) {
+          fail(error)
+        }
+      })
+      current = out
+      out.on('error', (error: NodeJS.ErrnoException) => {
+        if (first && again && !answered && RETRIED.has(error.code ?? '')) {
+          attempt(false)
+          return
+        }
+        if (!again) req.unpipe(out)
+        fail(error)
+      })
+      if (again) {
+        req.resume()
+        out.end()
+      } else {
+        req.pipe(out)
+      }
+    }
+
+    res.on('close', () => {
+      if (res.writableFinished) return
+      gone = true
+      current?.destroy()
+    })
+    try {
+      attempt(true)
+    } catch (error) {
+      fail(error)
+    }
+  }
+
+  const server = createServer((req, res) => {
+    const pathname = pathnameOf(req.url)
+    res.on('error', () => undefined)
+    try {
+      const reading = req.method === 'GET' || req.method === 'HEAD'
+      if (reading && pathname === `/${MANIFEST_PATH}`) {
+        answerManifest(req, res)
+        return
+      }
+      const path = decoded(pathname)
+      const file = reading && path !== undefined ? store.get(path.replace(/^\//, '')) : undefined
+      if (file !== undefined) sendText(res, 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }, file, req.method === 'HEAD')
+      else forward(req, res, pathname)
+    } catch (error) {
+      if (res.headersSent) res.destroy()
+      else sendText(res, 500, { 'content-type': 'text/plain; charset=utf-8' }, words.devProxyFailed(error instanceof Error ? error.message : String(error)))
+    }
+  })
+  const hold = (socket: Duplex): void => {
+    piped.add(socket)
+    socket.on('close', () => { piped.delete(socket) })
+  }
+  server.on('upgrade', (req, socket, head) => { pipeUpgrade(req, socket, head, target, reach, hold) })
+
+  try {
+    await new Promise<void>((done, fail) => {
+      server.once('error', fail)
+      server.listen(options.port, '127.0.0.1', () => { server.off('error', fail); done() })
+    })
+  } catch (error) {
+    pool.destroy()
+    throw error
+  }
+  const address = server.address()
+  let closing: Promise<void> | undefined
+  return {
+    port: typeof address === 'object' && address !== null ? address.port : options.port,
+    close: () => closing ??= new Promise<void>((done) => {
+      for (const socket of piped) socket.destroy()
+      pool.destroy()
+      server.close(() => { done() })
+      server.closeAllConnections()
+    })
+  }
+}

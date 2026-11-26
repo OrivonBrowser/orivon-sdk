@@ -131,6 +131,19 @@ describe('the sentences the command line prints', () => {
     expect(words.pageFileTaken).toBe('has other content, and fitting the pages of this site would write a file of this name: nothing was written; rename this file')
   })
 
+  it('words what the proxy to a dev server says in the log and to a browser, as it always will', () => {
+    const AS_IT_CAME = 'so it was sent as it came: an inline script or an on... attribute in it will not run in Orivon'
+    expect(words.devProxyNotHttp('https://localhost:5173')).toBe('the dev server at "https://localhost:5173" is not an http address, and the proxy that puts its pages under Orivon\'s policy speaks http only in this version: run the dev server without https')
+    expect(words.devProxyUnreached('localhost:5173', 'ECONNREFUSED')).toBe('the dev server at localhost:5173 did not answer: ECONNREFUSED')
+    expect(words.devProxyAnswers('localhost:5173')).toBe('the dev server at localhost:5173 answers again')
+    expect(words.devProxyNoManifest).toBe('this project has no manifest to answer with: its manifest source could not be read')
+    expect(words.devProxyManifestFailed('EACCES')).toBe('the manifest source of this project could not be read: EACCES')
+    expect(words.devProxyFailed('boom')).toBe('the proxy failed on this request: boom')
+    expect(words.devProxyEncodingUnknown('zstd')).toBe(`has a "zstd" compression the proxy does not decode, ${AS_IT_CAME}`)
+    expect(words.devProxyDecodeFailed('gzip')).toBe(`could not be decoded from its "gzip" compression, ${AS_IT_CAME}`)
+    expect(words.devProxyFitFailed('boom')).toBe(`could not be fitted (boom), ${AS_IT_CAME}`)
+  })
+
   it('words what build says and what the commands that read its site say of a stale tree, as it always will', () => {
     expect(words.buildNone('site')).toBe('orivon-sdk.json has no build section, so "site" is the site as it is and there is nothing to build: orivon-sdk hash declares it')
     expect(words.buildRunning('vite build')).toBe('> vite build')
