@@ -1,7 +1,7 @@
 // What `preview` prints: what it is and what it is not, a line for each request, and the problems that stop it. The
 // sentences of a response body are here too: nothing else in src/ holds one.
 import { withCodePoints } from './bundle.ts'
-import { shown } from './shared.ts'
+import { LOOPBACK_NAMES, shown } from './shared.ts'
 
 /** The first line: the folder, the address and the Orivon whose way of answering a path the files of this package were taken from. */
 export const previewServing = (site: string, address: string, orivon: string): string => `Serving ${site} at ${address} the way ${orivon} answers an installed site`
@@ -33,3 +33,10 @@ export const previewPortInUse = (port: number): string =>
   `port ${String(port)} on 127.0.0.1 is in use, so nothing was started: stop what holds it, or give another with --port (Orivon keeps a site's grant for its address, so a changed port asks again)`
 export const previewPortInvalid = (got: string): string => `--port is ${shown(got)}, which is not a whole number from 1024 to 65535`
 export const previewListenFailed = (port: number, reason: string): string => `cannot listen on 127.0.0.1:${String(port)}: ${reason}`
+
+const ANSWERS_ONLY = `preview answers only requests addressed to ${LOOPBACK_NAMES}`
+
+/** What a request addressed to another name is told, and the line printed for it: the folder is a site that is not published, which a page of another site whose name has been pointed at this computer must not read through the server. */
+export const previewForeignHost = (host: string): string =>
+  `refused a request addressed to ${shown(host)}: ${ANSWERS_ONLY}, so a page of another site whose name has been pointed at this computer cannot read a site that is not published yet through it`
+export const previewNoHost = `refused a request that names no host: ${ANSWERS_ONLY}`

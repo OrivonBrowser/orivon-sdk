@@ -1,8 +1,8 @@
 // `orivon-sdk dev`: the bundle hash kept fresh while the site folder changes, with the steps that load the folder in
 // Orivon and the hash its Unpacked card must show; or, for an Orivon with no Unpacked integrations, the from-source recipe. A project
-// with a `build` is a site whose folder a build makes, which this version does not serve: it says so and does nothing. A site that
-// declares no integration is not loaded as a folder in Orivon: it says how to serve the folder and open it, and does nothing, unless
-// `--recipe` asks for the from-source recipe.
+// with a `build` is a site whose pages a framework's dev server writes: it starts that server behind a proxy (`dev-site.ts`). A site
+// that declares no integration is not loaded as a folder in Orivon: it says how to serve the folder and open it, and does nothing,
+// unless `--recipe` asks for the from-source recipe.
 import { watch } from 'node:fs'
 import { createServer } from 'node:net'
 import type { CommandSpec, Parsed } from '../args.ts'
@@ -14,20 +14,21 @@ import { DEFAULTS, loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import type { LoadedConfig } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
+import { interrupts } from '../interrupt.ts'
 import type { Io } from '../main.ts'
 import { declaredIntegrations, readManifest } from '../manifest-read.ts'
 import { MANIFEST_PATH, diskSite, fileName } from '../site.ts'
 import * as words from '../words.ts'
+import { runSite } from './dev-site.ts'
+import type { DevSiteOptions } from './dev-site.ts'
 
-export const spec: CommandSpec = { values: ['config'], switches: ['no-watch', 'recipe'] }
+export const spec: CommandSpec = { values: ['config'], switches: ['no-watch', 'recipe', 'no-run'] }
 
-export interface DevOptions extends WriteSeams {
+export interface DevOptions extends WriteSeams, DevSiteOptions {
   /** The compatibility table that says whether the targeted Orivon loads a folder; the one the package ships by default. */
   table?: readonly CompatEntry[]
   /** How long the folder must be quiet before it is hashed again; 300 ms by default. */
   debounceMs?: number
-  /** Ends the watch; by default Ctrl-C does. */
-  signal?: AbortSignal
 }
 
 const DEBOUNCE_MS = 300
@@ -113,12 +114,6 @@ function watchSite (siteDir: string, debounceMs: number, signal: AbortSignal, re
   })
 }
 
-function interrupt (): AbortSignal {
-  const stop = new AbortController()
-  for (const name of ['SIGINT', 'SIGTERM'] as const) process.once(name, () => { stop.abort() })
-  return stop.signal
-}
-
 /** The one sentence for a site that has no build and declares no integration, which Orivon opens from a served address instead of loading as a folder; undefined for any other project, or when its manifest cannot be read, which the steps below report. */
 function siteSentence (loaded: LoadedConfig): string | undefined {
   if (loaded.config === undefined) return undefined
@@ -130,9 +125,10 @@ function siteSentence (loaded: LoadedConfig): string | undefined {
 export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Promise<number> {
   const config = parsed.values['config']
   const loaded = loadConfig(io.cwd, config)
-  if (loaded.config?.build !== undefined) {
-    io.out(words.devSiteLater)
-    return 0
+  if (loaded.config?.build !== undefined) return runSite(parsed, io, { config: loaded.config, root: loaded.root, file: loaded.file }, options)
+  if (loaded.config !== undefined && parsed.switches.has('no-run')) {
+    io.err(words.usageError(words.devFlagNeedsBuild('--no-run')))
+    return 2
   }
   const sentence = parsed.switches.has('recipe') ? undefined : siteSentence(loaded)
   if (sentence !== undefined) {
@@ -182,7 +178,7 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
     io.out(words.devHash(shown))
   }
   try {
-    await watchSite(first.siteDir, options.debounceMs ?? DEBOUNCE_MS, options.signal ?? interrupt(), refresh)
+    await watchSite(first.siteDir, options.debounceMs ?? DEBOUNCE_MS, options.signal ?? interrupts().signal, refresh)
   } catch (error) {
     io.out(words.findingLine(problem(first.siteDir, words.devWatchFailed((error as Error).message))))
     return 1
