@@ -83,7 +83,7 @@ describe('init with the defaults', () => {
     expect(tested.out[0]).toBe(words.testCodeLine('names', 'NAMES_0_3', 1, 1))
     expect((await plain(root, 'hash', '--check')).code).toBe(0)
     expect((await plain(root, 'pack')).code).toBe(0)
-    expect((await plain(root, 'doctor')).out.some((line) => line.includes(words.doctorRuntimeSame))).toBe(true)
+    expect((await plain(root, 'doctor')).out.some((line) => line.includes(words.doctorRuntimeSame('site/vendor/orivon-integration.js')))).toBe(true)
   })
 
   it('writes into a folder that exists and is empty, and into a path of folders that do not exist yet', async () => {
@@ -387,7 +387,7 @@ describe('a template of another shape', () => {
     const dir = temporary()
     writeFiles(join(dir, 'tiny'), {
       'template.json': JSON.stringify({
-        name: 'tiny', description: 'x', prompts: [{ key: 'name', label: 'Name', default: 'Tiny', pattern: '^[A-Za-z ]{1,20}$', hint: 'letters' }],
+        name: 'tiny', kind: 'integration', description: 'x', prompts: [{ key: 'name', label: 'Name', default: 'Tiny', pattern: '^[A-Za-z ]{1,20}$', hint: 'letters' }],
         placeholders: ['README.md'], vendor: []
       }),
       'README.md': '# {{name}}\n',

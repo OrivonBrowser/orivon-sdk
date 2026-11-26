@@ -1,5 +1,6 @@
 {
   "name": "protocol",
+  "kind": "integration",
   "description": "A protocol integration that serves the pages of one address scheme from a table you edit.",
   "prompts": [
     { "key": "package", "label": "Package name", "default": "com.acme.pages", "hint": "a package name such as com.example.pages" },

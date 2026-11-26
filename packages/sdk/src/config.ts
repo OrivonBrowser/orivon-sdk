@@ -240,9 +240,14 @@ export function parseConfig (text: string, file: string = words.CONFIG_FILE): { 
   }
 }
 
+/** The site folder as a developer types it from the project, which every sentence that names the folder says: the one `site` names, or, with a `build`, `<out>/site`. */
+export function siteNameOf (config: Config): string {
+  return config.build === undefined ? config.site : `${config.out}/${BUILT_SITE}`
+}
+
 /** The folder the site is in: the one `site` names, or, with a `build`, the `site` folder inside `out` that the built output is copied to. */
 export function siteDirOf (root: string, config: Config): string {
-  return join(root, config.build === undefined ? config.site : join(config.out, BUILT_SITE))
+  return join(root, siteNameOf(config))
 }
 
 /** The port `orivon-sdk dev` serves the prepared site on, at 127.0.0.1: the `dev.port` the file names, else `DEFAULTS.devPort`. */

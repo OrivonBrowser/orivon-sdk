@@ -8,7 +8,7 @@ import { delimiter, dirname, join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { compareVersions, labelOf, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { configFile, loadConfig, siteDirOf } from '../config.ts'
+import { configFile, loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import type { Io } from '../main.ts'
 import { RUNTIME_COPY } from '../scaffold.ts'
 import * as words from '../words.ts'
@@ -21,14 +21,20 @@ export interface Check {
   detail: string
 }
 
+/** A runtime a project may vendor: where it sits inside the site folder, and the SDK's own copy of it. */
+export interface VendoredRuntime {
+  file: string
+  copy: string
+}
+
 export interface DoctorInput {
   cwd: string
   env: NodeJS.ProcessEnv
   entries: readonly CompatEntry[]
   /** `--config`, when given. */
   configPath?: string
-  /** The SDK's own copy of the page runtime, which a project vendors; absent until the runtime package has one. */
-  runtimeCopy?: string
+  /** The runtimes a project may vendor, each compared with the SDK's own copy; the page runtime of an integration by default. */
+  runtimes?: readonly VendoredRuntime[]
 }
 
 const MIN_NODE = /^>=\s*(\d+)\.(\d+)\.(\d+)$/
@@ -175,18 +181,25 @@ function unpackedCheck (entries: readonly CompatEntry[]): Check[] {
 
 const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex')
 
+const vendoredRuntimes = (): readonly VendoredRuntime[] => [{ file: 'vendor/orivon-integration.js', copy: fileURLToPath(RUNTIME_COPY) }]
+
+/** A row for each runtime the project vendors that the SDK has a copy of: ok when it is that copy, a warning when it differs. A project that vendors none has no row. */
+function runtimeChecks (siteDir: string, siteName: string, runtimes: readonly VendoredRuntime[]): Check[] {
+  return runtimes.flatMap(({ file, copy }): Check[] => {
+    const vendored = join(siteDir, file)
+    if (!existsSync(copy) || !existsSync(vendored)) return []
+    const shown = `${siteName}/${file}`
+    return [sha256(vendored) === sha256(copy) ? ok(words.doctorRuntime, words.doctorRuntimeSame(shown)) : warn(words.doctorRuntime, words.doctorRuntimeDiffers(shown))]
+  })
+}
+
 function projectChecks (input: DoctorInput): Check[] {
   const { full, display } = configFile(input.cwd, input.configPath)
   if (!existsSync(full)) return [ok(words.doctorProject, words.doctorNoProject(display))]
   const loaded = loadConfig(input.cwd, input.configPath)
   if (loaded.config === undefined) return [fail(words.doctorProject, loaded.findings.map((finding) => finding.what).join('; '))]
   const checks = [ok(words.doctorProject, words.doctorProjectAt(loaded.root))]
-  const vendored = join(siteDirOf(loaded.root, loaded.config), 'vendor', 'orivon-integration.js')
-  const copy = input.runtimeCopy ?? fileURLToPath(RUNTIME_COPY)
-  if (existsSync(copy)) {
-    if (!existsSync(vendored)) checks.push(ok(words.doctorRuntime, words.doctorRuntimeMissing))
-    else checks.push(sha256(vendored) === sha256(copy) ? ok(words.doctorRuntime, words.doctorRuntimeSame) : warn(words.doctorRuntime, words.doctorRuntimeDiffers))
-  }
+  checks.push(...runtimeChecks(siteDirOf(loaded.root, loaded.config), siteNameOf(loaded.config), input.runtimes ?? vendoredRuntimes()))
   const out = join(loaded.root, loaded.config.out)
   try {
     accessSync(existsSync(out) ? out : dirname(out), constants.W_OK)

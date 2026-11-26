@@ -44,6 +44,37 @@ describe('idRule', () => {
     expect(idFindings(7)).toEqual(bad(words.mustBeString('id', 7)))
   })
 
+  describe('in a manifest with neither integrations nor package, which no package name is made of', () => {
+    const siteFindings = (id: unknown): ReturnType<typeof idRule> => idRule(withRoot((manifest) => { delete manifest['integrations']; manifest['id'] = id }))
+
+    it('takes what the browser takes: text of 1 to 255 characters, whatever it is made of', () => {
+      for (const id of ['my-site', 'example', 'My Site', '@acme/shop', 'orivon.acme', 'a'.repeat(255), '\u{1F600}', 'caf\u00e9']) expect(siteFindings(id), id).toEqual([])
+    })
+
+    it('refuses what the browser refuses, in its words and its order: the length, an unsafe character, nothing visible, an unpaired surrogate', () => {
+      expect(siteFindings('')).toEqual(bad(words.idLength(0, 255)))
+      expect(siteFindings('a'.repeat(256))).toEqual(bad(words.idLength(256, 255)))
+      for (const id of ['a\u0000b', 'a\u202eb', 'a\u200bb', 'a\nb']) expect(siteFindings(id), id).toEqual(bad(words.ID_UNSAFE))
+      expect(siteFindings('   ')).toEqual(bad(words.ID_BLANK))
+      expect(siteFindings('a\ud800b')).toEqual(bad(words.idSurrogate('a\ud800b')))
+      expect(siteFindings('a\udc00')).toEqual(bad(words.idSurrogate('a\udc00')))
+      expect(siteFindings(7)).toEqual(bad(words.mustBeString('id', 7)))
+    })
+
+    it('leaves the unsafe-character rule off for an Orivon that records no pattern, as every rule of its kind does', () => {
+      const { unsafeTextPattern: _held, ...rest } = REAL
+      expect(idRule(withRoot((manifest) => { delete manifest['integrations']; manifest['id'] = 'a\u0000b' }, {}, { target: rest as typeof REAL }))).toEqual([])
+    })
+  })
+
+  it('holds the id to a package name as soon as the manifest has a package block or an integration list, which the install names the package after', () => {
+    expect(idRule(withRoot((manifest) => { manifest['id'] = 'my-site' }))).toEqual(bad(words.idNotPackage('my-site')))
+    const withPackage = withRoot((manifest) => { delete manifest['integrations']; manifest['id'] = 'my-site'; manifest['package'] = { summary: 'x' } })
+    expect(idRule(withPackage)).toEqual(bad(words.idNotPackage('my-site')))
+    const empty = withRoot((manifest) => { manifest['integrations'] = []; manifest['id'] = 'my-site' })
+    expect(idRule(empty)).toEqual(bad(words.idNotPackage('my-site')))
+  })
+
   it('holds the id to the length and the label counts of PACKAGE_LIMITS when the table has them, and to this SDK\'s own counts when it has none', () => {
     const limited = { ...REAL, limits: { ...REAL.limits, package: { nameLength: 12, nameMinLabels: 3, nameMaxLabels: 3 } } }
     expect(idFindings('com.example.names', { target: limited })).toEqual(bad(words.idTooLong(17, 12)))

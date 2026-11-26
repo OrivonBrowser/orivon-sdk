@@ -1,5 +1,6 @@
 // `orivon-sdk dev`: the bundle hash kept fresh while the site folder changes, with the steps that load the folder in
-// Orivon and the hash its Unpacked card must show; or, for an Orivon with no Unpacked integrations, the from-source recipe.
+// Orivon and the hash its Unpacked card must show; or, for an Orivon with no Unpacked integrations, the from-source recipe. A project
+// with a `build` is a site whose folder a build makes, which this version does not serve: it says so and does nothing.
 import { watch } from 'node:fs'
 import { createServer } from 'node:net'
 import type { CommandSpec, Parsed } from '../args.ts'
@@ -7,6 +8,7 @@ import { prepare, prepareAndWrite } from '../bundle/prepare.ts'
 import type { Prepared, WriteSeams } from '../bundle/prepare.ts'
 import { findTarget, knownTargets, loadCompat, nameOf } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
+import { loadConfig } from '../config.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
@@ -115,6 +117,10 @@ function interrupt (): AbortSignal {
 
 export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Promise<number> {
   const config = parsed.values['config']
+  if (loadConfig(io.cwd, config).config?.build !== undefined) {
+    io.out(words.devSiteLater)
+    return 0
+  }
   const recipeOnly = parsed.switches.has('recipe')
   const seams: WriteSeams = options.beforeCheck === undefined ? {} : { beforeCheck: options.beforeCheck }
   const first = await hashOnce(io.cwd, config, io, { write: !recipeOnly, say: true, seams })

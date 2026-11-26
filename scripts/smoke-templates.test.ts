@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { checkFirst } from '../packages/sdk/src/words.ts'
-import { bundleHashProblem, cidProblem, expectedCheckProblem, expectedRefusal, folderOf, smokeTemplate, templateNames } from './smoke-templates.ts'
+import { checkFirst, testNoIntegrations, testSummary } from '../packages/sdk/src/words.ts'
+import { bundleHashProblem, cidProblem, expectedCheckProblem, expectedRefusal, folderOf, kindOf, smokeTemplate, templateNames, testedNothingProblem } from './smoke-templates.ts'
 
 describe('smoke templates', () => {
   it('lists the folders that hold a template.json, in order', () => {
@@ -60,6 +60,20 @@ describe('smoke templates', () => {
     expect(expectedRefusal('pack', 1, 'problem x: something else')).toContain('something else')
     expect(expectedRefusal('listing', 1, line)).toContain('orivon-sdk listing')
     expect(expectedRefusal('pack', null, '')).toContain('no exit code')
+  })
+
+  it('reads the kind a template says it is, and none for a folder that holds no readable template.json', () => {
+    expect(kindOf('name-resolution')).toBe('integration')
+    expect(kindOf('no-such-template')).toBeUndefined()
+  })
+
+  it('holds the test of an integration template to at least one integration tested, since a project with none passes test with exit 0', () => {
+    const tested = [`acme-names · NAMES_0_3: 7 vectors passed, 3 skipped`, testSummary(1, 1, 7, 3, 0)].join('\n')
+    expect(testedNothingProblem('names', tested)).toBeUndefined()
+    expect(testedNothingProblem('names', testSummary(2, 0, 0, 0, 0))).toBeUndefined()
+    expect(testedNothingProblem('names', testNoIntegrations)).toContain('tested no integration')
+    expect(testedNothingProblem('names', testSummary(0, 0, 0, 0, 0))).toContain('tested no integration')
+    expect(testedNothingProblem('names', '')).toContain('names')
   })
 
   it('fails, and keeps the project, when a step of the path fails', async () => {

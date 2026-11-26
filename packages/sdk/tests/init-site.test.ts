@@ -12,6 +12,7 @@ import type { Io } from '../src/main.ts'
 import { capabilitiesRule } from '../src/rules/capabilities.ts'
 import { apiVersionRule, entryRule, idRule, nameRule, versionRule } from '../src/rules/root.ts'
 import { listTemplates } from '../src/scaffold.ts'
+import { manifestTextOf } from '../src/site-project.ts'
 import { schemaProblems } from '../../../scripts/sync/schema-validate.ts'
 import type { Schema } from '../../../scripts/sync/ts-schema.ts'
 import * as words from '../src/words.ts'
@@ -180,9 +181,27 @@ describe('init in a project, with a framework it knows', () => {
     await init(odd)
     const manifest = json(odd, 'orivon.json')
     expect(manifest['version']).toBe('0.1.0')
-    expect(String(manifest['id'])).toMatch(/^(?:com\.example\.)?orivon-sdk-test-[a-z0-9]+$/i)
+    expect(String(manifest['id'])).toMatch(/^orivon-sdk-test-[a-z0-9]+$/i)
     expect(manifest['name']).toMatch(/^orivon-sdk-test-/)
     expect(rootFindings(manifest)).toEqual([])
+  })
+
+  it('takes the name package.json gives as the id of a site, which the browser takes as it is, and a name the rules do not take only after the ones that are', () => {
+    const idOf = (pkg: Record<string, unknown>, folder = 'my-folder'): unknown => (JSON.parse(manifestTextOf(pkg, folder, 'index.html')) as Record<string, unknown>)['id']
+    expect(idOf({ name: 'my-site' })).toBe('my-site')
+    expect(idOf({ name: 'com.acme.shop' })).toBe('com.acme.shop')
+    expect(idOf({ name: '@acme/shop' })).toBe('acme.shop')
+    expect(idOf({})).toBe('my-folder')
+    expect(idOf({ name: 'x'.repeat(300) }, '---')).toBe('com.example.site')
+    expect(idOf({ name: 'my site\u0000' }, 'Folder One')).toBe('my-site')
+    expect(idOf({ name: '!!!' }, 'Folder One')).toBe('folder-one')
+  })
+
+  it('writes an id that pack takes to name its file, so a project is never initialised into one pack refuses', () => {
+    for (const name of ['my-site', '@acme/shop', 'a~b', 'a.b']) {
+      const id = String((JSON.parse(manifestTextOf({ name }, 'folder', 'index.html')) as Record<string, unknown>)['id'])
+      expect(id, name).toMatch(/^[A-Za-z0-9._+-]+$/)
+    }
   })
 
   it('is told a flag it has: a value for the build, the folder and the dev server override the row', async () => {

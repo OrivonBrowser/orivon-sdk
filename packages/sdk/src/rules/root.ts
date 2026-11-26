@@ -20,16 +20,33 @@ const MIN_LABELS = 2
 const MAX_LABELS = 8
 const SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
 const MAX_UNLISTED_SHOWN = 20
+/** What the browser's manifest reader holds an `id` to when it is no package name (`MAX_ID_LENGTH` and `UNPAIRED_SURROGATE` of its reader, which the compatibility table does not record). */
+const ID_MAX_LENGTH = 255
+const UNPAIRED_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
 
 export function apiVersionRule (ctx: Context): Finding[] {
   const value = ctx.manifest['orivonApiVersion']
   return value === undefined || value === 0 ? [] : [problem(MANIFEST_PATH, words.apiVersion(value))]
 }
 
+/** The first thing the browser's reader refuses in an `id` that names no package: its length, an unsafe character, no visible character, an unpaired surrogate. */
+function plainIdProblem (ctx: Context, id: string): string | undefined {
+  const unsafe = ctx.target.unsafeTextPattern
+  if (id.length < 1 || id.length > ID_MAX_LENGTH) return words.idLength(id.length, ID_MAX_LENGTH)
+  if (unsafe !== undefined && new RegExp(unsafe).test(id)) return words.ID_UNSAFE
+  if (id.trim().length === 0) return words.ID_BLANK
+  return UNPAIRED_SURROGATE.test(id) ? words.idSurrogate(id) : undefined
+}
+
+/** The `id` is a package name when the manifest has a `package` block or integrations, which the install names the package after; otherwise it is the text the browser takes. */
 export function idRule (ctx: Context): Finding[] {
   const id = ctx.manifest['id']
   if (id === undefined) return []
   if (typeof id !== 'string') return [problem(MANIFEST_PATH, words.mustBeString('id', id))]
+  if (ctx.manifest['package'] === undefined && ctx.manifest['integrations'] === undefined) {
+    const why = plainIdProblem(ctx, id)
+    return why === undefined ? [] : [problem(MANIFEST_PATH, why)]
+  }
   const labels = id.split('.')
   const fewest = packageLimit(ctx.target, 'nameMinLabels') ?? MIN_LABELS
   const most = packageLimit(ctx.target, 'nameMaxLabels') ?? MAX_LABELS
