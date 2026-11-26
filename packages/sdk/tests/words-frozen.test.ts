@@ -15,7 +15,7 @@ const HELP = [
   '  pack [--kubo] [--config <path>]                                                                write the site folder as a CAR file and print its CID and pkg-hash',
   '  listing [--interactions-id <n>] [--config <path>]                                              write the Store listing draft for the packed bundle and say whether the Store\'s reader accepts it',
   '  test [--live] [--code <CODE>] [--entry <id>] [--config <path>]                                 run the official vectors of each code a page integration declares, through the browser\'s own host and runner',
-  '  dev [--no-watch] [--recipe] [--config <path>]                                                  keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon',
+  '  dev [--no-watch] [--recipe] [--no-run] [--config <path>]                                       keep the hash fresh and say where to load the folder in Orivon, or run your dev server behind a proxy',
   '  preview [--port <n>] [--quiet] [--config <path>]                                               serve the site folder on 127.0.0.1 and answer each path the way Orivon answers an installed site',
   '',
   '  --version, -v                                                                                  print the SDK version and the Orivon it is synced to',
@@ -104,7 +104,6 @@ describe('the sentences the command line prints', () => {
     expect(words.siteSummary(['ETH_0_1', 'IPFS_0_1'], 1, 2)).toBe('the manifest, the files and the capability keys checked · ETH_0_1, IPFS_0_1 · 1 problem, 2 warnings')
     expect(words.SITE_CLOSING).toBe('The browser\'s install plan runs more checks when the site is added in Orivon.')
     expect(words.listingNoIntegrations).toBe('the Store lists integrations and this manifest declares none: a Web3site is published as the folder orivon-sdk pack writes, at the ipfs:// address of the CID it prints')
-    expect(words.devSiteLater).toBe('in this version orivon-sdk dev does not serve a project with a build: that arrives with the proxy to your dev server, so until then run orivon-sdk build to make the site and orivon-sdk check to read its manifest')
     expect(words.devSiteFolder('site', 4780)).toBe('this Web3site has no integration to load: serve site from this computer with any static file server, for instance python3 -m http.server 4780 --bind 127.0.0.1 --directory site, and open http://127.0.0.1:4780/ in Orivon, which asks once and lets the page use what its manifest declares until Orivon closes')
     expect(words.idLength(256, 255)).toBe('id must be 1-255 characters, got 256')
     expect(words.ID_UNSAFE).toBe('id contains an unsafe character (a control code, bidi override or zero-width character)')
@@ -148,6 +147,30 @@ describe('the sentences the command line prints', () => {
     expect(words.devProxyNoHost).toBe(`refused a request that names no host: ${ANSWERS_ONLY}`)
     expect(words.devProxyForeignOrigin('http://evil.example')).toBe('refused a WebSocket opened from "http://evil.example": the proxy to the dev server connects a WebSocket only for a page of its own, whose origin is http:// with 127.0.0.1, localhost or [::1] and the proxy\'s own port, or for a client that sends no origin')
     expect(words.devProxyTooLarge(16 * 1024 * 1024)).toBe(`is more than 16 MiB, as much of a page as the proxy holds to fit it, ${AS_IT_CAME}`)
+  })
+
+  it('words what dev says in a project with a build, and what stops it, as it always will', () => {
+    expect(words.devStarting('vite')).toBe('Starting your dev server: vite')
+    expect(words.devAnswersAt('http://localhost:5173')).toBe('Your dev server answers at http://localhost:5173')
+    expect(words.devOpen('http://127.0.0.1:4780', true)).toBe('Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.')
+    expect(words.devOpen('http://127.0.0.1:4780', false)).toBe('Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops this proxy and leaves your dev server running.')
+    expect(words.devWaiting('http://localhost:5173')).toBe('Still waiting for a dev server at http://localhost:5173: dev.url in orivon-sdk.json names that address, so your dev server must answer there, or dev.url must name where it does. Ctrl+C stops.')
+    expect(words.devServerEnded(3)).toBe('Your dev server exited with 3, so the proxy is closed.')
+    expect(words.devServerSignalled('SIGKILL')).toBe('Your dev server was ended by SIGKILL, so the proxy is closed.')
+    expect(words.devNoDevSection).toBe('orivon-sdk.json has a build and no dev section: add dev.command, the command that starts your dev server, and dev.url, the address it answers at (orivon-sdk init writes both for the framework it detects); orivon-sdk build and then orivon-sdk preview need no dev server')
+    expect(words.devPortInUse(4780)).toBe('port 4780 on 127.0.0.1 is in use, so nothing was started: stop what holds it, or set dev.port in orivon-sdk.json to another (Orivon keeps a site\'s grant for its address, so a changed port asks again)')
+    expect(words.devListenFailed(4780, 'EACCES')).toBe('cannot listen on 127.0.0.1:4780: EACCES')
+    expect(words.devServerNotStarted('vite', 'spawn /bin/sh ENOENT')).toBe('dev.command "vite" could not be started: spawn /bin/sh ENOENT')
+    expect(words.devServerEndedFirst('vite', 3, 'http://localhost:5173')).toBe('dev.command "vite" exited with 3 before anything answered at http://localhost:5173: fix what it printed above, then run orivon-sdk dev again')
+    expect(words.devServerSignalledFirst('vite', 'SIGKILL', 'http://localhost:5173')).toBe('dev.command "vite" was ended by SIGKILL before anything answered at http://localhost:5173: run orivon-sdk dev again')
+    expect(words.devFlagWithBuild('--recipe')).toBe('--recipe is for a project with no build, whose folder dev loads in Orivon: a project with a build runs its dev server instead')
+    expect(words.devFlagNeedsBuild('--no-run')).toBe('--no-run is for a project with a build, whose dev server dev starts: this project has none')
+  })
+
+  it('words what preview says to a request addressed to another name, as it always will', () => {
+    const ANSWERS_ONLY = 'preview answers only requests addressed to 127.0.0.1, localhost or [::1]'
+    expect(words.previewForeignHost('evil.example:4781')).toBe(`refused a request addressed to "evil.example:4781": ${ANSWERS_ONLY}, so a page of another site whose name has been pointed at this computer cannot read a site that is not published yet through it`)
+    expect(words.previewNoHost).toBe(`refused a request that names no host: ${ANSWERS_ONLY}`)
   })
 
   it('words what build says and what the commands that read its site say of a stale tree, as it always will', () => {

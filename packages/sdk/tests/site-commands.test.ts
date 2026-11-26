@@ -91,18 +91,15 @@ describe('a project with a build whose folder is not made yet', () => {
   })
 })
 
-describe('dev in a project with a build', () => {
-  it('says in one sentence that dev for a site arrives later and names build and check, exits 0 and writes and watches nothing', async () => {
+describe('dev in a project with a build and no dev section, and in a project with no build', () => {
+  it('names the two keys to add, and that init writes them, when the project has no dev section: exit 1, nothing written, nothing watched', async () => {
     const root = builtCopy(false)
-    expect(await run(root, NO_ENV, 'dev')).toEqual({ code: 0, out: [words.devSiteLater], err: [] })
+    expect(await run(root, NO_ENV, 'dev')).toEqual({ code: 1, out: [`problem orivon-sdk.json: ${words.devNoDevSection}`], err: [] })
     expect(existsSync(join(root, 'out'))).toBe(false)
-    expect(words.devSiteLater).toContain('orivon-sdk build')
-    expect(words.devSiteLater).toContain('orivon-sdk check')
-    expect(words.devSiteLater).not.toContain('\n')
   })
 
   it('does so also when the folder a build makes is there, which dev does not read', async () => {
-    expect(await run(builtCopy(), NO_ENV, 'dev', '--no-watch')).toEqual({ code: 0, out: [words.devSiteLater], err: [] })
+    expect(await run(builtCopy(), NO_ENV, 'dev', '--no-watch')).toEqual({ code: 1, out: [`problem orivon-sdk.json: ${words.devNoDevSection}`], err: [] })
   })
 
   it('says how to serve a site that declares no integration, in place of the steps that load a folder, writing and watching nothing', async () => {
@@ -127,7 +124,7 @@ describe('dev in a project with a build', () => {
     const root = siteCopy()
     writeFileSync(join(root, 'site', MANIFEST), JSON.stringify({ ...manifestOf(root, 'site'), integrations: [{ type: 'name-resolution', id: 'names', name: 'Names', namespaces: ['.acme'], codes: ['NAMES_0_3'], entry: 'index.html' }] }))
     const ran = await run(root, NO_ENV, 'dev', '--no-watch')
-    expect(ran.out).not.toContain(words.devSiteLater)
+    expect(ran.out).not.toContain(`problem orivon-sdk.json: ${words.devNoDevSection}`)
     expect(ran.out.some((line) => /^Bundle sha256:[0-9a-f]{64}$/.test(line))).toBe(true)
     expect(ran.out.some((line) => line.startsWith('this Web3site has no integration'))).toBe(false)
   })

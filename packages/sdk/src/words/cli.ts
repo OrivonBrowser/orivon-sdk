@@ -12,7 +12,7 @@ export const HELP_ROWS: readonly (readonly [string, string])[] = [
   ['pack [--kubo] [--config <path>]', 'write the site folder as a CAR file and print its CID and pkg-hash'],
   ['listing [--interactions-id <n>] [--config <path>]', 'write the Store listing draft for the packed bundle and say whether the Store\'s reader accepts it'],
   ['test [--live] [--code <CODE>] [--entry <id>] [--config <path>]', 'run the official vectors of each code a page integration declares, through the browser\'s own host and runner'],
-  ['dev [--no-watch] [--recipe] [--config <path>]', 'keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon'],
+  ['dev [--no-watch] [--recipe] [--no-run] [--config <path>]', 'keep the hash fresh and say where to load the folder in Orivon, or run your dev server behind a proxy'],
   ['preview [--port <n>] [--quiet] [--config <path>]', 'serve the site folder on 127.0.0.1 and answer each path the way Orivon answers an installed site']
 ]
 const HELP_WIDTH = Math.max(...HELP_ROWS.map(([usage]) => usage.length)) + 3
