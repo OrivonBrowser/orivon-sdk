@@ -38,8 +38,8 @@ describe('main', () => {
     expect(await run('--version', '--help')).toEqual({ code: 0, out: [words.HELP], err: [] })
   })
 
-  it('lists a line for each command in the help, and the exit codes', () => {
-    expect(words.HELP.split('\n').filter((line) => /^ {2}\w/.test(line)).map((line) => line.trim().split(' ')[0])).toEqual(['init', 'check', 'doctor', 'hash', 'pack', 'listing', 'test', 'dev'])
+  it('lists a line for each command in the help (two for init), and the exit codes', () => {
+    expect([...new Set(words.HELP.split('\n').filter((line) => /^ {2}\w/.test(line)).map((line) => line.trim().split(' ')[0]))]).toEqual(['init', 'check', 'doctor', 'hash', 'pack', 'listing', 'test', 'dev'])
     expect(words.HELP).toContain('exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong')
   })
 

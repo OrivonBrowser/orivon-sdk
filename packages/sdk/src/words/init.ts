@@ -29,3 +29,55 @@ export const templateListedMissing = (path: string): string => `template.json li
 export const templateNotListed = (path: string): string => `${path} holds placeholders and template.json does not list it, so init would copy them unfilled`
 export const templatePromptKeyRefused = (key: string): string => `the prompt key ${shown(key)} must be letters only, and not template or yes: it is the flag --${key} and the placeholder {{${key}}}`
 export const templateDefaultRefused = (key: string, value: string): string => `the default of ${key}, ${shown(value)}, does not match its own pattern`
+
+// `init` in a project that already has one: what it found, what it wrote, and the one setting and the one caveat of the framework it took the project for.
+export const initNothingHere = (known: readonly string[]): string => `init needs --template <name> and a folder, or a folder that holds a package.json to add Orivon to, and this one holds none; the templates are ${list(known, 'none')}`
+export const initPackageUnreadable = (reason: string): string => `is not a package.json init can read: ${reason}`
+export const initFileExists = 'already exists: init never overwrites a file, so move it or remove it first'
+export const initSiteFlagUnknown = (flag: string): string => `--${flag} answers no question of init in a project, which asks --build, --output, --dev and --dev-url`
+export const initDetected = (name: string, by: string): string => `detected ${name} (${by})`
+export const initByDependency = (name: string): string => `dependency ${shown(name)}`
+export const initByFile = (file: string): string => `file ${file}`
+export const initNoFramework = 'no framework recognised in this project: the answers given say how it builds'
+export const initNeedsAnswers = (flags: readonly string[]): string => `no framework was recognised in this project, so init needs ${flags.join(' and ')}: the command that builds the site and the folder it writes (--dev and --dev-url, together, say how it is served while you edit it)`
+export const initAskBuild = 'Build command'
+export const initAskOutput = 'Folder the build writes'
+export const initAskDev = 'Command that serves it while you edit (empty for none)'
+export const initAskDevUrl = 'Address it answers at'
+export const initDevPair = 'init needs --dev and --dev-url together: the command that serves the site while you edit it, and the address it answers at'
+export const initSiteAtRoot = 'is at the root of this project, which cannot be the site folder (its package.json and node_modules would go into the bundle): move the site into a folder such as site/ and run init again'
+export const initWroteSite = (files: readonly string[]): string => `wrote ${files.join(' and ')}`
+export const initBuildLine = (command: string, output: string): string => `build: ${command} writes ${output}`
+export const initDevLine = (command: string, url: string): string => `dev: ${command} serves ${url}`
+export const initDevServes = (port: number): string => `orivon-sdk dev will serve the site for Orivon at http://127.0.0.1:${String(port)}`
+export const initRelativeLine = (setting: string): string => `For relative asset addresses: ${setting}.`
+export const initRoutingLine = (caveat: string): string => `Routing: ${caveat}.`
+export const initUnconfirmed = (name: string): string => `The two lines above are not confirmed against the current documentation of ${name}: check them there before you rely on them.`
+export const initIgnored = (out: string): string => `added ${out}/ to .gitignore`
+export const initNextSite = (built: boolean): string[] => ['Next:', `  orivon-sdk ${built ? 'build' : 'hash'}`, '  orivon-sdk check', '  orivon-sdk dev']
+
+// What each framework of the table needs, as clauses the two lines above end with. The facts are the frameworks' own documentation's; what a router does once a site is installed in Orivon is read from Orivon's loader.
+const HASH_ROUTING = 'history routing (/about) works only once the site is installed in Orivon, and hash routing (/#/about) works however it is opened'
+const MULTI_PAGE = 'each page is its own HTML file; once the site is installed in Orivon an address with no file extension is answered with the entry page, never with about/index.html, so reach the other pages by client-side navigation, or open the site by ipfs:// or a name, which serve a folder\'s index.html'
+export const fwViteRelative = 'set base: \'./\' in vite.config.* (in the object defineConfig takes), so the built pages find their files at relative addresses'
+export const fwViteRouting = `Vite chooses no router: ${HASH_ROUTING}`
+export const fwCraRelative = 'add "homepage": "." to package.json, so every asset address in the build is relative to index.html'
+export const fwCraRouting = `"homepage": "." is for an app with no router or a hash router, not one that uses the history API (${HASH_ROUTING}); Create React App is deprecated`
+export const fwNextRelative = 'set output: \'export\' in next.config.*, so next build writes a static site to out/; Next.js documents no setting for relative asset addresses, and the export refers to its files from /_next/'
+export const fwNextRouting = `${MULTI_PAGE}; trailingSlash: true writes about/index.html, and next/image needs a custom image loader in a static export`
+export const fwNuxtRelative = 'build with NUXT_APP_BASE_URL=./ set in the environment (NUXT_APP_BASE_URL=./ npm run generate, as the Nuxt documentation writes it), because a relative app.baseURL is not accepted in nuxt.config'
+export const fwNuxtRouting = `${MULTI_PAGE}; with ssr: false there is one index.html, and router.options.hashMode: true keeps the route after #`
+export const fwSveltekitRelative = 'use @sveltejs/adapter-static in svelte.config.js (in the sveltekit() options of vite.config.js from SvelteKit 3) and leave paths.relative at its default, true, so prerendered pages refer to their files by relative addresses (a fallback page always uses absolute ones)'
+export const fwSveltekitRouting = `${MULTI_PAGE}; for a single-page app give adapter-static a fallback page, and router: { type: 'hash' } keeps the route after # (it turns prerendering off)`
+export const fwAstroRelative = 'Astro documents no setting for relative asset addresses; build: { assetsPrefix: \'.\' } in astro.config.* writes ./_astro/... on the pages at the root of the site and is wrong on a page in a folder (about/index.html), and base: \'./\' writes /./_astro/, which is not relative'
+export const fwAstroRouting = `${MULTI_PAGE}; build.format: 'file' writes about.html and 'directory', the default, about/index.html`
+export const fwAngularRelative = 'set <base href="./"> in src/index.html, which the Angular documentation prefers to a build flag for the base address (ng build --base-href ./ is the flag form)'
+export const fwAngularRouting = `the router uses the history API unless provideRouter(...) in src/app/app.config.ts gets withHashLocation(): ${HASH_ROUTING}`
+export const fwReactRouterRelative = 'set ssr: false in react-router.config.ts, so react-router build writes a single-page app to build/client, and base: \'./\' in vite.config.ts (in the object defineConfig takes), so index.html refers to its files as ./assets/...; basename: \'./\' in react-router.config.ts makes the build fail'
+export const fwReactRouterRouting = `the build holds one index.html and the router uses the history API: ${HASH_ROUTING}`
+export const fwGatsbyRelative = 'Gatsby documents pathPrefix for a site served from a sub-path (gatsby build --prefix-paths applies it) and no setting for relative asset addresses'
+export const fwGatsbyRouting = MULTI_PAGE
+export const fwParcelRelative = 'the build command above passes --public-url ./, so the built pages refer to their files by relative addresses'
+export const fwParcelRouting = `Parcel chooses no router: ${HASH_ROUTING}`
+export const fwPlainRelative = 'write every link and file address without a leading slash (style.css, about/index.html), so the pages work wherever the site is opened'
+export const fwPlainRouting = 'each page is its own HTML file, linked by relative addresses; opened by ipfs:// or a name, a folder serves its index.html, and once the site is installed in Orivon an address with no file extension is answered with the entry page'

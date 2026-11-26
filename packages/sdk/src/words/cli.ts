@@ -4,6 +4,7 @@ import { shown } from './shared.ts'
 /** Each command's usage and what it does, as `help` prints them; docs/cli.md carries both and a test keeps the two equal. */
 export const HELP_ROWS: readonly (readonly [string, string])[] = [
   ['init <dir> --template <name> [--<question> <answer>]... [--yes]', 'write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing'],
+  ['init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]', 'add Orivon to the project in this folder: detect its framework and write orivon-sdk.json and orivon.json'],
   ['check [--target <commit|version>] [--score-hints] [--config <path>]', 'read the manifest the way the browser does and say what it refuses'],
   ['doctor [--config <path>]', 'check this computer and this project folder'],
   ['hash [--check] [--config <path>]', 'write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale'],
