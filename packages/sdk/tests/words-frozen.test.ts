@@ -39,6 +39,19 @@ describe('the sentences the command line prints', () => {
     expect(words.capabilityKeysNotRecorded('the targeted Orivon 0.1.0')).toBe('capabilities: the targeted Orivon 0.1.0 was synced before the keys it reads inside capabilities were recorded, so none is checked: check against a later Orivon with --target')
   })
 
+  it('words what check says of the pages of a site that will not run in Orivon, for a folder as written and for one a build wrote, as it always will', () => {
+    expect(words.pageInlineScript(5, 'run()', false)).toBe("line 5: this inline script, \"run()\", will not run in Orivon: a registered site's pages run scripts from the site's own files only, and a script written in the page is not one: move it into a file of the site and load it with <script src>")
+    expect(words.pageInlineScript(5, 'run()', true)).toBe("line 5: this inline script, \"run()\", will not run in Orivon: a registered site's pages run scripts from the site's own files only, and orivon-sdk build moves it into a file of the site, so this folder was changed after the build: run orivon-sdk build again")
+    expect(words.pageHandlerAttribute(8, 'button', 'onclick', false)).toBe("line 8: the onclick attribute of <button> will not run in Orivon: a registered site's pages run scripts from the site's own files only, and a handler written in the page is not one: attach it from a file of the site with addEventListener(\"click\", ...)")
+    expect(words.pageHandlerAttribute(8, 'button', 'onclick', true)).toBe("line 8: the onclick attribute of <button> will not run in Orivon: a registered site's pages run scripts from the site's own files only, and orivon-sdk build moves it into a file of the site, so this folder was changed after the build: run orivon-sdk build again")
+    expect(words.pageRemoteScript(7, 'https://cdn.example/lib.js')).toBe("line 7: this script is loaded from another host, \"https://cdn.example/lib.js\", so it will not run in Orivon: a registered site's pages run scripts from the site's own files only: save the file in the site and load it from there")
+    expect(words.pageNoManifestLink('<link rel="orivon-manifest" href="../.well-known/orivon.json">')).toBe("has no <link rel=\"orivon-manifest\" href=\"../.well-known/orivon.json\">: Orivon reads a site's manifest only after it sees that link in a page, so when a visitor opens the site at this page it is an ordinary web page and nothing the manifest declares is asked for: add the link to the <head>")
+    expect(words.pageMore(27)).toBe('and 27 more of this kind on this page')
+    expect(words.pagesNoManifestLinkMore(1)).toBe('and 1 more page with no orivon-manifest link')
+    expect(words.pagesNoManifestLinkMore(12)).toBe('and 12 more pages with no orivon-manifest link')
+    expect(words.pagePolicyNotRecorded('the targeted Orivon 0.1.0')).toBe('pages: the targeted Orivon 0.1.0 was synced before the script sources it serves a site\'s pages with were recorded, so no page is checked for a script that will not run in Orivon: check against a later Orivon with --target')
+  })
+
   it('words the closing line of check and the steps of dev as they always read', () => {
     expect(words.closing(true)).toBe('The browser\'s install plan runs more checks: turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to see its verdict.')
     expect(words.devFromSource('names', 'site')).toEqual([

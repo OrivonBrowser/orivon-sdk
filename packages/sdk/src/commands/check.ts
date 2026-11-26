@@ -16,6 +16,7 @@ import { compatRules } from '../rules/compat.ts'
 import type { Context, EntryContext } from '../rules/context.ts'
 import { feedFileRule } from '../rules/feed-file.ts'
 import { flagsRule, hashRule, iconRule, idRule, nameRule, pathsRule, usesRule } from '../rules/entry.ts'
+import { pageRules } from '../rules/pages.ts'
 import { placeholderRule } from '../rules/placeholder.ts'
 import { ROOT_RULES } from '../rules/root.ts'
 import { scoreHints } from '../rules/score-hints.ts'
@@ -57,7 +58,7 @@ function codesOf (manifest: Fields, entries: readonly Fields[]): string[] {
 export async function checkManifest (input: CheckInput): Promise<CheckResult> {
   const { manifest } = input
   const ctx: Context = { manifest, site: input.site, config: input.config, target: input.target, entries: input.entries, definedHere: definedBy(manifest) }
-  const findings: Finding[] = [...rootShapeRule(ctx), ...ROOT_RULES.flatMap((rule) => rule(ctx))]
+  const findings: Finding[] = [...rootShapeRule(ctx), ...ROOT_RULES.flatMap((rule) => rule(ctx)), ...pageRules(ctx)]
   const declared = declaredIntegrations(manifest)
   const seenIds = new Set<string>()
   const checked: EntryContext[] = []

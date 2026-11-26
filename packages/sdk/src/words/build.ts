@@ -1,11 +1,7 @@
 // What the page fitting says: `fitPage` and `fitTree` make an HTML page fit the policy Orivon serves a registered site
 // under (no inline script, no `on...=` attribute), and say what they could not move. A finding names its page, so each
 // sentence starts with the line.
-import { shown } from './shared.ts'
-
-const at = (line: number): string => `line ${String(line)}`
-/** The clause that bounds each warning: the policy is the one of a registered site in Orivon, not of any other host. */
-const NOT_IN_ORIVON = 'will not run in Orivon'
+import { NOT_IN_ORIVON, atLine as at, shown } from './shared.ts'
 
 export const pageNotUtf8 = `is not valid UTF-8 text, so it was left as written: an inline script or an on... attribute in it ${NOT_IN_ORIVON}`
 export const pageBaseOutside = (line: number, href: string): string =>
