@@ -1,0 +1,238 @@
+// What docs/site-checking.md promises about `orivon-sdk check`, held to the command: every finding line the page prints is a line `check`
+// printed over a small site, each section prints the line of its own kind, the levels and the exit codes are the command's, the lines
+// `build` makes unnecessary are ones `fitPage` fixes, and every link to a heading of a page of docs/ leads to one.
+import { createHash } from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { fitPage } from '../packages/sdk/src/bundle/page.ts'
+import { loadCompat } from '../packages/sdk/src/compat.ts'
+import { serverOf } from '../packages/sdk/src/rules/reach-net.ts'
+import { SDK_VERSION } from '../packages/sdk/src/version.ts'
+import * as words from '../packages/sdk/src/words.ts'
+import { MANIFEST_SCHEMA_FILE } from './sync/gen-manifest-schema.ts'
+import { schemaProblems } from './sync/schema-validate.ts'
+import type { Schema } from './sync/ts-schema.ts'
+import { anchorsOf, cleanUp, code, fences, page, read, rows, runCheck, section, sitePage } from './docs-site-support.ts'
+import type { Ran } from './docs-site-support.ts'
+
+const BUILD = { sdk: 1, gate: 'off', build: { command: 'vite build', output: 'dist' } }
+const OTHER_HOST_PAGE = '<!doctype html>\n<html>\n<head>\n<link rel="orivon-manifest" href="../.well-known/orivon.json">\n<script type="module" src="./assets/app.js"></script>\n</head>\n<body></body>\n</html>\n'
+const digest = (text: string): string => `sha256:${createHash('sha256').update(text).digest('hex')}`
+/** The record `build` leaves in `out/`, as one that no longer matches the manifest source, and as one written before a build finished. */
+const STALE_RECORD = JSON.stringify({ sdk: SDK_VERSION, manifest: digest('another source'), output: digest(''), gate: { mode: 'off' }, site: `sha256:${'0'.repeat(64)}` })
+const UNFINISHED_RECORD = JSON.stringify({ unfinished: true })
+
+/** Every small site the page speaks of, run once: what `check` prints for it is what the page may print. */
+const ran: Record<string, Ran> = {}
+
+beforeAll(async () => {
+  const fonts = '<link rel="stylesheet" href="https://fonts.acme.dev/css">'
+  const image = '<img src="https://img.acme.dev/a.png">'
+  const fetches = { 'app.js': 'fetch("https://api.acme.dev/v1/items")' }
+  const scripts = '<script>window.cart = []</script>\n<script type="importmap">{"imports":{"a":"/a.js"}}</script>\n<script src="https://cdn.acme.dev/lib.js"></script>'
+  ran['clipboard'] = await runCheck({ 'index.html': sitePage() }, { capabilities: { clipboard: { read: true } } })
+  ran['nested'] = await runCheck({ 'index.html': sitePage() }, { capabilities: { net: { https: { connectt: ['api.acme.dev:443'] } } } })
+  ran['values'] = await runCheck({ 'index.html': sitePage() }, { capabilities: { fs: { quotaBytes: 'plenty' } } })
+  ran['scripts'] = await runCheck({ 'index.html': sitePage(scripts, '<button onclick="buy()">Buy</button>') })
+  ran['servers'] = await runCheck({ 'index.html': sitePage(fonts, image), ...fetches })
+  ran['declared'] = await runCheck({ 'index.html': sitePage(fonts, image), ...fetches }, { capabilities: { net: { https: { connect: ['img.acme.dev:443'] } } } })
+  ran['folder'] = await runCheck({ 'index.html': sitePage(), 'about/index.html': OTHER_HOST_PAGE })
+  ran['visitor'] = await runCheck({ 'index.html': sitePage() }, { config: { sdk: 1 } })
+  ran['missingRecord'] = await runCheck({ 'index.html': sitePage() }, { config: BUILD })
+  ran['changed'] = await runCheck({ 'index.html': sitePage(), '/orivon.json': '{}', ['/out/build.json']: STALE_RECORD }, { config: BUILD })
+  ran['unfinished'] = await runCheck({ 'index.html': sitePage(), '/orivon.json': '{}', ['/out/build.json']: UNFINISHED_RECORD }, { config: BUILD })
+  ran['noLink'] = await runCheck({ 'index.html': '<!doctype html>\n<title>x</title>\n<p>hi\n' })
+  ran['other'] = await runCheck({ 'index.html': sitePage('', '<img src="/a.png">'), '_redirects': '/ /index.html', 'x.js': 'a', 'x.js.gz': 'b', 'm.js': 'c', 'm.js.map': 'd'.repeat(400) })
+  ran['unlisted'] = await runCheck({ 'index.html': sitePage(), 'x.js': 'a' }, { unlisted: true })
+  ran['warned'] = await runCheck({ 'index.html': sitePage('<script type="speculationrules">{}</script>', '<a href="javascript:void(0)">x</a>') })
+  ran['unchecked'] = await runCheck({ 'index.html': sitePage('', '<img src="./nothing.png"><img src="wss://live.acme.dev/a.png">') })
+  ran['integration'] = await runCheck({ 'index.html': sitePage() }, { config: { sdk: 1 }, manifest: { integrations: [{ type: 'search', id: 'engine', name: 'Engine', url: 'https://search.acme.dev/?q=%s' }] } })
+})
+
+afterAll(cleanUp)
+
+const lines = (name: string): string[] => (ran[name] as Ran).out
+
+/** The one line of a run that matches, so a page that shows it shows what the command printed. */
+function lineOf (name: string, pattern: RegExp): string {
+  const found = lines(name).filter((line) => pattern.test(line))
+  expect(found, `${name} ${String(pattern)}`).toHaveLength(1)
+  return found[0] as string
+}
+
+describe('site-checking.md, the lines it prints', () => {
+  it('prints only lines that `check` printed over a small site, each as one line', async () => {
+    const printed = new Set(Object.values(ran).flatMap((one) => one.out))
+    const shown = fences(await page('site-checking')).flatMap(({ body }) => body.split('\n')).filter((line) => /^(?:problem|warning|hint) /.test(line))
+    expect(shown.length).toBeGreaterThanOrEqual(12)
+    for (const line of shown) expect(printed.has(line), line).toBe(true)
+  })
+
+  it('prints, for each kind of finding of its sections, the line `check` printed for it', async () => {
+    const text = await page('site-checking')
+    const kinds: [string, RegExp][] = [
+      ['clipboard', /^problem \.well-known\/orivon\.json: capabilities\.clipboard is not a key/],
+      ['scripts', /^problem index\.html: line 5: this inline script, "window\.cart = \[\]"/],
+      ['scripts', /^problem index\.html: line 10: the onclick attribute of <button>/],
+      ['scripts', /^problem index\.html: line 6: an inline import map/],
+      ['scripts', /^problem index\.html: line 7: this script is loaded from another host/],
+      ['servers', /^warning index\.html: line 8: loads from the server img\.acme\.dev:443/],
+      ['servers', /^warning index\.html: line 5: a style sheet loads from the server fonts\.acme\.dev:443/],
+      ['servers', /^hint app\.js: scripts of this site name servers \(api\.acme\.dev\)/],
+      ['folder', /^warning about\/index\.html: line 5: this page loads "\.\/assets\/app\.js", which is "about\/assets\/app\.js"/],
+      ['visitor', /^hint index\.html: has no visitor page/],
+      ['missingRecord', /^problem out\/build\.json: is missing/],
+      ['changed', /^problem out\/build\.json: the manifest source orivon\.json changed/],
+      ['unfinished', /^problem out\/build\.json: says the last orivon-sdk build/]
+    ]
+    for (const [name, pattern] of kinds) expect(text, String(pattern)).toContain(lineOf(name, pattern))
+  })
+
+  it('names a key at any level, and reads keys but not values', async () => {
+    const text = await page('site-checking')
+    expect(lineOf('nested', /capabilities\.net\.https\.connectt is not a key/)).toMatch(/^problem /)
+    expect(text).toContain('capabilities.net.https.connectt')
+    expect(lines('values').filter((line) => /^problem /.test(line))).toEqual([])
+    expect(text).toContain('`check` reads keys only, not values')
+    expect(text).toContain('`manifest.schema.json` of `@orivon/contracts` checks both')
+  })
+
+  it('shows the summary and the closing line the command ends with, and the policy the pages are served under', async () => {
+    const text = await page('site-checking')
+    expect(text).toContain(words.siteSummary([], 2, 0))
+    expect(text).toContain(words.SITE_CLOSING)
+    expect(lines('scripts').slice(-2)).toEqual([words.siteSummary([], 4, 0), words.SITE_CLOSING])
+    const policy = loadCompat().at(-1)?.pagePolicy?.scriptSources ?? []
+    expect(text).toContain(`script-src ${policy.join(' ')}`)
+  })
+})
+
+describe('site-checking.md, what each section says', () => {
+  it('names, in its first table, the words of the line each section is about', async () => {
+    const text = await page('site-checking')
+    const table = rows(text)
+    const lineWords: [string, string][] = [['is not a key', 'clipboard'], ['will not run in Orivon', 'scripts'], ['loads from the server', 'servers'], ['no such file is there', 'folder'], ['has no visitor page', 'visitor'], ['out/build.json', 'missingRecord']]
+    expect(table.map((row) => code(row[1]))).toEqual(lineWords.map(([phrase]) => phrase))
+    for (const [phrase, name] of lineWords) expect(lines(name).some((line) => line.includes(phrase)), phrase).toBe(true)
+    expect(table.map((row) => /\(#([a-z-]+)\)/.exec(row[0] as string)?.[1])).toEqual(anchorsOf(text).slice(1, 7))
+  })
+
+  it('reads the site folder of the project, and says for a page it does not check what it does not read', async () => {
+    expect(await page('cli-site')).toContain('(`<out>/site` for a project with a `build`, else `site`)')
+    expect(lines('unchecked').filter((line) => /^(?:problem|warning)/.test(line))).toEqual([])
+    expect(serverOf('wss://live.acme.dev/')).toBeUndefined()
+    const text = section(await page('site-checking'), 'A file a page loads that the folder lacks')
+    expect(text).toContain('Images and fonts are not checked.')
+    expect(section(await page('site-checking'), 'A server the manifest does not declare')).toContain('A `wss:` address is not judged either, since `https.connect` opens no WebSocket.')
+  })
+
+  it('asks for the visitor page of a site with no integration and no build only', () => {
+    expect(lines('visitor').some((line) => line.includes('has no visitor page'))).toBe(true)
+    expect(lines('integration').some((line) => line.includes('has no visitor page'))).toBe(false)
+  })
+
+  it('has the schema check values, which `check` does not', async () => {
+    const schema = JSON.parse(await read(MANIFEST_SCHEMA_FILE)) as Schema
+    expect(schemaProblems(schema, { orivonApiVersion: 0, id: 'com.acme.shop', name: 'Acme shop', version: '0.1.0', entry: 'index.html', capabilities: { fs: { quotaBytes: 'plenty' } } })).toEqual(['$.capabilities.fs.quotaBytes must be number'])
+    expect(await read('packages/contracts/README.md')).toContain('`manifest.schema.json`: a JSON Schema for the manifest')
+  })
+})
+
+describe('site-checking.md, levels and exit codes', () => {
+  it('names the three levels and gives exit 1 to a problem only', async () => {
+    const table = rows(await page('site-checking').then((text) => text.slice(text.indexOf('| Level'))))
+    expect(table.map((row) => row[0])).toEqual(['`problem`', '`warning`', '`hint`'])
+    expect(table.map((row) => row[2])).toEqual(['1', '0', '0'])
+    for (const name of ['clipboard', 'scripts', 'missingRecord', 'changed', 'unfinished']) expect(ran[name]?.code, name).toBe(1)
+    for (const name of ['servers', 'declared', 'folder', 'visitor', 'noLink', 'other']) expect(ran[name]?.code, name).toBe(0)
+  })
+
+  it('stops at a stale build with that one line and no other', () => {
+    for (const name of ['missingRecord', 'changed', 'unfinished']) expect(lines(name), name).toHaveLength(1)
+  })
+
+  it('has a declared server silence the one finding about it, and the scripts of a site name none once the manifest has a net', () => {
+    expect(lines('declared').filter((line) => /api\.acme\.dev|img\.acme\.dev/.test(line))).toEqual([])
+    expect(lines('declared').some((line) => line.includes('fonts.acme.dev:443'))).toBe(true)
+  })
+
+  it('lists the levels of the other findings as the command prints them', async () => {
+    const table = rows(section(await page('site-checking'), 'The other findings'))
+    const found: Record<string, [string, RegExp][]> = {
+      'A page with no `<link rel="orivon-manifest">`': [['noLink', /has no <link rel="orivon-manifest"/]],
+      'An address that begins with `/`, or a `<base href="/">`': [['other', /1 address begins with "\/"/]],
+      'A page in a folder, such as `about/index.html`': [['folder', /1 page stands in a folder/]],
+      'A file of the folder that `assets` does not list: run `orivon-sdk hash`': [['unlisted', /x\.js is in the site folder but not in assets: run orivon-sdk hash/]],
+      'A file written for another host (`_redirects`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle': [['other', /^hint _redirects: /], ['other', /^hint x\.js\.gz: /], ['other', /source maps \(\.map files\)/]]
+    }
+    expect(table.map((row) => row[0])).toEqual(Object.keys(found))
+    for (const [what, level] of table) {
+      for (const [name, pattern] of found[what as string] ?? []) expect(lineOf(name, pattern).split(' ')[0], `${what}: ${String(pattern)}`).toBe(level)
+    }
+  })
+})
+
+describe('site-checking.md, what `build` fixes by itself', () => {
+  const inline = sitePage('<script>window.cart = []</script>', '<button onclick="buy()">Buy</button>')
+
+  it('moves an inline script and an on... attribute into files and has nothing left to say about them', () => {
+    const fit = fitPage(inline, 'index.html')
+    expect(fit.files.length).toBeGreaterThan(0)
+    expect(fit.text).not.toMatch(/window\.cart|onclick/)
+    expect(fit.findings.filter((finding) => finding.level !== 'hint')).toEqual([])
+  })
+
+  it('adds self to a meta policy that lacks it, and writes the link to the manifest', () => {
+    const meta = '<!doctype html>\n<html>\n<head>\n<meta http-equiv="Content-Security-Policy" content="script-src \'sha256-AAAA\'">\n<script>1</script>\n</head>\n<body></body>\n</html>\n'
+    const fit = fitPage(meta, 'index.html')
+    expect(fit.text).toContain("script-src 'self' 'sha256-AAAA'")
+    expect(fit.text).toContain('<link rel="orivon-manifest"')
+  })
+
+  it.each([
+    ['an inline import map', '<script type="importmap">{"imports":{}}</script>', words.pageImportMap(5)],
+    ['a javascript: address', '', words.pageJavascriptAddress(8, 'a', 'href')],
+    ['speculation rules', '<script type="speculationrules">{}</script>', words.pageSpeculationRules(5)],
+    ['a base that points outside the site', '<base href="https://cdn.acme.dev/app/">', words.pageBaseOutside(5, 'https://cdn.acme.dev/app/')]
+  ])('warns of %s and leaves it as written', (_name, head, expected) => {
+    const body = head === '' ? '<a href="javascript:void(0)">x</a>' : ''
+    const fit = fitPage(sitePage(head, body), 'index.html')
+    expect(fit.findings.map((finding) => `${finding.level} ${finding.what}`)).toContain(`warning ${expected}`)
+  })
+
+  it('says nothing of a script of another host, which `check` says as a problem', () => {
+    const fit = fitPage(sitePage('<script src="https://cdn.acme.dev/lib.js"></script>'), 'index.html')
+    expect(fit.findings.map((finding) => finding.what).join('\n')).not.toContain('cdn.acme.dev')
+    expect(lines('scripts').some((line) => line.startsWith('problem ') && line.includes('"https://cdn.acme.dev/lib.js"'))).toBe(true)
+  })
+
+  it('has `check` say a javascript: address and speculation rules as warnings, and the import map and the remote script as problems', () => {
+    expect(lineOf('warned', /javascript: address/)).toMatch(/^warning /)
+    expect(lineOf('warned', /speculation rules/)).toMatch(/^warning /)
+    expect(lineOf('scripts', /an inline import map/)).toMatch(/^problem /)
+    expect(lineOf('scripts', /loaded from another host/)).toMatch(/^problem /)
+  })
+
+  it('has `check` find nothing in a page after the fitting, and prints the line the page quotes for it', async () => {
+    const fit = fitPage(inline, 'index.html')
+    const ranned = await runCheck({ 'index.html': fit.text, ...Object.fromEntries(fit.files.map((file) => [file.path, file.text])) })
+    expect(ranned.out.filter((line) => /^(?:problem|warning|hint) /.test(line))).toEqual([])
+    expect(words.buildPrepared(1, 2, 0)).toBe('Prepared 1 page: inline scripts moved into 2 files')
+    expect(section(await page('site-checking'), 'What `build` fixes by itself')).toContain('(`Prepared 1 page: inline scripts moved into 2 files`)')
+  })
+
+  it('ends the sentence of a built folder with the command that fixes it', () => {
+    expect(words.pageInlineScript(5, 'x', true)).toContain('run orivon-sdk build again')
+    expect(words.pageHandlerAttribute(8, 'button', 'onclick', true)).toContain('run orivon-sdk build again')
+  })
+})
+
+describe('the links of the two pages', () => {
+  it.each(['site-checking', 'site-manifest'])('%s.md links only to headings that exist', async (name) => {
+    const text = await page(name)
+    const own = anchorsOf(text)
+    for (const match of text.matchAll(/\]\((?:([a-z-]+)\.md)?#([a-z0-9_-]+)\)/g)) {
+      const anchors = match[1] === undefined ? own : anchorsOf(await page(match[1]))
+      expect(anchors, match[0]).toContain(match[2])
+    }
+  })
+})

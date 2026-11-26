@@ -134,19 +134,21 @@ flowchart LR
 
 ## Documentation
 
-These are the fourteen developer pages, each true for the Orivon named at the top of this page.
+These are the sixteen developer pages, each true for the Orivon named at the top of this page.
 
 | | Page | Read it to |
 |---|---|---|
 | **Start** | [Getting started](docs/getting-started.md) | Go from an empty folder to a draft listing |
 | | [Templates](docs/templates.md) | Pick a starting point |
 | **Write** | [The manifest](docs/manifest.md) | Know which fields of `orivon.json` you write, and which the SDK writes |
+| | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, which capabilities a page can ask for, and how `@orivon/site` follows them |
 | | [Types and codes](docs/types-and-codes.md) | See every integration type and official code |
 | | [Name resolvers](docs/name-resolvers.md) | Know what the browser keeps of a resolver's answer |
 | | [Own codes](docs/own-codes.md) | Define a code of your own, end to end |
 | | [Hosting](docs/hosting.md) | Choose page, component or data, and know what each cannot do |
 | **Test** | [Testing](docs/testing.md) | Run the official test vectors in Node |
 | | [Debugging](docs/debugging.md) | Read the browser's log lines and `orivon://report` |
+| | [Checking a site](docs/site-checking.md) | Read what `orivon-sdk check` says of a site and fix it |
 | **Ship** | [Publishing](docs/publishing.md) | List in the Store, update, and stay reachable |
 | | [Getting judged](docs/getting-judged.md) | Know how a Web3 Score provider rates you |
 | | [Versioning](docs/versioning.md) | Match an SDK version to an Orivon |

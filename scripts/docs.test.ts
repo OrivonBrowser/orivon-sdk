@@ -14,7 +14,7 @@ import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'templates']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'templates', 'site-manifest', 'site-checking']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -33,7 +33,7 @@ describe('the pages of docs/', () => {
     expect(next, name).toBe('')
   })
 
-  it('are the fourteen pages and no other', async () => {
+  it('are the pages listed here and no other', async () => {
     const { readdir } = await import('node:fs/promises')
     expect((await readdir(join(REPO_ROOT, 'docs'))).sort()).toEqual(PAGES.map((name) => `${name}.md`).sort())
   })
