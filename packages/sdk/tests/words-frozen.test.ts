@@ -80,6 +80,22 @@ describe('the sentences the command line prints', () => {
     expect(words.reachScriptHosts(['api.example.com', 'live.example.com'], 2)).toBe('scripts of this site name servers (api.example.com, live.example.com, and 2 more) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each one the site reaches in capabilities.net.https.connect')
   })
 
+  it('words what check says of a page that loads a file the site folder does not hold, as it always will', () => {
+    const answers = 'an installed site answers only the files it holds, so'
+    const read = 'a relative address is read from the folder of its page, or from the one its <base href> names'
+    expect(words.reachMissingFile(7, './_next/static/chunks/main.js', 'about/_next/static/chunks/main.js', 'script')).toBe(
+      `line 7: this page loads "./_next/static/chunks/main.js", which is "about/_next/static/chunks/main.js" in the site folder, and no such file is there: ${answers} the script will not load and nothing it does will happen; ${read}`
+    )
+    expect(words.reachMissingFile(4, 'theme.css', 'docs/theme.css', 'style sheet')).toBe(
+      `line 4: this page loads "theme.css", which is "docs/theme.css" in the site folder, and no such file is there: ${answers} the style sheet will not load and the page will show without its styles; ${read}`
+    )
+    expect(words.reachMissingFile(2, '../../x.js', undefined, 'script')).toBe(
+      `line 2: this page loads "../../x.js", which is outside the site, and no file of the site is there: ${answers} the script will not load and nothing it does will happen; ${read}`
+    )
+    expect(words.reachMissingMorePages(1)).toBe('and 1 more page loads a file the site folder does not hold')
+    expect(words.reachMissingMorePages(197)).toBe('and 197 more pages load files the site folder does not hold')
+  })
+
   it('words what the commands say of a project that is a Web3site, and of an id that names no package, as they always will', () => {
     expect(words.testNoIntegrations).toBe('this project has no integration to test: its manifest declares none')
     expect(words.testNoUsableIntegrations).toBe('the manifest declares integrations and none of them has an id to test: run orivon-sdk check')

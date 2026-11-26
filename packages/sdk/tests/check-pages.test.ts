@@ -1,6 +1,6 @@
 // `check` over the pages of a site: what it prints for a framework's output as written and after `fitTree`, for a folder a build
 // wrote, for a page full of one thing, and for an Orivon that records no script policy. The rules are held in rules-pages.test.ts.
-import { cpSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { RECORD_FILE, digestOf, recordText } from '../src/bundle/build-record.ts'
@@ -137,5 +137,39 @@ describe('check over a page that loads from other servers', () => {
       `warning index.html: ${words.reachNeverFromServer('mods.example.net:443', 5, 'script')}`
     ])
     expect(code).toBe(0)
+  })
+})
+
+describe('check over a page that loads a file the site folder does not hold', () => {
+  const MISSING = /this page loads/
+
+  it('names the page, the line, the address and the path, and ends with the code it ended with before', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    const before = await run(root, NO_ENV, 'check')
+    mkdirSync(join(site, 'about'), { recursive: true })
+    const text = ['<!doctype html>', '<link rel="orivon-manifest" href="../.well-known/orivon.json">', '<script type="module" src="./assets/index-Bf3k2a.js"></script>', '<link rel="stylesheet" href="./assets/index-9xQ1.css">', '']
+    writeFileSync(join(site, 'about/index.html'), text.join('\n'))
+    const after = await run(root, NO_ENV, 'check')
+    expect(after.out.filter((line) => MISSING.test(line))).toEqual([
+      `warning about/index.html: ${words.reachMissingFile(3, './assets/index-Bf3k2a.js', 'about/assets/index-Bf3k2a.js', 'script')}`,
+      `warning about/index.html: ${words.reachMissingFile(4, './assets/index-9xQ1.css', 'about/assets/index-9xQ1.css', 'style sheet')}`
+    ])
+    expect(before.out.filter((line) => MISSING.test(line))).toEqual([])
+    expect(after.code).toBe(before.code)
+    expect(after.out.at(-2)).toMatch(/ · 0 problems, \d+ warnings$/)
+  })
+
+  it('finds the files a build moved the scripts of its pages into, so a built page with no wrong address gets nothing', async () => {
+    const { root, site } = projectOf('next-export', ['about/index.html', 'docs/guide/index.html', '_next/static/chunks/main.js'], true)
+    const fitted = fitTree(site)
+    expect(fitted.findings).toEqual([])
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(out.filter((line) => MISSING.test(line))).toEqual([])
+    const moved = /<script src="([^"]+\.js)">/.exec(readFileSync(join(site, 'about/index.html'), 'utf8'))?.[1] ?? ''
+    expect(moved).not.toBe('')
+    rmSync(join(site, 'about', moved))
+    const gone = await run(root, NO_ENV, 'check')
+    expect(gone.out.filter((line) => MISSING.test(line))).toHaveLength(1)
+    expect(gone.out.find((line) => MISSING.test(line))).toContain(`about/${moved.replace('./', '')}`)
   })
 })

@@ -8,6 +8,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `orivon-sdk check` says when a page loads a script or a style sheet from a file the site folder does not hold (a `<script src>`, a
+  style sheet link, a `modulepreload` link, an `@import` in a `<style>`), as a warning with the line, the address as written and the path it
+  resolves to. The address is read as a browser reads it: from the folder of the page or of its `<base href>`, from the root of the site when
+  it begins with `/`, with the query and the fragment dropped and percent-escapes decoded; one that climbs above the root is said to lead
+  outside the site. A page in a folder whose relative addresses were written for the root loads nothing and shows nothing wrong, which this
+  names. Links, forms, images, fonts and media are left alone. A page shows at most three files and one line for the rest, and at most three
+  pages are shown with one line for the others, so one wrong prefix over two hundred pages is four lines. `check`'s exit code does not change.
 - `orivon-sdk check` says what on the pages of a site will not run in Orivon, before the site is opened there: each inline script, `on...=`
   attribute, inline import map and script from another host, with its page and line, at most three of a kind on a page and one line for the
   rest, what `fitPage` cannot fit as warnings, and, for a project with no build, a hint on each page with no link to the manifest.

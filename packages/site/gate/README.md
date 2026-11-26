@@ -15,13 +15,13 @@ repository today: it is tested against a fake page. Real browsers and the wait b
 
 ## Placing the files in a page
 
-Copy the five files into one folder of the site, say `orivon/gate/`, and put two tags in `<head>`: the first script, then the second, which carries the
+Copy the five files into one folder of the site, say `orivon-gate/`, and put two tags in `<head>`: the first script, then the second, which carries the
 data attributes. They are classic scripts and must be synchronous: no `async`, no `defer`, no `type="module"`. `orivon-sdk build` does all of this on
 every page of a site it builds, with the folder `orivon-gate/` and the attributes of the project file's `gate` key ([the build page](../../../docs/cli-site.md#the-visitor-page)).
 
 ```html
-<script src="orivon/gate/core.js"></script>
-<script src="orivon/gate/gate.js" data-address="mysite.eth"></script>
+<script src="orivon-gate/core.js"></script>
+<script src="orivon-gate/gate.js" data-address="mysite.eth"></script>
 ```
 
 - **Where:** after `<meta charset>`, `<base>`, `<title>`, the `og:` tags and the icons; before the first other `<script>`, `modulepreload` and stylesheet. The

@@ -25,6 +25,8 @@ export interface PageReading {
   references: Reference[]
   /** The `<base>` the page's addresses resolve against, when it starts at the root: the first one that has an `href`, as a browser takes it. */
   base: { line: number, href: string } | undefined
+  /** The `href` of the first `<base>` that has one, wherever it leads; the folder a page's relative addresses start from when it is not the page's own. */
+  baseHref?: string | undefined
 }
 
 /** The `rel` values of an icon, which a page shows. */
@@ -111,6 +113,7 @@ export function pageReferences (text: string): PageReading {
   const page = readPage(text)
   const references: Reference[] = []
   let base: PageReading['base']
+  let baseHref: string | undefined
   let sawBase = false
   for (const element of page.elements) {
     if (!element.html) continue
@@ -124,6 +127,7 @@ export function pageReferences (text: string): PageReading {
     if (element.name === 'base' && !sawBase && element.attrs.has('href')) {
       sawBase = true
       const href = element.attrs.get('href') ?? ''
+      baseHref = href
       if (isRootAddress(href)) base = { line: lineOfAttribute('href'), href }
     }
     const style = element.attrs.get('style')
@@ -133,7 +137,7 @@ export function pageReferences (text: string): PageReading {
       references.push(...styleReferences(text.slice(start, element.close?.start ?? text.length), (at) => page.lineAt(start + at)))
     }
   }
-  return { references: references.sort(byLine), base }
+  return { references: references.sort(byLine), base, baseHref }
 }
 
 /** Whether an address begins with one `/`: it leaves the folder the page is in for the root of the address the site is opened at. `//` and `/\` begin another host. */
