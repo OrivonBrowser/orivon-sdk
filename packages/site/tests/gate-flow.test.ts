@@ -330,7 +330,7 @@ describe('a site with no address the gate can hand over', () => {
     expect(page.all().some((node) => node.tag === 'input')).toBe(false)
   })
 
-  it.each(['refused', 'throws', 'absent'] as const)('shows the address selected in a read-only field where the clipboard is %s', async (clipboard) => {
+  it.each(['refused', 'throws', 'absent'] as const)('shows the address selected, from its start, in a read-only field where the clipboard is %s', async (clipboard) => {
     const page = shown({ address: 'https://example.com/about?x=1#y', clipboard })
     pressable(page, 'copy').click()
     await vi.advanceTimersByTimeAsync(0)
@@ -339,6 +339,8 @@ describe('a site with no address the gate can hand over', () => {
     expect(field?.getAttribute('readonly')).toBe('')
     expect(field?.getAttribute('aria-label')).toBe(words.address)
     expect(field?.selected).toBe(true)
+    expect(field?.direction, 'selected backwards, so that the view stays at the start').toBe('backward')
+    expect(field?.scrollLeft, 'the view is at the start of the address').toBe(0)
     expect(page.world.focused).toBe(field)
     expect(page.status().hint).toBe(words.selected)
     expect(page.world.copied).toEqual([])

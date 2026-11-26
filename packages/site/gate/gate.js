@@ -155,7 +155,7 @@
       render()
       field.focus()
       // The whole address is selected backwards, so that Firefox and WebKit keep the caret and the view at its start where select() would
-      // scroll a long one to its end; Chromium keeps the view where it was, so that one is put back.
+      // scroll a long one to its end; Chromium still shows the end after that, so its view is put back at the start.
       field.setSelectionRange(0, address.length, 'backward')
       field.scrollLeft = 0
     }
