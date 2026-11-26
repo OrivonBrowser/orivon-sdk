@@ -18,7 +18,14 @@ All notable changes to this repository are recorded here. The format follows
 - `@orivon/sdk` fits an HTML page to the policy a registered site is served under (`src/bundle/page.ts`, `tree.ts`): each inline script that
   runs becomes a file beside the page, each `on...=` attribute a listener, the page gets the link that points a browser at the manifest, and what
   cannot move (an inline import map, a `javascript:` address, a `<base>` outside the site) is a warning. It adds `parse5` as a seventh
-  dependency, and no command calls it yet.
+  dependency; `orivon-sdk build` calls it.
+- `orivon-sdk build`: runs the project's `build.command` (its output shown as it comes), copies `build.output` to `<out>/site`, fits the pages,
+  writes the manifest from its source (the project's `orivon.json`, minus `$schema`; one that lists `assets` is refused), declares the bundle as
+  `hash` does and writes `<out>/build.json`, the digests of the manifest source and of the output. `--no-run` builds from an output already
+  there. `check`, `hash` and `pack` of a project with a `build` now refuse a site folder with no `build.json`, or one whose manifest source or
+  output changed since, and say to run `build`. The commands of a site are documented in `docs/cli-site.md`, which joins the other thirteen pages;
+  `SECURITY.md` says that `build` runs the project's own command with the developer's rights. A project file whose `out` lies inside
+  `build.output` is now a problem, since the copy would be copied into itself.
 - The `site` template (`orivon-sdk init <dir> --template site`): a Web3site with no build step and no integration, as a project to edit.
   One page, one stylesheet and one module script with no inline script or style, which ask for private storage and save a note in it,
   the runtime of `@orivon/site` copied in as `site/vendor/orivon-site.js`, and a test against the fake `window.orivon`. `doctor` holds

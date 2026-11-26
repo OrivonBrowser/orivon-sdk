@@ -2,23 +2,17 @@
 
 For a developer who writes an integration for Orivon, this page says what the `orivon-sdk` command line does, how its project file is written and what its exit codes mean.
 
-The `orivon-sdk` command line: init, check, doctor, hash, pack, listing, test and dev.
+The `orivon-sdk` command line: init, build, check, doctor, hash, pack, listing, test and dev.
 
-**In this repository today: `init`, `check`, `doctor`, `hash`, `pack`, `listing`, `test` and `dev`.** The
+**In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `listing`, `test` and `dev`.** The
 package is not published. Run it from a clone, after `npm ci`:
 
 ```bash
 node packages/sdk/bin/orivon-sdk.js init my-names --template name-resolution
 node packages/sdk/bin/orivon-sdk.js check --config path/to/orivon-sdk.json
-node packages/sdk/bin/orivon-sdk.js doctor
-node packages/sdk/bin/orivon-sdk.js hash --config path/to/orivon-sdk.json
-node packages/sdk/bin/orivon-sdk.js pack --kubo --config path/to/orivon-sdk.json
-node packages/sdk/bin/orivon-sdk.js listing --config path/to/orivon-sdk.json
-node packages/sdk/bin/orivon-sdk.js test --config path/to/orivon-sdk.json
-node packages/sdk/bin/orivon-sdk.js dev --config path/to/orivon-sdk.json
 ```
 
-`npm link --workspace @orivon/sdk` puts `orivon-sdk` on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
+Every other command runs the same way. `npm link --workspace @orivon/sdk` puts `orivon-sdk` on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
 are, by stripping their types, with no flag: every file the command line loads, the synced standards package included,
 is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is required: `bin/orivon-sdk.js`, which every
 way of running the command goes through, says so in one line and exits 1 on an older Node.
@@ -29,6 +23,7 @@ way of running the command goes through, says so in one line and exits 1 on an o
 |---|---|
 | `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template under `templates/`, asking the questions the flags leave open (none with `--yes`), copies the page runtime in, declares the bundle and prints the next three commands. |
 | `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [below](#init-in-a-project). |
+| `build [--no-run] [--config <path>]` | Runs the project's `build.command`, copies its output to `<out>/site`, fits its pages, writes the manifest from its source and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `hash [--check] [--config <path>]` | Writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash. With `--check` it writes nothing and fails when either file is stale. |
@@ -76,8 +71,9 @@ relative to the file.
 | `sdk` | Required. Exactly `1`. |
 | `site` | The folder holding `.well-known/orivon.json`. Default `site`. |
 | `out` | Where `pack` writes. Default `out`; it must not be inside the site folder. |
-| `orivon` | Optional. What `check` targets by default: a commit prefix of at least 7 digits that the compatibility table lists, or a release version when an entry records one. Default the newest entry. A name the table does not hold is a problem of the project file (exit 1); the same name in `--target` is a usage error (exit 2). |
-| `listing` | The fields only the publisher can write: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is an `https://` repository address; an ssh address or a placeholder warns, anything else is a problem (the table is in [`docs/cli.md`](../../docs/cli.md#the-project-file)). |
+| `orivon` | Optional. What `check` targets by default: a commit prefix of 7 digits or more that the compatibility table lists, or a release version. Default the newest entry. A name the table lacks is a problem of the project file (exit 1), and a usage error in `--target` (exit 2). |
+| `listing` | The publisher's fields: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is held to [the table in `docs/cli.md`](../../docs/cli.md#the-project-file). |
+| `build`, `manifest`, `dev`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
 
 A key not in the table is a problem; a missing file is a problem that says how to write one.
 
@@ -111,10 +107,10 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |
 | `src/check-gate.ts`, `src/engine-first.ts` | what `pack` and `listing` ask of `check`, and whether the browser installs a namespace's resolver below its engine row |
 | `src/rules/` | each rule its own small function, grouped as root, capabilities, entry, types, codes, compat, score hints and pages |
-| `src/commands/` | `init.ts`, `init-site.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
+| `src/commands/` | `init.ts`, `init-site.ts`, `build.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
 | `src/frameworks.ts`, `src/detect.ts`, `src/site-project.ts` | the table of frameworks `init` knows, the choice of a row from a folder listing and a package.json, and the text of the two files `init` writes in a project |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
-| `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) what `hash` and `pack` start from (`prepare.ts`), and the fitting of a site's pages (`page.ts`, `tree.ts`) |
+| `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) what `hash` and `pack` start from (`prepare.ts`), the fitting of a site's pages (`page.ts`, `tree.ts`), and what `build` writes and reads back (`build-record.ts`, `build-source.ts`) |
 | `src/synced/` | the browser's bundle hash and the four files it imports, copied from Orivon by the sync; never edited here |
 | `src/synced-store/` | the Store site's listing reader and the rules it uses, copied by the sync from the Store site; never edited here |
 | `src/car.ts`, `src/kubo.ts` | the folder as a CAR and its CID; the cross-check with Kubo |
