@@ -6,6 +6,7 @@ import { COMPAT_INPUTS_DIR } from './manifest.ts'
 import { ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, ISO_CODES, MANIFEST_LOADER, MANIFEST_PARSER, PROTOCOL_SOURCE, REACH_TABLES, RESERVED_NAMES, SYNCED_CANONICAL_PATH, readEngineFirstRule } from './compat-sources.ts'
 import { CATALOGUE_FEED_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE } from './compat-data-rules.ts'
 import { FAILURE_LOG_SOURCE, UNPACKED_ORIGIN_SOURCE } from './compat-unpacked-host.ts'
+import { CSP_SOURCE } from './compat-page-policy.ts'
 import { CAPABILITY_SOURCES, readCapabilitiesShape } from './compat-capabilities.ts'
 import { MANIFEST_SCHEMA_FILE, generateManifestSchema } from './gen-manifest-schema.ts'
 import { COMPAT_FILE, generateCompat, parseCompat } from './gen-compat.ts'
@@ -105,6 +106,7 @@ export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta
     scoreProviderSource: recorded(files, meta.commit, SCORE_PROVIDER_SOURCE),
     unpackedOriginSource: recorded(files, meta.commit, UNPACKED_ORIGIN_SOURCE),
     failureLogSource: recorded(files, meta.commit, FAILURE_LOG_SOURCE),
+    cspSource: recorded(files, meta.commit, CSP_SOURCE),
     publicSuffixVersion: publicSuffixVersionOf(meta, previousCompat),
     developerMode: developerModeOf(meta, previousCompat),
     officialCodes: modules.map((module) => module.code)

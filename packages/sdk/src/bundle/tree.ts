@@ -17,8 +17,9 @@ export interface FittedTree {
   files: string[]
 }
 
-const PAGE = /\.html?$/i
-const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+/** The files of a site that are pages, and the reading of one as text, which `check` and `build` share. */
+export const PAGE = /\.html?$/i
+export const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 /** Whether `path` is free, already holds `text`, or holds anything else (another file, or a folder, which a file cannot replace). */
 function claim (path: string, text: string): 'free' | 'same' | 'taken' {
