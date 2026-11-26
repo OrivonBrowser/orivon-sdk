@@ -49,7 +49,7 @@ The SDK sets neither. Provisional, as this whole section: that Orivon opens a si
 
 ## The address of the visitor page
 
-A visitor whose browser is not Orivon meets the visitor page, with a button that opens the site in Orivon ([cli-site.md](cli-site.md#the-visitor-page)). Where the button sends Orivon is read from where the visitor is when that is a gateway or an `.eth` gateway. On an ordinary domain the page cannot know it, so you name it, as `gate.address` in `orivon-sdk.json`: a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name. An `https://` address, or a path after the name, makes the project file refused, because the page hands Orivon a name or a content address and never a web address. A site with no `build` writes the address as `data-address` on the second tag of each page ([the page's contract](../packages/site/gate/README.md)).
+A visitor whose browser is not Orivon meets the visitor page, with a button that opens the site in Orivon ([visitor-page.md](visitor-page.md)). Where the button sends Orivon is read from where the visitor is when that is a gateway or an `.eth` gateway. On an ordinary domain the page cannot know it, so you name it, as `gate.address` in `orivon-sdk.json`: a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name. An `https://` address, or a path after the name, makes the project file refused, because the page hands Orivon a name or a content address and never a web address. A site with no `build` writes the address as `data-address` on the second tag of each page ([the page's contract](../packages/site/gate/README.md)).
 
 ```json
 { "sdk": 1, "build": { "command": "vite build", "output": "dist" }, "gate": { "address": "mysite.eth" } }

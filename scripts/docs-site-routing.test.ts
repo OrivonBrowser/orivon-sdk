@@ -180,6 +180,12 @@ describe('site-routing.md, what preview prints and which Orivon the table is', (
     for (const line of [words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute), words.previewRequest('GET', '/missing.js', 404)]) expect(text, line).toContain(line)
   })
 
+  it('says `dev` passes every address but the manifest through to the dev server, as the page of the commands says', async () => {
+    expect(await read('docs/cli-site.md')).toContain('passes the rest through')
+    expect(await read('docs/cli-site.md')).toContain('answers `/.well-known/orivon.json` from the manifest source')
+    expect(await page()).toContain('`orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does')
+  })
+
   it('names the three places the Orivon is read from, and says the table follows the sync', async () => {
     const text = await page()
     expect(text).toContain('`orivon-sdk --version`')
@@ -192,7 +198,7 @@ describe('site-routing.md, what preview prints and which Orivon the table is', (
 describe('site-routing.md, relative addresses', () => {
   /** Per framework row: how the page names the setting, and the words of the row the page's cell must be made of. */
   const SETTINGS: Record<string, { shown: string, fragments: readonly string[] }> = {
-    next: { shown: "`output: 'export'` and `assetPrefix: '.'` in `next.config.*`", fragments: ["output: 'export'", "assetPrefix: '.'", 'next.config.*'] },
+    next: { shown: "`output: 'export'` and `assetPrefix: '.'` in `next.config.*`, the second for the production build only", fragments: ["output: 'export'", "assetPrefix: '.'", 'next.config.*', 'for the production build only'] },
     nuxt: { shown: '`NUXT_APP_BASE_URL=./` in the environment of the build', fragments: ['NUXT_APP_BASE_URL=./'] },
     sveltekit: { shown: '`@sveltejs/adapter-static`, with `paths.relative` left at its default, `true`', fragments: ['@sveltejs/adapter-static', 'paths.relative'] },
     astro: { shown: "`build: { assetsPrefix: '.' }` in `astro.config.*`", fragments: ["assetsPrefix: '.'", 'astro.config.*'] },

@@ -60,11 +60,11 @@ Each page is a file of the bundle and is answered at the name it has: `contact.h
 
 ## Addresses of scripts and style sheets
 
-A built page names its scripts and style sheets by address. One that starts with `/` (`/assets/app.js`) is read from the root of the place that serves the site. One that does not (`./assets/app.js`, `assets/app.js`) is read beside the page. One build is opened in more than one place: at the root of an address of its own (a name), and, for a visitor in another browser who continues on [the visitor page](cli-site.md#the-visitor-page), under a path: a gateway's `/ipfs/<cid>/`, or the `gate.mount` you name, such as `/repo`. Under a path a root-absolute address leaves the site: the file is not found, and in the builds measured the page stays blank and no message says why: the only trace is the 404s of the browser's network panel. `preview` serves the root of an address, so it cannot show that; the settings below are how you avoid it.
+A built page names its scripts and style sheets by address. One that starts with `/` (`/assets/app.js`) is read from the root of the place that serves the site. One that does not (`./assets/app.js`, `assets/app.js`) is read beside the page. One build is opened in more than one place: at the root of an address of its own (a name), and, for a visitor in another browser who continues on [the visitor page](visitor-page.md), under a path: a gateway's `/ipfs/<cid>/`, or the `gate.mount` you name, such as `/repo`. Under a path a root-absolute address leaves the site: the file is not found, and in the builds measured the page stays blank and no message says why: the only trace is the 404s of the browser's network panel. `preview` serves the root of an address, so it cannot show that; the settings below are how you avoid it.
 
 | Framework | Setting that makes asset addresses relative |
 |---|---|
-| Next.js | `output: 'export'` and `assetPrefix: '.'` in `next.config.*` |
+| Next.js | `output: 'export'` and `assetPrefix: '.'` in `next.config.*`, the second for the production build only |
 | Nuxt | `NUXT_APP_BASE_URL=./` in the environment of the build |
 | SvelteKit | `@sveltejs/adapter-static`, with `paths.relative` left at its default, `true` |
 | Astro | `build: { assetsPrefix: '.' }` in `astro.config.*` |
@@ -80,7 +80,7 @@ A built page names its scripts and style sheets by address. One that starts with
 
 - **Next.js with no `assetPrefix`**, and **Astro with no setting**, work at the root of an origin (a name) and not under a path.
 - **Nuxt works at the root of an origin only.** With `NUXT_APP_BASE_URL=./` the site works at the root of an origin; under a path the router replaces the address, so a later chunk and a reload answer 404 and the site does not work there.
-- **A page in a folder is blank.** With the settings above, a page at the root of the site, or a page that is a file beside the asset folder (`about.html` beside `_next/`), finds its files at both places. A page at `about/index.html` names `./_next/...` or `./_astro/...`, which is read as `/about/_next/...`, a file the site lacks. So leave `trailingSlash` at its default, `false`, in Next.js, and give Astro `build.format: 'file'`.
+- **A page in a folder is blank with a relative prefix.** With the settings above, a page at the root of the site, or a page that is a file beside the asset folder (`about.html` beside `_next/`), finds its files at the root of an origin and under a path. A page at `about/index.html` names `./_next/...` or `./_astro/...`, which is read as `/about/_next/...`, a file the site lacks. So leave `trailingSlash` at its default, `false`, in Next.js, and give Astro `build.format: 'file'`.
 - **A `public/` file named in a component** (`/next.svg` in Next.js, `/favicon.svg` in Astro) stays root-absolute with the setting, so under a path it is not found.
 - **Not measured** (provisional): a page in a folder for any other row. Build a site of two pages with it, run `preview`, and open each page in Orivon.
 
@@ -93,7 +93,7 @@ GET /inbox/42  200  index.html (the entry: no file at this path)
 GET /missing.js  404
 ```
 
-A 404 on a script or a style sheet is a file the site lacks, or an address that left the folder. A 404 on a page load is a route with a dot, or a name the bundle leaves out. `preview` reads the folder once, when it starts: start it again after a build ([cli-site.md](cli-site.md#preview)).
+A 404 on a script or a style sheet is a file the site lacks, or an address that left the folder. A 404 on a page load is an address whose last part has a dot and names no file: a route with a dot, a page you did not build, or a name the bundle leaves out. `preview` reads the folder once, when it starts: start it again after a build ([cli-site.md](cli-site.md#preview)). While you edit, `orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does ([cli-site.md](cli-site.md#your-dev-server)).
 
 ---
 
