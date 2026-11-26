@@ -3,6 +3,7 @@
 // developer reads the same refusal in the terminal that the browser would give. A path argument such as `integrations[0]`
 // says where. This file is the one the rest of src/ imports them from.
 export { counted, orList, shown } from './words/shared.ts'
+export * from './words/build.ts'
 export * from './words/bundle.ts'
 export * from './words/check.ts'
 export * from './words/cli.ts'
