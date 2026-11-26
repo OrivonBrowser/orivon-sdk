@@ -14,6 +14,7 @@ import type { Server } from './reach-net.ts'
 import { refusesOtherHostScripts } from './pages.ts'
 import { isRootAddress, pageReferences, sheetReferences } from './reach-refs.ts'
 import type { PageReading, Reference, Use } from './reach-refs.ts'
+import { missingFileFindings } from './reach-missing.ts'
 
 const PAGE = /\.html?$/i
 const STYLE_SHEET = /\.css$/i
@@ -104,5 +105,6 @@ export function reachRules (ctx: Context): Finding[] {
   const names = [...scriptNames.keys()]
   const firstFile = scriptNames.get(names[0] ?? '')
   if (firstFile !== undefined) found.push(hint(firstFile, words.reachScriptHosts(names.slice(0, MAX_SCRIPT_SERVERS), Math.max(0, names.length - MAX_SCRIPT_SERVERS))))
+  found.push(...missingFileFindings(site, files))
   return found
 }

@@ -57,7 +57,7 @@ describe('an address that starts with a slash', () => {
       '</body>',
       '</html>'
     ].join('\n')
-    expect(reach({ 'index.html': text })).toEqual([warning('index.html', words.reachRootAddresses(12, '/favicon.svg', 4))])
+    expect(reach({ 'index.html': text, 'css/app.css': '', 'js/app.js': '' })).toEqual([warning('index.html', words.reachRootAddresses(12, '/favicon.svg', 4))])
   })
 
   it.each([
@@ -83,7 +83,7 @@ describe('an address that starts with a slash', () => {
 
   it('is said once for the page when the page writes <base href="/">, in place of every address', () => {
     const text = page('<base href="/"><img src="/a.png"><script src="/b.js"></script>')
-    expect(reach({ 'index.html': text })).toEqual([warning('index.html', words.reachRootBase(7, '/'))])
+    expect(reach({ 'index.html': text, 'b.js': '' })).toEqual([warning('index.html', words.reachRootBase(7, '/'))])
     expect(reach({ 'index.html': page('<base href="/docs/"><img src="x.png">') })).toEqual([warning('index.html', words.reachRootBase(7, '/docs/'))])
     expect(reach({ 'index.html': page('<base href="./"><img src="x.png"><base href="/">') })).toEqual([])
     expect(reach({ 'index.html': page('<base href="https://cdn.example.com/"><img src="x.png">') })).toEqual([])
