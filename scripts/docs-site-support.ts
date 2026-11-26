@@ -92,6 +92,24 @@ export async function runCheck (files: Readonly<Record<string, string>>, options
   return await run(root, ['check'])
 }
 
+/** The lines `build --no-run` and then `check` printed over a project whose output folder holds `dist`; the project's configuration is the build's, with `config`. */
+export async function runBuilt (dist: Readonly<Record<string, string>>, config: object = {}): Promise<{ built: Ran, checked: Ran }> {
+  const root = mkdtempSync(join(tmpdir(), 'orivon-sdk-docs-'))
+  folders.push(root)
+  const manifest = { orivonApiVersion: 0, id: 'com.acme.shop', name: 'Acme shop', version: '0.1.0', entry: 'index.html', capabilities: {} }
+  const all: Record<string, string> = {
+    'orivon-sdk.json': JSON.stringify({ sdk: 1, build: { command: 'true', output: 'dist' }, ...config }),
+    'orivon.json': JSON.stringify(manifest),
+    ...Object.fromEntries(Object.entries(dist).map(([name, text]) => [`dist/${name}`, text]))
+  }
+  for (const [path, text] of Object.entries(all)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), text)
+  }
+  const built = await run(root, ['build', '--no-run'])
+  return { built, checked: await run(root, ['check']) }
+}
+
 /** Runs the executable of the SDK in `cwd` and collects its lines: the standard output's as printed, the standard error's marked. */
 function run (cwd: string, argv: string[]): Promise<Ran> {
   return new Promise((resolve, reject) => {

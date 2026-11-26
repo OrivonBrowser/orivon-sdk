@@ -11,7 +11,7 @@ import * as words from '../packages/sdk/src/words.ts'
 import { MANIFEST_SCHEMA_FILE } from './sync/gen-manifest-schema.ts'
 import { schemaProblems } from './sync/schema-validate.ts'
 import type { Schema } from './sync/ts-schema.ts'
-import { anchorsOf, cleanUp, code, fences, page, read, rows, runCheck, section, sitePage } from './docs-site-support.ts'
+import { anchorsOf, cleanUp, code, fences, page, read, rows, runBuilt, runCheck, section, sitePage } from './docs-site-support.ts'
 import type { Ran } from './docs-site-support.ts'
 
 const BUILD = { sdk: 1, gate: 'off', build: { command: 'vite build', output: 'dist' } }
@@ -23,6 +23,7 @@ const UNFINISHED_RECORD = JSON.stringify({ unfinished: true })
 
 /** Every small site the page speaks of, run once: what `check` prints for it is what the page may print. */
 const ran: Record<string, Ran> = {}
+let built: Ran = { code: 0, out: [] }
 
 beforeAll(async () => {
   const fonts = '<link rel="stylesheet" href="https://fonts.acme.dev/css">'
@@ -45,6 +46,11 @@ beforeAll(async () => {
   ran['unlisted'] = await runCheck({ 'index.html': sitePage(), 'x.js': 'a' }, { unlisted: true })
   ran['warned'] = await runCheck({ 'index.html': sitePage('<script type="speculationrules">{}</script>', '<a href="javascript:void(0)">x</a>') })
   ran['unchecked'] = await runCheck({ 'index.html': sitePage('', '<img src="./nothing.png"><img src="wss://live.acme.dev/a.png">') })
+  const gateTags = '<script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>'
+  ran['carrier'] = await runCheck({ 'index.html': sitePage(gateTags), 'orivon-gate/core.js': 'a', 'orivon-gate/gate.js': 'b' }, { config: { sdk: 1 } })
+  const made = await runBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>x</title>\n<script>window.cart = []</script>\n<script>window.total = 0</script>\n</head>\n<body></body>\n</html>\n' })
+  built = made.built
+  ran['built'] = made.checked
   ran['integration'] = await runCheck({ 'index.html': sitePage() }, { config: { sdk: 1 }, manifest: { integrations: [{ type: 'search', id: 'engine', name: 'Engine', url: 'https://search.acme.dev/?q=%s' }] } })
 })
 
@@ -162,6 +168,8 @@ describe('site-checking.md, levels and exit codes', () => {
       'An address that begins with `/`, or a `<base href="/">`': [['other', /1 address begins with "\/"/]],
       'A page in a folder, such as `about/index.html`': [['folder', /1 page stands in a folder/]],
       'A file of the folder that `assets` does not list: run `orivon-sdk hash`': [['unlisted', /x\.js is in the site folder but not in assets: run orivon-sdk hash/]],
+      'A page that loads the visitor page while a file of its five is not in the folder: copy it again from `@orivon/site`': [['carrier', /^warning index\.html: loads the visitor page, whose five files are copied together from the gate\/ folder of @orivon\/site, and orivon-gate\/gate\.css is not in the site folder/]],
+      'A project with a `build` whose `gate` names no `address`, so a visitor on an ordinary domain is never offered "Open in Orivon"': [['built', /^hint orivon-sdk\.json: gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon/]],
       'A file written for another host (`_redirects`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle': [['other', /^hint _redirects: /], ['other', /^hint x\.js\.gz: /], ['other', /source maps \(\.map files\)/]]
     }
     expect(table.map((row) => row[0])).toEqual(Object.keys(found))
@@ -217,6 +225,9 @@ describe('site-checking.md, what `build` fixes by itself', () => {
     const ranned = await runCheck({ 'index.html': fit.text, ...Object.fromEntries(fit.files.map((file) => [file.path, file.text])) })
     expect(ranned.out.filter((line) => /^(?:problem|warning|hint) /.test(line))).toEqual([])
     expect(words.buildPrepared(1, 2, 0)).toBe('Prepared 1 page: inline scripts moved into 2 files')
+    expect(built.out).toContain('Prepared 1 page: inline scripts moved into 2 files')
+    expect(built.code).toBe(0)
+    expect(lines('built').filter((line) => /^(?:problem|warning) /.test(line))).toEqual([])
     expect(section(await page('site-checking'), 'What `build` fixes by itself')).toContain('(`Prepared 1 page: inline scripts moved into 2 files`)')
   })
 

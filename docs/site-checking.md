@@ -69,7 +69,7 @@ A script or a style sheet whose address leads to a file the folder does not hold
 hint index.html: has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script> in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the five files of the gate/ folder of @orivon/site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon-sdk.json says you want none
 ```
 
-Only for a project with no `build` and no integration, since `build` places the visitor page itself. Add what the line says, or set `"gate": "off"`. What the page shows a visitor is in [cli-site.md](cli-site.md#the-visitor-page).
+Only for a project with no `build` and no integration, since `build` places the visitor page itself. Add what the line says, or set `"gate": "off"`. What the page shows a visitor, and the `gate` key, are in [the visitor page](visitor-page.md).
 
 ## A build that is stale
 
@@ -95,6 +95,8 @@ It leaves an import map, a `javascript:` address, speculation rules written in t
 | An address that begins with `/`, or a `<base href="/">` | warning |
 | A page in a folder, such as `about/index.html` | warning |
 | A file of the folder that `assets` does not list: run `orivon-sdk hash` | warning |
+| A page that loads the visitor page while a file of its five is not in the folder: copy it again from `@orivon/site` | warning |
+| A project with a `build` whose `gate` names no `address`, so a visitor on an ordinary domain is never offered "Open in Orivon" | hint |
 | A file written for another host (`_redirects`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle | hint |
 
 ---
