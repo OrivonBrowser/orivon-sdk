@@ -18,7 +18,7 @@ Each row holds for the Orivon this SDK version is synced to. A row marked *provi
 
 | Trap | What you see | What to do |
 |---|---|---|
-| The framework's own output or dev address opened in Orivon | A SvelteKit page, whose output holds an inline bootstrap script, runs until the person accepts the site and is blank after, and the console reports the script as refused by the page's `script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'` (*provisional*) | Open `dev` or `preview`, which fit the pages. A Vite page holds no inline script and runs at either address: that is no sign the site is fitted |
+| The framework's own output or dev address opened in Orivon | The pages of SvelteKit, Next.js and Astro, whose output holds inline scripts, run until the person accepts the site and are blank after; the console reports the script as refused by the page's `script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'` (*provisional*) | Open `dev` or `preview`, which fit the pages. A Vite page holds no inline script and runs at either address: that is no sign the site is fitted |
 | A script that reads `import.meta`, or a handler that relies on the scope of its attribute | `build` moved it and says so: `import.meta.url now names the file the script was moved to`; in a moved `on...=` handler `this`, `event` and `return false` work, but `document`, the form and the element as bare names do not, and an event that fires before the page is read is missed | Read each hint of `build`; write the handler in a file with `addEventListener` |
 | A script loaded from another host (a CDN) | `check`: "this script is loaded from another host" ... "will not run in Orivon". Declaring the host changes nothing: Orivon serves "scripts, style sheets and frames from its own files only, whatever capabilities.net declares" | Save the file in the site and load it from there |
 | A `fetch` or an image from a server the manifest does not declare | Orivon refuses a request to a server the manifest does not declare, so it does not load | Add the `host:port` of each server the site fetches to `capabilities.net.https.connect`: `docs/site-manifest.md` |
@@ -48,6 +48,7 @@ Each row holds for the Orivon this SDK version is synced to. A row marked *provi
 | Trap | What you see | What to do |
 |---|---|---|
 | The dev server answers somewhere other than `dev.url` | After ten seconds: "Still waiting for a dev server at ..." | Start the dev server where `dev.url` says, or set `dev.url` to where it answers |
+| A dev server that answers over https | `dev` says "the dev server at ... is not an http address, and the proxy that puts its pages under Orivon's policy speaks http only in this version: run the dev server without https" | Run it without https, and set `dev.url` to its `http://` address |
 | Port 4780 is in use | `port 4780 on 127.0.0.1 is in use, so nothing was started` | Stop what holds it, or set `dev.port`: Orivon keeps a site's grant for its address, so a changed port asks again |
 
 ## The visitor page

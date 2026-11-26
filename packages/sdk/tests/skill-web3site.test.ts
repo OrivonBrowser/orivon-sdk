@@ -244,6 +244,8 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
     ['traps.md', 'has assets, which orivon-sdk build writes', 'buildSourceAssets', words.buildSourceAssets],
     ['traps.md', 'was replaced by orivon.json at the root of the project', 'buildManifestReplaced', words.buildManifestReplaced('orivon.json')],
     ['traps.md', 'changed since orivon-sdk build made the site folder: run orivon-sdk build again', 'buildChanged', words.buildChanged(['manifest source orivon.json'])],
+    ['traps.md', 'is not an http address', 'devProxyNotHttp', words.devProxyNotHttp('https://localhost:3000')],
+    ['traps.md', 'run the dev server without https', 'devProxyNotHttp', words.devProxyNotHttp('https://localhost:3000')],
     ['traps.md', 'Still waiting for a dev server at', 'devWaiting', words.devWaiting('http://localhost:5173')],
     ['traps.md', 'port 4780 on 127.0.0.1 is in use, so nothing was started', 'devPortInUse', words.devPortInUse(4780)],
     ['traps.md', "Orivon keeps a site's grant for its address, so a changed port asks again", 'devPortInUse', words.devPortInUse(4780)],
