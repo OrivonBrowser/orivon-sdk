@@ -8,6 +8,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `orivon-sdk dev` runs a framework project's own dev server behind the proxy of `src/dev/`. In a project with a `build` and a `dev` section it
+  checks the manifest source, listens on `dev.port` (4780 when left out) and takes no other port, starts `dev.command` as `build` starts its
+  command (in a process group of its own, its output passed through, its input closed), waits until `dev.url` accepts a connection (`localhost`
+  on both loopback families, a notice after ten seconds, no deadline) and prints the address to open in Orivon. `--no-run` expects a dev server
+  you started yourself. Ctrl+C or a termination request closes the proxy and ends the dev server and everything it started (asked to end, then
+  ended after five seconds) and exits 0; a dev server that ends by itself ends the command with its code. A project with a `build` and no `dev`
+  section is a problem that names the two keys to add. `preview` answers only a request addressed to `127.0.0.1`, `localhost` or `[::1]`, by the
+  guard the proxy uses, since its folder is a site not yet published. `build` and `dev` share the `PATH` their commands run with (`command-env.ts`),
+  and `preview` and `dev` the signals that end them (`interrupt.ts`, which now also ends on SIGHUP). The section "The visitor page" of
+  `docs/cli-site.md` is the page `docs/visitor-page.md`.
 - `orivon-sdk preview` serves the site folder on `127.0.0.1` (port 4781, or `--port`) and answers each path as Orivon answers an installed site:
   the decision is the browser's own `src/loader/serve/path.ts`, taken by the sync at the commit the SDK is already synced at with the files it
   imports and `content-type.ts`, over the files `hash` walks, so the root, a file, a route a page load names and a refusal are what Orivon

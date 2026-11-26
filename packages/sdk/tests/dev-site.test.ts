@@ -4,6 +4,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { devPortOf } from '../src/config.ts'
 import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { DEV_PAGE_TEXT, ENV, fakeProject, handClock, hasIpv6Loopback, holdPort, serve, siteProject, spyingSpawn, start, unusedPort } from './dev-site-support.ts'
@@ -85,15 +86,15 @@ describe('dev in a project with a build and a dev section: starting', () => {
     await started.stop()
   })
 
-  it('names the port dev.port gives when no port is passed in', async () => {
+  it('listens on the port dev.port names, and on 4780 when it names none', async () => {
     const dev = await unusedPort()
     const proxy = await unusedPort()
-    const root = siteProject({ command: `node fake-dev.mjs --port ${String(dev)}`, url: URL_OF(dev), port: proxy })
-    const started = await start(root, [], { port: proxy })
+    const started = await start(siteProject({ command: `node fake-dev.mjs --port ${String(dev)}`, url: URL_OF(dev), port: proxy }), [], {}, { projectPort: true })
     await started.line(openLine)
     expect(started.port).toBe(proxy)
     expect(started.out.at(-1)).toBe(words.devOpen(`http://127.0.0.1:${String(proxy)}`, true))
     await started.stop()
+    expect(devPortOf({ sdk: 1, site: 'site', out: 'out' })).toBe(4780)
   })
 })
 

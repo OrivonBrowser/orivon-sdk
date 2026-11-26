@@ -193,8 +193,8 @@ export interface Started {
   output: () => string
 }
 
-/** `dev` started in `cwd` with `argv`, the proxy on a port the system picks, its dev server's output kept in a file, and ended after the spec when it is still running. */
-export async function start (cwd: string, argv: readonly string[] = [], options: DevOptions = {}): Promise<Started> {
+/** `dev` started in `cwd` with `argv`, the proxy on a port the system picks (the one the project file names with `projectPort`), its dev server's output kept in a file, and ended after the spec when it is still running. */
+export async function start (cwd: string, argv: readonly string[] = [], options: DevOptions = {}, how: { projectPort?: boolean } = {}): Promise<Started> {
   const parsed = parseArgs('dev', argv, spec)
   if (!parsed.ok) throw new Error(parsed.message)
   const out: string[] = []
@@ -212,7 +212,7 @@ export async function start (cwd: string, argv: readonly string[] = [], options:
   let listening: (() => void) | undefined
   const reached = new Promise<void>((done) => { listening = done })
   const done = dev(parsed.parsed, { cwd, env: ENV, out: said, err: (line) => err.push(line) }, {
-    port: 0,
+    ...(how.projectPort === true ? {} : { port: 0 }),
     signal: ending.signal,
     listening: (at) => { port = at.port; listening?.() },
     output: descriptor,

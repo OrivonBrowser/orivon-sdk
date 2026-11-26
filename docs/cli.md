@@ -12,7 +12,7 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | [`pack`](#pack) | Build the CAR file, its CID and package hash | `<out>/<package>-<version>.car`, `<out>/pack.json` |
 | [`listing`](#listing) | Draft the Store listing | `<out>/listing.draft.json` |
 | [`test`](#test) | Run the official vectors in Node | Nothing |
-| [`dev`](#dev) | Keep the hash fresh and load the folder in Orivon | What `hash` writes |
+| [`dev`](#dev) | Load the folder in Orivon, or proxy your dev server | What `hash` writes |
 | [`preview`](cli-site.md#preview) | Serve the built site as Orivon answers an installed one | Nothing |
 
 Where to look for more:
@@ -136,10 +136,10 @@ orivon-sdk test [--live] [--code <CODE>] [--entry <id>] [--config <path>]
 ## `dev`
 
 ```
-orivon-sdk dev [--no-watch] [--recipe] [--config <path>]
+orivon-sdk dev [--no-watch] [--recipe] [--no-run] [--config <path>]
 ```
 
-> keep the bundle hash fresh while the site changes, and say where to load the folder in Orivon
+> keep the hash fresh and say where to load the folder in Orivon, or run your dev server behind a proxy
 
 - **Does:** the work of `hash`, prints the bundle hash and the steps that load the folder in Orivon, and then watches the site folder until Ctrl-C. A site with no integration is told how to serve it.
 - **`--no-watch`:** exits after the steps.

@@ -6,6 +6,7 @@ For a developer whose Web3site is made by a framework's own build, this page say
 |---|---|---|
 | [`build`](#build) | Run your build and turn its output into the site folder | `<out>/site`, `<out>/build.json` |
 | [`preview`](#preview) | Open the site folder in Orivon, answered as an installed site is | Nothing |
+| [`dev`](#your-dev-server) | Run your dev server behind a proxy for Orivon | Nothing |
 
 The usage and the one-line description of each command are the ones `orivon-sdk help` prints, and `scripts/docs.test.ts` fails when this page and `help` differ. Every other command, `--config` and the exit codes are in [cli.md](cli.md).
 
@@ -74,36 +75,44 @@ GET /missing.js  404
 - **A later Orivon** may answer a folder with its own `index.html`; the SDK follows when it is synced there.
 - **What it reads once:** the files are walked when it starts and a file added after is not answered, so start it again after a build. A path only picks among the files it walked: `..`, a backslash, a null byte, or a file that became a link cannot reach a file outside the folder, and a folder that holds a link is refused as `hash` refuses it.
 - **Headers:** a content type by extension, `Cache-Control: no-store`, and none of the policy header an installed site is served under.
+- **Who may ask:** a request addressed to `127.0.0.1`, `localhost` or `[::1]`; any other gets a 403 with a sentence and no byte of a file.
 - **`--port`** is 1024 to 65535, and 4781 without it. A port in use is a problem (exit 1) and no other is taken, because Orivon keeps a grant for each address. **`--quiet`** prints no line for a request.
 - **It ends** on Ctrl+C or a termination request, closing every connection, with exit code 0. A wrong `--port` is exit 2.
 
 ## The build section
 
 ```json
-{ "sdk": 1, "build": { "command": "vite build", "output": "dist" }, "manifest": "orivon.json" }
+{ "sdk": 1, "build": { "command": "vite build", "output": "dist" }, "dev": { "command": "vite", "url": "http://localhost:5173" }, "manifest": "orivon.json" }
 ```
 
 - `build.command` is the command that makes your site, as you run it in the project's folder.
 - `build.output` is the folder it writes, inside the project. It must not be `out` or inside it, must not lie inside `node_modules`, and `out` must not lie inside it: the copy would be copied into itself.
 - `manifest` is the manifest source, a file of the project (`orivon.json` when left out). With `build`, `site` is not set: the site folder is `<out>/site`.
-- `gate` is what a visitor whose browser is not Orivon is shown: [below](#the-visitor-page).
-- `dev` is read and checked; in this version `orivon-sdk dev` takes its `port` and nothing else of it.
+- `gate` is what a visitor whose browser is not Orivon is shown: [the visitor page](visitor-page.md).
+- `dev` is for `orivon-sdk dev`: [below](#your-dev-server).
 - `init` in a project with a framework writes the section and adds the `out` folder to the `.gitignore` it finds.
+
+## Your dev server
+
+For a project with a `build` and a `dev` section (`command` starts your dev server, `url` is the `http://` address on this computer where it answers, `port` is where `orivon-sdk dev` itself listens), `orivon-sdk dev [--no-run]` runs your own dev server, hot reload included, behind a proxy that makes its pages run as Orivon runs an installed site. (A project with no build: [cli.md](cli.md#dev).) It prints:
+
+```
+Starting your dev server: vite
+  (the dev server's own lines)
+Your dev server answers at http://localhost:5173
+Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.
+```
+
+- **In order:** the manifest source must be there and read as a manifest; the proxy listens on `dev.port` at `127.0.0.1` (4780 when left out) and on no other port (Orivon keeps a grant for each address), so a port in use is a problem; `dev.command` starts as `build` starts its command, its output passed through and its input closed; then it waits until `dev.url` accepts a connection (`localhost` is tried on IPv4 and IPv6). After ten seconds it says where it waits and that `dev.url` names that address, and waits on, with no deadline.
+- **Open** `http://127.0.0.1:<port>`, or the same port under `localhost` or `[::1]`: any other name gets a 403 with a sentence, so a page of another site cannot reach your dev server through the proxy. Orivon asks its question once for that address in each launch.
+- **The proxy** answers `/.well-known/orivon.json` from the manifest source, read again at every request, fits each HTML page as `build` does, and passes the rest through, the hot-reload socket included. A page opened at the dev server's own address is not fitted, so it works in Orivon only when it carries no inline script.
+- **`--no-run`** starts nothing: a dev server you started is expected at `dev.url`, and Ctrl+C closes the proxy only.
+- **It ends** on Ctrl+C or a termination request: the proxy closes, the dev server and all it started are asked to end and, after five seconds, ended; exit 0 once both are gone. When the dev server ends by itself the proxy closes and the exit code is the server's own (1 for a signal); one that ends before it answers is a problem with its code.
+- **No `dev` section** in a project with a build is a problem (exit 1) that names the two keys to add; `init` writes them for the framework it detects. `build` then `preview` need no dev server.
 
 ## The visitor page
 
-A Web3site opened in a browser that is not Orivon cannot work, so `build` gives every page a visitor page, from `@orivon/site`: it says what the site is, offers to open it in Orivon or to download Orivon, and lets the visitor go on. It is on unless `gate` says otherwise.
-
-```json
-{ "sdk": 1, "build": { "command": "vite build", "output": "dist" }, "gate": { "mode": "page", "address": "mysite.eth" } }
-```
-
-- `gate` is a mode as a bare word, or an object of `mode`, `address` and `mount`, each optional. **`page`** (the default): outside Orivon the visitor page replaces the site until the visitor continues. **`card`**: the site runs, with a card in a corner. **`off`**: nothing is placed.
-- `address` is where Orivon opens the site when the visitor is on an ordinary domain: a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name. On a gateway or an `.eth` gateway the page knows it from where it is, so it is only for an ordinary domain; `check` hints when a project with a build names none. `mount` is the path the site is served under there, such as `/repo`. Each is refused when the visitor page itself would not take it.
-- `build` copies the five files of `@orivon/site`'s `gate/` folder into `<out>/site/orivon-gate/`, writes two script tags ahead of the first script or stylesheet of every page and the text for a visitor with no JavaScript first in `<body>`, and changes no other byte of a page. A meta policy gets `'self'` in its `script-src` when it needs it; one that would refuse the visitor page's stylesheet or mark is left as written, with a warning.
-- A folder `orivon-gate` in the build output with other content, and a page that already loads `orivon-gate/gate.js`, are refused with nothing written. `check` says nothing about the visitor page's own files.
-
-What a visitor sees, the attributes and the files are in the [contract](../packages/site/gate/README.md).
+[The visitor page](visitor-page.md) is what a visitor whose browser is not Orivon is shown, and how `gate` sets it.
 
 ## A site that was not built from this project
 
