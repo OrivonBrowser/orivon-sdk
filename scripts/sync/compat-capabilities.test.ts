@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAPABILITIES_SOURCE, CAPABILITY_SOURCES, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE, readCapabilitiesShape } from './compat-capabilities.ts'
+import { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, CAPABILITY_SOURCES, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE, PRESENCE_SOURCE, readCapabilitiesShape } from './compat-capabilities.ts'
 import type { CapabilitySources } from './compat-capabilities.ts'
 import type { SourceText } from './compat-contracts.ts'
 import { FIXTURE_CAPABILITIES_SHAPE, orivonTree } from './orivon-fixture.ts'
@@ -56,6 +56,15 @@ describe('readCapabilitiesShape', () => {
     expect(readCapabilitiesShape(SOURCES, CONTRACTS).below?.['secrets']?.keys).toEqual([])
     expect(readCapabilitiesShape(SOURCES, CONTRACTS).below?.['media']?.keys).toEqual(['camera', 'microphone', 'screen'])
   })
+
+  it('reads the capabilities declared by presence from their own file and the two that read the browser from theirs', () => {
+    const { below } = readCapabilitiesShape(SOURCES, CONTRACTS)
+    expect(below?.['secrets']?.keys).toEqual([])
+    expect(below?.['trust']?.keys).toEqual(['score'])
+    expect(below?.['fetch']?.keys).toEqual([])
+    expect(below?.['integrations']?.keys).toEqual(['list'])
+    expect(below?.['install']?.keys).toEqual(['id'])
+  })
 })
 
 describe('what stops the sync', () => {
@@ -69,6 +78,21 @@ describe('what stops the sync', () => {
   it('stops when a file was not recorded', () => {
     const { [EMBED_SOURCE]: _gone, ...rest } = SOURCES
     expect(failureOf(() => readCapabilitiesShape(rest, CONTRACTS))).toContain(`${EMBED_SOURCE}: was not recorded`)
+    for (const path of [PRESENCE_SOURCE, BROWSER_READS_SOURCE]) {
+      const { [path]: _lost, ...others } = SOURCES
+      expect(failureOf(() => readCapabilitiesShape(others, CONTRACTS))).toContain(`${path}: was not recorded`)
+    }
+  })
+
+  it('names the file of a list that moved: a presence list left out of its file, a browser-read list renamed', () => {
+    expect(failureOf(() => readCapabilitiesShape(changed(PRESENCE_SOURCE, 'const FETCH_CAPABILITY_KEYS', 'const FETCH_FLAGS'), CONTRACTS))).toContain(`${PRESENCE_SOURCE}: has no \`const FETCH_CAPABILITY_KEYS\``)
+    expect(failureOf(() => readCapabilitiesShape(changed(BROWSER_READS_SOURCE, 'const INSTALL_CAPABILITY_KEYS', 'const INSTALL_FLAGS'), CONTRACTS))).toContain(`${BROWSER_READS_SOURCE}: has no \`const INSTALL_CAPABILITY_KEYS\``)
+  })
+
+  it('stops at a list in either file that it does not place, and at a key the contracts do not declare', () => {
+    expect(failureOf(() => readCapabilitiesShape(changed(PRESENCE_SOURCE, 'const FETCH_CAPABILITY_KEYS', "const CLIPBOARD_CAPABILITY_KEYS = ['read']\nconst FETCH_CAPABILITY_KEYS"), CONTRACTS))).toContain(`${PRESENCE_SOURCE}: declares CLIPBOARD_CAPABILITY_KEYS, a list of keys that the generator does not place`)
+    expect(failureOf(() => readCapabilitiesShape(changed(BROWSER_READS_SOURCE, "['id'] as const", "['id', 'uuid'] as const"), CONTRACTS))).toContain('INSTALL_CAPABILITY_KEYS lists "uuid" for capabilities.install, which interface InstallCapability does not declare')
+    expect(failureOf(() => readCapabilitiesShape(changed(PRESENCE_SOURCE, 'const FETCH_CAPABILITY_KEYS: string[] = []', "const FETCH_CAPABILITY_KEYS = ['hosts']"), CONTRACTS))).toContain('FETCH_CAPABILITY_KEYS lists "hosts" for capabilities.fetch, which interface FetchCapability does not declare')
   })
 
   it('stops at a list of keys it does not place: a capability the browser has learned', () => {

@@ -186,6 +186,29 @@
           },
           "additionalProperties": false
         },
+        "fetch": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "integrations": {
+          "type": "object",
+          "properties": {
+            "list": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "install": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        },
         "devices": {
           "type": "object",
           "properties": {

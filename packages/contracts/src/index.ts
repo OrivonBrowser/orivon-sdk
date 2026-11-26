@@ -14,8 +14,8 @@
 // surface is disposable; this interface is not.
 //
 // Reading order for someone new: errors -> handles -> manifest -> embed ->
-// integrations -> account-descriptors -> integration-protocols -> capability-api -> app -> trust -> mark -> standards ->
-// pay -> integration-host -> devices. Those are the product surface; ./limits.ts, ./standards.ts, ./pay.ts, ./mark.ts,
+// integrations -> account-descriptors -> integration-protocols -> capability-api -> app -> trust -> fetch -> installed -> mark ->
+// standards -> pay -> integration-host -> devices. Those are the product surface; ./limits.ts, ./standards.ts, ./pay.ts, ./mark.ts,
 // ./integrations.ts and ./ipc.ts hold its runtime values, and this file re-exports all of them.
 
 export type { OrivonErrorCode, OrivonError } from './errors.ts'
@@ -53,6 +53,9 @@ export type {
   ClipboardCapability,
   SecretsCapability,
   TrustCapability,
+  FetchCapability,
+  IntegrationsCapability,
+  InstallCapability,
   Grant,
   GrantId,
   CapabilityKind,
@@ -123,6 +126,10 @@ export type {
 export type { OrivonApp, OrivonSite, CapabilityRequest } from './app.ts'
 
 export type { OrivonTrust, WebsiteScore } from './trust.ts'
+
+export type { OrivonFetch, OrivonFetchInit, OrivonFetchResponse } from './fetch.ts'
+
+export type { InstallOutcome, InstallRequest, InstalledPackage, OrivonIntegrations } from './installed.ts'
 
 export type {
   OrivonMarkAttributes,

@@ -100,7 +100,7 @@ export interface CompatInputs {
   reachTables: string
   protocolSource: string
   engineRuleSource: string
-  /** The four files of `src/loader/manifest/` that list the keys `capabilities` accepts, by their path in Orivon. */
+  /** The six files of `src/loader/manifest/` that list the keys `capabilities` accepts, by their path in Orivon. */
   capabilitySources: CapabilitySources
   /** `src/loader/manifest/support.ts`, where `httpsUrlRejection` and `readSupport` are. */
   httpsUrlSource: string

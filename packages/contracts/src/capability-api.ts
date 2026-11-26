@@ -39,6 +39,8 @@ import type {
   WebContext
 } from './handles.ts'
 import type { OrivonApp, OrivonSite } from './app.ts'
+import type { OrivonFetch } from './fetch.ts'
+import type { OrivonIntegrations } from './installed.ts'
 import type { ConnectOptions, SecureConnectOptions } from './net-options.ts'
 import type { OrivonPay } from './pay.ts'
 import type { OrivonTrust } from './trust.ts'
@@ -62,10 +64,14 @@ export interface Orivon {
   readonly web: OrivonWeb
   readonly secrets: OrivonSecrets
   readonly trust: OrivonTrust
+  /** What is installed in this browser (`installed.ts`). */
+  readonly integrations: OrivonIntegrations
   /** Ask the browser for standard codes (`standards.ts`); the site never names who answers. */
   readonly use: OrivonUse
   /** Ask the browser for a payment (`pay.ts`); the site never names a wallet, a facilitator or a route. */
   readonly pay: OrivonPay
+  /** Read any address the way a tab would load it (`fetch.ts`); needs the `fetch` grant. */
+  readonly fetch: OrivonFetch
 }
 
 /**

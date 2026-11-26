@@ -127,6 +127,16 @@ All notable changes to this repository are recorded here. The format follows
 - `@orivon/contracts` ships `manifest.schema.json`, a JSON Schema for the manifest written by the sync from `interface Manifest`
   and the same key lists: closed inside `capabilities`, open at the root, as the browser is. `check:synced` rebuilds it and
   fails on a difference.
+- Orivon at e45fe72ce, in `@orivon/contracts` and the compatibility table: `orivon.fetch` reads any address the way a tab loads it,
+  `orivon.integrations` lists what is installed (`installed`) and asks the person to add a package (`install`), and
+  `orivon.app.clientId` gives this computer's id for the site. A manifest declares them with three new keys of `capabilities`:
+  `"fetch": {}`, `"integrations": { "list": true }` and `"install": { "id": true }`. `check` and `manifest.schema.json` accept them for
+  that Orivon and refuse them for the entries before it. `IPFS_0_3` and `SWARM_0_3` join the official codes. The sync reads the key
+  lists of `secrets`, `trust` and `fetch` from `presence-capabilities.ts`, and those of `integrations` and `install` from
+  `browser-reads.ts`, two more files of the browser's manifest folder.
+- The fake `window.orivon` of `@orivon/site/testing` answers `fetch`, `integrations.installed` and `app.clientId` as the browser does
+  without the grant, `denied`, until the site holds `fetch`, `integrations.list` or `install.id`, and `unavailable` once it does, since
+  the fake reads nothing; `integrations.install` resolves `refused`, as a browser that shows no sheet does.
 
 ### Changed
 
@@ -420,3 +430,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced from Orivon at be57186ef (no release)
 - Synced from Orivon at 9040ed78d (no release)
 - Synced from Orivon at d5f674039 (no release)
+- Synced from Orivon at e45fe72ce (no release)

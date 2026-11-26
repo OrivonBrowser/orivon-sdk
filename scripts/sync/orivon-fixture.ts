@@ -4,10 +4,10 @@
 // And a small Store site, of the three files the sync takes from it.
 import type { StandardModule } from '../../packages/standards/src/module-format.ts'
 import { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE } from './orivon-fixture-data.ts'
-import { CAPABILITIES_SOURCE, CONTRACTS_CAPABILITIES, CONTRACTS_DEVICES, CONTRACTS_EMBED, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE } from './orivon-fixture-capabilities.ts'
+import { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, CONTRACTS_CAPABILITIES, CONTRACTS_DEVICES, CONTRACTS_EMBED, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE, PRESENCE_SOURCE } from './orivon-fixture-capabilities.ts'
 
 export { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE }
-export { CAPABILITIES_SOURCE, DEVICES_SOURCE, EMBED_SOURCE, FIXTURE_CAPABILITIES_SHAPE, MEDIA_SOURCE } from './orivon-fixture-capabilities.ts'
+export { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, DEVICES_SOURCE, EMBED_SOURCE, FIXTURE_CAPABILITIES_SHAPE, MEDIA_SOURCE, PRESENCE_SOURCE } from './orivon-fixture-capabilities.ts'
 
 export const MODULE_NAMES = {
   format: 'orivon-standard/1',
@@ -405,6 +405,8 @@ export function orivonTree (): Record<string, string> {
     'src/loader/manifest/media.ts': MEDIA_SOURCE,
     'src/loader/manifest/devices.ts': DEVICES_SOURCE,
     'src/loader/manifest/embed.ts': EMBED_SOURCE,
+    'src/loader/manifest/presence-capabilities.ts': PRESENCE_SOURCE,
+    'src/loader/manifest/browser-reads.ts': BROWSER_READS_SOURCE,
     'src/main/integrations/reach-tables.ts': REACH_TABLES,
     'src/protocols/protocol.ts': PROTOCOL_SOURCE,
     'src/integrations/reserved.ts': ENGINE_RULE_SOURCE,
