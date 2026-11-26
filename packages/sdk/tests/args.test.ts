@@ -42,6 +42,16 @@ describe('parseArgs', () => {
     expect(parseArgs('init', ['a', 'b'], spec)).toEqual({ ok: false, message: words.unexpectedArgument('init', 'b') })
   })
 
+  it('leaves out the arguments past `required`, and still takes them and refuses one more than the command names', () => {
+    const spec: CommandSpec = { values: [], switches: [], positional: ['dir'], required: 0 }
+    expect(parseArgs('init', [], spec)).toEqual({ ok: true, parsed: { values: {}, switches: new Set(), positional: [] } })
+    expect(parseArgs('init', ['a'], spec)).toMatchObject({ ok: true, parsed: { positional: ['a'] } })
+    expect(parseArgs('init', ['a', 'b'], spec)).toEqual({ ok: false, message: words.unexpectedArgument('init', 'b') })
+    const two: CommandSpec = { values: [], switches: [], positional: ['from', 'to'], required: 1 }
+    expect(parseArgs('copy', [], two)).toEqual({ ok: false, message: words.missingArgument('copy', 'from') })
+    expect(parseArgs('copy', ['a'], two)).toMatchObject({ ok: true, parsed: { positional: ['a'] } })
+  })
+
   it('reads any other option as one with a value when the command is open, and still refuses a switch given a value', () => {
     const spec: CommandSpec = { values: ['template'], switches: ['yes'], positional: ['dir'], open: true }
     expect(parseArgs('init', ['d', '--template', 't', '--scheme', 'demo', '--url=https://a.example/?q=%s', '--yes'], spec)).toEqual({

@@ -84,7 +84,7 @@ function insideProblem (key: string, value: unknown, refuse: (key: string, got: 
 const folderProblem = (key: string, value: unknown): string | undefined => insideProblem(key, value, words.configFolder)
 
 /** Why `output` cannot be where a build writes, as a sentence: it lies in a `node_modules`, or is `out` or inside it, compared by name whatever the case, as a disk that folds case would. */
-function outputProblem (output: string, out: string | undefined): string | undefined {
+export function outputProblem (output: string, out: string | undefined): string | undefined {
   const own = output.toLowerCase().split('/')
   if (own.includes('node_modules')) return words.configOutputNodeModules(output)
   if (out === undefined) return undefined

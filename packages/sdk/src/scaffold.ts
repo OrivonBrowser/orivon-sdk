@@ -27,6 +27,8 @@ export const RUNTIME_COPY = pathToFileURL(createRequire(import.meta.url).resolve
 export const TEMPLATE_FILE = 'template.json'
 /** The flags `init` takes for itself: every other flag answers the question of a template, so no question may be keyed as one of these. */
 export const INIT_FLAGS: { values: readonly string[], switches: readonly string[] } = { values: ['template'], switches: ['yes'] }
+/** How often a person is asked again after an answer is refused or left empty; a script that wrote its answers ahead cannot correct one, so it is asked once. */
+export const ASKS = 3
 /** A file of the template folder that tests the template and is never part of a project written from it. */
 const TEMPLATE_ONLY = [TEMPLATE_FILE, 'smoke.test.ts']
 const PLACEHOLDER = /\{\{([A-Za-z]+)\}\}/g
