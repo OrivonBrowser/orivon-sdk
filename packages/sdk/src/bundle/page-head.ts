@@ -42,18 +42,24 @@ export function baseFolder (href: string, pageFolder: string): string | undefine
   return segments.length === 0 ? '' : `${segments.join('/')}/`
 }
 
-/** The address of the site's manifest from a page that resolves against `folder`, by `../` for each folder down. */
-export const manifestHref = (folder: string): string => `${'../'.repeat(folder.split('/').length - 1)}${MANIFEST_PATH}`
+/** What leads from a page that resolves against `folder` up to the site's root: `../` for each folder down. */
+export const rootPrefix = (folder: string): string => '../'.repeat(folder.split('/').length - 1)
 
-/** Whether the address a link names leads, from a page that resolves against `folder`, to the manifest at the site's root. */
-export function leadsToManifest (href: string, folder: string): boolean {
+/** The address of the site's manifest from a page that resolves against `folder`. */
+export const manifestHref = (folder: string): string => `${rootPrefix(folder)}${MANIFEST_PATH}`
+
+/** Whether the address `href` names leads, from a page that resolves against `folder`, to the file at `path` from the site's root. */
+export function leadsTo (href: string, folder: string, path: string): boolean {
   try {
     const resolved = new URL(href, urlOfFolder(folder))
-    return resolved.origin === SITE && resolved.pathname === `/${MANIFEST_PATH}`
+    return resolved.origin === SITE && resolved.pathname === `/${path}`
   } catch {
     return false
   }
 }
+
+/** Whether the address a link names leads, from a page that resolves against `folder`, to the manifest at the site's root. */
+export const leadsToManifest = (href: string, folder: string): boolean => leadsTo(href, folder, MANIFEST_PATH)
 
 /** The `rel` tokens of a link, in lower case. */
 export const relOf = (element: PageElement): string[] => (element.attrs.get('rel') ?? '').toLowerCase().split(/[\t\n\f\r ]+/).filter((token) => token !== '')
@@ -116,4 +122,35 @@ export function selfInPolicy (source: string, element: PageElement): PolicyEdit 
   if (found === null) return { kind: 'unpatched' }
   const end = span.start + value[0].length + found.index + (found[1] ?? '').length + (found[2] ?? '').length + 'script-src'.length
   return { kind: 'patch', at: end, text: value[1] === "'" ? ' &#39;self&#39;' : " 'self'" }
+}
+
+/** What the visitor page shows without its stylesheet, and without its mark. */
+const WITHOUT_SHEET = 'unstyled'
+const WITHOUT_MARK = 'without its mark'
+/** The directives that govern a linked style sheet and an image, the first one a policy holds deciding, as the policy's own fallback does. */
+const SHEET_DIRECTIVES = ['style-src-elem', 'style-src', 'default-src']
+const MARK_DIRECTIVES = ['img-src', 'default-src']
+
+/**
+ * The directives of a `<meta>` policy that would refuse the visitor page's stylesheet or its mark, being files of the site: those
+ * the policy holds (a directive's first mention counts, as in the browser) with neither `'self'` nor `*`, and what the page then shows.
+ * Empty when the policy lets both in, or says nothing of them.
+ */
+export function visitorGaps (element: PageElement): { directives: string[], shows: string[] } {
+  const held = new Map<string, string[]>()
+  for (const part of (element.attrs.get('content') ?? '').split(';')) {
+    const [name, ...sources] = part.trim().split(/[ \t\n\f\r]+/).filter((one) => one !== '')
+    if (name !== undefined && !held.has(name.toLowerCase())) held.set(name.toLowerCase(), sources.map((one) => one.toLowerCase()))
+  }
+  const refusing = (chain: readonly string[]): string | undefined => {
+    const name = chain.find((one) => held.has(one))
+    const sources = name === undefined ? undefined : held.get(name)
+    return name === undefined || sources?.includes("'self'") === true || sources?.includes('*') === true ? undefined : name
+  }
+  const sheet = refusing(SHEET_DIRECTIVES)
+  const mark = refusing(MARK_DIRECTIVES)
+  return {
+    directives: [...new Set([sheet, mark].filter((name): name is string => name !== undefined))],
+    shows: [...(sheet === undefined ? [] : [WITHOUT_SHEET]), ...(mark === undefined ? [] : [WITHOUT_MARK])]
+  }
 }

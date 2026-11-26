@@ -58,11 +58,16 @@ describe('stagedManifest', () => {
     })
   })
 
-  it('keeps the runtime of @orivon/site where it is and moves only the testing half', () => {
+  it('keeps the runtime of @orivon/site and the five files of its visitor page where they are and moves only the testing half', () => {
     const exports = stagedManifest('site', source('site'), {})['exports']
     expect(exports).toEqual({
       '.': { types: './src/index.d.ts', default: './src/index.js' },
-      './testing': { types: './dist/src/testing/index.d.ts', default: './dist/src/testing/index.js' }
+      './testing': { types: './dist/src/testing/index.d.ts', default: './dist/src/testing/index.js' },
+      './gate/core.js': './gate/core.js',
+      './gate/gate.js': './gate/gate.js',
+      './gate/gate.css': './gate/gate.css',
+      './gate/orivon-mark.png': './gate/orivon-mark.png',
+      './gate/noscript.html': './gate/noscript.html'
     })
   })
 

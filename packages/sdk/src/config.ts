@@ -5,6 +5,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { isFields, problem } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
+import { visitorAcceptsAddress, visitorAcceptsMount } from './bundle/visitor-core.ts'
 import { parseGit } from './git-address.ts'
 import { locate } from './json-position.ts'
 import { pathProblem } from './site.ts'
@@ -42,9 +43,26 @@ export interface Dev {
 export const GATES = ['page', 'card', 'off'] as const
 export type Gate = (typeof GATES)[number]
 
+/** The visitor page, as the project file spells it out: each member is optional. */
+export interface GateSettings {
+  mode?: Gate
+  /** The `.eth` name, or `ipfs://` or `ipns://` address, the visitor page hands to Orivon when the site is opened on an ordinary domain. */
+  address?: string
+  /** The path the site is served under on an ordinary host, such as `/repo`. */
+  mount?: string
+}
+
+/** The visitor page as `build` places it: the mode with its default taken, and the address and mount where the project names them. */
+export interface ResolvedGate {
+  mode: Gate
+  address?: string
+  mount?: string
+}
+
 /**
  * What the project file says. `build`, `dev`, `manifest` and `gate` are read and checked here and are left as written (a
- * key left out is not filled in; `DEFAULTS` holds what a reader takes then); no command in this SDK version uses them.
+ * key left out is not filled in; `DEFAULTS` holds what a reader takes then). `build`, `manifest` and `gate` are what
+ * `orivon-sdk build` makes the site folder from, and `dev` gives `orivon-sdk dev` its port.
  */
 export interface Config {
   sdk: 1
@@ -56,8 +74,8 @@ export interface Config {
   dev?: Dev
   /** The developer's manifest source, a file inside the project; meant for a project with `build`. */
   manifest?: string
-  /** What a visitor without Orivon is shown: a page of its own, a card over the site, or nothing; meant for a project with `build`. */
-  gate?: Gate
+  /** What a visitor without Orivon is shown: a page of its own, a card over the site, or nothing; a bare word is the mode. Meant for a project with `build`. */
+  gate?: Gate | GateSettings
   listing?: Listing
 }
 
@@ -170,6 +188,45 @@ function readDev (raw: unknown, file: string, findings: Finding[]): Dev | undefi
   return command === undefined || !isLoopbackUrl(url) || !portOk || clash ? undefined : { command, url, ...(port === undefined ? {} : { port: port as number }) }
 }
 
+const GATE_KEYS = ['mode', 'address', 'mount']
+
+/** The `gate` key: a mode as a bare word, or an object with a mode, an address and a mount, the last two held to what the visitor page itself accepts. */
+function readGate (raw: unknown, file: string, findings: Finding[]): Gate | GateSettings | undefined {
+  if (typeof raw === 'string' || !isFields(raw)) {
+    if (!GATES.includes(raw as Gate)) findings.push(problem(file, words.mustBeOneOf('gate', GATES, raw)))
+    return GATES.includes(raw as Gate) ? raw as Gate : undefined
+  }
+  for (const key of Object.keys(raw)) if (!GATE_KEYS.includes(key)) findings.push(problem(file, words.configExtraKey('gate', key)))
+  const settings: GateSettings = {}
+  const mode = raw['mode']
+  if (mode !== undefined) {
+    if (GATES.includes(mode as Gate)) settings.mode = mode as Gate
+    else findings.push(problem(file, words.mustBeOneOf('gate.mode', GATES, mode)))
+  }
+  for (const [key, accepts, sentence] of [['address', visitorAcceptsAddress, words.configGateAddress], ['mount', visitorAcceptsMount, words.configGateMount]] as const) {
+    const value = raw[key]
+    if (value === undefined) continue
+    if (typeof value !== 'string' || value === '') {
+      findings.push(problem(file, words.configText(`gate.${key}`, value)))
+      continue
+    }
+    const verdict = asked(accepts, value, file, findings)
+    if (verdict === true) settings[key] = value
+    else if (verdict === false) findings.push(problem(file, sentence(value)))
+  }
+  return settings
+}
+
+/** Whether the visitor page takes `value`; undefined, after a finding that says why, when its script cannot be asked, which no project file can cause. */
+function asked (accepts: (value: string) => boolean, value: string, file: string, findings: Finding[]): boolean | undefined {
+  try {
+    return accepts(value)
+  } catch (error) {
+    findings.push(problem(file, words.configGateUnchecked((error as Error).message)))
+    return undefined
+  }
+}
+
 function readListing (raw: unknown, file: string, findings: Finding[]): Listing | undefined {
   if (!isFields(raw)) {
     findings.push(problem(file, words.configListing(raw)))
@@ -225,8 +282,7 @@ export function parseConfig (text: string, file: string = words.CONFIG_FILE): { 
     const why = insideProblem('manifest', manifest, words.configFilePath)
     if (why !== undefined) findings.push(problem(file, why))
   }
-  const gate = raw['gate']
-  if (gate !== undefined && !GATES.includes(gate as Gate)) findings.push(problem(file, words.mustBeOneOf('gate', GATES, gate)))
+  const gate = raw['gate'] === undefined ? undefined : readGate(raw['gate'], file, findings)
   const listing = raw['listing'] === undefined ? undefined : readListing(raw['listing'], file, findings)
   if (findings.length > 0) return { findings }
   return {
@@ -238,7 +294,7 @@ export function parseConfig (text: string, file: string = words.CONFIG_FILE): { 
       ...(build === undefined ? {} : { build }),
       ...(dev === undefined ? {} : { dev }),
       ...(typeof manifest === 'string' ? { manifest } : {}),
-      ...(gate === undefined ? {} : { gate: gate as Gate }),
+      ...(gate === undefined ? {} : { gate }),
       ...(listing === undefined ? {} : { listing })
     },
     findings
@@ -253,6 +309,13 @@ export function siteNameOf (config: Config): string {
 /** The folder the site is in: the one `site` names, or, with a `build`, the `site` folder inside `out` that the built output is copied to. */
 export function siteDirOf (root: string, config: Config): string {
   return join(root, siteNameOf(config))
+}
+
+/** The visitor page `build` places for this project: the mode (`page` when none is written) and the address and mount it names. */
+export function gateOf (config: Config): ResolvedGate {
+  const { gate } = config
+  const given: GateSettings = typeof gate === 'string' ? { mode: gate } : gate ?? {}
+  return { mode: given.mode ?? DEFAULTS.gate, ...(given.address === undefined ? {} : { address: given.address }), ...(given.mount === undefined ? {} : { mount: given.mount }) }
 }
 
 /** The port `orivon-sdk dev` serves the prepared site on, at 127.0.0.1: the `dev.port` the file names, else `DEFAULTS.devPort`. */

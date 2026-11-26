@@ -23,7 +23,7 @@ way of running the command goes through, says so in one line and exits 1 on an o
 |---|---|
 | `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template under `templates/`, asking the questions the flags leave open (none with `--yes`), copies the page runtime in, declares the bundle and prints the next three commands. |
 | `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [below](#init-in-a-project). |
-| `build [--no-run] [--config <path>]` | Runs the project's `build.command`, copies its output to `<out>/site`, fits its pages, writes the manifest from its source and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
+| `build [--no-run] [--config <path>]` | Runs the project's `build.command`, copies its output to `<out>/site`, fits its pages and gives them the visitor page, writes the manifest from its source and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `hash [--check] [--config <path>]` | Writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash. With `--check` it writes nothing and fails when either file is stale. |
@@ -110,7 +110,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/commands/` | `init.ts`, `init-site.ts`, `build.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
 | `src/frameworks.ts`, `src/detect.ts`, `src/site-project.ts` | the table of frameworks `init` knows, the choice of a row from a folder listing and a package.json, and the text of the two files `init` writes in a project |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
-| `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) what `hash` and `pack` start from (`prepare.ts`), the fitting of a site's pages (`page.ts`, `tree.ts`), and what `build` writes and reads back (`build-record.ts`, `build-source.ts`) |
+| `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) what `hash` and `pack` start from (`prepare.ts`), the fitting of a site's pages (`page.ts`, `tree.ts`), what `build` writes and reads back (`build-record.ts`, `build-source.ts`), and the visitor page (`visitor.ts`) |
 | `src/synced/` | the browser's bundle hash and the four files it imports, copied from Orivon by the sync; never edited here |
 | `src/synced-store/` | the Store site's listing reader and the rules it uses, copied by the sync from the Store site; never edited here |
 | `src/car.ts`, `src/kubo.ts` | the folder as a CAR and its CID; the cross-check with Kubo |

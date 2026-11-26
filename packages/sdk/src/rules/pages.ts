@@ -9,6 +9,7 @@ import { folderOf, isManifestLink, manifestHref } from '../bundle/page-head.ts'
 import { readPage } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
 import { PAGE, UTF8 } from '../bundle/tree.ts'
+import { isVisitorFile } from '../bundle/visitor.ts'
 import { isBundled } from '../bundle/walk.ts'
 import { nameOf } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
@@ -131,7 +132,8 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
  * records none gets one hint and no page is read, since every sentence below says what that policy refuses.
  */
 export function pageRules (ctx: Context): Finding[] {
-  const pages = ctx.site.files().filter((path) => PAGE.test(path) && isBundled(path))
+  // The visitor page's noscript.html is the SDK's text, not a page of the site: it holds no script and no manifest link on purpose.
+  const pages = ctx.site.files().filter((path) => PAGE.test(path) && isBundled(path) && !isVisitorFile(path))
   if (pages.length === 0) return []
   const policy = ctx.target.pagePolicy
   if (policy === undefined) return [hint('.', words.pagePolicyNotRecorded(nameOf(ctx.target)))]

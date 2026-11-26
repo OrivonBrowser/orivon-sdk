@@ -4,6 +4,7 @@ A built Web3site carries these files so that a visitor whose browser is not Oriv
 page that cannot run. Inside Orivon, and in a frame, the gate does nothing. MIT-licensed, like the rest of `@orivon/site`. **Provisional**: it is tested
 against a fake page and in Chromium, Firefox and WebKit (section Tests). The wait before "Did Orivon open?" is 2.5 s (`WAIT_MS` in `core.js`) and
 `MEASURED`, the rows where the download starts by itself, is empty: no browser and system is measured against a real Orivon yet.
+`orivon-sdk build` copies these files into a built site and places the tags and the `noscript.html` text in every page, as the section below says.
 
 | File | What it is |
 |---|---|
@@ -15,12 +16,13 @@ against a fake page and in Chromium, Firefox and WebKit (section Tests). The wai
 
 ## Placing the files in a page
 
-Copy the five files into one folder of the site, say `orivon/gate/`, and put two tags in `<head>`: the first script, then the second, which carries the
-data attributes. They are classic scripts and must be synchronous: no `async`, no `defer`, no `type="module"`.
+Copy the five files into one folder of the site, say `orivon-gate/`, and put two tags in `<head>`: the first script, then the second, which carries the
+data attributes. They are classic scripts and must be synchronous: no `async`, no `defer`, no `type="module"`. `orivon-sdk build` does all of this on
+every page of a site it builds, with the folder `orivon-gate/` and the attributes of the project file's `gate` key ([the build page](../../../docs/cli-site.md#the-visitor-page)).
 
 ```html
-<script src="orivon/gate/core.js"></script>
-<script src="orivon/gate/gate.js" data-address="mysite.eth"></script>
+<script src="orivon-gate/core.js"></script>
+<script src="orivon-gate/gate.js" data-address="mysite.eth"></script>
 ```
 
 - **Where:** after `<meta charset>`, `<base>`, `<title>`, the `og:` tags and the icons; before the first other `<script>`, `modulepreload` and stylesheet. The

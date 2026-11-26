@@ -33,7 +33,9 @@ function claim (path: string, text: string): 'free' | 'same' | 'taken' {
 /**
  * Every `.html` and `.htm` page of the folder at `root`, walked as a bundle is, fitted by `fitPage`. Nothing is written
  * unless the whole folder can be: the walk's refusals, and a file the pages would write whose name a file with other
- * content holds, are problems, and then the folder is left exactly as it was. A second run over the result writes nothing.
+ * content holds, are problems, and then the folder is left exactly as it was. A second run over the result writes nothing when
+ * `options` place no text. A pass that places text would place it again, so with `options.placedScript` a page that already loads
+ * that script is a problem and the whole folder is refused; `build` never makes a second pass, since it fits a fresh copy each time.
  */
 export function fitTree (root: string, options: PageOptions = {}): FittedTree {
   const walked = walkSite(root)

@@ -26,13 +26,13 @@ function siteCopy (): string {
 /** The same project with a `build`: its site folder is `out/site`, which a build makes and this moves in by hand, with the manifest source and the record the build would have written, or leaves out. */
 function builtCopy (made = true): string {
   const root = siteCopy()
-  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'npm run build', output: 'dist' } }))
+  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'npm run build', output: 'dist' }, gate: 'off' }))
   if (made) {
     mkdirSync(join(root, 'out'))
     renameSync(join(root, 'site'), join(root, 'out', 'site'))
     const source = readFileSync(join(root, 'out', 'site', MANIFEST))
     writeFileSync(join(root, 'orivon.json'), source)
-    writeFileSync(join(root, 'out', 'build.json'), `${JSON.stringify({ sdk: SDK_VERSION, manifest: digestOf(source), output: digestOf(''), site: digestOf('') }, null, 2)}\n`)
+    writeFileSync(join(root, 'out', 'build.json'), `${JSON.stringify({ sdk: SDK_VERSION, manifest: digestOf(source), output: digestOf(''), gate: { mode: 'off' }, site: digestOf('') }, null, 2)}\n`)
   } else {
     rmSync(join(root, 'site'), { recursive: true })
   }

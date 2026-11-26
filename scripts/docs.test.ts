@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
 import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
-import { parseConfig } from '../packages/sdk/src/config.ts'
+import { VISITOR_FOLDER } from '../packages/sdk/src/bundle/visitor.ts'
+import { GATES, parseConfig } from '../packages/sdk/src/config.ts'
 import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL } from '../packages/sdk/src/git-address.ts'
 import * as words from '../packages/sdk/src/words.ts'
 import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
@@ -80,9 +81,11 @@ describe('cli.md and cli-site.md', () => {
 describe('cli-site.md', () => {
   it('shows the lines `build` prints, as its words write them, and what `build.json` holds', async () => {
     const text = await page('cli-site')
-    for (const line of [words.buildRunning('vite build'), words.buildCopied('dist', 'out/site', 14), words.buildPrepared(1, 2, 0), words.hashLine('sha256:<64 hex>', 17, 183402)]) expect(text, line).toContain(line)
+    for (const line of [words.buildRunning('vite build'), words.buildCopied('dist', 'out/site', 14), words.buildPrepared(1, 2, 0), words.buildVisitor(1, 'page'), words.hashLine('sha256:<64 hex>', 22, 243113)]) expect(text, line).toContain(line)
     const record = /```json\n(\{\n {2}"sdk"[\s\S]*?\n\})\n```/.exec(text)?.[1]
-    expect(Object.keys(JSON.parse(record as string) as object)).toEqual(['sdk', 'manifest', 'output', 'site'])
+    const parsed = JSON.parse(record as string) as { gate: object }
+    expect(Object.keys(parsed)).toEqual(['sdk', 'manifest', 'output', 'gate', 'site'])
+    expect(Object.keys(parsed.gate)).toEqual(['mode', 'address', 'files'])
     expect(text).toContain('they say to run `orivon-sdk build` first')
     expect(text).toContain('and say to run `orivon-sdk build` again')
   })
@@ -93,6 +96,20 @@ describe('cli-site.md', () => {
     expect(findings.map((finding) => finding.what)).toEqual([])
     expect(config?.build).toEqual({ command: 'vite build', output: 'dist' })
     expect(config?.manifest).toBe('orivon.json')
+  })
+})
+
+describe('cli-site.md, the visitor page', () => {
+  it('shows a project file that parses with no finding, and names the three modes, the folder the files go to and the contract', async () => {
+    const text = await page('cli-site')
+    const section = text.slice(text.indexOf('## The visitor page'), text.indexOf('## A site that was not built'))
+    const example = /```json\n(\{ "sdk": 1, "build"[^\n]*\})\n```/.exec(section)?.[1]
+    const { config, findings } = parseConfig(example as string)
+    expect(findings.map((finding) => finding.what)).toEqual([])
+    expect(config?.gate).toEqual({ mode: 'page', address: 'mysite.eth' })
+    for (const mode of GATES) expect(section, mode).toContain(`**\`${mode}\`**`)
+    expect(section).toContain(`<out>/site/${VISITOR_FOLDER}/`)
+    expect(section).toContain('(../packages/site/gate/README.md)')
   })
 })
 

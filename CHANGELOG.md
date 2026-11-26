@@ -26,6 +26,13 @@ All notable changes to this repository are recorded here. The format follows
   runs becomes a file beside the page, each `on...=` attribute a listener, the page gets the link that points a browser at the manifest, and what
   cannot move (an inline import map, a `javascript:` address, a `<base>` outside the site) is a warning. It adds `parse5` as a seventh
   dependency; `orivon-sdk build` calls it.
+- `orivon-sdk build` places the visitor page on every page of the site it builds, unless `gate` is `off`: the five files of `@orivon/site`'s
+  `gate/` folder go to `<out>/site/orivon-gate/`, two script tags go ahead of the first script or stylesheet of each page, and the text for a
+  visitor with no JavaScript goes first in `<body>`, so a browser that is not Orivon is told what the site needs. `gate` in `orivon-sdk.json`
+  may now be an object of `mode`, `address` and `mount`, the last two held to what the visitor page itself accepts; `check` hints when a project
+  with a build names no address, and says nothing of the visitor page's own files. `build.json` records what the page was placed from, so
+  `check`, `hash` and `pack` refuse a tree whose gate mode, address, mount or package files changed since. `@orivon/site` exports its five gate
+  files, and `fitPage` takes text made from the folder a page resolves against.
 - `orivon-sdk build`: runs the project's `build.command` (its output shown as it comes), copies `build.output` to `<out>/site`, fits the pages,
   writes the manifest from its source (the project's `orivon.json`, minus `$schema`; one that lists `assets` is refused), declares the bundle as
   `hash` does and writes `<out>/build.json`, the digests of the manifest source and of the output. `--no-run` builds from an output already

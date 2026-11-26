@@ -23,6 +23,7 @@ import { reachRules } from '../rules/reach.ts'
 import { ROOT_RULES } from '../rules/root.ts'
 import { scoreHints } from '../rules/score-hints.ts'
 import { typeRules } from '../rules/types.ts'
+import { visitorRules } from '../rules/visitor.ts'
 import type { Io } from '../main.ts'
 import * as words from '../words.ts'
 
@@ -77,7 +78,7 @@ export async function checkManifest (input: CheckInput): Promise<CheckResult> {
   })
   findings.push(...await feedFileRule(ctx, checked))
   if (input.scoreHints) findings.push(...scoreHints(ctx, checked))
-  findings.push(...reachRules(ctx))
+  findings.push(...reachRules(ctx), ...visitorRules(ctx))
   const raws = checked.map((ec) => ec.raw)
   const types = [...new Set(raws.map((raw) => raw['type']).filter((type): type is string => typeof type === 'string'))]
   return { findings, integrations: declared.length, types, codes: codesOf(manifest, raws) }

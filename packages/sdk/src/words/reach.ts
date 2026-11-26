@@ -38,6 +38,7 @@ export const reachMoreServers = (count: number): string =>
   `${count === 1 ? '1 more server is' : `${String(count)} more servers are`} named in the pages and style sheets of this site, and the same rules hold for ${these(count)}`
 export const reachScriptHosts = (hosts: readonly string[], more: number): string =>
   `scripts of this site name servers (${hosts.join(', ')}${more > 0 ? `, and ${String(more)} more` : ''}) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each one the site reaches in capabilities.net.https.connect`
+export const reachVisitorNoAddress = 'gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon: write one in orivon-sdk.json, as "gate": { "address": "mysite.eth" }, with the .eth name or the ipfs:// or ipns:// address the site is published at (a visitor on a gateway or an .eth gateway needs none)'
 
 /** What a page loads from a file the site folder does not hold, which the sentence says by what it is. */
 export type MissingUse = Exclude<OwnFilesUse, 'frame'>

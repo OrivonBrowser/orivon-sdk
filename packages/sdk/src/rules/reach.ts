@@ -2,6 +2,7 @@
 // another host reads, source maps that fill the bundle, and servers the site reaches that its manifest does not declare. None of it is refused
 // when the site is installed, so each is a warning or a hint, and "what `check` refuses, the browser refuses" holds. The rules read the
 // site folder, whatever the manifest declares, and are quiet on a folder that has none of it.
+import { isVisitorFile } from '../bundle/visitor.ts'
 import { isBundled } from '../bundle/walk.ts'
 import { hint, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -93,6 +94,8 @@ export function reachRules (ctx: Context): Finding[] {
     if (bytes === undefined) continue
     if (file !== DDOC_PATH) sizes.total += bytes.length
     if (file.endsWith('.map')) sizes.maps += bytes.length
+    // The visitor page's files are the SDK's, not the project's: its script names the download address, which the page goes to and never fetches from.
+    if (isVisitorFile(file)) continue
     const reading = PAGE.test(file) ? pageReferences(decoder.decode(bytes)) : STYLE_SHEET.test(file) ? { references: sheetReferences(decoder.decode(bytes)), base: undefined } : undefined
     if (reading !== undefined) {
       found.push(...rootFindings(file, reading))

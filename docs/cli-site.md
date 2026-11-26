@@ -22,12 +22,13 @@ For a project whose `orivon-sdk.json` has a `build` section ([below](#the-build-
 > vite build
 Copied dist to out/site: 14 files
 Prepared 1 page: inline scripts moved into 2 files
-Bundle sha256:<64 hex> · 17 files · 183402 bytes
+Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs
+Bundle sha256:<64 hex> · 22 files · 243113 bytes
 ```
 
-The first line is your build command, followed by what it prints, untouched. The last line is the one `hash` prints. Between them are the files copied and what was done to the pages. A page that needed nothing moved says so, and a warning about a page is printed after that line, before the last.
+The first line is your build command, followed by what it prints, untouched. The last line is the one `hash` prints. Between them are the files copied, what was done to the pages and, unless `gate` is `off`, the pages the visitor page was placed on. A page that needed nothing moved says so, and a warning about a page is printed after those lines, before the last.
 
-- **It runs, in order:** your `build.command` through the system shell, in the folder of the project file, with the project's `node_modules/.bin` first on the `PATH` and `NODE_ENV` as you have it; a check of the output folder; the copy; the fitting of each HTML page (an inline script moves into a file beside the page, an `on...=` attribute into a listener file, and the link to the manifest is written); the manifest written from its source; `hash`; and `build.json`.
+- **It runs, in order:** your `build.command` through the system shell, in the folder of the project file, with the project's `node_modules/.bin` first on the `PATH` and `NODE_ENV` as you have it; a check of the output folder; the copy; the fitting of each HTML page (an inline script moves into a file beside the page, an `on...=` attribute into a listener file, the link to the manifest is written, and [the visitor page](#the-visitor-page) is placed); the manifest written from its source; `hash`; and `build.json`.
 - **The command runs with your rights.** `build` runs the command written in `orivon-sdk.json`, as you wrote it, and nothing else.
 - **The output folder** must exist, hold the manifest's entry page (`index.html` unless the manifest source's `entry` names another), hold no symbolic link, and stay inside the file and size limits `hash` holds a folder to. Only the files the bundle holds are copied (a name that starts with a dot is left out, except `.well-known/`), as bytes: no mode and no time is kept.
 - **The manifest** is the source file at the root of the project, copied to `<out>/site/.well-known/orivon.json` without its `$schema`, with every other byte as you wrote it. It must not have `assets`: `build` writes them. A `.well-known/orivon.json` in the output (a `public/` folder copies one) is replaced, with a hint that the source at the root is the one read.
@@ -45,8 +46,24 @@ The first line is your build command, followed by what it prints, untouched. The
 - `build.command` is the command that makes your site, as you run it in the project's folder.
 - `build.output` is the folder it writes, inside the project. It must not be `out` or inside it, must not lie inside `node_modules`, and `out` must not lie inside it: the copy would be copied into itself.
 - `manifest` is the manifest source, a file of the project (`orivon.json` when left out). With `build`, `site` is not set: the site folder is `<out>/site`.
-- `dev` and `gate` are read and checked, and no command uses them in this version.
+- `gate` is what a visitor whose browser is not Orivon is shown: [below](#the-visitor-page).
+- `dev` is read and checked; in this version `orivon-sdk dev` takes its `port` and nothing else of it.
 - `init` in a project with a framework writes the section and adds the `out` folder to the `.gitignore` it finds.
+
+## The visitor page
+
+A Web3site opened in a browser that is not Orivon cannot work, so `build` gives every page a visitor page, from `@orivon/site`: it says what the site is, offers to open it in Orivon or to download Orivon, and lets the visitor go on. It is on unless `gate` says otherwise.
+
+```json
+{ "sdk": 1, "build": { "command": "vite build", "output": "dist" }, "gate": { "mode": "page", "address": "mysite.eth" } }
+```
+
+- `gate` is a mode as a bare word, or an object of `mode`, `address` and `mount`, each optional. **`page`** (the default): outside Orivon the visitor page replaces the site until the visitor continues. **`card`**: the site runs, with a card in a corner. **`off`**: nothing is placed.
+- `address` is where Orivon opens the site when the visitor is on an ordinary domain: a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name. On a gateway or an `.eth` gateway the page knows it from where it is, so it is only for an ordinary domain; `check` hints when a project with a build names none. `mount` is the path the site is served under there, such as `/repo`. Each is refused when the visitor page itself would not take it.
+- `build` copies the five files of `@orivon/site`'s `gate/` folder into `<out>/site/orivon-gate/`, writes two script tags ahead of the first script or stylesheet of every page and the text for a visitor with no JavaScript first in `<body>`, and changes no other byte of a page. A meta policy gets `'self'` in its `script-src` when it needs it; one that would refuse the visitor page's stylesheet or mark is left as written, with a warning.
+- A folder `orivon-gate` in the build output with other content, and a page that already loads `orivon-gate/gate.js`, are refused with nothing written. `check` says nothing about the visitor page's own files.
+
+What a visitor sees, the attributes and the files are in the [contract](../packages/site/gate/README.md).
 
 ## A site that was not built from this project
 
@@ -57,13 +74,14 @@ The first line is your build command, followed by what it prints, untouched. The
   "sdk": "0.0.0",
   "manifest": "sha256:<64 hex>",
   "output": "sha256:<64 hex>",
+  "gate": { "mode": "page", "address": "mysite.eth", "files": "sha256:<64 hex>" },
   "site": "sha256:<64 hex>"
 }
 ```
 
-`manifest` is the digest of the manifest source's bytes. `output` is the digest of the output folder: for each file the bundle holds, in the order of their paths, the path and the hash of its content. `site` is the bundle hash. There is no time and no machine path, so two builds of the same source write the same file.
+`manifest` is the digest of the manifest source's bytes. `output` is the digest of the output folder: for each file the bundle holds, in the order of their paths, the path and the hash of its content. `gate` is what the visitor page was placed from: the mode, the address and the mount where the project names them, and the digest of the five files of the package (left out when the mode is `off`). `site` is the bundle hash. There is no time and no machine path, so two builds of the same source write the same file.
 
-`check`, `hash`, `hash --check` and `pack` read it first. With no `build.json` they say to run `orivon-sdk build` first. When the manifest source or a file of the output is not what the record says, they name which changed and say to run `orivon-sdk build` again. An output folder that is gone (a CI job that kept only `out/`) is not stale, and a project with no `build` is not asked.
+`check`, `hash`, `hash --check` and `pack` read it first. With no `build.json` they say to run `orivon-sdk build` first. When the manifest source or a file of the output is not what the record says, or the gate mode, address or mount, or the package's files, are not what the visitor page was placed from, they name which changed and say to run `orivon-sdk build` again. An output folder that is gone (a CI job that kept only `out/`) is not stale, and a project with no `build` is not asked.
 
 ---
 

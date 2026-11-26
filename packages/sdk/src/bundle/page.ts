@@ -3,12 +3,12 @@
 // one more file, and the page gets the link a browser follows to the manifest. What cannot move is said, never guessed.
 // A pure function of the page's text: the same text gives the same bytes, and a second pass over its own result changes nothing.
 import { createHash } from 'node:crypto'
-import { hint, warning } from '../findings.ts'
+import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
 import { MARKER, eventOf, isWindowEvent, listenerFile } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
-import { baseFolder, folderOf, isManifestLink, leadsToManifest, manifestHref, placeTag, relOf, selfInPolicy, stemOf } from './page-head.ts'
+import { baseFolder, folderOf, isManifestLink, leadsTo, leadsToManifest, manifestHref, placeTag, relOf, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
 import { readPage } from './page-read.ts'
 import type { PageElement, ReadPage, Span } from './page-read.ts'
 import { isJavascriptAddress, readsCurrentScript, readsImportMeta, scriptKind } from './page-script.ts'
@@ -16,10 +16,21 @@ import { applySplices } from './page-splice.ts'
 import type { Splice } from './page-splice.ts'
 
 export interface PageOptions {
-  /** Text placed ahead of the first thing that runs or loads code: the first script, stylesheet, style or preload of one; else before `</head>`. */
-  aheadOfCode?: string
-  /** Text placed first in `<body>`. */
+  /**
+   * Text placed ahead of the first thing that runs or loads code: the first script, stylesheet, style or preload of one; else before
+   * `</head>`. It goes where the link to the manifest goes, on a line of its own when the page is written on several lines. A function is
+   * given the folder, from the site's root, that the page's relative addresses resolve against at that place, a `<base>` included.
+   */
+  aheadOfCode?: string | ((folder: string) => string)
+  /** Text placed first in `<body>`, exactly as given. */
   firstInBody?: string
+  /**
+   * The path, from the site's root, of the script `aheadOfCode` loads. A page that loads it already is a problem and is given no text,
+   * since placing it again would run it twice; a second pass over a page made with these options is refused for that reason.
+   */
+  placedScript?: string
+  /** Set when the text placed loads a stylesheet and an image that are files of the site: a meta policy that would refuse them is warned of. */
+  loadsSheetAndImage?: boolean
 }
 
 export interface PageFile {
@@ -177,10 +188,16 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   const policies: PageElement[] = []
   let firstCode: PageElement | undefined
   let existingLink: PageElement | undefined
+  /** Where the first script that loads `options.placedScript` starts. */
+  let loadsPlacedAt: number | undefined
   for (const element of page.elements) {
     const open = element.open
     if (open === undefined) continue
-    if (element.html && element.name === 'script') moveScript(state, element, open)
+    if (element.html && element.name === 'script') {
+      moveScript(state, element, open)
+      const source = element.attrs.get('src')
+      if (source !== undefined && options.placedScript !== undefined && leadsTo(source, folderAt(state, open.start), options.placedScript)) loadsPlacedAt ??= open.start
+    }
     if (element.html && element.name === 'meta' && (element.attrs.get('http-equiv') ?? '').toLowerCase() === 'content-security-policy') policies.push(element)
     if (isManifestLink(element)) existingLink ??= element
     if (loadsCode(element)) firstCode ??= element
@@ -206,7 +223,10 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
       place(at, `<script src="./${encodeURIComponent(name)}"></script>`, 3)
       note(state, source.length + 1, hint(path, words.pageHandlersMoved(rows.length, written)))
     }
-    if (state.files.size > 0) {
+    // The text placed ahead of the code is a script of the site, as a moved script is, and the policy must let the site's own scripts in.
+    const holdsAlready = loadsPlacedAt !== undefined && options.aheadOfCode !== undefined
+    const placesAhead = options.aheadOfCode !== undefined && !holdsAlready
+    if (state.files.size > 0 || placesAhead) {
       for (const policy of policies) {
         const edit = selfInPolicy(source, policy)
         const at = policy.open?.start ?? 0
@@ -218,6 +238,13 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
         else if (edit.kind === 'unpatched') note(state, at, warning(path, words.pageMetaPolicyUnpatched(line)))
       }
     }
+    if (placesAhead && options.loadsSheetAndImage === true) {
+      for (const policy of policies) {
+        const gaps = visitorGaps(policy)
+        const at = policy.open?.start ?? 0
+        if (gaps.directives.length > 0) note(state, at, warning(path, words.pageMetaPolicyVisitor(page.lineAt(at), gaps.directives, gaps.shows)))
+      }
+    }
     if (existingLink === undefined) {
       const at = Math.max(page.headEnd, base?.open?.end ?? 0)
       place(at, `<link rel="orivon-manifest" href="${manifestHref(folderAt(state, at))}">`, 1)
@@ -225,11 +252,12 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
       const href = existingLink.attrs.get('href') ?? ''
       if (!leadsToManifest(href, folderAt(state, existingLink.open.start))) note(state, existingLink.open.start, warning(path, words.pageManifestLinkElsewhere(page.lineAt(existingLink.open.start), href)))
     }
-    if (options.aheadOfCode !== undefined) {
+    if (holdsAlready && loadsPlacedAt !== undefined) note(state, loadsPlacedAt, problem(path, words.pageVisitorTwice(page.lineAt(loadsPlacedAt), options.placedScript ?? '')))
+    else if (options.aheadOfCode !== undefined) {
       const at = firstCode?.open?.start ?? page.headEnd
-      splices.push({ from: at, to: at, text: options.aheadOfCode, rank: 0 })
+      place(at, typeof options.aheadOfCode === 'string' ? options.aheadOfCode : options.aheadOfCode(folderAt(state, at)), 0)
     }
-    if (options.firstInBody !== undefined) splices.push({ from: page.bodyStart, to: page.bodyStart, text: options.firstInBody, rank: 2 })
+    if (options.firstInBody !== undefined && !holdsAlready) splices.push({ from: page.bodyStart, to: page.bodyStart, text: options.firstInBody, rank: 2 })
     for (const [element, edit] of state.tags) if (element.open !== undefined) splices.push(...tagSplices(source, element, element.open, edit))
   }
   return {
