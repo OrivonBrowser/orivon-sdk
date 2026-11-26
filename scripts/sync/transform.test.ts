@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MANIFEST } from './manifest.ts'
-import { applyTransforms, contractsPackage, jsonAttributes, standardCodeSibling, tsSpecifiers } from './transform.ts'
+import { applyTransforms, contractsPackage, jsonAttributes, policySibling, standardCodeSibling, tsSpecifiers } from './transform.ts'
 import type { TransformContext } from './transform.ts'
 
 const STANDARDS: TransformContext = { from: 'src/standards/x.ts', to: 'packages/standards/src/x.ts' }
@@ -208,6 +208,47 @@ describe('standardCodeSibling', () => {
       ''
     ].join('\n')
     expect(standardCodeSibling(same, STANDARDS)).toBe(same)
+  })
+})
+
+describe('policySibling', () => {
+  const SERVE: TransformContext = { from: 'src/loader/serve/path.ts', to: 'packages/sdk/src/synced/path.ts' }
+
+  it('turns a path into the broker policy folder into a sibling, in an import, a type import and an export from', () => {
+    expect(policySibling([
+      "import { canonicalAssetPath } from '../../broker/policy/canonical-path.js'",
+      "import type { PinRecord } from '../../broker/policy/pin.js'",
+      "export { isPinnedPath } from '../../broker/policy/pin.js'",
+      ''
+    ].join('\n'), SERVE)).toBe([
+      "import { canonicalAssetPath } from './canonical-path.js'",
+      "import type { PinRecord } from './pin.js'",
+      "export { isPinnedPath } from './pin.js'",
+      ''
+    ].join('\n'))
+  })
+
+  it('resolves the specifier against the file, so a file of another depth and the policy folder\'s own files read it right', () => {
+    expect(policySibling("import { a } from '../broker/policy/address.js'\n", { from: 'src/loader/x.ts', to: 'packages/sdk/src/synced/x.ts' })).toBe("import { a } from './address.js'\n")
+    expect(policySibling("import { a } from './address.js'\n", POLICY)).toBe("import { a } from './address.js'\n")
+  })
+
+  it('leaves a file of another folder, one inside a deeper folder of the policy, a comment and a string alone', () => {
+    const same = [
+      "import { a } from '../../contracts/index.js'",
+      "import { b } from '../../broker/policy/deeper/b.js'",
+      "import { c } from '../../broker/other/c.js'",
+      "// import { d } from '../../broker/policy/d.js'",
+      "const note = \"from '../../broker/policy/e.js'\"",
+      ''
+    ].join('\n')
+    expect(policySibling(same, SERVE)).toBe(same)
+  })
+
+  it('is idempotent, and with the specifier transform last reads as the .ts sibling', () => {
+    const once = policySibling("import { a } from '../../broker/policy/pin.js'\n", SERVE)
+    expect(policySibling(once, SERVE)).toBe(once)
+    expect(applyTransforms("import { a } from '../../broker/policy/pin.js'\n", ['contractsPackage', 'policySibling', 'tsSpecifiers'], SERVE)).toBe("import { a } from './pin.ts'\n")
   })
 })
 

@@ -1,0 +1,35 @@
+// What `preview` prints: what it is and what it is not, a line for each request, and the problems that stop it. The
+// sentences of a response body are here too: nothing else in src/ holds one.
+import { withCodePoints } from './bundle.ts'
+import { shown } from './shared.ts'
+
+/** The first line: the folder, the address and the Orivon whose way of answering a path the files of this package were taken from. */
+export const previewServing = (site: string, address: string, orivon: string): string => `Serving ${site} at ${address} the way ${orivon} answers an installed site`
+export const previewOpen = 'Open that address in Orivon. Ctrl+C stops it.'
+/** What it is not: the three things an installed site has that a served folder does not. */
+export const previewNot = 'It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.'
+
+/** Why the file answered is not the one the path names: the root, a route with no file (a navigation), or a root moved to an entry in a folder. */
+export const previewWhyRoot = 'the entry'
+export const previewWhyRoute = 'the entry: no file at this path'
+export const previewWhyMoved = 'the entry is in a folder: the address moves there'
+
+const MOST = 100
+
+/** A request target as one line shows it: cut at 100 characters, and anything but printable ASCII written as its code point, so a request cannot write to the terminal. */
+const targetOf = (target: string): string => withCodePoints(target.length > MOST ? `${target.slice(0, MOST)}...(${String(target.length)} chars)` : target)
+
+/** `GET /about/  200  about/index.html (why)`: the request, what answered it, and why when it is not the file the path names. A refusal names no file. */
+export const previewRequest = (method: string, target: string, status: number, file?: string, why?: string): string =>
+  `${method} ${targetOf(target)}  ${String(status)}${file === undefined ? '' : `  ${file}`}${why === undefined ? '' : ` (${why})`}`
+
+/** The body of a refusal, as the browser words its own. */
+export const previewDenied = (reason: string): string => `Orivon: ${reason}`
+export const previewGone = 'the file is no longer in the site folder'
+export const previewLinked = 'the file is now a symbolic link, which the folder held none of when it was read'
+export const previewOutside = 'the file is no longer inside the site folder'
+
+export const previewPortInUse = (port: number): string =>
+  `port ${String(port)} on 127.0.0.1 is in use, so nothing was started: stop what holds it, or give another with --port (Orivon keeps a site's grant for its address, so a changed port asks again)`
+export const previewPortInvalid = (got: string): string => `--port is ${shown(got)}, which is not a whole number from 1024 to 65535`
+export const previewListenFailed = (port: number, reason: string): string => `cannot listen on 127.0.0.1:${String(port)}: ${reason}`

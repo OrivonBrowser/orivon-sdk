@@ -28,10 +28,15 @@ describe('MANIFEST', () => {
     expect(standards.find((entry) => entry.from === 'src/standards/official/*.json')).toMatchObject({ to: 'packages/standards/src/official/', transforms: [] })
   })
 
-  it('lists the five files of the browser\'s bundle hash for the command line, beside one another in its synced folder', () => {
+  it('lists the files of the browser\'s bundle hash and of its path decision for the command line, beside one another in its synced folder', () => {
+    const hash = ['bundle-hash', 'canonical-path', 'windows-device-names', 'bytes', 'errors'].map((name) => `src/broker/policy/${name}.ts`)
+    const decision = ['pin', 'origin', 'own-property', 'address', 'address-ranges', 'address-parse', 'canonical-host', 'extension-id'].map((name) => `src/broker/policy/${name}.ts`)
     const bundle = MANIFEST.filter((entry) => entry.to === 'packages/sdk/src/synced/')
-    expect(bundle.map((entry) => entry.from)).toEqual(['bundle-hash', 'canonical-path', 'windows-device-names', 'bytes', 'errors'].map((name) => `src/broker/policy/${name}.ts`))
-    for (const entry of bundle) expect(entry, entry.from).toMatchObject({ to: 'packages/sdk/src/synced/', transforms: ['contractsPackage', 'tsSpecifiers'] })
+    expect(bundle.map((entry) => entry.from)).toEqual([...hash, ...decision, 'src/loader/serve/path.ts', 'src/loader/serve/content-type.ts'])
+    for (const entry of bundle) {
+      const expected = entry.from === 'src/loader/serve/path.ts' ? ['contractsPackage', 'policySibling', 'tsSpecifiers'] : ['contractsPackage', 'tsSpecifiers']
+      expect(entry, entry.from).toMatchObject({ to: 'packages/sdk/src/synced/', transforms: expected })
+    }
   })
 
   it('takes the Store site\'s reader of a listing and the two files it imports, unchanged, from the Store checkout', () => {
