@@ -19,5 +19,9 @@ export const pageNoManifestLink = (tag: string): string =>
   `has no ${tag}: Orivon reads a site's manifest only after it sees that link in a page, so when a visitor opens the site at this page it is an ordinary web page and nothing the manifest declares is asked for: add the link to the <head>`
 export const pageMore = (count: number): string => `and ${String(count)} more of this kind on this page`
 export const pagesNoManifestLinkMore = (count: number): string => `and ${counted(count, 'more page')} with no orivon-manifest link`
+/** `tags` are the two script tags for this page, as `build` writes them for a page in its folder. */
+export const pageNoVisitor = (tags: string): string =>
+  `has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put ${tags} in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the five files of the gate/ folder of @orivon/site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon-sdk.json says you want none`
+export const pagesNoVisitorMore = (count: number): string => `and ${counted(count, 'more page')} with no visitor page`
 export const pagePolicyNotRecorded = (target: string): string =>
   `pages: ${target} was synced before the script sources it serves a site's pages with were recorded, so no page is checked for a script that ${NOT_IN_ORIVON}: check against a later Orivon with --target`

@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- A site with no build step carries the visitor page too. The `site` template copies the five files of `@orivon/site`'s `gate/` folder into
+  `site/orivon-gate/` and its `index.html` holds the two tags and the `<noscript>` text exactly as `build` writes them for a page at the
+  root; `init` in a plain HTML project copies the five files into the site folder it found and prints the tags to add, editing no page.
+  `doctor` holds the five files to the installed package's, naming the ones that differ or are missing; `check` of a project with no
+  `build` and no integration hints once on each page that has none (the first three, then a count), says nothing when `gate` is `off`,
+  and warns of a file of the five that a page carrying them lacks. The template's frozen CID changes.
 - `orivon-sdk preview` serves the site folder on `127.0.0.1` (port 4781, or `--port`) and answers each path as Orivon answers an installed site:
   the decision is the browser's own `src/loader/serve/path.ts`, taken by the sync at the commit the SDK is already synced at with the files it
   imports and `content-type.ts`, over the files `hash` walks, so the root, a file, a route a page load names and a refusal are what Orivon

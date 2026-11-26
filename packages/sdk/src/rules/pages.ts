@@ -16,6 +16,7 @@ import type { CompatEntry } from '../compat.ts'
 import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { declaredIntegrations } from '../manifest-read.ts'
+import type { Site } from '../site.ts'
 import * as words from '../words.ts'
 import type { Context } from './context.ts'
 
@@ -64,6 +65,9 @@ function admitsOtherHosts (sources: readonly string[]): boolean {
 export function refusesOtherHostScripts (target: CompatEntry): boolean {
   return target.pagePolicy !== undefined && !admitsOtherHosts(target.pagePolicy.scriptSources)
 }
+
+/** The pages of the site folder: the HTML files the bundle holds, but the text of the visitor page, which is the SDK's and holds no script and no manifest link on purpose. */
+export const pagesOf = (site: Site): string[] => site.files().filter((path) => PAGE.test(path) && isBundled(path) && !isVisitorFile(path))
 
 /** The first `MOST_OF_A_KIND` of each kind, in the order found, then one line for the rest of each kind, at the level of its kind. */
 function limited (found: readonly Found[], path: string): Finding[] {
@@ -132,8 +136,7 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
  * records none gets one hint and no page is read, since every sentence below says what that policy refuses.
  */
 export function pageRules (ctx: Context): Finding[] {
-  // The visitor page's noscript.html is the SDK's text, not a page of the site: it holds no script and no manifest link on purpose.
-  const pages = ctx.site.files().filter((path) => PAGE.test(path) && isBundled(path) && !isVisitorFile(path))
+  const pages = pagesOf(ctx.site)
   if (pages.length === 0) return []
   const policy = ctx.target.pagePolicy
   if (policy === undefined) return [hint('.', words.pagePolicyNotRecorded(nameOf(ctx.target)))]

@@ -189,6 +189,20 @@ describe('the sentences the command line prints', () => {
     expect(words.configGateMount('repo')).toBe('gate.mount must be the path the site is served under on an ordinary host: it starts with "/" and holds no "?" or "#", such as "/repo", got "repo"')
     expect(words.configGateUnchecked('ENOENT')).toBe('gate.address and gate.mount cannot be checked, since the visitor page\'s script could not be read from @orivon/site: ENOENT')
     expect(words.reachVisitorNoAddress).toBe('gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon: write one in orivon-sdk.json, as "gate": { "address": "mysite.eth" }, with the .eth name or the ipfs:// or ipns:// address the site is published at (a visitor on a gateway or an .eth gateway needs none)')
+    expect(words.pageNoVisitor('<script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>')).toBe('has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script> in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the five files of the gate/ folder of @orivon/site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon-sdk.json says you want none')
+    expect(words.pagesNoVisitorMore(1)).toBe('and 1 more page with no visitor page')
+    expect(words.pagesNoVisitorMore(4)).toBe('and 4 more pages with no visitor page')
+    expect(words.reachVisitorFileMissing('orivon-gate/gate.css')).toBe('loads the visitor page, whose five files are copied together from the gate/ folder of @orivon/site, and orivon-gate/gate.css is not in the site folder: copy it again from there')
+    expect(words.doctorVisitorSame('site/orivon-gate')).toBe('site/orivon-gate/ holds the SDK\'s own copy of its five files')
+    expect(words.doctorVisitorDiffers('site/orivon-gate', ['gate.js'], [], false)).toBe('site/orivon-gate/: gate.js differs from the SDK\'s own copy: copy the five files again from the gate/ folder of @orivon/site')
+    expect(words.doctorVisitorDiffers('out/site/orivon-gate', ['core.js', 'gate.js', 'gate.css'], ['noscript.html'], true)).toBe('out/site/orivon-gate/: core.js, gate.js and gate.css differ from the SDK\'s own copy and noscript.html is missing: run orivon-sdk build again')
+    expect(words.initVisitorCopied('public/orivon-gate')).toBe('copied the visitor page\'s five files into public/orivon-gate/')
+    expect(words.initVisitorTags('public', '<tags>')).toEqual([
+      'add these two tags to the <head> of each page of public/, ahead of its first script or style sheet, and the text of public/orivon-gate/noscript.html first in its <body> (init edits no page):',
+      '  <tags>',
+      'a page in a folder takes one ../ before orivon-gate for each folder; orivon-sdk check names each page that has none of it, and "gate": "off" in orivon-sdk.json says you want none'
+    ])
+    expect(words.initVisitorTaken).toBe('has other content than the visitor page, which init copies into a folder of this name in the site and never over a file of yours: rename this folder, then run init again')
   })
 })
 

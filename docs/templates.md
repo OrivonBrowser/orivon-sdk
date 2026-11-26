@@ -24,7 +24,7 @@ What the hostings mean: [hosting.md](hosting.md). The integration types, templat
 
 - **Every template but `component-rust`** is plain JavaScript or JSON. They have no build.
 - **`component-rust`** needs a Rust toolchain and jco. Its README names them with their versions.
-- **`site`** declares no integration, so `test` has nothing to run, `listing` has nothing to draft and `dev` says how to serve the folder and open it in Orivon. Its own test runs with vitest.
+- **`site`** declares no integration, so `test` has nothing to run, `listing` has nothing to draft and `dev` says how to serve the folder and open it in Orivon. Its own test runs with vitest. Its page carries the visitor page, the five files in `site/orivon-gate/`, which `doctor` holds to the package's own.
 - **`npm run smoke`** skips the `component-rust` build and checks that `check` reports only the module the build would write, and that `pack` and `listing` refuse until it is built.
 
 ## After `init`

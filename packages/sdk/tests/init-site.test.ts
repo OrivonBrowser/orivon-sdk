@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, wri
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { VISITOR_FILES, visitorBytes, visitorTags } from '../src/bundle/visitor.ts'
 import { parseConfig } from '../src/config.ts'
 import type { Config } from '../src/config.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
@@ -224,6 +225,57 @@ describe('init in a project, with plain HTML', () => {
     expect(ran.out.slice(-4)).toEqual(words.initNextSite(false))
     expect(words.initNextSite(false)).toEqual(['Next:', '  orivon-sdk hash', '  orivon-sdk check', '  orivon-sdk dev'])
     expect(ran.out.some((line) => line.startsWith('build:') || line.startsWith('dev:'))).toBe(false)
+  })
+
+  it('copies the five files of the visitor page into the site folder, says how to add the two tags to a page and the text first in its body, and edits no page', async () => {
+    const root = copyOf('plain')
+    writeFileSync(join(root, 'public', 'index.html'), '<!doctype html>\n<title>a</title>\n')
+    const before = snapshot(root)
+    const ran = await init(root)
+    expect(ran.code).toBe(0)
+    for (const name of VISITOR_FILES) expect(readFileSync(join(root, 'public/orivon-gate', name)).equals(visitorBytes(name)), name).toBe(true)
+    const after = snapshot(root)
+    for (const page of ['public/index.html', 'public/style.css', 'package.json']) expect(after[page], page).toBe(before[page])
+    expect(Object.keys(after).filter((path) => !(path in before)).sort()).toEqual(['orivon-sdk.json', 'public/.well-known/orivon.json', ...VISITOR_FILES.map((name) => `public/orivon-gate/${name}`)].sort())
+    const lines = words.initVisitorTags('public', visitorTags('', { mode: 'page' }))
+    expect(lines[1]).toBe('  <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>')
+    expect(ran.out.slice(ran.out.indexOf(words.initVisitorCopied('public/orivon-gate')))).toEqual([words.initVisitorCopied('public/orivon-gate'), ...lines, ...words.initNextSite(false)])
+  })
+
+  it('is told by check, right after, which page has none of it', async () => {
+    const root = copyOf('plain')
+    await init(root)
+    const checked: string[] = []
+    await main(['check'], { cwd: root, env: NO_ENV, out: (line) => checked.push(line), err: () => undefined })
+    expect(checked.filter((line) => line.includes('visitor page'))).toEqual([words.findingLine({ level: 'hint', file: 'index.html', what: words.pageNoVisitor(visitorTags('', { mode: 'page' })) })])
+  })
+
+  it('writes nothing and says which folder when the site already holds an orivon-gate/ with other content, and takes one that holds the package\'s own files', async () => {
+    const root = copyOf('plain')
+    mkdirSync(join(root, 'public', 'orivon-gate'))
+    writeFileSync(join(root, 'public', 'orivon-gate', 'core.js'), 'mine\n')
+    const before = snapshot(root)
+    const ran = await init(root)
+    expect(ran.out).toEqual([words.findingLine({ level: 'problem', file: 'public/orivon-gate', what: words.initVisitorTaken })])
+    expect(ran.code).toBe(1)
+    expect(snapshot(root)).toEqual(before)
+    writeFileSync(join(root, 'public', 'orivon-gate', 'core.js'), visitorBytes('core.js'))
+    expect((await init(root)).code).toBe(0)
+  })
+
+  it('refuses an orivon-gate that is a file, since nothing can be copied into it', async () => {
+    const root = copyOf('plain')
+    writeFileSync(join(root, 'public', 'orivon-gate'), 'mine\n')
+    const before = snapshot(root)
+    expect((await init(root)).out).toEqual([words.findingLine({ level: 'problem', file: 'public/orivon-gate', what: words.initVisitorTaken })])
+    expect(snapshot(root)).toEqual(before)
+  })
+
+  it('copies nothing for a framework with a build, whose pages `build` gives the visitor page', async () => {
+    const root = copyOf('vite')
+    expect((await init(root)).code).toBe(0)
+    expect(existsSync(join(root, 'orivon-gate'))).toBe(false)
+    expect(existsSync(join(root, 'public', 'orivon-gate'))).toBe(false)
   })
 
   it('will not make the project folder the site: its package.json and node_modules would go into the bundle', async () => {

@@ -44,6 +44,8 @@ export interface FittedPage {
   /** The files the page now refers to, to write beside it. */
   files: PageFile[]
   findings: Finding[]
+  /** Set when the page already loads `options.placedScript`: it carries what `options.aheadOfCode` would place. */
+  holdsPlaced?: true
 }
 
 /** The attributes of each element that a browser follows as an address, and so may run when it is a `javascript:` one. */
@@ -263,6 +265,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   return {
     text: bom + applySplices(source, splices),
     files: [...state.files].map(([filePath, fileText]) => ({ path: filePath, text: fileText })),
-    findings: state.found.sort((left, right) => left.at - right.at).map((one) => one.finding)
+    findings: state.found.sort((left, right) => left.at - right.at).map((one) => one.finding),
+    ...(loadsPlacedAt === undefined ? {} : { holdsPlaced: true as const })
   }
 }
