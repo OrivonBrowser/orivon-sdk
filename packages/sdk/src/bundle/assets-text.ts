@@ -1,21 +1,11 @@
 // Replaces the manifest's `assets` array inside its text and touches nothing else: the developer's key order, spacing
 // and line breaks stay, so a rerun of hash on a site that has not changed writes nothing.
-import { indentBefore, members, unitOf } from './json-text.ts'
+import { indentBefore, members, unitOf, withoutMember } from './json-text.ts'
 import type { Member } from './json-text.ts'
 
 function render (assets: readonly string[], multiline: boolean, keyIndent: string, unit: string): string {
   if (!multiline) return `[${assets.map((asset) => JSON.stringify(asset)).join(', ')}]`
   return `[\n${assets.map((asset) => `${keyIndent}${unit}${JSON.stringify(asset)}`).join(',\n')}\n${keyIndent}]`
-}
-
-/** `text` without the member at `index`, with the comma that joined it to its neighbour. */
-function without (text: string, all: readonly Member[], index: number): string {
-  const member = all[index] as Member
-  const next = all[index + 1]
-  const previous = all[index - 1]
-  if (next !== undefined) return text.slice(0, member.keyStart) + text.slice(next.keyStart)
-  if (previous !== undefined) return text.slice(0, previous.valueEnd) + text.slice(member.valueEnd)
-  return text.slice(0, member.keyStart) + text.slice(member.valueEnd)
 }
 
 /**
@@ -37,7 +27,7 @@ export function withAssets (text: string, assets: readonly string[]): string {
       parsed = undefined
     }
     if (Array.isArray(parsed) && parsed.length === assets.length && parsed.every((item, at) => item === assets[at])) return text
-    if (assets.length === 0) return without(text, all, index)
+    if (assets.length === 0) return withoutMember(text, all, index)
     const keyIndent = indentBefore(text, member.keyStart) ?? ''
     return text.slice(0, member.valueStart) + render(assets, old.includes('\n'), keyIndent, unit) + text.slice(member.valueEnd)
   }

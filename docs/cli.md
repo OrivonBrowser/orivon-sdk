@@ -5,6 +5,7 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | Command | Use it to | Writes |
 |---|---|---|
 | [`init`](#init) | Start a project from a template | The project folder |
+| [`build`](cli-site.md#build) | Build a framework's site | `<out>/site`, `<out>/build.json` |
 | [`check`](#check) | Read the manifest as the browser does | Nothing |
 | [`doctor`](#doctor) | See what your computer is missing | Nothing |
 | [`hash`](#hash) | Declare the bundle and print its hash | `assets[]`, each module's `hash`, the ddoc |
@@ -13,13 +14,12 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | [`test`](#test) | Run the official vectors in Node | Nothing |
 | [`dev`](#dev) | Keep the hash fresh and load the folder in Orivon | What `hash` writes |
 
-The usage and the one-line description of each command are the ones `orivon-sdk help` prints. `scripts/docs.test.ts` fails when this page and `help` differ.
+The usage and description of each command are the ones `orivon-sdk help` prints, and `scripts/docs.test.ts` fails when a page differs.
 
 Where to look for more:
 
 - **What each command checks, writes and prints:** [`packages/sdk/commands.md`](../packages/sdk/commands.md).
 - **The project file's keys:** [`packages/sdk/README.md`](../packages/sdk/README.md).
-- **Every sentence a command prints:** `packages/sdk/src/words.ts` and the files of `packages/sdk/src/words/`.
 
 ## How a command line reads
 
@@ -45,8 +45,8 @@ orivon-sdk init <dir> --template <name> [--<question> <answer>]... [--yes]
 
 > write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing
 
-- **Options:** `--template` names a folder of `templates/`. `--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`). A flag the template does not ask is a usage error. One left out is asked at a terminal (an empty line takes the default). The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).
-- **Piped answers:** when standard input is a pipe or a file, each question no flag answers takes the next line, one per question in the order the terminal asks them (`printf 'com.acme.names\nAcme names\n.acme\nNAMES_0_3\n' | orivon-sdk init names --template name-resolution`). Each question is written with its answer. An empty line takes the default, and so does each question left once the input has ended, or when nothing is on it (`< /dev/null`). A refused line is exit 1: nobody is there to ask again. `--yes` asks nothing and reads nothing, which is how a script takes every default.
+- **Options:** `--template` names a folder of `templates/`. `--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`). A flag the template does not ask is a usage error. One left out is asked at a terminal. The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).
+- **Piped answers:** when standard input is a pipe or a file, each question no flag answers takes the next line, one per question in the order the terminal asks them (`printf 'com.acme.names\nAcme names\n.acme\nNAMES_0_3\n' | orivon-sdk init names --template name-resolution`). An empty line takes the default, and so does each question left once the input has ended, or when nothing is on it (`< /dev/null`). A refused line is exit 1: nobody is there to ask again. `--yes` asks nothing and reads nothing, which is how a script takes every default.
 - **Writes:** the project into `<dir>`, which must not exist or hold nothing but `.git`, `.gitattributes`, `.gitkeep` and `.keep`, so `git init` can come first. It copies the page runtime in, runs `hash` and prints the next three commands, after a warning for each address of the manifest still on a placeholder host (`example.com`, `example.net` or `example.org`: `--suggest` answers a search template's second one). The paths it prints are relative to `<dir>`.
 - **Exit 1:** a refused answer or folder, with nothing written.
 - **Exit 2:** a missing or unknown template, `--template` given twice, or a flag the template does not ask.
@@ -160,9 +160,10 @@ orivon-sdk dev [--no-watch] [--recipe] [--config <path>]
 - `out` is where `pack` writes, and it must lie outside `site`.
 - `orivon` is optional and sets the default `--target`: a commit prefix that the compatibility table lists (or a release version, for an entry that records one: none does yet), or the newest entry when it is left out.
 - `listing` holds the fields of the Store listing that are yours.
+- `build`, `manifest`, `dev` and `gate` are for a site a build makes: [cli-site.md](cli-site.md#the-build-section).
 - A key not in that list is a problem.
 
-The table of keys is in the [package page](../packages/sdk/README.md).
+The table of keys: the [package page](../packages/sdk/README.md).
 
 `listing.git` is the address of your source that a provider reads and the `reproduce` line clones, so it is held to what `git clone` does with no account:
 

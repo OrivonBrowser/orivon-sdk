@@ -134,7 +134,7 @@ flowchart LR
 
 ## Documentation
 
-These are the thirteen developer pages, each true for the Orivon named at the top of this page.
+These are the fourteen developer pages, each true for the Orivon named at the top of this page.
 
 | | Page | Read it to |
 |---|---|---|
@@ -151,6 +151,7 @@ These are the thirteen developer pages, each true for the Orivon named at the to
 | | [Getting judged](docs/getting-judged.md) | Know how a Web3 Score provider rates you |
 | | [Versioning](docs/versioning.md) | Match an SDK version to an Orivon |
 | **Look up** | [The command line](docs/cli.md) | Find every command, flag and exit code |
+| | [The commands of a site](docs/cli-site.md) | Build a site with your framework and turn its output into the folder Orivon runs |
 
 ### In Orivon's own documentation
 

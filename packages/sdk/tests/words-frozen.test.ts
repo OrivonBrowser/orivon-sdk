@@ -8,6 +8,7 @@ const HELP = [
   '',
   '  init <dir> --template <name> [--<question> <answer>]... [--yes]                                write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing',
   '  init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]   add Orivon to the project in this folder: detect its framework and write orivon-sdk.json and orivon.json',
+  '  build [--no-run] [--config <path>]                                                             run the project\'s build command, copy its output to <out>/site, fit its pages and declare the bundle; --no-run builds from an output already there',
   '  check [--target <commit|version>] [--score-hints] [--config <path>]                            read the manifest the way the browser does and say what it refuses',
   '  doctor [--config <path>]                                                                       check this computer and this project folder',
   '  hash [--check] [--config <path>]                                                               write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale',
@@ -82,5 +83,31 @@ describe('the sentences the command line prints', () => {
     expect(words.pageMetaPolicyStrictDynamic(11)).toBe('line 11: the script-src of this meta policy has \'strict-dynamic\', which ignores \'self\', so the files the scripts were moved to are refused by it: remove the policy from the page')
     expect(words.pageMetaPolicyUnpatched(12)).toBe('line 12: the script-src of this meta policy has no \'self\' and could not be edited where it is written, so the files the scripts were moved to are refused by it: add \'self\' to it')
     expect(words.pageFileTaken).toBe('has other content, and fitting the pages of this site would write a file of this name: nothing was written; rename this file')
+  })
+
+  it('words what build says and what the commands that read its site say of a stale tree, as it always will', () => {
+    expect(words.buildNone('site')).toBe('orivon-sdk.json has no build section, so "site" is the site as it is and there is nothing to build: orivon-sdk hash declares it')
+    expect(words.buildRunning('vite build')).toBe('> vite build')
+    expect(words.buildCommandFailed('vite build', 3)).toBe('build.command "vite build" exited with 3, so nothing was copied: fix what it printed above, then run orivon-sdk build again')
+    expect(words.buildCommandSignal('vite build', 'SIGKILL')).toBe('build.command "vite build" was ended by SIGKILL, so nothing was copied: run orivon-sdk build again')
+    expect(words.buildCommandNotStarted('vite build', 'spawn /bin/sh ENOENT')).toBe('build.command "vite build" could not be started: spawn /bin/sh ENOENT')
+    expect(words.buildNoOutput).toBe('is not a folder, so the build command wrote nothing there: set build.output in orivon-sdk.json to the folder it writes')
+    expect(words.buildNoOutputNoRun).toBe('is not a folder, and --no-run runs no command: build the site first, or run orivon-sdk build without --no-run')
+    expect(words.buildNoEntry('index.html')).toBe('holds no "index.html", the entry page the manifest names: set entry in the manifest source, or build.output in orivon-sdk.json to the folder the build writes')
+    expect(words.buildSourceMissing).toBe('is missing: it is the manifest that orivon-sdk build writes into the site as .well-known/orivon.json, and orivon-sdk init writes one; manifest in orivon-sdk.json names another file')
+    expect(words.buildSourceAssets).toBe('has assets, which orivon-sdk build writes from the files of the site: remove assets from the manifest source')
+    expect(words.buildManifestReplaced('orivon.json')).toBe('was replaced by orivon.json at the root of the project, the one manifest source orivon-sdk build reads: a copy in a folder the build reads from, such as public/, is never read')
+    expect(words.buildCopied('dist', 'out/site', 14)).toBe('Copied dist to out/site: 14 files')
+    expect(words.buildCopied('dist', 'out/site', 1)).toBe('Copied dist to out/site: 1 file')
+    expect(words.buildNoPages).toBe('The output holds no HTML page, so no page was prepared')
+    expect(words.buildAllFit(1)).toBe('The page already fits, with the link to the manifest written')
+    expect(words.buildAllFit(4)).toBe('All 4 pages already fit, with the link to the manifest written')
+    expect(words.buildPrepared(1, 2, 0)).toBe('Prepared 1 page: inline scripts moved into 2 files')
+    expect(words.buildPrepared(3, 1, 1)).toBe('Prepared 3 pages: inline scripts moved into 1 file and on... attributes moved into 1 file')
+    expect(words.buildPrepared(2, 0, 0)).toBe('Prepared 2 pages: nothing to move, the link to the manifest written')
+    expect(words.buildFirst).toBe('is missing, so nothing says the site folder was built from this project as it stands: run orivon-sdk build first')
+    expect(words.buildRecordUnreadable('it is not JSON')).toBe('is not a record orivon-sdk build wrote (it is not JSON): run orivon-sdk build again')
+    expect(words.buildChanged([words.buildOutputFolder('dist')])).toBe('the build output dist changed since orivon-sdk build made the site folder: run orivon-sdk build again')
+    expect(words.configOutInOutput('dist/pack', 'dist')).toBe('out "dist/pack" is inside build.output "dist": the copy of the output would be copied into itself, so set out to a folder beside the output')
   })
 })

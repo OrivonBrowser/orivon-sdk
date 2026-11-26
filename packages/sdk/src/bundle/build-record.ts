@@ -1,0 +1,100 @@
+// `<out>/build.json`: what `build` made the site folder from, as digests, and the check that a command which reads the
+// built site makes first, so a tree built from an older manifest or output never passes for the one that is there now.
+import { createHash } from 'node:crypto'
+import { readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { DEFAULTS, loadConfig } from '../config.ts'
+import type { Config } from '../config.ts'
+import { isFields, problem } from '../findings.ts'
+import type { Finding } from '../findings.ts'
+import type { Io } from '../main.ts'
+import * as words from '../words.ts'
+import { walkSite } from './walk.ts'
+import type { BundleFile } from './walk.ts'
+
+export const RECORD_FILE = 'build.json'
+
+export interface BuildRecord {
+  sdk: string
+  /** The digest of the manifest source's bytes. */
+  manifest: string
+  /** The digest of the output folder: see `outputDigest`. */
+  output: string
+  /** The bundle hash of the site folder. */
+  site: string
+}
+
+const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex')
+
+/** The digest of `bytes`, as the record writes it. */
+export const digestOf = (bytes: Buffer): string => `sha256:${sha256(bytes)}`
+
+/** The manifest source of a project with a `build`: the file `manifest` names, `orivon.json` when it names none. */
+export const sourceNameOf = (config: Config): string => config.manifest ?? DEFAULTS.manifest
+
+/** The digest of `files`: each as its path and the hash of its content on a line of their own, in the order given (the order of their canonical paths). */
+export const digestOfFiles = (files: readonly BundleFile[]): string => digestOf(Buffer.from(files.map((file) => `${file.relative}\0${sha256(readFileSync(file.absolute))}\n`).join(''), 'utf8'))
+
+/** The digest of the output folder at `folder`: of each file the bundle would hold. Undefined when `folder` is no folder. */
+export function outputDigest (folder: string): string | undefined {
+  try {
+    return statSync(folder).isDirectory() ? digestOfFiles(walkSite(folder).files) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The text `build.json` holds: the same bytes for the same record, with no time and no machine path. */
+export const recordText = (record: BuildRecord): string => `${JSON.stringify(record, null, 2)}\n`
+
+/** The record at `path`, or why it is none. */
+function readRecord (path: string): { record: { manifest: string, output: string } } | { why: string } | undefined {
+  let text: string
+  try {
+    text = readFileSync(path, 'utf8')
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : { why: (error as Error).message }
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return { why: 'it is not JSON' }
+  }
+  if (!isFields(raw) || typeof raw['manifest'] !== 'string' || typeof raw['output'] !== 'string') return { why: 'it holds no manifest and output digest' }
+  return { record: { manifest: raw['manifest'], output: raw['output'] } }
+}
+
+/**
+ * What stops a command that reads the site folder `build` made: no record of a build, one that is not a record, or a manifest
+ * source or output folder that is not what the record says the site was built from. An output folder that is gone is not
+ * stale (a job that kept only `out/`). Nothing for a project with no `build`.
+ */
+export function staleBuild (root: string, config: Config): Finding[] {
+  if (config.build === undefined) return []
+  const file = `${config.out}/${RECORD_FILE}`
+  const read = readRecord(join(root, config.out, RECORD_FILE))
+  if (read === undefined) return [problem(file, words.buildFirst)]
+  if ('why' in read) return [problem(file, words.buildRecordUnreadable(read.why))]
+  const name = sourceNameOf(config)
+  let source: string | undefined
+  try {
+    source = digestOf(readFileSync(join(root, name)))
+  } catch {
+    source = undefined
+  }
+  const output = outputDigest(join(root, config.build.output))
+  const changed = [
+    ...(source === read.record.manifest ? [] : [words.buildManifestSource(name)]),
+    ...(output === undefined || output === read.record.output ? [] : [words.buildOutputFolder(config.build.output)])
+  ]
+  return changed.length === 0 ? [] : [problem(file, words.buildChanged(changed))]
+}
+
+/** Prints what `staleBuild` finds for the project file at `path` (or in the current folder) and says whether there was any: the one call a command makes before it reads the site. */
+export function refuseStale (io: Io, path?: string): boolean {
+  const loaded = loadConfig(io.cwd, path)
+  const found = loaded.config === undefined ? [] : staleBuild(loaded.root, loaded.config)
+  for (const finding of found) io.out(words.findingLine(finding))
+  return found.length > 0
+}

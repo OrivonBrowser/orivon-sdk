@@ -1,0 +1,69 @@
+# The commands of a site
+
+For a developer whose Web3site is made by a framework's own build, this page says what `orivon-sdk build` does and writes, and which commands refuse a site that was not built from the project as it stands.
+
+| Command | Use it to | Writes |
+|---|---|---|
+| [`build`](#build) | Run your build and turn its output into the site folder | `<out>/site`, `<out>/build.json` |
+
+The usage and the one-line description of each command are the ones `orivon-sdk help` prints, and `scripts/docs.test.ts` fails when this page and `help` differ. Every other command, `--config` and the exit codes are in [cli.md](cli.md).
+
+## `build`
+
+```
+orivon-sdk build [--no-run] [--config <path>]
+```
+
+> run the project's build command, copy its output to <out>/site, fit its pages and declare the bundle; --no-run builds from an output already there
+
+For a project whose `orivon-sdk.json` has a `build` section ([below](#the-build-section)); a project without one is told that its site folder is used as it is, and that `hash` declares it (exit 0). What it prints:
+
+```
+> vite build
+Copied dist to out/site: 14 files
+Prepared 1 page: inline scripts moved into 2 files
+Bundle sha256:<64 hex> · 17 files · 183402 bytes
+```
+
+The first line is your build command, followed by what it prints, untouched. The last line is the one `hash` prints. Between them are the files copied and what was done to the pages. A page that needed nothing moved says so, and a warning about a page is printed after that line, before the last.
+
+- **It runs, in order:** your `build.command` through the system shell, in the folder of the project file, with the project's `node_modules/.bin` first on the `PATH` and `NODE_ENV` as you have it; a check of the output folder; the copy; the fitting of each HTML page (an inline script moves into a file beside the page, an `on...=` attribute into a listener file, and the link to the manifest is written); the manifest written from its source; `hash`; and `build.json`.
+- **The command runs with your rights.** `build` runs the command written in `orivon-sdk.json`, as you wrote it, and nothing else.
+- **The output folder** must exist, hold the manifest's entry page (`index.html` unless the manifest source's `entry` names another), hold no symbolic link, and stay inside the file and size limits `hash` holds a folder to. Only the files the bundle holds are copied (a name that starts with a dot is left out, except `.well-known/`), as bytes: no mode and no time is kept.
+- **The manifest** is the source file at the root of the project, copied to `<out>/site/.well-known/orivon.json` without its `$schema`, with every other byte as you wrote it. It must not have `assets`: `build` writes them. A `.well-known/orivon.json` in the output (a `public/` folder copies one) is replaced, with a hint that the source at the root is the one read.
+- **It stops at the first step that fails.** The earlier site folder and its `build.json` stay as they were until the new one is ready; from then on a failure leaves no `build.json`, so the next command says to build first.
+- **`--no-run`** skips the command, for an output a CI job already built. With no output folder it says so.
+- **Exit 1:** a project file or a manifest source that is refused, an output that cannot be copied, pages that cannot be fitted, or a folder that cannot be hashed. **Exit code of the command:** a build command that fails ends `build` with its own exit code and one sentence.
+
+## The build section
+
+```json
+{ "sdk": 1, "build": { "command": "vite build", "output": "dist" }, "manifest": "orivon.json" }
+```
+
+- `build.command` is the command that makes your site, as you run it in the project's folder.
+- `build.output` is the folder it writes, inside the project. It must not be `out` or inside it, must not lie inside `node_modules`, and `out` must not lie inside it: the copy would be copied into itself.
+- `manifest` is the manifest source, a file of the project (`orivon.json` when left out). With `build`, `site` is not set: the site folder is `<out>/site`.
+- `dev` and `gate` are read and checked, and no command uses them in this version.
+- `init` in a project with a framework writes the section and adds the `out` folder to the `.gitignore` it finds.
+
+## A site that was not built from this project
+
+`build` writes `<out>/build.json` beside the site folder:
+
+```json
+{
+  "sdk": "0.0.0",
+  "manifest": "sha256:<64 hex>",
+  "output": "sha256:<64 hex>",
+  "site": "sha256:<64 hex>"
+}
+```
+
+`manifest` is the digest of the manifest source's bytes. `output` is the digest of the output folder: for each file the bundle holds, in the order of their paths, the path and the hash of its content. `site` is the bundle hash. There is no time and no machine path, so two builds of the same source write the same file.
+
+`check`, `hash`, `hash --check` and `pack` read it first. With no `build.json` they say to run `orivon-sdk build` first. When the manifest source or a file of the output is not what the record says, they name which changed and say to run `orivon-sdk build` again. An output folder that is gone (a CI job that kept only `out/`) is not stale, and a project with no `build` is not asked.
+
+---
+
+[All docs](../README.md#documentation) · Previous: [<- The command line](cli.md)

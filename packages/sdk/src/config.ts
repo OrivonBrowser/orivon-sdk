@@ -85,13 +85,18 @@ function insideProblem (key: string, value: unknown, refuse: (key: string, got: 
 
 const folderProblem = (key: string, value: unknown): string | undefined => insideProblem(key, value, words.configFolder)
 
-/** Why `output` cannot be where a build writes, as a sentence: it lies in a `node_modules`, or is `out` or inside it, compared by name whatever the case, as a disk that folds case would. */
+/** Whether every folder of `inner` is, by name and whatever the case (as a disk that folds case would), the folder of `outer` at the same depth: `inner` is `outer` or lies inside it. */
+const lieIn = (inner: string, outer: string): boolean => {
+  const own = inner.toLowerCase().split('/')
+  return outer.toLowerCase().split('/').every((segment, index) => own[index] === segment)
+}
+
+/** Why `output` cannot be where a build writes, as a sentence: it lies in a `node_modules`, or is `out` or inside it, or `out` is inside it, which would copy the copy into itself. */
 export function outputProblem (output: string, out: string | undefined): string | undefined {
-  const own = output.toLowerCase().split('/')
-  if (own.includes('node_modules')) return words.configOutputNodeModules(output)
+  if (output.toLowerCase().split('/').includes('node_modules')) return words.configOutputNodeModules(output)
   if (out === undefined) return undefined
-  const away = out.toLowerCase().split('/')
-  return away.every((segment, index) => own[index] === segment) ? words.configOutputInOut(output, out) : undefined
+  if (lieIn(output, out)) return words.configOutputInOut(output, out)
+  return lieIn(out, output) ? words.configOutInOutput(out, output) : undefined
 }
 
 /** The object at `key` with only the keys `known`, or undefined after a finding for each way it is not one. */

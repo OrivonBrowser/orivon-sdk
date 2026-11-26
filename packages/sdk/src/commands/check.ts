@@ -5,6 +5,7 @@ import type { Site } from '../site.ts'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { findTarget, knownTargets, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
+import { refuseStale } from '../bundle/build-record.ts'
 import { loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import type { Config } from '../config.ts'
 import { countOf, isFields, problem } from '../findings.ts'
@@ -102,6 +103,7 @@ function report (io: Io, findings: readonly Finding[], ending?: Ending): number 
 }
 
 export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry[] = loadCompat()): Promise<number> {
+  if (refuseStale(io, parsed.values['config'])) return 1
   const loaded = loadConfig(io.cwd, parsed.values['config'])
   if (loaded.config === undefined) return report(io, loaded.findings)
   const wanted = parsed.values['target']

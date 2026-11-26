@@ -41,9 +41,16 @@ describe('the build key', () => {
     expect(only({ build: { command: 'x', output: 'web/node_modules/.cache' } })).toEqual([words.configOutputNodeModules('web/node_modules/.cache')])
   })
 
-  it('takes a folder beside out, or one that only starts with the same letters, or one that holds out', () => {
+  it('never has out inside the folder the build writes, whatever the case, because the copy would be copied into itself', () => {
+    expect(only({ build: { command: 'x', output: 'dist' }, out: 'dist/pack' })).toEqual([words.configOutInOutput('dist/pack', 'dist')])
+    expect(only({ build: { command: 'x', output: 'Dist' }, out: 'dist/pack/deep' })).toEqual([words.configOutInOutput('dist/pack/deep', 'Dist')])
+    expect(only({ build: { command: 'x', output: '.output/public' }, out: '.output/public/pack' })).toEqual([words.configOutInOutput('.output/public/pack', '.output/public')])
+    expect(words.configOutInOutput('dist/pack', 'dist')).toBe('out "dist/pack" is inside build.output "dist": the copy of the output would be copied into itself, so set out to a folder beside the output')
+  })
+
+  it('takes a folder beside out, or one that only starts with the same letters', () => {
     expect(only({ build: { command: 'x', output: 'output' } })).toEqual([])
-    expect(only({ build: { command: 'x', output: 'dist' }, out: 'dist/pack' })).toEqual([])
+    expect(only({ build: { command: 'x', output: 'dist' }, out: 'dist-pack' })).toEqual([])
     expect(only({ build: { command: 'x', output: 'dist' }, out: 'pack' })).toEqual([])
     expect(only({ build: { command: 'x', output: '.output/public' } })).toEqual([])
   })

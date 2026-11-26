@@ -11,8 +11,11 @@ A vulnerability in the Orivon browser itself belongs in the browser's own securi
 ## What this repository is, in security terms
 
 This repository's tools read a folder the developer points them at, hash it, pack it and write
-files beside it. The command line has no code yet, so today the exposed surface is the repository's
-guards, which read files under one directory and run nothing.
+files beside it. The command line starts two programs: `orivon-sdk build` runs the command written
+as `build.command` in the project's `orivon-sdk.json`, as written and with the developer's rights,
+so run it only in a project whose `orivon-sdk.json` you trust as you trust its `package.json`
+scripts; and `pack --kubo` runs `ipfs` from the PATH. The repository's guards read files under one
+directory and run nothing.
 
 What the repository does about leaks of its own: `npm run check:no-secrets` refuses a provider
 token, a private key block, a wallet key or a seed phrase in any text file, and
