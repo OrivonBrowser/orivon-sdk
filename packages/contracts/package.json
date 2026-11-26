@@ -10,12 +10,14 @@
     ".": {
       "types": "./index.ts",
       "default": "./index.ts"
-    }
+    },
+    "./manifest.schema.json": "./manifest.schema.json"
   },
   "files": [
     "index.ts",
     "globals.d.ts",
     "src",
+    "manifest.schema.json",
     "surface.txt",
     "wit",
     "README.md",

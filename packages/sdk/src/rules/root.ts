@@ -9,6 +9,7 @@ import type { Finding } from '../findings.ts'
 import { DDOC_PATH, MANIFEST_PATH, fileName } from '../site.ts'
 import * as words from '../words.ts'
 import type { Context } from './context.ts'
+import { capabilitiesRule } from './capabilities.ts'
 import { httpsUrlRejection } from './https-url.ts'
 import { pathFindings } from './paths.ts'
 import { scoreFilesRule } from './score-files.ts'
@@ -57,13 +58,6 @@ export function versionRule (ctx: Context): Finding[] {
 export function entryRule (ctx: Context): Finding[] {
   const entry = ctx.manifest['entry']
   return entry === undefined ? [] : pathFindings(ctx.site, 'entry', entry)
-}
-
-export function capabilitiesRule (ctx: Context): Finding[] {
-  const capabilities = ctx.manifest['capabilities']
-  if (capabilities === undefined) return []
-  const isObject = typeof capabilities === 'object' && capabilities !== null && !Array.isArray(capabilities)
-  return isObject ? [] : [problem(MANIFEST_PATH, words.capabilitiesNotObject(capabilities))]
 }
 
 /** `support`, when present, is an object whose `issues` is one https address, as the manifest reader holds it (`readSupport`); the browser refuses the whole manifest otherwise. */

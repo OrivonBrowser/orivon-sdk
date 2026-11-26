@@ -118,6 +118,15 @@ All notable changes to this repository are recorded here. The format follows
   tarball lacks `SKILL.md`.
 - `scripts/sync/orivon-links.ts`: the step of the sync that writes the synced commit into every link to Orivon's repository
   on the pages, beside the compatibility line.
+- `check` refuses a key inside `capabilities` that the targeted Orivon's manifest reader does not accept, at every level
+  (`capabilities.net.https.connectt`, `capabilities.devices.hid[1].serial`), one finding for each key, where it only asked
+  that `capabilities` be an object. The keys come from `capabilitiesShape` in each new entry of `compat.json`, read at sync
+  time from the four files of the browser's manifest folder that list them (recorded under `scripts/sync/compat-inputs/`);
+  the sync stops when a list moved, when the generator does not place a list, or when a contract names an object member
+  with no list recorded for it. An entry synced before the field existed checks nothing and `check` says so with a hint.
+- `@orivon/contracts` ships `manifest.schema.json`, a JSON Schema for the manifest written by the sync from `interface Manifest`
+  and the same key lists: closed inside `capabilities`, open at the root, as the browser is. `check:synced` rebuilds it and
+  fails on a difference.
 
 ### Changed
 

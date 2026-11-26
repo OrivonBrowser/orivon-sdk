@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { nameOf } from '../src/compat.ts'
 import { problem, warning } from '../src/findings.ts'
 import { rootShapeRule } from '../src/integration-shape.ts'
-import { apiVersionRule, assetsRule, capabilitiesRule, declarationCountsRule, entryRule, idRule, nameRule, supportRule, unlistedAssetsRule, versionRule } from '../src/rules/root.ts'
+import { apiVersionRule, assetsRule, declarationCountsRule, entryRule, idRule, nameRule, supportRule, unlistedAssetsRule, versionRule } from '../src/rules/root.ts'
+import { capabilitiesRule } from '../src/rules/capabilities.ts'
 import { MANIFEST_PATH } from '../src/site.ts'
 import * as words from '../src/words.ts'
 import { REAL, context, withRoot } from './support.ts'
@@ -83,15 +84,6 @@ describe('entryRule', () => {
     expect(entryRule(withRoot((manifest) => { manifest['entry'] = 'a\\b.html' }))).toEqual(bad(words.pathUnsafe('entry', 'a\\b.html')))
     expect(entryRule(withRoot((manifest) => { manifest['entry'] = 'a/%2e%2e/b.html' }))).toEqual(bad(words.pathUnsafe('entry', 'a/%2e%2e/b.html')))
     expect(entryRule(withRoot((manifest) => { manifest['entry'] = 5 }))).toEqual(bad(words.mustBeString('entry', 5)))
-  })
-})
-
-describe('capabilitiesRule', () => {
-  it('wants an object, and leaves an absent one to the shape', () => {
-    expect(capabilitiesRule(withRoot((manifest) => { manifest['capabilities'] = [] }))).toEqual(bad(words.capabilitiesNotObject([])))
-    expect(capabilitiesRule(withRoot((manifest) => { manifest['capabilities'] = null }))).toEqual(bad(words.capabilitiesNotObject(null)))
-    expect(capabilitiesRule(withRoot((manifest) => { delete manifest['capabilities'] }))).toEqual([])
-    expect(rootShapeRule(withRoot((manifest) => { delete manifest['capabilities'] }))).toEqual(bad(words.required('capabilities')))
   })
 })
 

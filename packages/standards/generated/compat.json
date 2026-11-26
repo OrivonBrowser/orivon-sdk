@@ -4129,7 +4129,7 @@
       "commit": "d5f674039e8db871a59d198b8f0d1beb56c61da0",
       "orivonVersion": null,
       "published": false,
-      "syncedAt": "2026-11-25T03:02:28.900Z",
+      "syncedAt": "2026-11-26T15:32:46.207Z",
       "runnable": {
         "account": [
           "page"
@@ -4718,6 +4718,118 @@
             "required": false
           }
         ]
+      },
+      "capabilitiesShape": {
+        "keys": [
+          "net",
+          "fs",
+          "id",
+          "web",
+          "secrets",
+          "media",
+          "trust",
+          "devices",
+          "protocols"
+        ],
+        "below": {
+          "net": {
+            "keys": [
+              "tcp",
+              "udp",
+              "https",
+              "concurrentSockets"
+            ],
+            "below": {
+              "tcp": {
+                "keys": [
+                  "connect",
+                  "listen"
+                ],
+                "below": {
+                  "listen": {
+                    "keys": [
+                      "local",
+                      "network"
+                    ]
+                  }
+                }
+              },
+              "udp": {
+                "keys": [
+                  "bind",
+                  "send"
+                ],
+                "below": {
+                  "bind": {
+                    "keys": [
+                      "local",
+                      "network"
+                    ]
+                  }
+                }
+              },
+              "https": {
+                "keys": [
+                  "connect"
+                ]
+              }
+            }
+          },
+          "fs": {
+            "keys": [
+              "quotaBytes"
+            ]
+          },
+          "id": {
+            "keys": [
+              "curves"
+            ]
+          },
+          "web": {
+            "keys": [
+              "contexts",
+              "embed"
+            ],
+            "below": {
+              "embed": {
+                "keys": [
+                  "origins"
+                ]
+              }
+            }
+          },
+          "secrets": {
+            "keys": []
+          },
+          "media": {
+            "keys": [
+              "camera",
+              "microphone",
+              "screen"
+            ]
+          },
+          "trust": {
+            "keys": [
+              "score"
+            ]
+          },
+          "devices": {
+            "keys": [
+              "hid"
+            ],
+            "below": {
+              "hid": {
+                "keys": [
+                  "vendorId",
+                  "productId",
+                  "usagePage",
+                  "usage"
+                ],
+                "list": true
+              }
+            }
+          }
+        }
       },
       "netNeedShape": [
         {

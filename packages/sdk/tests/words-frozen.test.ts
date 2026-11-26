@@ -32,6 +32,12 @@ describe('the sentences the command line prints', () => {
     expect(words.listingReproduce('https://github.com/acme/names.git', '1.2.3', 'names', '0.0.0', 'bafycid', 'sha256:ab')).toBe('git clone --branch v1.2.3 https://github.com/acme/names.git names && cd names && npx @orivon/sdk@0.0.0 hash && npx @orivon/sdk@0.0.0 pack  # CID bafycid, pkg-hash sha256:ab')
   })
 
+  it('words what check says of a capabilities key the browser would refuse the manifest for, and of an Orivon that records none', () => {
+    expect(words.capabilityKeyUnknown('capabilities.net.https.connectt', ['connect'], 'the targeted Orivon at d5f674039 (no release)')).toBe('capabilities.net.https.connectt is not a key the targeted Orivon at d5f674039 (no release) reads there (it reads "connect"): it refuses the whole manifest')
+    expect(words.capabilityKeyUnknown('capabilities.secrets.all', [], 'the targeted Orivon 0.1.0')).toBe('capabilities.secrets.all is not a key the targeted Orivon 0.1.0 reads there (it reads none): it refuses the whole manifest')
+    expect(words.capabilityKeysNotRecorded('the targeted Orivon 0.1.0')).toBe('capabilities: the targeted Orivon 0.1.0 was synced before the keys it reads inside capabilities were recorded, so none is checked: check against a later Orivon with --target')
+  })
+
   it('words the closing line of check and the steps of dev as they always read', () => {
     expect(words.closing(true)).toBe('The browser\'s install plan runs more checks: turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to see its verdict.')
     expect(words.devFromSource('names', 'site')).toEqual([
