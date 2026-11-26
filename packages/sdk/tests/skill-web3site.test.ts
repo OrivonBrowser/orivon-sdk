@@ -1,0 +1,349 @@
+// What the pages of skills/orivon-web3site/ say, held to what the command prints and answers. The lines the first-run page quotes are
+// the lines `init`, `build`, `check` and `dev` print, asked of a real project and of the words; each sentence the traps page quotes
+// is in the words of the command or of a framework's row, or is the answer of the code that decides it; and what the publishing
+// page says `pack` writes is what `pack` wrote. The shape of the folder is held by scripts/pages.test.ts.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { walkSite } from '../src/bundle/walk.ts'
+import { FRAMEWORKS } from '../src/frameworks.ts'
+import { main } from '../src/main.ts'
+import { answerRequest, holdSite } from '../src/preview/answer.ts'
+import * as words from '../src/words.ts'
+import { NOT_IN_ORIVON } from '../src/words/shared.ts'
+
+const ROOT = join(import.meta.dirname, '..', '..', '..')
+const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8')
+const SKILL = 'skills/orivon-web3site'
+const skill = (name: string): string => read(`${SKILL}/${name}`)
+
+/** Text as two pages that say the same thing compare it: no code marks, one space between words, no case. */
+const plain = (text: string): string => text.replaceAll('`', '').replace(/\s+/g, ' ').toLowerCase()
+
+/** The lines of the first fenced block under `## <title>` of a page. */
+function blockUnder (text: string, title: string): string[] {
+  const start = text.indexOf(`\n## ${title}`)
+  expect(start, title).toBeGreaterThan(-1)
+  const fence = text.indexOf('```\n', start)
+  const end = text.indexOf('\n```', fence + 4)
+  return text.slice(fence + 4, end).split('\n')
+}
+
+/** A line with each number and each 64-digit hash as a placeholder, so a run's lines compare with the example's. */
+const shape = (line: string): string => line.replace(/<64 hex>|[0-9a-f]{64}/g, '#').replace(/\d+/g, 'N').replace(/\bfiles?\b/g, 'file')
+
+interface Ran {
+  code: number
+  out: string[]
+  err: string[]
+}
+
+async function run (cwd: string, ...argv: string[]): Promise<Ran> {
+  const out: string[] = []
+  const err: string[] = []
+  const code = await main(argv, { cwd, env: { PATH: dirname(process.execPath) }, out: (line) => out.push(line), err: (line) => err.push(line) })
+  return { code, out, err }
+}
+
+const made: string[] = []
+afterAll(() => { for (const folder of made.splice(0)) rmSync(folder, { recursive: true, force: true }) })
+
+function write (root: string, files: Readonly<Record<string, string>>): void {
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true })
+    writeFileSync(join(root, name), text)
+  }
+}
+
+function folder (files: Readonly<Record<string, string>>): string {
+  const root = mkdtempSync(join(tmpdir(), 'orivon-sdk-skill-'))
+  made.push(root)
+  write(root, files)
+  return root
+}
+
+const PACKAGE = JSON.stringify({ name: 'my-shop', version: '1.2.3', scripts: { build: 'tsc -b && vite build', dev: 'vite' }, devDependencies: { vite: '^8.0.0' } })
+const BUILT_PAGE = '<!doctype html>\n<html>\n<head>\n<title>Shop</title>\n<script>window.cart = []</script>\n<script>window.total = 0</script>\n</head>\n<body></body>\n</html>\n'
+
+let project = ''
+let init: Ran
+let again: Ran
+let built: Ran
+let checked: Ran
+let packed: Ran
+
+beforeAll(async () => {
+  project = folder({ 'package.json': PACKAGE, '.gitignore': 'node_modules\n' })
+  init = await run(project, 'init')
+  again = await run(project, 'init')
+  write(project, { 'dist/index.html': BUILT_PAGE })
+  built = await run(project, 'build', '--no-run')
+  checked = await run(project, 'check')
+  packed = await run(project, 'pack')
+}, 60_000)
+
+describe('first-run.md, what each command prints', () => {
+  const page = skill('first-run.md')
+
+  it('quotes the lines init prints for a Vite project, up to the commands it says come next', () => {
+    const quoted = blockUnder(page, '2. `orivon-sdk init`')
+    const vite = FRAMEWORKS.find((row) => row.id === 'vite') as (typeof FRAMEWORKS)[number]
+    expect(quoted).toEqual([
+      words.initDetected(vite.name, words.initByDependency('vite')),
+      words.initWroteSite(['orivon-sdk.json', 'orivon.json']),
+      words.initBuildLine('vite build', 'dist'),
+      words.initDevLine('vite', 'http://localhost:5173'),
+      words.initDevServes(4780),
+      words.initRelativeLine(vite.relative),
+      words.initRoutingLine(vite.routing),
+      words.initIgnored('out')
+    ])
+    expect(init.code).toBe(0)
+    expect(init.out.slice(0, quoted.length)).toEqual(quoted)
+    expect(init.out[quoted.length]).toBe('Next:')
+    expect(vite.confirmed).toBe(true)
+  })
+
+  it('says init writes the project file and the manifest source from package.json, and adds out/ to the .gitignore it finds, and stops with exit 1 when either file is there', () => {
+    const manifest = JSON.parse(readFileSync(join(project, 'orivon.json'), 'utf8')) as Record<string, unknown>
+    expect([manifest['id'], manifest['name'], manifest['version']]).toEqual(['my-shop', 'my-shop', '1.2.3'])
+    expect(readFileSync(join(project, '.gitignore'), 'utf8')).toContain('out/')
+    expect(Object.keys(JSON.parse(readFileSync(join(project, 'orivon-sdk.json'), 'utf8')) as object)).toEqual(['sdk', 'build', 'dev', 'manifest', 'out'])
+    expect(again.code).toBe(1)
+    expect([...again.out, ...again.err].join('\n')).toContain(words.initFileExists)
+  })
+
+  it('names the folder each framework copies as it is: static for SvelteKit and Gatsby, public for the others that have one', () => {
+    const folders = Object.fromEntries(FRAMEWORKS.filter((row) => row.publicDir !== undefined).map((row) => [row.id, row.publicDir]))
+    expect(Object.entries(folders).filter(([, name]) => name === 'static').map(([id]) => id).sort()).toEqual(['gatsby', 'sveltekit'])
+    expect(Object.entries(folders).filter(([, name]) => name !== 'static' && name !== 'public')).toEqual([])
+    expect(page).toContain('(`public/`, or `static/` in SvelteKit and Gatsby)')
+    const plainRow = FRAMEWORKS.find((row) => row.id === 'plain') as (typeof FRAMEWORKS)[number]
+    expect(plainRow.site).toEqual(['site', 'public', 'www', 'docs'])
+    expect(plainRow.unlessScript).toBe('build')
+    expect(page).toContain('has an `index.html` in `site/`, `public/`, `www/` or `docs/` and no `build` script')
+  })
+
+  it('says a framework init does not know is asked for its build command and folder, as flags, and that a missing one is exit 2 without a terminal', async () => {
+    const other = folder({ 'package.json': JSON.stringify({ name: 'odd', version: '0.1.0' }) })
+    const ran = await run(other, 'init', '--yes')
+    expect(ran.code).toBe(2)
+    expect(ran.err.join('\n')).toContain(words.initNeedsAnswers(['--build', '--output']))
+    expect(words.initSiteFlagUnknown('x')).toContain('--build, --output, --dev and --dev-url')
+    expect(words.initDevPair).toContain('--dev and --dev-url together')
+    expect(words.initUnconfirmed('Angular')).toContain('check them there before you rely on them')
+    expect(FRAMEWORKS.filter((row) => !row.confirmed).map((row) => row.id)).toEqual(['gatsby', 'angular'])
+    expect(page).toContain('"check them there before you rely on them"')
+  })
+
+  it('quotes the lines of dev: the command, where it answers and the address to open, with the dev server between', () => {
+    const quoted = blockUnder(page, '4. `orivon-sdk dev`, while you edit')
+    expect(quoted).toEqual([words.devStarting('vite'), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.devOpen('http://127.0.0.1:4780', true)])
+    expect(words.devOpen('http://127.0.0.1:4780', false)).toContain('leaves your dev server running')
+    expect(page).toContain('`orivon-sdk dev --no-run` expects it at `dev.url` and starts nothing')
+  })
+
+  it('quotes the lines of build, which a real build over two inline scripts prints in the same shape', () => {
+    const quoted = blockUnder(page, '5. `orivon-sdk build`')
+    expect(built.code).toBe(0)
+    expect(quoted[0]).toBe(words.buildRunning('vite build'))
+    expect(quoted[1]).toBe(words.buildCopied('dist', 'out/site', 14))
+    expect(quoted[2]).toBe(words.buildPrepared(1, 2, 0))
+    expect(quoted[3]).toBe(words.buildVisitor(1, 'page'))
+    expect(quoted[4]).toMatch(new RegExp(`^${words.ORIVON_CARD_HASH_LABEL} sha256:<64 hex> · \\d+ files · \\d+ bytes$`))
+    expect(built.out.map(shape)).toEqual(quoted.slice(1).map(shape))
+  })
+
+  it('quotes the two lines that end a check of a site, and a check of a built site says them last', () => {
+    const quoted = blockUnder(page, '6. `orivon-sdk check`')
+    expect(quoted).toEqual([words.siteSummary([], 0, 0), words.SITE_CLOSING])
+    expect(checked.code).toBe(0)
+    expect(checked.out.slice(-2)).toEqual(quoted)
+    expect(checked.out[0]).toContain(words.reachVisitorNoAddress)
+  })
+
+  it('quotes the lines of preview as the words print them, and says what a page load and a script get for the two routes', () => {
+    const quoted = blockUnder(page, '7. `orivon-sdk preview`, before you publish')
+    expect(quoted).toEqual([
+      words.previewServing('out/site', 'http://127.0.0.1:4781', '<the Orivon>'),
+      words.previewOpen,
+      words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot),
+      words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute),
+      words.previewRequest('GET', '/missing.js', 404)
+    ])
+    expect(words.previewNot).toContain('it does not pin a copy of the site, run an update, or send the policy header')
+    expect(page).toContain('It sends no policy header, pins no copy and runs no update')
+  })
+})
+
+describe('SKILL.md', () => {
+  const page = skill('SKILL.md')
+  const rule = (text: string): void => { expect(plain(page), text).toContain(plain(text)) }
+
+  it('names the commands in the order a developer runs them, and the row of doctor that names the Orivon', () => {
+    const at = ['`orivon-sdk init` once', '`dev` while you edit', '`build`, `check`, `preview`', '`pack` when the site is ready'].map((part) => page.indexOf(part))
+    expect(at.every((position, index) => position > -1 && (index === 0 || position > (at[index - 1] as number)))).toBe(true)
+    expect(page).toContain(`"${words.doctorSynced}" row of \`orivon-sdk doctor\``)
+    expect(words.buildNone('site')).toContain('orivon-sdk hash declares it')
+    rule('A project with no build runs `hash` where a framework\'s runs `build`')
+  })
+
+  it('says the manifest link is what makes Orivon read the manifest, and that a page runs scripts from the site\'s own files only, in the words of check', () => {
+    expect(plain(words.pageNoManifestLink('<link rel="orivon-manifest">'))).toContain("orivon reads a site's manifest only after it sees that link")
+    expect(plain(page)).toContain("orivon reads a site's manifest only after it sees that link")
+    expect(words.pageInlineScript(1, 'a', false)).toContain("run scripts from the site's own files only")
+    expect(page).toContain("run scripts from the site's own files only")
+    expect(read('templates/site/README.md')).toContain('`orivon.app.requestGrant`')
+    expect(page).toContain('`orivon.app.requestGrant`')
+  })
+
+  it('refuses check, hash, pack and preview over a site folder that is not the build of the project as it stands', async () => {
+    const root = folder({ 'package.json': PACKAGE })
+    await run(root, 'init')
+    write(root, { 'dist/index.html': BUILT_PAGE })
+    expect((await run(root, 'build', '--no-run')).code).toBe(0)
+    write(root, { 'orivon.json': JSON.stringify({ orivonApiVersion: 0, id: 'my-shop', name: 'Renamed', version: '1.2.3', entry: 'index.html', capabilities: {} }) })
+    const stale = words.buildChanged(['manifest source orivon.json'])
+    for (const command of ['check', 'hash', 'pack', 'preview']) {
+      const ran = await run(root, command)
+      expect(ran.code, command).toBe(1)
+      expect([...ran.out, ...ran.err].join('\n'), command).toContain('changed since orivon-sdk build made the site folder: run orivon-sdk build again')
+    }
+    expect(stale).toContain('run orivon-sdk build again')
+    rule('`check`, `hash`, `pack` and `preview` refuse a site folder that is not the build of the project as it stands')
+  })
+})
+
+/** [the page, a fragment of it, where the words are, the words]: the fragment must be in both, said alike. */
+const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => {
+  const row = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
+  return [
+    ['traps.md', "answers nothing under a path such as a gateway's /ipfs/<cid>/", 'reachRootAddresses', words.reachRootAddresses(1, '/assets/app.js', 3)],
+    ['traps.md', 'NUXT_APP_BASE_URL=./', 'the Nuxt row, relative', row('nuxt').relative],
+    ['traps.md', 'the router replaces the address', 'the Nuxt row, relative', row('nuxt').relative],
+    ['traps.md', 'a later chunk and a reload answer 404', 'the Nuxt row, relative', row('nuxt').relative],
+    ['traps.md', 'experimental: { entryImportMap: false }', 'the Nuxt row, routing', row('nuxt').routing],
+    ['traps.md', 'inline import map', 'the Nuxt row, routing', row('nuxt').routing],
+    ['traps.md', 'Leave trailingSlash at its default, false', 'the Next.js row, routing', row('next').routing],
+    ['traps.md', './_next/', 'the Next.js row, routing', row('next').routing],
+    ['traps.md', "build.format: 'file'", 'the Astro row, routing', row('astro').routing],
+    ['traps.md', './_astro/', 'the Astro row, relative', row('astro').relative],
+    ['traps.md', 'import.meta.url now names the file the script was moved to', 'pageImportMeta', words.pageImportMeta(1)],
+    ['traps.md', 'this, event and return false work', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
+    ['traps.md', 'the form and the element as bare names', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
+    ['traps.md', 'an event that fires before the page is read is missed', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
+    ['traps.md', 'this script is loaded from another host', 'pageRemoteScript', words.pageRemoteScript(1, 'https://cdn.acme.dev/lib.js')],
+    ['traps.md', NOT_IN_ORIVON, 'pageRemoteScript', words.pageRemoteScript(1, 'https://cdn.acme.dev/lib.js')],
+    ['traps.md', "scripts, style sheets and frames from its own files only, whatever capabilities.net declares", 'reachNeverFromServer', words.reachNeverFromServer('fonts.acme.dev:443', 5, 'style sheet')],
+    ['traps.md', 'Orivon refuses a request to a server the manifest does not declare, so it does not load', 'reachUndeclaredServer', words.reachUndeclaredServer('img.acme.dev:443', 8)],
+    ['traps.md', 'capabilities.net.https.connect', 'reachUndeclaredServer', words.reachUndeclaredServer('img.acme.dev:443', 8)],
+    ['traps.md', 'it is an ordinary web page', 'pageNoManifestLink', words.pageNoManifestLink('<link rel="orivon-manifest" href=".well-known/orivon.json">')],
+    ['traps.md', 'holds no "index.html", the entry page the manifest names', 'buildNoEntry', words.buildNoEntry('index.html')],
+    ['traps.md', 'exists and no orivon-sdk build made it', 'buildSiteNotBuilt', words.buildSiteNotBuilt('out/build.json')],
+    ['traps.md', 'has assets, which orivon-sdk build writes', 'buildSourceAssets', words.buildSourceAssets],
+    ['traps.md', 'was replaced by orivon.json at the root of the project', 'buildManifestReplaced', words.buildManifestReplaced('orivon.json')],
+    ['traps.md', 'changed since orivon-sdk build made the site folder: run orivon-sdk build again', 'buildChanged', words.buildChanged(['manifest source orivon.json'])],
+    ['traps.md', 'Still waiting for a dev server at', 'devWaiting', words.devWaiting('http://localhost:5173')],
+    ['traps.md', 'port 4780 on 127.0.0.1 is in use, so nothing was started', 'devPortInUse', words.devPortInUse(4780)],
+    ['traps.md', "Orivon keeps a site's grant for its address, so a changed port asks again", 'devPortInUse', words.devPortInUse(4780)],
+    ['traps.md', 'gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon', 'reachVisitorNoAddress', words.reachVisitorNoAddress],
+    ['traps.md', 'rename this folder', 'buildVisitorTaken', words.buildVisitorTaken]
+  ]
+})()
+
+describe('traps.md, the sentences it quotes', () => {
+  const pages = new Map<string, string>()
+  const page = (name: string): string => pages.get(name) ?? (pages.set(name, plain(skill(name))), pages.get(name) as string)
+
+  it.each(QUOTED)('%s says "%s" as %s does', (name, fragment, _source, said) => {
+    expect(page(name), `${name} lacks it`).toContain(plain(fragment))
+    expect(plain(said), 'the words lack it').toContain(plain(fragment))
+  })
+
+  it('holds the frameworks it names by exact row: next, nuxt and astro are rows, and the two it names a setting for are confirmed', () => {
+    for (const id of ['next', 'nuxt', 'astro']) expect(FRAMEWORKS.find((row) => row.id === id)?.confirmed, id).toBe(true)
+  })
+
+  it('says the folder and the route rows as the code answers them: the entry for /about/, 404 for a script and for a route with a dot, the file for its own name', () => {
+    const root = folder({ 'index.html': 'i', 'contact.html': 'c', 'about/index.html': 'a', '.well-known/orivon.json': '{}' })
+    const walked = walkSite(root)
+    expect(walked.problems).toEqual([])
+    const site = holdSite(walked.files, 'index.html')
+    const navigation = { accept: 'text/html,application/xhtml+xml', 'upgrade-insecure-requests': '1' }
+    const ask = (path: string, headers: Record<string, string> = {}): string => {
+      const answer = answerRequest(site, `http://127.0.0.1:4781${path}`, new Headers(headers))
+      return answer.status === 200 ? `200 ${answer.file.relative}` : String(answer.status)
+    }
+    expect(ask('/about/', navigation), 'a folder').toBe('200 index.html')
+    expect(ask('/about/index.html', navigation), 'the file of a folder').toBe('200 about/index.html')
+    expect(ask('/contact', navigation), 'a page without its extension').toBe('200 index.html')
+    expect(ask('/contact.html', navigation), 'a page file').toBe('200 contact.html')
+    expect(ask('/about'), 'a route asked by a script').toBe('404')
+    expect(ask('/people/jane.doe', navigation), 'a route whose last part has a dot').toBe('404')
+    const page = plain(skill('traps.md'))
+    for (const part of ['a link to a folder (/about/)', 'this orivon answers it with the entry, never with about/index.html', 'link to the file: /about/index.html', '/contact is a route and never contact.html: link /contact.html', 'a history router (/about)', 'your own fetch(\'/about\') answers 404', 'a route whose last part has a dot (/people/jane.doe)']) expect(page, part).toContain(part)
+  })
+
+  it('says a file added after preview started is not answered, since the folder is walked once', () => {
+    const root = folder({ 'index.html': 'i', '.well-known/orivon.json': '{}' })
+    const site = holdSite(walkSite(root).files, 'index.html')
+    write(root, { 'assets/index-new.js': 'n' })
+    expect(answerRequest(site, 'http://127.0.0.1:4781/assets/index-new.js', new Headers()).status).toBe(404)
+    expect(read('docs/cli-site.md')).toContain('the files are walked when it starts and a file added after is not answered, so start it again after a build')
+    expect(plain(skill('traps.md'))).toContain('404 for the new file names')
+  })
+
+  it('names, for the dev proxy, the three names it answers to, and for a page opened at the dev server itself, that it is not fitted', () => {
+    expect(words.devProxyForeignHost('example.com')).toContain('127.0.0.1')
+    expect(read('docs/cli-site.md')).toContain('A page opened at the dev server\'s own address is not fitted, so it works in Orivon only when it carries no inline script')
+    expect(plain(skill('first-run.md'))).toContain('answers only to 127.0.0.1, localhost and [::1]')
+  })
+})
+
+describe('publishing.md, what pack writes', () => {
+  const page = skill('publishing.md')
+
+  it('has pack write the CAR file and pack.json named from the id and version, and print the car line, the CID and the package hash', () => {
+    expect(packed.code, packed.err.join('\n')).toBe(0)
+    expect(packed.out.some((line) => /^car out\/my-shop-1\.2\.3\.car · \d+ files · \d+ blocks · \d+ bytes$/.test(line))).toBe(true)
+    expect(packed.out.some((line) => /^CID \S+$/.test(line))).toBe(true)
+    expect(packed.out.some((line) => /^pkg-hash sha256:[0-9a-f]{64}$/.test(line))).toBe(true)
+    expect(existsSync(join(project, 'out', 'my-shop-1.2.3.car'))).toBe(true)
+    expect(existsSync(join(project, 'out', 'pack.json'))).toBe(true)
+    for (const part of ['`<out>/<id>-<version>.car` and `<out>/pack.json`', 'the `car` line, `CID <CID>` and `pkg-hash sha256:<64 hex>`']) expect(page).toContain(part)
+  })
+
+  it('says what the page it follows says of a name, a pin and an update, in the same words', () => {
+    const doc = plain(read('docs/site-publishing.md'))
+    const here = plain(page)
+    for (const part of [
+      '**Name it with a name, not a CID**',
+      'that takes CAR uploads',
+      'imports the file',
+      'contenthash',
+      'IPNS key',
+      'The CID of a build cannot be written into the build it names',
+      'a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name',
+      'An `https://` address, or a path after the name, makes the project file refused',
+      'What would settle it: pack a built site, pin it, open `ipfs://<CID>` in Orivon and answer the install question, then point a name at it and open the name',
+      'no test and no measurement of this SDK shows it'
+    ]) {
+      expect(here, part).toContain(plain(part))
+      expect(doc, part).toContain(plain(part))
+    }
+  })
+
+  it('has a packed site refuse to be packed again as it stands once it changed, and a site with no listing: listing says there is nothing to draft', async () => {
+    expect(read('docs/site-publishing.md')).toContain('`pack` refuses a folder `hash` has not declared as it stands')
+    expect(page).toContain('`pack` refuses a folder `hash` has not declared as it stands')
+    const root = folder({ 'package.json': PACKAGE })
+    await run(root, 'init')
+    write(root, { 'dist/index.html': BUILT_PAGE })
+    await run(root, 'build', '--no-run')
+    const listing = await run(root, 'listing')
+    expect(listing.code).toBe(0)
+    expect(plain([...listing.out, ...listing.err].join(' '))).toContain('orivon-sdk pack writes')
+    expect(page).toContain('`orivon-sdk listing` has nothing to draft for a site')
+  })
+})
