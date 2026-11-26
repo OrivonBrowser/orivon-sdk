@@ -4,7 +4,7 @@
 // site folder of the last build is replaced, so a build that stops there leaves that folder and its record as they were.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { delimiter, dirname, join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { RECORD_FILE, UNFINISHED_RECORD, digestOf, digestOfFiles, gateRecord, recordText } from '../bundle/build-record.ts'
 import { readSource } from '../bundle/build-source.ts'
@@ -15,6 +15,7 @@ import type { FittedTree } from '../bundle/tree.ts'
 import { visitorOptions, visitorTaken, writeVisitorFiles } from '../bundle/visitor.ts'
 import { walkSite } from '../bundle/walk.ts'
 import type { BundleFile } from '../bundle/walk.ts'
+import { commandEnv } from '../command-env.ts'
 import { gateOf, loadConfig, siteNameOf } from '../config.ts'
 import type { Build, Config, ResolvedGate } from '../config.ts'
 import { hint, problem } from '../findings.ts'
@@ -36,9 +37,7 @@ const show = (io: Io, found: readonly Finding[]): void => {
 
 /** Runs `command` in `root` through the system shell, with the project's own `node_modules/.bin` first on the PATH and its output passed through; why it did not succeed, with the exit code to end in, or undefined when it did. */
 function runCommand (command: string, root: string, env: NodeJS.ProcessEnv): { status: number, why: string } | undefined {
-  const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
-  const path = [join(root, 'node_modules', '.bin'), env[key]].filter((part) => part !== undefined && part !== '').join(delimiter)
-  const ran = spawnSync(command, { cwd: root, env: { ...env, [key]: path }, shell: true, stdio: 'inherit' })
+  const ran = spawnSync(command, { cwd: root, env: commandEnv(root, env), shell: true, stdio: 'inherit' })
   if (ran.error !== undefined) return { status: 1, why: words.buildCommandNotStarted(command, ran.error.message) }
   if (ran.signal !== null) return { status: 1, why: words.buildCommandSignal(command, ran.signal) }
   return ran.status === 0 ? undefined : { status: ran.status ?? 1, why: words.buildCommandFailed(command, ran.status ?? 1) }

@@ -7,14 +7,16 @@ import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
 import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
 import { VISITOR_FOLDER } from '../packages/sdk/src/bundle/visitor.ts'
-import { GATES, parseConfig } from '../packages/sdk/src/config.ts'
+import { DEFAULTS, GATES, parseConfig } from '../packages/sdk/src/config.ts'
+import { GRACE_MS } from '../packages/sdk/src/dev/server-process.ts'
+import { NOTICE_MS } from '../packages/sdk/src/dev/wait.ts'
 import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL } from '../packages/sdk/src/git-address.ts'
 import * as words from '../packages/sdk/src/words.ts'
 import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'templates']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -33,7 +35,7 @@ describe('the pages of docs/', () => {
     expect(next, name).toBe('')
   })
 
-  it('are the fourteen pages and no other', async () => {
+  it('are the fifteen pages and no other', async () => {
     const { readdir } = await import('node:fs/promises')
     expect((await readdir(join(REPO_ROOT, 'docs'))).sort()).toEqual(PAGES.map((name) => `${name}.md`).sort())
   })
@@ -108,14 +110,26 @@ describe('cli-site.md', () => {
     const { config, findings } = parseConfig(example as string)
     expect(findings.map((finding) => finding.what)).toEqual([])
     expect(config?.build).toEqual({ command: 'vite build', output: 'dist' })
+    expect(config?.dev).toEqual({ command: 'vite', url: 'http://localhost:5173' })
     expect(config?.manifest).toBe('orivon.json')
+  })
+
+  it('shows the lines `dev` prints in a project with a build, as its words write them, and the times and the port its constants hold', async () => {
+    const text = await page('cli-site')
+    const section = text.slice(text.indexOf('## Your dev server'), text.indexOf('## The visitor page'))
+    for (const line of [words.devStarting('vite'), words.devAnswersAt('http://localhost:5173'), words.devOpen(`http://127.0.0.1:${String(DEFAULTS.devPort)}`, true)]) expect(section, line).toContain(line)
+    expect(section).toContain(`(${String(DEFAULTS.devPort)} when left out)`)
+    expect([NOTICE_MS, GRACE_MS]).toEqual([10000, 5000])
+    expect(section).toContain('After ten seconds it says where it waits')
+    expect(section).toContain('after five seconds, ended')
+    expect(section).toContain('Orivon asks its question once for that address in each launch')
+    expect(section).toContain('only when it carries no inline script')
   })
 })
 
-describe('cli-site.md, the visitor page', () => {
+describe('visitor-page.md', () => {
   it('shows a project file that parses with no finding, and names the three modes, the folder the files go to and the contract', async () => {
-    const text = await page('cli-site')
-    const section = text.slice(text.indexOf('## The visitor page'), text.indexOf('## A site that was not built'))
+    const section = await page('visitor-page')
     const example = /```json\n(\{ "sdk": 1, "build"[^\n]*\})\n```/.exec(section)?.[1]
     const { config, findings } = parseConfig(example as string)
     expect(findings.map((finding) => finding.what)).toEqual([])
