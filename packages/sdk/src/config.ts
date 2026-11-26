@@ -30,11 +30,13 @@ export interface Build {
   output: string
 }
 
-/** The command that serves the site while it is edited, and the loopback address and port it answers at. */
+/** The command that serves the site while it is edited, the loopback address that server answers at, and the port `orivon-sdk dev` serves the prepared site on. */
 export interface Dev {
   command: string
+  /** Where the project's own dev server answers: the page `orivon-sdk dev` reads the site from. */
   url: string
-  port: number
+  /** The port `orivon-sdk dev` itself serves on, at 127.0.0.1, so the address to open in Orivon is http://127.0.0.1:<port>; never the port of `url`. Left out, `DEFAULTS.devPort`. */
+  port?: number
 }
 
 export const GATES = ['page', 'card', 'off'] as const
@@ -67,7 +69,7 @@ const PORT_RANGE = { min: 1024, max: 65535 } as const
 const LISTING_TEXT_KEYS = ['title', 'description', 'git', 'reproduce', 'license', 'changelog', 'bzz', 'picture'] as const
 const LISTING_KEYS = [...LISTING_TEXT_KEYS, 'screenshots']
 
-export const DEFAULTS = { site: 'site', out: 'out', manifest: 'orivon.json', gate: 'page' } as const
+export const DEFAULTS = { site: 'site', out: 'out', manifest: 'orivon.json', gate: 'page', devPort: 4780 } as const
 
 /** The folder inside `out` that holds the site when a `build` makes it. */
 const BUILT_SITE = 'site'
@@ -137,6 +139,16 @@ function isLoopbackUrl (value: unknown): value is string {
   }
 }
 
+/** The port in an http address, or undefined when it names none (the scheme's own port is none) or is no address. */
+export function portOf (url: string): number | undefined {
+  try {
+    const port = new URL(url).port
+    return port === '' ? undefined : Number(port)
+  } catch {
+    return undefined
+  }
+}
+
 function readDev (raw: unknown, file: string, findings: Finding[]): Dev | undefined {
   const block = readBlock(raw, 'dev', DEV_KEYS, file, findings)
   if (block === undefined) return undefined
@@ -145,10 +157,12 @@ function readDev (raw: unknown, file: string, findings: Finding[]): Dev | undefi
   if (url === undefined) findings.push(problem(file, words.required('dev.url')))
   else if (!isLoopbackUrl(url)) findings.push(problem(file, words.configDevUrl(url)))
   const port = block['port']
-  const portOk = typeof port === 'number' && Number.isInteger(port) && port >= PORT_RANGE.min && port <= PORT_RANGE.max
-  if (port === undefined) findings.push(problem(file, words.required('dev.port')))
-  else if (!portOk) findings.push(problem(file, words.configDevPort(port)))
-  return command === undefined || !isLoopbackUrl(url) || !portOk ? undefined : { command, url, port }
+  const portOk = port === undefined || (typeof port === 'number' && Number.isInteger(port) && port >= PORT_RANGE.min && port <= PORT_RANGE.max)
+  if (!portOk) findings.push(problem(file, words.configDevPort(port)))
+  const serves = port === undefined ? DEFAULTS.devPort : port
+  const clash = portOk && isLoopbackUrl(url) && portOf(url) === serves
+  if (clash) findings.push(problem(file, words.configDevPortClash(serves as number)))
+  return command === undefined || !isLoopbackUrl(url) || !portOk || clash ? undefined : { command, url, ...(port === undefined ? {} : { port: port as number }) }
 }
 
 function readListing (raw: unknown, file: string, findings: Finding[]): Listing | undefined {
@@ -229,6 +243,11 @@ export function parseConfig (text: string, file: string = words.CONFIG_FILE): { 
 /** The folder the site is in: the one `site` names, or, with a `build`, the `site` folder inside `out` that the built output is copied to. */
 export function siteDirOf (root: string, config: Config): string {
   return join(root, config.build === undefined ? config.site : join(config.out, BUILT_SITE))
+}
+
+/** The port `orivon-sdk dev` serves the prepared site on, at 127.0.0.1: the `dev.port` the file names, else `DEFAULTS.devPort`. */
+export function devPortOf (config: Config): number {
+  return config.dev?.port ?? DEFAULTS.devPort
 }
 
 export interface LoadedConfig {

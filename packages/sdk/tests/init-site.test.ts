@@ -9,13 +9,17 @@ import type { Config } from '../src/config.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import { main } from '../src/main.ts'
 import type { Io } from '../src/main.ts'
-import { apiVersionRule, capabilitiesRule, entryRule, idRule, nameRule, versionRule } from '../src/rules/root.ts'
+import { capabilitiesRule } from '../src/rules/capabilities.ts'
+import { apiVersionRule, entryRule, idRule, nameRule, versionRule } from '../src/rules/root.ts'
 import { listTemplates } from '../src/scaffold.ts'
+import { schemaProblems } from '../../../scripts/sync/schema-validate.ts'
+import type { Schema } from '../../../scripts/sync/ts-schema.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
 import { context } from './support.ts'
 
 const TREES = fileURLToPath(new URL('./fixtures/frameworks/', import.meta.url))
+const SCHEMA = JSON.parse(readFileSync(fileURLToPath(new URL('../../contracts/manifest.schema.json', import.meta.url)), 'utf8')) as Schema
 const NO_ENV = { PATH: '/nonexistent' }
 
 interface Result {
@@ -84,6 +88,7 @@ describe('init in a project, with a framework it knows', () => {
       words.initWroteSite(['orivon-sdk.json', 'orivon.json']),
       words.initBuildLine('vite build', 'dist'),
       words.initDevLine('vite', 'http://localhost:5173'),
+      words.initDevServes(4780),
       words.initRelativeLine(words.fwViteRelative),
       words.initRoutingLine(words.fwViteRouting),
       ...words.initNextSite(true)
@@ -92,7 +97,7 @@ describe('init in a project, with a framework it knows', () => {
     expect(readFileSync(join(root, 'orivon-sdk.json'), 'utf8')).toBe(`${JSON.stringify({
       sdk: 1,
       build: { command: 'vite build', output: 'dist' },
-      dev: { command: 'vite', url: 'http://localhost:5173', port: 5173 },
+      dev: { command: 'vite', url: 'http://localhost:5173', port: 4780 },
       manifest: 'orivon.json',
       out: 'out'
     }, null, 2)}\n`)
@@ -107,6 +112,7 @@ describe('init in a project, with a framework it knows', () => {
       const config = configOf(root)
       const manifest = one.build === undefined ? json(root, `${config.site}/.well-known/orivon.json`) : json(root, 'orivon.json')
       expect([one.id, rootFindings(manifest)]).toEqual([one.id, []])
+      expect([one.id, schemaProblems(SCHEMA, manifest)]).toEqual([one.id, []])
       expect(ran.out[0]?.startsWith(words.initDetected(one.name, '').replace(/\)$/, '')), `${one.id} says which row it took`).toBe(true)
       expect(ran.out).toContain(words.initRelativeLine(one.relative))
       expect(ran.out).toContain(words.initRoutingLine(one.routing))
@@ -118,11 +124,11 @@ describe('init in a project, with a framework it knows', () => {
     const angular = copyOf('angular')
     await init(angular)
     expect(configOf(angular).build).toEqual({ command: 'ng build', output: 'dist/demo-app/browser' })
-    expect(configOf(angular).dev).toEqual({ command: 'ng serve', url: 'http://localhost:4200', port: 4200 })
+    expect(configOf(angular).dev).toEqual({ command: 'ng serve', url: 'http://localhost:4200', port: 4780 })
     const parcel = copyOf('parcel')
     await init(parcel)
     expect(configOf(parcel).build).toEqual({ command: 'parcel build src/index.html --public-url ./', output: 'dist' })
-    expect(configOf(parcel).dev?.port).toBe(1234)
+    expect(configOf(parcel).dev?.port).toBe(4780)
   })
 
   it('moves out aside when the framework writes its own output there, as Next does', async () => {
@@ -183,7 +189,7 @@ describe('init in a project, with a framework it knows', () => {
     const root = copyOf('vite')
     const ran = await init(root, ['--output', 'build', '--build', 'npm run build', '--dev', 'npm run dev', '--dev-url', 'http://127.0.0.1:3100'])
     expect(ran.code).toBe(0)
-    expect(configOf(root)).toMatchObject({ build: { command: 'npm run build', output: 'build' }, dev: { command: 'npm run dev', url: 'http://127.0.0.1:3100', port: 3100 } })
+    expect(configOf(root)).toMatchObject({ build: { command: 'npm run build', output: 'build' }, dev: { command: 'npm run dev', url: 'http://127.0.0.1:3100', port: 4780 } })
   })
 })
 
@@ -249,20 +255,40 @@ describe('init in a project, with a framework it does not know', () => {
     expect(ran.out.some((line) => line.startsWith('For relative') || line.startsWith('Routing'))).toBe(false)
     const served = copyOf('nothing')
     await init(served, ['--build', 'make site', '--output', 'web', '--dev', 'make serve', '--dev-url', 'http://localhost:4000'])
-    expect(configOf(served).dev).toEqual({ command: 'make serve', url: 'http://localhost:4000', port: 4000 })
+    expect(configOf(served).dev).toEqual({ command: 'make serve', url: 'http://localhost:4000', port: 4780 })
   })
 
-  it('wants the dev command and its address together, and an address with a port on this computer', async () => {
+  it('wants the dev command and its address together, and an address on this computer, with or without a port', async () => {
     const root = copyOf('nothing')
     expect((await init(root, ['--build', 'x', '--output', 'web', '--dev', 'serve'])).err).toEqual([words.usageError(words.initDevPair)])
     expect((await init(root, ['--build', 'x', '--output', 'web', '--dev-url', 'http://localhost:4000'])).err).toEqual([words.usageError(words.initDevPair)])
-    const noPort = await init(root, ['--build', 'x', '--output', 'web', '--dev', 'serve', '--dev-url', 'http://localhost'])
-    expect(noPort.code).toBe(1)
-    expect(noPort.out).toEqual([words.findingLine({ level: 'problem', file: '--dev-url', what: words.initDevUrl('http://localhost') })])
     const remote = await init(root, ['--build', 'x', '--output', 'web', '--dev', 'serve', '--dev-url', 'http://example.com:4000'])
     expect(remote.code).toBe(1)
     expect(remote.out).toEqual([words.findingLine({ level: 'problem', file: 'orivon-sdk.json', what: words.configDevUrl('http://example.com:4000') })])
     expect(existsSync(join(root, 'orivon-sdk.json'))).toBe(false)
+    const noPort = await init(root, ['--build', 'x', '--output', 'web', '--dev', 'serve', '--dev-url', 'http://localhost'])
+    expect(noPort.code).toBe(0)
+    expect(configOf(root).dev).toEqual({ command: 'serve', url: 'http://localhost', port: 4780 })
+  })
+
+  it('serves on 4780, or on the next free port of 4782 and 4783 when the dev server is on one of them, never on the dev server\'s own and never on 4781', async () => {
+    const wanted: [string, number][] = [['http://localhost:5173', 4780], ['http://localhost:4780', 4782], ['http://127.0.0.1:4782', 4780], ['http://localhost:4781', 4780]]
+    for (const [url, port] of wanted) {
+      const root = copyOf('nothing')
+      const ran = await init(root, ['--build', 'x', '--output', 'web', '--dev', 'serve', '--dev-url', url])
+      expect([url, ran.code]).toEqual([url, 0])
+      expect([url, configOf(root).dev?.port]).toEqual([url, port])
+      expect(ran.out).toContain(words.initDevServes(port))
+    }
+    expect(words.initDevServes(4782)).toBe('orivon-sdk dev will serve the site for Orivon at http://127.0.0.1:4782')
+  })
+
+  it('says where orivon-sdk dev serves right after the dev server\'s own line, and only when there is a dev server', async () => {
+    const root = copyOf('vite')
+    const ran = await init(root)
+    expect(ran.out.indexOf(words.initDevServes(4780))).toBe(ran.out.indexOf(words.initDevLine('vite', 'http://localhost:5173')) + 1)
+    const plain = copyOf('plain')
+    expect((await init(plain)).out.some((line) => line.startsWith('orivon-sdk dev will serve'))).toBe(false)
   })
 
   it('refuses a folder the config refuses, naming the config key, and writes nothing', async () => {
@@ -287,7 +313,7 @@ describe('init in a project, with a framework it does not know', () => {
     const served = copyOf('nothing')
     const second = await init(served, [], { answers: ['make site', 'web', 'make serve', 'http://localhost:4000'] })
     expect(second.questions.at(-1)).toBe(words.initPrompt(words.initAskDevUrl, ''))
-    expect(configOf(served).dev).toEqual({ command: 'make serve', url: 'http://localhost:4000', port: 4000 })
+    expect(configOf(served).dev).toEqual({ command: 'make serve', url: 'http://localhost:4000', port: 4780 })
   })
 
   it('asks only what a flag did not answer, and asks again for a build command or a folder left empty', async () => {

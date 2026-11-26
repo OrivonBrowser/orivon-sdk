@@ -45,11 +45,11 @@ export const initAskOutput = 'Folder the build writes'
 export const initAskDev = 'Command that serves it while you edit (empty for none)'
 export const initAskDevUrl = 'Address it answers at'
 export const initDevPair = 'init needs --dev and --dev-url together: the command that serves the site while you edit it, and the address it answers at'
-export const initDevUrl = (url: string): string => `--dev-url ${shown(url)} must be the http:// address of the dev server on this computer, with its port, such as http://localhost:3000`
 export const initSiteAtRoot = 'is at the root of this project, which cannot be the site folder (its package.json and node_modules would go into the bundle): move the site into a folder such as site/ and run init again'
 export const initWroteSite = (files: readonly string[]): string => `wrote ${files.join(' and ')}`
 export const initBuildLine = (command: string, output: string): string => `build: ${command} writes ${output}`
 export const initDevLine = (command: string, url: string): string => `dev: ${command} serves ${url}`
+export const initDevServes = (port: number): string => `orivon-sdk dev will serve the site for Orivon at http://127.0.0.1:${String(port)}`
 export const initRelativeLine = (setting: string): string => `For relative asset addresses: ${setting}.`
 export const initRoutingLine = (caveat: string): string => `Routing: ${caveat}.`
 export const initUnconfirmed = (name: string): string => `The two lines above are not confirmed against the current documentation of ${name}: check them there before you rely on them.`

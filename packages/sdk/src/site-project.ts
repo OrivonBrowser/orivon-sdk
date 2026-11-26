@@ -2,7 +2,7 @@
 // given) and the project's package.json. Nothing here reads or writes a file.
 import { findTarget, loadCompat } from './compat.ts'
 import type { CompatEntry } from './compat.ts'
-import { outputProblem } from './config.ts'
+import { DEFAULTS, outputProblem, portOf } from './config.ts'
 import type { Config } from './config.ts'
 import { isFields } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
@@ -19,6 +19,8 @@ export interface Plan {
 
 /** The folders `out` may be, in order: the first the build's own output is not inside. */
 const OUT_CHOICES = ['out', 'orivon-out'] as const
+/** The ports `orivon-sdk dev` may serve on, in order: the default, then two more; 4781 is left for the preview the SDK serves. */
+const DEV_PORTS = [DEFAULTS.devPort, 4782, 4783] as const
 /** The reverse-DNS prefix of an id the project's own name cannot make; the developer replaces it with a name they own. */
 const ID_PREFIX = 'com.example.'
 const FALLBACK_ID = `${ID_PREFIX}site`
@@ -30,14 +32,9 @@ export function outFolderFor (output: string | undefined): string {
   return OUT_CHOICES.find((choice) => output === undefined || outputProblem(output, choice) === undefined) ?? OUT_CHOICES[1]
 }
 
-/** The port in an http address, or undefined when it has none or is no address. */
-export function portOf (url: string): number | undefined {
-  try {
-    const port = new URL(url).port
-    return port === '' ? undefined : Number(port)
-  } catch {
-    return undefined
-  }
+/** The port `orivon-sdk dev` serves on for a dev server at `url`: the first of `DEV_PORTS` that is not the dev server's own. */
+export function devPortFor (url: string): number {
+  return DEV_PORTS.find((port) => port !== portOf(url)) ?? DEV_PORTS[1]
 }
 
 /** The text of `orivon-sdk.json` for the plan, in the order a reader looks for the keys. */
@@ -45,7 +42,7 @@ export function configTextOf (plan: Plan): string {
   const file = {
     sdk: 1,
     ...(plan.build === undefined ? { site: plan.site } : { build: plan.build }),
-    ...(plan.dev === undefined ? {} : { dev: { command: plan.dev.command, url: plan.dev.url, port: portOf(plan.dev.url) ?? 0 } }),
+    ...(plan.dev === undefined ? {} : { dev: { command: plan.dev.command, url: plan.dev.url, port: devPortFor(plan.dev.url) } }),
     ...(plan.build === undefined ? {} : { manifest: 'orivon.json' }),
     out: outFolderFor(plan.build?.output)
   }

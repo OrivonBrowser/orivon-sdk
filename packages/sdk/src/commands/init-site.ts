@@ -12,7 +12,7 @@ import type { Framework } from '../frameworks.ts'
 import type { Io } from '../main.ts'
 import { ASKS } from '../scaffold.ts'
 import { MANIFEST_PATH } from '../site.ts'
-import { configTextOf, factsOf, fillRow, manifestTextOf, outFolderFor, portOf } from '../site-project.ts'
+import { configTextOf, devPortFor, factsOf, fillRow, manifestTextOf, outFolderFor } from '../site-project.ts'
 import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
 
@@ -22,7 +22,6 @@ export const SITE_FLAGS: readonly string[] = ['build', 'output', 'dev', 'dev-url
 const MANIFEST_SOURCE = 'orivon.json'
 const PACKAGE_FILE = 'package.json'
 const INDEX_PAGE = 'index.html'
-const DEV_URL_FLAG = '--dev-url'
 const SKIPPED_FOLDERS = ['node_modules']
 
 /** The names in `root`, and the names inside each folder of it, as forward-slash paths: enough to tell a framework by its config files and a site by its index page. */
@@ -158,10 +157,6 @@ export async function initInPlace (parsed: Parsed, io: Io, known: readonly strin
   const facts = factsOf(files, pkg, basename(root), angularOf(root, files))
   const plan = row === 'unknown' ? await askPlan(parsed, pkg, io) : rowPlan(row, parsed, files, facts, io)
   if (typeof plan === 'number') return plan
-  if (plan.dev !== undefined && portOf(plan.dev.url) === undefined) {
-    io.out(words.findingLine(problem(DEV_URL_FLAG, words.initDevUrl(plan.dev.url))))
-    return 1
-  }
   const config = configTextOf(plan)
   const invalid = parseConfig(config).findings
   if (invalid.length > 0) {
@@ -181,7 +176,7 @@ export async function initInPlace (parsed: Parsed, io: Io, known: readonly strin
   const lines = row === 'unknown' ? [words.initNoFramework] : [words.initDetected(row.name, detectedBy(row, files, pkg))]
   lines.push(words.initWroteSite([words.CONFIG_FILE, manifestFile]))
   if (plan.build !== undefined) lines.push(words.initBuildLine(plan.build.command, plan.build.output))
-  if (plan.dev !== undefined) lines.push(words.initDevLine(plan.dev.command, plan.dev.url))
+  if (plan.dev !== undefined) lines.push(words.initDevLine(plan.dev.command, plan.dev.url), words.initDevServes(devPortFor(plan.dev.url)))
   if (row !== 'unknown') lines.push(words.initRelativeLine(row.relative), words.initRoutingLine(row.routing), ...(row.confirmed ? [] : [words.initUnconfirmed(row.name)]))
   const out = outFolderFor(plan.build?.output)
   if (ignoreOut(root, out)) lines.push(words.initIgnored(out))
