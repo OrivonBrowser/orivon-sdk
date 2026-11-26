@@ -40,6 +40,10 @@ export const reachScriptHosts = (hosts: readonly string[], more: number): string
   `scripts of this site name servers (${hosts.join(', ')}${more > 0 ? `, and ${String(more)} more` : ''}) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each one the site reaches in capabilities.net.https.connect`
 export const reachVisitorNoAddress = 'gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon: write one in orivon-sdk.json, as "gate": { "address": "mysite.eth" }, with the .eth name or the ipfs:// or ipns:// address the site is published at (a visitor on a gateway or an .eth gateway needs none)'
 
+/** `file` is a file of the visitor page that no tag of a page loads, so the rule for a file a page loads and the site lacks does not say it. */
+export const reachVisitorFileMissing = (file: string): string =>
+  `loads the visitor page, whose five files are copied together from the gate/ folder of @orivon/site, and ${file} is not in the site folder: copy it again from there`
+
 /** What a page loads from a file the site folder does not hold, which the sentence says by what it is. */
 export type MissingUse = Exclude<OwnFilesUse, 'frame'>
 const MISSING_COST: Readonly<Record<MissingUse, string>> = {

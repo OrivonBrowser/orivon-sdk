@@ -79,7 +79,7 @@ orivon-sdk doctor [--config <path>]
 
 > check this computer and this project folder
 
-- **Rows:** one per check. Node, whether Node runs a `.ts` file, git, Kubo, Orivon, Unpacked integrations and the synced Orivon. In a project folder also the project, its vendored runtime and the `out folder`, the folder `pack` and `listing` write to.
+- **Rows:** one per check. Node, whether Node runs a `.ts` file, git, Kubo, Orivon, Unpacked integrations and the synced Orivon. In a project folder also the project, its vendored runtime, its visitor page and the `out folder`, the folder `pack` and `listing` write to.
 - **Finding Orivon:** through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`.
 - **Writes:** nothing.
 - **Exit 1:** only for a `fail` row.

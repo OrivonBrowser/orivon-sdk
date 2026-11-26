@@ -5,10 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{name}}</title>
 <link rel="orivon-manifest" href=".well-known/orivon.json">
+<script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
-<body>
+<body><noscript>
+<p>You are accessing a Web3site. To open it you need Orivon, a browser that supports its advanced capabilities, or a browser with JavaScript turned on.</p>
+<p><a href="https://latest.orivonstack.com/" rel="noreferrer" referrerpolicy="no-referrer">Download Orivon</a></p>
+</noscript>
+
 <main>
 <h1>{{name}}</h1>
 <p id="status">Looking for Orivon...</p>
