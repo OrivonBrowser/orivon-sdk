@@ -205,6 +205,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `orivon-sdk init` tells a Next.js project to set `assetPrefix: '.'` for the production build only, as a function of the phase
+  (`phase === PHASE_PRODUCTION_BUILD`, imported from `next/constants`, or `next/constants.js` in a `next.config.mjs`, where the name
+  without the extension is not found; a `next.config.ts` types the phase). Written as `assetPrefix: '.'` in every phase, the line left
+  the page `next dev` serves unhydrated. With Next 16.4.6, `next build` writes the same `./_next/...` addresses as before in all three
+  config forms (`.ts`, `.mjs`, `.js`), and `next dev` serves the addresses and the hot-reload socket path it serves with no `assetPrefix`
+  and hydrates; setting it from `process.env.NODE_ENV` does the same except in a shell that exports `NODE_ENV=production`, so the line
+  does not suggest it.
 - The visitor page of `@orivon/site` (`gate/`) stands in the middle of the window, a little above its middle, in place of a column that
   started a tenth of the window's height from the top: the page grows and shrinks around that middle as its state changes, and a window shorter than the page
   starts it at the top with its padding and scrolls. A long address shown in the field after a refused copy shows its start. The words,
