@@ -3,8 +3,10 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { run, temporary } from './bundle-support.ts'
+import { digestOf } from './build-support.ts'
 import { FIXTURES } from './support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -21,13 +23,16 @@ function siteCopy (): string {
   return root
 }
 
-/** The same project with a `build`: its site folder is `out/site`, which a build makes and this moves in by hand, or leaves out. */
+/** The same project with a `build`: its site folder is `out/site`, which a build makes and this moves in by hand, with the manifest source and the record the build would have written, or leaves out. */
 function builtCopy (made = true): string {
   const root = siteCopy()
   writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'npm run build', output: 'dist' } }))
   if (made) {
     mkdirSync(join(root, 'out'))
     renameSync(join(root, 'site'), join(root, 'out', 'site'))
+    const source = readFileSync(join(root, 'out', 'site', MANIFEST))
+    writeFileSync(join(root, 'orivon.json'), source)
+    writeFileSync(join(root, 'out', 'build.json'), `${JSON.stringify({ sdk: SDK_VERSION, manifest: digestOf(source), output: digestOf(''), site: digestOf('') }, null, 2)}\n`)
   } else {
     rmSync(join(root, 'site'), { recursive: true })
   }
@@ -80,7 +85,9 @@ describe('a project with a build whose folder is not made yet', () => {
   it('names out/site in every sentence that names the folder, whatever the site key says elsewhere', async () => {
     const root = builtCopy(false)
     const missing = `problem ${MANIFEST}: ${words.manifestMissing('out/site', MANIFEST)}`
-    for (const command of ['check', 'test', 'hash', 'pack', 'listing']) expect(await run(root, NO_ENV, command), command).toEqual({ code: 1, out: [missing], err: [] })
+    for (const command of ['test', 'listing']) expect(await run(root, NO_ENV, command), command).toEqual({ code: 1, out: [missing], err: [] })
+    const unbuilt = { code: 1, out: [`problem out/build.json: ${words.buildFirst}`], err: [] }
+    for (const command of ['check', 'hash', 'pack']) expect(await run(root, NO_ENV, command), command).toEqual(unbuilt)
   })
 })
 
@@ -98,11 +105,31 @@ describe('dev in a project with a build', () => {
     expect(await run(builtCopy(), NO_ENV, 'dev', '--no-watch')).toEqual({ code: 0, out: [words.devSiteLater], err: [] })
   })
 
-  it('still hashes and prints the steps of a project with no build, as before', async () => {
-    const ran = await run(siteCopy(), NO_ENV, 'dev', '--no-watch')
-    expect(ran.code).toBe(0)
+  it('says how to serve a site that declares no integration, in place of the steps that load a folder, writing and watching nothing', async () => {
+    const root = siteCopy()
+    const ran = await run(root, NO_ENV, 'dev')
+    expect(ran).toEqual({ code: 0, out: [words.devSiteFolder('site', 4780)], err: [] })
+    expect(existsSync(join(root, 'site', '.well-known', 'orivon-ddoc.json'))).toBe(false)
+  })
+
+  it('names the folder the project says and the port its dev block gives, and reports a manifest it cannot read as before', async () => {
+    const root = siteCopy()
+    renameSync(join(root, 'site'), join(root, 'web'))
+    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, site: 'web', dev: { command: 'x', url: 'http://127.0.0.1:5173', port: 4999 } }))
+    expect(await run(root, NO_ENV, 'dev')).toEqual({ code: 0, out: [words.devSiteFolder('web', 4999)], err: [] })
+    writeFileSync(join(root, 'web', MANIFEST), '{')
+    const broken = await run(root, NO_ENV, 'dev', '--no-watch')
+    expect(broken.code).toBe(1)
+    expect(broken.out).not.toContain(words.devSiteFolder('web', 4999))
+  })
+
+  it('still hashes and prints the steps of a project that declares an integration, as before', async () => {
+    const root = siteCopy()
+    writeFileSync(join(root, 'site', MANIFEST), JSON.stringify({ ...manifestOf(root, 'site'), integrations: [{ type: 'name-resolution', id: 'names', name: 'Names', namespaces: ['.acme'], codes: ['NAMES_0_3'], entry: 'index.html' }] }))
+    const ran = await run(root, NO_ENV, 'dev', '--no-watch')
     expect(ran.out).not.toContain(words.devSiteLater)
     expect(ran.out.some((line) => /^Bundle sha256:[0-9a-f]{64}$/.test(line))).toBe(true)
+    expect(ran.out.some((line) => line.startsWith('this Web3site has no integration'))).toBe(false)
   })
 })
 

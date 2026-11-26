@@ -8,6 +8,7 @@ const HELP = [
   '',
   '  init <dir> --template <name> [--<question> <answer>]... [--yes]                                write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing',
   '  init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]   add Orivon to the project in this folder: detect its framework and write orivon-sdk.json and orivon.json',
+  '  build [--no-run] [--config <path>]                                                             run the project\'s build command, copy its output to <out>/site, fit its pages and declare the bundle; --no-run builds from an output already there',
   '  check [--target <commit|version>] [--score-hints] [--config <path>]                            read the manifest the way the browser does and say what it refuses',
   '  doctor [--config <path>]                                                                       check this computer and this project folder',
   '  hash [--check] [--config <path>]                                                               write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale',
@@ -39,6 +40,19 @@ describe('the sentences the command line prints', () => {
     expect(words.capabilityKeysNotRecorded('the targeted Orivon 0.1.0')).toBe('capabilities: the targeted Orivon 0.1.0 was synced before the keys it reads inside capabilities were recorded, so none is checked: check against a later Orivon with --target')
   })
 
+  it('words what check says of the pages of a site that will not run in Orivon, for a folder as written and for one a build wrote, as it always will', () => {
+    expect(words.pageInlineScript(5, 'run()', false)).toBe("line 5: this inline script, \"run()\", will not run in Orivon: a registered site's pages run scripts from the site's own files only, and a script written in the page is not one: move it into a file of the site and load it with <script src>")
+    expect(words.pageInlineScript(5, 'run()', true)).toBe("line 5: this inline script, \"run()\", will not run in Orivon: a registered site's pages run scripts from the site's own files only, and orivon-sdk build moves it into a file of the site, so this folder was changed after the build: run orivon-sdk build again")
+    expect(words.pageHandlerAttribute(8, 'button', 'onclick', false)).toBe("line 8: the onclick attribute of <button> will not run in Orivon: a registered site's pages run scripts from the site's own files only, and a handler written in the page is not one: attach it from a file of the site with addEventListener(\"click\", ...)")
+    expect(words.pageHandlerAttribute(8, 'button', 'onclick', true)).toBe("line 8: the onclick attribute of <button> will not run in Orivon: a registered site's pages run scripts from the site's own files only, and orivon-sdk build moves it into a file of the site, so this folder was changed after the build: run orivon-sdk build again")
+    expect(words.pageRemoteScript(7, 'https://cdn.example/lib.js')).toBe("line 7: this script is loaded from another host, \"https://cdn.example/lib.js\", so it will not run in Orivon: a registered site's pages run scripts from the site's own files only: save the file in the site and load it from there")
+    expect(words.pageNoManifestLink('<link rel="orivon-manifest" href="../.well-known/orivon.json">')).toBe("has no <link rel=\"orivon-manifest\" href=\"../.well-known/orivon.json\">: Orivon reads a site's manifest only after it sees that link in a page, so when a visitor opens the site at this page it is an ordinary web page and nothing the manifest declares is asked for: add the link to the <head>")
+    expect(words.pageMore(27)).toBe('and 27 more of this kind on this page')
+    expect(words.pagesNoManifestLinkMore(1)).toBe('and 1 more page with no orivon-manifest link')
+    expect(words.pagesNoManifestLinkMore(12)).toBe('and 12 more pages with no orivon-manifest link')
+    expect(words.pagePolicyNotRecorded('the targeted Orivon 0.1.0')).toBe('pages: the targeted Orivon 0.1.0 was synced before the script sources it serves a site\'s pages with were recorded, so no page is checked for a script that will not run in Orivon: check against a later Orivon with --target')
+  })
+
   it('words the closing line of check and the steps of dev as they always read', () => {
     expect(words.closing(true)).toBe('The browser\'s install plan runs more checks: turn on "Unpacked integrations" (Settings > Developer), then Integrations > Unpacked > Add folder..., to see its verdict.')
     expect(words.devFromSource('names', 'site')).toEqual([
@@ -49,6 +63,39 @@ describe('the sentences the command line prints', () => {
     ])
   })
 
+  it('words what check says of a site that works in some places only, as it always will', () => {
+    const rootOnly = 'an address that begins with "/" works where the site is the root of its address, as it is under a name when Orivon opens an installed site, and answers nothing under a path such as a gateway\'s /ipfs/<cid>/'
+    const multiPage = 'each page is its own HTML file; once the site is installed in Orivon an address with no file extension is answered with the entry page, never with about/index.html, so reach the other pages by client-side navigation, or open the site by ipfs:// or a name, which serve a folder\'s index.html'
+    expect(words.reachRootAddresses(1, '/a.png', 7)).toBe(`1 address begins with "/", the first, "/a.png", on line 7: ${rootOnly}`)
+    expect(words.reachRootAddresses(4, '/a.png', 7)).toBe(`4 addresses begin with "/", the first, "/a.png", on line 7: ${rootOnly}`)
+    expect(words.reachRootBase(5, '/')).toBe(`line 5: <base href="/"> makes every address of this page begin at "/": ${rootOnly}`)
+    expect(words.reachPages(2, ['about/index.html', 'docs/index.html'])).toBe(`2 pages stand in folders (about/index.html, docs/index.html): ${multiPage}`)
+    expect(words.reachPages(5, ['a/index.html', 'b/index.html', 'c/index.html'])).toBe(`5 pages stand in folders (a/index.html, b/index.html, c/index.html, and 2 more): ${multiPage}`)
+    expect(words.reachOtherHost(['_redirects', 'CNAME'])).toBe('_redirects, CNAME are written for another host: nothing in Orivon or on IPFS reads them, so a redirect, a header or a rewrite written there does not happen')
+    expect(words.reachTwins(2, 'app.js.gz')).toBe('2 files are a .gz or .br copy of a file beside them (the first, app.js.gz): nothing serves them, and they count toward the bundle\'s size')
+    expect(words.reachSourceMaps(300, 1000, 64 * 1024 * 1024, 512 * 1024 * 1024)).toBe('source maps (.map files) are 300 of the 1000 bytes of this bundle, more than a quarter, and count toward the caps on its size: 64 MiB for one file and 512 MiB for the bundle')
+    expect(words.reachUndeclaredServer('cdn.example.com:443', 9)).toBe('line 9: loads from the server cdn.example.com:443, which capabilities.net.https.connect of the manifest does not declare: Orivon refuses a request to a server the manifest does not declare, so it does not load; add "cdn.example.com:443" to it')
+    expect(words.reachNeverFromServer('fonts.example.net:443', 4, 'style sheet')).toBe('line 4: a style sheet loads from the server fonts.example.net:443, and Orivon serves an installed site\'s scripts, style sheets and frames from its own files only, whatever capabilities.net declares: it will not load, so put the file in the site folder')
+    expect(words.reachMoreServers(3)).toBe('3 more servers are named in the pages and style sheets of this site, and the same rules hold for them')
+    expect(words.reachScriptHosts(['api.example.com', 'live.example.com'], 2)).toBe('scripts of this site name servers (api.example.com, live.example.com, and 2 more) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each one the site reaches in capabilities.net.https.connect')
+  })
+
+  it('words what check says of a page that loads a file the site folder does not hold, as it always will', () => {
+    const answers = 'an installed site answers only the files it holds, so'
+    const read = 'a relative address is read from the folder of its page, or from the one its <base href> names'
+    expect(words.reachMissingFile(7, './_next/static/chunks/main.js', 'about/_next/static/chunks/main.js', 'script')).toBe(
+      `line 7: this page loads "./_next/static/chunks/main.js", which is "about/_next/static/chunks/main.js" in the site folder, and no such file is there: ${answers} the script will not load and nothing it does will happen; ${read}`
+    )
+    expect(words.reachMissingFile(4, 'theme.css', 'docs/theme.css', 'style sheet')).toBe(
+      `line 4: this page loads "theme.css", which is "docs/theme.css" in the site folder, and no such file is there: ${answers} the style sheet will not load and the page will show without its styles; ${read}`
+    )
+    expect(words.reachMissingFile(2, '../../x.js', undefined, 'script')).toBe(
+      `line 2: this page loads "../../x.js", which is outside the site, and no file of the site is there: ${answers} the script will not load and nothing it does will happen; ${read}`
+    )
+    expect(words.reachMissingMorePages(1)).toBe('and 1 more page loads a file the site folder does not hold')
+    expect(words.reachMissingMorePages(197)).toBe('and 197 more pages load files the site folder does not hold')
+  })
+
   it('words what the commands say of a project that is a Web3site, and of an id that names no package, as they always will', () => {
     expect(words.testNoIntegrations).toBe('this project has no integration to test: its manifest declares none')
     expect(words.testNoUsableIntegrations).toBe('the manifest declares integrations and none of them has an id to test: run orivon-sdk check')
@@ -57,11 +104,58 @@ describe('the sentences the command line prints', () => {
     expect(words.SITE_CLOSING).toBe('The browser\'s install plan runs more checks when the site is added in Orivon.')
     expect(words.listingNoIntegrations).toBe('the Store lists integrations and this manifest declares none: a Web3site is published as the folder orivon-sdk pack writes, at the ipfs:// address of the CID it prints')
     expect(words.devSiteLater).toBe('in this version orivon-sdk dev does not serve a project with a build: that arrives with the proxy to your dev server, so until then run orivon-sdk build to make the site and orivon-sdk check to read its manifest')
+    expect(words.devSiteFolder('site', 4780)).toBe('this Web3site has no integration to load: serve site from this computer with any static file server, for instance python3 -m http.server 4780 --bind 127.0.0.1 --directory site, and open http://127.0.0.1:4780/ in Orivon, which asks once and lets the page use what its manifest declares until Orivon closes')
     expect(words.idLength(256, 255)).toBe('id must be 1-255 characters, got 256')
     expect(words.ID_UNSAFE).toBe('id contains an unsafe character (a control code, bidi override or zero-width character)')
     expect(words.ID_BLANK).toBe('id must contain a non-whitespace character')
     expect(words.idSurrogate('a\ud800')).toBe('id contains an unpaired UTF-16 surrogate: "a\\ud800"')
     expect(words.doctorRuntimeSame('site/vendor/orivon-integration.js')).toBe('site/vendor/orivon-integration.js is the SDK\'s own copy')
     expect(words.doctorRuntimeDiffers('out/site/vendor/orivon-integration.js')).toBe('out/site/vendor/orivon-integration.js differs from the SDK\'s own copy: copy it again')
+  })
+
+  it('words what the page fitting says of a page, line by line, as it always will', () => {
+    expect(words.pageNotUtf8).toBe('is not valid UTF-8 text, so it was left as written: an inline script or an on... attribute in it will not run in Orivon')
+    expect(words.pageBaseOutside(3, 'https://cdn.example.com/')).toBe('line 3: <base href="https://cdn.example.com/"> points outside the site, so no relative address of this page can reach a file of the site: the page was left as written and will not run in Orivon')
+    expect(words.pageImportMap(2)).toBe('line 2: an inline import map will not run in Orivon: a browser reads an import map from the page only, never from a file, and the policy of a registered site refuses inline scripts, so write the addresses of the modules in full')
+    expect(words.pageSpeculationRules(4)).toBe('line 4: inline speculation rules will not run in Orivon: the policy of a registered site refuses them')
+    expect(words.pageJavascriptAddress(5, 'a', 'href')).toBe('line 5: the href of <a> is a javascript: address, which will not run in Orivon: the policy of a registered site refuses it, so use an event listener')
+    expect(words.pageUnclosedScript(6)).toBe('line 6: this <script> is never closed, so no browser runs it and it was left as written: close it with </script>')
+    expect(words.pageManifestLinkElsewhere(7, '/other.json')).toBe('line 7: the orivon-manifest link names "/other.json", which does not resolve to the .well-known/orivon.json at the root of this site, so Orivon would not find the manifest from this page: point it there, or remove it and let the link be written')
+    expect(words.pageCurrentScript(8)).toBe('line 8: this script reads document.currentScript: it still names the script element, which now has a src and no text')
+    expect(words.pageImportMeta(9)).toBe('line 9: this script reads import.meta: import.meta.url now names the file the script was moved to, not the page')
+    expect(words.pageHandlersMoved(1, 'index.handlers.x.js')).toBe('1 on... attribute was moved into index.handlers.x.js, which attaches it as a listener once the page is read: this, event and return false work as they did; the attribute\'s own scope (document, the form and the element as bare names) does not, and an event that fires before the page is read is missed, except the load of a stylesheet or an image')
+    expect(words.pageHandlersMoved(2, 'index.handlers.x.js')).toBe('2 on... attributes were moved into index.handlers.x.js, which attaches them as listeners once the page is read: this, event and return false work as they did; the attribute\'s own scope (document, the form and the element as bare names) does not, and an event that fires before the page is read is missed, except the load of a stylesheet or an image')
+    expect(words.pageMetaPolicyPatched(10)).toBe('line 10: the script-src of this meta policy had no \'self\', which would refuse the files the scripts were moved to, so \'self\' was added')
+    expect(words.pageMetaPolicyStrictDynamic(11)).toBe('line 11: the script-src of this meta policy has \'strict-dynamic\', which ignores \'self\', so the files the scripts were moved to are refused by it: remove the policy from the page')
+    expect(words.pageMetaPolicyUnpatched(12)).toBe('line 12: the script-src of this meta policy has no \'self\' and could not be edited where it is written, so the files the scripts were moved to are refused by it: add \'self\' to it')
+    expect(words.pageFileTaken).toBe('has other content, and fitting the pages of this site would write a file of this name: nothing was written; rename this file')
+  })
+
+  it('words what build says and what the commands that read its site say of a stale tree, as it always will', () => {
+    expect(words.buildNone('site')).toBe('orivon-sdk.json has no build section, so "site" is the site as it is and there is nothing to build: orivon-sdk hash declares it')
+    expect(words.buildRunning('vite build')).toBe('> vite build')
+    expect(words.buildCommandFailed('vite build', 3)).toBe('build.command "vite build" exited with 3, so nothing was copied: fix what it printed above, then run orivon-sdk build again')
+    expect(words.buildCommandSignal('vite build', 'SIGKILL')).toBe('build.command "vite build" was ended by SIGKILL, so nothing was copied: run orivon-sdk build again')
+    expect(words.buildCommandNotStarted('vite build', 'spawn /bin/sh ENOENT')).toBe('build.command "vite build" could not be started: spawn /bin/sh ENOENT')
+    expect(words.buildNoOutput).toBe('is not a folder, so the build command wrote nothing there: set build.output in orivon-sdk.json to the folder it writes')
+    expect(words.buildNoOutputNoRun).toBe('is not a folder, and --no-run runs no command: build the site first, or run orivon-sdk build without --no-run')
+    expect(words.buildNoEntry('index.html')).toBe('holds no "index.html", the entry page the manifest names: set entry in the manifest source, or build.output in orivon-sdk.json to the folder the build writes')
+    expect(words.buildSourceMissing).toBe('is missing: it is the manifest that orivon-sdk build writes into the site as .well-known/orivon.json, and orivon-sdk init writes one; manifest in orivon-sdk.json names another file')
+    expect(words.buildSourceAssets).toBe('has assets, which orivon-sdk build writes from the files of the site: remove assets from the manifest source')
+    expect(words.buildManifestReplaced('orivon.json')).toBe('was replaced by orivon.json at the root of the project, the one manifest source orivon-sdk build reads: a copy in a folder the build reads from, such as public/, is never read')
+    expect(words.buildCopied('dist', 'out/site', 14)).toBe('Copied dist to out/site: 14 files')
+    expect(words.buildCopied('dist', 'out/site', 1)).toBe('Copied dist to out/site: 1 file')
+    expect(words.buildNoPages).toBe('The output holds no HTML page, so no page was prepared')
+    expect(words.buildAllFit(1)).toBe('The page already fits, with the link to the manifest written')
+    expect(words.buildAllFit(4)).toBe('All 4 pages already fit, with the link to the manifest written')
+    expect(words.buildPrepared(1, 2, 0)).toBe('Prepared 1 page: inline scripts moved into 2 files')
+    expect(words.buildPrepared(3, 1, 1)).toBe('Prepared 3 pages: inline scripts moved into 1 file and on... attributes moved into 1 file')
+    expect(words.buildPrepared(2, 0, 0)).toBe('Prepared 2 pages: nothing to move, the link to the manifest written')
+    expect(words.buildFirst).toBe('is missing, so nothing says the site folder was built from this project as it stands: run orivon-sdk build first')
+    expect(words.buildRecordUnreadable('it is not JSON')).toBe('is not a record orivon-sdk build wrote (it is not JSON): run orivon-sdk build again')
+    expect(words.buildUnfinished).toBe('says the last orivon-sdk build put the site folder in place and did not finish: run orivon-sdk build again')
+    expect(words.buildSiteNotBuilt('out/build.json')).toBe('exists and no orivon-sdk build made it (out/build.json is missing): build replaces this folder with the built site, so move it away or remove it, or name another out in orivon-sdk.json')
+    expect(words.buildChanged([words.buildOutputFolder('dist')])).toBe('the build output dist changed since orivon-sdk build made the site folder: run orivon-sdk build again')
+    expect(words.configOutInOutput('dist/pack', 'dist')).toBe('out "dist/pack" is inside build.output "dist": the copy of the output would be copied into itself, so set out to a folder beside the output')
   })
 })

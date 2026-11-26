@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { linksOf } from './check-docs-links.ts'
 import { REPO_ROOT, walk } from './lib.ts'
 import { SDK_REPOSITORY } from './sync/orivon-links.ts'
+import { devServeAddress, devServeCommand } from '../packages/sdk/src/words.ts'
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 
@@ -27,9 +28,9 @@ function section (text: string, title: string): string {
 }
 
 describe('the template READMEs', () => {
-  it('are the eight integration templates and no site template, and each says which it is', () => {
+  it('are the eight integration templates and the one site template, and each says which it is', () => {
     expect(INTEGRATION_TEMPLATES).toEqual(['catalogue', 'component-rust', 'name-resolution', 'network-node', 'protocol', 'search', 'tunnel', 'web3-score'])
-    expect(SITE_TEMPLATES).toEqual([])
+    expect(SITE_TEMPLATES).toEqual(['site'])
     expect(INTEGRATION_TEMPLATES.length + SITE_TEMPLATES.length).toBe(TEMPLATES.length)
   })
 
@@ -72,6 +73,39 @@ describe('the template READMEs', () => {
         expect(paragraph).toContain('`npm link @orivon/integration')
       }
     })
+  })
+})
+
+describe.each(SITE_TEMPLATES)('the README of %s, a site', (name) => {
+  const readme = (): Promise<string> => read(`templates/${name}/README.md`)
+
+  it('opens the site from this computer with the command and the address `dev` prints, and says the page runs no inline script', async () => {
+    const open = section(await readme(), 'Open it in Orivon from this computer').replace(/\s+/g, ' ')
+    expect(open).toContain(devServeCommand('site', 4780))
+    expect(open).toContain(devServeAddress(4780))
+    expect(open).toContain('`orivon-sdk dev` prints this command and this address')
+    expect(section(await readme(), 'Why the page has no inline script')).toContain('runs no inline script, no inline style and no `on...=` attribute')
+  })
+
+  it('adds a capability by its manifest key and then by requestGrant, and says the Store lists integrations so there is no listing to draft', async () => {
+    const text = await readme()
+    const add = section(text, 'Add a capability').replace(/\s+/g, ' ')
+    expect(add.indexOf('Declare it in the manifest\'s `capabilities`')).toBeGreaterThan(-1)
+    expect(add.indexOf('`orivon.app.requestGrant`')).toBeGreaterThan(add.indexOf('Declare it'))
+    expect(text.replace(/\s+/g, ' ')).toContain('The Store lists integrations, so `orivon-sdk listing` has nothing to draft for a site')
+  })
+
+  it('names none of the steps that load an integration\'s folder, which are false for a site', async () => {
+    const text = await readme()
+    for (const line of ['Unpacked integrations', 'Add folder...', 'onTheFly', 'Unpacked view']) expect(text, line).not.toContain(line)
+  })
+
+  it('says the same about linking @orivon/site, and that vitest alone runs its test', async () => {
+    const text = await readme()
+    expect(text).toContain('`npm install --save-dev vitest`')
+    expect(text).toContain('`"type": "module"`')
+    expect(text).toContain('`npm link --workspace @orivon/site`')
+    expect(text).toContain('`npx vitest run`')
   })
 })
 

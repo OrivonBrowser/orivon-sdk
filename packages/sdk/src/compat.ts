@@ -61,6 +61,8 @@ export interface CompatEntry {
   feedRule?: { format: string, maxBytes: number, refusal: string }
   /** Where a Web3 Score provider's files are (the folder of the address, then `folder` under it), the subjects it is asked for, the lengths of a bucket's name and the hash a bucket is the start of; an entry synced before the field existed leaves the rule off. */
   scoreFilesRule?: { folder: string, subjects: string[], hexChars: number[], algorithm: string }
+  /** What a registered site's pages are told to run: the sources of the `script-src` they are served with. An inline script, an `on...=` attribute and a script of another host are refused; an entry synced before the field existed says nothing, and the rules that read it check no page. */
+  pagePolicy?: { scriptSources: string[] }
   /** The package the browser asks which top-level domains the internet's DNS answers, and its version; an entry synced before the field existed says nothing. */
   publicSuffixList?: { package: string, version: string }
 }

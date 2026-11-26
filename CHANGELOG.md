@@ -8,6 +8,37 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `orivon-sdk check` says when a page loads a script or a style sheet from a file the site folder does not hold (a `<script src>`, a
+  style sheet link, a `modulepreload` link, an `@import` in a `<style>`), as a warning with the line, the address as written and the path it
+  resolves to. The address is read as a browser reads it: from the folder of the page or of its `<base href>`, from the root of the site when
+  it begins with `/`, with the query and the fragment dropped and percent-escapes decoded; one that climbs above the root is said to lead
+  outside the site. A page in a folder whose relative addresses were written for the root loads nothing and shows nothing wrong, which this
+  names. Links, forms, images, fonts and media are left alone. A page shows at most three files and one line for the rest, and at most three
+  pages are shown with one line for the others, so one wrong prefix over two hundred pages is four lines. `check`'s exit code does not change.
+- `orivon-sdk check` says what on the pages of a site will not run in Orivon, before the site is opened there: each inline script, `on...=`
+  attribute, inline import map and script from another host, with its page and line, at most three of a kind on a page and one line for the
+  rest, what `fitPage` cannot fit as warnings, and, for a project with no build, a hint on each page with no link to the manifest.
+  A folder a build wrote says to run the build again only for a page the build could still fit, and the script of another host is a problem
+  here and no longer also a warning of the reach rule. The sync records the script sources a registered site's pages are served with (the
+  twenty-sixth recorded source, `src/loader/serve/csp.ts`, read into `pagePolicy` of each compat entry, and the sync stops when the list or the
+  statement that writes it into the header changes); an Orivon synced before it checks no page and says so once.
+- `@orivon/sdk` fits an HTML page to the policy a registered site is served under (`src/bundle/page.ts`, `tree.ts`): each inline script that
+  runs becomes a file beside the page, each `on...=` attribute a listener, the page gets the link that points a browser at the manifest, and what
+  cannot move (an inline import map, a `javascript:` address, a `<base>` outside the site) is a warning. It adds `parse5` as a seventh
+  dependency; `orivon-sdk build` calls it.
+- `orivon-sdk build`: runs the project's `build.command` (its output shown as it comes), copies `build.output` to `<out>/site`, fits the pages,
+  writes the manifest from its source (the project's `orivon.json`, minus `$schema`; one that lists `assets` is refused), declares the bundle as
+  `hash` does and writes `<out>/build.json`, the digests of the manifest source and of the output. `--no-run` builds from an output already
+  there. `check`, `hash` and `pack` of a project with a `build` now refuse a site folder with no `build.json`, or one whose manifest source or
+  output changed since, and say to run `build`. The commands of a site are documented in `docs/cli-site.md`, which joins the other thirteen pages;
+  `SECURITY.md` says that `build` runs the project's own command with the developer's rights. A project file whose `out` lies inside
+  `build.output` is now a problem, since the copy would be copied into itself.
+- The `site` template (`orivon-sdk init <dir> --template site`): a Web3site with no build step and no integration, as a project to edit.
+  One page, one stylesheet and one module script with no inline script or style, which ask for private storage and save a note in it,
+  the runtime of `@orivon/site` copied in as `site/vendor/orivon-site.js`, and a test against the fake `window.orivon`. `doctor` holds
+  that copy to the package's own file, and `dev` in a project that declares no integration and has no `build` says how to serve the
+  folder from this computer and open it in Orivon. `npm run smoke` takes the template through `init`, `check`, `test`, `hash` and `pack`
+  and fails when its own test ran no case.
 - `@orivon/site`, a fifth package under the MIT licence: what a Web3site's page imports to work with `window.orivon` (the state the
   browser sees the page in, the grants as a store, links opened, errors in words, a retry on a limit) as one JavaScript file with no
   imports, and a fake `window.orivon` for unit tests at `@orivon/site/testing`. `check:version`, `stage:packages`, `verify:packed`,
@@ -137,6 +168,12 @@ All notable changes to this repository are recorded here. The format follows
 - The fake `window.orivon` of `@orivon/site/testing` answers `fetch`, `integrations.installed` and `app.clientId` as the browser does
   without the grant, `denied`, until the site holds `fetch`, `integrations.list` or `install.id`, and `unavailable` once it does, since
   the fake reads nothing; `integrations.install` resolves `refused`, as a browser that shows no sheet does.
+- `check` says what on a built site works in some places only (`src/rules/reach.ts`), as a warning or a hint and never a problem, for a project
+  with an integration and one without: an address that begins with `/` (once for each page and style sheet, or once for a root `<base>`), pages
+  in folders, files only another host reads (`_redirects`, `netlify.toml`, `CNAME` and the others) and `.gz` or `.br` copies of files, source
+  maps that are more than a quarter of the bundle, a server a page loads from that `capabilities.net.https.connect` does not declare, a script,
+  style sheet or frame from another server (refused whatever the manifest declares), and servers that scripts name when the manifest
+  declares no `net`. A folder that has none of it prints what it printed.
 
 ### Changed
 

@@ -61,6 +61,25 @@ export function members (text: string, from = 0): Member[] {
   }
 }
 
+/** `text` without the member at `index` of `all`, with the comma that joined it to its neighbour. */
+export function withoutMember (text: string, all: readonly Member[], index: number): string {
+  const member = all[index] as Member
+  const next = all[index + 1]
+  const previous = all[index - 1]
+  if (next !== undefined) return text.slice(0, member.keyStart) + text.slice(next.keyStart)
+  if (previous !== undefined) return text.slice(0, previous.valueEnd) + text.slice(member.valueEnd)
+  return text.slice(0, member.keyStart) + text.slice(member.valueEnd)
+}
+
+/** `text`, the text of a JSON object, without each of its own members named `key`; every other byte stays. */
+export function withoutKey (text: string, key: string): string {
+  let left = text
+  for (let all = members(left), at = all.findLastIndex((member) => member.key === key); at !== -1; all = members(left), at = all.findLastIndex((member) => member.key === key)) {
+    left = withoutMember(left, all, at)
+  }
+  return left
+}
+
 /** The blanks between the line break before `at` and `at`, when that is all there is on the line before it. */
 export function indentBefore (text: string, at: number): string | undefined {
   const lineStart = text.lastIndexOf('\n', at - 1) + 1

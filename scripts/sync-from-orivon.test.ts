@@ -67,6 +67,7 @@ describe('runSync', () => {
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/reserved-names.ts`), 'utf8')).toBe(ORIVON['src/protocols/reserved-names.ts'])
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/manifest.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/manifest.ts'])
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/support.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/support.ts'])
+    expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/csp.ts`), 'utf8')).toBe(ORIVON['src/loader/serve/csp.ts'])
     const source = await sourceOf(root)
     expect(source).toMatchObject({ repository: 'https://github.com/OrivonBrowser/orivon-mvp', commit, orivonVersion: '0.4.0', published: true, syncedAt: '2026-03-04T05:06:07.000Z' })
     expect(source.files['packages/contracts/src/index.ts']).toEqual({
@@ -152,6 +153,7 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/capabilities.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/catalogue-feed.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/channel-failure-log.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/csp.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/devices.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/embed.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/install-plan.ts`,
@@ -179,6 +181,7 @@ describe('runSync', () => {
       `${next.slice(0, 9)}/capabilities.ts`,
       `${next.slice(0, 9)}/catalogue-feed.ts`,
       `${next.slice(0, 9)}/channel-failure-log.ts`,
+      `${next.slice(0, 9)}/csp.ts`,
       `${next.slice(0, 9)}/devices.ts`,
       `${next.slice(0, 9)}/embed.ts`,
       `${next.slice(0, 9)}/install-plan.ts`,
@@ -206,7 +209,7 @@ describe('runSync', () => {
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/26 new, 1 changed, \d+ unchanged, 26 removed; 1 of 3 generated files rewritten/)
+    expect(summarize(result)).toMatch(/27 new, 1 changed, \d+ unchanged, 27 removed; 1 of 3 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -222,6 +225,7 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/capabilities.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/catalogue-feed.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/channel-failure-log.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/csp.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/devices.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/embed.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/install-plan.ts`,
@@ -269,6 +273,21 @@ describe('runSync', () => {
     const next = await commitFiles(checkout, { 'package.json': JSON.stringify({ name: 'orivon', dependencies: { tldts: '^7.5.0' } }) })
     setPublic(checkout, next)
     await expect(runSync({ checkout, root, now: LATER })).rejects.toThrow(`package.json at ${next} of ${checkout} does not pin "tldts" to one exact version in its dependencies or devDependencies`)
+    expect((await sourceOf(root)).commit).toBe(commit)
+  })
+
+  it('records the script sources the pages of a site are served with, and stops, writing nothing, when the commit lacks the file or the list has moved', async () => {
+    const { root: checkout, commit } = await makeCheckout(ORIVON)
+    const root = await makeTree(SDK)
+    await runSync({ checkout, root, now: NOW })
+    expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]?.pagePolicy).toEqual({ scriptSources: ["'self'", "'unsafe-eval'", "'wasm-unsafe-eval'"] })
+    const moved = await commitFiles(checkout, { 'src/loader/serve/csp.ts': (ORIVON['src/loader/serve/csp.ts'] as string).replaceAll('SCRIPT_SOURCES', 'SCRIPT_HOSTS') })
+    setPublic(checkout, moved)
+    await expect(runSync({ checkout, root, now: LATER })).rejects.toThrow('csp.ts: has no `const SCRIPT_SOURCES`')
+    expect((await sourceOf(root)).commit).toBe(commit)
+    const { 'src/loader/serve/csp.ts': _csp, ...without } = ORIVON
+    const { root: bare } = await makeCheckout(without)
+    await expect(runSync({ checkout: bare, root, now: LATER })).rejects.toThrow('src/loader/serve/csp.ts')
     expect((await sourceOf(root)).commit).toBe(commit)
   })
 

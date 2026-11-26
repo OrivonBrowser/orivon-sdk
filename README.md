@@ -46,10 +46,10 @@ browser refuses too.
 <tr>
 <td valign="top">
 
-### 📦 Eight templates
+### 📦 Nine templates
 
-A working project for each common kind of integration, with its test, README and MIT licence. You edit; you
-never start from zero.
+A working project for each common kind of integration and one for a Web3site, each with its test, README and MIT
+licence. You edit; you never start from zero.
 
 </td>
 <td valign="top">
@@ -127,13 +127,14 @@ flowchart LR
 | `catalogue` | A feed of integrations to suggest, as data |
 | `search` | A search engine for the address bar, as data |
 | `component-rust` | A `NAMES_0_3` resolver in Rust, built to a WebAssembly component |
+| `site` | A Web3site with no build: one page that saves a note in the site's private storage |
 
 `orivon-sdk init <folder> --template <name>` writes one. [Templates](docs/templates.md) says what each needs;
 [types and codes](docs/types-and-codes.md) lists every integration type, templated or not.
 
 ## Documentation
 
-These are the thirteen developer pages, each true for the Orivon named at the top of this page.
+These are the fourteen developer pages, each true for the Orivon named at the top of this page.
 
 | | Page | Read it to |
 |---|---|---|
@@ -150,6 +151,7 @@ These are the thirteen developer pages, each true for the Orivon named at the to
 | | [Getting judged](docs/getting-judged.md) | Know how a Web3 Score provider rates you |
 | | [Versioning](docs/versioning.md) | Match an SDK version to an Orivon |
 | **Look up** | [The command line](docs/cli.md) | Find every command, flag and exit code |
+| | [The commands of a site](docs/cli-site.md) | Build a site with your framework and turn its output into the folder Orivon runs |
 
 ### In Orivon's own documentation
 

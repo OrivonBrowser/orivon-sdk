@@ -1,0 +1,104 @@
+// The page as the HTML parser sees it: its elements in document order, where each tag is written, and the offsets a
+// splice needs. The parser is parse5, which follows the HTML standard's own tree building, so what is a script, a
+// comment or the text of a template here is what a browser decides it is.
+import { parse } from 'parse5'
+import type { DefaultTreeAdapterMap } from 'parse5'
+
+type ParsedNode = DefaultTreeAdapterMap['node']
+type ParsedElement = DefaultTreeAdapterMap['element']
+
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
+
+/** Offsets into the text, from the first character to just past the last. */
+export interface Span {
+  start: number
+  end: number
+}
+
+export interface PageElement {
+  /** In lower case, as the parser names it. */
+  name: string
+  /** In the HTML namespace: an `<svg>` has a `<script>` and an `<a>` of its own. */
+  html: boolean
+  /** Decoded values by lower-case name; a name written twice has its first value, as in a browser. */
+  attrs: Map<string, string>
+  /** Where each attribute is written, name and value together. */
+  spans: Map<string, Span>
+  /** The start tag; absent on an element the parser made up, such as the `<head>` of a page that has none. */
+  open: Span | undefined
+  /** The end tag; absent when the page does not write one. */
+  close: Span | undefined
+}
+
+export interface ReadPage {
+  /** Document order, as `querySelectorAll` lists them. The content of a `<template>` is not in it: it is inert. */
+  elements: PageElement[]
+  /** Where head content that is still to be written ends: before `</head>`, else where the body begins. */
+  headEnd: number
+  /** Where the first thing inside `<body>` goes. */
+  bodyStart: number
+  /** Where the end of `<body>` is. */
+  bodyEnd: number
+  /** The line of an offset, from 1; CR LF, LF and a lone CR each end one line. */
+  lineAt: (offset: number) => number
+}
+
+function readElement (node: ParsedElement): PageElement {
+  const location = node.sourceCodeLocation
+  const attrs = new Map<string, string>()
+  const spans = new Map<string, Span>()
+  for (const attribute of node.attrs) {
+    const name = attribute.prefix === undefined || attribute.prefix === null || attribute.prefix === '' ? attribute.name : `${attribute.prefix}:${attribute.name}`
+    if (attrs.has(name)) continue
+    attrs.set(name, attribute.value)
+    const written = location?.attrs?.[name]
+    if (written !== undefined) spans.set(name, { start: written.startOffset, end: written.endOffset })
+  }
+  const open = location?.startTag
+  const close = location?.endTag
+  return {
+    name: node.tagName,
+    html: node.namespaceURI === HTML_NAMESPACE,
+    attrs,
+    spans,
+    open: open === undefined ? undefined : { start: open.startOffset, end: open.endOffset },
+    close: close === undefined ? undefined : { start: close.startOffset, end: close.endOffset }
+  }
+}
+
+function lineStarts (text: string): number[] {
+  const starts = [0]
+  for (let at = 0; at < text.length; at += 1) {
+    const code = text.charCodeAt(at)
+    if (code === 13 && text.charCodeAt(at + 1) === 10) at += 1
+    if (code === 10 || code === 13) starts.push(at + 1)
+  }
+  return starts
+}
+
+/** The text read as a page; `text` has no byte order mark, which a browser takes off before it parses. */
+export function readPage (text: string): ReadPage {
+  const document = parse(text, { sourceCodeLocationInfo: true })
+  const elements: PageElement[] = []
+  let firstInBody: number | undefined
+  const stack: ParsedNode[] = [document]
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if ('childNodes' in node) for (let at = node.childNodes.length - 1; at >= 0; at -= 1) stack.push(node.childNodes[at] as ParsedNode)
+    if (!('tagName' in node)) continue
+    elements.push(readElement(node))
+    if (node.tagName === 'body' && node.namespaceURI === HTML_NAMESPACE && firstInBody === undefined) {
+      firstInBody = node.childNodes.map((child) => child.sourceCodeLocation?.startOffset).find((offset) => offset !== undefined)
+    }
+  }
+  const named = (name: string): PageElement | undefined => elements.find((element) => element.html && element.name === name)
+  const head = named('head')
+  const body = named('body')
+  const starts = lineStarts(text)
+  return {
+    elements,
+    headEnd: head?.close?.start ?? body?.open?.start ?? firstInBody ?? text.length,
+    bodyStart: body?.open?.end ?? firstInBody ?? text.length,
+    bodyEnd: body?.close?.start ?? text.length,
+    lineAt: (offset) => starts.findLastIndex((start) => start <= offset) + 1
+  }
+}

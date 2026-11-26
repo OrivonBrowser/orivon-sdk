@@ -1,0 +1,175 @@
+// `check` over the pages of a site: what it prints for a framework's output as written and after `fitTree`, for a folder a build
+// wrote, for a page full of one thing, and for an Orivon that records no script policy. The rules are held in rules-pages.test.ts.
+import { cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import { RECORD_FILE, digestOf, recordText } from '../src/bundle/build-record.ts'
+import { fitTree } from '../src/bundle/tree.ts'
+import { loadCompat } from '../src/compat.ts'
+import { SDK_VERSION } from '../src/version.ts'
+import * as words from '../src/words.ts'
+import { run, temporary } from './bundle-support.ts'
+import { FIXTURES } from './support.ts'
+
+vi.setConfig({ testTimeout: 60_000 })
+
+const NO_ENV = { PATH: '' }
+const MANIFEST = { orivonApiVersion: 0, id: 'com.example.pages', name: 'Pages', version: '0.1.0', entry: 'index.html', capabilities: {} }
+
+/**
+ * A project whose site folder is a copy of the committed tree `name`, with a manifest beside it. With `build`, it is a project
+ * a build made the site folder of and whose output folder was not kept: the manifest source and the record of that build are
+ * there, so `check` reads the site folder as the one that build wrote.
+ */
+function projectOf (name: string, assets: string[] = [], build = false): { root: string, site: string } {
+  const root = temporary()
+  const site = join(root, build ? 'out/site' : 'site')
+  cpSync(join(FIXTURES, 'site-outputs', name), site, { recursive: true })
+  mkdirSync(join(site, '.well-known'), { recursive: true })
+  writeFileSync(join(site, '.well-known/orivon.json'), JSON.stringify({ ...MANIFEST, assets }))
+  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify(build ? { sdk: 1, build: { command: 'npm run build', output: 'dist' } } : { sdk: 1 }))
+  if (build) {
+    const source = Buffer.from(JSON.stringify(MANIFEST))
+    writeFileSync(join(root, 'orivon.json'), source)
+    writeFileSync(join(root, 'out', RECORD_FILE), recordText({ sdk: SDK_VERSION, manifest: digestOf(source), output: digestOf(Buffer.from('')), site: `sha256:${'0'.repeat(64)}` }))
+  }
+  return { root, site }
+}
+
+const problems = (lines: readonly string[]): string[] => lines.filter((line) => line.startsWith('problem '))
+
+describe('check over the output of a framework', () => {
+  const NEXT = ['about/index.html', 'docs/guide/index.html', '_next/static/chunks/main.js']
+
+  it('says each inline script of a Next export and the link its pages lack, and fails', async () => {
+    const { root } = projectOf('next-export', NEXT)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(code).toBe(1)
+    expect(problems(out)).toHaveLength(9)
+    expect(out.filter((line) => line.startsWith('problem index.html: line 1: this inline script, "self.__next_f=self.__next_f||[]", will not run in Orivon'))).toHaveLength(1)
+    expect(out.filter((line) => line.startsWith('hint ') && line.includes('has no <link rel="orivon-manifest"'))).toHaveLength(3)
+    expect(out.at(-2)).toMatch(/ · 9 problems, \d+ warnings$/)
+  })
+
+  it('has no problem left once fitTree has run over the folder, and no hint, since it wrote the link', async () => {
+    const { root, site } = projectOf('next-export', NEXT)
+    expect(fitTree(site).findings).toEqual([])
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(problems(out)).toEqual([])
+    expect(out.filter((line) => line.startsWith('hint '))).toEqual([])
+    expect(code).toBe(0)
+  })
+
+  it('still fails for an inline import map after fitTree, which it cannot move into a file', async () => {
+    const { root, site } = projectOf('import-map', ['main.js', 'lib.js'])
+    fitTree(site)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(problems(out)).toEqual([`problem index.html: ${words.pageImportMap(5)}`])
+    expect(code).toBe(1)
+  })
+})
+
+describe('check over a folder a build wrote', () => {
+  it('says to run the build again, and does not ask for the link a build always writes', async () => {
+    const { root } = projectOf('handlers', ['late.css'], true)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(problems(out)).toEqual([`problem index.html: ${words.pageHandlerAttribute(5, 'link', 'onload', true)}`, `problem index.html: ${words.pageHandlerAttribute(8, 'button', 'onclick', true)}`])
+    expect(out.filter((line) => line.startsWith('hint '))).toEqual([])
+    expect(code).toBe(1)
+  })
+})
+
+describe('check over a page full of one thing', () => {
+  it('prints three scripts and one line for the other twenty-seven', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    const scripts = Array.from({ length: 30 }, (_, index) => `<script>run${String(index)}()</script>`).join('\n')
+    writeFileSync(join(site, 'index.html'), `<!doctype html>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n${scripts}\n`)
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(problems(out)).toHaveLength(4)
+    expect(problems(out).at(-1)).toBe(`problem index.html: ${words.pageMore(27)}`)
+  })
+})
+
+describe('check against an Orivon that records no script policy', () => {
+  it('says so once and reads no page', async () => {
+    const older = loadCompat().find((entry) => entry.pagePolicy === undefined)
+    expect(older).toBeDefined()
+    const { root } = projectOf('next-export', ['about/index.html', 'docs/guide/index.html', '_next/static/chunks/main.js'])
+    const { code, out } = await run(root, NO_ENV, 'check', '--target', (older?.commit ?? '').slice(0, 9))
+    expect(out.filter((line) => line.includes('this inline script'))).toEqual([])
+    expect(out.filter((line) => line.startsWith('hint pages') || line.includes('pages: '))).toHaveLength(1)
+    expect(code).toBe(0)
+  })
+})
+
+describe('check over a page that loads from other servers', () => {
+  const PAGE = [
+    '<!doctype html>',
+    '<link rel="orivon-manifest" href=".well-known/orivon.json">',
+    '<script src="https://cdn.example.com/lib.js"></script>',
+    '<link rel="stylesheet" href="https://fonts.example.net/css">',
+    '<link rel="modulepreload" href="https://mods.example.net/m.js">',
+    ''
+  ].join('\n')
+
+  async function checked (...args: string[]): Promise<{ code: number, out: string[] }> {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), PAGE)
+    return run(root, NO_ENV, 'check', ...args)
+  }
+
+  it('says the script once, as a problem, and the style sheet and the preload as the warnings they are', async () => {
+    const { code, out } = await checked()
+    expect(out.filter((line) => /^(?:problem|warning|hint) index\.html/.test(line))).toEqual([
+      `problem index.html: ${words.pageRemoteScript(3, 'https://cdn.example.com/lib.js')}`,
+      `warning index.html: ${words.reachNeverFromServer('fonts.example.net:443', 4, 'style sheet')}`,
+      `warning index.html: ${words.reachNeverFromServer('mods.example.net:443', 5, 'script')}`
+    ])
+    expect(code).toBe(1)
+  })
+
+  it('says the script as the warning it is when the Orivon checked against records no policy', async () => {
+    const older = loadCompat().find((entry) => entry.pagePolicy === undefined)
+    const { code, out } = await checked('--target', (older?.commit ?? '').slice(0, 9))
+    expect(out.filter((line) => /^(?:problem|warning) index\.html/.test(line))).toEqual([
+      `warning index.html: ${words.reachNeverFromServer('cdn.example.com:443', 3, 'script')}`,
+      `warning index.html: ${words.reachNeverFromServer('fonts.example.net:443', 4, 'style sheet')}`,
+      `warning index.html: ${words.reachNeverFromServer('mods.example.net:443', 5, 'script')}`
+    ])
+    expect(code).toBe(0)
+  })
+})
+
+describe('check over a page that loads a file the site folder does not hold', () => {
+  const MISSING = /this page loads/
+
+  it('names the page, the line, the address and the path, and ends with the code it ended with before', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    const before = await run(root, NO_ENV, 'check')
+    mkdirSync(join(site, 'about'), { recursive: true })
+    const text = ['<!doctype html>', '<link rel="orivon-manifest" href="../.well-known/orivon.json">', '<script type="module" src="./assets/index-Bf3k2a.js"></script>', '<link rel="stylesheet" href="./assets/index-9xQ1.css">', '']
+    writeFileSync(join(site, 'about/index.html'), text.join('\n'))
+    const after = await run(root, NO_ENV, 'check')
+    expect(after.out.filter((line) => MISSING.test(line))).toEqual([
+      `warning about/index.html: ${words.reachMissingFile(3, './assets/index-Bf3k2a.js', 'about/assets/index-Bf3k2a.js', 'script')}`,
+      `warning about/index.html: ${words.reachMissingFile(4, './assets/index-9xQ1.css', 'about/assets/index-9xQ1.css', 'style sheet')}`
+    ])
+    expect(before.out.filter((line) => MISSING.test(line))).toEqual([])
+    expect(after.code).toBe(before.code)
+    expect(after.out.at(-2)).toMatch(/ · 0 problems, \d+ warnings$/)
+  })
+
+  it('finds the files a build moved the scripts of its pages into, so a built page with no wrong address gets nothing', async () => {
+    const { root, site } = projectOf('next-export', ['about/index.html', 'docs/guide/index.html', '_next/static/chunks/main.js'], true)
+    const fitted = fitTree(site)
+    expect(fitted.findings).toEqual([])
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(out.filter((line) => MISSING.test(line))).toEqual([])
+    const moved = /<script src="([^"]+\.js)">/.exec(readFileSync(join(site, 'about/index.html'), 'utf8'))?.[1] ?? ''
+    expect(moved).not.toBe('')
+    rmSync(join(site, 'about', moved))
+    const gone = await run(root, NO_ENV, 'check')
+    expect(gone.out.filter((line) => MISSING.test(line))).toHaveLength(1)
+    expect(gone.out.find((line) => MISSING.test(line))).toContain(`about/${moved.replace('./', '')}`)
+  })
+})

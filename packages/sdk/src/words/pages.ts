@@ -1,0 +1,23 @@
+// What `check` says of the pages of a site that will not run in Orivon: an inline script, an `on...=` attribute and a script of
+// another host, which the policy a registered site's pages are served with refuses, and the link that makes Orivon find the manifest.
+// What `fitPage` already says of a page (an inline import map, a `javascript:` address) is said in words/build.ts, once.
+// A finding names its page, so each sentence about a place starts with the line.
+import { NOT_IN_ORIVON, atLine as at, counted, shown } from './shared.ts'
+
+const FROM_FILES = "a registered site's pages run scripts from the site's own files only"
+/** What `orivon-sdk build` did to every page, so a folder it wrote that still holds the thing was changed after it. */
+const BUILT = 'orivon-sdk build moves it into a file of the site, so this folder was changed after the build: run orivon-sdk build again'
+
+/** `start` is how the script's text begins, so that the scripts of a page written on one line are told apart. */
+export const pageInlineScript = (line: number, start: string, built: boolean): string =>
+  `${at(line)}: this inline script, ${shown(start)}, ${NOT_IN_ORIVON}: ${FROM_FILES}, and ${built ? BUILT : 'a script written in the page is not one: move it into a file of the site and load it with <script src>'}`
+export const pageHandlerAttribute = (line: number, element: string, attribute: string, built: boolean): string =>
+  `${at(line)}: the ${attribute} attribute of <${element}> ${NOT_IN_ORIVON}: ${FROM_FILES}, and ${built ? BUILT : `a handler written in the page is not one: attach it from a file of the site with addEventListener(${shown(attribute.slice(2))}, ...)`}`
+export const pageRemoteScript = (line: number, address: string): string =>
+  `${at(line)}: this script is loaded from another host, ${shown(address)}, so it ${NOT_IN_ORIVON}: ${FROM_FILES}: save the file in the site and load it from there`
+export const pageNoManifestLink = (tag: string): string =>
+  `has no ${tag}: Orivon reads a site's manifest only after it sees that link in a page, so when a visitor opens the site at this page it is an ordinary web page and nothing the manifest declares is asked for: add the link to the <head>`
+export const pageMore = (count: number): string => `and ${String(count)} more of this kind on this page`
+export const pagesNoManifestLinkMore = (count: number): string => `and ${counted(count, 'more page')} with no orivon-manifest link`
+export const pagePolicyNotRecorded = (target: string): string =>
+  `pages: ${target} was synced before the script sources it serves a site's pages with were recorded, so no page is checked for a script that ${NOT_IN_ORIVON}: check against a later Orivon with --target`

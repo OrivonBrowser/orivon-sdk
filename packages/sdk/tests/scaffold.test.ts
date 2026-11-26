@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, fill, isEmptyFolder, listTemplates, projectFiles, readTemplate, templateProblems, writeProject } from '../src/scaffold.ts'
+import { RUNTIME_COPY, SITE_RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, fill, isEmptyFolder, listTemplates, projectFiles, readTemplate, templateProblems, writeProject } from '../src/scaffold.ts'
 import type { Template, TemplatePrompt } from '../src/scaffold.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
@@ -37,7 +37,7 @@ describe('the templates of this repository', () => {
       const read = readTemplate(name)
       expect('template' in read, name).toBe(true)
       if ('template' in read) expect(templateProblems(join(TEMPLATES_ROOT, name), read.template), name).toEqual([])
-      if ('template' in read) expect(read.template.kind, name).toBe('integration')
+      if ('template' in read) expect(read.template.kind, name).toBe(name === 'site' ? 'site' : 'integration')
     }
   })
 
@@ -48,6 +48,7 @@ describe('the templates of this repository', () => {
     expect(projectFiles(join(TEMPLATES_ROOT, 'name-resolution'))).not.toContain('template.json')
     expect(projectFiles(join(TEMPLATES_ROOT, 'name-resolution'))).not.toContain('smoke.test.ts')
     expect(existsSync(RUNTIME_COPY)).toBe(true)
+    expect(existsSync(SITE_RUNTIME_COPY)).toBe(true)
   })
 
   it('gives each template that has a test a package.json that makes the project modules, outside site/ so the bundle is the same', () => {
@@ -219,6 +220,18 @@ describe('isEmptyFolder', () => {
 })
 
 describe('writeProject', () => {
+  it('copies the runtime of @orivon/site to the vendor path that carries its name, and the page runtime of an integration to any other', () => {
+    const { dir, template } = sampleTemplate()
+    const target = join(temporary(), 'out')
+    const runtime = join(temporary(), 'runtime.js')
+    const site = join(temporary(), 'site-runtime.js')
+    writeFileSync(runtime, '// the integration runtime\n')
+    writeFileSync(site, '// the site runtime\n')
+    writeProject(dir, { ...template, placeholders: [], vendor: ['site/vendor/orivon-site.js', 'site/vendor/orivon-integration.js'] }, target, {}, runtime, site)
+    expect(readFileSync(join(target, 'site', 'vendor', 'orivon-site.js'), 'utf8')).toBe('// the site runtime\n')
+    expect(readFileSync(join(target, 'site', 'vendor', 'orivon-integration.js'), 'utf8')).toBe('// the integration runtime\n')
+  })
+
   it('writes every file but the ones that test the template, fills the listed ones only, and copies the runtime to the vendor path', () => {
     const { dir, template } = sampleTemplate()
     const target = join(temporary(), 'out')

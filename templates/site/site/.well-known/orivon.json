@@ -1,0 +1,10 @@
+{
+  "orivonApiVersion": 0,
+  "id": "{{id}}",
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "capabilities": {
+    "fs": {}
+  }
+}

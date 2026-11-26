@@ -1,6 +1,8 @@
 // `orivon-sdk dev`: the bundle hash kept fresh while the site folder changes, with the steps that load the folder in
 // Orivon and the hash its Unpacked card must show; or, for an Orivon with no Unpacked integrations, the from-source recipe. A project
-// with a `build` is a site whose folder a build makes, which this version does not serve: it says so and does nothing.
+// with a `build` is a site whose folder a build makes, which this version does not serve: it says so and does nothing. A site that
+// declares no integration is not loaded as a folder in Orivon: it says how to serve the folder and open it, and does nothing, unless
+// `--recipe` asks for the from-source recipe.
 import { watch } from 'node:fs'
 import { createServer } from 'node:net'
 import type { CommandSpec, Parsed } from '../args.ts'
@@ -8,11 +10,13 @@ import { prepare, prepareAndWrite } from '../bundle/prepare.ts'
 import type { Prepared, WriteSeams } from '../bundle/prepare.ts'
 import { findTarget, knownTargets, loadCompat, nameOf } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { loadConfig } from '../config.ts'
-import { problem } from '../findings.ts'
+import { DEFAULTS, loadConfig, siteDirOf, siteNameOf } from '../config.ts'
+import type { LoadedConfig } from '../config.ts'
+import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
-import { MANIFEST_PATH, fileName } from '../site.ts'
+import { declaredIntegrations, readManifest } from '../manifest-read.ts'
+import { MANIFEST_PATH, diskSite, fileName } from '../site.ts'
 import * as words from '../words.ts'
 
 export const spec: CommandSpec = { values: ['config'], switches: ['no-watch', 'recipe'] }
@@ -115,10 +119,24 @@ function interrupt (): AbortSignal {
   return stop.signal
 }
 
+/** The one sentence for a site that has no build and declares no integration, which Orivon opens from a served address instead of loading as a folder; undefined for any other project, or when its manifest cannot be read, which the steps below report. */
+function siteSentence (loaded: LoadedConfig): string | undefined {
+  if (loaded.config === undefined) return undefined
+  const read = readManifest(diskSite(siteDirOf(loaded.root, loaded.config)), siteNameOf(loaded.config))
+  if (!isFields(read.manifest) || declaredIntegrations(read.manifest).length > 0) return undefined
+  return words.devSiteFolder(siteNameOf(loaded.config), loaded.config.dev?.port ?? DEFAULTS.devPort)
+}
+
 export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Promise<number> {
   const config = parsed.values['config']
-  if (loadConfig(io.cwd, config).config?.build !== undefined) {
+  const loaded = loadConfig(io.cwd, config)
+  if (loaded.config?.build !== undefined) {
     io.out(words.devSiteLater)
+    return 0
+  }
+  const sentence = parsed.switches.has('recipe') ? undefined : siteSentence(loaded)
+  if (sentence !== undefined) {
+    io.out(sentence)
     return 0
   }
   const recipeOnly = parsed.switches.has('recipe')

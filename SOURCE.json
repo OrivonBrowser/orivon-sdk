@@ -3,7 +3,7 @@
   "commit": "e45fe72cedcd72a1b0931894be29e065b4084aae",
   "orivonVersion": null,
   "published": false,
-  "syncedAt": "2026-11-26T16:15:14.213Z",
+  "syncedAt": "2026-11-26T18:10:19.674Z",
   "files": {
     "packages/contracts/src/account-descriptors.ts": {
       "from": "src/contracts/account-descriptors.ts",
@@ -430,6 +430,11 @@
       "upstream": "sha256:4d1644ac0d7d1f2dbab920b8ad638fd2e003fefe2e4c048bc9272bdf29511e5a",
       "here": "sha256:4d1644ac0d7d1f2dbab920b8ad638fd2e003fefe2e4c048bc9272bdf29511e5a"
     },
+    "scripts/sync/compat-inputs/e45fe72ce/csp.ts": {
+      "from": "src/loader/serve/csp.ts",
+      "upstream": "sha256:154f0e5af83af0adfe311649e01fd596f452d6a07719e805f43d5114444dd156",
+      "here": "sha256:154f0e5af83af0adfe311649e01fd596f452d6a07719e805f43d5114444dd156"
+    },
     "scripts/sync/compat-inputs/e45fe72ce/devices.ts": {
       "from": "src/loader/manifest/devices.ts",
       "upstream": "sha256:1f35f914ce154ffb25548f9a3e10088d9a8adb8acf325b09f3b07c0d0f98bb53",
@@ -539,7 +544,7 @@
   "generated": {
     "packages/contracts/manifest.schema.json": "sha256:865dc291f108eff418ac06d43131bad3d0fcdb28843921648f5ace1205718009",
     "packages/standards/generated/codes.ts": "sha256:8cfc7eff436c17ecfc55134bbde10f90b3727bb9b781a26df0c3fac5f6c56ce0",
-    "packages/standards/generated/compat.json": "sha256:a7fb7d902d3f22faf7288151f15a0f81c7b9d5618ec0ea613dbd5252b824084c"
+    "packages/standards/generated/compat.json": "sha256:cbc2a880e235ffbe1107fc1b6547ae455dac0066b02dcff829250193dae18260"
   },
   "store": {
     "repository": null,
