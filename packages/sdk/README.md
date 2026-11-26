@@ -83,8 +83,8 @@ A key not in the table is a problem; a missing file is a problem that says how t
 
 ## Dependencies
 
-Besides the three workspace packages (`@orivon/contracts`, `@orivon/standards` and `@orivon/integration`, whose test host
-`test` runs), the command line has six dependencies, five for `pack` and one for `check` and `init`. Each is pure JavaScript (WebAssembly counts) under a
+Besides the four workspace packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, whose test host
+`test` runs, and `@orivon/site`, whose file `init` copies into a site), the command line has six dependencies, five for `pack` and one for `check` and `init`. Each is pure JavaScript (WebAssembly counts) under a
 permissive licence. Before a dependency is added here, it and everything it installs are
 checked for `install` scripts and native binaries: none of these has either (`npm run check:natives` is not a guard of
 this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use.
