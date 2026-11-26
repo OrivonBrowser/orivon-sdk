@@ -94,7 +94,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `bin/orivon-sdk.js`, `bin/node-version.js` | the command `orivon-sdk`, in plain JavaScript so any Node reads it: refuses a Node older than the package's `engines` in one line, then loads `src/cli.ts` (`dist/src/cli.js` in a published package) |
 | `src/cli.ts` | the executable the file above loads: ends a closed pipe quietly, then calls `main` |
 | `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the command registry, dispatch, the argument parser and the questions put to a terminal or a pipe |
-| `src/words.ts` | every sentence the command prints, so none is written twice |
+| `src/words.ts`, `src/words/` | every sentence the command prints, so none is written twice: `words.ts` re-exports the files of `words/`, one for each family of sentences |
 | `src/config.ts`, `src/manifest-read.ts`, `src/json-position.ts` | the project file, the manifest as text, the position of a syntax error |
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |
 | `src/check-gate.ts`, `src/engine-first.ts` | what `pack` and `listing` ask of `check`, and whether the browser installs a namespace's resolver below its engine row |

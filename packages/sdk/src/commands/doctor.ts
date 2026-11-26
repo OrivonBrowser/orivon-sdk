@@ -8,7 +8,7 @@ import { delimiter, dirname, join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { compareVersions, labelOf, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { configFile, loadConfig } from '../config.ts'
+import { configFile, loadConfig, siteDirOf } from '../config.ts'
 import type { Io } from '../main.ts'
 import { RUNTIME_COPY } from '../scaffold.ts'
 import * as words from '../words.ts'
@@ -181,7 +181,7 @@ function projectChecks (input: DoctorInput): Check[] {
   const loaded = loadConfig(input.cwd, input.configPath)
   if (loaded.config === undefined) return [fail(words.doctorProject, loaded.findings.map((finding) => finding.what).join('; '))]
   const checks = [ok(words.doctorProject, words.doctorProjectAt(loaded.root))]
-  const vendored = join(loaded.root, loaded.config.site, 'vendor', 'orivon-integration.js')
+  const vendored = join(siteDirOf(loaded.root, loaded.config), 'vendor', 'orivon-integration.js')
   const copy = input.runtimeCopy ?? fileURLToPath(RUNTIME_COPY)
   if (existsSync(copy)) {
     if (!existsSync(vendored)) checks.push(ok(words.doctorRuntime, words.doctorRuntimeMissing))

@@ -1,6 +1,6 @@
 // `orivon-sdk test`: the official vectors of every code a page-hosted integration declares, run through the test host the
 // browser's rules were copied into, so a vector that passes here passes when the browser installs the integration.
-import { join, resolve, sep } from 'node:path'
+import { resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Integration } from '@orivon/contracts'
 import { createTestHost, loadEntry, runCodeVectors, siteStandards } from '@orivon/integration/test-host'
@@ -10,7 +10,7 @@ import { CODE_META } from '@orivon/standards/codes'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { effectiveHosting, findTarget, knownTargets, loadCompat, nameOf } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { loadConfig } from '../config.ts'
+import { loadConfig, siteDirOf } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Io } from '../main.ts'
@@ -162,7 +162,7 @@ export async function run (parsed: Parsed, io: Io, table: readonly CompatEntry[]
     out(words.findingLine(problem(loaded.file, words.configOrivon(loaded.config.orivon ?? '', knownTargets(table)))))
     return 1
   }
-  const site = diskSite(join(loaded.root, loaded.config.site))
+  const site = diskSite(siteDirOf(loaded.root, loaded.config))
   const read = readManifest(site, loaded.config.site)
   if (!isFields(read.manifest)) {
     for (const finding of read.problems) out(words.findingLine(finding))
@@ -184,7 +184,7 @@ export async function run (parsed: Parsed, io: Io, table: readonly CompatEntry[]
   const standards = siteStandards(manifestOf(integrations).integrations, (path) => site.read(path))
   for (const refused of standards.refusals) out(words.testStandardRefused(refused.id, refused.refusal))
   tally.failures += standards.refusals.length
-  const project: Project = { siteDir: join(loaded.root, loaded.config.site), integrations, modules: standards.modules, target }
+  const project: Project = { siteDir: siteDirOf(loaded.root, loaded.config), integrations, modules: standards.modules, target }
   const selected = integrations.filter((raw) => entry === undefined || raw['id'] === entry).map((raw) => plan(project, raw, String(raw['id'])))
   const wanted = parsed.values['code']
   const provided = [...new Set(selected.flatMap((planned) => planned.provides))].sort()

@@ -5,7 +5,7 @@ import type { Site } from '../site.ts'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { findTarget, knownTargets, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { loadConfig } from '../config.ts'
+import { loadConfig, siteDirOf } from '../config.ts'
 import type { Config } from '../config.ts'
 import { countOf, isFields, problem } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
@@ -21,7 +21,6 @@ import { ROOT_RULES } from '../rules/root.ts'
 import { scoreHints } from '../rules/score-hints.ts'
 import { typeRules } from '../rules/types.ts'
 import type { Io } from '../main.ts'
-import { join } from 'node:path'
 import * as words from '../words.ts'
 
 export const spec: CommandSpec = { values: ['target', 'config'], switches: ['score-hints'] }
@@ -112,7 +111,7 @@ export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry
     }
     return report(io, [problem(loaded.file, words.configOrivon(loaded.config.orivon ?? '', knownTargets(entries)))])
   }
-  const site = diskSite(join(loaded.root, loaded.config.site))
+  const site = diskSite(siteDirOf(loaded.root, loaded.config))
   const read = readManifest(site, loaded.config.site)
   if (!isFields(read.manifest)) return report(io, read.problems)
   const scoreHints = parsed.switches.has('score-hints')

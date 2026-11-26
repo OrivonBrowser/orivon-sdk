@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative } from 'node:path'
 import { findTarget, loadCompat, manifestBytesLimit } from '../compat.ts'
-import { loadConfig } from '../config.ts'
+import { loadConfig, siteDirOf } from '../config.ts'
 import type { Config } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
@@ -40,7 +40,7 @@ export async function prepare (cwd: string, path?: string): Promise<Preparation>
   const loaded = loadConfig(cwd, path)
   const { config } = loaded
   if (config === undefined) return { findings: loaded.findings }
-  const siteDir = join(loaded.root, config.site)
+  const siteDir = siteDirOf(loaded.root, config)
   if (inside(join(loaded.root, config.out), siteDir)) return { findings: [problem(loaded.file, words.outInsideSite(config.out, config.site))] }
   const site = diskSite(siteDir)
   const read = readManifest(site, config.site)

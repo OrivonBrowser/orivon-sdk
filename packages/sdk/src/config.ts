@@ -1,5 +1,6 @@
-// `orivon-sdk.json` at the root of a project: where the site is, where output goes, which Orivon it targets and the
-// fields of a listing only its publisher can write. Never throws: what is wrong with it is a list of findings.
+// `orivon-sdk.json` at the root of a project: where the site is, or the command that builds it, where output goes, which
+// Orivon it targets and the fields of a listing only its publisher can write. Never throws: what is wrong with it is a
+// list of findings.
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { isFields, problem } from './findings.ts'
@@ -23,26 +24,131 @@ export interface Listing {
   screenshots?: string[]
 }
 
+/** The command that makes the site, and the folder it writes it to. */
+export interface Build {
+  command: string
+  output: string
+}
+
+/** The command that serves the site while it is edited, and the loopback address and port it answers at. */
+export interface Dev {
+  command: string
+  url: string
+  port: number
+}
+
+export const GATES = ['page', 'card', 'off'] as const
+export type Gate = (typeof GATES)[number]
+
+/**
+ * What the project file says. `build`, `dev`, `manifest` and `gate` are read and checked here and are left as written (a
+ * key left out is not filled in; `DEFAULTS` holds what a reader takes then); no command in this SDK version uses them.
+ */
 export interface Config {
   sdk: 1
   site: string
   out: string
   orivon?: string
+  /** With it, the site folder is `<out>/site` and `site` is not set. */
+  build?: Build
+  dev?: Dev
+  /** The developer's manifest source, a file inside the project; meant for a project with `build`. */
+  manifest?: string
+  /** What a visitor without Orivon is shown: a page of its own, a card over the site, or nothing; meant for a project with `build`. */
+  gate?: Gate
   listing?: Listing
 }
 
-const TOP_KEYS = ['sdk', 'site', 'out', 'orivon', 'listing']
+const TOP_KEYS = ['sdk', 'site', 'out', 'orivon', 'build', 'dev', 'manifest', 'gate', 'listing']
+const BUILD_KEYS = ['command', 'output']
+const DEV_KEYS = ['command', 'url', 'port']
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]']
+const PORT_RANGE = { min: 1024, max: 65535 } as const
 const LISTING_TEXT_KEYS = ['title', 'description', 'git', 'reproduce', 'license', 'changelog', 'bzz', 'picture'] as const
 const LISTING_KEYS = [...LISTING_TEXT_KEYS, 'screenshots']
 
-export const DEFAULTS = { site: 'site', out: 'out' } as const
+export const DEFAULTS = { site: 'site', out: 'out', manifest: 'orivon.json', gate: 'page' } as const
 
-function folderProblem (key: string, value: unknown): string | undefined {
-  if (typeof value !== 'string' || value === '') return words.configFolder(key, value, 'not empty text')
+/** The folder inside `out` that holds the site when a `build` makes it. */
+const BUILT_SITE = 'site'
+
+/** The sentence `refuse` makes of why `value` is no path inside the project, or undefined when it is one. */
+function insideProblem (key: string, value: unknown, refuse: (key: string, got: unknown, why: string) => string): string | undefined {
+  if (typeof value !== 'string' || value === '') return refuse(key, value, 'not empty text')
   const why = pathProblem(value)
-  if (why === 'not-relative') return words.configFolder(key, value, 'not an absolute path')
-  if (why !== undefined) return words.configFolder(key, value, 'with no ".." or empty part')
+  if (why === 'not-relative') return refuse(key, value, 'not an absolute path')
+  if (why !== undefined) return refuse(key, value, 'with no ".." or empty part')
   return undefined
+}
+
+const folderProblem = (key: string, value: unknown): string | undefined => insideProblem(key, value, words.configFolder)
+
+/** Why `output` cannot be where a build writes, as a sentence: it lies in a `node_modules`, or is `out` or inside it, compared by name whatever the case, as a disk that folds case would. */
+function outputProblem (output: string, out: string | undefined): string | undefined {
+  const own = output.toLowerCase().split('/')
+  if (own.includes('node_modules')) return words.configOutputNodeModules(output)
+  if (out === undefined) return undefined
+  const away = out.toLowerCase().split('/')
+  return away.every((segment, index) => own[index] === segment) ? words.configOutputInOut(output, out) : undefined
+}
+
+/** The object at `key` with only the keys `known`, or undefined after a finding for each way it is not one. */
+function readBlock (raw: unknown, key: string, known: readonly string[], file: string, findings: Finding[]): Fields | undefined {
+  if (!isFields(raw)) {
+    findings.push(problem(file, words.configObject(key, raw)))
+    return undefined
+  }
+  for (const one of Object.keys(raw)) if (!known.includes(one)) findings.push(problem(file, words.configExtraKey(key, one)))
+  return raw
+}
+
+/** The non-empty text at `path` of `block`, or undefined after a finding that says it is missing or not text. */
+function requiredText (block: Fields, key: string, path: string, file: string, findings: Finding[]): string | undefined {
+  const value = block[key]
+  if (value === undefined) findings.push(problem(file, words.required(path)))
+  else if (typeof value !== 'string' || value === '') findings.push(problem(file, words.configText(path, value)))
+  else return value
+  return undefined
+}
+
+function readBuild (raw: unknown, out: string | undefined, file: string, findings: Finding[]): Build | undefined {
+  const block = readBlock(raw, 'build', BUILD_KEYS, file, findings)
+  if (block === undefined) return undefined
+  const command = requiredText(block, 'command', 'build.command', file, findings)
+  const output = block['output']
+  let folder: string | undefined
+  if (output === undefined) findings.push(problem(file, words.required('build.output')))
+  else {
+    const why = folderProblem('build.output', output) ?? outputProblem(output as string, out)
+    if (why === undefined) folder = output as string
+    else findings.push(problem(file, why))
+  }
+  return command === undefined || folder === undefined ? undefined : { command, output: folder }
+}
+
+/** Whether `value` is an `http://` address whose host is this computer's own, with no user name or password. */
+function isLoopbackUrl (value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  try {
+    const address = new URL(value)
+    return address.protocol === 'http:' && LOOPBACK_HOSTS.includes(address.hostname) && address.username === '' && address.password === ''
+  } catch {
+    return false
+  }
+}
+
+function readDev (raw: unknown, file: string, findings: Finding[]): Dev | undefined {
+  const block = readBlock(raw, 'dev', DEV_KEYS, file, findings)
+  if (block === undefined) return undefined
+  const command = requiredText(block, 'command', 'dev.command', file, findings)
+  const url = block['url']
+  if (url === undefined) findings.push(problem(file, words.required('dev.url')))
+  else if (!isLoopbackUrl(url)) findings.push(problem(file, words.configDevUrl(url)))
+  const port = block['port']
+  const portOk = typeof port === 'number' && Number.isInteger(port) && port >= PORT_RANGE.min && port <= PORT_RANGE.max
+  if (port === undefined) findings.push(problem(file, words.required('dev.port')))
+  else if (!portOk) findings.push(problem(file, words.configDevPort(port)))
+  return command === undefined || !isLoopbackUrl(url) || !portOk ? undefined : { command, url, port }
 }
 
 function readListing (raw: unknown, file: string, findings: Finding[]): Listing | undefined {
@@ -91,6 +197,17 @@ export function parseConfig (text: string, file: string = words.CONFIG_FILE): { 
   }
   const orivon = raw['orivon']
   if (orivon !== undefined && (typeof orivon !== 'string' || orivon === '')) findings.push(problem(file, words.configText('orivon', orivon)))
+  const out = folders['out'] as string | undefined
+  const build = raw['build'] === undefined ? undefined : readBuild(raw['build'], out, file, findings)
+  if (raw['build'] !== undefined && raw['site'] !== undefined) findings.push(problem(file, words.configSiteWithBuild(out ?? DEFAULTS.out)))
+  const dev = raw['dev'] === undefined ? undefined : readDev(raw['dev'], file, findings)
+  const manifest = raw['manifest']
+  if (manifest !== undefined) {
+    const why = insideProblem('manifest', manifest, words.configFilePath)
+    if (why !== undefined) findings.push(problem(file, why))
+  }
+  const gate = raw['gate']
+  if (gate !== undefined && !GATES.includes(gate as Gate)) findings.push(problem(file, words.mustBeOneOf('gate', GATES, gate)))
   const listing = raw['listing'] === undefined ? undefined : readListing(raw['listing'], file, findings)
   if (findings.length > 0) return { findings }
   return {
@@ -99,10 +216,19 @@ export function parseConfig (text: string, file: string = words.CONFIG_FILE): { 
       site: folders['site'] as string,
       out: folders['out'] as string,
       ...(typeof orivon === 'string' ? { orivon } : {}),
+      ...(build === undefined ? {} : { build }),
+      ...(dev === undefined ? {} : { dev }),
+      ...(typeof manifest === 'string' ? { manifest } : {}),
+      ...(gate === undefined ? {} : { gate: gate as Gate }),
       ...(listing === undefined ? {} : { listing })
     },
     findings
   }
+}
+
+/** The folder the site is in: the one `site` names, or, with a `build`, the `site` folder inside `out` that the built output is copied to. */
+export function siteDirOf (root: string, config: Config): string {
+  return join(root, config.build === undefined ? config.site : join(config.out, BUILT_SITE))
 }
 
 export interface LoadedConfig {

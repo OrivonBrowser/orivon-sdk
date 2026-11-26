@@ -1,0 +1,32 @@
+// The manifest file and its root: what is wrong with the file as text and with the fields every manifest has.
+import { PACKAGE_NAME_RULE, counted, shown } from './shared.ts'
+
+export const manifestMissing = (site: string, file: string): string => `is missing: the manifest is read from ${site}/${file}`
+export const manifestUnreadable = (reason: string): string => `cannot be read: ${reason}`
+export const manifestSyntax = (line: number, column: number, reason: string): string => `is not valid JSON, at line ${String(line)} column ${String(column)}: ${reason}`
+export const jsonEnd = 'the text ends before the value is complete'
+export const jsonUnexpected = (char: string): string => `unexpected ${JSON.stringify(char)}`
+export const manifestNotObject = (got: unknown): string => `manifest must be a JSON object, got ${shown(got)}`
+
+export const apiVersion = (got: unknown): string => `orivonApiVersion must be exactly 0, got ${shown(got)}`
+export const required = (path: string): string => `${path} is required`
+export const mustBeString = (path: string, got: unknown): string => `${path} must be a string, got ${shown(got)}`
+export const idNotPackage = (got: string): string => `id must be a package name (${PACKAGE_NAME_RULE}), got ${shown(got)}`
+export const idStartsOrivon = (got: string): string => `id must not start with "orivon.", which Orivon keeps for what it ships: ${shown(got)}`
+export const idTooLong = (length: number, max: number): string => `id is ${String(length)} characters, past the ${String(max)} allowed`
+export const nameEmpty = (got: string): string => `name must contain a non-whitespace character, got ${shown(got)}`
+export const versionNotSemver = (got: string): string => `version does not parse as orderable semver: ${shown(got)}`
+export const capabilitiesNotObject = (got: unknown): string => `capabilities must be an object, got ${shown(got)}`
+export const notAFile = (field: string, value: string): string => `${field} names ${shown(value)}, which is not a file in the site folder`
+export const mustBeArray = (path: string, got: unknown): string => `${path} must be an array, got ${shown(got)}`
+export const mustNotBeEmpty = (path: string): string => `${path} must not be empty when present -- omit the field instead`
+export const assetReserved = (at: string, value: string): string => `${at} names a reserved path the loader fetches on its own, never as an asset: ${shown(value)}`
+export const assetDuplicates = (at: string, of: string, value: string): string => `${at} duplicates ${of}: ${shown(value)}`
+export const assetUnlisted = (path: string): string => `${path} is in the site folder but not in assets: run orivon-sdk hash`
+export const assetUnlistedMore = (count: number): string => `${counted(count, 'more file')} ${count === 1 ? 'is' : 'are'} in the site folder but not in assets: run orivon-sdk hash`
+export const tooMany = (path: string, count: number, max: number): string => `${path} has ${String(count)} entries, more than the ${String(max)} allowed: the whole field is ignored`
+export const notStandardCode = (at: string, got: unknown): string => `${at} is not a standard code (NAME_MAJOR_MINOR[_PROFILE][@definer]): ${shown(got)}`
+export const unknownRootField = (key: string, target: string): string => `${shown(key)} is not a member of the manifest ${target} reads: it ignores the field`
+export const pathNotRelative = (field: string, value: string): string => `${field} must be a path relative to the site folder, without a leading slash: ${shown(value)}`
+export const pathIsUrl = (field: string, value: string): string => `${field} must not be an absolute URL or use a URL scheme: ${shown(value)}`
+export const pathUnsafe = (field: string, value: string): string => `${field} is not a safe relative path (no "..", "\\" or empty part): ${shown(value)}`
