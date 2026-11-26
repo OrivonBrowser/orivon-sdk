@@ -310,7 +310,7 @@ describe('Continue', () => {
   })
 })
 
-function held (page: Page): boolean { return page.world.log.includes('write') || page.world.log.includes('stop') }
+function held (page: Page): boolean { return page.world.log.includes('write') }
 
 describe('a site with no address the gate can hand over', () => {
   it('offers Download Orivon first, with no value after the address, and a way to copy the address', () => {

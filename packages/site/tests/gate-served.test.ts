@@ -83,9 +83,17 @@ describe('gate.js', () => {
   const gate = (): string => code('gate.js')
 
   it('writes the document once, to hold the site, and never leaves by assigning a location', () => {
-    expect(gate().match(/document\.write\(([^)]*)\)/g)).toEqual(["document.write('<plaintext>')"])
+    expect(gate().match(/document\.write\(/g)).toHaveLength(1)
+    expect(gate()).toContain('document.write(markup())')
+    expect(gate().match(/'<plaintext>'/g)).toHaveLength(1)
     expect(gate()).not.toMatch(/document\.(?:open|close|writeln)\b/)
     expect(gate()).not.toMatch(/location\.(?:assign|replace)|location\s*=|\.href\s*=|window\.open|\.submit\(|history\.(?:pushState|go|back|forward)/)
+  })
+
+  it('hands the parser one constant through one Trusted Types policy of its own, and never stops the window, which leaves Chromium with nothing drawn', () => {
+    expect(gate().match(/createPolicy\(/g)).toHaveLength(1)
+    expect(gate()).toContain("createPolicy(POLICY, { createHTML: () => PLAINTEXT })")
+    expect(gate()).not.toMatch(/createScript|createScriptURL|trustedTypes\.defaultPolicy|\.stop\(/)
   })
 
   it('reloads the page and nothing else about the location, and reads only its address', () => {

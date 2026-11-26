@@ -8,7 +8,7 @@ const NAMED = 'https://vitalik.eth.limo/'
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
 
-const held = (page: Page): boolean => page.world.log.includes('write') || page.world.log.includes('stop')
+const held = (page: Page): boolean => page.world.log.includes('write')
 
 /** What the site sees of a page the gate could not draw: it was never held, and nothing of the gate is in the document. */
 function leavesTheSiteRunning (page: Page): void {
@@ -43,8 +43,8 @@ describe('an exception anywhere before the site is held', () => {
     }
   })
 
-  it('leaves the site running when it can neither write nor stop', () => {
-    const page = loadPage({ address: NAMED, writeThrows: true, stopThrows: true })
+  it('leaves the site running when it cannot write', () => {
+    const page = loadPage({ address: NAMED, writeThrows: true })
     page.settle()
     expect(page.host()).toBeUndefined()
     expect(page.world.log.filter((entry) => entry.startsWith('insert:') || entry.startsWith('listen:'))).toEqual([])
