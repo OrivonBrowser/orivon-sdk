@@ -1,0 +1,77 @@
+# @orivon/site
+
+What a Web3site's page imports to work with `window.orivon`, whatever it is built with. MIT-licensed, taken into a developer's own project:
+
+- **`src/index.js`**: one plain JavaScript file with no imports, no framework and no build step. It touches no global until a function is called, so it can be
+  imported where there is no window (server rendering, a prerender step, a unit test), where every function answers as a browser without Orivon would.
+- **`src/testing/`**: a fake `window.orivon` for unit tests, in the state a test picks.
+
+In this repository today the package is not published; its only dependencies are `@orivon/contracts` (the types), and, for `@orivon/site/testing`,
+`@orivon/integration` and `@orivon/standards`. Licence: [MIT](../../LICENSE-MIT). Its [`NOTICE`](NOTICE) says which files of the MIT packages are copied from Orivon.
+
+```js
+import { siteState, grants, onOpenUrl, explain } from '@orivon/site'
+
+const state = await siteState() // 'absent' | 'unregistered' | 'registered' | 'refused'
+onOpenUrl((url) => openLink(url)) // links the person sends to this site, whenever the listener is added
+const granted = await grants.request({ capability: 'fs' }) // may prompt, then reads the grants again
+  .catch((error) => { showMessage(explain(error).words); return false })
+```
+
+| Export | What it does |
+|---|---|
+| `getOrivon()` | The page's `window.orivon`, or `null`. Orivon gives it to the top frame of a tab only, so `null` in a frame is normal, and so it is in a Worker the page starts: call from the page and post the result. |
+| `siteState()` | `absent`: no `orivon`. `registered`: the browser knows this site's manifest. `unregistered`: it does not (a website, a Web3site not added yet). `refused`: the browser will not speak for this page. Rejects only for a failure no state describes, such as a `timeout`. |
+| `grants` | The grants as a store. `get()` is a frozen `{ loaded, grants }` whose identity changes only when its content does; `subscribe(listener)` follows it and returns the function that stops; `refresh()` reads again; `request({ capability, patterns? })` asks the browser to grant, then reads again. Following reads the grants at the first listener and again whenever the document becomes visible, since a grant can be changed in Settings and the browser sends no event. |
+| `onOpenUrl(listener)` | Hears each link sent to this site. The browser gives its queued links to the first listener only; this registers once, keeps the last sixteen, and replays them, oldest first, to each listener added later (a component mounted twice). Returns the function that removes the listener. |
+| `explain(error)` | `{ code, words }`: the code an error carries and one plain sentence for the person, a spent daily limit worded apart from calling too often. Anything with no code reads as `internal`. |
+| `retryOnLimit(fn, { retries?, delayMs?, signal? })` | Runs `fn(attempt)`. On a `limit` it waits, twice as long each time, and runs it again, 3 times by default and 10 at most. A spent daily budget is never run again, nor is any other failure. |
+
+## The store in a framework
+
+Examples, not shipped code: the package has no adapter and imports no framework.
+
+```js
+// React
+import { useSyncExternalStore } from 'react'
+import { grants } from '@orivon/site'
+
+export const useGrants = () => useSyncExternalStore(grants.subscribe, grants.get, grants.get)
+```
+
+```js
+// Vue
+import { onUnmounted, shallowRef } from 'vue'
+import { grants } from '@orivon/site'
+
+export function useGrants () {
+  const snapshot = shallowRef(grants.get())
+  onUnmounted(grants.subscribe(() => { snapshot.value = grants.get() }))
+  return snapshot
+}
+```
+
+```js
+// Svelte: the store contract calls the callback at once, then on each change
+import { grants } from '@orivon/site'
+
+export const grantsStore = {
+  subscribe: (run) => { run(grants.get()); return grants.subscribe(() => run(grants.get())) }
+}
+```
+
+## Testing a site
+
+`createFakeOrivon({ state?, manifest?, grants?, answerRequests?, answers?, decline? })` returns the fake and puts nothing on the page until `install()`, which
+returns the function that puts back what was there. `state` is one of the four above (`registered` by default); `grants` are the capabilities already held;
+`answerRequests` is `'accept'`, `'decline'` or a function of the request; `answers` and `decline` script `use`, which is the integration package's fake.
+`fake.setGrants(...)` changes the grants as Settings would, `fake.open(url)` sends a link, and `fake.appCalls` lists the `app.*` calls the page made.
+
+```js
+import { createFakeOrivon } from '@orivon/site/testing'
+
+const fake = createFakeOrivon({ state: 'unregistered' })
+const restore = fake.install()
+// ... render the page, expect the "add this site to Orivon" notice ...
+restore()
+```

@@ -96,7 +96,7 @@ default. In order, it:
 1. runs CI's checks and the release's own: `check:published` (the synced commits are public, the compatibility table holds
    no unpublished entry, and `PRE-RELEASE.md` is gone), `check:public-words --strict`, and `check:docs-links --against` the
    public Orivon;
-2. builds the four packages to `dist/` (`npm run build:packages`) and lays them out with a `package.json` that names
+2. builds the five packages to `dist/` (`npm run build:packages`) and lays them out with a `package.json` that names
    `dist/` (`npm run stage:packages`); the source `package.json` files keep naming `.ts`;
 3. installs the packed tarballs alone, as a consumer meets them (`npm run verify:packed`);
 4. with `publish` on, runs `npm publish --provenance --access public`, which needs the secret `NPM_TOKEN`.

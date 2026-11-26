@@ -4,7 +4,7 @@ For a developer deciding which SDK version and which Orivon to build against: wh
 
 | Question | Short answer | Section |
 |---|---|---|
-| Which SDK version do I have? | One version for all four packages, the root `package.json`'s | [The SDK's version](#the-sdks-version) |
+| Which SDK version do I have? | One version for all five packages, the root `package.json`'s | [The SDK's version](#the-sdks-version) |
 | Which Orivon is it built for? | One commit, named at the top of the README | [The Orivon it is synced to](#the-orivon-it-is-synced-to) |
 | What does `check` judge against? | The newest entry of the compatibility table, or the target you name | [The compatibility table](#the-compatibility-table) |
 | My Orivon is newer or older | Newer: use no field the SDK does not know. Older: `check --target` reports what it lacks | [Newer and older Orivon](#newer-and-older-orivon) |
@@ -12,7 +12,7 @@ For a developer deciding which SDK version and which Orivon to build against: wh
 
 ## The SDK's version
 
-The four packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, `@orivon/sdk`) carry one version, the root `package.json`'s. `npm run check:version` fails when one differs.
+The five packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, `@orivon/site`, `@orivon/sdk`) carry one version, the root `package.json`'s. `npm run check:version` fails when one differs.
 
 - **While `orivonApiVersion` in the manifest is 0,** the SDK's version is 0.x.
 - **This SDK version is not published.** The version in the package files is a placeholder. The `reproduce` line of a listing names it (`npx @orivon/sdk@<version>`), which works once that version is on npm.
@@ -80,7 +80,7 @@ A release re-syncs from Orivon's public repository, so that no published package
 | Step | What it is |
 |---|---|
 | Checks | `npm run check:published`, and the strict form of `check:public-words` |
-| Build | The four packages are built to JavaScript |
+| Build | The five packages are built to JavaScript |
 | Proof | The release uses their tarballs alone (`npm run verify:packed`) before it publishes any |
 
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#releasing) says how a release runs, and [how a change is made](../CONTRIBUTING.md#making-a-change).

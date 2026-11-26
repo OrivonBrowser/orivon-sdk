@@ -8,6 +8,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `@orivon/site`, a fifth package under the MIT licence: what a Web3site's page imports to work with `window.orivon` (the state the
+  browser sees the page in, the grants as a store, links opened, errors in words, a retry on a limit) as one JavaScript file with no
+  imports, and a fake `window.orivon` for unit tests at `@orivon/site/testing`. `check:version`, `stage:packages`, `verify:packed`,
+  the typecheck and the release workflow now cover five packages.
 - The repository skeleton: an npm workspace of four packages (`@orivon/contracts`,
   `@orivon/standards`, `@orivon/integration`, `@orivon/sdk`) with one shared version, strict
   TypeScript run directly by Node 22.18 or newer, and a test runner.

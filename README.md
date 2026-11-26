@@ -202,11 +202,12 @@ The SDK never writes Orivon's rules a second time. It **copies** them from one e
 | [`@orivon/contracts`](packages/contracts/README.md) | The capability API and the integration types | MIT |
 | [`@orivon/standards`](packages/standards/README.md) | The official codes, their test vectors, the validator and the compatibility table | MIT |
 | [`@orivon/integration`](packages/integration/README.md) | The page runtime (one JavaScript file) and a Node test host | MIT |
+| [`@orivon/site`](packages/site/README.md) | What a Web3site's page imports: the surface state, the grants as a store, opened links, error words, and a fake `window.orivon` for tests | MIT |
 | [`@orivon/sdk`](packages/sdk/README.md) | The `orivon-sdk` command line, with the templates | BSL 1.1 |
 
 ## Licence
 
-**What you take into your own project is MIT:** `@orivon/contracts`, `@orivon/standards`, `@orivon/integration` and the
+**What you take into your own project is MIT:** `@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, `@orivon/site` and the
 templates ([`LICENSE-MIT`](LICENSE-MIT)). A published integration carries no condition from this repository. Some of their
 files are copied from Orivon: each package's `NOTICE` says which, and under what grant.
 

@@ -1,4 +1,4 @@
-// `npm run build:packages`: the four packages compiled to JavaScript and declarations in `dist/`, the form a release
+// `npm run build:packages`: the five packages compiled to JavaScript and declarations in `dist/`, the form a release
 // publishes (`scripts/stage-packages.ts` lays them out). From source the packages are TypeScript that Node runs as it is
 // and their `exports` name `.ts` files, which a consumer's compiler refuses (TS5097): the emit below is what settles that.
 // The compiler rewrites the specifiers of the JavaScript it writes, and leaves those of the declarations alone, so the

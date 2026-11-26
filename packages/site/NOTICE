@@ -1,0 +1,17 @@
+NOTICE
+
+@orivon/contracts, @orivon/standards, @orivon/integration and @orivon/site are licensed under the MIT License: the file
+LICENSE of each package holds it.
+
+Some files of these packages are copied, not written here. They come from Orivon's own repository,
+https://github.com/OrivonBrowser/orivon-mvp, at the commit that SOURCE.json in the Orivon SDK repository records,
+changed only in the spelling of their module specifiers:
+
+  @orivon/contracts    everything under src/ and wit/, and surface.txt
+  @orivon/standards    everything under src/ (generated/ is written from those copies)
+  @orivon/integration  nothing: its files are written in the Orivon SDK repository
+  @orivon/site         nothing: its files are written in the Orivon SDK repository
+
+Orivon's maintainers license these files under the MIT License for use in these packages, by a decision record
+of Orivon's own. The grant is for these packages: the rest of Orivon, and these files as they stand in Orivon's
+own repository, keep the licence Orivon gives them.
