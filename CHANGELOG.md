@@ -154,6 +154,12 @@ All notable changes to this repository are recorded here. The format follows
 - The fake `window.orivon` of `@orivon/site/testing` answers `fetch`, `integrations.installed` and `app.clientId` as the browser does
   without the grant, `denied`, until the site holds `fetch`, `integrations.list` or `install.id`, and `unavailable` once it does, since
   the fake reads nothing; `integrations.install` resolves `refused`, as a browser that shows no sheet does.
+- `check` says what on a built site works in some places only (`src/rules/reach.ts`), as a warning or a hint and never a problem, for a project
+  with an integration and one without: an address that begins with `/` (once for each page and style sheet, or once for a root `<base>`), pages
+  in folders, files only another host reads (`_redirects`, `netlify.toml`, `CNAME` and the others) and `.gz` or `.br` copies of files, source
+  maps that are more than a quarter of the bundle, a server a page loads from that `capabilities.net.https.connect` does not declare, a script,
+  style sheet or frame from another server (refused whatever the manifest declares), and servers that scripts name when the manifest
+  declares no `net`. A folder that has none of it prints what it printed.
 
 ### Changed
 

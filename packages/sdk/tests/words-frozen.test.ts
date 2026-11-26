@@ -50,6 +50,23 @@ describe('the sentences the command line prints', () => {
     ])
   })
 
+  it('words what check says of a site that works in some places only, as it always will', () => {
+    const rootOnly = 'an address that begins with "/" works where the site is the root of its address, as it is under a name when Orivon opens an installed site, and answers nothing under a path such as a gateway\'s /ipfs/<cid>/'
+    const multiPage = 'each page is its own HTML file; once the site is installed in Orivon an address with no file extension is answered with the entry page, never with about/index.html, so reach the other pages by client-side navigation, or open the site by ipfs:// or a name, which serve a folder\'s index.html'
+    expect(words.reachRootAddresses(1, '/a.png', 7)).toBe(`1 address begins with "/", the first, "/a.png", on line 7: ${rootOnly}`)
+    expect(words.reachRootAddresses(4, '/a.png', 7)).toBe(`4 addresses begin with "/", the first, "/a.png", on line 7: ${rootOnly}`)
+    expect(words.reachRootBase(5, '/')).toBe(`line 5: <base href="/"> makes every address of this page begin at "/": ${rootOnly}`)
+    expect(words.reachPages(2, ['about/index.html', 'docs/index.html'])).toBe(`2 pages stand in folders (about/index.html, docs/index.html): ${multiPage}`)
+    expect(words.reachPages(5, ['a/index.html', 'b/index.html', 'c/index.html'])).toBe(`5 pages stand in folders (a/index.html, b/index.html, c/index.html, and 2 more): ${multiPage}`)
+    expect(words.reachOtherHost(['_redirects', 'CNAME'])).toBe('_redirects, CNAME are written for another host: nothing in Orivon or on IPFS reads them, so a redirect, a header or a rewrite written there does not happen')
+    expect(words.reachTwins(2, 'app.js.gz')).toBe('2 files are a .gz or .br copy of a file beside them (the first, app.js.gz): nothing serves them, and they count toward the bundle\'s size')
+    expect(words.reachSourceMaps(300, 1000, 64 * 1024 * 1024, 512 * 1024 * 1024)).toBe('source maps (.map files) are 300 of the 1000 bytes of this bundle, more than a quarter, and count toward the caps on its size: 64 MiB for one file and 512 MiB for the bundle')
+    expect(words.reachUndeclaredServer('cdn.example.com:443', 9)).toBe('line 9: loads from the server cdn.example.com:443, which capabilities.net.https.connect of the manifest does not declare: Orivon refuses a request to a server the manifest does not declare, so it does not load; add "cdn.example.com:443" to it')
+    expect(words.reachNeverFromServer('fonts.example.net:443', 4, 'style sheet')).toBe('line 4: a style sheet loads from the server fonts.example.net:443, and Orivon serves an installed site\'s scripts, style sheets and frames from its own files only, whatever capabilities.net declares: it will not load, so put the file in the site folder')
+    expect(words.reachMoreServers(3)).toBe('3 more servers are named in the pages and style sheets of this site, and the same rules hold for them')
+    expect(words.reachScriptHosts(['api.example.com', 'live.example.com'], 2)).toBe('scripts of this site name servers (api.example.com, live.example.com, and 2 more) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each one the site reaches in capabilities.net.https.connect')
+  })
+
   it('words what the commands say of a project that is a Web3site, and of an id that names no package, as they always will', () => {
     expect(words.testNoIntegrations).toBe('this project has no integration to test: its manifest declares none')
     expect(words.testNoUsableIntegrations).toBe('the manifest declares integrations and none of them has an id to test: run orivon-sdk check')

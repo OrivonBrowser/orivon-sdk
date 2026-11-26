@@ -18,6 +18,7 @@ import type { Context, EntryContext } from '../rules/context.ts'
 import { feedFileRule } from '../rules/feed-file.ts'
 import { flagsRule, hashRule, iconRule, idRule, nameRule, pathsRule, usesRule } from '../rules/entry.ts'
 import { placeholderRule } from '../rules/placeholder.ts'
+import { reachRules } from '../rules/reach.ts'
 import { ROOT_RULES } from '../rules/root.ts'
 import { scoreHints } from '../rules/score-hints.ts'
 import { typeRules } from '../rules/types.ts'
@@ -75,6 +76,7 @@ export async function checkManifest (input: CheckInput): Promise<CheckResult> {
   })
   findings.push(...await feedFileRule(ctx, checked))
   if (input.scoreHints) findings.push(...scoreHints(ctx, checked))
+  findings.push(...reachRules(ctx))
   const raws = checked.map((ec) => ec.raw)
   const types = [...new Set(raws.map((raw) => raw['type']).filter((type): type is string => typeof type === 'string'))]
   return { findings, integrations: declared.length, types, codes: codesOf(manifest, raws) }
