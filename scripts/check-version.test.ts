@@ -8,7 +8,7 @@ afterEach(removeTrees)
 const at = (version: string): string => JSON.stringify({ version })
 
 describe('checkVersion', () => {
-  it('accepts four packages at the root version', async () => {
+  it('accepts five packages at the root version', async () => {
     expect(await checkVersion(await makeTree(cleanFiles()))).toEqual([])
   })
 
