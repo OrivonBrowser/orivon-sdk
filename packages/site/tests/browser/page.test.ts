@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { fact, family, inBrowsers, phone, shot } from './driver.ts'
 import type { Page } from './driver.ts'
-import { boxes, contrast, drawn, pause, press, snapshot, spread, styleOf } from './view.ts'
+import { boxes, contrast, drawn, pause, placed, press, snapshot, spread, styleOf } from './view.ts'
 
 // The page and the card in each engine: focus, the live region, Tab, Escape, width, colours, motion, direction, a hostile host, a phone,
 // no address to hand over, and the card's size. The shots folder gets one PNG per state, named for engine, state, width and scheme.
@@ -10,6 +10,12 @@ const ADDRESS = 'data-address="mysite.eth"'
 const CARD = `data-mode="card" ${ADDRESS}`
 const WIDE = { viewport: { width: 1280, height: 800 } }
 const NARROW = { viewport: { width: 320, height: 568 } }
+/** Windows shorter than the page and its padding: a small window with the address bar shown, a phone on its side. */
+const SHORT = [{ viewport: { width: 1280, height: 200 } }, { viewport: { width: 320, height: 260 } }]
+/** The page's content may stand above the middle of the window by this share of the window's height, and no more. */
+const LIFT = 0.08
+/** A clipboard that refuses every copy, so the page shows the address in a field. */
+const REFUSE = 'Object.defineProperty(navigator.clipboard, "writeText", { value: () => Promise.reject(new DOMException("denied", "NotAllowedError")) })'
 const HOSTILE = [
   '*, *::before, *::after { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; color: #ff00ff !important; font: 9px/1 monospace !important; letter-spacing: 6px !important; text-transform: uppercase !important; display: inline !important; position: static !important; width: auto !important; height: auto !important; transform: none !important; }',
   'button, a { all: unset !important; display: none !important; }',
@@ -205,6 +211,9 @@ inBrowsers('the page and the card', (run, engine) => {
       const place = await boxes(visit.page)
       expect(place.viewport.width, 'the layout width of a page that has no viewport tag').toBe((device['viewport'] as { width: number }).width)
       expect(place.scroll.host).toBeLessThanOrEqual(place.scroll.hostClient)
+      const at = await placed(visit.page)
+      expect(at.middle, 'the middle of the page on a phone').toBeLessThanOrEqual(at.window.height / 2 + 1)
+      expect(at.middle, 'the middle of the page on a phone').toBeGreaterThanOrEqual(at.window.height * (0.5 - LIFT))
       await shot(visit, 'page-phone')
     })
   })
@@ -223,8 +232,7 @@ inBrowsers('the page and the card', (run, engine) => {
       expect((await snapshot(visit.page)).field).toBeNull()
       if (family(engine) === 'chromium') expect(await visit.page.evaluate(() => navigator.clipboard.readText())).toBe(visit.site.url)
     })
-    const refuse = 'Object.defineProperty(navigator.clipboard, "writeText", { value: () => Promise.reject(new DOMException("denied", "NotAllowedError")) })'
-    await run({ site: {}, context: WIDE, init: [refuse] }, async (visit) => {
+    await run({ site: {}, context: WIDE, init: [REFUSE] }, async (visit) => {
       await visit.open()
       await drawn(visit.page)
       await press(visit.page, 'copy')
@@ -233,6 +241,90 @@ inBrowsers('the page and the card', (run, engine) => {
       expect(shown.field).toEqual({ value: visit.site.url, readonly: true, selectedAll: true, focused: true })
       expect(shown.hint).toBe('Copy the address below, then open it in Orivon.')
       await shot(visit, 'page-address-shown')
+    })
+  })
+
+  it('stands in the middle of the window at a desktop and a phone width: a little above its middle, and in the middle from left to right', async () => {
+    for (const context of [WIDE, NARROW]) {
+      await run({ site: { attributes: ADDRESS }, context }, async (visit) => {
+        await visit.open()
+        await drawn(visit.page)
+        const at = await placed(visit.page)
+        const { width, height } = at.window
+        fact(engine, `page place ${String(width)}x${String(height)}`, { top: at.top, middle: at.middle, bottom: at.bottom, left: at.left, right: at.right })
+        expect(at.middle, `the middle of the content in a window ${String(height)} px high`).toBeLessThanOrEqual(height / 2 + 1)
+        expect(at.middle, `the middle of the content in a window ${String(height)} px high`).toBeGreaterThanOrEqual(height * (0.5 - LIFT))
+        // The column is 520 px wide, or the window less 16 px each side: in the middle from left to right, it starts here.
+        expect(at.left, 'the column stands in the middle from left to right').toBeCloseTo(Math.max(16, (width - 520) / 2), 0)
+        expect(at.scroll.sideways).toBe(false)
+      })
+    }
+  })
+
+  it('keeps the middle of the page where it is when a state changes its height, and its top within half the change', async () => {
+    for (const context of [WIDE, NARROW]) {
+      await run({ site: { attributes: ADDRESS }, context }, async (visit) => {
+        await visit.open()
+        await drawn(visit.page)
+        const idle = await placed(visit.page)
+        await press(visit.page, 'open')
+        await visit.page.locator('orivon-gate main[data-state="unsure"]').waitFor({ timeout: 20000 })
+        const unsure = await placed(visit.page)
+        const { width, height } = unsure.window
+        fact(engine, `page moves ${String(width)}x${String(height)}`, { idleTop: idle.top, unsureTop: unsure.top, idleHeight: idle.height, unsureHeight: unsure.height })
+        expect(unsure.middle, 'the middle when asking "Did Orivon open?"').toBeLessThanOrEqual(height / 2 + 1)
+        expect(unsure.middle, 'the middle when asking "Did Orivon open?"').toBeGreaterThanOrEqual(height * (0.5 - LIFT))
+        expect(Math.abs(unsure.middle - idle.middle), 'the middle moves').toBeLessThanOrEqual(1)
+        expect(Math.abs(unsure.top - idle.top), 'the top moves by half of what the height changes by').toBeLessThanOrEqual(Math.abs(unsure.height - idle.height) / 2 + 1)
+        await shot(visit, 'page-unsure-placed')
+      })
+    }
+  })
+
+  it('starts at the top with its padding and scrolls where the window is shorter than the page, so nothing is cut off or out of reach', async () => {
+    for (const context of SHORT) {
+      await run({ site: { attributes: ADDRESS }, context }, async (visit) => {
+        await visit.open()
+        await drawn(visit.page)
+        const at = await placed(visit.page)
+        const { width, height } = at.window
+        fact(engine, `page short ${String(width)}x${String(height)}`, { top: at.top, bottom: at.bottom, padding: at.padding, scrollHeight: at.scroll.height })
+        expect(at.scroll.height, 'the page holds more than the window shows').toBeGreaterThan(height)
+        expect(at.scroll.sideways, 'the page scrolls sideways').toBe(false)
+        expect(at.top, 'the content starts at its padding').toBeCloseTo(at.padding, 0)
+        expect(at.top, 'the top of the content is on the screen').toBeGreaterThanOrEqual(0)
+        await shot(visit, 'page-short')
+        const last = visit.page.locator('orivon-gate .actions > *').last()
+        await last.scrollIntoViewIfNeeded()
+        expect((await placed(visit.page)).scroll.top, 'the page scrolled').toBeGreaterThan(0)
+        const control = await last.boundingBox()
+        expect(control.y, 'the last control is below the top of the window').toBeGreaterThanOrEqual(0)
+        expect(control.y + control.height, 'the last control is above the bottom of the window').toBeLessThanOrEqual(height)
+        await shot(visit, 'page-short-scrolled')
+      })
+    }
+  })
+
+  it('shows the start of a long address in the field, in the middle of the window, and not the end of it', async () => {
+    await run({ site: {}, context: WIDE, init: [REFUSE] }, async (visit) => {
+      const path = '0123456789'.repeat(9).slice(0, 90 - visit.site.url.length)
+      await visit.open(path)
+      await drawn(visit.page)
+      const before = await placed(visit.page)
+      await press(visit.page, 'copy')
+      await visit.page.locator('orivon-gate input.field').waitFor({ timeout: 10000 })
+      const shown = await snapshot(visit.page)
+      expect(shown.field).toEqual({ value: `${visit.site.url}${path}`, readonly: true, selectedAll: true, focused: true })
+      expect(shown.field?.value).toHaveLength(90)
+      const field = await visit.page.locator('orivon-gate input.field').evaluate((node: HTMLInputElement) => ({ scrolled: node.scrollLeft, overflows: node.scrollWidth > node.clientWidth }))
+      expect(field.overflows, 'the address is longer than the field').toBe(true)
+      expect(field.scrolled, 'the field is scrolled to the start of the address').toBe(0)
+      const at = await placed(visit.page)
+      fact(engine, 'page moves with the field 1280x800', { top: before.top, fieldTop: at.top, height: before.height, fieldHeight: at.height })
+      expect(at.middle, 'the middle of the page with the field').toBeLessThanOrEqual(at.window.height / 2 + 1)
+      expect(at.middle, 'the middle of the page with the field').toBeGreaterThanOrEqual(at.window.height * (0.5 - LIFT))
+      expect(Math.abs(at.top - before.top), 'the top moves by half of what the height changes by').toBeLessThanOrEqual(Math.abs(at.height - before.height) / 2 + 1)
+      await shot(visit, 'page-address-long')
     })
   })
 

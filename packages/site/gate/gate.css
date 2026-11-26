@@ -77,16 +77,29 @@ p:empty {
   font-weight: 650;
 }
 
-/* The page: the whole window, one centred column. */
+/* The page: the whole window, with one column in the middle of it, a little above the middle. The column's automatic margins take the
+   room there is and are never negative, so a window shorter than the column and its padding starts it at the top with its padding and the
+   page scrolls; centring with `justify-content` would cut the top off. */
 
 .page {
+  display: flex;
+  min-height: 100%;
+  padding: 24px 16px max(24px, 8vh);
+  font-size: 16px;
+}
+
+.stack {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 16px;
-  min-height: 100%;
-  padding: max(24px, 10vh) max(16px, calc((100vw - 520px) / 2)) 32px;
-  font-size: 16px;
+  width: min(520px, 100%);
+  margin: auto;
+}
+
+/* Nothing in the slot, nothing to leave room for. */
+.stack > .slot:empty {
+  display: none;
 }
 
 .brand {
