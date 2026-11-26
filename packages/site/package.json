@@ -14,7 +14,12 @@
     "./testing": {
       "types": "./src/testing/index.ts",
       "default": "./src/testing/index.ts"
-    }
+    },
+    "./gate/core.js": "./gate/core.js",
+    "./gate/gate.js": "./gate/gate.js",
+    "./gate/gate.css": "./gate/gate.css",
+    "./gate/orivon-mark.png": "./gate/orivon-mark.png",
+    "./gate/noscript.html": "./gate/noscript.html"
   },
   "files": [
     "src",

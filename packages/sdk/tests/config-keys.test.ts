@@ -2,7 +2,7 @@
 // one function that answers which folder is the site.
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEFAULTS, devPortOf, parseConfig, siteDirOf, siteNameOf } from '../src/config.ts'
+import { DEFAULTS, devPortOf, gateOf, parseConfig, siteDirOf, siteNameOf } from '../src/config.ts'
 import type { Config } from '../src/config.ts'
 import * as words from '../src/words.ts'
 
@@ -163,6 +163,54 @@ describe('the gate key', () => {
     expect(only({ gate: 'both' })).toEqual([words.mustBeOneOf('gate', ['page', 'card', 'off'], 'both')])
     expect(only({ gate: true })).toEqual([words.mustBeOneOf('gate', ['page', 'card', 'off'], true)])
     expect(words.mustBeOneOf('gate', ['page', 'card', 'off'], 'both')).toBe('gate must be "page", "card" or "off", got "both"')
+  })
+})
+
+describe('the gate key as an object', () => {
+  it('may hold the mode, the address and the mount, each of them optional, and is kept as written', () => {
+    for (const gate of [{}, { mode: 'card' }, { address: 'mysite.eth' }, { mount: '/repo' }, { mode: 'off', address: 'ipfs://bafy', mount: '/a/b' }]) {
+      expect(read({ build: BUILD, gate })?.gate).toEqual(gate)
+    }
+  })
+
+  it('refuses a member it does not know, by name, and a mode that is not one of the three', () => {
+    expect(only({ build: BUILD, gate: { mode: 'page', colour: 'red' } })).toEqual([words.configExtraKey('gate', 'colour')])
+    expect(only({ build: BUILD, gate: { mode: 'both' } })).toEqual([words.mustBeOneOf('gate.mode', ['page', 'card', 'off'], 'both')])
+    expect(only({ build: BUILD, gate: { mode: 2 } })).toEqual([words.mustBeOneOf('gate.mode', ['page', 'card', 'off'], 2)])
+    expect(only({ build: BUILD, gate: [] })).toEqual([words.mustBeOneOf('gate', ['page', 'card', 'off'], [])])
+    expect(only({ build: BUILD, gate: null })).toEqual([words.mustBeOneOf('gate', ['page', 'card', 'off'], null)])
+  })
+
+  it('wants text where it names an address or a mount, and refuses what the visitor page itself would refuse', () => {
+    expect(only({ build: BUILD, gate: { address: '' } })).toEqual([words.configText('gate.address', '')])
+    expect(only({ build: BUILD, gate: { address: 4 } })).toEqual([words.configText('gate.address', 4)])
+    expect(only({ build: BUILD, gate: { mount: '' } })).toEqual([words.configText('gate.mount', '')])
+    expect(only({ build: BUILD, gate: { address: 'mysite.com' } })).toEqual([words.configGateAddress('mysite.com')])
+    expect(only({ build: BUILD, gate: { address: 'a"b&c.eth' } })).toEqual([words.configGateAddress('a"b&c.eth')])
+    expect(only({ build: BUILD, gate: { address: 'mysite.eth/page' } })).toEqual([words.configGateAddress('mysite.eth/page')])
+    expect(only({ build: BUILD, gate: { mount: 'repo' } })).toEqual([words.configGateMount('repo')])
+    expect(only({ build: BUILD, gate: { mount: '/re?po' } })).toEqual([words.configGateMount('/re?po')])
+    expect(only({ build: BUILD, gate: { mode: 'x', address: 'bad', mount: 'bad' } })).toEqual([words.mustBeOneOf('gate.mode', ['page', 'card', 'off'], 'x'), words.configGateAddress('bad'), words.configGateMount('bad')])
+  })
+
+  it('names the address and the mount in the sentence, so a developer sees which value was refused', () => {
+    expect(words.configGateAddress('mysite.com')).toBe('gate.address must be a .eth name, ipfs://<name> or ipns://<name>, with nothing after the name, since the visitor page hands it to Orivon: got "mysite.com"')
+    expect(words.configGateMount('repo')).toBe('gate.mount must be the path the site is served under on an ordinary host: it starts with "/" and holds no "?" or "#", such as "/repo", got "repo"')
+  })
+})
+
+describe('what the gate settings come to', () => {
+  const config = (gate?: unknown): Config => read({ build: BUILD, ...(gate === undefined ? {} : { gate }) }) as Config
+
+  it('is the mode page, with no address and no mount, when the project says nothing', () => {
+    expect(gateOf(config())).toEqual({ mode: 'page' })
+  })
+
+  it('is the word, when the project writes a bare word, and the members when it writes an object, the mode page where it names none', () => {
+    expect(gateOf(config('card'))).toEqual({ mode: 'card' })
+    expect(gateOf(config('off'))).toEqual({ mode: 'off' })
+    expect(gateOf(config({ address: 'mysite.eth' }))).toEqual({ mode: 'page', address: 'mysite.eth' })
+    expect(gateOf(config({ mode: 'card', address: 'mysite.eth', mount: '/repo' }))).toEqual({ mode: 'card', address: 'mysite.eth', mount: '/repo' })
   })
 })
 

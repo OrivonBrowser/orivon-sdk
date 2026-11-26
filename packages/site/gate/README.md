@@ -2,8 +2,8 @@
 
 A built Web3site carries these files so that a visitor whose browser is not Orivon is told what the site needs and can open it in Orivon, in place of a
 page that cannot run. Inside Orivon, and in a frame, the gate does nothing. MIT-licensed, like the rest of `@orivon/site`. **Provisional** in this
-repository today: it is tested against a fake page. Real browsers, the wait before "Did Orivon open?" and the command that copies these files into a
-build are the steps after this one.
+repository today: it is tested against a fake page. Real browsers and the wait before "Did Orivon open?" are the steps after this one.
+`orivon-sdk build` copies these files into a built site and places the tags and the `noscript.html` text in every page, as the section below says.
 
 | File | What it is |
 |---|---|
@@ -16,7 +16,8 @@ build are the steps after this one.
 ## Placing the files in a page
 
 Copy the five files into one folder of the site, say `orivon/gate/`, and put two tags in `<head>`: the first script, then the second, which carries the
-data attributes. They are classic scripts and must be synchronous: no `async`, no `defer`, no `type="module"`.
+data attributes. They are classic scripts and must be synchronous: no `async`, no `defer`, no `type="module"`. `orivon-sdk build` does all of this on
+every page of a site it builds, with the folder `orivon-gate/` and the attributes of the project file's `gate` key ([the build page](../../../docs/cli-site.md#the-visitor-page)).
 
 ```html
 <script src="orivon/gate/core.js"></script>

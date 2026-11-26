@@ -1,21 +1,22 @@
 // `orivon-sdk build`: the project's own build command run, the folder it wrote copied to `<out>/site`, that folder's pages
-// fitted to the policy Orivon serves a site under, the manifest written into it from its source and the folder declared
-// as `hash` declares it, with `<out>/build.json` saying what it was built from. Each step that can refuse runs before the
+// fitted to the policy Orivon serves a site under and given the visitor page, the manifest written into it from its source
+// and the folder declared as `hash` declares it, with `<out>/build.json` saying what it was built from. Each step that can refuse runs before the
 // site folder of the last build is replaced, so a build that stops there leaves that folder and its record as they were.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
-import { RECORD_FILE, UNFINISHED_RECORD, digestOf, digestOfFiles, recordText } from '../bundle/build-record.ts'
+import { RECORD_FILE, UNFINISHED_RECORD, digestOf, digestOfFiles, gateRecord, recordText } from '../bundle/build-record.ts'
 import { readSource } from '../bundle/build-source.ts'
 import type { Source } from '../bundle/build-source.ts'
 import { prepareAndWrite } from '../bundle/prepare.ts'
 import { fitTree } from '../bundle/tree.ts'
 import type { FittedTree } from '../bundle/tree.ts'
+import { visitorOptions, visitorTaken, writeVisitorFiles } from '../bundle/visitor.ts'
 import { walkSite } from '../bundle/walk.ts'
 import type { BundleFile } from '../bundle/walk.ts'
-import { loadConfig, siteNameOf } from '../config.ts'
-import type { Build, Config } from '../config.ts'
+import { gateOf, loadConfig, siteNameOf } from '../config.ts'
+import type { Build, Config, ResolvedGate } from '../config.ts'
 import { hint, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
@@ -82,16 +83,18 @@ function siteNotBuilt (config: Config, root: string): Finding[] {
 }
 
 /**
- * The site folder made in a folder beside it, its pages fitted, and then put in place of the site folder: the record is
- * marked unfinished first, so a build that stops from here on leaves a folder that is known as a build's and that no
- * command reads. Findings when it cannot be made.
+ * The site folder made in a folder beside it, its pages fitted and given the visitor page, and then put in place of the site
+ * folder: the record is marked unfinished first, so a build that stops from here on leaves a folder that is known as a build's
+ * and that no command reads. The visitor page's files are written after the pages are fitted, so they are never read as pages
+ * of the site. Findings when it cannot be made.
  */
-function install (config: Config, root: string, files: readonly BundleFile[], source: Source): { fitted?: FittedTree, findings: Finding[] } {
+function install (config: Config, root: string, files: readonly BundleFile[], source: Source, gate: ResolvedGate): { fitted?: FittedTree, findings: Finding[] } {
   const staging = join(root, config.out, STAGING)
   try {
     stage(staging, files, source)
-    const fitted = fitTree(staging)
+    const fitted = fitTree(staging, visitorOptions(gate))
     if (fitted.findings.some((found) => found.level === 'problem')) return { findings: fitted.findings }
+    if (gate.mode !== 'off' && fitted.pages.length > 0) writeVisitorFiles(staging)
     writeFileSync(join(root, config.out, RECORD_FILE), UNFINISHED_RECORD)
     rmSync(join(root, siteNameOf(config)), { recursive: true, force: true })
     renameSync(staging, join(root, siteNameOf(config)))
@@ -110,6 +113,11 @@ function pagesLine (files: readonly BundleFile[], fitted: FittedTree): string {
   if (fitted.pages.length === 0) return words.buildAllFit(pages)
   const written = (infix: string): number => fitted.files.filter((file) => file.includes(infix)).length
   return words.buildPrepared(fitted.pages.length, written('.inline.'), written('.handlers.'))
+}
+
+/** What the visitor page was placed on: with a mode other than off, every page that was rewritten took the tags, and a page left as written did not. Nothing for no page or the gate off. */
+function visitorLine (gate: ResolvedGate, fitted: FittedTree): string[] {
+  return gate.mode === 'off' || fitted.pages.length === 0 ? [] : [words.buildVisitor(fitted.pages.length, gate.mode)]
 }
 
 /** The record of this build; findings when it cannot be written. */
@@ -132,8 +140,14 @@ async function assemble (parsed: Parsed, io: Io, config: Config, build: Build, r
     return 1
   }
   const { source } = read
+  const gate = gateOf(config)
+  const taken = gate.mode === 'off' ? [] : visitorTaken(build.output, output.files)
+  if (taken.length > 0) {
+    show(io, taken)
+    return 1
+  }
   const outputHash = digestOfFiles(output.files)
-  const installed = install(config, root, output.files, source)
+  const installed = install(config, root, output.files, source, gate)
   if (installed.fitted === undefined) {
     show(io, installed.findings)
     return 1
@@ -148,8 +162,9 @@ async function assemble (parsed: Parsed, io: Io, config: Config, build: Build, r
   io.out(words.buildCopied(build.output, siteNameOf(config), output.files.length - (replaced ? 1 : 0)))
   if (replaced) show(io, [hint(`${build.output}/${MANIFEST_PATH}`, words.buildManifestReplaced(source.name))])
   io.out(pagesLine(output.files, installed.fitted))
+  for (const line of visitorLine(gate, installed.fitted)) io.out(line)
   show(io, installed.findings)
-  const written = writeRecord(config, root, { sdk: SDK_VERSION, manifest: digestOf(source.bytes), output: outputHash, site: declaration.bundleHash })
+  const written = writeRecord(config, root, { sdk: SDK_VERSION, manifest: digestOf(source.bytes), output: outputHash, gate: gateRecord(gate), site: declaration.bundleHash })
   show(io, written)
   if (written.length > 0) return 1
   io.out(words.hashLine(declaration.bundleHash, declaration.leaves, declaration.bytes))

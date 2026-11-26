@@ -240,3 +240,38 @@ describe('a folder the walk refuses', () => {
     expect(read(root, 'index.html')).toBe(before)
   })
 })
+
+describe('text placed in every page, and a second pass over the result', () => {
+  const up = (folder: string): string => '../'.repeat(folder.split('/').length - 1)
+  const PLACE = { aheadOfCode: (folder: string) => `<script src="${up(folder)}orivon-gate/gate.js"></script>`, placedScript: 'orivon-gate/gate.js' }
+
+  it('gives each page the text made for its own folder', () => {
+    const root = copyOf('next-export')
+    fitTree(root, PLACE)
+    expect(read(root, 'index.html')).toContain('<script src="orivon-gate/gate.js"></script><link rel="stylesheet"')
+    expect(read(root, 'about/index.html')).toContain('<script src="../orivon-gate/gate.js"></script><link rel="stylesheet"')
+    expect(read(root, 'docs/guide/index.html')).toContain('<script src="../../orivon-gate/gate.js"></script><link rel="stylesheet"')
+  })
+
+  it('refuses a tree whose pages hold the text already, names each page, and writes nothing, so a second pass never doubles the tags', () => {
+    const root = copyOf('next-export')
+    expect(fitTree(root, PLACE).findings.filter((found) => found.level === 'problem')).toEqual([])
+    const placed = snapshot(root)
+    const again = fitTree(root, PLACE)
+    expect(again).toEqual({
+      findings: [problem('about/index.html', words.pageVisitorTwice(1, 'orivon-gate/gate.js')), problem('docs/guide/index.html', words.pageVisitorTwice(1, 'orivon-gate/gate.js')), problem('index.html', words.pageVisitorTwice(1, 'orivon-gate/gate.js'))],
+      pages: [],
+      files: []
+    })
+    expect(snapshot(root)).toEqual(placed)
+    expect((read(root, 'index.html').match(/orivon-gate\/gate\.js/g) ?? []).length).toBe(1)
+  })
+
+  it('still writes nothing the second time when there is no text to place', () => {
+    const root = copyOf('next-export')
+    fitTree(root)
+    const fitted = snapshot(root)
+    expect(fitTree(root)).toEqual({ findings: [], pages: [], files: [] })
+    expect(snapshot(root)).toEqual(fitted)
+  })
+})

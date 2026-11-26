@@ -3,16 +3,26 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULTS, loadConfig } from '../config.ts'
-import type { Config } from '../config.ts'
+import { DEFAULTS, gateOf, loadConfig } from '../config.ts'
+import type { Config, ResolvedGate } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
 import * as words from '../words.ts'
+import { VISITOR_FILES, visitorBytes } from './visitor.ts'
 import { walkSite } from './walk.ts'
 import type { BundleFile } from './walk.ts'
 
 export const RECORD_FILE = 'build.json'
+
+/** What the visitor page was placed from: the settings, and the package's files when it was placed. */
+export interface GateRecord {
+  mode: string
+  address?: string
+  mount?: string
+  /** The digest of the five files of `@orivon/site`'s gate/ folder: see `visitorDigest`. Left out when the gate is off. */
+  files?: string
+}
 
 export interface BuildRecord {
   sdk: string
@@ -20,6 +30,8 @@ export interface BuildRecord {
   manifest: string
   /** The digest of the output folder: see `outputDigest`. */
   output: string
+  /** What the visitor page was made from. */
+  gate: GateRecord
   /** The bundle hash of the site folder. */
   site: string
 }
@@ -34,6 +46,12 @@ export const sourceNameOf = (config: Config): string => config.manifest ?? DEFAU
 
 /** The digest of `files`: each as its path and the hash of its content on a line of their own, in the order given (the order of their canonical paths). */
 export const digestOfFiles = (files: readonly BundleFile[]): string => digestOf(Buffer.from(files.map((file) => `${file.relative}\0${sha256(readFileSync(file.absolute))}\n`).join(''), 'utf8'))
+
+/** The digest of the five files of the visitor page, as they are in the installed package: each name and the hash of its bytes on a line of their own, in the order of their names. */
+export const visitorDigest = (): string => digestOf(Buffer.from([...VISITOR_FILES].sort().map((name) => `${name}\0${sha256(visitorBytes(name))}\n`).join(''), 'utf8'))
+
+/** What the record holds of the visitor page for `gate`: its settings, and the digest of the package's files unless the gate is off. */
+export const gateRecord = (gate: ResolvedGate): GateRecord => ({ ...gate, ...(gate.mode === 'off' ? {} : { files: visitorDigest() }) })
 
 /** The digest of the output folder at `folder`: of each file the bundle would hold. Undefined when `folder` is no folder. */
 export function outputDigest (folder: string): string | undefined {
@@ -54,7 +72,7 @@ export const recordText = (record: BuildRecord): string => `${JSON.stringify(rec
 export const UNFINISHED_RECORD = `${JSON.stringify({ unfinished: true }, null, 2)}\n`
 
 /** The record at `path`, that it marks a build that did not finish, or why it is none. */
-function readRecord (path: string): { record: { manifest: string, output: string } } | { unfinished: true } | { why: string } | undefined {
+function readRecord (path: string): { record: { manifest: string, output: string, gate: GateRecord } } | { unfinished: true } | { why: string } | undefined {
   let text: string
   try {
     text = readFileSync(path, 'utf8')
@@ -69,12 +87,25 @@ function readRecord (path: string): { record: { manifest: string, output: string
   }
   if (isFields(raw) && raw['unfinished'] === true) return { unfinished: true }
   if (!isFields(raw) || typeof raw['manifest'] !== 'string' || typeof raw['output'] !== 'string') return { why: 'it holds no manifest and output digest' }
-  return { record: { manifest: raw['manifest'], output: raw['output'] } }
+  const gate = raw['gate']
+  if (!isFields(gate) || typeof gate['mode'] !== 'string') return { why: 'it holds no gate record' }
+  const members = (key: 'address' | 'mount' | 'files'): { [name in typeof key]?: string } => (typeof gate[key] === 'string' ? { [key]: gate[key] } : {})
+  return { record: { manifest: raw['manifest'], output: raw['output'], gate: { mode: gate['mode'], ...members('address'), ...members('mount'), ...members('files') } } }
+}
+
+/** The phrases for what of the visitor page changed since `was` was recorded: the mode, the address, the mount and, when both placed it, the package's files. */
+function gateChanges (was: GateRecord, now: GateRecord): string[] {
+  return [
+    ...(was.mode === now.mode ? [] : [words.buildGateMode]),
+    ...(was.address === now.address ? [] : [words.buildGateAddress]),
+    ...(was.mount === now.mount ? [] : [words.buildGateMount]),
+    ...(was.files === undefined || now.files === undefined || was.files === now.files ? [] : [words.buildGateFiles])
+  ]
 }
 
 /**
  * What stops a command that reads the site folder `build` made: no record of a build, one of a build that did not finish, one that is not a record, or a manifest
- * source or output folder that is not what the record says the site was built from. An output folder that is gone is not
+ * source, output folder or visitor page that is not what the record says the site was built from. An output folder that is gone is not
  * stale (a job that kept only `out/`). Nothing for a project with no `build`.
  */
 export function staleBuild (root: string, config: Config): Finding[] {
@@ -94,7 +125,8 @@ export function staleBuild (root: string, config: Config): Finding[] {
   const output = outputDigest(join(root, config.build.output))
   const changed = [
     ...(source === read.record.manifest ? [] : [words.buildManifestSource(name)]),
-    ...(output === undefined || output === read.record.output ? [] : [words.buildOutputFolder(config.build.output)])
+    ...(output === undefined || output === read.record.output ? [] : [words.buildOutputFolder(config.build.output)]),
+    ...gateChanges(read.record.gate, gateRecord(gateOf(config)))
   ]
   return changed.length === 0 ? [] : [problem(file, words.buildChanged(changed))]
 }

@@ -23,3 +23,6 @@ export const configDevUrl = (got: unknown): string => `dev.url must be an http:/
 export const configDevPort = (got: unknown): string => `dev.port must be a whole number from 1024 to 65535, got ${shown(got)}`
 export const configDevPortClash = (port: number): string => `dev.port is the port orivon-sdk dev serves the site on, so it cannot be the dev server's own, ${String(port)} (the port of dev.url): set dev.port to another from 1024 to 65535, or leave it out`
 export const configSiteWithBuild = (out: string): string => `site and build are both set, and each says where the site folder is (with build it is ${out}/site): remove site to keep build, or remove build to keep site`
+export const configGateAddress = (got: unknown): string => `gate.address must be a .eth name, ipfs://<name> or ipns://<name>, with nothing after the name, since the visitor page hands it to Orivon: got ${shown(got)}`
+export const configGateMount = (got: unknown): string => `gate.mount must be the path the site is served under on an ordinary host: it starts with "/" and holds no "?" or "#", such as "/repo", got ${shown(got)}`
+export const configGateUnchecked = (reason: string): string => `gate.address and gate.mount cannot be checked, since the visitor page's script could not be read from @orivon/site: ${reason}`

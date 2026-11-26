@@ -25,6 +25,13 @@ describe('the files the gate is made of', () => {
     expect(readFileSync(join(GATE, '..', '..', '..', 'scripts', 'stage-packages.ts'), 'utf8')).toMatch(/site: \[[^\]]*'gate'/)
   })
 
+  it('are exported one by one, so a program finds each by the package and never by the path of a folder', () => {
+    const { exports } = JSON.parse(readFileSync(join(GATE, '..', 'package.json'), 'utf8')) as { exports: Record<string, string> }
+    const rows = Object.entries(exports).filter(([key]) => key.startsWith('./gate/'))
+    expect(rows.map(([key]) => key).sort()).toEqual(SERVED.map((name) => `./gate/${name}`).sort())
+    for (const [key, path] of rows) expect(path).toBe(key)
+  })
+
   it.each(['core.js', 'gate.js', 'gate.css', 'noscript.html'])('%s is ASCII, so it reads the same whatever encoding a host serves it with', (name) => {
     expect([...read(name)].filter((char) => char.charCodeAt(0) > 127)).toEqual([])
   })

@@ -32,6 +32,11 @@ export const pageMetaPolicyStrictDynamic = (line: number): string =>
   `${at(line)}: the script-src of this meta policy has 'strict-dynamic', which ignores 'self', so the files the scripts were moved to are refused by it: remove the policy from the page`
 export const pageMetaPolicyUnpatched = (line: number): string =>
   `${at(line)}: the script-src of this meta policy has no 'self' and could not be edited where it is written, so the files the scripts were moved to are refused by it: add 'self' to it`
+export const pageMetaPolicyVisitor = (line: number, directives: readonly string[], shows: readonly string[]): string =>
+  `${at(line)}: the ${directives.join(' and the ')} of this meta policy ${directives.length === 1 ? 'has' : 'have'} no 'self', so the visitor page placed in this page shows ${shows.join(' and ')}: the policy was left as written, add 'self' to ${directives.length === 1 ? 'it' : 'each'}`
+/** The page loads the script that the text placed would load: placing it again would run it twice. */
+export const pageVisitorTwice = (line: number, script: string): string =>
+  `${at(line)}: this page already loads ${script}, the script of the visitor page, so placing the visitor page in it again would run it twice: take its tags out of the page, or set gate to "off" in orivon-sdk.json`
 /** The finding is about the file that holds the name; nothing is written, so no page refers to a file that is not its own. */
 export const pageFileTaken = 'has other content, and fitting the pages of this site would write a file of this name: nothing was written; rename this file'
 
@@ -58,6 +63,11 @@ export const buildPrepared = (pages: number, scripts: number, handlers: number):
   return `Prepared ${counted(pages, 'page')}: ${moved.length === 0 ? 'nothing to move, the link to the manifest written' : moved.join(' and ')}`
 }
 
+// What `build` says of the visitor page it places in each page, and of a folder it would write it in that already holds something else.
+export const buildVisitor = (pages: number, mode: string): string => `Visitor page on ${counted(pages, 'page')} (mode ${mode}): a browser that is not Orivon is told what this site needs`
+/** The finding is about the output's `orivon-gate` folder, which `build` writes the visitor page into and never over a file of the developer's. */
+export const buildVisitorTaken = 'has other content than the visitor page, which orivon-sdk build writes into a folder of this name in the site and never over a file of yours: rename this folder, or set gate to "off" in orivon-sdk.json to place no visitor page'
+
 // What a command that reads the built site says when the site was not built from this project as it stands. The file is the record `build` writes.
 export const buildFirst = 'is missing, so nothing says the site folder was built from this project as it stands: run orivon-sdk build first'
 export const buildRecordUnreadable = (reason: string): string => `is not a record orivon-sdk build wrote (${reason}): run orivon-sdk build again`
@@ -66,4 +76,8 @@ export const buildUnfinished = 'says the last orivon-sdk build put the site fold
 export const buildSiteNotBuilt = (record: string): string => `exists and no orivon-sdk build made it (${record} is missing): build replaces this folder with the built site, so move it away or remove it, or name another out in orivon-sdk.json`
 export const buildManifestSource = (name: string): string => `manifest source ${name}`
 export const buildOutputFolder = (name: string): string => `build output ${name}`
+export const buildGateMode = 'gate mode in orivon-sdk.json'
+export const buildGateAddress = 'gate address in orivon-sdk.json'
+export const buildGateMount = 'gate mount in orivon-sdk.json'
+export const buildGateFiles = 'visitor page files of @orivon/site'
 export const buildChanged = (what: readonly string[]): string => `the ${what.join(' and the ')} changed since orivon-sdk build made the site folder: run orivon-sdk build again`

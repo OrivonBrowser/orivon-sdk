@@ -1,7 +1,7 @@
 // What the specs of `build` share: the committed project that is built, a project whose output was written by hand, and
 // the digests of a folder as `build.json` records them.
 import { createHash } from 'node:crypto'
-import { cpSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { cpSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { run, temporary } from './bundle-support.ts'
 import { writeFiles } from './bundle-fixtures.ts'
@@ -10,6 +10,8 @@ import { FIXTURES } from './support.ts'
 /** The environment a command that starts `node` runs in: nothing but the folder of this Node. */
 export const ENV = { PATH: dirname(process.execPath) }
 export const BUILT = `${FIXTURES}built`
+/** The committed project of three pages: one at the root, one in a folder two deep, one under `<base href="/">`. Its project file says nothing of the gate, which is the page. */
+export const PAGES = `${FIXTURES}built-pages`
 
 const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex')
 
@@ -18,6 +20,21 @@ export function builtCopy (): string {
   const root = temporary()
   cpSync(BUILT, root, { recursive: true })
   return root
+}
+
+/** The committed project of three pages in a folder of its own, its project file naming `gate` as given (left out when it is `undefined`). */
+export function pagesCopy (gate?: unknown): string {
+  const root = temporary()
+  cpSync(PAGES, root, { recursive: true })
+  if (gate !== undefined) writeFileSync(join(root, 'orivon-sdk.json'), `${JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' }, gate })}\n`)
+  return root
+}
+
+/** The project of three pages, built once with `gate` as given, and the lines the build printed. */
+export async function pagesBuilt (gate?: unknown): Promise<{ root: string, out: string[], code: number }> {
+  const root = pagesCopy(gate)
+  const ran = await run(root, ENV, 'build')
+  return { root, out: ran.out, code: ran.code }
 }
 
 /** The committed project, built once, and the lines the build printed. */

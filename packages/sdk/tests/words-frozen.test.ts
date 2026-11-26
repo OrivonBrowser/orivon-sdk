@@ -129,4 +129,17 @@ describe('the sentences the command line prints', () => {
     expect(words.buildChanged([words.buildOutputFolder('dist')])).toBe('the build output dist changed since orivon-sdk build made the site folder: run orivon-sdk build again')
     expect(words.configOutInOutput('dist/pack', 'dist')).toBe('out "dist/pack" is inside build.output "dist": the copy of the output would be copied into itself, so set out to a folder beside the output')
   })
+
+  it('words what build says of the visitor page, and what the project file and check say of it, as it always will', () => {
+    expect(words.buildVisitor(3, 'page')).toBe('Visitor page on 3 pages (mode page): a browser that is not Orivon is told what this site needs')
+    expect(words.buildVisitor(1, 'card')).toBe('Visitor page on 1 page (mode card): a browser that is not Orivon is told what this site needs')
+    expect(words.buildVisitorTaken).toBe('has other content than the visitor page, which orivon-sdk build writes into a folder of this name in the site and never over a file of yours: rename this folder, or set gate to "off" in orivon-sdk.json to place no visitor page')
+    expect(words.pageVisitorTwice(3, 'orivon-gate/gate.js')).toBe('line 3: this page already loads orivon-gate/gate.js, the script of the visitor page, so placing the visitor page in it again would run it twice: take its tags out of the page, or set gate to "off" in orivon-sdk.json')
+    expect(words.pageMetaPolicyVisitor(4, ['style-src'], ['unstyled'])).toBe('line 4: the style-src of this meta policy has no \'self\', so the visitor page placed in this page shows unstyled: the policy was left as written, add \'self\' to it')
+    expect(words.buildChanged([words.buildGateMode, words.buildGateAddress, words.buildGateMount, words.buildGateFiles])).toBe('the gate mode in orivon-sdk.json and the gate address in orivon-sdk.json and the gate mount in orivon-sdk.json and the visitor page files of @orivon/site changed since orivon-sdk build made the site folder: run orivon-sdk build again')
+    expect(words.configGateAddress('mysite.com')).toBe('gate.address must be a .eth name, ipfs://<name> or ipns://<name>, with nothing after the name, since the visitor page hands it to Orivon: got "mysite.com"')
+    expect(words.configGateMount('repo')).toBe('gate.mount must be the path the site is served under on an ordinary host: it starts with "/" and holds no "?" or "#", such as "/repo", got "repo"')
+    expect(words.configGateUnchecked('ENOENT')).toBe('gate.address and gate.mount cannot be checked, since the visitor page\'s script could not be read from @orivon/site: ENOENT')
+    expect(words.reachVisitorNoAddress).toBe('gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon: write one in orivon-sdk.json, as "gate": { "address": "mysite.eth" }, with the .eth name or the ipfs:// or ipns:// address the site is published at (a visitor on a gateway or an .eth gateway needs none)')
+  })
 })

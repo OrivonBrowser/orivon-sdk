@@ -45,8 +45,8 @@ describe('build, in the committed project', () => {
   it('writes build.json: the version, the digests of the manifest source and of the output folder, and the bundle hash the line shows', async () => {
     const { root, out } = await built()
     const record = readFileSync(join(root, 'out/build.json'), 'utf8')
-    expect(record).toBe(`${JSON.stringify({ sdk: SDK_VERSION, manifest: digestOf(SOURCE), output: folderDigest(join(root, 'dist')), site: /sha256:[0-9a-f]{64}/.exec(out[3] as string)?.[0] }, null, 2)}\n`)
-    expect(record).toMatch(/^\{\n {2}"sdk": "[^"]+",\n {2}"manifest": "sha256:[0-9a-f]{64}",\n {2}"output": "sha256:[0-9a-f]{64}",\n {2}"site": "sha256:[0-9a-f]{64}"\n\}\n$/)
+    expect(record).toBe(`${JSON.stringify({ sdk: SDK_VERSION, manifest: digestOf(SOURCE), output: folderDigest(join(root, 'dist')), gate: { mode: 'off' }, site: /sha256:[0-9a-f]{64}/.exec(out[3] as string)?.[0] }, null, 2)}\n`)
+    expect(record).toMatch(/^\{\n {2}"sdk": "[^"]+",\n {2}"manifest": "sha256:[0-9a-f]{64}",\n {2}"output": "sha256:[0-9a-f]{64}",\n {2}"gate": \{\n {4}"mode": "off"\n {2}\},\n {2}"site": "sha256:[0-9a-f]{64}"\n\}\n$/)
   })
 
   it('leaves a folder hash --check, check and pack accept, with the bundle hash that hash prints', async () => {
@@ -114,7 +114,7 @@ describe('build --no-run', () => {
   it('builds from an output already there, running no command, even one that would fail', async () => {
     const root = handBuilt({ 'index.html': '<!doctype html>\n<html><head><title>x</title></head><body>hi</body></html>\n' })
     writeFileSync(join(root, 'fail.mjs'), 'process.exit(3)\n')
-    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'node fail.mjs', output: 'dist' } }))
+    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'node fail.mjs', output: 'dist' }, gate: 'off' }))
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(0)
     expect(ran.out).toEqual([words.buildCopied('dist', 'out/site', 1), words.buildPrepared(1, 0, 0), expect.stringMatching(/^Bundle sha256:[0-9a-f]{64} · 2 files · \d+ bytes$/)])
