@@ -47,8 +47,14 @@ export function outputDigest (folder: string): string | undefined {
 /** The text `build.json` holds: the same bytes for the same record, with no time and no machine path. */
 export const recordText = (record: BuildRecord): string => `${JSON.stringify(record, null, 2)}\n`
 
-/** The record at `path`, or why it is none. */
-function readRecord (path: string): { record: { manifest: string, output: string } } | { why: string } | undefined {
+/**
+ * What the record holds from the moment `build` puts a site folder in place until that folder is declared: the folder is a
+ * build's, and no command reads it yet.
+ */
+export const UNFINISHED_RECORD = `${JSON.stringify({ unfinished: true }, null, 2)}\n`
+
+/** The record at `path`, that it marks a build that did not finish, or why it is none. */
+function readRecord (path: string): { record: { manifest: string, output: string } } | { unfinished: true } | { why: string } | undefined {
   let text: string
   try {
     text = readFileSync(path, 'utf8')
@@ -61,12 +67,13 @@ function readRecord (path: string): { record: { manifest: string, output: string
   } catch {
     return { why: 'it is not JSON' }
   }
+  if (isFields(raw) && raw['unfinished'] === true) return { unfinished: true }
   if (!isFields(raw) || typeof raw['manifest'] !== 'string' || typeof raw['output'] !== 'string') return { why: 'it holds no manifest and output digest' }
   return { record: { manifest: raw['manifest'], output: raw['output'] } }
 }
 
 /**
- * What stops a command that reads the site folder `build` made: no record of a build, one that is not a record, or a manifest
+ * What stops a command that reads the site folder `build` made: no record of a build, one of a build that did not finish, one that is not a record, or a manifest
  * source or output folder that is not what the record says the site was built from. An output folder that is gone is not
  * stale (a job that kept only `out/`). Nothing for a project with no `build`.
  */
@@ -75,6 +82,7 @@ export function staleBuild (root: string, config: Config): Finding[] {
   const file = `${config.out}/${RECORD_FILE}`
   const read = readRecord(join(root, config.out, RECORD_FILE))
   if (read === undefined) return [problem(file, words.buildFirst)]
+  if ('unfinished' in read) return [problem(file, words.buildUnfinished)]
   if ('why' in read) return [problem(file, words.buildRecordUnreadable(read.why))]
   const name = sourceNameOf(config)
   let source: string | undefined

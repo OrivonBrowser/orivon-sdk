@@ -124,6 +124,8 @@ describe('the sentences the command line prints', () => {
     expect(words.buildPrepared(2, 0, 0)).toBe('Prepared 2 pages: nothing to move, the link to the manifest written')
     expect(words.buildFirst).toBe('is missing, so nothing says the site folder was built from this project as it stands: run orivon-sdk build first')
     expect(words.buildRecordUnreadable('it is not JSON')).toBe('is not a record orivon-sdk build wrote (it is not JSON): run orivon-sdk build again')
+    expect(words.buildUnfinished).toBe('says the last orivon-sdk build put the site folder in place and did not finish: run orivon-sdk build again')
+    expect(words.buildSiteNotBuilt('out/build.json')).toBe('exists and no orivon-sdk build made it (out/build.json is missing): build replaces this folder with the built site, so move it away or remove it, or name another out in orivon-sdk.json')
     expect(words.buildChanged([words.buildOutputFolder('dist')])).toBe('the build output dist changed since orivon-sdk build made the site folder: run orivon-sdk build again')
     expect(words.configOutInOutput('dist/pack', 'dist')).toBe('out "dist/pack" is inside build.output "dist": the copy of the output would be copied into itself, so set out to a folder beside the output')
   })

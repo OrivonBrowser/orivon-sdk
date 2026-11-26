@@ -3,10 +3,10 @@
 // as `hash` declares it, with `<out>/build.json` saying what it was built from. Each step that can refuse runs before the
 // site folder of the last build is replaced, so a build that stops there leaves that folder and its record as they were.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
-import { RECORD_FILE, digestOf, digestOfFiles, recordText } from '../bundle/build-record.ts'
+import { RECORD_FILE, UNFINISHED_RECORD, digestOf, digestOfFiles, recordText } from '../bundle/build-record.ts'
 import { readSource } from '../bundle/build-source.ts'
 import type { Source } from '../bundle/build-source.ts'
 import { prepareAndWrite } from '../bundle/prepare.ts'
@@ -73,8 +73,18 @@ function stage (staging: string, files: readonly BundleFile[], source: Source): 
 }
 
 /**
- * The site folder made in a folder beside it, its pages fitted, and then put in place of the site folder: the record goes
- * first, so a build that stops from here on leaves none for a site it did not finish. Findings when it cannot be made.
+ * Why `build` may not put its site folder where something stands: no record says a build made what is there. `build` removes
+ * that folder to replace it, so it removes only one a build made; the record stays from the first build on, finished or not.
+ */
+function siteNotBuilt (config: Config, root: string): Finding[] {
+  const record = `${config.out}/${RECORD_FILE}`
+  return existsSync(join(root, siteNameOf(config))) && !existsSync(join(root, record)) ? [problem(siteNameOf(config), words.buildSiteNotBuilt(record))] : []
+}
+
+/**
+ * The site folder made in a folder beside it, its pages fitted, and then put in place of the site folder: the record is
+ * marked unfinished first, so a build that stops from here on leaves a folder that is known as a build's and that no
+ * command reads. Findings when it cannot be made.
  */
 function install (config: Config, root: string, files: readonly BundleFile[], source: Source): { fitted?: FittedTree, findings: Finding[] } {
   const staging = join(root, config.out, STAGING)
@@ -82,7 +92,7 @@ function install (config: Config, root: string, files: readonly BundleFile[], so
     stage(staging, files, source)
     const fitted = fitTree(staging)
     if (fitted.findings.some((found) => found.level === 'problem')) return { findings: fitted.findings }
-    rmSync(join(root, config.out, RECORD_FILE), { force: true })
+    writeFileSync(join(root, config.out, RECORD_FILE), UNFINISHED_RECORD)
     rmSync(join(root, siteNameOf(config)), { recursive: true, force: true })
     renameSync(staging, join(root, siteNameOf(config)))
     return { fitted, findings: fitted.findings }
@@ -156,6 +166,11 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
   if (config.build === undefined) {
     io.out(words.buildNone(siteNameOf(config)))
     return 0
+  }
+  const standing = siteNotBuilt(config, root)
+  if (standing.length > 0) {
+    show(io, standing)
+    return 1
   }
   if (!parsed.switches.has('no-run')) {
     io.out(words.buildRunning(config.build.command))

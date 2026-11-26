@@ -227,15 +227,41 @@ describe('build, when the pages cannot be fitted', () => {
 })
 
 describe('build, when the folder cannot be declared once it is made', () => {
-  it.skipIf(process.platform !== 'linux')('leaves the new site folder and no record of it, so the next command says to build first', async () => {
+  it.skipIf(process.platform !== 'linux')('leaves the new site folder with a record that says it is not finished, so the next command says to build again and the next build replaces it', async () => {
     const { root } = await built()
     writeFileSync(join(root, 'dist', 'INDEX.INLINE.E5FA7F203110.JS'), 'x')
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(1)
     expect(ran.out).toEqual([expect.stringMatching(/^problem index\.inline\.e5fa7f203110\.js: paths collide /)])
-    expect(existsSync(join(root, 'out/build.json'))).toBe(false)
+    expect(readFileSync(join(root, 'out/build.json'), 'utf8')).toBe('{\n  "unfinished": true\n}\n')
     expect(existsSync(join(root, 'out/site/index.html'))).toBe(true)
-    expect(await run(root, ENV, 'check')).toEqual({ code: 1, out: [`problem out/build.json: ${words.buildFirst}`], err: [] })
+    expect(await run(root, ENV, 'check')).toEqual({ code: 1, out: [`problem out/build.json: ${words.buildUnfinished}`], err: [] })
+    rmSync(join(root, 'dist', 'INDEX.INLINE.E5FA7F203110.JS'))
+    expect((await run(root, ENV, 'build', '--no-run')).out.at(-1)).toBe(BUNDLE_LINE)
+  })
+})
+
+describe('build, when a folder stands where the site folder goes', () => {
+  it('refuses to replace a folder no build made, before the command runs, and leaves it as it was', async () => {
+    const root = builtCopy()
+    writeFiles(join(root, 'out/site'), { 'notes.txt': 'mine' })
+    expect(await run(root, ENV, 'build')).toEqual({ code: 1, out: [`problem out/site: ${words.buildSiteNotBuilt('out/build.json')}`], err: [] })
+    expect(snapshotOf(join(root, 'out'))).toEqual({ 'site/notes.txt': 'mine' })
+    expect(existsSync(join(root, 'dist'))).toBe(false)
+  })
+
+  it('refuses a file of that name the same way, and with --no-run', async () => {
+    const root = handBuilt({ 'index.html': '<!doctype html><title>t</title>' })
+    writeFiles(join(root, 'out'), { site: 'not a folder' })
+    expect(await run(root, ENV, 'build', '--no-run')).toEqual({ code: 1, out: [`problem out/site: ${words.buildSiteNotBuilt('out/build.json')}`], err: [] })
+    expect(readFileSync(join(root, 'out/site'), 'utf8')).toBe('not a folder')
+  })
+
+  it('replaces the folder a build made, whatever was put in it since', async () => {
+    const { root } = await built()
+    writeFileSync(join(root, 'out/site/stray.txt'), 'left by hand')
+    expect((await run(root, ENV, 'build')).out.at(-1)).toBe(BUNDLE_LINE)
+    expect(existsSync(join(root, 'out/site/stray.txt'))).toBe(false)
   })
 })
 

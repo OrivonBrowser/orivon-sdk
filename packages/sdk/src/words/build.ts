@@ -61,6 +61,9 @@ export const buildPrepared = (pages: number, scripts: number, handlers: number):
 // What a command that reads the built site says when the site was not built from this project as it stands. The file is the record `build` writes.
 export const buildFirst = 'is missing, so nothing says the site folder was built from this project as it stands: run orivon-sdk build first'
 export const buildRecordUnreadable = (reason: string): string => `is not a record orivon-sdk build wrote (${reason}): run orivon-sdk build again`
+export const buildUnfinished = 'says the last orivon-sdk build put the site folder in place and did not finish: run orivon-sdk build again'
+/** The finding is about the site folder, which `build` removes to put the built site in its place: it removes only a folder a build made. */
+export const buildSiteNotBuilt = (record: string): string => `exists and no orivon-sdk build made it (${record} is missing): build replaces this folder with the built site, so move it away or remove it, or name another out in orivon-sdk.json`
 export const buildManifestSource = (name: string): string => `manifest source ${name}`
 export const buildOutputFolder = (name: string): string => `build output ${name}`
 export const buildChanged = (what: readonly string[]): string => `the ${what.join(' and the ')} changed since orivon-sdk build made the site folder: run orivon-sdk build again`
