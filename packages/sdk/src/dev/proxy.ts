@@ -6,12 +6,16 @@ import { Agent, createServer, request } from 'node:http'
 import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { warning } from '../findings.ts'
+import type { Finding } from '../findings.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
-import { encodingOf, fitReceived, isDecodable, isWholePage, sayOnce } from './proxy-fit.ts'
+import { MAX_HELD_BYTES, encodingOf, fitReceived, isDecodable, isWholePage } from './proxy-fit.ts'
+import { hostRefusal, originRefusal } from './proxy-guard.ts'
+import type { Refusal } from './proxy-guard.ts'
+import { findingKey, onceEach } from './proxy-log.ts'
 import { fittedHeaders, isPageRequest, passedHeaders, requestHeaders } from './proxy-headers.ts'
 import { createFileStore } from './proxy-store.ts'
-import { codeOf, pipeUpgrade } from './proxy-upgrade.ts'
+import { codeOf, pipeUpgrade, refuseUpgrade } from './proxy-upgrade.ts'
 import type { Reach } from './proxy-upgrade.ts'
 import { reaching, targetOf } from './proxy-upstream.ts'
 
@@ -76,7 +80,10 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   if (options.upstream.protocol !== 'http:') throw new Error(words.devProxyNotHttp(options.upstream.origin))
   const target = targetOf(options.upstream)
   const log = options.log ?? ((): void => undefined)
-  const say = sayOnce(log)
+  const once = onceEach(log)
+  const say = (finding: Finding): void => { once(findingKey(finding), words.findingLine(finding)) }
+  /** The port the browser reaches the proxy at, known once it listens. */
+  let ownPort = options.port
   const store = createFileStore()
   /** The connections to the dev server that requests which can be repeated share; every other request has one of its own. */
   const pool = new Agent({ keepAlive: true })
@@ -137,9 +144,24 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
         return
       }
       const chunks: Buffer[] = []
-      up.on('data', (chunk: Buffer) => chunks.push(chunk))
-      up.on('error', fail)
-      up.on('end', () => {
+      let held = 0
+      const hold = (chunk: Buffer): void => {
+        held += chunk.length
+        if (held <= MAX_HELD_BYTES) {
+          chunks.push(chunk)
+          return
+        }
+        // Past what is held to fit a page: what came is sent as it came, and the rest is streamed.
+        up.off('data', hold)
+        up.off('end', finish)
+        say(warning(pagePath, words.devProxyTooLarge(MAX_HELD_BYTES)))
+        res.writeHead(status, up.statusMessage, passedHeaders(up.rawHeaders))
+        for (const earlier of chunks) res.write(earlier)
+        res.write(chunk)
+        chunks.length = 0
+        up.pipe(res)
+      }
+      const finish = (): void => {
         const received = Buffer.concat(chunks)
         void fitReceived(received, encoding, pagePath).then((fitted) => {
           if (gone) return
@@ -154,7 +176,10 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
           res.writeHead(status, up.statusMessage, fittedHeaders(up.rawHeaders, fitted.body.length))
           res.end(fitted.body)
         }).catch(fail)
-      })
+      }
+      up.on('data', hold)
+      up.on('error', fail)
+      up.on('end', finish)
     }
 
     const attempt = (first: boolean): void => {
@@ -196,10 +221,19 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     }
   }
 
+  const refuse = (refusal: Refusal): void => { once(refusal.key, refusal.sentence) }
+
   const server = createServer((req, res) => {
     const pathname = pathnameOf(req.url)
     res.on('error', () => undefined)
     try {
+      const refusal = hostRefusal(req.rawHeaders)
+      if (refusal !== undefined) {
+        refuse(refusal)
+        req.resume()
+        sendText(res, 403, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', connection: 'close' }, refusal.sentence, req.method === 'HEAD')
+        return
+      }
       const reading = req.method === 'GET' || req.method === 'HEAD'
       if (reading && pathname === `/${MANIFEST_PATH}`) {
         answerManifest(req, res)
@@ -214,11 +248,19 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
       else sendText(res, 500, { 'content-type': 'text/plain; charset=utf-8' }, words.devProxyFailed(error instanceof Error ? error.message : String(error)))
     }
   })
-  const hold = (socket: Duplex): void => {
+  const keepPiped = (socket: Duplex): void => {
     piped.add(socket)
     socket.on('close', () => { piped.delete(socket) })
   }
-  server.on('upgrade', (req, socket, head) => { pipeUpgrade(req, socket, head, target, reach, hold) })
+  server.on('upgrade', (req, socket, head) => {
+    const refusal = hostRefusal(req.rawHeaders) ?? originRefusal(req.headers.origin, ownPort)
+    if (refusal !== undefined) {
+      refuse(refusal)
+      refuseUpgrade(socket, refusal.sentence)
+      return
+    }
+    pipeUpgrade(req, socket, head, target, reach, keepPiped)
+  })
 
   try {
     await new Promise<void>((done, fail) => {
@@ -230,6 +272,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     throw error
   }
   const address = server.address()
+  if (typeof address === 'object' && address !== null) ownPort = address.port
   let closing: Promise<void> | undefined
   return {
     port: typeof address === 'object' && address !== null ? address.port : options.port,

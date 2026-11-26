@@ -335,3 +335,14 @@ export const accepting = (greeting: Buffer): ((req: IncomingMessage, socket: Soc
   socket.on('end', () => { socket.end() })
   socket.on('error', () => undefined)
 }
+
+/** What a server answers to `bytes` written to a connection of its own, read until the server closes it. */
+export function exchange (port: number, bytes: string): Promise<string> {
+  return new Promise((done, fail) => {
+    const chunks: Buffer[] = []
+    const socket = connect({ host: '127.0.0.1', port }, () => { socket.write(bytes) })
+    socket.on('data', (chunk: Buffer) => chunks.push(chunk))
+    socket.once('error', fail)
+    socket.once('close', () => { done(Buffer.concat(chunks).toString('latin1')) })
+  })
+}

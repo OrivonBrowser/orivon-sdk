@@ -335,10 +335,10 @@ describe('what is not a page', () => {
 describe('the headers of a request', () => {
   it('reach the dev server as sent: Host and Origin untouched, names as written, and the hop-by-hop ones not at all', async () => {
     const { proxy, dev } = await front((req, res) => { res.writeHead(200, HTML).end(pageWith('x()')) })
-    await page(proxy.port, '/', { Host: 'dev.example.test:4780', Origin: 'http://dev.example.test:4780', 'X-Mixed-Case': 'AbC', Cookie: 'a=1', TE: 'trailers', 'Keep-Alive': 'timeout=5', 'Proxy-Authorization': 'Basic eA==' })
+    await page(proxy.port, '/', { Host: 'LocalHost:4780', Origin: 'http://localhost:4780', 'X-Mixed-Case': 'AbC', Cookie: 'a=1', TE: 'trailers', 'Keep-Alive': 'timeout=5', 'Proxy-Authorization': 'Basic eA==' })
     const raw = dev.seen[0]?.rawHeaders ?? []
     expect(raw).toContain('X-Mixed-Case')
-    expect(dev.seen[0]?.headers).toMatchObject({ host: 'dev.example.test:4780', origin: 'http://dev.example.test:4780', cookie: 'a=1', 'x-mixed-case': 'AbC' })
+    expect(dev.seen[0]?.headers).toMatchObject({ host: 'LocalHost:4780', origin: 'http://localhost:4780', cookie: 'a=1', 'x-mixed-case': 'AbC' })
     for (const name of ['te', 'keep-alive', 'proxy-authorization']) expect(dev.seen[0]?.headers[name], name).toBeUndefined()
   })
 

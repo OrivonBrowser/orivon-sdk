@@ -14,3 +14,13 @@ export const devProxyFailed = (reason: string): string => `the proxy failed on t
 export const devProxyEncodingUnknown = (encoding: string): string => `has a ${shown(encoding)} compression the proxy does not decode, ${AS_IT_CAME}`
 export const devProxyDecodeFailed = (encoding: string): string => `could not be decoded from its ${shown(encoding)} compression, ${AS_IT_CAME}`
 export const devProxyFitFailed = (reason: string): string => `could not be fitted (${reason}), ${AS_IT_CAME}`
+
+const ANSWERS_ONLY = 'the proxy to the dev server answers only requests addressed to 127.0.0.1, localhost or [::1]'
+
+export const devProxyForeignHost = (host: string): string =>
+  `refused a request addressed to ${shown(host)}: ${ANSWERS_ONLY}, so a page of another site whose name has been pointed at this computer cannot reach the dev server through it`
+export const devProxyNoHost = `refused a request that names no host: ${ANSWERS_ONLY}`
+export const devProxyForeignOrigin = (origin: string): string =>
+  `refused a WebSocket opened from ${shown(origin)}: the proxy to the dev server connects a WebSocket only for a page of its own, whose origin is http:// with 127.0.0.1, localhost or [::1] and the proxy's own port, or for a client that sends no origin`
+export const devProxyTooLarge = (bytes: number): string =>
+  `is more than ${String(bytes / 1024 / 1024)} MiB, as much of a page as the proxy holds to fit it, ${AS_IT_CAME}`

@@ -2,16 +2,28 @@
 // An answer that cannot be made to fit goes out as it came, with the finding that says why.
 import { isUtf8 } from 'node:buffer'
 import type { IncomingHttpHeaders } from 'node:http'
-import { promisify } from 'node:util'
 import { brotliDecompress, gunzip, inflate } from 'node:zlib'
+import type { BrotliOptions, ZlibOptions } from 'node:zlib'
 import { fitPage } from '../bundle/page.ts'
 import type { PageFile } from '../bundle/page.ts'
 import { warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
 
+/**
+ * The most of a page the proxy holds to fit it, as it came and as it decodes to. A page is parsed whole and costs several times its
+ * size in memory, so the bundle's own limit for a file (64 MiB, which bounds download and disk) is more than a dev server's page needs.
+ */
+export const MAX_HELD_BYTES = 16 * 1024 * 1024
+
+type Decompress = (body: Buffer, options: ZlibOptions & BrotliOptions, done: (error: Error | null, result: Buffer) => void) => void
+
+/** A decoder that gives up, with `ERR_BUFFER_TOO_LARGE`, past what the proxy holds. */
+const decoder = (decompress: Decompress) => (body: Buffer): Promise<Buffer> =>
+  new Promise((done, fail) => { decompress(body, { maxOutputLength: MAX_HELD_BYTES }, (error, result) => { if (error === null) done(result); else fail(error) }) })
+
 const DECODERS: ReadonlyMap<string, (body: Buffer) => Promise<Buffer>> = new Map([
-  ['gzip', promisify(gunzip)], ['x-gzip', promisify(gunzip)], ['deflate', promisify(inflate)], ['br', promisify(brotliDecompress)]
+  ['gzip', decoder(gunzip)], ['x-gzip', decoder(gunzip)], ['deflate', decoder(inflate)], ['br', decoder(brotliDecompress)]
 ])
 
 /** The compression of an answer: nothing for none or `identity`, else the name as the dev server wrote it, in lower case. */
@@ -38,8 +50,9 @@ export async function fitReceived (received: Buffer, encoding: string, path: str
   if (decode !== undefined) {
     try {
       bytes = await decode(received)
-    } catch {
-      return { kind: 'as-received', finding: warning(path, words.devProxyDecodeFailed(encoding)) }
+    } catch (error) {
+      const tooLarge = (error as { code?: unknown }).code === 'ERR_BUFFER_TOO_LARGE'
+      return { kind: 'as-received', finding: warning(path, tooLarge ? words.devProxyTooLarge(MAX_HELD_BYTES) : words.devProxyDecodeFailed(encoding)) }
     }
   }
   if (!isUtf8(bytes)) return { kind: 'as-received', finding: warning(path, words.pageNotUtf8) }
@@ -48,19 +61,5 @@ export async function fitReceived (received: Buffer, encoding: string, path: str
     return { kind: 'fitted', body: Buffer.from(fitted.text, 'utf8'), files: fitted.files, findings: fitted.findings }
   } catch (error) {
     return { kind: 'as-received', finding: warning(path, words.devProxyFitFailed(error instanceof Error ? error.message : String(error))) }
-  }
-}
-
-const REMEMBERED = 2000
-
-/** Says a finding to `log` the first time, for its page and its words; what a dev server's page says at every load is said once. */
-export function sayOnce (log: (line: string) => void): (finding: Finding) => void {
-  const said = new Set<string>()
-  return (finding) => {
-    const key = `${finding.file}\n${finding.level}\n${finding.what}`
-    if (said.has(key)) return
-    said.add(key)
-    if (said.size > REMEMBERED) said.delete(said.values().next().value as string)
-    log(words.findingLine(finding))
   }
 }

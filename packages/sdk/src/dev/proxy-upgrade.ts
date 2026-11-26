@@ -25,6 +25,13 @@ export function plainAnswer (status: number, text: string): string {
   return `HTTP/1.1 ${String(status)} ${STATUS_CODES[status] ?? ''}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${String(Buffer.byteLength(text))}\r\nConnection: close\r\n\r\n${text}`
 }
 
+/** An upgrade refused: the browser is told why in one plain answer, and no connection to the dev server is made. */
+export function refuseUpgrade (browser: Duplex, sentence: string): void {
+  browser.on('error', () => undefined)
+  browser.once('finish', () => { browser.destroy() })
+  browser.end(plainAnswer(403, sentence))
+}
+
 /** Ends what was written, then closes: what is still being sent is not lost to the close. */
 function endGently (socket: Duplex): void {
   if (socket.destroyed) return
