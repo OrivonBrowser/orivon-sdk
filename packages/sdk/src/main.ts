@@ -24,6 +24,7 @@ interface Command {
 
 /** One row per command, loaded when it is asked for: a later step adds its own row and its line of `HELP`. */
 const COMMANDS: Readonly<Record<string, () => Promise<Command>>> = {
+  build: () => import('./commands/build.ts'),
   check: () => import('./commands/check.ts'),
   dev: () => import('./commands/dev.ts'),
   doctor: () => import('./commands/doctor.ts'),
