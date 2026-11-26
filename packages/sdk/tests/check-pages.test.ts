@@ -3,8 +3,10 @@
 import { cpSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { RECORD_FILE, digestOf, recordText } from '../src/bundle/build-record.ts'
 import { fitTree } from '../src/bundle/tree.ts'
 import { loadCompat } from '../src/compat.ts'
+import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { run, temporary } from './bundle-support.ts'
 import { FIXTURES } from './support.ts'
@@ -14,7 +16,11 @@ vi.setConfig({ testTimeout: 60_000 })
 const NO_ENV = { PATH: '' }
 const MANIFEST = { orivonApiVersion: 0, id: 'com.example.pages', name: 'Pages', version: '0.1.0', entry: 'index.html', capabilities: {} }
 
-/** A project whose site folder is a copy of the committed tree `name`, with a manifest beside it. */
+/**
+ * A project whose site folder is a copy of the committed tree `name`, with a manifest beside it. With `build`, it is a project
+ * a build made the site folder of and whose output folder was not kept: the manifest source and the record of that build are
+ * there, so `check` reads the site folder as the one that build wrote.
+ */
 function projectOf (name: string, assets: string[] = [], build = false): { root: string, site: string } {
   const root = temporary()
   const site = join(root, build ? 'out/site' : 'site')
@@ -22,6 +28,11 @@ function projectOf (name: string, assets: string[] = [], build = false): { root:
   mkdirSync(join(site, '.well-known'), { recursive: true })
   writeFileSync(join(site, '.well-known/orivon.json'), JSON.stringify({ ...MANIFEST, assets }))
   writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify(build ? { sdk: 1, build: { command: 'npm run build', output: 'dist' } } : { sdk: 1 }))
+  if (build) {
+    const source = Buffer.from(JSON.stringify(MANIFEST))
+    writeFileSync(join(root, 'orivon.json'), source)
+    writeFileSync(join(root, 'out', RECORD_FILE), recordText({ sdk: SDK_VERSION, manifest: digestOf(source), output: digestOf(Buffer.from('')), site: `sha256:${'0'.repeat(64)}` }))
+  }
   return { root, site }
 }
 
