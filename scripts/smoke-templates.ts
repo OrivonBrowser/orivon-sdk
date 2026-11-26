@@ -6,6 +6,8 @@
 // problem, and that problem must name the text it holds (the module the build would write). `pack` and `listing` must refuse the
 // project and say to run `check`, so no CID exists to compare: the bundle hash `hash --check` prints is frozen instead, as `smoke.bundleHash`.
 // `test` ends with exit 0 for a project that declares no integration, so an integration template must also show at least one tested.
+// A site template (a Web3site, no integration) goes through init, check, test, hash and pack: the Store lists integrations, so there is no
+// listing to draft, and its own test file is the only test it has, so that must have run at least one case.
 // A template or the page runtime that changes on purpose changes the CID or the hash: freeze the new one in template.json.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
@@ -105,6 +107,17 @@ export function testedNothingProblem (name: string, text: string): string | unde
   return /^[1-9][0-9]* integrations? · /m.test(text) ? undefined : `orivon-sdk test of the ${name} template tested no integration, and exits 0 for a project that declares none: ${text.split('\n').slice(-3).join(' | ')}`
 }
 
+/** What is wrong when the project's own test run, whose vitest report is `text`, ran no case: a file whose cases are all skipped ends with exit 0 too. */
+export function ownTestsRanNothing (name: string, text: string): string | undefined {
+  return /^\s*Tests\s+(?:\d+ failed \| )?[1-9][0-9]* passed/m.test(text) ? undefined : `the own test of the ${name} template ran no case, and a site template has no other test: ${text.split('\n').slice(-3).join(' | ')}`
+}
+
+/** The commands a template is taken through, each as the arguments of one run: a site has no listing to draft, since the Store lists integrations. */
+export function stepsOf (name: string, folder: string): string[][] {
+  const steps = [['init', folder, '--template', name], ['check'], ['test'], ['hash', '--check'], ['pack']]
+  return kindOf(name) === 'site' ? steps : [...steps, ['listing']]
+}
+
 /** What is wrong when `check` was expected to end with exactly one problem, the one that names `mention`. */
 export function expectedCheckProblem (status: number | null, text: string, mention: string): string | undefined {
   const lines = text.split('\n').filter((line) => line.startsWith('problem '))
@@ -123,12 +136,13 @@ export function expectedRefusal (command: string, status: number | null, text: s
 }
 
 /** The project's own test file, run the way a developer runs it once vitest and the SDK's test host are installed beside it. */
-function ownTests (project: string): string | undefined {
+function ownTests (name: string, project: string): string | undefined {
   if (!existsSync(join(project, 'test'))) return undefined
   symlinkSync(join(REPO_ROOT, 'node_modules'), join(project, 'node_modules'), 'junction')
-  const ran = spawnSync(process.execPath, [VITEST, 'run'], { cwd: project, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' }, timeout: 120_000 })
-  if (ran.status === 0) return undefined
-  return `the project's own tests (vitest run) ended with ${ran.status === null ? 'no exit code' : `exit ${String(ran.status)}`}: ${`${ran.stdout}${ran.stderr}`.trim().split('\n').slice(-12).join(' | ')}`
+  const ran = spawnSync(process.execPath, [VITEST, 'run'], { cwd: project, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '', NO_COLOR: '1' }, timeout: 120_000 })
+  const text = `${ran.stdout}${ran.stderr}`.trim()
+  if (ran.status === 0) return kindOf(name) === 'site' ? ownTestsRanNothing(name, text) : undefined
+  return `the project's own tests (vitest run) ended with ${ran.status === null ? 'no exit code' : `exit ${String(ran.status)}`}: ${text.split('\n').slice(-12).join(' | ')}`
 }
 
 /** One template through the path, in a folder of its own that goes away when everything passed. */
@@ -140,7 +154,7 @@ export async function smokeTemplate (name: string): Promise<SmokeResult> {
   const result: SmokeResult = { template: name, problems }
   const mention = frozen(name, 'expectCheck')
   let hashed = ''
-  for (const argv of [['init', folder, '--template', name], ['check'], ['test'], ['hash', '--check'], ['pack'], ['listing']]) {
+  for (const argv of stepsOf(name, folder)) {
     const [command = ''] = argv
     let failed: string | undefined
     if (mention !== undefined && ['check', 'pack', 'listing'].includes(command)) {
@@ -163,16 +177,18 @@ export async function smokeTemplate (name: string): Promise<SmokeResult> {
       result.cid = packed.cid
       const moved = cidProblem(name, frozen(name, 'cid'), packed.cid)
       if (moved !== undefined) problems.push(moved)
-      const reader = await import(pathToFileURL(READER).href) as Reader
-      const verdict = reader.checkListing(readFileSync(join(project, 'out', 'listing.draft.json'), 'utf8'))
-      if (!verdict.ok) problems.push(`the Store's reader refuses out/listing.draft.json: ${String(verdict.reason)} (${String(verdict.field)})`)
+      if (kindOf(name) !== 'site') {
+        const reader = await import(pathToFileURL(READER).href) as Reader
+        const verdict = reader.checkListing(readFileSync(join(project, 'out', 'listing.draft.json'), 'utf8'))
+        if (!verdict.ok) problems.push(`the Store's reader refuses out/listing.draft.json: ${String(verdict.reason)} (${String(verdict.field)})`)
+      }
     } else {
       const printed = /^Bundle (sha256:[0-9a-f]{64}) /m.exec(hashed)?.[1]
       if (printed !== undefined) result.bundleHash = printed
       const moved = bundleHashProblem(name, frozen(name, 'bundleHash'), hashed)
       if (moved !== undefined) problems.push(moved)
     }
-    const own = ownTests(project)
+    const own = ownTests(name, project)
     if (own !== undefined) problems.push(own)
   }
   if (problems.length === 0) rmSync(parent, { recursive: true, force: true })

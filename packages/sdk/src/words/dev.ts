@@ -26,3 +26,9 @@ export const devNoPackageName = 'id is not a package name, so there is no last l
 export const devNoPort = 'no free port between 8900 and 8999 for the recipe'
 export const devWatchFailed = (reason: string): string => `cannot watch the site folder: ${reason}`
 export const devSiteLater = 'in this version orivon-sdk dev does not serve a project with a build: that arrives with the proxy to your dev server, so until then run orivon-sdk build to make the site and orivon-sdk check to read its manifest'
+/** The command that serves a site folder on this computer alone, and the address it answers at: what `dev` says to a site and a site template's README repeats. */
+export const devServeCommand = (folder: string, port: number): string => `python3 -m http.server ${String(port)} --bind 127.0.0.1 --directory ${folder}`
+export const devServeAddress = (port: number): string => `http://127.0.0.1:${String(port)}/`
+/** What `dev` says in a project with no build whose manifest declares no integration: a site is opened from an address on this computer, so it is served, and Orivon asks once. */
+export const devSiteFolder = (folder: string, port: number): string =>
+  `this Web3site has no integration to load: serve ${folder} from this computer with any static file server, for instance ${devServeCommand(folder, port)}, and open ${devServeAddress(port)} in Orivon, which asks once and lets the page use what its manifest declares until Orivon closes`

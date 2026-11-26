@@ -98,11 +98,31 @@ describe('dev in a project with a build', () => {
     expect(await run(builtCopy(), NO_ENV, 'dev', '--no-watch')).toEqual({ code: 0, out: [words.devSiteLater], err: [] })
   })
 
-  it('still hashes and prints the steps of a project with no build, as before', async () => {
-    const ran = await run(siteCopy(), NO_ENV, 'dev', '--no-watch')
-    expect(ran.code).toBe(0)
+  it('says how to serve a site that declares no integration, in place of the steps that load a folder, writing and watching nothing', async () => {
+    const root = siteCopy()
+    const ran = await run(root, NO_ENV, 'dev')
+    expect(ran).toEqual({ code: 0, out: [words.devSiteFolder('site', 4780)], err: [] })
+    expect(existsSync(join(root, 'site', '.well-known', 'orivon-ddoc.json'))).toBe(false)
+  })
+
+  it('names the folder the project says and the port its dev block gives, and reports a manifest it cannot read as before', async () => {
+    const root = siteCopy()
+    renameSync(join(root, 'site'), join(root, 'web'))
+    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, site: 'web', dev: { command: 'x', url: 'http://127.0.0.1:5173', port: 4999 } }))
+    expect(await run(root, NO_ENV, 'dev')).toEqual({ code: 0, out: [words.devSiteFolder('web', 4999)], err: [] })
+    writeFileSync(join(root, 'web', MANIFEST), '{')
+    const broken = await run(root, NO_ENV, 'dev', '--no-watch')
+    expect(broken.code).toBe(1)
+    expect(broken.out).not.toContain(words.devSiteFolder('web', 4999))
+  })
+
+  it('still hashes and prints the steps of a project that declares an integration, as before', async () => {
+    const root = siteCopy()
+    writeFileSync(join(root, 'site', MANIFEST), JSON.stringify({ ...manifestOf(root, 'site'), integrations: [{ type: 'name-resolution', id: 'names', name: 'Names', namespaces: ['.acme'], codes: ['NAMES_0_3'], entry: 'index.html' }] }))
+    const ran = await run(root, NO_ENV, 'dev', '--no-watch')
     expect(ran.out).not.toContain(words.devSiteLater)
     expect(ran.out.some((line) => /^Bundle sha256:[0-9a-f]{64}$/.test(line))).toBe(true)
+    expect(ran.out.some((line) => line.startsWith('this Web3site has no integration'))).toBe(false)
   })
 })
 

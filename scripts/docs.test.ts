@@ -154,6 +154,18 @@ describe('the pages that name what the repository holds', () => {
     expect(await read('README.md')).toContain(`the ${numberWord(PAGES.length)} developer pages`)
   })
 
+  it('count the templates as templates.md and the README of the repository do, and list each of them in the table of both', async () => {
+    const { readdir } = await import('node:fs/promises')
+    const names = (await readdir(join(REPO_ROOT, 'templates'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+    const count = numberWord(names.length)
+    expect(await page('templates')).toContain(`\n## The ${count} templates\n`)
+    expect(await read('README.md')).toContain(`### \u{1F4E6} ${count.charAt(0).toUpperCase()}${count.slice(1)} templates\n`)
+    for (const name of names) {
+      expect(await page('templates'), name).toContain(`| \`${name}\` |`)
+      expect(await read('README.md'), name).toContain(`| \`${name}\` |`)
+    }
+  })
+
   it('point the hosting page at the component template', async () => {
     const text = await page('hosting')
     expect(text).toContain('`component-rust` template ([templates.md](templates.md))')

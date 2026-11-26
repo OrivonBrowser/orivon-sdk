@@ -15,6 +15,9 @@ const PAGES = `${FIXTURES}pages`
 const WITH_MODE = { ...REAL, developerMode: true }
 const WITHOUT_MODE = { ...REAL, developerMode: false }
 
+/** A manifest that declares one integration, which is what `dev` takes a project to hold when it prints the steps that load a folder. */
+const WITH_INTEGRATION = { ...BASE_MANIFEST, integrations: [{ type: 'name-resolution', id: 'names', name: 'Names', namespaces: ['.acme'], codes: ['NAMES_0_3'], entry: 'index.html' }] }
+
 function pagesCopy (): string {
   const root = temporary()
   cpSync(PAGES, root, { recursive: true })
@@ -61,7 +64,7 @@ describe('dev --no-watch in an Orivon that has Unpacked integrations', () => {
   })
 
   it('writes the declared files first, as hash does, and says which', async () => {
-    const root = project({ 'index.html': 'x', 'a.js': 'y' })
+    const root = project({ 'index.html': 'x', 'a.js': 'y' }, WITH_INTEGRATION)
     const ran = await runDev(root, ['--no-watch'], { table: [WITH_MODE] })
     expect(ran.out.slice(0, 2)).toEqual([words.hashWrote(`site/${MANIFEST}`), words.hashWrote('site/.well-known/orivon-ddoc.json')])
     expect(ran.out[2]).toBe(`Bundle ${await hashOf(root)}`)
@@ -70,7 +73,7 @@ describe('dev --no-watch in an Orivon that has Unpacked integrations', () => {
 
   it('ends with the problems, exit 1, when the folder cannot be hashed', async () => {
     expect(await runDev(temporary(), ['--no-watch'], { table: [WITH_MODE] })).toEqual({ code: 1, out: [`problem orivon-sdk.json: ${words.configMissing()}`], err: [] })
-    const root = project({ 'index.html': 'x', 'bad:name.js': 'x' })
+    const root = project({ 'index.html': 'x', 'bad:name.js': 'x' }, WITH_INTEGRATION)
     const ran = await runDev(root, ['--no-watch'], { table: [WITH_MODE] })
     expect(ran.code).toBe(1)
     expect(ran.out[0]).toMatch(/^problem bad:name\.js: /)
@@ -125,6 +128,14 @@ describe('dev --recipe', () => {
     expect(ran.err).toEqual(words.devFromSource('names-of-acme', join(root, 'site')))
     expect(readFileSync(join(root, 'site', MANIFEST), 'utf8')).toBe(before)
     expect(existsSync(join(root, 'site', '.well-known/orivon-ddoc.json'))).toBe(false)
+  })
+
+  it('prints the recipe for a site that declares no integration too, which the sentence on serving it does not replace', async () => {
+    const root = project({ 'index.html': 'x' }, { ...BASE_MANIFEST, id: 'com.example.plain-site' })
+    const ran = await runDev(root, ['--recipe'], { table: [WITH_MODE] })
+    expect(ran.code).toBe(0)
+    expect(JSON.parse(ran.out[0] ?? '')).toMatchObject({ id: 'plain-site' })
+    expect(ran.out.join('\n')).not.toContain('this Web3site has no integration')
   })
 
   it('names only the public repositories', () => {

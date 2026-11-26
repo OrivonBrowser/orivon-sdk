@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The `site` template (`orivon-sdk init <dir> --template site`): a Web3site with no build step and no integration, as a project to edit.
+  One page, one stylesheet and one module script with no inline script or style, which ask for private storage and save a note in it,
+  the runtime of `@orivon/site` copied in as `site/vendor/orivon-site.js`, and a test against the fake `window.orivon`. `doctor` holds
+  that copy to the package's own file, and `dev` in a project that declares no integration and has no `build` says how to serve the
+  folder from this computer and open it in Orivon. `npm run smoke` takes the template through `init`, `check`, `test`, `hash` and `pack`
+  and fails when its own test ran no case.
 - `@orivon/site`, a fifth package under the MIT licence: what a Web3site's page imports to work with `window.orivon` (the state the
   browser sees the page in, the grants as a store, links opened, errors in words, a retry on a limit) as one JavaScript file with no
   imports, and a fake `window.orivon` for unit tests at `@orivon/site/testing`. `check:version`, `stage:packages`, `verify:packed`,

@@ -57,6 +57,7 @@ describe('the sentences the command line prints', () => {
     expect(words.SITE_CLOSING).toBe('The browser\'s install plan runs more checks when the site is added in Orivon.')
     expect(words.listingNoIntegrations).toBe('the Store lists integrations and this manifest declares none: a Web3site is published as the folder orivon-sdk pack writes, at the ipfs:// address of the CID it prints')
     expect(words.devSiteLater).toBe('in this version orivon-sdk dev does not serve a project with a build: that arrives with the proxy to your dev server, so until then run orivon-sdk build to make the site and orivon-sdk check to read its manifest')
+    expect(words.devSiteFolder('site', 4780)).toBe('this Web3site has no integration to load: serve site from this computer with any static file server, for instance python3 -m http.server 4780 --bind 127.0.0.1 --directory site, and open http://127.0.0.1:4780/ in Orivon, which asks once and lets the page use what its manifest declares until Orivon closes')
     expect(words.idLength(256, 255)).toBe('id must be 1-255 characters, got 256')
     expect(words.ID_UNSAFE).toBe('id contains an unsafe character (a control code, bidi override or zero-width character)')
     expect(words.ID_BLANK).toBe('id must contain a non-whitespace character')

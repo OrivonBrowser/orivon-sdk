@@ -1,0 +1,16 @@
+{
+  "name": "site",
+  "kind": "site",
+  "description": "A Web3site with no build step: one page, one stylesheet and one script that ask for private storage and save a note in it.",
+  "prompts": [
+    { "key": "id", "label": "Site id", "default": "my-site", "pattern": "^[A-Za-z0-9._+-]{1,255}$", "hint": "1 to 255 letters, digits, dots, hyphens, plus signs or underscores, since the packed file is named after it" },
+    { "key": "name", "label": "Display name", "default": "My site", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" }
+  ],
+  "placeholders": [
+    "README.md",
+    "site/.well-known/orivon.json",
+    "site/index.html"
+  ],
+  "vendor": ["site/vendor/orivon-site.js"],
+  "smoke": { "cid": "bafybeiagpsanq6c3i7oegsvs65vg34dlkgypexzb7zd43yej6f3wcni5v4" }
+}
