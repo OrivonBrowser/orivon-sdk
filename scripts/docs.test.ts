@@ -56,9 +56,9 @@ describe('cli.md', () => {
     expect(section).toContain(`\n> ${what}\n`)
   })
 
-  it('has a section for no command `help` does not list', async () => {
+  it('has a section for no command `help` does not list, and a command with two forms has one section', async () => {
     const sections = [...(await page('cli')).matchAll(/^## `([a-z]+)`$/gm)].map((match) => match[1])
-    expect(sections).toEqual(HELP_ROWS.map(([usage]) => usage.split(' ')[0]))
+    expect(sections).toEqual([...new Set(HELP_ROWS.map(([usage]) => usage.split(' ')[0]))])
   })
 })
 

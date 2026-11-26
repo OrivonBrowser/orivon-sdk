@@ -10,16 +10,18 @@ import { readManifest } from '../manifest-read.ts'
 import { manifestPlaceholders } from '../rules/placeholder.ts'
 import { diskSite } from '../site.ts'
 import type { Io } from '../main.ts'
-import { INIT_FLAGS, RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, isEmptyFolder, listTemplates, readTemplate, templateProblems, writeProject } from '../scaffold.ts'
+import { ASKS, INIT_FLAGS, RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, isEmptyFolder, listTemplates, readTemplate, templateProblems, writeProject } from '../scaffold.ts'
 import type { Answers, ReservedNamespaces, Template, TemplatePrompt } from '../scaffold.ts'
 import * as words from '../words.ts'
 import { run as hash } from './hash.ts'
+import { initInPlace } from './init-site.ts'
 
-/** `--template` and `--yes` are the command's own; every other flag is the key of a prompt the template holds, which `open` lets through to be checked against it. */
-export const spec: CommandSpec = { ...INIT_FLAGS, positional: ['dir'], open: true }
-
-/** How often a person is asked again after an answer is refused; a script that wrote its answers ahead cannot correct one, so it is asked once. */
-const ASKS = 3
+/**
+ * `--template` and `--yes` are the command's own; every other flag is the key of a prompt the template holds, which `open` lets
+ * through to be checked against it. With no folder and no template, `init` adds Orivon to the project in the current folder
+ * instead (`init-site.ts`), where the other flags are `--build`, `--output`, `--dev` and `--dev-url`.
+ */
+export const spec: CommandSpec = { ...INIT_FLAGS, positional: ['dir'], required: 0, open: true }
 
 /**
  * What a question takes when nothing answers it: the template's default, except for the package name, which is the folder's own name after the
@@ -75,6 +77,12 @@ function placeholdersOf (project: string): Finding[] {
 export async function initProject (parsed: Parsed, io: Io, templatesRoot: string): Promise<number> {
   const known = listTemplates(templatesRoot)
   const wanted = parsed.values['template']
+  const dir = parsed.positional[0]
+  if (wanted === undefined && dir === undefined) return initInPlace(parsed, io, known)
+  if (dir === undefined) {
+    io.err(words.usageError(words.missingArgument('init', 'dir')))
+    return 2
+  }
   if (wanted === undefined || !known.includes(wanted)) {
     io.err(words.usageError(wanted === undefined ? words.initNeedsTemplate(known) : words.initUnknownTemplate(wanted, known)))
     return 2
@@ -91,7 +99,6 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
     io.err(words.usageError(words.initFlagUnknown(unknown, wanted, keys)))
     return 2
   }
-  const dir = parsed.positional[0] as string
   const target = resolve(io.cwd, dir)
   if (!isEmptyFolder(target)) {
     io.out(words.findingLine(problem(dir, words.initDirNotEmpty)))

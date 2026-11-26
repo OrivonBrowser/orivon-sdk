@@ -2,14 +2,14 @@
 // one function that answers which folder is the site.
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEFAULTS, parseConfig, siteDirOf } from '../src/config.ts'
+import { DEFAULTS, devPortOf, parseConfig, siteDirOf } from '../src/config.ts'
 import type { Config } from '../src/config.ts'
 import * as words from '../src/words.ts'
 
 const only = (project: Record<string, unknown>): string[] => parseConfig(JSON.stringify({ sdk: 1, ...project })).findings.map((finding) => finding.what)
 const read = (project: Record<string, unknown>): Config | undefined => parseConfig(JSON.stringify({ sdk: 1, ...project })).config
 const BUILD = { command: 'vite build', output: 'dist' }
-const DEV = { command: 'vite', url: 'http://localhost:5173', port: 5173 }
+const DEV = { command: 'vite', url: 'http://localhost:5173', port: 4780 }
 
 describe('the build key', () => {
   it('holds the command and the folder it writes, and is kept as written', () => {
@@ -68,15 +68,15 @@ describe('site beside build', () => {
 })
 
 describe('the dev key', () => {
-  it('holds the command, the address the browser reads it at and the port, and is kept as written', () => {
+  it('holds the command, the address the dev server answers at and the port orivon-sdk dev serves on, and is kept as written', () => {
     expect(read({ dev: DEV })?.dev).toEqual(DEV)
-    expect(read({ dev: { command: 'next dev', url: 'http://127.0.0.1:3000/app', port: 3000 } })?.dev).toEqual({ command: 'next dev', url: 'http://127.0.0.1:3000/app', port: 3000 })
-    expect(read({ dev: { command: 'x', url: 'http://[::1]:8080', port: 8080 } })?.dev?.url).toBe('http://[::1]:8080')
+    expect(read({ dev: { command: 'next dev', url: 'http://127.0.0.1:3000/app', port: 4790 } })?.dev).toEqual({ command: 'next dev', url: 'http://127.0.0.1:3000/app', port: 4790 })
+    expect(read({ dev: { command: 'x', url: 'http://[::1]:8080', port: 4790 } })?.dev?.url).toBe('http://[::1]:8080')
   })
 
-  it('is an object that names its three fields and no other', () => {
+  it('is an object that names its three fields and no other, and needs only the command and the address', () => {
     expect(only({ dev: [] })).toEqual([words.configObject('dev', [])])
-    expect(only({ dev: {} })).toEqual([words.required('dev.command'), words.required('dev.url'), words.required('dev.port')])
+    expect(only({ dev: {} })).toEqual([words.required('dev.command'), words.required('dev.url')])
     expect(only({ dev: { ...DEV, host: 'x' } })).toEqual([words.configExtraKey('dev', 'host')])
     expect(only({ dev: { ...DEV, command: '' } })).toEqual([words.configText('dev.command', '')])
   })
@@ -98,12 +98,36 @@ describe('the dev key', () => {
     expect(only({ dev: { ...DEV, url: 5173 } })).toEqual([words.configDevUrl(5173)])
   })
 
-  it.each([1024, 5173, 65535])('takes port %s', (port) => {
+  it.each([1024, 4780, 65535])('takes port %s', (port) => {
     expect(only({ dev: { ...DEV, port } })).toEqual([])
   })
 
   it.each([0, 80, 1023, 65536, 5173.5, -1, '5173', null])('refuses port %j', (port) => {
     expect(only({ dev: { ...DEV, port } })).toEqual([words.configDevPort(port)])
+  })
+
+  it('leaves a port out as written and takes 4780 for it when the project is asked', () => {
+    const dev = read({ dev: { command: 'vite', url: 'http://localhost:5173' } })?.dev
+    expect(dev).toEqual({ command: 'vite', url: 'http://localhost:5173' })
+    expect(DEFAULTS.devPort).toBe(4780)
+    expect(devPortOf(read({ dev: { command: 'vite', url: 'http://localhost:5173' } }) as Config)).toBe(4780)
+    expect(devPortOf(read({ dev: DEV }) as Config)).toBe(4780)
+    expect(devPortOf(read({ dev: { ...DEV, port: 4790 } }) as Config)).toBe(4790)
+    expect(devPortOf(read({}) as Config)).toBe(4780)
+  })
+
+  it('refuses the dev server\'s own port as the port orivon-sdk dev serves on, written or left to the default', () => {
+    expect(only({ dev: { ...DEV, port: 5173 } })).toEqual([words.configDevPortClash(5173)])
+    expect(only({ dev: { ...DEV, url: 'http://127.0.0.1:3000/app', port: 3000 } })).toEqual([words.configDevPortClash(3000)])
+    expect(only({ dev: { command: 'x', url: 'http://[::1]:4780' } })).toEqual([words.configDevPortClash(4780)])
+    expect(only({ dev: { command: 'x', url: 'http://localhost:4790', port: 4780 } })).toEqual([])
+    expect(read({ dev: { ...DEV, url: 'http://localhost:4780', port: 4780 } })?.dev).toBeUndefined()
+  })
+
+  it('has no clash when the address names no port, and says a port that is no number only once', () => {
+    expect(only({ dev: { command: 'x', url: 'http://localhost' } })).toEqual([])
+    expect(only({ dev: { command: 'x', url: 'http://localhost', port: 1024 } })).toEqual([])
+    expect(only({ dev: { ...DEV, port: 'x' } })).toEqual([words.configDevPort('x')])
   })
 })
 

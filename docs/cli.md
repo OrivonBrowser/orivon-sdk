@@ -51,6 +51,14 @@ orivon-sdk init <dir> --template <name> [--<question> <answer>]... [--yes]
 - **Exit 1:** a refused answer or folder, with nothing written.
 - **Exit 2:** a missing or unknown template, `--template` given twice, or a flag the template does not ask.
 
+```
+orivon-sdk init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]
+```
+
+> add Orivon to the project in this folder: detect its framework and write orivon-sdk.json and orivon.json
+
+With no `<dir>` and no `--template`, in a folder that holds a `package.json`. It prints what the framework needs, edits no file the framework owns and never overwrites one (exit 1). A framework it does not know takes `--build` and `--output`, required without a terminal (exit 2). More: [README](../packages/sdk/README.md#init-in-a-project).
+
 ## `check`
 
 ```
