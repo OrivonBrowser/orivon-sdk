@@ -19,7 +19,7 @@ Where to look for more:
 
 - **What each command checks, writes and prints:** [`packages/sdk/commands.md`](../packages/sdk/commands.md).
 - **The project file's keys:** [`packages/sdk/README.md`](../packages/sdk/README.md).
-- **Every sentence a command prints:** `packages/sdk/src/words.ts`.
+- **Every sentence a command prints:** `packages/sdk/src/words.ts` and the files of `packages/sdk/src/words/`.
 
 ## How a command line reads
 

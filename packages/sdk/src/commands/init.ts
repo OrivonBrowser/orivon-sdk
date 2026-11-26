@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { basename, join, resolve } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { findTarget, loadCompat } from '../compat.ts'
-import { loadConfig } from '../config.ts'
+import { loadConfig, siteDirOf } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { readManifest } from '../manifest-read.ts'
@@ -67,7 +67,7 @@ async function collect (template: Template, flags: Record<string, string>, yes: 
 function placeholdersOf (project: string): Finding[] {
   const loaded = loadConfig(project)
   if (loaded.config === undefined) return []
-  const read = readManifest(diskSite(join(loaded.root, loaded.config.site)), loaded.config.site)
+  const read = readManifest(diskSite(siteDirOf(loaded.root, loaded.config)), loaded.config.site)
   return isFields(read.manifest) ? manifestPlaceholders(read.manifest) : []
 }
 

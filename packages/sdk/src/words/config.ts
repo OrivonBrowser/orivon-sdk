@@ -14,3 +14,10 @@ export const configListing = (got: unknown): string => `listing must be an objec
 export const configGit = (got: unknown): string => `listing.git must be the https:// address of a repository, such as https://github.com/acme/names.git (an ssh address only warns), with no spaces and no password, got ${shown(got)}`
 export const configScreenshots = (got: unknown): string => `listing.screenshots must be an array of non-empty strings, got ${shown(got)}`
 export const configOrivon = (wanted: string, known: readonly string[]): string => `orivon names ${shown(wanted)}, which this SDK holds no compatibility entry for; known: ${known.join(', ')}`
+export const configObject = (key: string, got: unknown): string => `${key} must be an object, got ${shown(got)}`
+export const configFilePath = (key: string, got: unknown, why: string): string => `${key} must be the path of a file inside the project, ${why}, got ${shown(got)}`
+export const configOutputInOut = (output: string, out: string): string => `build.output ${shown(output)} is the out folder ${shown(out)} or inside it: set it to the folder your build command writes, which must lie outside out`
+export const configOutputNodeModules = (output: string): string => `build.output ${shown(output)} is node_modules or inside it, which a package manager owns: set it to the folder your build command writes`
+export const configDevUrl = (got: unknown): string => `dev.url must be an http:// address on this computer (localhost, 127.0.0.1 or [::1]), such as http://localhost:5173, with no user name or password, got ${shown(got)}`
+export const configDevPort = (got: unknown): string => `dev.port must be a whole number from 1024 to 65535, got ${shown(got)}`
+export const configSiteWithBuild = (out: string): string => `site and build are both set, and each says where the site folder is (with build it is ${out}/site): remove site to keep build, or remove build to keep site`
