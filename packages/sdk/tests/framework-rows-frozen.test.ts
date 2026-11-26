@@ -1,6 +1,7 @@
-// The two lines `init` prints for Next.js, Nuxt and Astro, written out in full. Each fact in them was built and opened in Orivon
-// (or is what the framework's documentation says): a change to a sentence shows here as a changed sentence, and a sentence is
-// edited only by building the case again, not by moving words.
+// The two lines `init` prints for Next.js, Nuxt and Astro, written out in full. Each fact in them was built and opened in Orivon,
+// is what the framework's documentation says, or is a page the framework's dev server serves compared address for address with one
+// that was opened in Orivon: a change to a sentence shows here as a changed sentence, and a sentence is edited only by building the
+// case again, not by moving words.
 import { describe, expect, it } from 'vitest'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 
@@ -8,7 +9,7 @@ const MULTI_PAGE = 'each page is its own HTML file; once the site is installed i
 
 const ROWS = {
   next: {
-    relative: 'set output: \'export\' in next.config.*, so next build writes a static site to out/ (the scaffold\'s cacheComponents and partialPrefetching must be removed: the build fails with them), and assetPrefix: \'.\', which writes the _next addresses as ./_next/..., so a page at the root of the site, or one that is a file beside _next/ (about.html), finds its files; addresses of public/ files written in components (/next.svg) and the icon stay root-absolute; with no assetPrefix every _next address is root-absolute, and the site works at the root of an origin (a name) and not under a path (a gateway\'s /ipfs/<cid>/)',
+    relative: 'set output: \'export\' in next.config.*, so next build writes a static site to out/ (the scaffold\'s cacheComponents and partialPrefetching must be removed: the build fails with them), and set assetPrefix: \'.\' for the production build only, as a function of the phase (export default (phase: string): NextConfig => ({ output: \'export\', assetPrefix: phase === PHASE_PRODUCTION_BUILD ? \'.\' : undefined }), without the types in a .mjs or .js file and with them in a next.config.ts, whose build fails the type check on an untyped phase, and with PHASE_PRODUCTION_BUILD imported from \'next/constants\' (required in a next.config.js; in a next.config.mjs the name is \'next/constants.js\', and the one without the extension is not found)), which writes the _next addresses of the built site as ./_next/..., so a page at the root of the site, or one that is a file beside _next/ (about.html), finds its files, and leaves next dev serving the addresses it serves with no assetPrefix (assetPrefix: \'.\' in every phase leaves the page next dev serves unhydrated, and so does process.env.NODE_ENV === \'production\' in a shell that exports NODE_ENV=production); addresses of public/ files written in components (/next.svg) and the icon stay root-absolute; with no assetPrefix every _next address is root-absolute, and the site works at the root of an origin (a name) and not under a path (a gateway\'s /ipfs/<cid>/)',
     routing: `${MULTI_PAGE}; with assetPrefix: '.' a page in a folder (about/index.html, which trailingSlash: true writes) is blank, because ./_next/ leads into its folder, so leave trailingSlash at its default, false, and Next writes about.html beside _next/; next/image needs a custom image loader in a static export`
   },
   nuxt: {

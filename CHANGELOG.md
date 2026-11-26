@@ -184,6 +184,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `orivon-sdk init` tells a Next.js project to set `assetPrefix: '.'` for the production build only, as a function of the phase
+  (`phase === PHASE_PRODUCTION_BUILD`, imported from `next/constants`, or `next/constants.js` in a `next.config.mjs`, where the name
+  without the extension is not found; a `next.config.ts` types the phase). Written as `assetPrefix: '.'` in every phase, the line left
+  the page `next dev` serves unhydrated. With Next 16.4.6, `next build` writes the same `./_next/...` addresses as before in all three
+  config forms (`.ts`, `.mjs`, `.js`), and `next dev` serves the addresses and the hot-reload socket path it serves with no `assetPrefix`
+  and hydrates; setting it from `process.env.NODE_ENV` does the same except in a shell that exports `NODE_ENV=production`, so the line
+  does not suggest it.
 - `loadEntry` runs the classic scripts of a page in a `node:vm` scope made for each load (`window`, `orivonIntegration`,
   `console`, the timers and `URL`), so a page whose scripts declare top-level names loads twice in one process; what
   such a script provides is answered with arrays, objects and errors of the test process, which the browser's checks read.
