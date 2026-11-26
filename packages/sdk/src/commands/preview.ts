@@ -17,6 +17,9 @@ export const spec: CommandSpec = { values: ['port', 'config'], switches: ['quiet
 /** The port when `--port` names none: a fixed one, because Orivon keeps a site's grant for its address and a moved port asks again. */
 export const PREVIEW_PORT = 4781
 
+/** What a finding about the port names as its place. */
+const PORT_FLAG = '--port'
+
 export interface PreviewOptions {
   /** The port to listen on, in place of `--port` and the default; 0 asks the system for a free one. */
   port?: number
@@ -64,7 +67,7 @@ export async function run (parsed: Parsed, io: Io, options: PreviewOptions = {})
   })
   if ('failed' in listened) {
     const inUse = listened.failed.code === 'EADDRINUSE'
-    io.out(words.findingLine(problem('--port', inUse ? words.previewPortInUse(wanted) : words.previewListenFailed(wanted, listened.failed.message))))
+    io.out(words.findingLine(problem(PORT_FLAG, inUse ? words.previewPortInUse(wanted) : words.previewListenFailed(wanted, listened.failed.message))))
     return 1
   }
   const { running } = listened
