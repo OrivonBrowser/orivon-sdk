@@ -13,7 +13,7 @@ Everything in `src/` is copied from Orivon's own sources by the sync tool and is
 `index.ts` is written by hand; `generated/` is written by the sync's two generators. This page describes
 this repository's package today: it is not published yet.
 
-Synced from Orivon at d5f674039 (no release)
+Synced from Orivon at e45fe72ce (no release)
 
 The commit, and a hash of every copied and generated file, are in [`SOURCE.json`](../../SOURCE.json) at
 the repository root. If a module is wrong, the fix belongs to Orivon; the next sync brings it.
@@ -79,10 +79,10 @@ accepts), `searchUrlRule` (the placeholder a search `url` carries once), `endpoi
 identifier of its file, how a feed file is told, and the browser's words for a refusal), `scoreFilesRule` (the folder, subjects, bucket lengths and hash
 of a provider's files), `unpackedHostRule` (the protocol, the name and the label's pattern of the host a folder loaded for testing is served at, which
 is how the browser tells it from an installed integration when it writes the words a function gave) and `publicSuffixList` (the package that says which top-level domains the internet's DNS answers, with the version Orivon pins,
-read from its `package.json`). The twenty-three Orivon sources that state `runnable`, the default hosting, the reserved names, the
+read from its `package.json`). The twenty-five Orivon sources that state `runnable`, the default hosting, the reserved names, the
 two-letter labels, the manifest size limit, the reach table, the label pattern, the engine rule, the https: address rule, the six rules that read an address
 or a file of a data integration (the search `url`, the `endpoint` of a data source, the root's `support`, the `feed` and `address`, the bucket of a verdict),
-the host of a folder loaded for testing and the four files that list the keys of `capabilities` are recorded under
+the host of a folder loaded for testing and the six files that list the keys of `capabilities` are recorded under
 `scripts/sync/compat-inputs/<short sha>/` and read with the TypeScript parser; when any changes shape
 the sync stops and says what changed, so the table never holds a guess.
 

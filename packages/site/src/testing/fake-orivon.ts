@@ -1,6 +1,6 @@
 // A fake `window.orivon` for a site's unit tests: the object the browser gives a page, in the state the test picks, with
 // grants it can change, links it can send, and `use` answered by the integration package's fake.
-import type { CapabilityKind, CapabilityRequest, Grant, Manifest, Orivon, OrivonErrorCode } from '@orivon/contracts'
+import type { CapabilityKind, CapabilityRequest, Grant, Manifest, Orivon, OrivonApp, OrivonErrorCode } from '@orivon/contracts'
 import { createFakeUse } from '@orivon/integration/test-host'
 import type { FakeUseOptions, HandleCall, Registry, UseRequest } from '@orivon/integration/test-host'
 import { createOfficialRegistry } from '@orivon/standards'
@@ -85,6 +85,14 @@ export function createFakeOrivon (options: FakeOrivonOptions = {}): FakeOrivon {
   const refused = state === 'refused'
   const fail = (what: string): unknown => (refused ? denial() : refusal('unavailable', `${what} is not modelled by the fake`))
 
+  /** Whether the site holds a grant of `capability` now: a site the browser does not know holds none. */
+  const holds = (capability: CapabilityKind): boolean => state !== 'unregistered' && heldGrants.some((grant) => grant.capability === capability)
+  /** What a member behind a grant rejects with: `denied` without the grant, as the browser answers, and `unavailable` with it, since the fake has nothing to give. */
+  const behindGrant = (capability: CapabilityKind, what: string): unknown => {
+    if (refused) return denial()
+    return holds(capability) ? refusal('unavailable', `${what} is not modelled by the fake`) : refusal('denied', `${capability} is not granted to this origin`)
+  }
+
   /** The person's answer to a request; an accepted one is held from then on. */
   async function answer (request: CapabilityRequest): Promise<boolean> {
     const decide = options.answerRequests ?? 'accept'
@@ -130,9 +138,20 @@ export function createFakeOrivon (options: FakeOrivonOptions = {}): FakeOrivon {
       return false
     },
     clientId: async (): Promise<string> => {
-      throw refused ? denial() : refusal('denied', 'install.id is not granted to this origin')
+      throw behindGrant('install.id', 'app.clientId')
     }
-  })
+  } satisfies OrivonApp)
+
+  const read: Orivon['fetch'] = async () => { throw behindGrant('fetch', 'orivon.fetch') }
+
+  /** `install` asks for no grant, and a fake that shows no sheet adds nothing: it answers as the browser does when it shows none. */
+  const integrations: Orivon['integrations'] = {
+    installed: async () => { throw behindGrant('integrations.list', 'orivon.integrations.installed') },
+    install: async () => {
+      if (refused) throw denial()
+      return 'refused'
+    }
+  }
 
   const orivon = state === 'absent'
     ? undefined
@@ -148,8 +167,8 @@ export function createFakeOrivon (options: FakeOrivonOptions = {}): FakeOrivon {
         web: namespace('orivon.web', fail),
         use: refused ? async () => { throw denial() } : fakeUse.use,
         pay: async () => { throw fail('orivon.pay') },
-        fetch: async () => { throw fail('orivon.fetch') },
-        integrations: namespace('orivon.integrations', fail)
+        fetch: read,
+        integrations
       } as unknown as Orivon
 
   return {

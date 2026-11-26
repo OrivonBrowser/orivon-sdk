@@ -133,10 +133,25 @@ describe('the project file example', () => {
   })
 })
 
+const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+
+/** A count under a hundred as the README writes it: `thirteen`, `twenty-one`. */
+function numberWord (count: number): string {
+  if (!Number.isInteger(count) || count < 0 || count > 99) throw new Error(`no word for ${String(count)}`)
+  if (count < 20) return SMALL[count] as string
+  const tens = TENS[Math.floor(count / 10)] as string
+  return count % 10 === 0 ? tens : `${tens}-${SMALL[count % 10] as string}`
+}
+
 describe('the pages that name what the repository holds', () => {
+  it('writes a count as the README of the repository does, for every count of pages it can come to', () => {
+    expect([0, 13, 19, 20, 21, 25, 30, 99].map(numberWord)).toEqual(['zero', 'thirteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-five', 'thirty', 'ninety-nine'])
+    expect(() => numberWord(100)).toThrow('no word for 100')
+  })
+
   it('count the pages of docs/ as the README of the repository does', async () => {
-    const number = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'][PAGES.length]
-    expect(await read('README.md')).toContain(`the ${String(number)} developer pages`)
+    expect(await read('README.md')).toContain(`the ${numberWord(PAGES.length)} developer pages`)
   })
 
   it('point the hosting page at the component template', async () => {
@@ -157,7 +172,7 @@ describe('the pages that name what the repository holds', () => {
     const text = (await read('packages/standards/README.md')).replace(/\s+/g, ' ')
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true).length
     expect(text).toContain('`reservedTwoLetterLabels` (the two-letter labels ISO 3166-1 holds, read from Orivon\'s `src/protocols/iso-3166-codes.ts`)')
-    expect(text).toContain(`The ${['nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three'][recorded - 9] ?? String(recorded)} Orivon sources`)
+    expect(text).toContain(`The ${['nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five'][recorded - 9] ?? String(recorded)} Orivon sources`)
   })
 
 })

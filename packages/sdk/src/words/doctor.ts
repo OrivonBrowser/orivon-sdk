@@ -32,9 +32,8 @@ export const doctorProject = 'Project'
 export const doctorNoProject = (file: string): string => `no ${file} in this folder: the checks of a project folder are skipped`
 export const doctorProjectAt = (folder: string): string => folder
 export const doctorRuntime = 'Vendored runtime'
-export const doctorRuntimeSame = 'site/vendor/orivon-integration.js is the SDK\'s own copy'
-export const doctorRuntimeDiffers = 'site/vendor/orivon-integration.js differs from the SDK\'s own copy: copy it again'
-export const doctorRuntimeMissing = 'site/vendor/orivon-integration.js is not there: only a page integration needs it'
+export const doctorRuntimeSame = (file: string): string => `${file} is the SDK's own copy`
+export const doctorRuntimeDiffers = (file: string): string => `${file} differs from the SDK's own copy: copy it again`
 export const doctorOut = 'out folder'
 export const doctorOutOk = (path: string): string => `${path} can be written`
 export const doctorOutFail = (path: string, reason: string): string => `${path} cannot be written: ${reason}`

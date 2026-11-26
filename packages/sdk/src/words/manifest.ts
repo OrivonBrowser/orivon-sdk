@@ -13,6 +13,10 @@ export const required = (path: string): string => `${path} is required`
 export const mustBeString = (path: string, got: unknown): string => `${path} must be a string, got ${shown(got)}`
 export const idNotPackage = (got: string): string => `id must be a package name (${PACKAGE_NAME_RULE}), got ${shown(got)}`
 export const idStartsOrivon = (got: string): string => `id must not start with "orivon.", which Orivon keeps for what it ships: ${shown(got)}`
+export const idLength = (length: number, max: number): string => `id must be 1-${String(max)} characters, got ${String(length)}`
+export const ID_UNSAFE = 'id contains an unsafe character (a control code, bidi override or zero-width character)'
+export const ID_BLANK = 'id must contain a non-whitespace character'
+export const idSurrogate = (got: string): string => `id contains an unpaired UTF-16 surrogate: ${shown(got)}`
 export const idTooLong = (length: number, max: number): string => `id is ${String(length)} characters, past the ${String(max)} allowed`
 export const nameEmpty = (got: string): string => `name must contain a non-whitespace character, got ${shown(got)}`
 export const versionNotSemver = (got: string): string => `version does not parse as orderable semver: ${shown(got)}`

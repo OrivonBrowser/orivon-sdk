@@ -48,4 +48,20 @@ describe('the sentences the command line prints', () => {
       '4. After an edit, copy site to apps/names/site/ again and run the command of step 2 again.'
     ])
   })
+
+  it('words what the commands say of a project that is a Web3site, and of an id that names no package, as they always will', () => {
+    expect(words.testNoIntegrations).toBe('this project has no integration to test: its manifest declares none')
+    expect(words.testNoUsableIntegrations).toBe('the manifest declares integrations and none of them has an id to test: run orivon-sdk check')
+    expect(words.siteSummary([], 0, 0)).toBe('the manifest, the files and the capability keys checked · 0 problems, 0 warnings')
+    expect(words.siteSummary(['ETH_0_1', 'IPFS_0_1'], 1, 2)).toBe('the manifest, the files and the capability keys checked · ETH_0_1, IPFS_0_1 · 1 problem, 2 warnings')
+    expect(words.SITE_CLOSING).toBe('The browser\'s install plan runs more checks when the site is added in Orivon.')
+    expect(words.listingNoIntegrations).toBe('the Store lists integrations and this manifest declares none: a Web3site is published as the folder orivon-sdk pack writes, at the ipfs:// address of the CID it prints')
+    expect(words.devSiteLater).toBe('in this version orivon-sdk dev does not serve a project with a build: that arrives with the proxy to your dev server, so until then run orivon-sdk build to make the site and orivon-sdk check to read its manifest')
+    expect(words.idLength(256, 255)).toBe('id must be 1-255 characters, got 256')
+    expect(words.ID_UNSAFE).toBe('id contains an unsafe character (a control code, bidi override or zero-width character)')
+    expect(words.ID_BLANK).toBe('id must contain a non-whitespace character')
+    expect(words.idSurrogate('a\ud800')).toBe('id contains an unpaired UTF-16 surrogate: "a\\ud800"')
+    expect(words.doctorRuntimeSame('site/vendor/orivon-integration.js')).toBe('site/vendor/orivon-integration.js is the SDK\'s own copy')
+    expect(words.doctorRuntimeDiffers('out/site/vendor/orivon-integration.js')).toBe('out/site/vendor/orivon-integration.js differs from the SDK\'s own copy: copy it again')
+  })
 })

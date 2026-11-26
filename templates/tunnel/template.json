@@ -1,5 +1,6 @@
 {
   "name": "tunnel",
+  "kind": "integration",
   "description": "A tunnel that carries the browser's TCP connections through sockets of its own.",
   "prompts": [
     { "key": "package", "label": "Package name", "default": "com.acme.tunnel", "hint": "a package name such as com.example.tunnel" },

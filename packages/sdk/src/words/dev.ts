@@ -25,3 +25,4 @@ export const devWatching = (site: string): string => `Watching ${site}; press Ct
 export const devNoPackageName = 'id is not a package name, so there is no last label to name the recipe after'
 export const devNoPort = 'no free port between 8900 and 8999 for the recipe'
 export const devWatchFailed = (reason: string): string => `cannot watch the site folder: ${reason}`
+export const devSiteLater = 'in this version orivon-sdk dev does not serve a project with a build: that arrives with the proxy to your dev server, so until then run orivon-sdk build to make the site and orivon-sdk check to read its manifest'

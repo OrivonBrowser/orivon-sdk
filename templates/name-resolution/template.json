@@ -1,5 +1,6 @@
 {
   "name": "name-resolution",
+  "kind": "integration",
   "description": "A name resolver for one top-level domain, answering NAMES_0_3 from a table you edit.",
   "prompts": [
     { "key": "package", "label": "Package name", "default": "com.acme.names", "hint": "a package name such as com.example.names" },

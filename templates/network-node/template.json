@@ -1,5 +1,6 @@
 {
   "name": "network-node",
+  "kind": "integration",
   "description": "An Ethereum node for the read group of ETH_NET_0_1, answering from a fixed table you replace with a client.",
   "prompts": [
     { "key": "package", "label": "Package name", "default": "com.acme.ethnode", "hint": "a package name such as com.example.ethnode" },

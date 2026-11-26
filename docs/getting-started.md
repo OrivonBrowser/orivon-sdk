@@ -142,7 +142,7 @@ What to expect: the released Orivon serves the folder at `<id>.eth` as a plain w
 | [Testing](testing.md) | A vector fails |
 | [Publishing](publishing.md) | You are ready to list |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/integrations.md), the rules these pages follow.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/docs/architecture/integrations.md), the rules these pages follow.
 
 ---
 

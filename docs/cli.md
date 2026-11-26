@@ -173,7 +173,7 @@ The table of keys is in the [package page](../packages/sdk/README.md).
 | An ssh address, `git@github.com:acme/names.git` or `ssh://...`, which only someone the host knows can clone | Warns; the listing draft is still written |
 | Anything else: no address, a bare host, `http://` or `git://`, a local path, a space, a password in the address | A problem in `orivon-sdk.json`, from every command that reads it |
 
-In Orivon's docs: [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/bundle-hash.md), how `hash` and `pack` identify a folder.
+In Orivon's docs: [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/docs/architecture/bundle-hash.md), how `hash` and `pack` identify a folder.
 
 ---
 

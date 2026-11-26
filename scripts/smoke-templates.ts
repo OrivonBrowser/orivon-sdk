@@ -5,6 +5,7 @@
 // A template that needs a build the smoke does not run (a component) freezes `smoke.expectCheck`: `check` must then end with exactly one
 // problem, and that problem must name the text it holds (the module the build would write). `pack` and `listing` must refuse the
 // project and say to run `check`, so no CID exists to compare: the bundle hash `hash --check` prints is frozen instead, as `smoke.bundleHash`.
+// `test` ends with exit 0 for a project that declares no integration, so an integration template must also show at least one tested.
 // A template or the page runtime that changes on purpose changes the CID or the hash: freeze the new one in template.json.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
@@ -54,6 +55,16 @@ function frozen (name: string, key: string): string | undefined {
   }
 }
 
+/** What a template says it makes (`integration` or `site`, as its template.json holds), or undefined when it says nothing readable. */
+export function kindOf (name: string): string | undefined {
+  try {
+    const meta = JSON.parse(readFileSync(join(TEMPLATES, name, 'template.json'), 'utf8')) as { kind?: unknown }
+    return typeof meta.kind === 'string' ? meta.kind : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** The folder `init` is given, which a developer names as the package default ends (`names` for `com.acme.names`) to take that default; `project` for a template with none. */
 export function folderOf (name: string): string {
   try {
@@ -87,6 +98,11 @@ function run (cwd: string, argv: string[]): { status: number | null, text: strin
 
 function ended (argv: string[], status: number | null, text: string): string {
   return `orivon-sdk ${argv.join(' ')} ended with ${status === null ? 'no exit code' : `exit ${String(status)}`}: ${text.split('\n').slice(-6).join(' | ')}`
+}
+
+/** What is wrong when `test` of an integration template, which ends with exit 0 for a project that declares none, tested no integration: its summary must count at least one. */
+export function testedNothingProblem (name: string, text: string): string | undefined {
+  return /^[1-9][0-9]* integrations? · /m.test(text) ? undefined : `orivon-sdk test of the ${name} template tested no integration, and exits 0 for a project that declares none: ${text.split('\n').slice(-3).join(' | ')}`
 }
 
 /** What is wrong when `check` was expected to end with exactly one problem, the one that names `mention`. */
@@ -134,6 +150,7 @@ export async function smokeTemplate (name: string): Promise<SmokeResult> {
       const { status, text } = run(command === 'init' ? parent : project, argv)
       if (command === 'hash') hashed = text
       failed = status === 0 ? undefined : ended(argv, status, text)
+      if (failed === undefined && command === 'test' && kindOf(name) === 'integration') failed = testedNothingProblem(name, text)
     }
     if (failed !== undefined) {
       problems.push(failed)

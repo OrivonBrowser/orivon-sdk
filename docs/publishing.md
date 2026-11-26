@@ -123,7 +123,7 @@ What the typed address says when it is refused ([debugging.md](debugging.md#add-
 
 A page calling an install itself (`orivon.integrations.install`) is not in that Orivon's capability API. `packages/contracts/surface.txt` lists the surface, and this page documents only what it lists.
 
-In Orivon's docs: [Bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/bundle-hash.md), how the bundle hash is made; [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/integrations.md), the rules for types, entries and grants.
+In Orivon's docs: [Bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/docs/architecture/bundle-hash.md), how the bundle hash is made; [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/docs/architecture/integrations.md), the rules for types, entries and grants.
 
 ---
 

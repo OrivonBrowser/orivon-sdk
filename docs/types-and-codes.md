@@ -10,7 +10,7 @@ For a developer choosing what to write: the eighteen integration types, the offi
 | [Namespaces and net servers](#namespaces-and-net-servers) | Write the two members that say where an entry answers and what it reaches |
 | [A code of your own](#a-code-of-your-own) | Find the page that defines a code that is not official |
 
-The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/integrations.md) is the normative source.
+The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/docs/architecture/integrations.md) is the normative source.
 
 ## The eighteen types
 
@@ -83,8 +83,10 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `ETHFS_0_1` | Read files kept on Ethereum in EthFS, and store files there |
 | `IPFS_0_1` | Read files from IPFS, and keep files through the IPFS node |
 | `IPFS_0_2` | As 0_1, plus whole folders, previews and publishing under a lasting address |
+| `IPFS_0_3` | As 0_2, plus blocks, providers and the records of names |
 | `SWARM_0_1` | Read files from Swarm |
 | `SWARM_0_2` | As 0_1, plus publishing a folder and a lasting address for it |
+| `SWARM_0_3` | As 0_2, plus reading what a lasting address names now |
 | `LLM_0_1` | Ask a language model the person connected to answer a conversation |
 | `BOLTZ_NET_0_1` | Swap fees and swaps from Bitcoin to Lightning at Boltz. Only the browser's own payments ask it |
 | `THORNODE_NET_0_1` | Quote swaps and follow deposits on THORChain. Only the browser's own payments ask it |
@@ -162,7 +164,7 @@ A site defines its own code as `CODE@host`: a `standard` entry names it and its 
 | [Hosting](hosting.md) | You choose between a page, a component and data |
 | [Templates](templates.md) | You want a starter project for a type |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/d5f674039e8db871a59d198b8f0d1beb56c61da0/docs/architecture/standard-boundary-module.md), the grammar and the module format.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 

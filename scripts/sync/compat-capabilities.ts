@@ -1,4 +1,4 @@
-// The keys the browser's manifest reader accepts at each level of `capabilities`, read from the four files of its manifest
+// The keys the browser's manifest reader accepts at each level of `capabilities`, read from the six files of its manifest
 // folder that list them (the sync records those files) and checked against the contracts' own interfaces. The reader
 // refuses the whole manifest for a key it does not list, so a check that does not know the lists cannot say what the browser says.
 // Each list is read from the syntax tree; a list that is gone or changed, a list the generator does not place, and a
@@ -13,9 +13,13 @@ export const CAPABILITIES_SOURCE = 'src/loader/manifest/capabilities.ts'
 export const MEDIA_SOURCE = 'src/loader/manifest/media.ts'
 export const DEVICES_SOURCE = 'src/loader/manifest/devices.ts'
 export const EMBED_SOURCE = 'src/loader/manifest/embed.ts'
+/** `secrets`, `trust` and `fetch`: the capabilities a manifest declares by presence. */
+export const PRESENCE_SOURCE = 'src/loader/manifest/presence-capabilities.ts'
+/** `integrations` and `install`: the two that let a page read the browser's own facts. */
+export const BROWSER_READS_SOURCE = 'src/loader/manifest/browser-reads.ts'
 
 /** The Orivon files the key lists are read from, as the sync records them. */
-export const CAPABILITY_SOURCES = [CAPABILITIES_SOURCE, MEDIA_SOURCE, DEVICES_SOURCE, EMBED_SOURCE] as const
+export const CAPABILITY_SOURCES = [CAPABILITIES_SOURCE, MEDIA_SOURCE, DEVICES_SOURCE, EMBED_SOURCE, PRESENCE_SOURCE, BROWSER_READS_SOURCE] as const
 
 /** The text of each file of `CAPABILITY_SOURCES`, by its path in Orivon. */
 export type CapabilitySources = Readonly<Record<string, string>>
@@ -52,9 +56,12 @@ const PLACES: readonly Place[] = [
   { path: ['id'], source: CAPABILITIES_SOURCE, list: 'ID_CAPABILITY_KEYS' },
   { path: ['web'], source: CAPABILITIES_SOURCE, list: 'WEB_CAPABILITY_KEYS' },
   { path: ['web', 'embed'], source: EMBED_SOURCE, list: 'EMBED_CAPABILITY_KEYS' },
-  { path: ['secrets'], source: CAPABILITIES_SOURCE, list: 'SECRETS_CAPABILITY_KEYS' },
+  { path: ['secrets'], source: PRESENCE_SOURCE, list: 'SECRETS_CAPABILITY_KEYS' },
   { path: ['media'], source: MEDIA_SOURCE, list: 'MEDIA_CAPABILITY_KEYS' },
-  { path: ['trust'], source: CAPABILITIES_SOURCE, list: 'TRUST_CAPABILITY_KEYS' },
+  { path: ['trust'], source: PRESENCE_SOURCE, list: 'TRUST_CAPABILITY_KEYS' },
+  { path: ['fetch'], source: PRESENCE_SOURCE, list: 'FETCH_CAPABILITY_KEYS' },
+  { path: ['integrations'], source: BROWSER_READS_SOURCE, list: 'INTEGRATIONS_CAPABILITY_KEYS' },
+  { path: ['install'], source: BROWSER_READS_SOURCE, list: 'INSTALL_CAPABILITY_KEYS' },
   { path: ['devices'], source: DEVICES_SOURCE, list: 'DEVICES_CAPABILITY_KEYS' },
   { path: ['devices', 'hid'], source: DEVICES_SOURCE, list: 'HID_DEVICE_FILTER_KEYS', entries: true }
 ]

@@ -1,5 +1,6 @@
 {
   "name": "component-rust",
+  "kind": "integration",
   "description": "A name resolver as a Rust WebAssembly component, answering NAMES_0_3 from a table you edit.",
   "prompts": [
     { "key": "package", "label": "Package name", "default": "com.acme.rustnames", "hint": "a package name such as com.example.names" },

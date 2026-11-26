@@ -5,12 +5,12 @@ import type { Site } from '../site.ts'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { findTarget, knownTargets, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { loadConfig, siteDirOf } from '../config.ts'
+import { loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import type { Config } from '../config.ts'
 import { countOf, isFields, problem } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { entryShapeRule, rootShapeRule, typeOf } from '../integration-shape.ts'
-import { readManifest } from '../manifest-read.ts'
+import { declaredIntegrations, readManifest } from '../manifest-read.ts'
 import { definedBy } from '../rules/codes.ts'
 import { compatRules } from '../rules/compat.ts'
 import type { Context, EntryContext } from '../rules/context.ts'
@@ -58,7 +58,7 @@ export async function checkManifest (input: CheckInput): Promise<CheckResult> {
   const { manifest } = input
   const ctx: Context = { manifest, site: input.site, config: input.config, target: input.target, entries: input.entries, definedHere: definedBy(manifest) }
   const findings: Finding[] = [...rootShapeRule(ctx), ...ROOT_RULES.flatMap((rule) => rule(ctx))]
-  const declared: unknown[] = Array.isArray(manifest['integrations']) ? manifest['integrations'] : []
+  const declared = declaredIntegrations(manifest)
   const seenIds = new Set<string>()
   const checked: EntryContext[] = []
   declared.forEach((raw: unknown, index) => {
@@ -94,8 +94,10 @@ function report (io: Io, findings: readonly Finding[], ending?: Ending): number 
   if (ending === undefined) return findings.some((finding) => finding.level === 'problem') ? 1 : 0
   const problems = countOf(findings, 'problem')
   if (ending.scoreHints) io.out(words.HINT_NOT_A_RATING)
-  io.out(words.summary(ending.result.integrations, ending.result.types, ending.result.codes, problems, countOf(findings, 'warning')))
-  io.out(words.closing(ending.developerMode))
+  const { integrations, types, codes } = ending.result
+  const warnings = countOf(findings, 'warning')
+  io.out(integrations === 0 ? words.siteSummary(codes, problems, warnings) : words.summary(integrations, types, codes, problems, warnings))
+  io.out(integrations === 0 ? words.SITE_CLOSING : words.closing(ending.developerMode))
   return problems > 0 ? 1 : 0
 }
 
@@ -112,7 +114,7 @@ export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry
     return report(io, [problem(loaded.file, words.configOrivon(loaded.config.orivon ?? '', knownTargets(entries)))])
   }
   const site = diskSite(siteDirOf(loaded.root, loaded.config))
-  const read = readManifest(site, loaded.config.site)
+  const read = readManifest(site, siteNameOf(loaded.config))
   if (!isFields(read.manifest)) return report(io, read.problems)
   const scoreHints = parsed.switches.has('score-hints')
   const result = await checkManifest({ manifest: read.manifest, site, config: loaded.config, entries, target, scoreHints })

@@ -12,13 +12,11 @@ import { problem, warning } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { kuboCid } from '../kubo.ts'
 import type { Io } from '../main.ts'
-import { MANIFEST_PATH } from '../site.ts'
+import { CAR_NAME, MANIFEST_PATH } from '../site.ts'
 import { SDK_VERSION } from '../version.ts'
 import * as words from '../words.ts'
 
 export const spec: CommandSpec = { values: ['config'], switches: ['kubo'] }
-
-const FILE_SAFE = /^[A-Za-z0-9._+-]+$/
 
 /** The `id` and the `version` name the CAR file, so both must be there and fit in a file name. */
 function nameProblems (manifest: Fields): Finding[] {
@@ -29,7 +27,7 @@ function nameProblems (manifest: Fields): Finding[] {
     else if (typeof value !== 'string') found.push(problem(MANIFEST_PATH, words.mustBeString(field, value)))
   }
   const { id, version } = manifest
-  const fits = typeof id === 'string' && typeof version === 'string' && FILE_SAFE.test(id) && FILE_SAFE.test(version)
+  const fits = typeof id === 'string' && typeof version === 'string' && CAR_NAME.test(id) && CAR_NAME.test(version)
   if (found.length === 0 && !fits) found.push(problem(MANIFEST_PATH, words.packName(String(id), String(version))))
   return found
 }

@@ -42,7 +42,7 @@ describe('MANIFEST', () => {
     expect(entriesOf(MANIFEST, 'orivon').length + store.length).toBe(MANIFEST.length)
   })
 
-  it('records the twenty-three sources the compatibility table is read from, per commit, outside any package', () => {
+  it('records the twenty-five sources the compatibility table is read from, per commit, outside any package', () => {
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true)
     expect(recorded.map((entry) => [entry.from, entry.to])).toEqual([
       ['src/main/integrations/install-plan.ts', COMPAT_INPUTS_DIR],
@@ -54,6 +54,8 @@ describe('MANIFEST', () => {
       ['src/loader/manifest/media.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/devices.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/embed.ts', COMPAT_INPUTS_DIR],
+      ['src/loader/manifest/presence-capabilities.ts', COMPAT_INPUTS_DIR],
+      ['src/loader/manifest/browser-reads.ts', COMPAT_INPUTS_DIR],
       ['src/main/integrations/reach-tables.ts', COMPAT_INPUTS_DIR],
       ['src/protocols/protocol.ts', COMPAT_INPUTS_DIR],
       ['src/integrations/reserved.ts', COMPAT_INPUTS_DIR],

@@ -13,6 +13,11 @@ const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 
 
 const TEMPLATES = (await readdir(join(REPO_ROOT, 'templates'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()
 
+/** What each template.json says it is, so a promise that binds integration templates only is held to them, and one that binds sites only to the others. */
+const KINDS = new Map(await Promise.all(TEMPLATES.map(async (name): Promise<[string, unknown]> => [name, (JSON.parse(await read(`templates/${name}/template.json`)) as { kind?: unknown }).kind])))
+const INTEGRATION_TEMPLATES = TEMPLATES.filter((name) => KINDS.get(name) === 'integration')
+const SITE_TEMPLATES = TEMPLATES.filter((name) => KINDS.get(name) === 'site')
+
 /** The section of a page that starts at `## <title>`, up to the next `## `. */
 function section (text: string, title: string): string {
   const start = text.indexOf(`\n## ${title}\n`)
@@ -22,16 +27,23 @@ function section (text: string, title: string): string {
 }
 
 describe('the template READMEs', () => {
-  it('are the eight templates', () => {
-    expect(TEMPLATES).toEqual(['catalogue', 'component-rust', 'name-resolution', 'network-node', 'protocol', 'search', 'tunnel', 'web3-score'])
+  it('are the eight integration templates and no site template, and each says which it is', () => {
+    expect(INTEGRATION_TEMPLATES).toEqual(['catalogue', 'component-rust', 'name-resolution', 'network-node', 'protocol', 'search', 'tunnel', 'web3-score'])
+    expect(SITE_TEMPLATES).toEqual([])
+    expect(INTEGRATION_TEMPLATES.length + SITE_TEMPLATES.length).toBe(TEMPLATES.length)
   })
 
-  describe.each(TEMPLATES)('%s', (name) => {
+  describe.each(TEMPLATES)('%s, of any kind', (name) => {
+    it('promises nothing as planned', async () => {
+      expect(await read(`templates/${name}/README.md`)).not.toMatch(/\(planned\)/)
+    })
+  })
+
+  describe.each(INTEGRATION_TEMPLATES)('%s, an integration', (name) => {
     const readme = (): Promise<string> => read(`templates/${name}/README.md`)
 
-    it('promises nothing as planned, and lists onTheFly and the package block among what to edit', async () => {
+    it('lists onTheFly and the package block among what to edit', async () => {
       const text = await readme()
-      expect(text).not.toMatch(/\(planned\)/)
       expect(section(text, 'What to edit')).toContain('`onTheFly`')
       expect(text).toContain("The manifest's optional `package` block describes the package to a person")
       expect(text).toContain('`orivon-sdk check` says when the one you target does.')

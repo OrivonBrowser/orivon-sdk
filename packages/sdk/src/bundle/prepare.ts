@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative } from 'node:path'
 import { findTarget, loadCompat, manifestBytesLimit } from '../compat.ts'
-import { loadConfig, siteDirOf } from '../config.ts'
+import { loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import type { Config } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
@@ -41,9 +41,9 @@ export async function prepare (cwd: string, path?: string): Promise<Preparation>
   const { config } = loaded
   if (config === undefined) return { findings: loaded.findings }
   const siteDir = siteDirOf(loaded.root, config)
-  if (inside(join(loaded.root, config.out), siteDir)) return { findings: [problem(loaded.file, words.outInsideSite(config.out, config.site))] }
+  if (inside(join(loaded.root, config.out), siteDir)) return { findings: [problem(loaded.file, words.outInsideSite(config.out, siteNameOf(config)))] }
   const site = diskSite(siteDir)
-  const read = readManifest(site, config.site)
+  const read = readManifest(site, siteNameOf(config))
   const bytes = site.read(MANIFEST_PATH)
   if (!isFields(read.manifest) || bytes === undefined) return { findings: read.problems }
   const declared = await declareSite(siteDir, read.manifest, bytes)
@@ -95,7 +95,7 @@ export function writeStale (prepared: Prepared, seams: WriteSeams = {}): Written
   seams.beforeCheck?.()
   if (manifestOnDisk(prepared)?.equals(prepared.read) !== true) return { files: [], raced: true }
   for (const file of files) writeFileSync(join(prepared.siteDir, file), file === MANIFEST_PATH ? prepared.declaration.manifest : prepared.declaration.ddoc)
-  return { files: files.map((file) => `${prepared.config.site}/${file}`), raced: false }
+  return { files: files.map((file) => `${siteNameOf(prepared.config)}/${file}`), raced: false }
 }
 
 /** How often a folder is read again after an edit of the manifest raced the write, before the command gives up. */

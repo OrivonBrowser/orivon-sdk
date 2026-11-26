@@ -3,6 +3,11 @@
 What each `orivon-sdk` command checks, writes and prints. The command table, the exit codes and the project file are in
 the [package README](README.md).
 
+A manifest with no `integrations` is a Web3site's: its `id` may be any text of 1 to 255 characters unless it has a `package` block,
+`check` says what it read in place of a count of integrations, `test` and `listing` say there is nothing to test or list (`listing`
+adds how a site is published, with `pack`), and `dev` in a project with a `build` says it does not serve one yet and names `build`
+and `check`. Each exits 0.
+
 ## `check`
 
 Each finding is one line, `problem`, `warning` or `hint`, then the file (relative to the site folder) and what is
@@ -14,10 +19,10 @@ The browser's install plan runs more checks: turn on "Unpacked integrations" (Se
 ```
 
 and the exit code is 1 for a problem (an unknown `orivon` is one), 2 for a wrong command line: an unknown option or
-`--target`. The last line follows the targeted Orivon: one that cannot load a folder (`developerMode` false) says it has no Unpacked integrations and names `orivon-sdk dev --recipe`. The checks:
+`--target`. The last line follows the targeted Orivon: one with no Unpacked integrations says so and names `orivon-sdk dev --recipe`. The checks:
 
 - **The manifest file:** missing, not UTF-8, not valid JSON (with the line and column), not an object.
-- **The root:** `orivonApiVersion` is 0, `id` is a package name, `name`, `version`, `entry` exists in the site,
+- **The root:** `orivonApiVersion` is 0, `id` is a package name (a site's: above), `name`, `version`, `entry` exists in the site,
   `capabilities` is present, `support` (if written) holds an https `issues`, `assets[]` lists files that exist and are safe
   paths, and a warning for each file of the site that no entry of `assets[]` lists (`hash` writes the list), the member counts.
 - **Every integration:** `id` grammar, length and uniqueness; `name`; every path (`entry`, `module`, `panel`,
@@ -49,7 +54,7 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | Unpacked integrations | the newest synced Orivon has none, or does not say (warn: `dev` prints the from-source steps); otherwise the steps that turn the setting on |
 | Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and its release version, if any |
 | Project | the folder's `orivon-sdk.json` has problems (fail); with none the project checks are skipped |
-| Vendored runtime | in a project folder, `site/vendor/orivon-integration.js` differs from the SDK's own copy (warn) |
+| Vendored runtime | in the site folder, `vendor/orivon-integration.js` differs from the SDK's own copy (warn); none vendored, no row |
 | `out folder` | in a project folder, the output folder cannot be written (fail) |
 
 ## `hash`
@@ -102,14 +107,12 @@ Kubo is a problem and nothing is written; no `ipfs` on the PATH is a warning.
 ## `init`
 
 `init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
-prints `wrote <dir> from the <template> template · <n> files` (every file, the ddoc among
-them), the files `hash` wrote (from the project's root), the hash line and the three commands to run
-next. Each question of a template is a flag by its `key` in `template.json`. A question no flag answers is asked at a terminal
-(a refused answer again, three times at most) or, when standard input is a pipe or a file, answered by its next line, in
-the terminal's order; an empty line, the end of the input and `--yes` (which reads nothing) give the default. Refused, with
-nothing written: a folder that holds anything but `.git`, `.gitattributes`, `.gitkeep` or `.keep`, a package name the Store
-refuses, a namespace `check` refuses, an answer that misses its pattern. No template, two `--template`, an
-unknown template or an unknown flag is exit 2.
+prints `wrote <dir> from the <template> template · <n> files` (the ddoc counted), the files `hash` wrote (from the project's
+root), the hash line and the next three commands. Each question of a template is a flag by its `key` in `template.json`;
+one no flag answers is asked at a terminal (a refused answer again, three times at most) or answered by the next line of a pipe
+or file, in the terminal's order, and an empty line, the end of the input and `--yes` give the default. Refused, with nothing
+written: a folder holding more than `.git`, `.gitattributes`, `.gitkeep` or `.keep`, a package name the Store refuses, a
+namespace `check` refuses, an answer that misses its pattern. No template, two `--template`, an unknown template or flag: exit 2.
 
 ## `listing`
 
@@ -155,15 +158,7 @@ names · NAMES_0_3: 1 vector passed, 1 skipped
 
 `dev [--no-watch] [--recipe]` does the work of `hash` and keeps it fresh while the site folder changes: it writes
 `assets[]`, the module hashes and the ddoc where stale, names each file it wrote, and prints the bundle hash and the steps that load
-the folder into Orivon:
-
-```
-Bundle sha256:<64 hex>
-In Orivon: Settings > Developer, turn on "Unpacked integrations" (once).
-Then Integrations > Unpacked > Add folder... and choose <absolute site path>.
-The card's line "Bundle sha256:..." must show the hash above; after an edit here, press Reload there.
-A code you define yourself must end in @ the host the card shows while the folder is loaded; set it to your site's host before you publish.
-```
+the folder into Orivon, a `Bundle sha256:<64 hex>` line and four more ([getting-started.md](../../docs/getting-started.md#5-load-it-in-orivon)).
 
 It then watches the site folder (300 ms after a change) and prints a new `Bundle` line whenever the hash
 differs, until Ctrl-C; a problem in the folder is printed and the watch goes on; `--no-watch` stops after the steps.
