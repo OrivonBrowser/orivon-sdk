@@ -79,7 +79,7 @@ orivon-sdk doctor [--config <path>]
 
 > check this computer and this project folder
 
-- **Rows:** one per check. Node, whether Node runs a `.ts` file, git, Kubo, Orivon, Unpacked integrations and the synced Orivon. In a project folder also the project, its vendored runtime and the `out folder`, the folder `pack` and `listing` write to.
+- **Rows:** one per check. Node, whether Node runs a `.ts` file, git, Kubo, Orivon, Unpacked integrations and the synced Orivon. In a project folder also the project, its vendored runtime, its visitor page and the `out folder`, the folder `pack` and `listing` write to.
 - **Finding Orivon:** through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`.
 - **Writes:** nothing.
 - **Exit 1:** only for a `fail` row.
@@ -139,7 +139,7 @@ orivon-sdk test [--live] [--code <CODE>] [--entry <id>] [--config <path>]
 orivon-sdk dev [--no-watch] [--recipe] [--no-run] [--config <path>]
 ```
 
-> keep the hash fresh and say where to load the folder in Orivon, or run your dev server behind a proxy
+> keep the hash fresh and say where to load the folder in Orivon, or proxy your dev server
 
 - **Does:** the work of `hash`, prints the bundle hash and the steps that load the folder in Orivon, and then watches the site folder until Ctrl-C. A site with no integration is told how to serve it.
 - **`--no-watch`:** exits after the steps.

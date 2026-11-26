@@ -74,7 +74,7 @@ export interface Config {
   dev?: Dev
   /** The developer's manifest source, a file inside the project; meant for a project with `build`. */
   manifest?: string
-  /** What a visitor without Orivon is shown: a page of its own, a card over the site, or nothing; a bare word is the mode. Meant for a project with `build`. */
+  /** What a visitor without Orivon is shown: a page of its own, a card over the site, or nothing; a bare word is the mode. `build` places it from this; a project with no `build` has the tags in its pages, and `off` here only stops `check` asking for them. */
   gate?: Gate | GateSettings
   listing?: Listing
 }

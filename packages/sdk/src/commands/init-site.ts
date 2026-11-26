@@ -4,6 +4,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { Parsed } from '../args.ts'
+import { VISITOR_FOLDER, visitorFolderTaken, visitorTags, writeVisitorFiles } from '../bundle/visitor.ts'
 import { parseConfig } from '../config.ts'
 import { detect, detectedBy } from '../detect.ts'
 import { isFields, problem } from '../findings.ts'
@@ -165,10 +166,17 @@ export async function initInPlace (parsed: Parsed, io: Io, known: readonly strin
   }
   const manifestFile = plan.build === undefined ? `${plan.site as string}/${MANIFEST_PATH}` : MANIFEST_SOURCE
   if (existsSync(join(root, manifestFile))) return exists(io, manifestFile)
+  // A plain HTML site is not built, so its pages carry the visitor page only when its files are in the site folder.
+  const gateFolder = row !== 'unknown' && row.id === 'plain' && plan.site !== undefined ? `${plan.site}/${VISITOR_FOLDER}` : undefined
+  if (gateFolder !== undefined && visitorFolderTaken(join(root, plan.site as string))) {
+    io.out(words.findingLine(problem(gateFolder, words.initVisitorTaken)))
+    return 1
+  }
   try {
     mkdirSync(dirname(join(root, manifestFile)), { recursive: true })
     writeFileSync(join(root, words.CONFIG_FILE), config, { flag: 'wx' })
     writeFileSync(join(root, manifestFile), manifestTextOf(pkg, basename(root), INDEX_PAGE), { flag: 'wx' })
+    if (gateFolder !== undefined) writeVisitorFiles(join(root, plan.site as string))
   } catch (error) {
     io.out(words.findingLine(problem(root, words.initCannotWrite((error as Error).message))))
     return 1
@@ -180,6 +188,7 @@ export async function initInPlace (parsed: Parsed, io: Io, known: readonly strin
   if (row !== 'unknown') lines.push(words.initRelativeLine(row.relative), words.initRoutingLine(row.routing), ...(row.confirmed ? [] : [words.initUnconfirmed(row.name)]))
   const out = outFolderFor(plan.build?.output)
   if (ignoreOut(root, out)) lines.push(words.initIgnored(out))
+  if (gateFolder !== undefined) lines.push(words.initVisitorCopied(gateFolder), ...words.initVisitorTags(plan.site as string, visitorTags('', { mode: 'page' })))
   for (const line of [...lines, ...words.initNextSite(plan.build !== undefined)]) io.out(line)
   return 0
 }

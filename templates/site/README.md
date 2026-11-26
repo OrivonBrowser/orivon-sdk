@@ -7,11 +7,12 @@ private storage. Its id is `{{id}}`. Plain JavaScript, small enough to read in f
 
 | File | What it holds |
 |---|---|
-| `site/index.html` | the page: the link to the manifest, one stylesheet and one module script, and no inline script or style |
+| `site/index.html` | the page: the link to the manifest, the two tags and the text of the visitor page, one stylesheet and one module script, and no inline script or style |
 | `site/app.js` | what the page does: what it is to Orivon, the permissions it holds, and the one button that asks for private storage and saves the note in it |
 | `site/style.css` | the look of the page |
 | `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, `entry`, and `capabilities`, which holds `fs` only, since that is all the button asks for |
 | `site/vendor/orivon-site.js` | the runtime of `@orivon/site`, copied in by `init` and never edited; `orivon-sdk doctor` says when it differs from the SDK's own |
+| `site/orivon-gate/` | the visitor page of `@orivon/site`, five files copied in by `init` and never edited; `orivon-sdk doctor` says when one differs from the SDK's own |
 | `test/app.test.js` | the test of `app.js` against a fake `window.orivon` |
 | `orivon-sdk.json` | the project file: where the site is (`site`) and where `pack` writes (`out`) |
 
@@ -21,6 +22,11 @@ Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash
 
 A site Orivon has registered is served under a policy that runs no inline script, no inline style and no `on...=` attribute. So
 `index.html` only links `app.js` and `style.css`, and `app.js` reaches the elements by their `id`. Keep to that as the page grows.
+
+## What a visitor without Orivon sees
+
+`site/index.html` starts with the visitor page: two script tags, the second carrying its settings (mode `page`, and no address yet), and a `<noscript>` text, which tell a visitor in another browser what this site needs. Add `data-address="yourname.eth"` to the second tag, a `.eth` name, `ipfs://<name>` or `ipns://<name>` that Orivon opens the site at; `data-mode="card"` lets the site run with a card in a corner, and `data-mode="off"` shows nothing.
+A page you add takes the same two tags, with `../` before `orivon-gate` for each folder it stands in. To drop the visitor page, remove the tags, the text and `site/orivon-gate/`, and put `"gate": "off"` in `orivon-sdk.json`, or `orivon-sdk check` hints at every page.
 
 ## Open it in Orivon from this computer
 

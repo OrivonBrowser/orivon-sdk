@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { delimiter, dirname, join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
+import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes } from '../bundle/visitor.ts'
 import { compareVersions, labelOf, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
 import { configFile, loadConfig, siteDirOf, siteNameOf } from '../config.ts'
@@ -197,13 +198,29 @@ function runtimeChecks (siteDir: string, siteName: string, runtimes: readonly Ve
   })
 }
 
+/** The row for the site folder's `orivon-gate/`, when it has one: ok when its five files are the package's own, else the files that differ or are missing and how to make them right. */
+function visitorChecks (siteDir: string, siteName: string, built: boolean): Check[] {
+  const folder = join(siteDir, VISITOR_FOLDER)
+  if (!existsSync(folder)) return []
+  const shown = `${siteName}/${VISITOR_FOLDER}`
+  const own = (name: string): 'same' | 'differs' | 'missing' => {
+    const file = join(folder, name)
+    return !existsSync(file) ? 'missing' : readFileSync(file).equals(visitorBytes(name)) ? 'same' : 'differs'
+  }
+  const differ = VISITOR_FILES.filter((name) => own(name) === 'differs')
+  const missing = VISITOR_FILES.filter((name) => own(name) === 'missing')
+  return [differ.length + missing.length === 0 ? ok(words.doctorVisitor, words.doctorVisitorSame(shown)) : warn(words.doctorVisitor, words.doctorVisitorDiffers(shown, differ, missing, built))]
+}
+
 function projectChecks (input: DoctorInput): Check[] {
   const { full, display } = configFile(input.cwd, input.configPath)
   if (!existsSync(full)) return [ok(words.doctorProject, words.doctorNoProject(display))]
   const loaded = loadConfig(input.cwd, input.configPath)
   if (loaded.config === undefined) return [fail(words.doctorProject, loaded.findings.map((finding) => finding.what).join('; '))]
   const checks = [ok(words.doctorProject, words.doctorProjectAt(loaded.root))]
-  checks.push(...runtimeChecks(siteDirOf(loaded.root, loaded.config), siteNameOf(loaded.config), input.runtimes ?? vendoredRuntimes()))
+  const siteDir = siteDirOf(loaded.root, loaded.config)
+  checks.push(...runtimeChecks(siteDir, siteNameOf(loaded.config), input.runtimes ?? vendoredRuntimes()))
+  checks.push(...visitorChecks(siteDir, siteNameOf(loaded.config), loaded.config.build !== undefined))
   const out = join(loaded.root, loaded.config.out)
   try {
     accessSync(existsSync(out) ? out : dirname(out), constants.W_OK)

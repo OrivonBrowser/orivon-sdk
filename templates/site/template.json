@@ -11,6 +11,13 @@
     "site/.well-known/orivon.json",
     "site/index.html"
   ],
-  "vendor": ["site/vendor/orivon-site.js"],
-  "smoke": { "cid": "bafybeiagpsanq6c3i7oegsvs65vg34dlkgypexzb7zd43yej6f3wcni5v4" }
+  "vendor": [
+    "site/vendor/orivon-site.js",
+    "site/orivon-gate/core.js",
+    "site/orivon-gate/gate.js",
+    "site/orivon-gate/gate.css",
+    "site/orivon-gate/orivon-mark.png",
+    "site/orivon-gate/noscript.html"
+  ],
+  "smoke": { "cid": "bafybeiebwnwctv76uqmwx3pdoegcgqfdmxqp4kgmgq6hiitovnybmw52hm" }
 }

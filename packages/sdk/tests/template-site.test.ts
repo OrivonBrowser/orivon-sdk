@@ -2,6 +2,8 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { fitPage } from '../src/bundle/page.ts'
+import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes, visitorNoscript, visitorOptions, visitorTags } from '../src/bundle/visitor.ts'
 import { SITE_RUNTIME_COPY, TEMPLATES_ROOT, countFiles, projectFiles, readTemplate, templateProblems } from '../src/scaffold.ts'
 import * as words from '../src/words.ts'
 import { run, temporary } from './bundle-support.ts'
@@ -11,6 +13,7 @@ vi.setConfig({ testTimeout: 60_000 })
 const NO_ENV = { PATH: '' }
 const FOLDER = join(TEMPLATES_ROOT, 'site')
 const HASH_LINE = /^Bundle sha256:[0-9a-f]{64} · \d+ files · \d+ bytes$/
+const GATE_PATHS = VISITOR_FILES.map((name) => `site/${VISITOR_FOLDER}/${name}`)
 
 /** A project written from the template with its defaults, in a folder of its own. */
 async function written (...flags: string[]): Promise<string> {
@@ -35,16 +38,17 @@ describe('the site template', () => {
     if ('reason' in read) throw new Error(read.reason)
     expect(read.template.kind).toBe('site')
     expect(read.template.prompts.map((prompt) => [prompt.key, prompt.default])).toEqual([['id', 'my-site'], ['name', 'My site']])
-    expect(read.template.vendor).toEqual(['site/vendor/orivon-site.js'])
+    expect(read.template.vendor).toEqual(['site/vendor/orivon-site.js', ...GATE_PATHS])
     expect(templateProblems(FOLDER, read.template)).toEqual([])
     expect(projectFiles(FOLDER)).toEqual(['.gitignore', 'LICENSE', 'README.md', 'orivon-sdk.json', 'package.json', 'site/.well-known/orivon.json', 'site/app.js', 'site/index.html', 'site/style.css', 'test/app.test.js'])
   })
 
   it('writes the files with the answers filled, the runtime of @orivon/site beside them, byte for byte, and refuses to write over a project', async () => {
     const root = await written()
-    expect(countFiles(root)).toBe(12)
+    expect(countFiles(root)).toBe(17)
     expect(JSON.parse(readFileSync(join(root, 'site/.well-known/orivon.json'), 'utf8'))).toMatchObject({ orivonApiVersion: 0, id: 'my-site', name: 'My site', version: '0.1.0', entry: 'index.html', capabilities: { fs: {} } })
     expect(readFileSync(join(root, 'site/vendor/orivon-site.js'), 'utf8')).toBe(readFileSync(SITE_RUNTIME_COPY, 'utf8'))
+    for (const name of VISITOR_FILES) expect(readFileSync(join(root, 'site', VISITOR_FOLDER, name)).equals(visitorBytes(name)), name).toBe(true)
     for (const path of ['README.md', 'site/index.html', 'site/app.js', 'test/app.test.js']) expect(readFileSync(join(root, path), 'utf8'), path).not.toContain('{{')
     for (const gone of ['template.json', 'smoke.test.ts']) expect(existsSync(join(root, gone))).toBe(false)
     const again = await run(join(root, '..'), NO_ENV, 'init', 'my-site', '--template', 'site')
@@ -78,6 +82,22 @@ describe('the site template', () => {
     expect(row(await run(root, NO_ENV, 'doctor'))).toContain(words.doctorRuntimeDiffers('site/vendor/orivon-site.js'))
   })
 
+  it('has doctor hold the five files of the visitor page to the package\'s own, and name the one that was edited', async () => {
+    const root = await written()
+    const visitor = async (): Promise<string | undefined> => (await run(root, NO_ENV, 'doctor')).out.find((line) => line.includes(words.doctorVisitor))
+    expect(await visitor()).toContain(words.doctorVisitorSame('site/orivon-gate'))
+    const file = join(root, 'site/orivon-gate/gate.js')
+    writeFileSync(file, `${readFileSync(file, 'utf8')} `)
+    expect(await visitor()).toContain(words.doctorVisitorDiffers('site/orivon-gate', ['gate.js'], [], false))
+  })
+
+  it('declares the five files of the visitor page in the manifest, and packs them', async () => {
+    const root = await written()
+    const manifest = JSON.parse(readFileSync(join(root, 'site/.well-known/orivon.json'), 'utf8')) as { assets: string[] }
+    for (const name of VISITOR_FILES) expect(manifest.assets, name).toContain(`${VISITOR_FOLDER}/${name}`)
+    expect((await run(root, NO_ENV, 'pack')).code).toBe(0)
+  })
+
   it('has dev say how to serve the folder and open it in Orivon, with exit 0, and write and watch nothing', async () => {
     const root = await written()
     const before = statSync(join(root, 'site/.well-known/orivon.json')).mtimeMs
@@ -100,8 +120,10 @@ describe('the pages of the site template', () => {
   it('run no inline script, no inline style and no handler attribute, and reach no other host: the policy a registered site is served under runs none of them', async () => {
     const root = await written()
     const files = textsUnder(join(root, 'site')).filter((file) => !file.path.startsWith('.well-known/orivon-ddoc'))
-    expect(files.map((file) => file.path).sort()).toEqual(['.well-known/orivon.json', 'app.js', 'index.html', 'style.css', 'vendor/orivon-site.js'])
-    for (const { path, text } of files) {
+    expect(files.map((file) => file.path).sort()).toEqual(['.well-known/orivon.json', 'app.js', 'index.html', 'orivon-gate/core.js', 'orivon-gate/gate.css', 'orivon-gate/gate.js', 'orivon-gate/noscript.html', 'orivon-gate/orivon-mark.png', 'style.css', 'vendor/orivon-site.js'])
+    // The five files of the visitor page are the package's, and they name the download address of Orivon on purpose; the page's own text is held to the rest.
+    for (const { path, text: whole } of files.filter((file) => !file.path.startsWith(`${VISITOR_FOLDER}/`))) {
+      const text = whole.replace(visitorNoscript(), '')
       if (path.endsWith('.html')) {
         const scripts = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
         expect(scripts.length, path).toBeGreaterThan(0)
@@ -123,5 +145,20 @@ describe('the pages of the site template', () => {
     expect(text).toContain('<link rel="orivon-manifest" href=".well-known/orivon.json">')
     expect(text.match(/<link rel="stylesheet" href="style\.css">/g)).toHaveLength(1)
     expect(text.match(/<script type="module" src="app\.js"><\/script>/g)).toHaveLength(1)
+  })
+
+  it('carry the visitor page as `build` writes it for a page at the root: the two tags ahead of the first stylesheet, the text first in the body', async () => {
+    const text = readFileSync(join(await written(), 'site/index.html'), 'utf8')
+    const tags = visitorTags('', { mode: 'page' })
+    expect(text).toContain(`\n${tags}\n<link rel="stylesheet" href="style.css">`)
+    expect(text).toContain(`<body>${visitorNoscript()}\n<main>`)
+    const bare = text.replace(`${tags}\n`, '').replace(visitorNoscript(), '')
+    expect(bare).not.toContain('orivon-gate')
+    expect(fitPage(bare, 'index.html', visitorOptions({ mode: 'page' }))).toEqual({ text, files: [], findings: [] })
+  })
+
+  it('leave a page that `build` would place nothing in, since it holds the script already', async () => {
+    const text = readFileSync(join(await written(), 'site/index.html'), 'utf8')
+    expect(fitPage(text, 'index.html', visitorOptions({ mode: 'page' })).holdsPlaced).toBe(true)
   })
 })
