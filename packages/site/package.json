@@ -18,6 +18,7 @@
   },
   "files": [
     "src",
+    "gate",
     "README.md",
     "LICENSE",
     "NOTICE"

@@ -1,0 +1,372 @@
+// The Orivon gate, first of its two scripts. A visitor whose browser is not Orivon is shown a page in place of a Web3site. This
+// file holds everything that page decides and nothing that touches the page: what shows, the link that hands the address to
+// Orivon, the download address, the states, the words and what a tab remembers. The second script builds the page from these.
+//
+// A site that carries the gate is never rebuilt, so this is a classic script: no import, no inline code, nothing left on the
+// window, no request to any host. It holds two fixed forms and nothing that moves with a release: the link
+// `orivon:open?u=<target>` and the address `https://latest.orivonstack.com/#open=<the same value>`.
+// Which names a link may carry is the browser's own parser (orivon-link.ts in the Orivon repository). `canonical` restates its
+// rules, and tests/gate-parity.test.ts runs that parser over everything this file emits.
+//
+// Hand-off: this script waits for one event on the document, `orivon-gate:core`, whose `detail` is an object. The second script
+// dispatches it and finds the functions at `detail.core`. The first such event is the last: the listener then removes itself.
+(function () {
+  'use strict'
+
+  const LINK = 'orivon:open?u='
+  const DOWNLOAD = 'https://latest.orivonstack.com/'
+  /** The longest link the browser reads. */
+  const MAX_LINK = 2048
+  /** How long Orivon has to show a sign of opening (the page losing the focus) before the page asks. Provisional: measurements per browser settle it. */
+  const WAIT_MS = 2500
+  /** The rows, a browser and a system as the page names them, where no sign of opening was measured to mean Orivon is not installed. None is measured yet, so no page starts a download by itself. */
+  const MEASURED = Object.freeze([])
+  const STATES = ['idle', 'opening', 'opened', 'not-installed', 'unsure']
+  const TAKE = 'orivon-gate:core'
+  const MEMORY = 'orivon-gate:state:'
+  const REMEMBERED = ['continue', 'closed']
+
+  const text = (value) => (typeof value === 'string' ? value : '')
+
+  // ---- What the browser's parser accepts as the target of a link ----
+
+  /** Whitespace, controls, bidirectional and invisible formatting, surrogates, unassigned and private-use code points, backslash, quote and angle brackets. Null where the engine has no Unicode property escapes: nothing is linked then. */
+  let FORBIDDEN = null
+  try { FORBIDDEN = new RegExp('[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\p{Cn}\\p{Z}\\\\"<>]', 'u') } catch (error) { FORBIDDEN = null }
+  const SCHEME = /^([A-Za-z][A-Za-z0-9+.-]*):/
+  const NAME = /^[A-Za-z0-9._~-]{1,253}$/
+  const ETH_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+  const DOT_SEGMENT = /^(?:\.|\.\.|%2e|\.%2e|%2e\.|%2e%2e)$/i
+  const ESCAPED_SEPARATOR = /%(?:2f|5c)/i
+  /** A target as its name (with its scheme), path, query and fragment. */
+  const SPLIT = /^((?:[A-Za-z]+:\/\/)?[^/?#]+)([^?#]*)(\?[^#]*)?(#[^]*)?$/
+
+  /** Whether what follows a name (path, query, fragment) hides a separator in an escape or has a path segment that climbs or stays. */
+  function pathIsSafe (rest) {
+    if (ESCAPED_SEPARATOR.test(rest)) return false
+    return !rest.split(/[?#]/)[0].split('/').some((segment) => DOT_SEGMENT.test(segment))
+  }
+
+  /** The target in the one spelling the browser reads it in, or undefined where the browser refuses it. Only .eth, ipfs and ipns: a scheme an integration claims is not one a gate may name. */
+  function canonical (target) {
+    if (FORBIDDEN === null || typeof target !== 'string' || target === '' || FORBIDDEN.test(target)) return undefined
+    const scheme = SCHEME.exec(target)
+    if (scheme !== null) {
+      const kind = scheme[1].toLowerCase()
+      const match = /^[^:]+:\/\/([^/?#]+)([/?#][^]*)?$/.exec(target)
+      if ((kind !== 'ipfs' && kind !== 'ipns') || match === null || !NAME.test(match[1]) || !pathIsSafe(match[2] ?? '')) return undefined
+      return `${kind}://${match[1]}${match[2] ?? ''}`
+    }
+    const match = /^([^/?#]+)([/?#][^]*)?$/.exec(target)
+    if (match === null) return undefined
+    const host = match[1].toLowerCase()
+    const labels = host.split('.')
+    if (!host.endsWith('.eth') || !pathIsSafe(match[2] ?? '') || labels.length < 2 || !labels.every((label) => ETH_LABEL.test(label))) return undefined
+    return host + (match[2] ?? '')
+  }
+
+  /** The link for one form of a target, or undefined where the browser refuses it or it is too long. */
+  function linkOf (form) {
+    const target = canonical(form)
+    if (target === undefined) return undefined
+    try {
+      const link = LINK + encodeURIComponent(target)
+      return link.length <= MAX_LINK ? link : undefined
+    } catch (error) {
+      return undefined
+    }
+  }
+
+  /** The link that hands `target` to Orivon: the whole address, else without its fragment, else without its query, else its name alone, else none. */
+  function linkFor (target) {
+    const parts = typeof target === 'string' ? SPLIT.exec(target) : null
+    if (parts === null) return undefined
+    const [, name, path = '', query = '', hash = ''] = parts
+    for (const form of [name + path + query + hash, name + path + query, name + path, name]) {
+      const link = linkOf(form)
+      if (link !== undefined) return link
+    }
+    return undefined
+  }
+
+  /** The download address, carrying the very value the link carries; the address alone where there is no link. */
+  function downloadFor (link) {
+    const value = typeof link === 'string' && link.startsWith(LINK) ? link.slice(LINK.length) : ''
+    return /^(?:[A-Za-z0-9\-_.!~*'()]|%[0-9A-Fa-f]{2})+$/.test(value) ? `${DOWNLOAD}#open=${value}` : DOWNLOAD
+  }
+
+  /** The name a person is told Orivon opens: the target up to its path, as the address bar spells it. */
+  function nameOf (target) {
+    const match = /^((?:[A-Za-z]+:\/\/)?[^/?#]+)/.exec(text(target))
+    return match === null ? '' : match[1]
+  }
+
+  // ---- Where the visitor is, as an address Orivon opens ----
+
+  /** A CID or a key: letters and digits only, and never short. */
+  const HASH = /^[A-Za-z0-9]{32,253}$/
+
+  /** A domain as DNSLink holds one: at least two labels. */
+  function isDomain (name) {
+    const labels = name.split('.')
+    return labels.length > 1 && labels.every((label) => label !== '') && NAME.test(name)
+  }
+
+  /**
+   * The target of `name` (a .eth name, or the name of an ipfs or ipns address) followed by the rest of the page's address, and the
+   * mount the site is served under there. Undefined where the name is one the browser would refuse, or not what a gateway holds.
+   */
+  function built (kind, name, path, tail, mount) {
+    // Orivon reads a .eth name by its own verified path, so an IPNS name that is one maps to the name, not to an ipns address.
+    const as = kind === 'ipns' && /\.eth$/i.test(name) ? 'eth' : kind
+    if (as !== 'eth' && !HASH.test(name) && !(as === 'ipns' && isDomain(name))) return undefined
+    const base = canonical(as === 'eth' ? name : `${as}://${name}`)
+    if (base === undefined) return undefined
+    const rest = path + tail
+    return { target: base + (rest === '/' ? '' : rest), mount }
+  }
+
+  /** What a gateway page is: a name served by eth.limo or eth.link, a subdomain gateway, or a path gateway; undefined for any other address. */
+  function where (place) {
+    const host = text(place.hostname).toLowerCase().replace(/\.$/, '')
+    const path = text(place.pathname)
+    const tail = text(place.search) + text(place.hash)
+    const eth = /^(.+)\.eth\.(?:limo|link)$/.exec(host)
+    if (eth !== null) return built('eth', `${eth[1]}.eth`, path, tail, '')
+    if (host.endsWith('.eth')) return built('eth', host, path, tail, '')
+    const labels = host.split('.')
+    if (labels.length > 2 && (labels[1] === 'ipfs' || labels[1] === 'ipns')) {
+      // A domain in an ipns label has each hyphen doubled and each dot made a hyphen.
+      const name = labels[1] === 'ipns' && labels[0].includes('-') ? labels[0].replace(/--|-/g, (hyphens) => (hyphens === '--' ? '-' : '.')) : labels[0]
+      const found = built(labels[1], name, path, tail, '')
+      // A host whose first label is no hash can still be a path gateway: gateway.ipfs.io/ipfs/<cid>.
+      if (found !== undefined) return found
+    }
+    const gateway = /^\/(ipfs|ipns)\/([^/?#]+)(\/[^]*)?$/.exec(path)
+    return gateway === null ? undefined : built(gateway[1], gateway[2], gateway[3] ?? '', tail, `/${gateway[1]}/${gateway[2]}`)
+  }
+
+  /** The declared address as a bare name, or undefined: a .eth name, `ipfs://name` or `ipns://name`, nothing after the name. */
+  function declared (address) {
+    const match = /^(?:(ipfs|ipns):\/\/)?([^/?#]+)\/?$/i.exec(text(address).trim())
+    return match === null ? undefined : canonical(match[1] === undefined ? match[2] : `${match[1]}://${match[2]}`)
+  }
+
+  /** The path a site is served under on an ordinary host, as its script tag declares it: a path with no trailing slash, or nothing. */
+  function mountIn (config) {
+    const mount = text(config?.mount).replace(/\/+$/, '')
+    return mount.startsWith('/') && !/[?#]/.test(mount) ? mount : ''
+  }
+
+  /**
+   * The address Orivon opens for the page at `place` (a `window.location`): the address the visitor is on when it maps, because an
+   * address that names a CID is that exact build, else the address the site declares with the visitor's path, query and fragment.
+   */
+  function targetOf (place, config) {
+    const mapped = where(place ?? {})
+    if (mapped !== undefined) return mapped.target
+    const base = declared(config?.address)
+    if (base === undefined) return undefined
+    const mount = mountIn(config)
+    const path = text(place?.pathname)
+    const rest = (mount !== '' && (path === mount || path.startsWith(`${mount}/`)) ? path.slice(mount.length) : path) + text(place?.search) + text(place?.hash)
+    return base + (rest === '/' ? '' : rest)
+  }
+
+  /** What tells two sites of one origin apart: the gateway path of a site on a path gateway, else the declared mount. */
+  function mountOf (place, config) {
+    return where(place ?? {})?.mount ?? mountIn(config)
+  }
+
+  // ---- What shows ----
+
+  /** Whether `win` is an Orivon tab's window: an object `orivon` with a numeric `version`, which is what every Orivon tab has. */
+  function inOrivon (win) {
+    try {
+      const api = win.orivon
+      return typeof api === 'object' && api !== null && typeof api.version === 'number'
+    } catch (error) {
+      return false
+    }
+  }
+
+  /** Whether `win` is a frame of another page, or cannot say. */
+  function isFramed (win) {
+    try { return win.top !== win.self } catch (error) { return true }
+  }
+
+  /** What a script tag's data attributes say: the mode (`page`, `card` or `off`), the declared address and the mount. */
+  function configOf (data) {
+    const found = typeof data === 'object' && data !== null ? data : {}
+    return { mode: found.mode === 'card' || found.mode === 'off' ? found.mode : 'page', address: text(found.address), mount: text(found.mount) }
+  }
+
+  /**
+   * What shows: nothing, the page or the card. `state` is what this tab's session remembers: `continue` once the visitor went on
+   * to the site, `closed` once a card was closed. Only Continue takes the page away; closing a card never does.
+   */
+  function decide (facts) {
+    if (facts.framed || facts.inOrivon || facts.mode === 'off') return 'none'
+    if (facts.mode === 'card') return facts.state === 'closed' ? 'none' : 'card'
+    return facts.state === 'continue' ? 'card' : 'page'
+  }
+
+  // ---- The states ----
+
+  /**
+   * The next state and what to do about it: `open` (hand the link to the browser), `download` (go to the download address) or
+   * `continue` (remember and go on to the site). The events are `pressed` (Open in Orivon), `blurred` and `hidden` (a sign that
+   * Orivon took over), `elapsed` (the wait ended; with `focused` and the page's `row`), `again` and `continue`.
+   * Every state can continue, and every state but a press in progress can open again.
+   */
+  function reduce (state, event) {
+    const type = typeof event === 'object' && event !== null ? event.type : undefined
+    const here = STATES.includes(state) ? state : 'idle'
+    if (type === 'continue') return { state: here, effect: 'continue' }
+    if (here !== state) return { state: here }
+    if (here === 'idle') return type === 'pressed' ? { state: 'opening', effect: 'open' } : { state: here }
+    if (here !== 'opening') return type === 'again' ? { state: 'opening', effect: 'open' } : { state: here }
+    if (type === 'blurred' || type === 'hidden') return { state: 'opened' }
+    if (type !== 'elapsed') return { state: here }
+    if (event.focused !== true) return { state: 'opened' }
+    return MEASURED.includes(event.row) ? { state: 'not-installed', effect: 'download' } : { state: 'unsure' }
+  }
+
+  /**
+   * The states joined to a timer. `env` is `set(fn, ms)` and `clear(timer)` (the page's timers), `focused()`, `row`, `changed(state)`
+   * and `perform(effect)`. A function of the page that throws never stops the states.
+   */
+  function createMachine (env) {
+    let state = 'idle'
+    let timer
+    const call = (fn, ...args) => { try { return fn(...args) } catch (error) { return undefined } }
+    const stop = () => {
+      if (timer === undefined) return
+      const waiting = timer
+      timer = undefined
+      call(env.clear, waiting)
+    }
+    function send (type) {
+      const before = state
+      const next = reduce(state, { type, focused: call(env.focused) === true, row: env.row })
+      state = next.state
+      if (state !== 'opening') stop()
+      if (next.effect === 'open') {
+        stop()
+        const { set } = env
+        timer = set(() => { timer = undefined; send('elapsed') }, WAIT_MS)
+      }
+      if (state !== before) call(env.changed, state)
+      if (next.effect !== undefined) call(env.perform, next.effect)
+    }
+    return { send, get state () { return state } }
+  }
+
+  // ---- The words ----
+
+  const WORDS = Object.freeze({
+    title: 'You are accessing a Web3site',
+    line: 'To open it you need a browser that supports its advanced capabilities.',
+    open: 'Open in Orivon',
+    continue: 'Continue in this browser. It may not work here.',
+    continueShort: 'Continue',
+    again: 'Try again',
+    download: 'Download Orivon',
+    copy: 'Copy this address',
+    copied: 'Copied. Open it in Orivon.',
+    selected: 'Copy the address below, then open it in Orivon.',
+    address: 'The address of this page',
+    stuck: 'This browser will not remember the choice, so the site cannot start here.',
+    card: 'This Web3site works best in Orivon.',
+    hide: 'Hide this message',
+    show: 'Show the Orivon message',
+    close: 'Close',
+    nothing: 'Nothing happened?',
+    // The ellipsis is written as an escape so that the file stays ASCII.
+    opening: 'Opening Orivon\u2026',
+    opened: (name) => `Orivon is opening ${name === '' ? 'this Web3site' : name}. You can close this tab.`,
+    notInstalled: 'Orivon is not installed. Starting the download\u2026',
+    unsure: 'Did Orivon open?'
+  })
+
+  /**
+   * What the page shows in `state`: a heading, a line, a hint that goes before the download and the actions, each `open`, `again`,
+   * `download`, `copy` or `continue` with its label and whether it is held down. `facts` is the `link` (undefined where there is
+   * none), the `name` of what is opening, `phone` (true on a phone, which offers the download in place of Open in Orivon) and
+   * `copied` (true once the address was copied, where there is no link).
+   */
+  function viewOf (state, facts) {
+    const link = facts?.link
+    const act = (id, label, disabled) => ({ id, label, disabled: disabled === true })
+    const view = (hint, line, actions) => ({ heading: WORDS.title, line, hint, actions })
+    const way = [act('download', WORDS.download), ...(link === undefined ? [] : [act('again', WORDS.again)]), act('continue', WORDS.continueShort)]
+    switch (state) {
+      case 'opening': return view('', WORDS.opening, [...(link === undefined ? [] : [act('open', WORDS.open, true)]), act('continue', WORDS.continueShort)])
+      case 'opened': return view(WORDS.nothing, WORDS.opened(text(facts?.name)), way)
+      case 'not-installed': return view('', WORDS.notInstalled, way)
+      case 'unsure': return view('', WORDS.unsure, way)
+      default: {
+        const first = link === undefined || facts?.phone === true ? act('download', WORDS.download) : act('open', WORDS.open)
+        const copy = link === undefined ? [act('copy', WORDS.copy)] : []
+        return view(link === undefined && facts?.copied === true ? WORDS.copied : '', WORDS.line, [first, ...copy, act('continue', WORDS.continue)])
+      }
+    }
+  }
+
+  // ---- What a tab remembers ----
+
+  /**
+   * What this tab remembers, `continue` or `closed`, under a key that holds the site's `mount` (two sites on one path gateway
+   * share an origin). `env` is `storage()`, the page's session storage (a function, because asking for it can throw), the
+   * `history` and the `mount`. Where the storage is blocked the choice is kept as a marker in the history state, which a reload keeps.
+   */
+  function createMemory (env) {
+    const key = MEMORY + text(env?.mount)
+    const known = (value) => (REMEMBERED.includes(value) ? value : undefined)
+    const plain = (state) => Object.prototype.toString.call(state) === '[object Object]'
+    function read () {
+      try {
+        const found = known(env.storage().getItem(key))
+        if (found !== undefined) return found
+      } catch (error) { /* blocked: the marker is next */ }
+      try {
+        const state = env.history.state
+        return plain(state) ? known(state[key]) : undefined
+      } catch (error) {
+        return undefined
+      }
+    }
+    /** Whether the choice will still be there after a reload. */
+    function write (value) {
+      try {
+        env.storage().setItem(key, value)
+        return true
+      } catch (error) { /* blocked: the marker is next */ }
+      try {
+        const state = env.history.state
+        if (state !== null && state !== undefined && !plain(state)) return false
+        env.history.replaceState({ ...state, [key]: value }, '')
+        return true
+      } catch (error) {
+        return false
+      }
+    }
+    return { read, write }
+  }
+
+  const core = Object.freeze({
+    LINK, DOWNLOAD, WAIT_MS, WORDS, inOrivon, isFramed, configOf, decide, targetOf, mountOf, nameOf, linkFor, downloadFor, reduce, createMachine, viewOf, createMemory
+  })
+
+  // ---- Hand-off ----
+
+  if (typeof document === 'object' && document !== null) {
+    const hand = (event) => {
+      const into = typeof event === 'object' && event !== null ? event.detail : null
+      if (typeof into !== 'object' || into === null || into.core !== undefined) return
+      try { into.core = core } catch (error) { return }
+      document.removeEventListener(TAKE, hand)
+    }
+    document.addEventListener(TAKE, hand)
+  }
+})()
