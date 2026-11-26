@@ -2,7 +2,7 @@
 // `template.json` lists, the page runtime copied in beside them, and the rules an answer must meet before it is used.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isFields } from './findings.ts'
 import { isClaimablePackageName } from './synced-store/rules.js'
@@ -23,6 +23,8 @@ export const TEMPLATES_ROOT = firstFolder([
   fileURLToPath(new URL('../../../templates/', import.meta.url))
 ])
 export const RUNTIME_COPY = pathToFileURL(createRequire(import.meta.url).resolve('@orivon/integration'))
+/** The runtime a Web3site's page imports: the file the `@orivon/site` package holds, which a site template vendors as `vendor/orivon-site.js`. */
+export const SITE_RUNTIME_COPY = pathToFileURL(createRequire(import.meta.url).resolve('@orivon/site'))
 
 export const TEMPLATE_FILE = 'template.json'
 /** The flags `init` takes for itself: every other flag answers the question of a template, so no question may be keyed as one of these. */
@@ -193,8 +195,11 @@ export function countFiles (root: string): number {
   return found.filter((path) => !words.INIT_FOLDER_KEEPS.includes(path.split('/')[0] as string)).length
 }
 
+/** The file name a site template vendors its runtime under, so `writeProject` copies `@orivon/site` there and the integration runtime to every other vendor path. */
+export const SITE_RUNTIME_FILE = 'orivon-site.js'
+
 /** Writes the project into `target`. Throws when a file cannot be written or the template is at fault. */
-export function writeProject (templateDir: string, template: Template, target: string, answers: Answers, runtimeCopy: string): void {
+export function writeProject (templateDir: string, template: Template, target: string, answers: Answers, runtimeCopy: string, siteRuntimeCopy: string = fileURLToPath(SITE_RUNTIME_COPY)): void {
   const files = projectFiles(templateDir)
   for (const path of files) {
     const source = join(templateDir, path)
@@ -205,6 +210,6 @@ export function writeProject (templateDir: string, template: Template, target: s
   }
   for (const path of template.vendor) {
     mkdirSync(dirname(join(target, path)), { recursive: true })
-    copyFileSync(runtimeCopy, join(target, path))
+    copyFileSync(basename(path) === SITE_RUNTIME_FILE ? siteRuntimeCopy : runtimeCopy, join(target, path))
   }
 }

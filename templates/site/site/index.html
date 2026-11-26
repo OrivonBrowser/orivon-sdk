@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{name}}</title>
+<link rel="orivon-manifest" href=".well-known/orivon.json">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+<h1>{{name}}</h1>
+<p id="status">Looking for Orivon...</p>
+<section id="notes" hidden>
+<p id="held"></p>
+<label for="note">A note, kept in this site's private storage</label>
+<textarea id="note" rows="4"></textarea>
+<button id="save" type="button">Save the note</button>
+<p id="result" role="status"></p>
+</section>
+</main>
+</body>
+</html>

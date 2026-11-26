@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkFirst, testNoIntegrations, testSummary } from '../packages/sdk/src/words.ts'
-import { bundleHashProblem, cidProblem, expectedCheckProblem, expectedRefusal, folderOf, kindOf, smokeTemplate, templateNames, testedNothingProblem } from './smoke-templates.ts'
+import { bundleHashProblem, cidProblem, expectedCheckProblem, expectedRefusal, folderOf, kindOf, ownTestsRanNothing, smokeTemplate, stepsOf, templateNames, testedNothingProblem } from './smoke-templates.ts'
 
 describe('smoke templates', () => {
   it('lists the folders that hold a template.json, in order', () => {
@@ -74,6 +74,20 @@ describe('smoke templates', () => {
     expect(testedNothingProblem('names', testNoIntegrations)).toContain('tested no integration')
     expect(testedNothingProblem('names', testSummary(0, 0, 0, 0, 0))).toContain('tested no integration')
     expect(testedNothingProblem('names', '')).toContain('names')
+  })
+
+  it('holds the own test of a site template to at least one case run, since its test command has nothing to run and a skipped file also ends with exit 0', () => {
+    const ran = [' Test Files  1 passed (1)', '      Tests  9 passed (9)', '   Duration  1.1s'].join('\n')
+    expect(ownTestsRanNothing('site', ran)).toBeUndefined()
+    expect(ownTestsRanNothing('site', '      Tests  1 failed | 8 passed (9)')).toBeUndefined()
+    expect(ownTestsRanNothing('site', '      Tests  9 skipped (9)')).toContain('ran no case')
+    expect(ownTestsRanNothing('site', '      Tests  2 todo (2)')).toContain('ran no case')
+    expect(ownTestsRanNothing('site', '')).toContain('site')
+  })
+
+  it('takes a site template through init, check, test, hash and pack, and an integration template through listing too', () => {
+    expect(stepsOf('site', 'project')).toEqual([['init', 'project', '--template', 'site'], ['check'], ['test'], ['hash', '--check'], ['pack']])
+    expect(stepsOf('name-resolution', 'names')).toEqual([['init', 'names', '--template', 'name-resolution'], ['check'], ['test'], ['hash', '--check'], ['pack'], ['listing']])
   })
 
   it('fails, and keeps the project, when a step of the path fails', async () => {
