@@ -240,7 +240,7 @@ describe('a server the site reaches', () => {
     expect(reach(files, connect('cdn.example.com:8443'))).toEqual([])
   })
 
-  it('is a warning when a page names it in an attribute that loads, and not in one that waits for a click or loads nothing', () => {
+  it('is a warning when a page names it in an attribute that loads, and not in one that waits for a click, loads nothing or names a WebSocket', () => {
     const body = [
       '<a href="https://docs.example.org/">docs</a>',
       '<form action="https://forms.example.org/post"></form>',
@@ -253,7 +253,6 @@ describe('a server the site reaches', () => {
       '<link rel="preload" as="image" href="https://pre-img.example.net/i.png">'
     ].join('\n')
     expect(reach({ 'index.html': page(body) }).map((finding) => finding.what)).toEqual([
-      words.reachUndeclaredServer('stream.example.com:8443', 12),
       words.reachUndeclaredServer('one.example.net:443', 13),
       words.reachUndeclaredServer('two.example.net:443', 13),
       words.reachUndeclaredServer('icons.example.net:443', 14),
@@ -315,11 +314,11 @@ describe('a server the site reaches', () => {
 describe('a server only a script names', () => {
   const script = 'fetch("https://api.example.com/v1/x"); new WebSocket("wss://live.example.com/ws"); const ns = "http://www.w3.org/2000/svg"; fetch(`https://${host}/x`)'
 
-  it('is one hint when the manifest declares no net at all, listing the servers the scripts name', () => {
-    const expected = [hint('app.js', words.reachScriptHosts(['api.example.com', 'live.example.com'], 0))]
+  it('is one hint when the manifest declares no net at all, listing the https servers the scripts name and no WebSocket', () => {
+    const expected = [hint('app.js', words.reachScriptHosts(['api.example.com'], 0))]
     expect(reach({ 'app.js': script })).toEqual(expected)
     expect(reach({ 'app.js': script }, {})).toEqual(expected)
-    expect(reach({ 'lib/app.mjs': script, 'index.html': page('<p>https://nothing.example.com</p>') })).toEqual([hint('lib/app.mjs', words.reachScriptHosts(['api.example.com', 'live.example.com'], 0))])
+    expect(reach({ 'lib/app.mjs': script, 'index.html': page('<p>https://nothing.example.com</p>') })).toEqual([hint('lib/app.mjs', words.reachScriptHosts(['api.example.com'], 0))])
   })
 
   it('is quiet when the manifest declares a net, whatever it holds, or the scripts name no server', () => {

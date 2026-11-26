@@ -13,7 +13,7 @@ export interface Server {
 }
 
 const PORT = /^([1-9][0-9]{0,4})(?:-([1-9][0-9]{0,4}))?$/
-const SCRIPT_HOST = /\b(?:https|wss):\/\/((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?![a-z0-9.-])/gi
+const SCRIPT_HOST = /\bhttps:\/\/((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?![a-z0-9.-])/gi
 
 /** A host as a pattern is matched against it: ASCII letters in lower case, no brackets round an IPv6 address, no root dot. */
 function normal (host: string): string {
@@ -21,9 +21,9 @@ function normal (host: string): string {
   return lower.length > 1 && lower.endsWith('.') ? lower.slice(0, -1) : lower
 }
 
-/** The server an `https:` or `wss:` address names, or undefined for any other address. */
+/** The server an `https:` address names, or undefined for any other address. A `wss:` address is not judged: `https.connect` opens no WebSocket. */
 export function serverOf (address: string): Server | undefined {
-  if (!/^(?:https|wss):/i.test(address) || !URL.canParse(address)) return undefined
+  if (!/^https:/i.test(address) || !URL.canParse(address)) return undefined
   const url = new URL(address)
   const host = normal(url.hostname)
   const port = url.port === '' ? 443 : Number(url.port)
@@ -71,7 +71,7 @@ export function declaredServers (manifest: Fields): unknown[] {
 /** Whether the manifest writes a `net` under `capabilities`, whatever it holds. */
 export const declaresNet = (manifest: Fields): boolean => capabilitiesOf(manifest)?.['net'] !== undefined
 
-/** The names of the servers a script's text writes as an `https://` or `wss://` address, lower-cased, in the order written and without repeats. */
+/** The names of the servers a script's text writes as an `https://` address, lower-cased, in the order written and without repeats. */
 export function scriptServers (text: string): string[] {
   return [...new Set([...text.matchAll(SCRIPT_HOST)].map((match) => normal(match[1] ?? '')))]
 }
