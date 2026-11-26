@@ -20,6 +20,7 @@ type Literal = ModuleReference & { literal: { start: number, end: number } }
 const CONTRACTS_INDEX = 'src/contracts/index.js'
 const STANDARD_CODE = 'src/broker/policy/standard-code.js'
 const STANDARD_CODE_HERE = 'packages/standards/src/standard-code.ts'
+const POLICY_FOLDER = 'src/broker/policy'
 
 function isRelative (specifier: string): boolean {
   return specifier.startsWith('./') || specifier.startsWith('../')
@@ -79,7 +80,18 @@ export function standardCodeSibling (text: string, context: TransformContext): s
   })
 }
 
-export const TRANSFORMS: Record<TransformName, (text: string, context: TransformContext) => string> = { tsSpecifiers, jsonAttributes, contractsPackage, standardCodeSibling }
+/**
+ * A file of the broker's policy folder that a file of another folder imports sits beside it here: the policy files the
+ * command line takes land together with the files that import them. Runs before `tsSpecifiers`.
+ */
+export function policySibling (text: string, context: TransformContext): string {
+  return replaceSpecifiers(text, ({ specifier }) => {
+    const target = resolvedIn(context.from, specifier)
+    return target !== undefined && posix.dirname(target) === POLICY_FOLDER ? `./${posix.basename(target)}` : undefined
+  })
+}
+
+export const TRANSFORMS: Record<TransformName, (text: string, context: TransformContext) => string> = { tsSpecifiers, jsonAttributes, contractsPackage, standardCodeSibling, policySibling }
 
 export function applyTransforms (text: string, names: readonly TransformName[], context: TransformContext): string {
   return names.reduce((current, name) => TRANSFORMS[name](current, context), text)

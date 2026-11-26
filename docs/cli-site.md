@@ -5,6 +5,7 @@ For a developer whose Web3site is made by a framework's own build, this page say
 | Command | Use it to | Writes |
 |---|---|---|
 | [`build`](#build) | Run your build and turn its output into the site folder | `<out>/site`, `<out>/build.json` |
+| [`preview`](#preview) | Open the site folder in Orivon, answered as an installed site is | Nothing |
 
 The usage and the one-line description of each command are the ones `orivon-sdk help` prints, and `scripts/docs.test.ts` fails when this page and `help` differ. Every other command, `--config` and the exit codes are in [cli.md](cli.md).
 
@@ -36,6 +37,45 @@ The first line is your build command, followed by what it prints, untouched. The
 - **It replaces `<out>/site`, and only a folder a build made.** When something stands there with no `build.json` beside it, `build` stops before it runs anything and says to move it away or to name another `out`.
 - **`--no-run`** skips the command, for an output a CI job already built. With no output folder it says so.
 - **Exit 1:** a project file or a manifest source that is refused, an output that cannot be copied, pages that cannot be fitted, or a folder that cannot be hashed. **Exit code of the command:** a build command that fails ends `build` with its own exit code and one sentence.
+
+## `preview`
+
+```
+orivon-sdk preview [--port <n>] [--quiet] [--config <path>]
+```
+
+> serve the site folder on 127.0.0.1 and answer each path the way Orivon answers an installed site
+
+Serves the folder you will publish (`<out>/site` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. What it prints:
+
+```
+Serving out/site at http://127.0.0.1:4781 the way Orivon at e45fe72ce (no release) answers an installed site
+Open that address in Orivon. Ctrl+C stops it.
+It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.
+GET /  200  index.html (the entry)
+GET /inbox/42  200  index.html (the entry: no file at this path)
+GET /missing.js  404
+```
+
+- **Which file answers a path** is decided by Orivon's own code, taken from it at the commit this SDK is synced at (`src/synced/path.ts`), over the files `hash` walks; it is never a second copy of the rules. What that commit answers:
+
+| A request for | Answer |
+|---|---|
+| `/` | 200 with the entry, or 302 to it when the entry is in a folder |
+| A file the bundle holds, by its escaped path (`/app.js`, `/docs/a%20b.css`, `/.well-known/orivon.json`) | 200 with the folder's own file, byte for byte |
+| A route no file names (the last part has no `.`), when a page is loading | 200 with the entry |
+| The same route, asked by a script, a style sheet or `fetch()` | 404 |
+| A folder such as `/about/` | The same as a route: the entry, never `about/index.html` |
+| A name with an extension that the folder does not hold | 404, a page load or not |
+| What the bundle leaves out: a name under a dot folder other than `.well-known/`, and the ddoc | 404 |
+| A path with a `.` or `..` part, plain or as `%2e`, or one no bundle can hold | 404 |
+| Any method but GET and HEAD | 405 |
+
+- **A later Orivon** may answer a folder with its own `index.html`; the SDK follows when it is synced there.
+- **What it reads once:** the files are walked when it starts and a file added after is not answered, so start it again after a build. A path only picks among the files it walked: `..`, a backslash, a null byte, or a file that became a link cannot reach a file outside the folder, and a folder that holds a link is refused as `hash` refuses it.
+- **Headers:** a content type by extension, `Cache-Control: no-store`, and none of the policy header an installed site is served under.
+- **`--port`** is 1024 to 65535, and 4781 without it. A port in use is a problem (exit 1) and no other is taken, because Orivon keeps a grant for each address. **`--quiet`** prints no line for a request.
+- **It ends** on Ctrl+C or a termination request, closing every connection, with exit code 0. A wrong `--port` is exit 2.
 
 ## The build section
 

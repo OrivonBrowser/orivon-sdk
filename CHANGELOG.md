@@ -8,6 +8,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `orivon-sdk preview` serves the site folder on `127.0.0.1` (port 4781, or `--port`) and answers each path as Orivon answers an installed site:
+  the decision is the browser's own `src/loader/serve/path.ts`, taken by the sync at the commit the SDK is already synced at with the files it
+  imports and `content-type.ts`, over the files `hash` walks, so the root, a file, a route a page load names and a refusal are what Orivon
+  answers; no path reaches a file outside the folder. It prints a line for each request (`--quiet` leaves them out), refuses a stale build and a
+  port in use before it listens, and ends on Ctrl+C with exit code 0. The sync gains the transform `policySibling` for the import of a policy file.
 - `orivon-sdk check` says when a page loads a script or a style sheet from a file the site folder does not hold (a `<script src>`, a
   style sheet link, a `modulepreload` link, an `@import` in a `<style>`), as a warning with the line, the address as written and the path it
   resolves to. The address is read as a browser reads it: from the folder of the page or of its `<base href>`, from the root of the site when

@@ -90,6 +90,19 @@ describe('cli-site.md', () => {
     expect(text).toContain('and say to run `orivon-sdk build` again')
   })
 
+  it('shows the lines `preview` prints, as its words write them, and says what its decision answers a folder with', async () => {
+    const text = await page('cli-site')
+    const orivon = 'Orivon at e45fe72ce (no release)'
+    const lines = [
+      words.previewServing('out/site', 'http://127.0.0.1:4781', orivon), words.previewOpen, words.previewNot,
+      words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot),
+      words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute),
+      words.previewRequest('GET', '/missing.js', 404)
+    ]
+    for (const line of lines) expect(text, line).toContain(line)
+    expect(text).toContain('| A folder such as `/about/` | The same as a route: the entry, never `about/index.html` |')
+  })
+
   it('names the project file keys that make a site, and the project example parses with no finding', async () => {
     const example = /```json\n(\{ "sdk": 1, "build"[^\n]*\})\n```/.exec(await page('cli-site'))?.[1]
     const { config, findings } = parseConfig(example as string)
