@@ -2,7 +2,7 @@
 // printed over a small site, each section prints the line of its own kind, the levels and the exit codes are the command's, the lines
 // `build` makes unnecessary are ones `fitPage` fixes, and every link to a heading of a page of docs/ leads to one.
 import { createHash } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { fitPage } from '../packages/sdk/src/bundle/page.ts'
 import { loadCompat } from '../packages/sdk/src/compat.ts'
 import { serverOf } from '../packages/sdk/src/rules/reach-net.ts'
@@ -13,6 +13,9 @@ import { schemaProblems } from './sync/schema-validate.ts'
 import type { Schema } from './sync/ts-schema.ts'
 import { anchorsOf, cleanUp, code, fences, page, read, rows, runBuilt, runCheck, section, sitePage } from './docs-site-support.ts'
 import type { Ran } from './docs-site-support.ts'
+
+// Each scenario starts the executable, so a loaded machine needs more than the default wait.
+vi.setConfig({ testTimeout: 60_000 })
 
 const BUILD = { sdk: 1, gate: 'off', build: { command: 'vite build', output: 'dist' } }
 const OTHER_HOST_PAGE = '<!doctype html>\n<html>\n<head>\n<link rel="orivon-manifest" href="../.well-known/orivon.json">\n<script type="module" src="./assets/app.js"></script>\n</head>\n<body></body>\n</html>\n'
@@ -26,33 +29,35 @@ const ran: Record<string, Ran> = {}
 let built: Ran = { code: 0, out: [] }
 
 beforeAll(async () => {
+  const jobs: Promise<void>[] = []
+  const start = (name: string, running: Promise<Ran>): void => { jobs.push(running.then((one) => { ran[name] = one })) }
   const fonts = '<link rel="stylesheet" href="https://fonts.acme.dev/css">'
   const image = '<img src="https://img.acme.dev/a.png">'
   const fetches = { 'app.js': 'fetch("https://api.acme.dev/v1/items")' }
   const scripts = '<script>window.cart = []</script>\n<script type="importmap">{"imports":{"a":"/a.js"}}</script>\n<script src="https://cdn.acme.dev/lib.js"></script>'
-  ran['clipboard'] = await runCheck({ 'index.html': sitePage() }, { capabilities: { clipboard: { read: true } } })
-  ran['nested'] = await runCheck({ 'index.html': sitePage() }, { capabilities: { net: { https: { connectt: ['api.acme.dev:443'] } } } })
-  ran['values'] = await runCheck({ 'index.html': sitePage() }, { capabilities: { fs: { quotaBytes: 'plenty' } } })
-  ran['scripts'] = await runCheck({ 'index.html': sitePage(scripts, '<button onclick="buy()">Buy</button>') })
-  ran['servers'] = await runCheck({ 'index.html': sitePage(fonts, image), ...fetches })
-  ran['declared'] = await runCheck({ 'index.html': sitePage(fonts, image), ...fetches }, { capabilities: { net: { https: { connect: ['img.acme.dev:443'] } } } })
-  ran['folder'] = await runCheck({ 'index.html': sitePage(), 'about/index.html': OTHER_HOST_PAGE })
-  ran['visitor'] = await runCheck({ 'index.html': sitePage() }, { config: { sdk: 1 } })
-  ran['missingRecord'] = await runCheck({ 'index.html': sitePage() }, { config: BUILD })
-  ran['changed'] = await runCheck({ 'index.html': sitePage(), '/orivon.json': '{}', ['/out/build.json']: STALE_RECORD }, { config: BUILD })
-  ran['unfinished'] = await runCheck({ 'index.html': sitePage(), '/orivon.json': '{}', ['/out/build.json']: UNFINISHED_RECORD }, { config: BUILD })
-  ran['noLink'] = await runCheck({ 'index.html': '<!doctype html>\n<title>x</title>\n<p>hi\n' })
-  ran['other'] = await runCheck({ 'index.html': sitePage('', '<img src="/a.png">'), '_redirects': '/ /index.html', 'x.js': 'a', 'x.js.gz': 'b', 'm.js': 'c', 'm.js.map': 'd'.repeat(400) })
-  ran['unlisted'] = await runCheck({ 'index.html': sitePage(), 'x.js': 'a' }, { unlisted: true })
-  ran['warned'] = await runCheck({ 'index.html': sitePage('<script type="speculationrules">{}</script>', '<a href="javascript:void(0)">x</a>') })
-  ran['unchecked'] = await runCheck({ 'index.html': sitePage('', '<img src="./nothing.png"><img src="wss://live.acme.dev/a.png">') })
+  start('clipboard', runCheck({ 'index.html': sitePage() }, { capabilities: { clipboard: { read: true } } }))
+  start('nested', runCheck({ 'index.html': sitePage() }, { capabilities: { net: { https: { connectt: ['api.acme.dev:443'] } } } }))
+  start('values', runCheck({ 'index.html': sitePage() }, { capabilities: { fs: { quotaBytes: 'plenty' } } }))
+  start('scripts', runCheck({ 'index.html': sitePage(scripts, '<button onclick="buy()">Buy</button>') }))
+  start('servers', runCheck({ 'index.html': sitePage(fonts, image), ...fetches }))
+  start('declared', runCheck({ 'index.html': sitePage(fonts, image), ...fetches }, { capabilities: { net: { https: { connect: ['img.acme.dev:443'] } } } }))
+  start('folder', runCheck({ 'index.html': sitePage(), 'about/index.html': OTHER_HOST_PAGE }))
+  start('visitor', runCheck({ 'index.html': sitePage() }, { config: { sdk: 1 } }))
+  start('missingRecord', runCheck({ 'index.html': sitePage() }, { config: BUILD }))
+  start('changed', runCheck({ 'index.html': sitePage(), '/orivon.json': '{}', '/out/build.json': STALE_RECORD }, { config: BUILD }))
+  start('unfinished', runCheck({ 'index.html': sitePage(), '/orivon.json': '{}', '/out/build.json': UNFINISHED_RECORD }, { config: BUILD }))
+  start('noLink', runCheck({ 'index.html': '<!doctype html>\n<title>x</title>\n<p>hi\n' }))
+  start('other', runCheck({ 'index.html': sitePage('', '<img src="/a.png">'), '_redirects': '/ /index.html', 'x.js': 'a', 'x.js.gz': 'b', 'm.js': 'c', 'm.js.map': 'd'.repeat(400) }))
+  start('unlisted', runCheck({ 'index.html': sitePage(), 'x.js': 'a' }, { unlisted: true }))
+  start('warned', runCheck({ 'index.html': sitePage('<script type="speculationrules">{}</script>', '<a href="javascript:void(0)">x</a>') }))
+  start('unchecked', runCheck({ 'index.html': sitePage('', '<img src="./nothing.png"><img src="wss://live.acme.dev/a.png">') }))
   const gateTags = '<script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>'
-  ran['carrier'] = await runCheck({ 'index.html': sitePage(gateTags), 'orivon-gate/core.js': 'a', 'orivon-gate/gate.js': 'b' }, { config: { sdk: 1 } })
-  const made = await runBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>x</title>\n<script>window.cart = []</script>\n<script>window.total = 0</script>\n</head>\n<body></body>\n</html>\n' })
-  built = made.built
-  ran['built'] = made.checked
-  ran['integration'] = await runCheck({ 'index.html': sitePage() }, { config: { sdk: 1 }, manifest: { integrations: [{ type: 'search', id: 'engine', name: 'Engine', url: 'https://search.acme.dev/?q=%s' }] } })
-})
+  start('carrier', runCheck({ 'index.html': sitePage(gateTags), 'orivon-gate/core.js': 'a', 'orivon-gate/gate.js': 'b' }, { config: { sdk: 1 } }))
+  const made = runBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>x</title>\n<script>window.cart = []</script>\n<script>window.total = 0</script>\n</head>\n<body></body>\n</html>\n' })
+  jobs.push(made.then((one) => { built = one.built; ran['built'] = one.checked }))
+  start('integration', runCheck({ 'index.html': sitePage() }, { config: { sdk: 1 }, manifest: { integrations: [{ type: 'search', id: 'engine', name: 'Engine', url: 'https://search.acme.dev/?q=%s' }] } }))
+  await Promise.all(jobs)
+}, 120_000)
 
 afterAll(cleanUp)
 

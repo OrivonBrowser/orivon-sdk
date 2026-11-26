@@ -14,6 +14,9 @@ import { schemaProblems } from './sync/schema-validate.ts'
 import type { Schema } from './sync/ts-schema.ts'
 import { cleanUp, code, fences, page, read, rows, runCheck, section, sitePage } from './docs-site-support.ts'
 
+// A few tests start the executable, so a loaded machine needs more than the default wait.
+vi.setConfig({ testTimeout: 60_000 })
+
 const BASE = { orivonApiVersion: 0, id: 'com.acme.shop', name: 'Acme shop', version: '0.1.0', entry: 'index.html' }
 
 /** The contracts, as one text with each comment's margin removed, so a sentence a comment wraps reads as one line. */
