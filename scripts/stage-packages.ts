@@ -13,7 +13,7 @@ export type PackageName = typeof PACKAGES[number]
 
 /** What each package publishes, besides `package.json` and `dist/`: the files of the package folder that are not TypeScript sources. */
 export const SHIPPED: Readonly<Record<PackageName, readonly string[]>> = {
-  contracts: ['surface.txt', 'wit', 'README.md', 'LICENSE', 'NOTICE'],
+  contracts: ['manifest.schema.json', 'surface.txt', 'wit', 'README.md', 'LICENSE', 'NOTICE'],
   standards: ['generated/compat.json', 'README.md', 'LICENSE', 'NOTICE'],
   integration: ['src/index.js', 'src/index.d.ts', 'README.md', 'LICENSE', 'NOTICE'],
   sdk: ['bin', 'README.md', 'commands.md', 'LICENSE']

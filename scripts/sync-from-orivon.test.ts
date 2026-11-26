@@ -38,7 +38,7 @@ const SDK = {
   'packages/standards/README.md': '# Standards\n\nSynced from Orivon 0.0.0 (0000000)\n'
 }
 const PAGES = ['CHANGELOG.md', 'README.md', 'packages/contracts/README.md', 'packages/standards/README.md']
-const GENERATED = ['packages/standards/generated/codes.ts', 'packages/standards/generated/compat.json']
+const GENERATED = ['packages/standards/generated/codes.ts', 'packages/standards/generated/compat.json', 'packages/contracts/manifest.schema.json']
 
 async function sourceOf (root: string): Promise<SourceFile> {
   const parsed = parseSourceFile(await readFile(join(root, 'SOURCE.json'), 'utf8'))
@@ -57,7 +57,7 @@ describe('runSync', () => {
     expect(SYNCED(result, 'packages/contracts/')).toContain('new packages/contracts/src/a.ts')
     expect(result.generated).toEqual(GENERATED.map((to) => ({ to, status: 'new' })))
     expect(await readFile(join(root, 'packages/contracts/src/index.ts'), 'utf8')).toBe("export type { A } from './a.ts'\nexport { INTEGRATION_TYPES } from './integrations.ts'\n")
-    expect((await walk(join(root, 'packages/contracts/src'))).sort()).toEqual(['a.ts', 'capability-api.ts', 'index.ts', 'integration-host.ts', 'integration-protocols.ts', 'integrations.ts', 'manifest.ts', 'standards.ts'])
+    expect((await walk(join(root, 'packages/contracts/src'))).sort()).toEqual(['a.ts', 'capability-api.ts', 'devices.ts', 'embed.ts', 'index.ts', 'integration-host.ts', 'integration-protocols.ts', 'integrations.ts', 'manifest.ts', 'standards.ts'])
     expect(await readFile(join(root, 'packages/standards/src/registry.ts'), 'utf8')).toBe(
       "import { satisfiesCode } from './standard-code.ts'\nimport { USE_LIMITS } from '@orivon/contracts'\nimport { type_spec } from './type-spec.ts'\nexport const registry = [satisfiesCode, USE_LIMITS, type_spec]\n"
     )
@@ -74,7 +74,7 @@ describe('runSync', () => {
       upstream: sha256("export type { A } from './a.js'\nexport { INTEGRATION_TYPES } from './integrations.js'\n"),
       here: sha256("export type { A } from './a.ts'\nexport { INTEGRATION_TYPES } from './integrations.ts'\n")
     })
-    expect(Object.keys(source.generated)).toEqual(GENERATED)
+    expect(Object.keys(source.generated)).toEqual([...GENERATED].sort())
     for (const path of GENERATED) expect(source.generated[path]).toBe(sha256(await readFile(join(root, path), 'utf8')))
     const [entry] = parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))
     expect(entry).toMatchObject({ commit, orivonVersion: '0.4.0', published: true, syncedAt: '2026-03-04T05:06:07.000Z' })
@@ -148,14 +148,18 @@ describe('runSync', () => {
     expect(SYNCED(result, 'packages/contracts/src/')).toEqual(expect.arrayContaining(['new packages/contracts/src/b.ts', 'changed packages/contracts/src/index.ts', 'same packages/contracts/src/integrations.ts']))
     expect(result.removed).toEqual([
       'packages/contracts/src/a.ts',
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/capabilities.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/catalogue-feed.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/channel-failure-log.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/devices.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/embed.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/install-plan.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integration-types.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integration-values.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integrations.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/iso-3166-codes.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/manifest.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/media.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/pin.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/protocol.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/provider-checks.ts`,
@@ -169,14 +173,18 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/unpacked-origin.ts`
     ])
     expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([
+      `${next.slice(0, 9)}/capabilities.ts`,
       `${next.slice(0, 9)}/catalogue-feed.ts`,
       `${next.slice(0, 9)}/channel-failure-log.ts`,
+      `${next.slice(0, 9)}/devices.ts`,
+      `${next.slice(0, 9)}/embed.ts`,
       `${next.slice(0, 9)}/install-plan.ts`,
       `${next.slice(0, 9)}/integration-types.ts`,
       `${next.slice(0, 9)}/integration-values.ts`,
       `${next.slice(0, 9)}/integrations.ts`,
       `${next.slice(0, 9)}/iso-3166-codes.ts`,
       `${next.slice(0, 9)}/manifest.ts`,
+      `${next.slice(0, 9)}/media.ts`,
       `${next.slice(0, 9)}/pin.ts`,
       `${next.slice(0, 9)}/protocol.ts`,
       `${next.slice(0, 9)}/provider-checks.ts`,
@@ -194,7 +202,7 @@ describe('runSync', () => {
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/20 new, 1 changed, \d+ unchanged, 20 removed; 1 of 2 generated files rewritten/)
+    expect(summarize(result)).toMatch(/24 new, 1 changed, \d+ unchanged, 24 removed; 1 of 3 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -206,14 +214,18 @@ describe('runSync', () => {
     const result = await runSync({ checkout, root, now: LATER })
     expect((await sourceOf(root)).commit).toBe(next)
     expect(result.files.filter((entry) => entry.status !== 'same').map((entry) => entry.to)).toEqual([
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/capabilities.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/catalogue-feed.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/channel-failure-log.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/devices.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/embed.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/install-plan.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integration-types.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integration-values.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integrations.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/iso-3166-codes.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/manifest.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/media.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/pin.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/protocol.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/provider-checks.ts`,
@@ -226,7 +238,7 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/support.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/unpacked-origin.ts`
     ])
-    expect(result.generated.map((entry) => entry.status)).toEqual(['same', 'changed'])
+    expect(result.generated.map((entry) => entry.status)).toEqual(['same', 'changed', 'same'])
   })
 
   it('records whether the commit has Developer mode, and a check from the repository alone keeps what was recorded', async () => {
@@ -260,9 +272,9 @@ describe('runSync', () => {
     const result = await runSync({ checkout, root, dryRun: true })
     expect(result.dryRun).toBe(true)
     expect(result.files.every((entry) => entry.status === 'new')).toBe(true)
-    expect(result.generated.map((entry) => entry.status)).toEqual(['new', 'new'])
+    expect(result.generated.map((entry) => entry.status)).toEqual(['new', 'new', 'new'])
     expect((await walk(root)).sort()).toEqual(PAGES)
-    expect(summarize(result)).toMatch(/^Dry run, nothing written: would sync \d+ files from Orivon \w{9} \(0\.4\.0, published\): \d+ new, 0 changed, 0 unchanged, 0 removed; 2 of 2 generated files rewritten/)
+    expect(summarize(result)).toMatch(/^Dry run, nothing written: would sync \d+ files from Orivon \w{9} \(0\.4\.0, published\): \d+ new, 0 changed, 0 unchanged, 0 removed; 3 of 3 generated files rewritten/)
   })
 
   it('aborts on an import that leaves the package, naming the file, the specifier and the Orivon side', async () => {

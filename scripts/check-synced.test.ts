@@ -8,6 +8,7 @@ import { cleanFiles, FIXTURE_COMMIT, makeTree, removeTrees } from './fixture.ts'
 import { REPO_ROOT } from './lib.ts'
 import { runSync } from './sync-from-orivon.ts'
 import { COMPAT_FILE, parseCompat } from './sync/gen-compat.ts'
+import { MANIFEST_SCHEMA_FILE } from './sync/gen-manifest-schema.ts'
 import { commitFiles, git, makeCheckout, setPublic } from './sync/git-fixture.ts'
 import { orivonTree, storeTree } from './sync/orivon-fixture.ts'
 import { serializeSourceFile, sha256 } from './sync/source-file.ts'
@@ -30,7 +31,7 @@ describe('checkSynced', () => {
 
   it('fails on one byte of this repository\'s own copies, tried on a temporary copy of them', async () => {
     const root = await makeTree({})
-    for (const path of ['SOURCE.json', 'packages/contracts/src', 'packages/contracts/surface.txt', 'packages/contracts/wit', 'packages/sdk/src/synced', 'packages/sdk/src/synced-store', 'packages/standards/src', 'packages/standards/generated', 'scripts/sync/compat-inputs']) {
+    for (const path of ['SOURCE.json', 'packages/contracts/src', 'packages/contracts/manifest.schema.json', 'packages/contracts/surface.txt', 'packages/contracts/wit', 'packages/sdk/src/synced', 'packages/sdk/src/synced-store', 'packages/standards/src', 'packages/standards/generated', 'scripts/sync/compat-inputs']) {
       await cp(join(REPO_ROOT, path), join(root, path), { recursive: true })
     }
     expect(await checkSynced(root)).toEqual([])
@@ -153,8 +154,30 @@ describe('checkSynced: generated files', () => {
     const unrecorded = await withSource((source) => ({ ...source, generated: {} }))
     expect(await checkSynced(unrecorded)).toEqual([
       { file: 'SOURCE.json', what: expect.stringContaining(`no "generated" hash for ${CODES}`) },
-      { file: 'SOURCE.json', what: expect.stringContaining(`no "generated" hash for ${COMPAT_FILE}`) }
+      { file: 'SOURCE.json', what: expect.stringContaining(`no "generated" hash for ${COMPAT_FILE}`) },
+      { file: 'SOURCE.json', what: expect.stringContaining(`no "generated" hash for ${MANIFEST_SCHEMA_FILE}`) }
     ])
+  })
+
+  it('fails when the manifest schema is edited by hand, or edited with its hash, since it is not what the generator writes from the contracts and the recorded key lists', async () => {
+    const files = cleanFiles()
+    expect(await checkSynced(await makeTree({ ...files, [MANIFEST_SCHEMA_FILE]: `${files[MANIFEST_SCHEMA_FILE]}\n` }))).toEqual([
+      { file: MANIFEST_SCHEMA_FILE, what: expect.stringContaining('a generated file is never edited by hand') }
+    ])
+    const edited = (files[MANIFEST_SCHEMA_FILE] as string).replace('"additionalProperties": false', '"additionalProperties": true')
+    expect(edited).not.toBe(files[MANIFEST_SCHEMA_FILE])
+    const root = await withSource((source) => ({ ...source, generated: { ...source.generated, [MANIFEST_SCHEMA_FILE]: sha256(edited) } }), { [MANIFEST_SCHEMA_FILE]: edited })
+    expect(await checkSynced(root)).toEqual([{ file: MANIFEST_SCHEMA_FILE, what: expect.stringContaining('is not what the generator writes from the synced files and the recorded Orivon sources') }])
+  })
+
+  it('fails when a recorded list of capability keys was edited with its hash, since the schema and the table no longer follow from it', async () => {
+    const files = cleanFiles()
+    const path = `scripts/sync/compat-inputs/${FIXTURE_COMMIT.slice(0, 9)}/capabilities.ts`
+    const edited = (files[path] as string).replace("const FS_KEYS = ['quotaBytes']", "const FS_KEYS = ['quotaBytes', 'inodes']")
+    const root = await withSource((source) => ({ ...source, files: { ...source.files, [path]: { ...source.files[path]!, here: sha256(edited) } } }), { [path]: edited })
+    const found = await checkSynced(root)
+    expect(found.map((problem) => problem.file)).toEqual([COMPAT_FILE])
+    expect(found[0]?.what).toContain('FS_KEYS lists "inodes"')
   })
 
   it('fails when a generated file and its hash were edited together: it is not what the generator writes', async () => {

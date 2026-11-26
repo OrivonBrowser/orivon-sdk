@@ -1,0 +1,1911 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Orivon manifest",
+  "description": "The manifest a site serves at /.well-known/orivon.json. Closed inside capabilities, where Orivon refuses the whole manifest for a key it does not read; open elsewhere.",
+  "type": "object",
+  "properties": {
+    "orivonApiVersion": {
+      "const": 0
+    },
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "entry": {
+      "type": "string"
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "properties": {
+        "net": {
+          "type": "object",
+          "properties": {
+            "tcp": {
+              "type": "object",
+              "properties": {
+                "connect": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "listen": {
+                  "type": "object",
+                  "properties": {
+                    "local": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "network": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "udp": {
+              "type": "object",
+              "properties": {
+                "bind": {
+                  "type": "object",
+                  "properties": {
+                    "local": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "network": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "send": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "https": {
+              "type": "object",
+              "properties": {
+                "connect": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "concurrentSockets": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "fs": {
+          "type": "object",
+          "properties": {
+            "quotaBytes": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "id": {
+          "type": "object",
+          "properties": {
+            "curves": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "web": {
+          "type": "object",
+          "properties": {
+            "contexts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "embed": {
+              "type": "object",
+              "properties": {
+                "origins": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "origins"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "secrets": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "media": {
+          "type": "object",
+          "properties": {
+            "camera": {
+              "const": true
+            },
+            "microphone": {
+              "const": true
+            },
+            "screen": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "trust": {
+          "type": "object",
+          "properties": {
+            "score": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "devices": {
+          "type": "object",
+          "properties": {
+            "hid": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "vendorId": {
+                    "type": "number"
+                  },
+                  "productId": {
+                    "type": "number"
+                  },
+                  "usagePage": {
+                    "type": "number"
+                  },
+                  "usage": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "vendorId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "protocols": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "consentGranularity": {
+      "type": "string",
+      "enum": [
+        "all-or-nothing",
+        "per-capability"
+      ]
+    },
+    "crossOriginIsolated": {
+      "const": true
+    },
+    "domain": {
+      "type": "string"
+    },
+    "support": {
+      "type": "object",
+      "properties": {
+        "issues": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "issues"
+      ]
+    },
+    "integrations": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/AccountIntegration"
+          },
+          {
+            "$ref": "#/$defs/CryptoIntegration"
+          },
+          {
+            "$ref": "#/$defs/AddressListIntegration"
+          },
+          {
+            "$ref": "#/$defs/PaymentIntegration"
+          },
+          {
+            "$ref": "#/$defs/NetworkNodeIntegration"
+          },
+          {
+            "$ref": "#/$defs/TunnelIntegration"
+          },
+          {
+            "$ref": "#/$defs/NameResolutionIntegration"
+          },
+          {
+            "$ref": "#/$defs/DataGatheringIntegration"
+          },
+          {
+            "$ref": "#/$defs/Web3ScoreIntegration"
+          },
+          {
+            "$ref": "#/$defs/ExtensionIntegration"
+          },
+          {
+            "$ref": "#/$defs/LibraryIntegration"
+          },
+          {
+            "$ref": "#/$defs/StandardIntegration"
+          },
+          {
+            "$ref": "#/$defs/CatalogueIntegration"
+          },
+          {
+            "$ref": "#/$defs/DashboardIntegration"
+          },
+          {
+            "$ref": "#/$defs/SearchIntegration"
+          },
+          {
+            "$ref": "#/$defs/LinkSchemeIntegration"
+          },
+          {
+            "$ref": "#/$defs/AiAgentIntegration"
+          },
+          {
+            "$ref": "#/$defs/ProtocolIntegration"
+          }
+        ]
+      }
+    },
+    "package": {
+      "$ref": "#/$defs/PackageInfo"
+    },
+    "standards": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "widgets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/IntegrationWidget"
+      }
+    }
+  },
+  "required": [
+    "orivonApiVersion",
+    "id",
+    "name",
+    "version",
+    "entry",
+    "capabilities"
+  ],
+  "$defs": {
+    "AccountAlgorithm": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string"
+        },
+        "scheme": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "scheme",
+        "capabilities"
+      ]
+    },
+    "AccountContext": {
+      "type": "object",
+      "properties": {
+        "chain": {
+          "type": "string"
+        },
+        "network": {
+          "type": "string"
+        },
+        "maxPayloadSize": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "maxPayloadSize"
+      ]
+    },
+    "AccountDescriptor": {
+      "type": "object",
+      "properties": {
+        "algorithm": {
+          "$ref": "#/$defs/AccountAlgorithm"
+        },
+        "key": {
+          "$ref": "#/$defs/AccountKey"
+        },
+        "context": {
+          "$ref": "#/$defs/AccountContext"
+        }
+      },
+      "required": [
+        "algorithm",
+        "key",
+        "context"
+      ]
+    },
+    "AccountIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "account"
+        },
+        "descriptors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AccountDescriptor"
+          }
+        },
+        "hid": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HidDeviceFilter"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "descriptors"
+      ]
+    },
+    "AccountKey": {
+      "type": "object",
+      "properties": {
+        "keyList": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "held": {
+          "type": "string",
+          "enum": [
+            "here",
+            "device",
+            "elsewhere"
+          ]
+        },
+        "transport": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyList",
+        "held"
+      ]
+    },
+    "AddressListIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "address-list"
+        },
+        "codes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "codes"
+      ]
+    },
+    "AiAgentIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "ai-agent"
+        },
+        "panel": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "panel"
+      ]
+    },
+    "CatalogueIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "catalogue"
+        },
+        "feed": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "feed"
+      ]
+    },
+    "CryptoIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "crypto"
+        },
+        "codes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "codes"
+      ]
+    },
+    "DashboardIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "dashboard"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type"
+      ]
+    },
+    "DataGatheringIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "data-gathering"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "endpoint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "records"
+      ]
+    },
+    "ExtensionIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "extension"
+        },
+        "crx": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "crx",
+        "hash"
+      ]
+    },
+    "HidDeviceFilter": {
+      "type": "object",
+      "properties": {
+        "vendorId": {
+          "type": "number"
+        },
+        "productId": {
+          "type": "number"
+        },
+        "usagePage": {
+          "type": "number"
+        },
+        "usage": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "vendorId"
+      ]
+    },
+    "IntegrationNet": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "why"
+      ]
+    },
+    "IntegrationUse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "why"
+      ]
+    },
+    "IntegrationWidget": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "entry": {
+          "type": "string"
+        },
+        "minWidth": {
+          "type": "number"
+        },
+        "minHeight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "entry"
+      ]
+    },
+    "LibraryIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "library"
+        },
+        "library": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "library",
+        "module",
+        "hash"
+      ]
+    },
+    "LinkSchemeIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "link-scheme"
+        },
+        "schemes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "schemes"
+      ]
+    },
+    "NameCallContract": {
+      "type": "object",
+      "properties": {
+        "chainId": {
+          "type": "number"
+        },
+        "address": {
+          "type": "string"
+        },
+        "codeHash": {
+          "type": "string"
+        },
+        "implementation": {
+          "type": "object",
+          "properties": {
+            "address": {
+              "type": "string"
+            },
+            "codeHash": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "address",
+            "codeHash"
+          ]
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "functions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NameCallFunction"
+          }
+        }
+      },
+      "required": [
+        "chainId",
+        "address",
+        "codeHash",
+        "namespace",
+        "functions"
+      ]
+    },
+    "NameCallFunction": {
+      "type": "object",
+      "properties": {
+        "signature": {
+          "type": "string"
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "claim-name",
+            "give-name",
+            "set-record",
+            "clear-record",
+            "set-manager",
+            "clear-manager",
+            "set-primary",
+            "clear-primary",
+            "prepare-wrap",
+            "wrap",
+            "unwrap"
+          ]
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "const": "name"
+                  },
+                  "as": {
+                    "type": "string",
+                    "enum": [
+                      "label-bytes32",
+                      "dns-name",
+                      "name-string"
+                    ]
+                  }
+                },
+                "required": [
+                  "role",
+                  "as"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "const": "key"
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "const": "account"
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "const": "token"
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "const": "value"
+                  },
+                  "as": {
+                    "type": "string",
+                    "enum": [
+                      "address",
+                      "text",
+                      "contenthash",
+                      "bytes32"
+                    ]
+                  }
+                },
+                "required": [
+                  "role",
+                  "as"
+                ]
+              }
+            ]
+          }
+        },
+        "now": {
+          "$ref": "#/$defs/NameCallRead"
+        },
+        "nameOf": {
+          "$ref": "#/$defs/NameCallRead"
+        }
+      },
+      "required": [
+        "signature",
+        "shape",
+        "args"
+      ]
+    },
+    "NameCallRead": {
+      "type": "object",
+      "properties": {
+        "signature": {
+          "type": "string"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "name",
+              "key",
+              "signer",
+              "token"
+            ]
+          }
+        },
+        "returns": {
+          "type": "string",
+          "enum": [
+            "address",
+            "text",
+            "contenthash",
+            "bytes32",
+            "label-bytes32",
+            "dns-name",
+            "name-string"
+          ]
+        }
+      },
+      "required": [
+        "signature",
+        "args",
+        "returns"
+      ]
+    },
+    "NameResolutionIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "name-resolution"
+        },
+        "namespaces": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "codes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "contracts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NameCallContract"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "namespaces"
+      ]
+    },
+    "NetworkNodeIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "network-node"
+        },
+        "codes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "local": {
+          "type": "boolean"
+        },
+        "runner": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "codes"
+      ]
+    },
+    "PackageInfo": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "picture": {
+          "type": "string"
+        },
+        "gui": {
+          "type": "string"
+        },
+        "homepage": {
+          "type": "string"
+        }
+      }
+    },
+    "PaymentIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "payment"
+        },
+        "legs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "legs"
+      ]
+    },
+    "ProtocolIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "protocol"
+        },
+        "net": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationNet"
+          }
+        },
+        "schemes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "followsNames": {
+          "const": true
+        },
+        "loadingScreen": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "detail": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "schemes"
+      ]
+    },
+    "SearchIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "search"
+        },
+        "url": {
+          "type": "string"
+        },
+        "suggest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "url"
+      ]
+    },
+    "StandardIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "standard"
+        },
+        "code": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "code",
+        "module",
+        "hash"
+      ]
+    },
+    "TunnelIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "tunnel"
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "tcp",
+              "udp"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "kinds"
+      ]
+    },
+    "Web3ScoreIntegration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hosting": {
+          "type": "string",
+          "enum": [
+            "page",
+            "component",
+            "data"
+          ]
+        },
+        "entry": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "export": {
+          "type": "string"
+        },
+        "onTheFly": {
+          "type": "boolean"
+        },
+        "background": {
+          "const": true
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IntegrationUse"
+          }
+        },
+        "panel": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "type": {
+          "const": "web3-score"
+        },
+        "address": {
+          "type": "string"
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "address"
+      ]
+    }
+  }
+}
