@@ -3,6 +3,7 @@
 // a `<style>` element and of a `style` attribute.
 import { readPage } from '../bundle/page-read.ts'
 import type { PageElement } from '../bundle/page-read.ts'
+import { scriptKind } from '../bundle/page-script.ts'
 import type { OwnFilesUse } from '../words/reach.ts'
 import { cssAddresses } from './reach-css.ts'
 
@@ -16,6 +17,8 @@ export interface Reference {
   address: string
   line: number
   use: Use
+  /** Set when the address is the `src` of a `<script>` that runs, not a link that preloads a script: the pages rule says it, not this one, when the policy admits no other host. */
+  script?: true
 }
 
 export interface PageReading {
@@ -40,10 +43,16 @@ function linkUse (element: PageElement): Use {
   return rels.includes('preload') ? PRELOADED[(element.attrs.get('as') ?? '').toLowerCase()] ?? 'link' : 'link'
 }
 
+/** `script` for a `<script>` a browser runs, classic or module: the only kind whose address the pages rule says. */
+function runs (element: PageElement): { script?: true } {
+  const kind = scriptKind(element.attrs)
+  return kind === 'classic' || kind === 'module' ? { script: true } : {}
+}
+
 /** The attributes of an element whose value is an address, with what loading it is. */
-function addressesOf (element: PageElement): { name: string, use: Use }[] {
+function addressesOf (element: PageElement): { name: string, use: Use, script?: true }[] {
   switch (element.name) {
-    case 'script': return [{ name: 'src', use: 'script' }]
+    case 'script': return [{ name: 'src', use: 'script', ...runs(element) }]
     case 'iframe': return [{ name: 'src', use: 'frame' }]
     case 'img': case 'source': return [{ name: 'src', use: 'asset' }, { name: 'srcset', use: 'asset' }]
     case 'video': case 'audio': return [{ name: 'src', use: 'asset' }]
@@ -106,11 +115,11 @@ export function pageReferences (text: string): PageReading {
   for (const element of page.elements) {
     if (!element.html) continue
     const lineOfAttribute = (name: string): number => page.lineAt(element.spans.get(name)?.start ?? element.open?.start ?? 0)
-    for (const { name, use } of addressesOf(element)) {
+    for (const { name, use, script } of addressesOf(element)) {
       const value = element.attrs.get(name)
       if (value === undefined) continue
       const line = lineOfAttribute(name)
-      for (const address of name === 'srcset' ? srcsetAddresses(value) : [value.replace(LEADING_SPACE, '').trimEnd()]) if (address !== '') references.push({ address, line, use })
+      for (const address of name === 'srcset' ? srcsetAddresses(value) : [value.replace(LEADING_SPACE, '').trimEnd()]) if (address !== '') references.push(script === true ? { address, line, use, script } : { address, line, use })
     }
     if (element.name === 'base' && !sawBase && element.attrs.has('href')) {
       sawBase = true

@@ -12,6 +12,7 @@ import * as words from '../words.ts'
 import type { Context } from './context.ts'
 import { declaredServers, declares, declaresNet, scriptServers, serverOf } from './reach-net.ts'
 import type { Server } from './reach-net.ts'
+import { refusesOtherHostScripts } from './pages.ts'
 import { isRootAddress, pageReferences, sheetReferences } from './reach-refs.ts'
 import type { PageReading, Reference, Use } from './reach-refs.ts'
 
@@ -39,10 +40,11 @@ function rootFindings (file: string, reading: PageReading): Finding[] {
   return first === undefined ? [] : [warning(file, words.reachRootAddresses(roots.length, first.address, first.line))]
 }
 
-function noteServers (servers: Map<string, ServerUse>, file: string, references: readonly Reference[]): void {
-  for (const { address, line, use } of references) {
+/** `sayScripts` is false when the pages rule already says each `<script src>` of another server as a problem, so this one stays quiet about it. */
+function noteServers (servers: Map<string, ServerUse>, file: string, references: readonly Reference[], sayScripts: boolean): void {
+  for (const { address, line, use, script } of references) {
     const server = serverOf(address)
-    if (use === 'link' || server === undefined) continue
+    if (use === 'link' || server === undefined || (script === true && !sayScripts)) continue
     const named = servers.get(server.name) ?? { server }
     servers.set(server.name, named)
     if (use === 'asset') named.shown ??= { file, line }
@@ -83,6 +85,7 @@ export function reachRules (ctx: Context): Finding[] {
   const servers = new Map<string, ServerUse>()
   const scriptNames = new Map<string, string>()
   const looksAtScripts = !declaresNet(manifest)
+  const sayScripts = !refusesOtherHostScripts(ctx.target)
   const sizes = { total: 0, maps: 0 }
   const found: Finding[] = []
   for (const file of files) {
@@ -95,7 +98,7 @@ export function reachRules (ctx: Context): Finding[] {
     const reading = PAGE.test(file) ? pageReferences(decoder.decode(bytes)) : STYLE_SHEET.test(file) ? { references: sheetReferences(decoder.decode(bytes)), base: undefined } : undefined
     if (reading !== undefined) {
       found.push(...rootFindings(file, reading))
-      noteServers(servers, file, reading.references)
+      noteServers(servers, file, reading.references, sayScripts)
     } else if (looksAtScripts && SCRIPT.test(file)) {
       for (const name of scriptServers(decoder.decode(bytes))) if (!scriptNames.has(name)) scriptNames.set(name, file)
     }
