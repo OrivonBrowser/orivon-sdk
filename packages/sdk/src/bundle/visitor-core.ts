@@ -21,7 +21,7 @@ function core (): Core {
   if (loaded !== undefined) return loaded
   const listeners: ((event: { detail: { core?: Core } }) => void)[] = []
   const document = {
-    addEventListener: (_type: string, listener: (event: { detail: { core?: Core } }) => void) => { listeners.push(listener) },
+    addEventListener: (type: string, listener: (event: { detail: { core?: Core } }) => void) => { if (type === HAND_OVER) listeners.push(listener) },
     removeEventListener: () => undefined
   }
   vm.runInContext(visitorBytes('core.js').toString('utf8'), vm.createContext({ document }))
