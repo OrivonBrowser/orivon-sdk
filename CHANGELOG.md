@@ -281,11 +281,11 @@ All notable changes to this repository are recorded here. The format follows
   second to fit in place of four and a half, for the proxy and for `build`, and the fitted page is the same bytes.
 - `orivon-sdk dev` reaches the dev server where its wait found it, and says what it is waiting for. The wait keeps the loopback address that
   accepted its connection (`127.0.0.1` or `::1` for `localhost`), and the proxy tries that address first for every new connection, for a
-  page and for the hot-reload socket, then the others as before; it also takes the address from each answer, so a dev server that moves to
-  the other family is still reached. A connection to `localhost` has ten seconds to connect before the next address is tried beside it
+  page and for the hot-reload socket, then the others as before; an answer teaches the proxy an address only while it knows none (a proxy
+  started with no wait), so a dev server that moves to the other family is still reached, since the address is only the one tried first. A connection to `localhost` has ten seconds to connect before the next address is tried beside it
   (Node waits 250 ms, and a 300 ms stall of the program turned a connection to `::1` that had succeeded into `ETIMEDOUT`, which the proxy
-  answered with a 502), and a request that timed out before any byte of an answer came is sent once more, as a reset one is, unless it has a
-  body or the browser left. After ten seconds without an answer `dev` says, while the command it started still runs, that it is waiting for
+  answered with a 502), and a request that timed out before any byte of an answer came is sent once more, as a reset one is, unless it is not
+  a GET, HEAD or OPTIONS without a body, or the browser left. After ten seconds without an answer `dev` says, while the command it started still runs, that it is waiting for
   that command to listen at `dev.url` and names `dev.url` only as what to change if the command serves elsewhere; with `--no-run` it says what
   it said before. `docs/site-dev.md` and the dev server row of the skill's `traps.md` say both lines.
 - `orivon-sdk init` writes the project's own scripts, and says all a SvelteKit project needs. When a script of `package.json` holds the
@@ -370,14 +370,33 @@ All notable changes to this repository are recorded here. The format follows
   is answered and these two limits. Every line the proxy logs writes a character that is not printable ASCII as its code point (`<U+001B>`),
   as `preview` does for a request. A finding about a page names it by its path as the request wrote it (escaped, never decoded, with no
   query), cut at 100 characters with their total as `preview` cuts a request, and none is printed for a page that a page of another site
-  started loading (`Sec-Fetch-Site: cross-site`), so such a page cannot put a line of its own on the terminal or push the real lines off it;
-  a run prints the findings of its first fifty pages and then says once that it prints no more, which bounds what a browser that sends no
-  fetch metadata can make it print. A browser that leaves before the answer head is not asked for again, and no answer is piped into its closed
+  started loading (`Sec-Fetch-Site: cross-site`), whatever its path says, so such a page cannot put a line of its own on the terminal; a run
+  prints the findings of its first fifty pages that the browser says are its own (`same-origin`, `none`) and of twenty pages of its own for
+  every other request that is not another site's (`same-site`, no fetch metadata), then says once that it prints no more of each, so a page
+  on another port of this computer cannot spend the places of the developer's own pages. A browser that leaves before the answer head is not asked for again, and no answer is piped into its closed
   response; the connections kept to the dev server are bounded (64 open, 8 idle, an idle one ended after 30 seconds). An answer whose status
   line the proxy cannot write (a reason phrase with a control character) is a 502 on every path, where it ended the command, and the log
   says so with the dev server's status, once for each status and code, where it said the dev server did not answer and then that it answered
   again; a request with `Transfer-Encoding` reaches the dev server framed, where its body was read there as the start of another request.
   `docs/site-dev.md` says what `dev` does not protect: an injection your own server reflects into a page runs with the session's grant.
+- `orivon-sdk dev` prints a bounded number of lines whatever a request or a file chooses, and its proxy keeps the address its wait found. The
+  hint that names the file a page's `on...` attributes were moved into shows the name as a request is shown (escaped, never decoded, cut at 100
+  characters, as the finding's own page is): one request gave a line of 5,368 characters with a sentence of its own 2,400 spaces in. After
+  ten different values of one kind of line (a refused host, a refused origin, a refused fetch mode, an answer the proxy cannot write) one line
+  says that no more of that kind are printed, and after twenty stops of the dev server one line says that no more are said, so sixty hosts
+  or sixty origins give eleven lines. A request that names `Sec-Fetch-Site: cross-site` and fails on its way to the dev server (a form posted
+  with a large body to a route that answers at once, which gave a 502 and the lines "did not answer" and "answers again" at every round)
+  prints no line and changes nothing the proxy holds of the dev server, and neither does its answer; the developer's own next request says it
+  when the dev server is really down. The findings of the pages that the browser says are the developer's own (`same-origin`, `none`) and
+  those of every other request that is not another site's (`same-site`, no fetch metadata) are counted apart, fifty pages and twenty, each
+  with its own line when spent: after fifty requests from a page on another port of this computer, the developer's page is still named.
+  An answer teaches the proxy an address only while it knows none, and the wait's address replaces it: a restart of the dev server, while
+  another program answers the other loopback family at the same port, no longer moves every later request to that program. A lookup that
+  names no address is `ENOTFOUND` in every form a caller asks in (a list of no address made Node throw outside any handler), and every line
+  `dev` prints that carries a value of `orivon-sdk.json` shows what is not printable ASCII as its code point (a `dev.url` with an escape
+  sequence reached the terminal as one). `docs/site-dev.md` says that the proxy listens on `127.0.0.1` only (`localhost` works where it names
+  that address, `[::1]` does not), that a frame or an `<object>` of another site's page can learn whether an address answers, that a page on
+  another port of this computer is answered for everything, and what bounds each kind of line.
 
 ### Changed
 
