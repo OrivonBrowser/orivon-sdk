@@ -1,5 +1,6 @@
 // How the proxy reaches `localhost`: the addresses this computer names, then the loopback of the family it does not.
 import type { LookupAddress } from 'node:dns'
+import { connect } from 'node:net'
 import type { LookupFunction } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import { LOOPBACK_WINDOW_MS, lookupWithLoopbacks, reachUpstream } from '../src/dev/proxy-upstream.ts'
@@ -99,5 +100,46 @@ describe('the address where the dev server answered', () => {
     expect(upstream([V4], 'http://LocalHost.:5173').connecting().autoSelectFamilyAttemptTimeout).toBe(LOOPBACK_WINDOW_MS)
     expect(upstream([V4], 'http://dev.example.test:5173').connecting().autoSelectFamilyAttemptTimeout).toBeUndefined()
     expect(upstream([V4]).connecting()).toMatchObject({ host: 'localhost', port: 5173, autoSelectFamily: true })
+  })
+})
+
+describe('a lookup that names no address', () => {
+  /** What a caller asks in: every address, the first one, or every address of one family. */
+  const FORMS: [string, { all?: boolean, family?: number }][] = [['every address', { all: true }], ['one address', {}], ['every address of a family', { all: true, family: 4 }]]
+  const asked = (lookup: LookupFunction, options: { all?: boolean, family?: number }): Promise<string> =>
+    new Promise((done) => { lookup('dev.example.test', options, (error, address) => { done(error === null ? `an answer: ${JSON.stringify(address)}` : `error ${String((error as NodeJS.ErrnoException).code)}`) }) })
+  const answering = (error: Error | null): LookupFunction => (_host, _options, callback) => { callback(error, []) }
+
+  it.each(FORMS)('is ENOTFOUND when the lookup answers no error and no address, for a caller that asks for %s', async (_form, options) => {
+    const up = reachUpstream(new URL('http://dev.example.test:3000'), answering(null))
+    expect(await asked(up.connecting().lookup, options)).toBe('error ENOTFOUND')
+  })
+
+  it.each(FORMS)('is ENOTFOUND also where the dev server has been found, for a caller that asks for %s', async (_form, options) => {
+    const up = reachUpstream(new URL('http://dev.example.test:3000'), answering(null))
+    up.found('::1')
+    expect(await asked(up.connecting().lookup, options)).toBe('error ENOTFOUND')
+  })
+
+  it.each(FORMS)('keeps the error of a lookup that failed and named nothing, for a caller that asks for %s', async (_form, options) => {
+    const up = reachUpstream(new URL('http://dev.example.test:3000'), answering(Object.assign(new Error('x'), { code: 'ESERVFAIL' })))
+    expect(await asked(up.connecting().lookup, options)).toBe('error ESERVFAIL')
+  })
+
+  it('is what a connection to it ends in: an error the request can answer, where an empty list thrown inside the connection had nobody to catch it', async () => {
+    const later: LookupFunction = (_host, _options, callback) => { setImmediate(() => { callback(null, []) }) }
+    const socket = connect(reachUpstream(new URL('http://dev.example.test:9'), later).connecting())
+    const ended = await new Promise<string>((done) => {
+      socket.on('error', (error: NodeJS.ErrnoException) => { done(`error ${String(error.code)}`) })
+      socket.on('connect', () => { done('connected') })
+      setTimeout(() => { done('nothing in two seconds') }, 2000)
+    })
+    socket.destroy()
+    expect(ended).toBe('error ENOTFOUND')
+  })
+
+  it('is ENOTFOUND from the lookup that adds the loopbacks to localhost, for a family it has none of', async () => {
+    const lookup = lookupWithLoopbacks(resolver([]).lookup)
+    await expect(all(lookup, 'localhost', { family: 5 })).rejects.toMatchObject({ code: 'ENOTFOUND' })
   })
 })

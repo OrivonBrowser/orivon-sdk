@@ -3,7 +3,7 @@
 // site and is not the opening of a page, in the function that decides who a server on loopback answers. A request that says
 // nothing of the kind (a tool, an old browser), and any request from the page's own site, is answered as before.
 import { describe, expect, it } from 'vitest'
-import { requestRefusal } from '../src/host-guard.ts'
+import { askerOf, fromAnotherSite, requestRefusal } from '../src/host-guard.ts'
 import type { HostWords } from '../src/host-guard.ts'
 import * as words from '../src/words.ts'
 import { accepting, ask, DOCUMENT, front, frontUpgrades, open, page, pageWith, sources } from './dev-proxy-support.ts'
@@ -42,6 +42,25 @@ describe('the function the proxy and preview share', () => {
 
   it('judges the host first: a request for another name is told so, whatever else it says', () => {
     expect(requestRefusal(['Host', 'evil.example', 'Sec-Fetch-Site', 'cross-site', 'Sec-Fetch-Mode', 'no-cors'], say)?.sentence).toBe('foreign evil.example')
+  })
+})
+
+describe('who the browser says a request is from', () => {
+  it.each([
+    ['own', raw('Sec-Fetch-Site', 'same-origin')],
+    ['own', raw('Sec-Fetch-Site', 'none')],
+    ['own', raw('sec-fetch-site', 'None', 'Sec-Fetch-Site', 'same-origin')],
+    ['near', raw('Sec-Fetch-Site', 'same-site')],
+    ['near', raw()],
+    ['near', raw('Sec-Fetch-Site', '')],
+    ['near', raw('Sec-Fetch-Site', 'same-origin, same-site')],
+    ['near', raw('Sec-Fetch-Site', 'something-new')],
+    ['another', raw('Sec-Fetch-Site', 'cross-site')],
+    ['another', raw('Sec-Fetch-Site', 'same-origin, cross-site')],
+    ['another', raw('Sec-Fetch-Site', 'none', 'Sec-Fetch-Site', ' CROSS-SITE ')]
+  ] as const)('is %s for %j', (asker, headers) => {
+    expect(askerOf(headers)).toBe(asker)
+    expect(fromAnotherSite(headers)).toBe(asker === 'another')
   })
 })
 

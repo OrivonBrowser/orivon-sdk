@@ -13,6 +13,25 @@ export const devProxyUnwritable = (address: string, status: number, code: string
   `the dev server at ${address} answered ${String(status)}, but the proxy could not write that answer to the browser (${code}), so a 502 is sent in its place`
 /** Said once, in place of the findings of the pages after the first `pages`: a run prints those of the pages a developer opened first, and no more. */
 export const devProxyFindingsCapped = (pages: number): string => `the proxy has printed findings for ${counted(pages, 'page')}, so it prints no more for other pages in this run`
+/** What a kind of line the proxy prints for each different value is about, in the sentence that says the proxy prints no more of that kind. */
+const KINDS = {
+  host: 'requests addressed to a name that is not a loopback one, or to none',
+  origin: 'WebSockets opened from another origin',
+  mode: 'requests of another site\'s page that did not open a page',
+  unwritable: 'answers of the dev server that it could not write to the browser'
+} as const
+
+export type LineKind = keyof typeof KINDS
+
+/** Said once, in place of the lines of a kind after the first `count` different values of it: a run prints that many, and no more. */
+export const devProxyKindCapped = (kind: LineKind, count: number): string =>
+  `the proxy has printed ${String(count)} lines about ${KINDS[kind]}, one for each different value, so it prints no more of that kind in this run`
+/** Said once, in place of the findings of the pages after the first `pages` that something other than the developer's own page or the developer asked for. */
+export const devProxyNearFindingsCapped = (pages: number): string =>
+  `the proxy has printed findings for ${counted(pages, 'page')} that something other than your own site's page or you asked for (a page on another port of this computer, a client that sends no fetch metadata), so it prints no more for those in this run`
+/** Said once, in place of the lines that say the dev server stops answering and answers again, after the first `count` stops. */
+export const devProxyReachCapped = (address: string, count: number): string =>
+  `the dev server at ${address} has been found not answering ${counted(count, 'time')} in this run, so the proxy prints no more about whether it answers`
 export const devProxyNoManifest = 'this project has no manifest to answer with: its manifest source could not be read'
 export const devProxyManifestFailed = (reason: string): string => `the manifest source of this project could not be read: ${reason}`
 export const devProxyFailed = (reason: string): string => `the proxy failed on this request: ${reason}`

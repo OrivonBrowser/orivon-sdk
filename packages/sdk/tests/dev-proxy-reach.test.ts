@@ -137,6 +137,33 @@ describe('a first connection to the dev server that timed out', () => {
   })
 })
 
+describe('a request that is sent again after a connection that timed out', () => {
+  it.each(['GET', 'HEAD', 'OPTIONS'])('is a %s with no body', async (method) => {
+    const dev = await fake(says('answered'))
+    const named = names([V4], 1)
+    const proxy = await through(dev.port, named.lookup)
+    expect((await ask(proxy.port, '/', { method })).status).toBe(200)
+    expect(named.calls()).toBe(2)
+  })
+
+  it.each(['POST', 'PUT', 'DELETE', 'PATCH'])('is not a %s, with a body or without one', async (method) => {
+    const dev = await fake(says('answered'))
+    const named = names([V4], 1)
+    const proxy = await through(dev.port, named.lookup)
+    expect((await ask(proxy.port, '/', { method })).status).toBe(502)
+    expect(named.calls()).toBe(1)
+    expect(dev.seen).toEqual([])
+  })
+
+  it('is not a GET that has a body', async () => {
+    const dev = await fake(says('answered'))
+    const named = names([V4], 1)
+    const proxy = await through(dev.port, named.lookup)
+    expect((await ask(proxy.port, '/', { method: 'GET', body: 'x', headers: { 'content-length': '1' } })).status).toBe(502)
+    expect(named.calls()).toBe(1)
+  })
+})
+
 describe('the address where the dev server was found', () => {
   it.skipIf(!IPV6)('is where every new connection goes first: a program on 127.0.0.1 at the same port, which localhost names first, is not asked', async () => {
     const port = await unusedPort()
@@ -161,16 +188,54 @@ describe('the address where the dev server was found', () => {
     expect(await greeted(told)).toBe('the dev server')
   })
 
-  it.skipIf(!IPV6)('is learned from the answers: where a request was answered is where the next one goes first, and a refusal there falls back to the other addresses', async () => {
+  it.skipIf(!IPV6)('is taken from the first answer while none is known: the dev server on ::1 is asked first from then on, though localhost names 127.0.0.1 first, and a refusal there falls back to the other addresses', async () => {
     const port = await unusedPort()
     await fake(says('the dev server'), { host: '::1', port })
-    let other = await fake(says('another program'), { host: '127.0.0.1', port })
     const proxy = await through(port, names([V4, V6]).lookup)
-    expect(await post(proxy.port)).toBe('another program')
+    expect(await post(proxy.port)).toBe('the dev server')
+    let other = await fake(says('another program'), { host: '127.0.0.1', port })
+    expect(await post(proxy.port)).toBe('the dev server')
     await other.close()
     expect(await post(proxy.port)).toBe('the dev server')
     other = await fake(says('another program'), { host: '127.0.0.1', port })
     expect(await post(proxy.port)).toBe('the dev server')
+  })
+
+  it.skipIf(!IPV6)('is taken from no answer after the first: a restart of the dev server, while another program answers the other family at the same port, does not move the proxy to that program', async () => {
+    const port = await unusedPort()
+    let dev = await fake(says('the dev server'), { host: '127.0.0.1', port })
+    await fake(says('another program'), { host: '::1', port })
+    const proxy = await through(port, names([V4, V6]).lookup)
+    expect(await post(proxy.port)).toBe('the dev server')
+    await dev.close()
+    expect(await post(proxy.port)).toBe('another program')
+    dev = await fake(says('the dev server'), { host: '127.0.0.1', port })
+    expect(await post(proxy.port)).toBe('the dev server')
+    expect(await post(proxy.port)).toBe('the dev server')
+  })
+
+  it.skipIf(!IPV6)('is the one the wait found: four requests, a dev server that is gone for one of them, and the other family answering meanwhile, end where they began', async () => {
+    const port = await unusedPort()
+    let dev = await fake(says('the dev server'), { host: '127.0.0.1', port })
+    await fake(says('another program'), { host: '::1', port })
+    const proxy = await through(port, names([V4, V6]).lookup)
+    proxy.found('127.0.0.1')
+    const steps = [await post(proxy.port)]
+    await dev.close()
+    steps.push(await post(proxy.port))
+    dev = await fake(says('the dev server'), { host: '127.0.0.1', port })
+    steps.push(await post(proxy.port), await post(proxy.port))
+    expect(steps).toEqual(['the dev server', 'another program', 'the dev server', 'the dev server'])
+  })
+
+  it.skipIf(!IPV6)('is still the wait\'s to change: what it finds replaces what an answer taught', async () => {
+    const port = await unusedPort()
+    await fake(says('on ::1'), { host: '::1', port })
+    await fake(says('on 127.0.0.1'), { host: '127.0.0.1', port })
+    const proxy = await through(port, names([V4, V6]).lookup)
+    expect(await post(proxy.port)).toBe('on 127.0.0.1')
+    proxy.found('::1')
+    expect(await post(proxy.port)).toBe('on ::1')
   })
 
   it.skipIf(!IPV6)('is left for the other family when the dev server moves there between two requests, and reached again when it moves back', async () => {
