@@ -210,6 +210,22 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `init`, `check` and the pages of a site advise addresses written from the root, which is what Orivon, a name and a subdomain gateway serve,
+  and no longer print or count a setting for relative addresses as what every project does. A row of `src/frameworks.ts` says two things
+  apart: `staticSite`, what makes the framework write a static site (Next.js, Nuxt, SvelteKit and React Router have one, which `init` prints
+  as the line `For a static site:`), and `underPath`, what opens the site under a path such as a gateway's `/ipfs/<cid>/` as well, with what
+  that costs (held by `docs/site-frameworks.md`, printed by nothing); the field `relative` and the line `For relative asset addresses` are
+  gone. A row with a `build` prints one line `Addresses:`, the same for each, that points to that page; `plain` keeps its own advice. No row's
+  command applies such a setting: Parcel's `build` is `parcel build <entry>` (it was `parcel build <entry> --public-url ./`), and the Nuxt
+  row needs no `NUXT_APP_BASE_URL`, with which the second page of a project is not built. The routing lines say what was seen: with addresses
+  from the root a history router's `/inbox/42` loads typed and reloaded, in `preview` and installed; with relative ones only a route of one
+  part does; under a gateway's `/ipfs/<cid>/` no history router showed a route with either; a Nuxt reload of a second page ends on the first.
+  `check` says addresses from the root once for the whole site, as a hint with the first address, its file and its line, never a warning, and
+  counts no link of a page (`<a href="/about">`); in a project with a `build` it hints once at an entry page whose own scripts or style
+  sheets are relative, since an address of more than one part with no file of its own does not load them; and it says of `_redirects`, apart
+  from the files of other hosts, that Orivon does not read it and that a gateway which serves the site at a subdomain or a name does.
+  `docs/site-publishing.md` gains a part on deep links in another browser (seen with Kubo 0.43.2); the routing and frameworks pages say each
+  fact once, and the part "What `dev` showed" moved from the frameworks page to the start page.
 - `check` and `build` stay quiet about what a framework's own build always holds, so a line that is left is one the developer can act on.
   The hint about servers that scripts name lists `https://` addresses that start a string (`fetch("https://api.acme.dev/v1")`,
   `const API = "https://api.acme.dev"`) and leaves out an address in the middle of a string, the value of an `href` or `link`, and the
