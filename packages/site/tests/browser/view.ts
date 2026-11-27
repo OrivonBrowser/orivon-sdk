@@ -150,9 +150,13 @@ export async function styleOf (page: Page, selector: string, properties: string[
   }, [selector, properties, pseudo ?? null])
 }
 
-/** Presses the control with `data-id` or the tool with a class, as a visitor does. */
+/**
+ * Presses the control with `data-id` or the tool with a class, as a visitor does, and returns once the click is made. It does not wait
+ * for what the browser does with a link afterwards: for `orivon:` there is no program to handle it, the navigation never commits, and
+ * the driver would wait for it until the click times out. A test waits for the state it names.
+ */
 export async function press (page: Page, name: string): Promise<void> {
-  await page.locator(`orivon-gate [data-id="${name}"], orivon-gate .${name}`).first().click({ timeout: 10000 })
+  await page.locator(`orivon-gate [data-id="${name}"], orivon-gate .${name}`).first().click({ timeout: 10000, noWaitAfter: true })
 }
 
 /** Sleeps in the test, for waits that are the thing under test. */

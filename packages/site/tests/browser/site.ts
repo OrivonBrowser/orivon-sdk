@@ -31,12 +31,15 @@ export interface SiteOptions {
   headers?: Record<string, string>
   /** Files of the site beside the gate: a path under the prefix, its text and type. */
   files?: Record<string, string>
-  /** How long a response is held back, by path under the prefix. */
-  delays?: Record<string, number>
+  /**
+   * How long a response is held back, by path under the prefix: a time in milliseconds, which the page sits through, or `'held'`, which
+   * lasts until the test calls `site.release(path)` (or the site closes), so a state the test needs lasts as long as the test does.
+   */
+  delays?: Record<string, number | 'held'>
   /** The whole index page, in place of the one built from the other options. */
   html?: string
-  /** The page arrives slowly: what comes before the first `after` is sent at once and the rest `ms` later, so a test can look at a document still being read. */
-  stall?: { after: string, ms: number }
+  /** The page arrives slowly: what comes before the first `after` is sent at once and the rest is held until `site.release('stall')`, or sent `ms` later where a time is given, so a test can look at a document still being read. */
+  stall?: { after: string, ms?: number }
 }
 
 export interface Logged { path: string, referer: string | undefined, dest: string | undefined }
@@ -47,8 +50,10 @@ export interface Site {
   url: string
   /** Every request the site answered, in order. */
   requests: Logged[]
-  /** When each held-back response was sent, by path under the prefix: a test reads it to know a file had not arrived yet. */
+  /** When each held-back response was sent, by path under the prefix and `stall` for the rest of a stalled page: a test reads it to know a file had not arrived yet. */
   sent: Record<string, number>
+  /** Lets a held response go: a path of `delays` or `'stall'`. Every request waiting for it goes, and a later one is answered at once. */
+  release: (name: string) => void
   close: () => Promise<void>
 }
 
@@ -107,6 +112,14 @@ export async function serveSite (options: SiteOptions = {}): Promise<Site> {
   for (const [path, body] of Object.entries(options.files ?? {})) files.set(path, { type: TYPES[path.split('.').pop() as string] ?? 'text/plain', body })
 
   const pending = new Set<NodeJS.Timeout>()
+  const released = new Set<string>()
+  const waiting = new Map<string, Array<() => void>>()
+  /** Runs `go` after `ms`, or, for `'held'`, once the test has released `name`. */
+  const after = (name: string, ms: number | 'held', go: () => void): void => {
+    if (ms !== 'held') { pending.add(setTimeout(go, ms)); return }
+    if (released.has(name)) go()
+    else waiting.set(name, [...(waiting.get(name) ?? []), go])
+  }
   const answer = (request: IncomingMessage, response: ServerResponse): void => {
     const path = (request.url ?? '/').split('?')[0] as string
     const decoded = plain(path)
@@ -124,11 +137,11 @@ export async function serveSite (options: SiteOptions = {}): Promise<Site> {
       if (stall === undefined || served.body !== index) { response.end(served.body); return }
       const cut = Math.max(0, index.indexOf(stall.after))
       response.write(index.slice(0, cut))
-      pending.add(setTimeout(() => { sent['stall'] = Date.now(); response.end(index.slice(cut)) }, stall.ms))
+      after('stall', stall.ms ?? 'held', () => { sent['stall'] = Date.now(); response.end(index.slice(cut)) })
     }
     const delay = inside === undefined ? undefined : options.delays?.[inside]
     if (delay === undefined || inside === undefined) send()
-    else pending.add(setTimeout(() => { sent[inside] = Date.now(); send() }, delay))
+    else after(inside, delay, () => { sent[inside] = Date.now(); send() })
   }
 
   const server: Server = createServer(answer)
@@ -139,8 +152,14 @@ export async function serveSite (options: SiteOptions = {}): Promise<Site> {
     url: `${origin}${prefix}/`,
     requests,
     sent,
+    release: (name) => {
+      released.add(name)
+      for (const go of waiting.get(name) ?? []) go()
+      waiting.delete(name)
+    },
     close: async () => {
       for (const timer of pending) clearTimeout(timer)
+      waiting.clear()
       server.closeAllConnections()
       await new Promise<void>((resolve) => { server.close(() => { resolve() }) })
     }

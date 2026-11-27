@@ -40,3 +40,23 @@ tab behind its own prompt after an `orivon:` link, so only the tests that never 
 per state, `<engine>-<state>-<width>-<scheme>.png`, and `ORIVON_GATE_FACTS=<file>` collects what an engine did where that is a finding, not a pass. A
 test that waits for a real timer (the 2.5 s of "Did Orivon open?", the 3 s of a slow stylesheet) reads what the page recorded or what the site server sent,
 not what the browser can be asked from outside, so a busy machine does not fail it.
+
+### How a test holds a state
+
+The browser tests run on a server that is often busy, so a test never counts on a clock to keep a state: it holds the state itself and then waits for the page
+to show it.
+
+- **The site server holds it.** `delays: { '/path': 'held' }` keeps a response back, and `stall: { after }` keeps the rest of the page back, until the test calls
+  `site.release(name)` (`'stall'` for the page); closing the site ends them too. A number in `delays` is for a test that waits for the document or the file
+  through the browser (`open` returns when the document is read), never one that looks at the page meanwhile.
+- **The page holds it.** A timer of the gate's own, which the server cannot reach, is kept from firing by an init script (`HOLD_LONG_TIMERS` in
+  `hold-true.test.ts`), and a state is checked where the page is in it (`GATE_STARTS` records the document's `readyState` when the gate starts), not by
+  timing a press against a delay. Where an engine cannot reach the state, the test says so and records what the engine did: Firefox and WebKit keep an
+  `async` script until the parser is free, so an async gate tag never starts there with the document still being read.
+- **A press is a press.** `press` clicks and returns: it does not wait for what the browser does with a link afterwards (no program handles `orivon:`, so
+  that navigation never commits). The test waits for the state it names: a line, a `data-state`, a marker, an address.
+- **A pause is for "nothing happens".** `pause` belongs where the test is about nothing happening for that long (no reload, no card, no script). It never
+  bounds a state that a delay, a stall or a timer of the page can end, and it is never the way to wait for something that will happen.
+- **A wait for something that will happen has a state to wait for.** Its timeout is a limit for a loaded machine, not the length of the state.
+
+`site-server.test.ts` needs no browser and holds what `site.ts` promises about a held response.
