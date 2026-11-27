@@ -159,6 +159,7 @@ describe('the sentences the command line prints', () => {
     expect(words.devServerSignalled('SIGKILL')).toBe('Your dev server was ended by SIGKILL, so the proxy is closed.')
     expect(words.devNoDevSection).toBe('orivon-sdk.json has a build and no dev section: add dev.command, the command that starts your dev server, and dev.url, the address it answers at (orivon-sdk init writes both for the framework it detects); orivon-sdk build and then orivon-sdk preview need no dev server')
     expect(words.devPortInUse(4780)).toBe('port 4780 on 127.0.0.1 is in use, so nothing was started: stop what holds it, or set dev.port in orivon-sdk.json to another (Orivon keeps a site\'s grant for its address, so a changed port asks again)')
+    expect(words.devAddressTaken('http://localhost:5173')).toBe('something already answers at http://localhost:5173, so nothing was started: stop it, or run orivon-sdk dev --no-run when it is your own dev server (a dev server started now would move to another port, and the proxy would serve what already answers there as your site)')
     expect(words.devListenFailed(4780, 'EACCES')).toBe('cannot listen on 127.0.0.1:4780: EACCES')
     expect(words.devServerNotStarted('vite', 'spawn /bin/sh ENOENT')).toBe('dev.command "vite" could not be started: spawn /bin/sh ENOENT')
     expect(words.devServerEndedFirst('vite', 3, 'http://localhost:5173')).toBe('dev.command "vite" exited with 3 before anything answered at http://localhost:5173: fix what it printed above, then run orivon-sdk dev again')

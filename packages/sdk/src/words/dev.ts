@@ -48,6 +48,9 @@ export const devServerSignalled = (signal: string): string => `Your dev server w
 export const devNoDevSection = 'orivon-sdk.json has a build and no dev section: add dev.command, the command that starts your dev server, and dev.url, the address it answers at (orivon-sdk init writes both for the framework it detects); orivon-sdk build and then orivon-sdk preview need no dev server'
 export const devPortInUse = (port: number): string =>
   `port ${String(port)} on 127.0.0.1 is in use, so nothing was started: stop what holds it, or set dev.port in orivon-sdk.json to another (Orivon keeps a site's grant for its address, so a changed port asks again)`
+/** What stops `dev` when something already answers at `dev.url` and the dev server is to be started: it would move to another port, and the proxy would serve what answers there as the site. */
+export const devAddressTaken = (url: string): string =>
+  `something already answers at ${url}, so nothing was started: stop it, or run orivon-sdk dev --no-run when it is your own dev server (a dev server started now would move to another port, and the proxy would serve what already answers there as your site)`
 export const devListenFailed = (port: number, reason: string): string => `cannot listen on 127.0.0.1:${String(port)}: ${reason}`
 export const devServerNotStarted = (command: string, reason: string): string => `dev.command ${shown(command)} could not be started: ${reason}`
 export const devServerEndedFirst = (command: string, code: number, url: string): string =>
