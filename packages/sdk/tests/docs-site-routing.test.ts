@@ -12,7 +12,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { isBundled, walkSite } from '../src/bundle/walk.ts'
 import { loadCompat } from '../src/compat.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
-import { answerRequest, holdSite } from '../src/preview/answer.ts'
+import { answerRequest, holdSite, nearerFile } from '../src/preview/answer.ts'
 import type { Answer, Held } from '../src/preview/answer.ts'
 import * as words from '../src/words.ts'
 
@@ -180,6 +180,15 @@ describe('site-routing.md, what preview prints and which Orivon the table is', (
   it('shows the line preview prints for a route, and for a file the folder lacks, as its words write them', async () => {
     const text = await page()
     for (const line of [words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute), words.previewRequest('GET', '/missing.js', 404)]) expect(text, line).toContain(line)
+  })
+
+  it('says `preview` names, once, the file a page asked for below a route that the site holds nearer the root, and `build` writes its own addresses to match each page', async () => {
+    const text = await page()
+    for (const part of ['`preview` says so once when it answers that 404 for a file the site holds nearer the root', 'from the root for a page whose own files are, and relative for every other ([what it writes](visitor-page.md#what-build-writes))']) expect(text, part).toContain(part)
+    expect(nearerFile(MAIN, '/inbox/assets/app.js', new Headers())).toBe('assets/app.js')
+    expect(nearerFile(MAIN, '/inbox/42/docs/a%20b.css?v=1', new Headers())).toBe('docs/a b.css')
+    expect(nearerFile(MAIN, '/inbox/missing.js', new Headers())).toBeUndefined()
+    expect(nearerFile(MAIN, '/inbox/assets/app.js', new Headers(PAGE_LOAD))).toBeUndefined()
   })
 
   it('says `dev` passes every address but the manifest through to the dev server, as the page of the commands says', async () => {

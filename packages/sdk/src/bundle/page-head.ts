@@ -45,8 +45,45 @@ export function baseFolder (href: string, pageFolder: string): string | undefine
 /** What leads from a page that resolves against `folder` up to the site's root: `../` for each folder down. */
 export const rootPrefix = (folder: string): string => '../'.repeat(folder.split('/').length - 1)
 
+/**
+ * How an address the SDK writes into a page (the visitor page's two scripts, the link to the manifest) leads to the site's root: `root` begins with one
+ * `/` and holds wherever the page is answered, which is the entry's whole use for an address that names no file (`/inbox/42`); `relative` climbs with
+ * `../` and holds only at the address of the page's own file. A page whose own files are written from the root loses them at once under a path, so
+ * `root` costs it nothing; every other page keeps the form that holds under a path.
+ */
+export type AddressForm = 'root' | 'relative'
+
+/** The address of the file at `path`, from the site's root, as a page that resolves against `folder` writes it in `form`: the one place the SDK's own addresses are made. */
+export const siteAddress = (path: string, folder: string, form: AddressForm = 'relative'): string => (form === 'root' ? `/${path}` : `${rootPrefix(folder)}${path}`)
+
 /** The address of the site's manifest from a page that resolves against `folder`. */
-export const manifestHref = (folder: string): string => `${rootPrefix(folder)}${MANIFEST_PATH}`
+export const manifestHref = (folder: string, form: AddressForm = 'relative'): string => siteAddress(MANIFEST_PATH, folder, form)
+
+/** Whether an address begins at the root of its origin: with one `/`. `//` and `/\` begin another host, and a browser drops leading blanks and every tab and line end. */
+export function beginsAtRoot (address: string): boolean {
+  const text = address.replace(/^[\0-\x20]+/, '').replace(/[\t\n\r]/g, '')
+  return text.startsWith('/') && text[1] !== '/' && text[1] !== '\\'
+}
+
+/** The address of a file the page loads as its own code or style: a script's `src`, and the `href` of a style sheet, a module preload, or a preload of a script or a style sheet. */
+function ownAddressOf (element: PageElement): string | undefined {
+  if (!element.html) return undefined
+  if (element.name === 'script') return element.attrs.get('src')
+  if (element.name !== 'link') return undefined
+  const rel = relOf(element)
+  const as = (element.attrs.get('as') ?? '').toLowerCase()
+  return rel.includes('stylesheet') || rel.includes('modulepreload') || (rel.includes('preload') && (as === 'script' || as === 'style')) ? element.attrs.get('href') : undefined
+}
+
+/**
+ * The form the SDK's own addresses take in a page: `root` when one of the page's own scripts or style sheets begins at the root, or when a `<base>`
+ * that resolves to the site's root (`baseDir` is its folder, undefined where it leads outside the site) is itself written from the root; `relative`
+ * for every other page, one with no script and no style sheet included. Icons, links and images are not the page's own files and decide nothing.
+ */
+export function addressFormOf (elements: readonly PageElement[], base: PageElement | undefined, baseDir: string | undefined): AddressForm {
+  if (base !== undefined && baseDir === '' && beginsAtRoot(base.attrs.get('href') ?? '')) return 'root'
+  return elements.some((element) => beginsAtRoot(ownAddressOf(element) ?? '')) ? 'root' : 'relative'
+}
 
 /** Whether the address `href` names leads, from a page that resolves against `folder`, to the file at `path` from the site's root. */
 export function leadsTo (href: string, folder: string, path: string): boolean {

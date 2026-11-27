@@ -57,6 +57,7 @@ The visitor page hands Orivon the address the visitor is on when it maps to one 
 - **`address`** is a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name. An `https://` address, or a path after the name, is refused. Name it with a name, not a CID, since it is part of the bundle ([site-publishing.md](site-publishing.md#the-address-of-the-visitor-page)). With none on an ordinary domain the page offers the download and a copy of the address, and `check` hints when a project with a build names none.
 - **`mount`** starts with `/` and holds no `?` or `#`. It is left out of the address Orivon opens.
 - Each is refused when the visitor page itself would not take it.
+- **A gateway path** whose name holds an escaped letter, digit or one of `-._~` (`/ipfs/bafy%62...`) is read as the plain character, and no other escape is.
 
 ## What `build` writes
 
@@ -66,7 +67,7 @@ The visitor page hands Orivon the address the visitor is on when it maps to one 
 <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js" data-address="mysite.eth"></script>
 ```
 
-  A page in a folder takes one `../` before `orivon-gate` for each folder a page stands in. The tags are classic scripts, never `async`, `defer` or `type="module"`.
+  A page in a folder takes one `../` before `orivon-gate` for each folder a page stands in. A page whose own scripts or style sheets begin with `/`, or that has a `<base href="/">`, has its tags and its link to the manifest from the root (`/orivon-gate/core.js`, `/orivon-gate/gate.js`, `/.well-known/orivon.json`), so a router's entry answered at `/inbox/42` finds them: the relative form is lost there, as that page's own relative files are, and the root form is lost under a gateway path (`/ipfs/<cid>/`), where such a page's own files are lost too. The tags are classic scripts, never `async`, `defer` or `type="module"`.
 - A folder `orivon-gate` in the build output with other content, and a page that already loads `orivon-gate/gate.js`, are refused with nothing written. `check` reads none of the visitor page's own files as yours.
 - `build.json` records the mode, the address, the mount and a digest of the five files, so `check`, `hash` and `pack` say to run `build` again when one changes, a newer SDK's files included ([cli-site.md](cli-site.md#a-site-that-was-not-built-from-this-project)).
 - A site with no `build` carries the visitor page itself: the `site` template has it, and `init` in a plain HTML project copies the five files into `<site>/orivon-gate/` and prints the two tags to add, editing no page. `check` hints on each page that has none (not when `gate` is `off`) and warns of a file of the five that a page carrying them lacks; `doctor` names a file that differs from the package's.
@@ -94,18 +95,10 @@ In another browser, in mode `page`:
 Not promised:
 
 - **That no file of the site is fetched.** The browser may fetch the site's own files ahead of the visitor page and never runs them: the preload scanner did in all three engines, so a visitor's network panel shows them.
-- **That the download page learns nothing of the site.** Its address holds the name and the path of the site, and no more is promised; Open in Orivon carries the whole address, to the visitor's own computer.
+- **That the download page learns nothing of the site.** Its address holds the name and the path of the site and never the query or the fragment; Open in Orivon carries the whole address, to the visitor's own computer.
 - **The look.** It is provisional, and a built site keeps the one it was built with.
 
-## Not measured
-
-*Provisional*, each with what would settle it:
-
-- **Which browsers tell a page that nothing took the `orivon:` link, on which systems.** `MEASURED` in `core.js` is empty, so no page starts the download by itself (the state "Orivon is not installed. Starting the download..." is never reached), and every page asks "Did Orivon open?" after 2.5 seconds, a wait that is a guess. A run in real browsers on Windows and macOS with Orivon installed and not would settle both.
-- **Engines.** Chromium, Firefox and WebKit as Linux builds (Playwright's WebKit, not Safari), in a headless driver. Full Chromium holds a tab behind its own prompt after an `orivon:` link, so the press of Open is not run in it. Safari, Windows and macOS engines and a real phone are not run. A visitor's own style sheet that hides the visitor page is not run: the tests use the site's.
-- **The download page.** That `https://latest.orivonstack.com/` reads `#open=` is not held by a test of this repository.
-
-What a visitor sees, the attributes and the files are in the [contract](../packages/site/gate/README.md); what `check` says of a page is in [site-checking.md](site-checking.md); to place the page in a project, start at [site-getting-started.md](site-getting-started.md).
+What a visitor sees, the attributes and the files are in the [contract](../packages/site/gate/README.md); what `check` says of a page is in [site-checking.md](site-checking.md); what is not measured, with what would settle it, is in [the tests' page](../packages/site/tests/README.md#not-measured); to place the page in a project, start at [site-getting-started.md](site-getting-started.md).
 
 ---
 

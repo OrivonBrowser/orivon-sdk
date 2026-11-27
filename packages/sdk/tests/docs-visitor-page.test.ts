@@ -14,6 +14,7 @@ import * as words from '../src/words.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 const page = (): Promise<string> => readFile(join(ROOT, 'docs', 'visitor-page.md'), 'utf8')
+const read = (path: string): Promise<string> => readFile(join(ROOT, path), 'utf8')
 const CID = 'bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi'
 
 interface Place { hostname: string, pathname: string, search: string, hash: string }
@@ -88,7 +89,8 @@ describe('visitor-page.md, what a visitor sees', () => {
 
   it('quotes the heading, the words of copying, of a browser that keeps no choice and of the card, and the state that is never reached', async () => {
     const text = await page()
-    for (const key of ['title', 'copied', 'selected', 'stuck', 'card', 'notInstalled']) expect(text, key).toContain(`"${ascii(word(key))}"`)
+    for (const key of ['title', 'copied', 'selected', 'stuck', 'card']) expect(text, key).toContain(`"${ascii(word(key))}"`)
+    expect(await read('packages/site/tests/README.md'), 'notInstalled, which the section of what is not measured quotes').toContain(`"${ascii(word('notInstalled'))}"`)
     expect(core.viewOf('not-installed', { link: LINK, name: '' }).line).toBe(word('notInstalled'))
   })
 
@@ -97,6 +99,9 @@ describe('visitor-page.md, what a visitor sees', () => {
     const whole = core.linkFor('mysite.eth/docs/a?x=1#top') as string
     expect(whole).toBe('orivon:open?u=mysite.eth%2Fdocs%2Fa%3Fx%3D1%23top')
     expect(core.downloadFor(core.linkFor('mysite.eth/docs/a'))).toBe('https://latest.orivonstack.com/#open=mysite.eth%2Fdocs%2Fa')
+    expect(core.downloadFor(whole)).toBe('https://latest.orivonstack.com/#open=mysite.eth%2Fdocs%2Fa')
+    expect(core.downloadFor(core.linkFor('mysite.eth/docs/a?x=1'))).toBe('https://latest.orivonstack.com/#open=mysite.eth%2Fdocs%2Fa')
+    expect(core.downloadFor(core.linkFor('mysite.eth#top'))).toBe('https://latest.orivonstack.com/#open=mysite.eth')
     expect(core.downloadFor(core.linkFor('mysite.eth'))).toBe('https://latest.orivonstack.com/#open=mysite.eth')
     expect(core.downloadFor(undefined)).toBe('https://latest.orivonstack.com/')
     const gate = readFileSync(join(ROOT, 'packages', 'site', 'gate', 'gate.js'), 'utf8')
@@ -183,6 +188,16 @@ describe('visitor-page.md, address and mount', () => {
     expect(gates).toContainEqual({ address: 'mysite.eth', mount: '/repo' })
   })
 
+  it('reads an escaped letter or digit in the name of a gateway path as the plain character, and no other escape', async () => {
+    expect(await page()).toContain('- **A gateway path** whose name holds an escaped letter, digit or one of `-._~` (`/ipfs/bafy%62...`) is read as the plain character, and no other escape is.')
+    const target = (name: string): string | undefined => core.targetOf(at(`https://ipfs.io/ipfs/${name}/docs/`), {})
+    expect(CID.startsWith('bafyb')).toBe(true)
+    expect(target(CID.replace('bafyb', 'bafy%62'))).toBe(`ipfs://${CID}/docs/`)
+    expect(target(CID.replace('bafyb', 'bafy%62'))).toBe(target(CID))
+    expect(core.mountOf(at(`https://ipfs.io/ipfs/${CID.replace('bafyb', 'bafy%62')}/`), {})).toBe(`/ipfs/${CID}`)
+    expect(target(CID.replace('bafyb', 'bafy%2f'))).toBeUndefined()
+  })
+
   it('refuses an address with a path or an https address, and a mount that is no path, as the page would', () => {
     const refused = (gate: string): string[] => parseConfig(`{ "sdk": 1, "gate": ${gate} }`).findings.map((finding) => finding.what)
     expect(refused('{ "address": "mysite.eth/about" }')).toEqual([words.configGateAddress('mysite.eth/about')])
@@ -210,6 +225,21 @@ describe('visitor-page.md, what build writes', () => {
     expect(visitorTags('', { mode: 'page', address: 'mysite.eth' })).not.toMatch(/async|defer|module/)
     expect(text).toContain('never `async`, `defer` or `type="module"`')
     expect(text).toContain(words.buildVisitor(1, 'page'))
+  })
+
+  it('has the tags and the link from the root for a page whose own files are written so, and relative for every other, as build writes them', async () => {
+    const text = await page()
+    for (const part of ['A page whose own scripts or style sheets begin with `/`, or that has a `<base href="/">`, has its tags and its link to the manifest from the root (`/orivon-gate/core.js`, `/orivon-gate/gate.js`, `/.well-known/orivon.json`), so a router\'s entry answered at `/inbox/42` finds them', 'the root form is lost under a gateway path (`/ipfs/<cid>/`), where such a page\'s own files are lost too']) expect(text, part).toContain(part)
+    expect(visitorTags('docs/', { mode: 'card' }, 'root')).toBe('<script src="/orivon-gate/core.js"></script><script src="/orivon-gate/gate.js" data-mode="card"></script>')
+    const fitted = (head: string): string => fitPage(`<!doctype html><html><head><title>t</title>${head}</head><body></body></html>`, 'inbox/index.html', visitorOptions({ mode: 'page', address: 'mysite.eth' })).text
+    for (const head of ['<script type="module" src="/assets/app.js"></script>', '<link rel="stylesheet" href="/app.css">', '<base href="/"><script src="./app.js"></script>']) {
+      expect(fitted(head), head).toContain('<script src="/orivon-gate/core.js"></script><script src="/orivon-gate/gate.js" data-address="mysite.eth"></script>')
+      expect(fitted(head), head).toContain('<link rel="orivon-manifest" href="/.well-known/orivon.json">')
+    }
+    for (const head of ['<script src="./assets/app.js"></script>', '<p>nothing to load</p>']) {
+      expect(fitted(head), head).toContain('<script src="../orivon-gate/core.js"></script>')
+      expect(fitted(head), head).toContain('<link rel="orivon-manifest" href="../.well-known/orivon.json">')
+    }
   })
 
   it('places the tags ahead of the first script and stylesheet of a page and the text first in its body, and changes no other byte', () => {
@@ -310,14 +340,23 @@ describe('visitor-page.md, what is promised', () => {
     expect(await page()).toContain("under the site's gateway path, which keeps two sites of one gateway origin apart as a convenience, not a boundary: another page of that origin can write it")
   })
 
-  it('says the download address holds the name and the path of the site and no more is promised, the link being the one that carries the whole address', async () => {
-    expect(await page()).toContain("**That the download page learns nothing of the site.** Its address holds the name and the path of the site, and no more is promised; Open in Orivon carries the whole address, to the visitor's own computer.")
+  it('says the download address holds the name and the path of the site and never the query or the fragment, the link being the one that carries the whole address', async () => {
+    expect(await page()).toContain("**That the download page learns nothing of the site.** Its address holds the name and the path of the site and never the query or the fragment; Open in Orivon carries the whole address, to the visitor's own computer.")
+    expect(core.downloadFor(core.linkFor('mysite.eth/docs/a?x=1#top'))).toBe('https://latest.orivonstack.com/#open=mysite.eth%2Fdocs%2Fa')
   })
 
   it('says a visitor\'s own style sheet is not run, since the engines of the driver take none', async () => {
     const hold = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'browser', 'hold-true.test.ts'), 'utf8')
     expect(hold).toContain("starts the site where a style of the visitor\\'s own, which outranks every style of a page, hides the gate (where the engine takes one from its profile)")
-    expect(await page()).toContain("A visitor's own style sheet that hides the visitor page is not run: the tests use the site's.")
+    expect(await read('packages/site/tests/README.md')).toContain("A visitor's own style sheet that hides the visitor page is not run: the tests use the site's.")
+  })
+
+  it('leaves what is not measured to the tests\' page, which holds the section whole, and points to it', async () => {
+    const tests = await read('packages/site/tests/README.md')
+    const section = tests.slice(tests.indexOf('## Not measured'))
+    for (const part of ['*Provisional*, each with what would settle it:', '`MEASURED` in `core.js` is empty', "(Playwright's WebKit, not Safari)", 'That `https://latest.orivonstack.com/` reads `#open=` is not held by a test of this repository.']) expect(section, part).toContain(part)
+    expect(await page()).not.toContain('## Not measured')
+    expect(await page()).toContain('what is not measured, with what would settle it, is in [the tests\' page](../packages/site/tests/README.md#not-measured)')
   })
 
   it('says the browser may fetch the site\'s files ahead and never run them, and that what is not measured is provisional', async () => {

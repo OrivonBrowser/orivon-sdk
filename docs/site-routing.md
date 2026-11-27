@@ -46,7 +46,7 @@ A router that writes `/inbox/42` in the address bar (the history API) works: a r
 
 - Your own request for the same address is not a page load: `fetch('/inbox/42')` is answered 404.
 - A route whose last part has a dot (`/people/jane.doe`, `/v1.2`) is read as a file name and answered 404 to a page load. Put the value in the query (`/people?name=jane.doe`) or after the `#`.
-- The entry is `index.html` unless the manifest's `entry` names another ([cli-site.md](cli-site.md#build)). It is what every route starts, so it must load the whole app.
+- The entry is `index.html` unless the manifest's `entry` names another ([cli-site.md](cli-site.md#build)). It is what every route starts, so it must load the whole app. At an address of more than one part, a file a page writes relative to itself is asked for below that address: `preview` says so once when it answers that 404 for a file the site holds nearer the root, and `build` writes the visitor page's own addresses from the root for a page whose own files are, and relative for every other ([what it writes](visitor-page.md#what-build-writes)).
 
 A hash router (`/#/about`) needs none of this: the root is answered and your router reads what follows. It works however the site is opened.
 

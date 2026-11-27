@@ -43,7 +43,7 @@ export type Fitted =
   | { kind: 'fitted', body: Buffer, files: PageFile[], findings: Finding[] }
   | { kind: 'as-received', finding: Finding }
 
-/** The page that came as `received`, compressed as `encoding` says, fitted as the page at `path` from the site's root. */
+/** The page that came as `received`, compressed as `encoding` says, fitted as the page at `path` from the site's root: the address it was asked at, so the link it gets is relative, which holds at any depth. */
 export async function fitReceived (received: Buffer, encoding: string, path: string): Promise<Fitted> {
   let bytes = received
   const decode = DECODERS.get(encoding)
@@ -57,7 +57,7 @@ export async function fitReceived (received: Buffer, encoding: string, path: str
   }
   if (!isUtf8(bytes)) return { kind: 'as-received', finding: warning(path, words.pageNotUtf8) }
   try {
-    const fitted = fitPage(bytes.toString('utf8'), path)
+    const fitted = fitPage(bytes.toString('utf8'), path, { form: 'relative' })
     return { kind: 'fitted', body: Buffer.from(fitted.text, 'utf8'), files: fitted.files, findings: fitted.findings }
   } catch (error) {
     return { kind: 'as-received', finding: warning(path, words.devProxyFitFailed(error instanceof Error ? error.message : String(error))) }
