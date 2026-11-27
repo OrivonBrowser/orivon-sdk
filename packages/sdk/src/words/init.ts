@@ -47,8 +47,14 @@ export const initAskDevUrl = 'Address it answers at'
 export const initDevPair = 'init needs --dev and --dev-url together: the command that serves the site while you edit it, and the address it answers at'
 export const initSiteAtRoot = 'is at the root of this project, which cannot be the site folder (its package.json and node_modules would go into the bundle): move the site into a folder such as site/ and run init again'
 export const initWroteSite = (files: readonly string[]): string => `wrote ${files.join(' and ')}`
-export const initBuildLine = (command: string, output: string): string => `build: ${command} writes ${output}`
-export const initDevLine = (command: string, url: string): string => `dev: ${command} serves ${url}`
+/** A script of the project's package.json that runs the command of the framework's row: its name, and the command it runs. */
+export interface OwnScript {
+  name: string
+  runs: string
+}
+const initOwnScript = (script?: OwnScript): string => (script === undefined ? '' : ` (your package.json script ${shown(script.name)}, which runs ${script.runs})`)
+export const initBuildLine = (command: string, output: string, script?: OwnScript): string => `build: ${command} writes ${output}${initOwnScript(script)}`
+export const initDevLine = (command: string, url: string, script?: OwnScript): string => `dev: ${command} serves ${url}${initOwnScript(script)}`
 export const initDevServes = (port: number): string => `orivon-sdk dev will serve the site for Orivon at http://127.0.0.1:${String(port)}`
 export const initRelativeLine = (setting: string): string => `For relative asset addresses: ${setting}.`
 export const initRoutingLine = (caveat: string): string => `Routing: ${caveat}.`
@@ -75,7 +81,7 @@ export const fwNextRelative = 'set output: \'export\' in next.config.*, so next 
 export const fwNextRouting = `${MULTI_PAGE}; with assetPrefix: '.' a page in a folder (about/index.html, which trailingSlash: true writes) is blank, because ./_next/ leads into its folder, so leave trailingSlash at its default, false, and Next writes about.html beside _next/; next/image needs a custom image loader in a static export`
 export const fwNuxtRelative = 'build with NUXT_APP_BASE_URL=./ set in the environment (NUXT_APP_BASE_URL=./ npm run generate), which writes the entry and the chunks as ./_nuxt/... and makes the site work at the root of an origin (a name); under a path (a gateway\'s /ipfs/<cid>/) the router replaces the address with /ipfs/<cid>/ipfs/<cid>/, so a later chunk and a reload answer 404 and the site does not work there, and /_payload.json stays root-absolute; app.baseURL: \'./\' in nuxt.config is turned into / and writes the same pages as no setting'
 export const fwNuxtRouting = `${MULTI_PAGE}; with ssr: false there is one index.html, and router.options.hashMode: true keeps the route after #; the default page carries an inline import map, which Orivon refuses once the site holds a grant, so the parts of the site loaded later (a lazy component) fail there: experimental: { entryImportMap: false } in nuxt.config removes it`
-export const fwSveltekitRelative = 'use @sveltejs/adapter-static in svelte.config.js (in the sveltekit() options of vite.config.js from SvelteKit 3) and leave paths.relative at its default, true, so prerendered pages refer to their files by relative addresses (a fallback page always uses absolute ones)'
+export const fwSveltekitRelative = 'use @sveltejs/adapter-static, which builds a static site, in this order: npm install -D @sveltejs/adapter-static; in vite.config.ts (vite.config.js in a JavaScript project, svelte.config.js before SvelteKit 3) change import adapter from \'@sveltejs/adapter-auto\' to import adapter from \'@sveltejs/adapter-static\'; put export const prerender = true in src/routes/+layout.ts (+layout.js in a JavaScript project; create the file when the project has none), without which the adapter stops the build with "all routes must be fully prerenderable"; and leave paths.relative at its default, true, so prerendered pages refer to their files by relative addresses (a fallback page always uses absolute ones)'
 export const fwSveltekitRouting = `${MULTI_PAGE}; for a single-page app give adapter-static a fallback page, and router: { type: 'hash' } keeps the route after # (it turns prerendering off)`
 export const fwAstroRelative = 'build: { assetsPrefix: \'.\' } in astro.config.*, which writes the _astro addresses as ./_astro/..., so a page at the root of the site, or one that is a file beside _astro/ (about.html), finds its files, and a page in a folder (about/index.html) is blank; base: \'./\' writes /./_astro/, which the browser reads as /_astro/, and addresses a page writes itself (/favicon.svg) stay root-absolute; with no setting the site works at the root of an origin (a name) and not under a path (a gateway\'s /ipfs/<cid>/)'
 export const fwAstroRouting = `${MULTI_PAGE}; build.format: 'file' writes about.html, which works with assetsPrefix: '.', and 'directory', the default, writes about/index.html, which does not`
