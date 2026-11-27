@@ -88,6 +88,42 @@ describe('the address where the dev server answered', () => {
     expect(await all(up.connecting().lookup, 'localhost')).toEqual([V6, V4, FOREIGN])
   })
 
+  it('is taught by an answer only while none is known: `learned` fills an empty place and moves nothing after, on any machine', async () => {
+    const up = upstream([V4, V6])
+    up.learned(undefined)
+    up.learned('203.0.113.9')
+    up.learned('10.0.0.5')
+    expect(await all(up.connecting().lookup, 'localhost'), 'nothing a loopback address was taught').toEqual([V4, V6])
+    up.learned('::1')
+    expect(await all(up.connecting().lookup, 'localhost'), 'the first loopback address taught').toEqual([V6, V4])
+    up.learned('127.0.0.1')
+    expect(await all(up.connecting().lookup, 'localhost'), 'a later answer from the other family').toEqual([V6, V4])
+    up.learned(undefined)
+    expect(await all(up.connecting().lookup, 'localhost')).toEqual([V6, V4])
+  })
+
+  it('is replaced by what the wait found: `found` moves an address `learned` set, and a loopback address only', async () => {
+    const up = upstream([V4, V6])
+    up.learned('::1')
+    up.found('127.0.0.1')
+    expect(await all(up.connecting().lookup, 'localhost')).toEqual([V4, V6])
+    up.learned('::1')
+    expect(await all(up.connecting().lookup, 'localhost'), 'an address found is not moved by an answer').toEqual([V4, V6])
+    up.found('::1')
+    expect(await all(up.connecting().lookup, 'localhost')).toEqual([V6, V4])
+    for (const address of [undefined, '10.0.0.5', '203.0.113.9']) {
+      up.found(address)
+      expect(await all(up.connecting().lookup, 'localhost'), String(address)).toEqual([V6, V4])
+    }
+  })
+
+  it('is taught by `learned` as `found` is told: an address from the first answer that is not a loopback one leaves the place empty for the next', async () => {
+    const up = upstream([V4, V6])
+    up.learned('10.0.0.5')
+    up.learned('::1')
+    expect(await all(up.connecting().lookup, 'localhost')).toEqual([V6, V4])
+  })
+
   it('gives a failure of the lookup as it is when it names nothing', async () => {
     const failing: LookupFunction = (_host, _options, callback) => { callback(Object.assign(new Error('ETIMEDOUT'), { code: 'ETIMEDOUT' }), '') }
     const up = reachUpstream(new URL('http://dev.example.test:3000'), failing)

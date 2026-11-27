@@ -1,12 +1,14 @@
 // What bounds the lines a run of the proxy prints, and who can change them. A path a request chose is on no line decoded or uncut, a kind of
-// line is printed for so many different values and then once more to say that no more are, the page of another site that started a request
-// changes nothing on the terminal, and what the browser says is the developer's own asks is counted apart from everything else.
+// line is printed for so many different values and then once more to say that no more are, a page prints so many findings and then one line that
+// counts the rest, no line is printed twice, the page of another site that started a request changes nothing on the terminal, and what the
+// browser says is the developer's own asks (its pages, its stops of the dev server) is counted apart from everything else.
 import { createServer as createNet } from 'node:net'
 import type { Socket } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
 import { startDevProxy } from '../src/dev/proxy.ts'
-import { MOST_LINES_OF_A_KIND, MOST_NEAR_PAGES, MOST_PAGES, MOST_UNREACHED, fileNamesShown } from '../src/dev/proxy-log.ts'
+import { MOST_FINDINGS_OF_A_PAGE, MOST_LINES_OF_A_KIND, MOST_NEAR_PAGES, MOST_PAGES, MOST_UNREACHED, fileNamesShown, pageFindings } from '../src/dev/proxy-log.ts'
+import type { Finding } from '../src/findings.ts'
 import { hint, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
 import { ask, DOCUMENT, fake, front, later, open, unusedPort } from './dev-proxy-support.ts'
@@ -16,6 +18,9 @@ const HTML = { 'content-type': 'text/html; charset=utf-8' }
 const IMPORT_MAP = '<!doctype html><html><head><script type="importmap">{"imports":{}}</script></head><body></body></html>'
 const HANDLER = '<!doctype html><html><head><title>t</title></head><body><button onclick="go()">x</button></body></html>'
 const FINDING = words.pageImportMap(1)
+/** A page with `count` `javascript:` links, one to a line: a finding for each, with its line number. */
+const linksPage = (count: number): string =>
+  `<!doctype html><html><head><title>t</title></head><body>\n${Array.from({ length: count }, (_, at) => `<a href="javascript:void(${String(at)})">${String(at)}</a>`).join('\n')}\n</body></html>`
 const says = (text: string): Answer => (_req, res) => { res.writeHead(200, { 'content-type': 'text/plain' }).end(text) }
 const asking = (site: string | undefined, extra: Record<string, string> = {}): Record<string, string> =>
   ({ ...DOCUMENT, ...(site === undefined ? {} : { 'sec-fetch-site': site, 'sec-fetch-mode': 'navigate' }), ...extra })
@@ -157,12 +162,17 @@ describe('a request that a page of another site started, and fails on its way to
 })
 
 describe('the lines that say whether the dev server answers', () => {
-  it(`are the dev server's stops and returns as the developer's requests find them, ${String(MOST_UNREACHED)} of each at most, and then one line says that no more are`, async () => {
+  /** A proxy in front of a dev server that is not there, and the label its lines name it by. */
+  async function down (): Promise<{ proxy: Awaited<ReturnType<typeof startDevProxy>>, lines: string[], port: number, label: string }> {
     const port = await unusedPort()
     const lines: string[] = []
     const proxy = await startDevProxy({ upstream: new URL(`http://127.0.0.1:${String(port)}`), port: 0, manifest: () => undefined, log: (line) => lines.push(line) })
     later(proxy.close)
-    const label = `127.0.0.1:${String(port)}`
+    return { proxy, lines, port, label: `127.0.0.1:${String(port)}` }
+  }
+
+  it(`are the dev server's stops and returns as the developer's requests find them, ${String(MOST_UNREACHED)} of each at most, and then one line says that no more are`, async () => {
+    const { proxy, lines, port, label } = await down()
     for (let round = 0; round < MOST_UNREACHED + 5; round += 1) {
       await ask(proxy.port, '/', { headers: asking('none') })
       const dev = await fake(says('up'), { port })
@@ -172,6 +182,57 @@ describe('the lines that say whether the dev server answers', () => {
     expect(lines).toHaveLength(MOST_UNREACHED * 2 + 1)
     expect(lines.slice(0, 2)).toEqual([words.devProxyUnreached(label, 'ECONNREFUSED'), words.devProxyAnswers(label)])
     expect(lines.at(-1)).toBe(words.devProxyReachCapped(label, MOST_UNREACHED))
+  })
+
+  it.each([['same-site'], [undefined]])('are counted apart for a neighbour (Sec-Fetch-Site: %s): the places it spends leave the developer\'s own, and its stops are said under a bound of their own', async (site) => {
+    const { proxy, lines, port, label } = await down()
+    for (let round = 0; round < MOST_UNREACHED + 5; round += 1) {
+      await ask(proxy.port, '/', { headers: asking(site) })
+      const dev = await fake(says('up'), { port })
+      await ask(proxy.port, '/', { headers: asking(site) })
+      await dev.close()
+    }
+    expect(lines).toHaveLength(MOST_UNREACHED * 2 + 1)
+    expect(lines.at(-1)).toBe(words.devProxyNearReachCapped(label, MOST_UNREACHED))
+    const spent = lines.length
+    expect((await ask(proxy.port, '/', { headers: asking('none') })).status).toBe(502)
+    expect(lines.slice(spent)).toEqual([words.devProxyUnreached(label, 'ECONNREFUSED')])
+    const dev = await fake(says('up'), { port })
+    await ask(proxy.port, '/', { headers: asking('none') })
+    expect(lines.slice(spent)).toEqual([words.devProxyUnreached(label, 'ECONNREFUSED'), words.devProxyAnswers(label)])
+    await dev.close()
+    for (let round = 0; round < MOST_UNREACHED + 5; round += 1) {
+      await ask(proxy.port, '/', { headers: asking('same-origin') })
+      const again = await fake(says('up'), { port })
+      await ask(proxy.port, '/', { headers: asking('same-origin') })
+      await again.close()
+    }
+    expect(lines.filter((line) => line === words.devProxyNearReachCapped(label, MOST_UNREACHED))).toHaveLength(1)
+    expect(lines.filter((line) => line === words.devProxyReachCapped(label, MOST_UNREACHED))).toHaveLength(1)
+  })
+
+  it('are told to the developer whoever found the dev server down first: a neighbour that did does not make the developer\'s own stop a silent one', async () => {
+    const { proxy, lines, port, label } = await down()
+    await ask(proxy.port, '/', { headers: asking('same-site') })
+    await ask(proxy.port, '/', { headers: asking('none') })
+    expect(lines).toEqual([words.devProxyUnreached(label, 'ECONNREFUSED'), words.devProxyUnreached(label, 'ECONNREFUSED')])
+    const dev = await fake(says('up'), { port })
+    await ask(proxy.port, '/', { headers: asking('none') })
+    expect(lines.at(-1)).toBe(words.devProxyAnswers(label))
+    await dev.close()
+  })
+
+  it('are told of a WebSocket the same way: a neighbour\'s stops are not the developer\'s', async () => {
+    const { proxy, lines, port, label } = await down()
+    for (let at = 0; at < MOST_UNREACHED + 5; at += 1) {
+      await open(proxy.port, '/', { 'sec-fetch-site': 'same-site' })
+      const dev = await fake(says('up'), { port })
+      await ask(proxy.port, '/', { headers: asking('same-site') })
+      await dev.close()
+    }
+    const spent = lines.length
+    expect(((await open(proxy.port, '/', { 'sec-fetch-site': 'none' })) as { status: number }).status).toBe(502)
+    expect(lines.slice(spent)).toEqual([words.devProxyUnreached(label, 'ECONNREFUSED')])
   })
 })
 
@@ -255,5 +316,106 @@ describe('the findings of the developer\'s own pages and of every other request 
     await ask(proxy.port, '/foreign', { headers: asking('cross-site') })
     await ask(proxy.port, '/foreign', { headers: asking('same-origin, cross-site') })
     expect(lines).toEqual([])
+  })
+})
+
+describe('the findings of one page', () => {
+  /** Findings of `page`, `count` of them, each with words of its own. */
+  const findingsOf = (page: string, count: number): Finding[] => Array.from({ length: count }, (_, at) => warning(page, `line ${String(at + 1)}: a finding of ${page}`))
+  const lineOf = (page: string, at: number): string => words.findingLine(warning(page, `line ${String(at + 1)}: a finding of ${page}`))
+
+  it(`are printed ${String(MOST_FINDINGS_OF_A_PAGE)} lines to a page, then one line says how many more there are`, () => {
+    const lines: string[] = []
+    pageFindings((line) => lines.push(line))(findingsOf('/p', 120), '/p', 'own')
+    expect(lines).toHaveLength(MOST_FINDINGS_OF_A_PAGE + 1)
+    expect(lines.slice(0, MOST_FINDINGS_OF_A_PAGE)).toEqual(Array.from({ length: MOST_FINDINGS_OF_A_PAGE }, (_, at) => lineOf('/p', at)))
+    expect(lines.at(-1)).toBe(words.devProxyPageFindingsCapped('/p', MOST_FINDINGS_OF_A_PAGE, 120 - MOST_FINDINGS_OF_A_PAGE))
+  })
+
+  it('say nothing of a page that has no more than that, and no cap line', () => {
+    const lines: string[] = []
+    pageFindings((line) => lines.push(line))(findingsOf('/p', MOST_FINDINGS_OF_A_PAGE), '/p', 'own')
+    expect(lines).toEqual(Array.from({ length: MOST_FINDINGS_OF_A_PAGE }, (_, at) => lineOf('/p', at)))
+  })
+
+  it('are never said again: the same page read again, or a later page that has the same findings under its own path, prints each line the first time only', () => {
+    const lines: string[] = []
+    const say = pageFindings((line) => lines.push(line))
+    say(findingsOf('/p', 120), '/p', 'own')
+    const first = lines.length
+    for (let again = 0; again < 3; again += 1) say(findingsOf('/p', 120), '/p', 'own')
+    say(findingsOf('/p', 130), '/p', 'near')
+    say(findingsOf('/p', 120), '/p', 'near')
+    expect(lines).toHaveLength(first)
+    expect(new Set(lines).size).toBe(lines.length)
+  })
+
+  it('count the lines of a page that has said its last and still has more to say, in no line of their own: the cap line is said once for a page', () => {
+    const lines: string[] = []
+    const say = pageFindings((line) => lines.push(line))
+    say(findingsOf('/p', MOST_FINDINGS_OF_A_PAGE + 2), '/p', 'own')
+    say(findingsOf('/p', MOST_FINDINGS_OF_A_PAGE + 9), '/p', 'own')
+    expect(lines.filter((line) => line.includes('more finding'))).toEqual([words.devProxyPageFindingsCapped('/p', MOST_FINDINGS_OF_A_PAGE, 2)])
+  })
+
+  it('fill the places a page has before the cap, across reads: a later read of a page adds the lines it has that were not said, up to the bound', () => {
+    const lines: string[] = []
+    const say = pageFindings((line) => lines.push(line))
+    say(findingsOf('/p', 5), '/p', 'own')
+    say(findingsOf('/p', 12), '/p', 'own')
+    expect(lines).toEqual(Array.from({ length: 12 }, (_, at) => lineOf('/p', at)))
+    say(findingsOf('/p', 30), '/p', 'own')
+    expect(lines).toHaveLength(MOST_FINDINGS_OF_A_PAGE + 1)
+    expect(lines.at(-1)).toBe(words.devProxyPageFindingsCapped('/p', MOST_FINDINGS_OF_A_PAGE, 10))
+  })
+
+  it('are at most 1472 lines in a run, whatever is asked: fifty pages of the developer\'s own and twenty of anything else that is not another site\'s, each with its twenty lines and the one that counts the rest, and the two lines that say the pages are spent; and nothing is forgotten, so asking everything again prints nothing', () => {
+    expect((MOST_PAGES + MOST_NEAR_PAGES) * (MOST_FINDINGS_OF_A_PAGE + 1) + 2).toBe(1472)
+    const lines: string[] = []
+    const say = pageFindings((line) => lines.push(line))
+    const asked = (): void => {
+      for (let at = 0; at < MOST_PAGES + 30; at += 1) say(findingsOf(`/own-${String(at)}`, 120), `/own-${String(at)}`, 'own')
+      for (let at = 0; at < MOST_NEAR_PAGES + 30; at += 1) say(findingsOf(`/near-${String(at)}`, 120), `/near-${String(at)}`, 'near')
+    }
+    asked()
+    expect(lines).toHaveLength(1472)
+    expect(new Set(lines).size).toBe(1472)
+    asked()
+    expect(lines).toHaveLength(1472)
+  })
+
+  it('are nothing for another site\'s page, which is no page of the run', () => {
+    const lines: string[] = []
+    pageFindings((line) => lines.push(line))(findingsOf('/p', 120), '/p', 'another')
+    expect(lines).toEqual([])
+  })
+
+  it.each([['same-site'], [undefined]])('are said once for a page of a neighbour (Sec-Fetch-Site: %s) that has 120 findings, twenty pages of them: the first pass prints their lines, the passes after print none', async (site) => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(linksPage(120)) })
+    const passes: number[] = []
+    for (let pass = 0; pass < 4; pass += 1) {
+      const before = lines.length
+      for (let at = 0; at < MOST_NEAR_PAGES; at += 1) await ask(proxy.port, `/near-${String(at)}`, { headers: asking(site) })
+      passes.push(lines.length - before)
+    }
+    expect(passes).toEqual([MOST_NEAR_PAGES * (MOST_FINDINGS_OF_A_PAGE + 1), 0, 0, 0])
+    expect(new Set(lines).size).toBe(lines.length)
+    expect(lines[MOST_FINDINGS_OF_A_PAGE]).toBe(words.devProxyPageFindingsCapped('/near-0', MOST_FINDINGS_OF_A_PAGE, 120 - MOST_FINDINGS_OF_A_PAGE))
+  })
+
+  it('are said once for the developer\'s pages as well, and a neighbour that asked its twenty first leaves them their lines', async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(linksPage(60)) })
+    for (let at = 0; at < MOST_NEAR_PAGES; at += 1) await ask(proxy.port, `/near-${String(at)}`, { headers: asking('same-site') })
+    expect(lines).toHaveLength(MOST_NEAR_PAGES * (MOST_FINDINGS_OF_A_PAGE + 1))
+    const spent = lines.length
+    for (let at = 0; at < MOST_NEAR_PAGES; at += 1) await ask(proxy.port, `/own-${String(at)}`, { headers: asking('none') })
+    expect(lines).toHaveLength(spent + MOST_NEAR_PAGES * (MOST_FINDINGS_OF_A_PAGE + 1))
+    for (let pass = 0; pass < 3; pass += 1) {
+      for (let at = 0; at < MOST_NEAR_PAGES; at += 1) {
+        await ask(proxy.port, `/near-${String(at)}`, { headers: asking('same-site') })
+        await ask(proxy.port, `/own-${String(at)}`, { headers: asking('none') })
+      }
+    }
+    expect(lines).toHaveLength(spent * 2)
   })
 })
