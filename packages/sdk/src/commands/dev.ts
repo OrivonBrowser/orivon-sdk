@@ -123,11 +123,6 @@ function siteSentence (loaded: LoadedConfig): string | undefined {
 }
 
 export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Promise<number> {
-  /** A line that carries a value of the project's own file (the site folder, the targeted Orivon): what a terminal acts on is shown as its code point. */
-  const say = (line: string, toError = false): void => {
-    if (toError) io.err(words.withCodePoints(line))
-    else io.out(words.withCodePoints(line))
-  }
   const config = parsed.values['config']
   const loaded = loadConfig(io.cwd, config)
   if (loaded.config?.build !== undefined) return runSite(parsed, io, { config: loaded.config, root: loaded.root, file: loaded.file }, options)
@@ -137,7 +132,7 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
   }
   const sentence = parsed.switches.has('recipe') ? undefined : siteSentence(loaded)
   if (sentence !== undefined) {
-    say(sentence)
+    io.out(sentence)
     return 0
   }
   const recipeOnly = parsed.switches.has('recipe')
@@ -147,7 +142,7 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
   const table = options.table ?? loadCompat()
   const target = findTarget(table, first.config.orivon)
   if (target === undefined) {
-    say(words.findingLine(problem(config ?? words.CONFIG_FILE, words.configOrivon(first.config.orivon ?? '', knownTargets(table)))))
+    io.out(words.findingLine(problem(config ?? words.CONFIG_FILE, words.configOrivon(first.config.orivon ?? '', knownTargets(table)))))
     return 1
   }
   if (recipeOnly || target.developerMode !== true) {
@@ -161,13 +156,16 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
       io.out(words.devNoUnpacked(nameOf(target), target.orivonVersion !== null))
     }
     io.out(recipe.text)
-    for (const line of words.devFromSource(recipe.id, first.siteDir)) say(line, recipeOnly)
+    for (const line of words.devFromSource(recipe.id, first.siteDir)) {
+      if (recipeOnly) io.err(line)
+      else io.out(line)
+    }
   } else {
     io.out(words.devHash(first.declaration.bundleHash))
-    for (const line of words.devSteps(first.siteDir)) say(line)
+    for (const line of words.devSteps(first.siteDir)) io.out(line)
   }
   if (recipeOnly || parsed.switches.has('no-watch')) return 0
-  say(words.devWatching(first.siteDir))
+  io.out(words.devWatching(first.siteDir))
   let shown: string | undefined = first.declaration.bundleHash
   const refresh = async (): Promise<void> => {
     const prepared = await hashOnce(io.cwd, config, io, { write: true, say: false, seams })
@@ -182,7 +180,7 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
   try {
     await watchSite(first.siteDir, options.debounceMs ?? DEBOUNCE_MS, options.signal ?? interrupts().signal, refresh)
   } catch (error) {
-    say(words.findingLine(problem(first.siteDir, words.devWatchFailed((error as Error).message))))
+    io.out(words.findingLine(problem(first.siteDir, words.devWatchFailed((error as Error).message))))
     return 1
   }
   return 0

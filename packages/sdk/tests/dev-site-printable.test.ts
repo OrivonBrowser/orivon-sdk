@@ -1,6 +1,7 @@
-// Every line `dev` prints that carries a value of orivon-sdk.json (the command, the address, the site folder) shows what is not printable
-// ASCII as its code point, as the proxy's log does: the file is the developer's, but a checkout of someone else's project is not, and a terminal
-// acts on an escape sequence, a C1 control or a right-to-left override wherever it reads one.
+// Every line `dev` prints in a project with a build that carries a value of orivon-sdk.json (the command, the address) shows what is not
+// printable ASCII as its code point, as the proxy's log on the same terminal does: the file is the developer's, but a checkout of someone
+// else's project is not, and a terminal acts on an escape sequence, a C1 control or a right-to-left override wherever it reads one. The
+// steps of a project with no build name the site folder as it is: a developer copies that path into Orivon.
 import { cpSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -65,18 +66,18 @@ describe('dev in a project with a build, whose orivon-sdk.json holds characters 
   })
 })
 
-describe('dev --no-watch in a project with no build, whose site folder is named with such a character', () => {
-  it('prints the steps with the folder as code points', async () => {
+describe('dev --no-watch in a project with no build, whose site folder is named with a letter outside ASCII', () => {
+  it('prints the steps with the folder as it is, since a developer copies it', async () => {
     const root = temporary()
     cpSync(`${FIXTURES}pages`, root, { recursive: true })
-    renameSync(join(root, 'site'), join(root, 'site‮'))
-    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, site: 'site‮' }))
+    renameSync(join(root, 'site'), join(root, 'sité'))
+    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, site: 'sité' }))
     const parsed = parseArgs('dev', ['--no-watch'], spec)
     if (!parsed.ok) throw new Error(parsed.message)
     const out: string[] = []
     const code = await dev(parsed.parsed, { cwd: root, env: {}, out: (line) => out.push(line), err: () => undefined }, { table: [{ ...REAL, developerMode: true }] })
     expect(code).toBe(0)
-    printable(out)
-    expect(out.join('\n')).toContain('site<U+202E>')
+    expect(out.join('\n')).toContain('sité')
+    expect(out.join('\n')).not.toContain('<U+00E9>')
   })
 })

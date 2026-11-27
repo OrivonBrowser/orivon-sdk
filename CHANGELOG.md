@@ -404,8 +404,9 @@ All notable changes to this repository are recorded here. The format follows
   An answer teaches the proxy an address only while it knows none, and the wait's address replaces it: a restart of the dev server, while
   another program answers the other loopback family at the same port, no longer moves every later request to that program. A lookup that
   names no address is `ENOTFOUND` in every form a caller asks in (a list of no address made Node throw outside any handler), and every line
-  `dev` prints that carries a value of `orivon-sdk.json` shows what is not printable ASCII as its code point (a `dev.url` with an escape
-  sequence reached the terminal as one). `docs/site-dev.md` says that the proxy listens on `127.0.0.1` only (`localhost` works where it names
+  `dev` prints in a project with a build that carries a value of `orivon-sdk.json` (the command, the address) shows what is not printable
+  ASCII as its code point (a `dev.url` with an escape sequence reached the terminal as one); the steps of a project with no build name the
+  site folder as it is, since a developer copies it. `docs/site-dev.md` says that the proxy listens on `127.0.0.1` only (`localhost` works where it names
   that address, `[::1]` does not), that a frame or an `<object>` of another site's page can learn whether an address answers, that a page on
   another port of this computer is answered for everything, and what bounds each kind of line.
 
