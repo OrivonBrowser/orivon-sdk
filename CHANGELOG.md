@@ -245,6 +245,23 @@ All notable changes to this repository are recorded here. The format follows
   no copy; a link that arrives while none is registered is kept (the last sixteen) and given to the first listener added, then dropped, so
   a component that mounts again does not act on it again. The gate files and the `site` template's `index.js` change, so the bundle hash of a
   built site and the template's frozen CID change; a site built earlier keeps the page it carries.
+- `build` writes the addresses of its own into a page (the visitor page's two scripts, the link to the manifest, and the files that hold a moved
+  inline script or a page's handlers) in the form the page's own files take. A page whose own scripts or style sheets begin with one `/`, or that has
+  a `<base href="/">`, gets `/orivon-gate/core.js`, `/orivon-gate/gate.js`, `/.well-known/orivon.json` and `/<folder>/<stem>.inline.<hash>.js`, so a
+  router's entry that Orivon answers at `/inbox/42` finds them; every other page keeps the relative form, one `../` for each folder it stands in and
+  `./<stem>.inline.<hash>.js` beside it. One function of `bundle/` (`addressFormOf`) decides it, `build` goes through it, and `dev` keeps the relative
+  form since it answers a page at its own address. `check`, the detection of a page that already carries the tags and the link's "leads elsewhere"
+  warning read both forms, and the rules that count a page's own files leave what `build` wrote out, so the hint about addresses from the root names
+  the page's own first address and a second build over its own output is the same bytes. `preview` says once a run, after the line of the request,
+  when it answers 404 for a file below a folder that the site holds nearer the root: a page answered at an address of more than one part asked for
+  its relative files below that address. The gate files do not change. `docs/visitor-page.md` and the contract of `gate/` state the two forms; the
+  visitor page's section "Not measured" moved whole to `packages/site/tests/README.md` to make room, and the page now says that an escaped letter
+  or digit in the name of a gateway path is read as the character and that the download address never carries the query or the fragment. The
+  bundle hash of the project of three pages in the tests moves from
+  `3a55116fd287a752da00d048a03424c6a75c2b22678ad910ca3b85d3fe0f1580` (16 files, 67267 bytes) to
+  `614c2be33b5d50fbb7e7fc375f16abad67116c11c179c74507fdc5c35ac99b8f` (16 files, 67269 bytes), because its page in a folder is written from the root
+  and takes the root form for its tags and for the file that holds its moved script; no template's smoke CID moves, since none is built. A site
+  built earlier keeps the form it was built with.
 - `check` and `build` stay quiet about what a framework's own build always holds, so a line that is left is one the developer can act on.
   The hint about servers that scripts name lists `https://` addresses that start a string (`fetch("https://api.acme.dev/v1")`,
   `const API = "https://api.acme.dev"`) and leaves out an address in the middle of a string, the value of an `href` or `link`, and the

@@ -1,9 +1,12 @@
 // The addresses a page and a style sheet name, each with the line it is written on and what loading it means. A page is read by `readPage`
 // (so a comment, a `<template>` and the markup of another namespace hold none); a style sheet by `cssAddresses`, and so is the text of
 // a `<style>` element and of a `style` attribute.
+import { isFittedFile } from '../bundle/page.ts'
 import { readPage } from '../bundle/page-read.ts'
 import type { PageElement } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
+import { VISITOR_FOLDER } from '../bundle/visitor.ts'
+import { MANIFEST_PATH } from '../site.ts'
 import type { OwnFilesUse } from '../words/reach.ts'
 import { cssAddresses } from './reach-css.ts'
 
@@ -28,6 +31,17 @@ export interface PageReading {
   /** The `href` of the first `<base>` that has one, wherever it leads; the folder a page's relative addresses start from when it is not the page's own. */
   baseHref?: string | undefined
 }
+
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * What `build` writes of its own into a page, in either form (`/orivon-gate/gate.js`, or `../` for each folder down): the visitor page's two
+ * scripts, the link to the manifest, and the files that hold a moved inline script or a page's handlers (`isFittedFile`, from the root or beside the
+ * page). They are the SDK's, not the page's own addresses, so no rule that reads the page's own files counts them.
+ */
+const OWN_SCRIPT = new RegExp(`^(?:/|(?:\\./|\\.\\./)*)${escaped(VISITOR_FOLDER)}/(?:core|gate)\\.js$`)
+const OWN_LINK = new RegExp(`^(?:/|(?:\\./|\\.\\./)*)${escaped(MANIFEST_PATH)}$`)
+const isOwn = (address: string, use: Use): boolean => (use === 'script' && (OWN_SCRIPT.test(address) || isFittedFile(address))) || (use === 'link' && OWN_LINK.test(address))
 
 /** The `rel` values of an icon, which a page shows. */
 const ICONS = new Set(['icon', 'apple-touch-icon', 'apple-touch-icon-precomposed', 'mask-icon'])
@@ -108,8 +122,11 @@ export function sheetReferences (text: string): Reference[] {
   return styleReferences(text, lineFinder(text)).sort(byLine)
 }
 
-/** A page's addresses, in the order of their lines, and the root `<base>` it writes if it does. */
-export function pageReferences (text: string): PageReading {
+/**
+ * A page's addresses, in the order of their lines, and the root `<base>` it writes if it does. The addresses `build` wrote of its own (the visitor
+ * page's two scripts, the link to the manifest) are left out, unless `own` asks for them: the rule for a file a page loads and the site lacks does.
+ */
+export function pageReferences (text: string, options: { own?: boolean } = {}): PageReading {
   const page = readPage(text)
   const references: Reference[] = []
   let base: PageReading['base']
@@ -122,7 +139,9 @@ export function pageReferences (text: string): PageReading {
       const value = element.attrs.get(name)
       if (value === undefined) continue
       const line = lineOfAttribute(name)
-      for (const address of name === 'srcset' ? srcsetAddresses(value) : [value.replace(LEADING_SPACE, '').trimEnd()]) if (address !== '') references.push(script === true ? { address, line, use, script } : { address, line, use })
+      for (const address of name === 'srcset' ? srcsetAddresses(value) : [value.replace(LEADING_SPACE, '').trimEnd()]) {
+        if (address !== '' && (options.own === true || !isOwn(address, use))) references.push(script === true ? { address, line, use, script } : { address, line, use })
+      }
     }
     if (element.name === 'base' && !sawBase && element.attrs.has('href')) {
       sawBase = true

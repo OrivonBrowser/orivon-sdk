@@ -33,7 +33,7 @@ describe('the manifest link', () => {
   })
 
   it.each([
-    ['<base href="/">', 'docs/guide/page.html', '.well-known/orivon.json'],
+    ['<base href="/">', 'docs/guide/page.html', '/.well-known/orivon.json'],
     ['<base href="/docs/">', 'docs/guide/page.html', '../.well-known/orivon.json'],
     ['<base href="/docs/guide/index.html">', 'x/page.html', '../../.well-known/orivon.json'],
     ['<base href="./">', 'a/b/page.html', '../../.well-known/orivon.json'],
@@ -147,7 +147,7 @@ describe('inline scripts that run', () => {
 
   it('puts the file where the <base> of the page resolves, and a script ahead of the base where the page does', () => {
     const fitted = fitPage('<script>before()</script><base href="/"><script>after()</script>', 'a/b/page.html')
-    expect(fitted.text).toBe(`<script src="./${scriptName('page', 'before()')}"></script><base href="/"><script src="./${scriptName('page', 'after()')}"></script>${LINK}`)
+    expect(fitted.text).toBe(`<script src="/a/b/${scriptName('page', 'before()')}"></script><base href="/"><script src="/${scriptName('page', 'after()')}"></script>${LINK.replace('href="', 'href="/')}`)
     expect(fitted.files.map((file) => file.path)).toEqual([`a/b/${scriptName('page', 'before()')}`, scriptName('page', 'after()')])
   })
 

@@ -62,3 +62,23 @@ export function answerRequest (held: Held, url: string, headers: Headers): Answe
   const why = requested === resolved.canonicalPath ? 'file' : requested === '/' ? 'root' : 'route'
   return { status: 200, file, type: contentTypeFor(resolved.canonicalPath), why }
 }
+
+/**
+ * The file a request for a file below a folder would have been answered with nearer the root: its path with the leading folders taken off, one at a
+ * time, asked of the same decision; undefined when none is a file, and for a page load, which asks for what it names. A page answered at an address
+ * of more than one part (a route) that wrote its own files relative to itself asks for them below that address, and this is the file it meant.
+ * `target` is the raw request target.
+ */
+export function nearerFile (held: Held, target: string, headers: Headers): string | undefined {
+  if (isNavigationRequest(new Request(BASE, { headers }))) return undefined
+  const parts = (target.split(/[?#]/, 1)[0] ?? '').split('/').slice(1)
+  for (let at = 1; at < parts.length; at += 1) {
+    try {
+      const found = answerRequest(held, `${BASE}${parts.slice(at).join('/')}`, headers)
+      if (found.status === 200 && found.why === 'file') return found.file.relative
+    } catch {
+      return undefined
+    }
+  }
+  return undefined
+}
