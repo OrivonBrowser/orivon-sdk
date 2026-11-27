@@ -91,7 +91,7 @@ describe('init in a project, with a framework it knows', () => {
       words.initBuildLine('vite build', 'dist'),
       words.initDevLine('vite', 'http://localhost:5173'),
       words.initDevServes(4780),
-      words.initRelativeLine(words.fwViteRelative),
+      words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(words.fwViteRouting),
       ...words.initNextSite(true)
     ])
@@ -116,7 +116,9 @@ describe('init in a project, with a framework it knows', () => {
       expect([one.id, rootFindings(manifest)]).toEqual([one.id, []])
       expect([one.id, schemaProblems(SCHEMA, manifest)]).toEqual([one.id, []])
       expect(ran.out[0]?.startsWith(words.initDetected(one.name, '').replace(/\)$/, '')), `${one.id} says which row it took`).toBe(true)
-      expect(ran.out).toContain(words.initRelativeLine(one.relative))
+      expect(ran.out.filter((line) => line.startsWith('For a static site')), `${one.id} says what writes its static site when its row has it`).toEqual(one.staticSite === undefined ? [] : [words.initStaticLine(one.staticSite)])
+      expect(ran.out.filter((line) => line.startsWith('Addresses: ')), `${one.id} says one sentence of addresses`).toEqual([words.initAddressesLine(one.build === undefined ? one.underPath : words.ADDRESSES_FROM_ROOT)])
+      expect(ran.out.some((line) => line.startsWith('For relative')), `${one.id} prints no setting for relative addresses`).toBe(false)
       expect(ran.out).toContain(words.initRoutingLine(one.routing))
       expect(ran.out.includes(words.initUnconfirmed(one.name)), `${one.id} says so when its row is unconfirmed`).toBe(!one.confirmed)
     }
@@ -129,7 +131,7 @@ describe('init in a project, with a framework it knows', () => {
     expect(configOf(angular).dev).toEqual({ command: 'ng serve', url: 'http://localhost:4200', port: 4780 })
     const parcel = copyOf('parcel')
     await init(parcel)
-    expect(configOf(parcel).build).toEqual({ command: 'parcel build src/index.html --public-url ./', output: 'dist' })
+    expect(configOf(parcel).build).toEqual({ command: 'parcel build src/index.html', output: 'dist' })
     expect(configOf(parcel).dev?.port).toBe(4780)
   })
 
@@ -323,7 +325,7 @@ describe('init in a project, with a framework it does not know', () => {
     expect(ran.code).toBe(0)
     expect(ran.out[0]).toBe(words.initNoFramework)
     expect(configOf(root)).toEqual({ sdk: 1, site: 'site', out: 'out', build: { command: 'make site', output: 'web' }, manifest: 'orivon.json' })
-    expect(ran.out.some((line) => line.startsWith('For relative') || line.startsWith('Routing'))).toBe(false)
+    expect(ran.out.some((line) => line.startsWith('For a static site') || line.startsWith('Addresses') || line.startsWith('Routing'))).toBe(false)
     const served = copyOf('nothing')
     await init(served, ['--build', 'make site', '--output', 'web', '--dev', 'make serve', '--dev-url', 'http://localhost:4000'])
     expect(configOf(served).dev).toEqual({ command: 'make serve', url: 'http://localhost:4000', port: 4780 })

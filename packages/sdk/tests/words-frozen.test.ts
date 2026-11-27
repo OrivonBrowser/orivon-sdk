@@ -64,23 +64,29 @@ describe('the sentences the command line prints', () => {
     ])
   })
 
+  it('words the three lines init prints of a framework\'s settings as they always will: what writes a static site, the one sentence of addresses, and the routing', () => {
+    expect(words.initStaticLine('set output: \'export\' in next.config.*')).toBe('For a static site: set output: \'export\' in next.config.*.')
+    expect(words.initAddressesLine(words.ADDRESSES_FROM_ROOT)).toBe('Addresses: Orivon, a name and a subdomain gateway serve a site at the root of an address, where addresses written from the root (/assets/app.js) find their files at every depth; to open the site under a path such as a gateway\'s /ipfs/<cid>/ as well, see section Opening under a path of docs/site-frameworks.md of the SDK.')
+    expect(words.initRoutingLine('each page is its own HTML file')).toBe('Routing: each page is its own HTML file.')
+    expect(words.initUnconfirmed('Angular')).toBe('What is said above of Angular itself is not confirmed against the current documentation of Angular: check it there before you rely on it.')
+  })
+
   it('words what check says of a site that works in some places only, as it always will', () => {
-    const rootOnly = 'an address that begins with "/" works where the site is the root of its address, as it is under a name when Orivon opens an installed site, and answers nothing under a path such as a gateway\'s /ipfs/<cid>/'
+    const fromRoot = 'the site opens at the root of an address, as it does in Orivon, under a name and at a subdomain gateway, and not under a path such as a gateway\'s /ipfs/<cid>/ (section Opening under a path of docs/site-frameworks.md of the SDK says what opening it there takes)'
     const multiPage = 'each page is its own HTML file; once the site is installed in Orivon an address with no file extension is answered with the entry page, never with about/index.html, so reach the other pages by client-side navigation, or open the site by ipfs:// or a name, which serve a folder\'s index.html'
-    expect(words.reachRootAddresses(1, '/a.png', 7)).toBe(`1 address begins with "/", the first, "/a.png", on line 7: ${rootOnly}`)
-    expect(words.reachRootAddresses(4, '/a.png', 7)).toBe(`4 addresses begin with "/", the first, "/a.png", on line 7: ${rootOnly}`)
-    expect(words.reachRootBase(5, '/')).toBe(`line 5: <base href="/"> makes every address of this page begin at "/": ${rootOnly}`)
+    expect(words.reachFromRoot('/a.png', 7)).toBe(`this site writes its addresses from the root, the first, "/a.png", on line 7: ${fromRoot}`)
+    expect(words.reachFromRootBase('/', 5)).toBe(`this site writes its addresses from the root, the first, <base href="/">, on line 5: ${fromRoot}`)
+    expect(words.reachEntryRelative('./assets/app.js', 9)).toBe('the entry page loads its own scripts or style sheets by relative addresses, the first, "./assets/app.js", on line 9: an address of more than one part with no file of its own, such as /inbox/42, is answered with this page, which then asks for those files below that address (/inbox/assets/app.js) and gets none, so they do not load there; written from the root (/assets/app.js) they load at every depth (section Addresses of scripts and style sheets of docs/site-routing.md of the SDK)')
     expect(words.reachPages(2, ['about/index.html', 'docs/index.html'])).toBe(`2 pages stand in folders (about/index.html, docs/index.html): ${multiPage}`)
     expect(words.reachPages(5, ['a/index.html', 'b/index.html', 'c/index.html'])).toBe(`5 pages stand in folders (a/index.html, b/index.html, c/index.html, and 2 more): ${multiPage}`)
-    expect(words.reachOtherHost(['_redirects', 'CNAME'])).toBe('_redirects, CNAME are written for another host: nothing in Orivon or on IPFS reads them, so a redirect, a header or a rewrite written there does not happen')
+    expect(words.reachOtherHost(['netlify.toml', 'CNAME'])).toBe('netlify.toml, CNAME are written for another host: nothing in Orivon or on IPFS reads them, so a redirect, a header or a rewrite written there does not happen')
+    expect(words.reachRedirects).toBe('_redirects is not read by Orivon, which answers an address with no file by itself; the specification of the file says a gateway that serves the site at a subdomain or a name reads it and one that serves it under a path does not, so a rule there, such as /* /index.html 200, decides what a visitor in another browser gets for an address with no file (section Deep links in another browser of docs/site-publishing.md of the SDK)')
     expect(words.reachTwins(2, 'app.js.gz')).toBe('2 files are a .gz or .br copy of a file beside them (the first, app.js.gz): nothing serves them, and they count toward the bundle\'s size')
     expect(words.reachSourceMaps(300, 1000, 64 * 1024 * 1024, 512 * 1024 * 1024)).toBe('source maps (.map files) are 300 of the 1000 bytes of this bundle, more than a quarter, and count toward the caps on its size: 64 MiB for one file and 512 MiB for the bundle')
     expect(words.reachUndeclaredServer('cdn.example.com:443', 9)).toBe('line 9: loads from the server cdn.example.com:443, which capabilities.net.https.connect of the manifest does not declare: Orivon refuses a request to a server the manifest does not declare, so it does not load; add "cdn.example.com:443" to it')
     expect(words.reachNeverFromServer('fonts.example.net:443', 4, 'style sheet')).toBe('line 4: a style sheet loads from the server fonts.example.net:443, and Orivon serves an installed site\'s scripts, style sheets and frames from its own files only, whatever capabilities.net declares: it will not load, so put the file in the site folder')
     expect(words.reachMoreServers(3)).toBe('3 more servers are named in the pages and style sheets of this site, and the same rules hold for them')
     expect(words.reachScriptHosts(['api.example.com', 'live.example.com'], 2)).toBe('scripts of this site hold addresses at the start of a string (api.example.com, live.example.com, and 2 more) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each server the site fetches from in capabilities.net.https.connect; a host the site never fetches from needs nothing')
-    expect(words.reachRootShared(1, '/favicon.ico?x', ['a.html', 'b.html'], 2)).toBe(`1 address begins with "/", the first, "/favicon.ico?x", in each of 2 files (a.html, b.html): ${rootOnly}`)
-    expect(words.reachRootShared(3, '/a.png', ['a.html', 'b.html', 'c.html'], 5)).toBe(`3 addresses begin with "/", the first, "/a.png", in each of 5 files (a.html, b.html, c.html, and 2 more): ${rootOnly}`)
   })
 
   it('words what check says of a page that loads a file the site folder does not hold, as it always will', () => {

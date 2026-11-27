@@ -84,6 +84,7 @@ describe('site-frameworks.md, the table', () => {
     const unbuilt = FRAMEWORKS.filter((one) => SEEN[one.id] === 'no').map((one) => one.name)
     expect(unbuilt).toEqual(['React Router', 'Gatsby', 'Create React App', 'Parcel'])
     expect(text).toContain(`${joined(unbuilt)} were not built: their rows are the framework's documentation as \`init\` prints it.`)
+    expect(text).toContain('Each section says which settings the build had, those of [Opening under a path](#opening-under-a-path) or not.')
   })
 
   it('says init tries the rows in the order of the table, and that a script of the project is written in place of the row\'s command, with its name', async () => {
@@ -102,7 +103,7 @@ describe('site-frameworks.md, the table', () => {
 describe('site-frameworks.md, Vite', () => {
   it('names the setting the row prints in the part about opening under a path only, and the script the React template builds with, which init writes in place of the bare command', async () => {
     const text = await heading('Vite')
-    expect(row('vite').relative).toContain("set base: './' in vite.config.* (in the object defineConfig takes)")
+    expect(row('vite').underPath).toContain("set base: './' in vite.config.* (in the object defineConfig takes)")
     expect(await under('Vite')).toContain("`base: './'` in `vite.config.*`, in the object `defineConfig` takes")
     expect(text).not.toContain("base: './'")
     expect(text).toContain('`tsc -b && vite build`')
@@ -125,10 +126,11 @@ describe('site-frameworks.md, Vite', () => {
     const intro = await heading(UNDER)
     expect(intro).toContain('`./assets/app.js` at `/inbox/42` is asked for as `/inbox/assets/app.js`, a file the site lacks')
     expect(intro).toContain('A route of two parts does not load, and for Next.js and Astro neither does a page in a folder.')
-    expect(row('next').routing).toContain('a page in a folder (about/index.html, which trailingSlash: true writes) is blank')
-    expect(row('astro').relative).toContain('a page in a folder (about/index.html) is blank')
+    expect(row('next').underPath).toContain('a page in a folder (about/index.html, which trailingSlash: true writes) is blank')
+    expect(row('astro').underPath).toContain('a page in a folder (about/index.html) is blank')
     expect(await under('Vite')).toContain('Cost seen: a React Router project built with it showed `/` and `/about` and a blank page at `/inbox/42`, typed or reloaded, in `preview` and installed')
-    expect(await heading('Vite')).toContain('A React Router project built with no `base` showed `/`, `/about` and `/inbox/42`, typed, reloaded and by a click, in `preview` and installed.')
+    expect(await read('docs/site-routing.md')).toContain('Seen with a Vite project and React Router, routes `/`, `/about` and `/inbox/42`, typed, reloaded and by a click, in `preview` and installed.')
+    expect(await heading('Vite')).not.toContain('A React Router project built with no `base`')
   })
 
   it('writes the React template\'s script and no other, as the page says: a project whose scripts name no row command gets the row\'s own', async () => {
@@ -180,9 +182,8 @@ describe('site-frameworks.md, Next.js', () => {
       expect(config('phase-development-server')).toEqual({ output: 'export', assetPrefix: undefined })
       expect(config('phase-production-server').assetPrefix).toBeUndefined()
     }
-    const said = row('next').relative
-    expect(said).toContain("set output: 'export' in next.config.*")
-    expect(said).toContain("assetPrefix: '.' for the production build only, as a function of the phase")
+    expect(row('next').staticSite).toContain("set output: 'export' in next.config.*")
+    expect(row('next').underPath).toContain("add assetPrefix: '.' for the production build only, as a function of the phase")
   })
 
   it('has TypeScript refuse the phase with no type, which is the first trap the page names, and accept the one with it', async () => {
@@ -195,14 +196,14 @@ describe('site-frameworks.md, Next.js', () => {
   })
 
   it('is the section the row names, and the row still says what the page leans on: the public files, the icon and the root of an origin', async () => {
-    expect(row('next').relative).toContain('are in section Opening under a path of docs/site-frameworks.md of the SDK')
+    expect(row('next').underPath).toContain('are in section Opening under a path of docs/site-frameworks.md of the SDK')
     expect(anchorsOf(await read(PAGE))).toContain('opening-under-a-path')
-    const said = row('next').relative
-    for (const part of ["the scaffold's cacheComponents and partialPrefetching must be removed: the build fails with them", 'addresses of public/ files written in components (/next.svg) and the icon stay root-absolute']) expect(said, part).toContain(part)
+    expect(row('next').staticSite).toContain("the scaffold's cacheComponents and partialPrefetching must be removed: the build fails with them")
+    expect(row('next').underPath).toContain('addresses of public/ files written in components (/next.svg) and the icon stay root-absolute')
     const text = await heading('Next.js')
     expect(text).toContain('`cacheComponents` and `partialPrefetching`: remove both, or the build fails')
     expect(await under('Next.js')).toContain('so leave `trailingSlash` at `false`')
-    expect(row('next').routing).toContain('leave trailingSlash at its default, false, and Next writes about.html beside _next/')
+    expect(row('next').underPath).toContain('leave trailingSlash at its default, false, and Next writes about.html beside _next/')
   })
 
   it('moves the inline scripts of a page into files, as the page says three a page do for Next, and writes the SDK\'s own output beside Next\'s `out`', async () => {
@@ -223,12 +224,12 @@ describe('site-frameworks.md, Next.js', () => {
 })
 
 describe('site-frameworks.md, Nuxt', () => {
-  it('names the variable and the import map as the row does, and says init writes the command with no variable, as a script when the project has one', async () => {
+  it('names the variable and the import map as the rows do, and says init writes the command with no variable, as a script when the project has one', async () => {
     const text = await heading('Nuxt')
-    expect(row('nuxt').relative).toContain('build with NUXT_APP_BASE_URL=./ set in the environment')
+    expect(row('nuxt').underPath).toContain('NUXT_APP_BASE_URL=./ in the environment of the build writes the entry and the chunks as ./_nuxt/...')
     expect(text).not.toContain('NUXT_APP_BASE_URL')
-    expect(await under('Nuxt')).toContain('Build with `NUXT_APP_BASE_URL=./` in the environment, which writes the entry and the chunks as `./_nuxt/...`')
-    expect(row('nuxt').routing).toContain('experimental: { entryImportMap: false } in nuxt.config removes it')
+    expect(await under('Nuxt')).toContain('`NUXT_APP_BASE_URL=./` in the environment of the build writes the entry and the chunks as `./_nuxt/...`')
+    expect(row('nuxt').staticSite).toContain('set experimental: { entryImportMap: false } in nuxt.config')
     expect(row('nuxt').build?.command).toBe('nuxt generate')
     expect(text).toContain('Build with `nuxt generate` (`init` writes it, or `npm run generate`)')
     expect(fences(text).some((one) => one.body.includes('experimental: { entryImportMap: false }'))).toBe(true)
@@ -245,7 +246,9 @@ describe('site-frameworks.md, Nuxt', () => {
     expect((await run(root, ENV, 'build')).code).toBe(0)
     expect(readFileSync(join(root, 'dist/env.txt'), 'utf8')).toBe('./')
     expect(await read('docs/cli-site.md')).toContain('your `build.command` through the system shell')
-    expect(await under('Nuxt')).toContain('`orivon-sdk build` runs `build.command` as written, so put the variable in front of it')
+    expect(await under('Nuxt')).toContain('`orivon-sdk build` runs `build.command` as written, so a variable goes in front of it in `orivon-sdk.json`')
+    expect(await under('Nuxt')).toContain('`init` writes none.')
+    expect(row('nuxt').build?.command).toBe('nuxt generate')
   })
 
   it('has `build` warn of an inline import map on the page and `check` stop with a problem, as the page says', async () => {
@@ -268,6 +271,8 @@ describe('site-frameworks.md, Nuxt', () => {
     const text = await heading('Nuxt')
     const path = await under('Nuxt')
     expect(text).toContain('with none, a project of two pages built four, the second as `about/index.html`, and a click to it, back and a click again worked in `preview` and installed')
+    expect(row('nuxt').routing).toContain("Nuxt's router sets the address to the route of the page it was given, so where the entry page answers for another address (a reload of /about in orivon-sdk preview) the visitor ends on the first page at /")
+    expect(text).toContain("Nuxt's router sets the address to the route of the page it was given, so where the entry page answers for another address (a reload at `/about` in `preview`, which answers the entry) the visitor ends on the first page at `/`; the cause is Nuxt's, since Orivon answered the entry.")
     for (const part of ['It does not open Nuxt under a path (section Nuxt), and it costs the second page', '`nuxt generate` stopped on `/./about (404)`', "Nuxt's router replaced the address, with no new document", 'A reload at `/about` showed the home page, in `preview` and installed']) expect(path, part).toContain(part)
     expect(`${text}${path}`).not.toContain('being measured')
   })
@@ -278,10 +283,10 @@ describe('site-frameworks.md, SvelteKit', () => {
     const text = await heading('SvelteKit')
     const [layout] = fences(text).filter((one) => one.lang === 'ts').map((one) => one.body)
     expect(layout).toBe('export const prerender = true;')
-    const said = row('sveltekit').relative
+    const said = row('sveltekit').staticSite as string
     expect(said).toContain('export const prerender = true in src/routes/+layout.ts (+layout.js in a JavaScript project; create the file when the project has none)')
     expect(said).toContain('"all routes must be fully prerenderable"')
-    expect(said).toContain('leave paths.relative at its default, true')
+    expect(row('sveltekit').underPath).toContain('leave paths.relative at its default, true')
     expect(said).toContain('are in section SvelteKit of docs/site-frameworks.md of the SDK')
     expect(anchorsOf(await read(PAGE))).toContain('sveltekit')
     for (const part of ['`npm install -D @sveltejs/adapter-static`', '`@sveltejs/adapter-auto`', '`src/routes/+layout.ts`', 'Without it the adapter stops the build with "all routes must be fully prerenderable"']) expect(text, part).toContain(part)
@@ -305,10 +310,10 @@ describe('site-frameworks.md, Astro and Angular', () => {
     const text = await under('Astro')
     const [block] = fences(text).map((one) => one.body)
     expect(block).toContain("build: { assetsPrefix: '.', format: 'file' }")
-    expect(row('astro').relative).toContain("build: { assetsPrefix: '.' } in astro.config.*")
-    expect(row('astro').routing).toContain("build.format: 'file' writes about.html, which works with assetsPrefix: '.', and 'directory', the default, writes about/index.html, which does not")
-    expect(row('astro').relative).toContain("base: './' writes /./_astro/, which the browser reads as /_astro/")
-    expect(row('astro').relative).toContain('addresses a page writes itself (/favicon.svg) stay root-absolute')
+    expect(row('astro').underPath).toContain("build: { assetsPrefix: '.' } in astro.config.*")
+    expect(row('astro').routing).toContain("build.format: 'file' writes about.html, and 'directory', the default, writes about/index.html")
+    expect(row('astro').underPath).toContain("base: './' writes /./_astro/, which the browser reads as /_astro/")
+    expect(row('astro').underPath).toContain('addresses a page writes itself (/favicon.svg) stay root-absolute')
     expect(text).toContain("`base: './'` writes `/./_astro/`, which the browser reads as `/_astro/`")
   })
 
@@ -323,25 +328,13 @@ describe('site-frameworks.md, Astro and Angular', () => {
 
   it('names the Angular setting as the row does and says the row stays unconfirmed exactly while its flag is false', async () => {
     const text = await heading('Angular')
-    expect(row('angular').relative).toContain('set <base href="./"> in src/index.html')
-    expect(row('angular').relative).toContain('ng build --base-href ./ is the flag form')
+    expect(row('angular').underPath).toContain('set <base href="./"> in src/index.html')
+    expect(row('angular').underPath).toContain('ng build --base-href ./ is the flag form')
     expect(row('angular').routing).toContain('withHashLocation()')
     expect(row('angular').build?.output).toBe('dist/{project}/browser')
     expect(await under('Angular')).toContain('`<base href="./">` in `src/index.html`')
     expect(text.includes('the row stays unconfirmed'), 'the sentence stays only while the flag is false').toBe(!row('angular').confirmed)
-    expect(words.initUnconfirmed('Angular')).toContain('are not confirmed against the current documentation of Angular')
-  })
-})
-
-describe('site-frameworks.md, what dev showed', () => {
-  it('says what a dev server opened at its own address needs, and that a new port asks again, as the page of the commands and the words say', async () => {
-    const text = await heading('What `dev` showed')
-    expect(await read('docs/site-dev.md')).toContain('A page opened at the dev server\'s own address is not fitted, so it works in Orivon only when it carries no inline script.')
-    expect(text).toContain('A dev server opened at its own address, with no proxy, is not fitted')
-    expect(text).toContain('Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Orivon')
-    expect(text).toContain('Behind a proxy of the same kind that passes the hot-reload socket through, five more dev servers rendered their page')
-    expect(await read('docs/site-dev.md')).toContain('passes the rest through, the hot-reload socket included')
-    expect(words.devOpen('http://127.0.0.1:4780', true)).toContain('Open http://127.0.0.1:4780 in Orivon')
+    expect(words.initUnconfirmed('Angular')).toContain('is not confirmed against the current documentation of Angular')
   })
 })
 
@@ -354,18 +347,33 @@ describe('site-frameworks.md, opening under a path', () => {
       expect(part, setting).toContain(setting)
       expect(elsewhere, setting).not.toContain(setting)
     }
-    expect(part).toContain('where no setting for relative addresses is needed')
     for (const [name, cost] of [['Vite', 'Cost seen'], ['Next.js', 'Cost:'], ['Nuxt', 'it costs'], ['SvelteKit', 'Cost seen'], ['Astro', 'blank for a page in a folder']] as const) expect(await under(name), name).toContain(cost)
-    expect(part).toContain('Apply a setting below only for a site that must open under a path and has neither.')
+    expect(part).toContain('Apply a setting below only for a site that must open under a path and has neither a route of two parts nor a page in a folder.')
   })
 
-  it('names the line `init` prints, and the pages that link to the part by its anchor', async () => {
-    expect(words.initRelativeLine('x')).toMatch(/^For relative asset addresses: /)
-    expect(await heading(UNDER)).toContain('in the line that starts `For relative asset addresses`')
+  it('says the two tiers in the paragraph ahead of the settings: the defaults from the root, and relative addresses with a hash router, what was seen under a path and what was not run', async () => {
+    const part = await heading(UNDER)
+    const first = part.slice(0, part.indexOf('\n**Vite.**'))
+    for (const text of [
+      'serve a site at the root of an address, where the addresses Vite, Next.js, Nuxt and Astro write with no setting, from the root, find their files at every depth and a history router needs no setting',
+      'SvelteKit writes relative addresses by default (its paragraph below).',
+      'Only a path such as a gateway\'s `/ipfs/<cid>/` needs relative ones, and they cost',
+      'A hash router (`/#/inbox/42`) has no route of two parts, and its deep link needs no rule on any server, since a server is never sent what follows the `#`; it was not run under a path, where a history router showed no route with either kind of address.'
+    ]) expect(first, text).toContain(text)
+    expect(words.fwViteRouting).toContain('hash routing (/#/inbox/42) keeps its route after the #, which no server is sent, so it needs no rule anywhere')
+    expect(words.fwViteRouting).toContain("under a gateway's /ipfs/<cid>/ no history router showed a route with either kind of address")
+    expect(row('sveltekit').underPath).toContain('leave paths.relative at its default, true')
+    expect(first).not.toContain('For relative asset addresses')
+  })
+
+  it('names the line `init` prints in place of the settings, and the pages that link to the part by its anchor', async () => {
+    expect(words.initAddressesLine('x')).toMatch(/^Addresses: /)
+    expect(words.ADDRESSES_FROM_ROOT).toContain('see section Opening under a path of docs/site-frameworks.md of the SDK')
+    expect(await heading(UNDER)).toContain('`init` applies none of them: its line `Addresses` points here.')
     expect(anchorsOf(await read(PAGE))).toContain('opening-under-a-path')
     expect(await read(PAGE)).toContain('[Opening under a path](#opening-under-a-path)')
     expect(await read('docs/site-getting-started.md')).toContain('(site-frameworks.md#opening-under-a-path)')
-    expect(await read('docs/site-routing.md')).toContain('[site-frameworks.md](site-frameworks.md)')
+    expect(await read('docs/site-routing.md')).toContain('[site-frameworks.md](site-frameworks.md#opening-under-a-path)')
   })
 })
 
@@ -382,9 +390,9 @@ describe('site-frameworks.md, the page as a whole', () => {
   })
 
   it('has the two pages that send a reader to it name it, and names no row the table lacks', async () => {
-    expect(await read('docs/site-routing.md')).toContain('(site-frameworks.md)')
+    expect(await read('docs/site-routing.md')).toContain('(site-frameworks.md#opening-under-a-path)')
     expect(await read('docs/cli-site.md')).toContain('(site-frameworks.md)')
     const names = [...(await read(PAGE)).matchAll(/^## (.+)$/gm)].map((match) => match[1])
-    expect(names).toEqual(['The rows', 'Vite', 'Next.js', 'Nuxt', 'SvelteKit', 'Astro', 'Angular', UNDER, 'What `dev` showed'])
+    expect(names).toEqual(['The rows', 'Vite', 'Next.js', 'Nuxt', 'SvelteKit', 'Astro', 'Angular', UNDER])
   })
 })

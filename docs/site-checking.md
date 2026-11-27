@@ -94,14 +94,16 @@ It leaves an import map, a `javascript:` address, speculation rules written in t
 | What | Level |
 |---|---|
 | A page with no `<link rel="orivon-manifest">` | hint |
-| An address that begins with `/`, or a `<base href="/">` | warning |
+| A site that writes its addresses from the root, or a `<base href="/">` | hint |
+| An entry page of a project with a `build` whose own scripts or style sheets are relative addresses | hint |
 | A page in a folder, such as `about/index.html` | warning |
 | A file of the folder that `assets` does not list: run `orivon-sdk hash` | warning |
 | A page that loads the visitor page while a file of its five is not in the folder: copy it again from `@orivon/site` | warning |
 | A project with a `build` whose `gate` names no `address`, so a visitor on an ordinary domain is never offered "Open in Orivon" | hint |
-| A file written for another host (`_redirects`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle | hint |
+| A file written for another host (`netlify.toml`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle | hint |
+| `_redirects`, which Orivon does not read | hint |
 
-An address that begins with `/` works at the root of an address and nowhere under a path. It is said once for each page and style sheet, with the first and how many; one that several files write (Next writes its icon into every page) is said once for all of them, with the first three files.
+A site that writes its addresses from the root is said once for the whole site, with the first address, its file and its line; a page's own links (`<a href="/about">`) are not counted. It is no fault: the site opens at the root of an address, where Orivon serves it, and not under a path ([site-routing.md](site-routing.md#addresses-of-scripts-and-style-sheets)). The hint for the entry page says that an address of more than one part with no file of its own (`/inbox/42`) is answered with the entry, which then asks for its own files below that address and gets none; a project with no `build` is not asked. Orivon does not read `_redirects`: [site-publishing.md](site-publishing.md#deep-links-in-another-browser) says what a gateway does with it.
 
 ---
 

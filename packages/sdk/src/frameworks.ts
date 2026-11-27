@@ -1,7 +1,7 @@
-// The frameworks `init` knows: how each is detected, the commands and folders that build and serve it, and the one setting
-// and the one caveat it needs, as the framework's own documentation gives them. A row is printed and written to the
-// project file, never applied: `init` edits no file the framework owns. `{project}` and `{entry}` in a command or a folder
-// are filled by `init` from the project (angular.json, and the entry page a bundler is given).
+// The frameworks `init` knows: how each is detected, the commands and folders that build and serve it, what makes it write a
+// static site, what makes the site open under a path as well, and its routing caveat, as the framework's own documentation gives
+// them. A row is printed and written to the project file, never applied: `init` edits no file the framework owns. `{project}` and
+// `{entry}` in a command or a folder are filled by `init` from the project (angular.json, and the entry page a bundler is given).
 import * as words from './words.ts'
 
 /** What shows a project uses a framework: a dependency of package.json, or a file at the project root (a name ending in a dot stands for any extension). */
@@ -22,8 +22,10 @@ export interface Framework {
   publicDir?: string
   /** Folders of the project that may hold a site that is files already (a row without `build`). */
   site?: readonly string[]
-  /** The one setting that makes asset addresses relative, as a clause. */
-  relative: string
+  /** What a developer must do so the framework writes a static site at all, as a clause, which `init` prints; none for a framework that writes one by default. */
+  staticSite?: string
+  /** What makes the site open under a path (a gateway's `/ipfs/<cid>/`) as well, with what was seen it costs, as a clause: the frameworks page holds it, `init` does not print it, and no row's command applies it. */
+  underPath: string
   /** The one caveat about pages and routes, as a clause. */
   routing: string
   /** True when every fact printed or written for the row was checked against the framework's current documentation or by building a project with it. */
@@ -40,7 +42,8 @@ export const FRAMEWORKS: readonly Framework[] = [
     build: { command: 'next build', output: 'out' },
     dev: { command: 'next dev', url: 'http://localhost:3000' },
     publicDir: 'public',
-    relative: words.fwNextRelative,
+    staticSite: words.fwNextStatic,
+    underPath: words.fwNextPath,
     routing: words.fwNextRouting,
     confirmed: true
   },
@@ -51,7 +54,8 @@ export const FRAMEWORKS: readonly Framework[] = [
     build: { command: 'nuxt generate', output: '.output/public' },
     dev: { command: 'nuxt dev', url: 'http://localhost:3000' },
     publicDir: 'public',
-    relative: words.fwNuxtRelative,
+    staticSite: words.fwNuxtStatic,
+    underPath: words.fwNuxtPath,
     routing: words.fwNuxtRouting,
     confirmed: true
   },
@@ -62,7 +66,8 @@ export const FRAMEWORKS: readonly Framework[] = [
     build: { command: 'vite build', output: 'build' },
     dev: { command: 'vite dev', url: 'http://localhost:5173' },
     publicDir: 'static',
-    relative: words.fwSveltekitRelative,
+    staticSite: words.fwSveltekitStatic,
+    underPath: words.fwSveltekitPath,
     routing: words.fwSveltekitRouting,
     confirmed: true
   },
@@ -73,7 +78,7 @@ export const FRAMEWORKS: readonly Framework[] = [
     build: { command: 'astro build', output: 'dist' },
     dev: { command: 'astro dev', url: 'http://localhost:4321' },
     publicDir: 'public',
-    relative: words.fwAstroRelative,
+    underPath: words.fwAstroPath,
     routing: words.fwAstroRouting,
     confirmed: true
   },
@@ -84,7 +89,8 @@ export const FRAMEWORKS: readonly Framework[] = [
     build: { command: 'react-router build', output: 'build/client' },
     dev: { command: 'react-router dev', url: 'http://localhost:5173' },
     publicDir: 'public',
-    relative: words.fwReactRouterRelative,
+    staticSite: words.fwReactRouterStatic,
+    underPath: words.fwReactRouterPath,
     routing: words.fwReactRouterRouting,
     confirmed: true
   },
@@ -95,7 +101,7 @@ export const FRAMEWORKS: readonly Framework[] = [
     build: { command: 'gatsby build', output: 'public' },
     dev: { command: 'gatsby develop', url: 'http://localhost:8000' },
     publicDir: 'static',
-    relative: words.fwGatsbyRelative,
+    underPath: words.fwGatsbyPath,
     routing: words.fwGatsbyRouting,
     confirmed: false
   },
@@ -106,7 +112,7 @@ export const FRAMEWORKS: readonly Framework[] = [
     build: { command: 'ng build', output: 'dist/{project}/browser' },
     dev: { command: 'ng serve', url: 'http://localhost:4200' },
     publicDir: 'public',
-    relative: words.fwAngularRelative,
+    underPath: words.fwAngularPath,
     routing: words.fwAngularRouting,
     confirmed: false
   },
@@ -117,7 +123,7 @@ export const FRAMEWORKS: readonly Framework[] = [
     build: { command: 'react-scripts build', output: 'build' },
     dev: { command: 'react-scripts start', url: 'http://localhost:3000' },
     publicDir: 'public',
-    relative: words.fwCraRelative,
+    underPath: words.fwCraPath,
     routing: words.fwCraRouting,
     confirmed: true
   },
@@ -125,9 +131,9 @@ export const FRAMEWORKS: readonly Framework[] = [
     id: 'parcel',
     name: 'Parcel',
     detect: [{ dependency: 'parcel' }],
-    build: { command: 'parcel build {entry} --public-url ./', output: 'dist' },
+    build: { command: 'parcel build {entry}', output: 'dist' },
     dev: { command: 'parcel serve {entry}', url: 'http://localhost:1234' },
-    relative: words.fwParcelRelative,
+    underPath: words.fwParcelPath,
     routing: words.fwParcelRouting,
     confirmed: true
   },
@@ -138,7 +144,7 @@ export const FRAMEWORKS: readonly Framework[] = [
     build: { command: 'vite build', output: 'dist' },
     dev: { command: 'vite', url: 'http://localhost:5173' },
     publicDir: 'public',
-    relative: words.fwViteRelative,
+    underPath: words.fwVitePath,
     routing: words.fwViteRouting,
     confirmed: true
   },
@@ -148,7 +154,7 @@ export const FRAMEWORKS: readonly Framework[] = [
     detect: [{ file: 'index.html' }, ...SITE_FOLDERS.map((folder) => ({ file: `${folder}/index.html` }))],
     unlessScript: 'build',
     site: SITE_FOLDERS,
-    relative: words.fwPlainRelative,
+    underPath: words.fwPlainPath,
     routing: words.fwPlainRouting,
     confirmed: true
   }

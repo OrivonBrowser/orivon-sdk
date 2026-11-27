@@ -1,11 +1,13 @@
-// What a built site does in some places only, and that no error shows: an address that begins with `/`, pages that stand in folders, files only
-// another host reads, source maps that fill the bundle, and servers the site reaches that its manifest does not declare. None of it is refused
-// when the site is installed, so each is a warning or a hint, and "what `check` refuses, the browser refuses" holds. The rules read the
-// site folder, whatever the manifest declares, and are quiet on a folder that has none of it.
+// What a built site does in some places only, and that no error shows: addresses written from the root, an entry page whose own files are
+// relative, pages that stand in folders, files only another host reads, source maps that fill the bundle, and servers the site reaches that
+// its manifest does not declare. None of it is refused when the site is installed, so each is a warning or a hint, and "what `check`
+// refuses, the browser refuses" holds. The rules read the site folder, whatever the manifest declares, and are quiet on a folder that has none of it.
+import { isFittedFile } from '../bundle/page.ts'
 import { isVisitorFile } from '../bundle/visitor.ts'
 import { isBundled } from '../bundle/walk.ts'
 import { hint, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
+import type { Config } from '../config.ts'
 import { DDOC_PATH, MANIFEST_PATH } from '../site.ts'
 import { MAX_ASSET_BYTES, MAX_BUNDLE_BYTES } from '../synced/bundle-hash.ts'
 import * as words from '../words.ts'
@@ -13,15 +15,18 @@ import type { Context } from './context.ts'
 import { declaredServers, declares, declaresNet, scriptServers, serverOf } from './reach-net.ts'
 import type { Server } from './reach-net.ts'
 import { refusesOtherHostScripts } from './pages.ts'
-import { isRootAddress, pageReferences, sheetReferences } from './reach-refs.ts'
+import { baseLeavesPage, isRelativeAddress, isRootAddress, pageReferences, sheetReferences } from './reach-refs.ts'
 import type { PageReading, Reference, Use } from './reach-refs.ts'
 import { missingFileFindings } from './reach-missing.ts'
 
+const ENTRY_PAGE = 'index.html'
 const PAGE = /\.html?$/i
 const STYLE_SHEET = /\.css$/i
 const SCRIPT = /\.(?:m?js|cjs)$/i
-/** What another host reads at the root of a site: a redirect, a header, a domain, a build setting. In the order a hint lists them. */
-const OTHER_HOST_FILES = ['_redirects', '_headers', 'netlify.toml', 'vercel.json', '.htaccess', 'firebase.json', 'staticwebapp.config.json', '_routes.json', 'CNAME', '.nojekyll']
+/** The file a gateway that serves the site at a subdomain or a name reads, and Orivon does not: a rule there answers an address with no file. It has a hint of its own. */
+const REDIRECTS = '_redirects'
+/** What another host reads at the root of a site: a header, a domain, a build setting, a redirect that a host of its own reads. In the order a hint lists them. */
+const OTHER_HOST_FILES = ['_headers', 'netlify.toml', 'vercel.json', '.htaccess', 'firebase.json', 'staticwebapp.config.json', '_routes.json', 'CNAME', '.nojekyll']
 const MAX_EXAMPLES = 3
 const MAX_SERVERS = 5
 const MAX_SCRIPT_SERVERS = 5
@@ -39,39 +44,34 @@ interface FileReading {
 }
 
 /**
- * The warnings about addresses that begin with `/`. An address that two files or more write is said once, for those files, and addresses the
- * same files hold share one sentence; then each file says the rest: its root `<base>` if it has one, else the addresses it holds alone.
+ * The one hint for the addresses written from the root: the first one, in the first file that has one, or the root `<base>` of its page. A page's own
+ * links (`<a href="/about">`, a form's action) are not counted: for a history router they are the routes, and nothing loads from them.
  */
-function rootFindings (readings: readonly FileReading[]): Finding[] {
-  const held = new Map<string, string[]>()
+function rootFinding (readings: readonly FileReading[]): Finding[] {
   for (const { file, reading } of readings) {
-    if (reading.base !== undefined) continue
-    for (const { address } of reading.references) {
-      if (!isRootAddress(address)) continue
-      const files = held.get(address) ?? []
-      if (files.at(-1) !== file) files.push(file)
-      held.set(address, files)
-    }
+    if (reading.base !== undefined) return [hint(file, words.reachFromRootBase(reading.base.href, reading.base.line))]
+    const first = reading.references.find((reference) => reference.use !== 'link' && isRootAddress(reference.address))
+    if (first !== undefined) return [hint(file, words.reachFromRoot(first.address, first.line))]
   }
-  const groups = new Map<string, { files: string[], addresses: string[] }>()
-  for (const [address, files] of held) {
-    if (files.length < 2) continue
-    const group = groups.get(files.join('\n')) ?? { files, addresses: [] }
-    group.addresses.push(address)
-    groups.set(files.join('\n'), group)
-  }
-  const shared = new Set([...groups.values()].flatMap((group) => group.addresses))
-  const found = [...groups.values()].map(({ files, addresses }) => warning(files[0] ?? '', words.reachRootShared(addresses.length, addresses[0] ?? '', files.slice(0, MAX_EXAMPLES), files.length)))
-  for (const { file, reading } of readings) {
-    if (reading.base !== undefined) {
-      found.push(warning(file, words.reachRootBase(reading.base.line, reading.base.href)))
-      continue
-    }
-    const roots = reading.references.filter((reference) => isRootAddress(reference.address) && !shared.has(reference.address))
-    const first = roots[0]
-    if (first !== undefined) found.push(warning(file, words.reachRootAddresses(roots.length, first.address, first.line)))
-  }
-  return found
+  return []
+}
+
+/** Whether a relative address names a file `build` wrote into the page: one of the visitor page's, or one that holds a moved inline script or handlers. */
+function isBuildFile (address: string): boolean {
+  const path = address.trim().replace(/^(?:\.\/)+/, '')
+  return isVisitorFile(path) || isFittedFile(path)
+}
+
+/**
+ * In a project with a `build`: one hint when the entry page, which Orivon answers for an address with no file, names its own scripts or style
+ * sheets relatively, since an address of more than one part then asks for them below itself. What `build` writes into the page (the visitor
+ * page's tags, the files that hold a moved inline script or handlers) is the SDK's, not the page's own.
+ */
+function entryFinding (readings: readonly FileReading[], config: Config): Finding[] {
+  const reading = config.build === undefined ? undefined : readings.find(({ file }) => file === ENTRY_PAGE)?.reading
+  if (reading === undefined || reading.base !== undefined || baseLeavesPage(reading.baseHref)) return []
+  const own = reading.references.find(({ address, use }) => (use === 'script' || use === 'style sheet') && isRelativeAddress(address) && !isBuildFile(address))
+  return own === undefined ? [] : [hint(ENTRY_PAGE, words.reachEntryRelative(own.address.trim(), own.line))]
 }
 
 /** `sayScripts` is false when the pages rule already says each `<script src>` of another server as a problem, so this one stays quiet about it. */
@@ -102,6 +102,7 @@ function folderFindings (all: readonly string[], files: readonly string[], sizes
   const pages = files.filter((file) => file.endsWith('/index.html'))
   if (pages[0] !== undefined) found.push(warning(pages[0], words.reachPages(pages.length, pages.slice(0, MAX_EXAMPLES))))
   const named = new Set(all)
+  if (named.has(REDIRECTS)) found.push(hint(REDIRECTS, words.reachRedirects))
   const others = OTHER_HOST_FILES.filter((name) => named.has(name))
   if (others[0] !== undefined) found.push(hint(others[0], words.reachOtherHost(others)))
   const present = new Set(files)
@@ -137,7 +138,7 @@ export function reachRules (ctx: Context): Finding[] {
       for (const name of scriptServers(decoder.decode(bytes))) if (!scriptNames.has(name)) scriptNames.set(name, file)
     }
   }
-  const found = rootFindings(readings)
+  const found = [...rootFinding(readings), ...entryFinding(readings, ctx.config)]
   found.push(...folderFindings(all, files, sizes), ...serverFindings(servers, declaredServers(manifest)))
   const names = [...scriptNames.keys()]
   const firstFile = scriptNames.get(names[0] ?? '')

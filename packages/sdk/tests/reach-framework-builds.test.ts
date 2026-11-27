@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
 import { LIBRARY_ADDRESSES } from '../src/framework-addresses.ts'
-import { hint, warning } from '../src/findings.ts'
+import { hint } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
 import { reachRules } from '../src/rules/reach.ts'
 import * as words from '../src/words.ts'
@@ -115,7 +115,7 @@ describe('the pages of the builds of the frameworks', () => {
   const icon = '/favicon.ico?favicon.117ezoe8m31dk.ico'
   const next = (...more: string[]): string => `<!DOCTYPE html><html lang="en"><head><meta charSet="utf-8"/><link rel="icon" href="${icon}" type="image/x-icon" sizes="16x16"/></head><body>${more.join('')}</body></html>`
 
-  it('say the icon Next writes into every page once, and what only the entry page holds as it did', () => {
+  it('say the addresses Next writes from the root as one hint for the site, the first being the icon every page holds', () => {
     const files = {
       'index.html': next('<img alt="Next.js logo" src="/next.svg"/><img src="/vercel.svg"/><img src="/globe.svg"/>'),
       'about.html': next(),
@@ -123,17 +123,14 @@ describe('the pages of the builds of the frameworks', () => {
       '_not-found.html': next(),
       'next.svg': '', 'vercel.svg': '', 'globe.svg': '', 'favicon.ico': ''
     }
-    expect(reach(files)).toEqual([
-      warning('404.html', words.reachRootShared(1, icon, ['404.html', '_not-found.html', 'about.html'], 4)),
-      warning('index.html', words.reachRootAddresses(3, '/next.svg', 1))
-    ])
+    expect(reach(files)).toEqual([hint('404.html', words.reachFromRoot(icon, 1))])
   })
 
-  it('keep for Nuxt and Astro the one warning of the one page that holds an address', () => {
+  it('say it for Nuxt and Astro as the one hint of the first page that holds an address', () => {
     const payload = '/_payload.json?_b=cadea4c8-237c-467a-be5c-70cc4edb66c5'
     const nuxt = { 'index.html': `<!DOCTYPE html><html><head><link rel="preload" as="fetch" fetchpriority="low" crossorigin="anonymous" href="${payload}"></head><body></body></html>`, '200.html': '<!DOCTYPE html><html><head></head><body></body></html>', '404.html': '<!DOCTYPE html><html><head></head><body></body></html>', '_payload.json': '[]' }
-    expect(reach(nuxt)).toEqual([warning('index.html', words.reachRootAddresses(1, payload, 1))])
+    expect(reach(nuxt)).toEqual([hint('index.html', words.reachFromRoot(payload, 1))])
     const astro = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" href="/favicon.ico"></head><body></body></html>'
-    expect(reach({ 'index.html': astro, 'about.html': '<!DOCTYPE html><html><head></head><body></body></html>', 'favicon.svg': '', 'favicon.ico': '' })).toEqual([warning('index.html', words.reachRootAddresses(2, '/favicon.svg', 1))])
+    expect(reach({ 'index.html': astro, 'about.html': '<!DOCTYPE html><html><head></head><body></body></html>', 'favicon.svg': '', 'favicon.ico': '' })).toEqual([hint('index.html', words.reachFromRoot('/favicon.svg', 1))])
   })
 })

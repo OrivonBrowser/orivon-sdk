@@ -1,6 +1,7 @@
 // `orivon-sdk init` with no template, in a folder that already holds a project: it detects the framework, writes the project
-// file and the manifest source, and prints the one setting and the one caveat the framework needs. It edits no file the
-// framework owns: the two files are new, and the only line it adds to an existing file is the output folder in `.gitignore`.
+// file and the manifest source, and prints what makes the framework write a static site, one sentence about addresses and the
+// framework's routing caveat. It edits no file the framework owns: the two files are new, and the only line it adds to an existing
+// file is the output folder in `.gitignore`.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { Parsed } from '../args.ts'
@@ -111,6 +112,16 @@ function commandFor (flag: string | undefined, command: string, usual: readonly 
   return name === undefined ? { command } : { command: runScript(project.manager, name), script: { name, runs: command } }
 }
 
+/** What `init` says of a framework's row after the commands: what writes its static site, one sentence about addresses (a site of plain files has its own), the routing caveat, and that the row is not confirmed when it is not. */
+function advice (row: Framework): string[] {
+  return [
+    ...(row.staticSite === undefined ? [] : [words.initStaticLine(row.staticSite)]),
+    words.initAddressesLine(row.build === undefined ? row.underPath : words.ADDRESSES_FROM_ROOT),
+    words.initRoutingLine(row.routing),
+    ...(row.confirmed ? [] : [words.initUnconfirmed(row.name)])
+  ]
+}
+
 /** What a row of the table says, with the flags laid over it; a number is the exit code, after what it printed. */
 function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], facts: { project: string, entry: string }, project: { pkg: Fields, manager: PackageManager }, io: Io): Plan | number {
   const dev = parsed.values['dev'] !== undefined || row.dev !== undefined ? commandFor(parsed.values['dev'], fillRow(row.dev?.command ?? '', facts), USUAL_DEV, project) : undefined
@@ -198,7 +209,7 @@ export async function initInPlace (parsed: Parsed, io: Io, known: readonly strin
   lines.push(words.initWroteSite([words.CONFIG_FILE, manifestFile]))
   if (plan.build !== undefined) lines.push(words.initBuildLine(plan.build.command, plan.build.output, plan.scripts?.build))
   if (plan.dev !== undefined) lines.push(words.initDevLine(plan.dev.command, plan.dev.url, plan.scripts?.dev), words.initDevServes(devPortFor(plan.dev.url)))
-  if (row !== 'unknown') lines.push(words.initRelativeLine(row.relative), words.initRoutingLine(row.routing), ...(row.confirmed ? [] : [words.initUnconfirmed(row.name)]))
+  if (row !== 'unknown') lines.push(...advice(row))
   const out = outFolderFor(plan.build?.output)
   if (ignoreOut(root, out)) lines.push(words.initIgnored(out))
   if (gateFolder !== undefined) lines.push(words.initVisitorCopied(gateFolder), ...words.initVisitorTags(plan.site as string, visitorTags('', { mode: 'page' })))

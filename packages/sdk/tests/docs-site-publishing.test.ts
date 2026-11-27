@@ -10,7 +10,7 @@ import { CarReader } from '@ipld/car'
 import { describe, expect, it, vi } from 'vitest'
 import { parseConfig } from '../src/config.ts'
 import * as words from '../src/words.ts'
-import { pagesBuilt } from './build-support.ts'
+import { ENV, handBuilt, pagesBuilt } from './build-support.ts'
 import { frozenCopy, run } from './bundle-support.ts'
 
 // Packing writes a CAR and builds run a command of their own: on a loaded machine that takes longer than five seconds.
@@ -136,5 +136,47 @@ describe('site-publishing.md, what it does not claim', () => {
     expect(text).toContain('no test and no measurement has opened in Orivon the CAR file `pack` wrote')
     expect(text).toContain('What would settle it')
     expect(text).toContain('not described here')
+  })
+})
+
+describe('site-publishing.md, deep links in another browser', () => {
+  const PART = '## Deep links in another browser'
+  const part = async (): Promise<string> => {
+    const text = await page()
+    const from = text.indexOf(PART)
+    return text.slice(from, text.indexOf('\n## ', from + 1))
+  }
+
+  it('is the section the hint of _redirects names, which the pages that link to it name by its anchor', async () => {
+    expect((await page()).includes(`\n${PART}\n`)).toBe(true)
+    expect(words.reachRedirects).toContain('(section Deep links in another browser of docs/site-publishing.md of the SDK)')
+    expect([...(await page()).matchAll(/^#{1,6} (.+)$/gm)].map((match) => (match[1] as string).toLowerCase().replace(/[^a-z0-9 _-]/g, '').replace(/ /g, '-'))).toContain('deep-links-in-another-browser')
+    for (const name of ['site-checking', 'site-routing']) expect(await read(`docs/${name}.md`), name).toContain('(site-publishing.md#deep-links-in-another-browser)')
+  })
+
+  it('says what was seen with which gateway and what was not, and names the specification of the file where a reader needs it', async () => {
+    const text = await part()
+    for (const said of [
+      'Seen with Kubo 0.43.2, offline, in a headless Chromium, with a Vite and React Router project: at `/about` and `/inbox/42` the gateway answered its own 404 page',
+      'with the rule `/* /index.html 200` changed that where the gateway serves the site at a subdomain: it answered the entry at the typed address. Under a path (`/ipfs/<cid>/`) it never did.',
+      'The specification of the file (specs.ipfs.tech/http-gateways/web-redirects-file/) says a subdomain gateway or a DNSLink gateway reads it, and that a file the site holds is never rewritten.',
+      'What a gateway at a name such as `mysite.eth` does with the file is not known: no documentation read says, and none was run.',
+      'the file joins the bundle, so the bundle hash and the CID change',
+      'is answered with the entry\'s bytes under the type of the name asked, so a mistyped one fails as a script error and not as a 404',
+      'A hash router (`/#/inbox/42`) needs no rule, since what follows the `#` is never sent to a server.',
+      '`check` hints at a `_redirects` file, and `build` writes none'
+    ]) expect(text, said).toContain(said)
+    expect(text).not.toContain('eth.limo')
+  })
+
+  it('writes no _redirects of its own, and a file of that name in the output joins the bundle and moves its hash', async () => {
+    const entry = '<!doctype html>\n<html>\n<head>\n<title>x</title>\n</head>\n<body>x</body>\n</html>\n'
+    const hashOf = async (dist: Record<string, string>): Promise<string> => (await run(handBuilt(dist), ENV, 'build', '--no-run')).out.find((line) => line.startsWith('Bundle ')) ?? 'missing'
+    const without = await hashOf({ 'index.html': entry })
+    expect(without).toMatch(/^Bundle sha256:/)
+    expect(await hashOf({ 'index.html': entry, '_redirects': '/* /index.html 200\n' })).not.toBe(without)
+    const root = handBuilt({ 'index.html': entry })
+    expect((await run(root, ENV, 'build', '--no-run')).code).toBe(0)
+    expect(existsSync(join(root, 'out', 'site', '_redirects'))).toBe(false)
   })
 })

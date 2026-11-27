@@ -57,6 +57,12 @@ A visitor whose browser is not Orivon meets the visitor page, with a button that
 
 **Name it with a name, not a CID**, because the address is written into every page, so it is part of the bundle: change it and `build` makes another bundle, and `check`, `hash` and `pack` ask for a new build. The CID of a build cannot be written into the build it names, and a name you own is known before you build. Provisional: what Orivon does with `ipns://<name>` once the link is followed (the link itself is checked against Orivon's own parser).
 
+## Deep links in another browser
+
+A history router's address such as `/inbox/42` names no file. Orivon answers it with the entry ([site-routing.md](site-routing.md)); a gateway answers it for itself. Seen with Kubo 0.43.2, offline, in a headless Chromium, with a Vite and React Router project: at `/about` and `/inbox/42` the gateway answered its own 404 page, so a link a visitor shares to a route of the site opens nothing. A `_redirects` file in the site folder (`public/_redirects` in that project) with the rule `/* /index.html 200` changed that where the gateway serves the site at a subdomain: it answered the entry at the typed address. Under a path (`/ipfs/<cid>/`) it never did. The specification of the file (specs.ipfs.tech/http-gateways/web-redirects-file/) says a subdomain gateway or a DNSLink gateway reads it, and that a file the site holds is never rewritten. What a gateway at a name such as `mysite.eth` does with the file is not known: no documentation read says, and none was run.
+
+Two costs seen with the rule: the file joins the bundle, so the bundle hash and the CID change; and an address of a script or a style sheet that names no file is answered with the entry's bytes under the type of the name asked, so a mistyped one fails as a script error and not as a 404. A hash router (`/#/inbox/42`) needs no rule, since what follows the `#` is never sent to a server. `check` hints at a `_redirects` file, and `build` writes none ([site-checking.md](site-checking.md#the-other-findings)).
+
 ## An update
 
 1. Change the site and raise `version` in the manifest: the file's name carries it.
