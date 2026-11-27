@@ -261,7 +261,9 @@ All notable changes to this repository are recorded here. The format follows
   not write (`async`, or inserted by another script) holds nothing: the hold counts only where the element its write makes is there, and
   a gate that cannot hold the site shows the card, as one loaded after the document was parsed now does too, in place of drawing the full page
   over a site that is running. A held page that nobody can see (a style of the visitor's own or of the site hides it or its `<html>`, or something
-  took it out of the document) starts the site as Continue does, once. The card goes into the document after `<body>` once it has been
+  took it out of the document) starts the site as Continue does, once; a browser that reads only the older option names of `checkVisibility`
+  (Chromium 105 to 120, Firefox 106 to 124) sees a page at no opacity or with `visibility: hidden` too, since it is asked with the names of
+  both generations. The card goes into the document after `<body>` once it has been
   read, and puts itself back up to three times when a page that renders the whole document, or a new `<html>`, takes it out; its own close
   button still closes it. The held text of the site is hidden the moment it is written, so no source shows before the page, and the links of
   the page open where they are whatever `<base target>` the site has. Open in Orivon, Try again and Download Orivon are made from the address

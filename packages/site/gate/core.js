@@ -138,9 +138,9 @@
    * sent is asked for one. No other escape is read, so no separator, no dot segment and no second escape can appear in it.
    */
   function plainName (name) {
-    return name.replace(/%([0-9A-Fa-f]{2})/g, (escape, hex) => {
+    return name.replace(/%([0-9A-Fa-f]{2})/g, (found, hex) => {
       const char = String.fromCharCode(parseInt(hex, 16))
-      return /^[A-Za-z0-9._~-]$/.test(char) ? char : escape
+      return /^[A-Za-z0-9._~-]$/.test(char) ? char : found
     })
   }
 

@@ -72,6 +72,10 @@ describe.each(SCRIPTS)('%s, a script a page loads before the site\'s own', (name
     expect(code(name)).not.toMatch(/^(?:var|let|const|function|class)\b/m)
   })
 
+  it('names no parameter after a global function of the page, which it would hide inside that function', () => {
+    expect(code(name)).not.toMatch(/[(,]\s*(?:escape|unescape)\s*[,)=]/)
+  })
+
   it('holds no address but the two fixed forms', () => {
     expect((code(name).match(/https?:\/\/[^\s'"`)]*/g) ?? []).filter((one) => one !== DOWNLOAD)).toEqual([])
     expect(code(name).match(/orivon:[a-z]+\?[a-z]+=/g) ?? []).toEqual(name === 'core.js' ? ['orivon:open?u='] : [])
