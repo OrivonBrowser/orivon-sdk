@@ -95,7 +95,11 @@ describe('build, run again over the same folder', () => {
 })
 
 describe('check, for a tree whose tags are in either form', () => {
-  const checked = async (root: string): Promise<{ code: number, out: string[] }> => run(root, ENV, 'check')
+  /** What `check` says of a tree. A line a finding names is the line in the page as built, which holds the visitor page's lines, so the numbers are not compared. */
+  const checked = async (root: string): Promise<{ code: number, out: string[] }> => {
+    const ran = await run(root, ENV, 'check')
+    return { code: ran.code, out: ran.out.map((line) => line.replace(/\bon line \d+/g, 'on line N')) }
+  }
 
   it.each([['from the root', '/', '/'], ['relative', './', '../']])('says the same of the pages with the visitor page as of the pages without it, and names none of its files, %s', async (_name, prefix, deeper) => {
     const dist = { 'index.html': page(own(prefix)), 'docs/index.html': page(own(deeper)), ...ASSETS }
