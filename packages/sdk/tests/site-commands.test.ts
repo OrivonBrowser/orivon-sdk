@@ -44,7 +44,8 @@ const manifestOf = (root: string, folder: string): Record<string, unknown> => JS
 describe.each([['site', siteCopy], ['out/site', builtCopy]])('a Web3site whose folder is %s', (folder, copy) => {
   it('is checked as a manifest, files and capability keys, with no count of integrations, and the closing line does not send a site to the integrations screens', async () => {
     const ran = await run(copy(), NO_ENV, 'check')
-    expect(ran).toEqual({ code: 0, out: [words.siteSummary([], 0, 0), words.SITE_CLOSING], err: [] })
+    // A folder `build` made names no script or style sheet of its own, so its entry page is told what that costs at an address of more than one part.
+    expect(ran).toEqual({ code: 0, out: [...(folder === 'out/site' ? [`hint index.html: ${words.reachEntryNothingTells}`] : []), words.siteSummary([], 0, 0), words.SITE_CLOSING], err: [] })
     expect(ran.out.join('\n')).not.toMatch(/\b0 integrations\b/)
   })
 

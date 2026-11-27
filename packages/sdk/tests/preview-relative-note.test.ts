@@ -1,6 +1,8 @@
 // What `preview` says of a 404 under a route: a page answered at an address of more than one part (`/inbox/42`) that wrote its own files
 // relative to itself asks for them below that address, where the site holds none, and shows nothing. Said once a run, after the line of
 // the request that showed it, naming the file nearer the root the same request would have found. What it answers is not changed.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as words from '../src/words.ts'
 import { NAVIGATION, ask, previewCopy, start, text } from './preview-support.ts'
@@ -84,5 +86,54 @@ describe('preview, when nothing says a page asked below a route', () => {
     const port = started.at?.port as number
     await ask(port, '/inbox/app.js')
     expect(started.out).toHaveLength(3)
+  })
+})
+
+describe('preview, when the file asked below a route is one build wrote', () => {
+  const MOVED = 'index.inline.0123456789ab.js'
+  /** The committed site with the files `build` writes beside a page: a moved script, and the visitor page's. */
+  const built = (): string => {
+    const root = previewCopy()
+    mkdirSync(join(root, 'site', 'orivon-gate'), { recursive: true })
+    writeFileSync(join(root, 'site', MOVED), 'go()')
+    writeFileSync(join(root, 'site', 'orivon-gate', 'core.js'), 'gate()')
+    return root
+  }
+
+  it('says that build wrote the file and names <base href="/">, and never tells the developer to rewrite a file that is not theirs', () => {
+    const note = words.previewRelativeBuilt(MOVED)
+    expect(note).toContain(MOVED)
+    expect(note).toContain('build wrote it')
+    expect(note).toContain('<base href="/"> as the first thing in <head>')
+    expect(note).toContain('docs/site-routing.md')
+    expect(note).toMatch(/^[ -~]*$/)
+    expect(note).not.toContain('Write the page')
+    expect(note).not.toBe(words.previewRelativeFiles(MOVED))
+  })
+
+  it.each([[MOVED, '/inbox/' + MOVED], ['orivon-gate/core.js', '/inbox/orivon-gate/core.js']])('says it for %s, once, in place of the note for the page\'s own files', async (file, target) => {
+    const started = await start(built())
+    const port = started.at?.port as number
+    await ask(port, target)
+    await ask(port, '/inbox/app.js')
+    await ask(port, target)
+    expect(started.out.slice(3)).toEqual([
+      words.previewRequest('GET', target, 404),
+      words.previewRelativeBuilt(file),
+      words.previewRequest('GET', '/inbox/app.js', 404),
+      words.previewRequest('GET', target, 404)
+    ])
+  })
+
+  it('says the note for a page\'s own file when that is the first asked, and nothing of the built files after it', async () => {
+    const started = await start(built())
+    const port = started.at?.port as number
+    await ask(port, '/inbox/app.js')
+    await ask(port, '/inbox/' + MOVED)
+    expect(started.out.slice(3)).toEqual([
+      words.previewRequest('GET', '/inbox/app.js', 404),
+      NOTE,
+      words.previewRequest('GET', '/inbox/' + MOVED, 404)
+    ])
   })
 })

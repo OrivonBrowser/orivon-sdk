@@ -1,12 +1,12 @@
 // The addresses a page and a style sheet name, each with the line it is written on and what loading it means. A page is read by `readPage`
 // (so a comment, a `<template>` and the markup of another namespace hold none); a style sheet by `cssAddresses`, and so is the text of
 // a `<style>` element and of a `style` attribute.
-import { isFittedFile } from '../bundle/page.ts'
+import { baseFolder, fileAddress, folderOf, isManifestLink, manifestHref, siteAddress, stemOf } from '../bundle/page-head.ts'
+import type { AddressForm } from '../bundle/page-head.ts'
 import { readPage } from '../bundle/page-read.ts'
 import type { PageElement } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
 import { VISITOR_FOLDER } from '../bundle/visitor.ts'
-import { MANIFEST_PATH } from '../site.ts'
 import type { OwnFilesUse } from '../words/reach.ts'
 import { cssAddresses } from './reach-css.ts'
 
@@ -26,22 +26,33 @@ export interface Reference {
 
 export interface PageReading {
   references: Reference[]
+  /** Whether an address `build` wrote of its own into the page (the visitor page's scripts, the link to the manifest, a moved file) is written relative to the page. */
+  builtRelative?: boolean
   /** The `<base>` the page's addresses resolve against, when it starts at the root: the first one that has an `href`, as a browser takes it. */
   base: { line: number, href: string } | undefined
   /** The `href` of the first `<base>` that has one, wherever it leads; the folder a page's relative addresses start from when it is not the page's own. */
   baseHref?: string | undefined
 }
 
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const FORMS: readonly AddressForm[] = ['root', 'relative']
+const MOVED = /^\.(?:inline|handlers)\.[0-9a-f]{12}\.js$/
 
 /**
- * What `build` writes of its own into a page, in either form (`/orivon-gate/gate.js`, or `../` for each folder down): the visitor page's two
- * scripts, the link to the manifest, and the files that hold a moved inline script or a page's handlers (`isFittedFile`, from the root or beside the
- * page). They are the SDK's, not the page's own addresses, so no rule that reads the page's own files counts them.
+ * The form of an address that is exactly one `build` writes of its own at this place, or undefined: the visitor page's two scripts and the link to
+ * the manifest as they lead to the site's root from `folder` (the folder the address resolves against, a `<base>` taken in), and a file that holds a
+ * moved inline script or the handlers, named from the page's own name. An address with a scheme or a host, or written in a form or from a folder
+ * `build` does not write at that place, is the page's own.
  */
-const OWN_SCRIPT = new RegExp(`^(?:/|(?:\\./|\\.\\./)*)${escaped(VISITOR_FOLDER)}/(?:core|gate)\\.js$`)
-const OWN_LINK = new RegExp(`^(?:/|(?:\\./|\\.\\./)*)${escaped(MANIFEST_PATH)}$`)
-const isOwn = (address: string, use: Use): boolean => (use === 'script' && (OWN_SCRIPT.test(address) || isFittedFile(address))) || (use === 'link' && OWN_LINK.test(address))
+function builtForm (element: PageElement, value: string, folder: string, stem: string): AddressForm | undefined {
+  const written = (made: (form: AddressForm) => string): AddressForm | undefined => FORMS.find((form) => made(form) === value)
+  if (isManifestLink(element)) return written((form) => manifestHref(folder, form))
+  if (element.name !== 'script') return undefined
+  return written((form) => siteAddress(`${VISITOR_FOLDER}/core.js`, folder, form)) ?? written((form) => siteAddress(`${VISITOR_FOLDER}/gate.js`, folder, form)) ??
+    FORMS.find((form) => {
+      const start = `${fileAddress('', folder, form)}${encodeURIComponent(stem)}`
+      return value.startsWith(start) && MOVED.test(value.slice(start.length))
+    })
+}
 
 /** The `rel` values of an icon, which a page shows. */
 const ICONS = new Set(['icon', 'apple-touch-icon', 'apple-touch-icon-precomposed', 'mask-icon'])
@@ -123,15 +134,19 @@ export function sheetReferences (text: string): Reference[] {
 }
 
 /**
- * A page's addresses, in the order of their lines, and the root `<base>` it writes if it does. The addresses `build` wrote of its own (the visitor
- * page's two scripts, the link to the manifest) are left out, unless `own` asks for them: the rule for a file a page loads and the site lacks does.
+ * A page's addresses, in the order of their lines, and the root `<base>` it writes if it does. `path` is the page's, from the site's root. The
+ * addresses `build` wrote of its own (`builtForm`) are left out, unless `own` asks for them: the rule for a file a page loads and the site lacks does.
  */
-export function pageReferences (text: string, options: { own?: boolean } = {}): PageReading {
+export function pageReferences (text: string, options: { path: string, own?: boolean }): PageReading {
   const page = readPage(text)
   const references: Reference[] = []
   let base: PageReading['base']
   let baseHref: string | undefined
   let sawBase = false
+  let builtRelative = false
+  const stem = stemOf(options.path)
+  /** The folder the address of the element in hand resolves against; undefined after a `<base>` that leads outside the site, where `build` writes nothing. */
+  let folder: string | undefined = folderOf(options.path)
   for (const element of page.elements) {
     if (!element.html) continue
     const lineOfAttribute = (name: string): number => page.lineAt(element.spans.get(name)?.start ?? element.open?.start ?? 0)
@@ -139,8 +154,10 @@ export function pageReferences (text: string, options: { own?: boolean } = {}): 
       const value = element.attrs.get(name)
       if (value === undefined) continue
       const line = lineOfAttribute(name)
+      const built = folder === undefined || name === 'srcset' ? undefined : builtForm(element, value, folder, stem)
+      if (built === 'relative') builtRelative = true
       for (const address of name === 'srcset' ? srcsetAddresses(value) : [value.replace(LEADING_SPACE, '').trimEnd()]) {
-        if (address !== '' && (options.own === true || !isOwn(address, use))) references.push(script === true ? { address, line, use, script } : { address, line, use })
+        if (address !== '' && (options.own === true || built === undefined)) references.push(script === true ? { address, line, use, script } : { address, line, use })
       }
     }
     if (element.name === 'base' && !sawBase && element.attrs.has('href')) {
@@ -148,6 +165,7 @@ export function pageReferences (text: string, options: { own?: boolean } = {}): 
       const href = element.attrs.get('href') ?? ''
       baseHref = href
       if (isRootAddress(href)) base = { line: lineOfAttribute('href'), href }
+      folder = baseFolder(href, folderOf(options.path))
     }
     const style = element.attrs.get('style')
     if (style !== undefined) references.push(...styleReferences(style, () => lineOfAttribute('style')))
@@ -156,7 +174,7 @@ export function pageReferences (text: string, options: { own?: boolean } = {}): 
       references.push(...styleReferences(text.slice(start, element.close?.start ?? text.length), (at) => page.lineAt(start + at)))
     }
   }
-  return { references: references.sort(byLine), base, baseHref }
+  return { references: references.sort(byLine), builtRelative, base, baseHref }
 }
 
 /** Whether an address begins with one `/`: it leaves the folder the page is in for the root of the address the site is opened at. `//` and `/\` begin another host. */

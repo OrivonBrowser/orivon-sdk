@@ -8,7 +8,7 @@ import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
 import { MARKER, eventOf, isWindowEvent, listenerFile } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
-import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leadsTo, leadsToManifest, manifestHref, placeTag, relOf, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
+import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leadsTo, leadsToManifest, loadsCode, manifestHref, placeTag, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
 import type { AddressForm } from './page-head.ts'
 import { readPage } from './page-read.ts'
 import type { PageElement, ReadPage, Span } from './page-read.ts'
@@ -25,8 +25,8 @@ export interface PageOptions {
    */
   aheadOfCode?: string | ((folder: string, form: AddressForm) => string)
   /**
-   * The form of the addresses `fitPage` writes of its own, the link to the manifest among them. Left out, the page decides (`addressFormOf`): from the
-   * root where its own files are, relative otherwise. A caller that fits a page at the address of its own file, as the dev proxy does, asks for `relative`.
+   * The form of the addresses `fitPage` writes of its own, the link to the manifest among them. Left out, the page decides (`addressFormOf`, which holds
+   * the table): by what its own scripts and style sheets are. A caller that fits a page at the address of its own file, as the dev proxy does, asks for `relative`.
    */
   form?: AddressForm
   /** Text placed first in `<body>`, exactly as given. */
@@ -154,15 +154,6 @@ function tagSplices (source: string, element: PageElement, open: Span, edit: Tag
   if (edit.add.length > 0) splices.push({ from: insertAt, to: insertAt, text: edit.add.join(''), rank: 4 })
   if (edit.contentEnd !== undefined) splices.push({ from: open.end, to: edit.contentEnd, text: '', rank: 4 })
   return splices
-}
-
-/** Whether the element runs code or loads code the page's own text did not hold: the visitor page goes ahead of the first. */
-function loadsCode (element: PageElement): boolean {
-  if (!element.html) return false
-  if (element.name === 'script' || element.name === 'style') return true
-  if (element.name !== 'link') return false
-  const rel = relOf(element)
-  return rel.includes('stylesheet') || rel.includes('modulepreload') || (rel.includes('preload') && (element.attrs.get('as') ?? '').toLowerCase() === 'script')
 }
 
 /** The `on...=` attributes of one element taken out of its tag: the rows they become, and the marker that ties them back to it. */
