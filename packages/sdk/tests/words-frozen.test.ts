@@ -226,6 +226,9 @@ describe('the sentences the command line prints', () => {
       '  <tags>',
       'a page in a folder takes one ../ before orivon-gate for each folder; orivon-sdk check names each page that has none of it, and "gate": "off" in orivon-sdk.json says you want none'
     ])
+    expect(words.initBuildLine('vite build', 'dist')).toBe('build: vite build writes dist')
+    expect(words.initBuildLine('npm run build', 'dist', { name: 'build', runs: 'vite build' })).toBe('build: npm run build writes dist (your package.json script "build", which runs vite build)')
+    expect(words.initDevLine('pnpm run dev', 'http://localhost:5173', { name: 'dev', runs: 'vite' })).toBe('dev: pnpm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)')
     expect(words.initVisitorTaken).toBe('has other content than the visitor page, which init copies into a folder of this name in the site and never over a file of yours: rename this folder, then run init again')
   })
 })
