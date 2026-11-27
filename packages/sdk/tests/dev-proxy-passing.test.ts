@@ -3,6 +3,7 @@
 // framed, so no byte of its body can be read there as a second request.
 import { describe, expect, it } from 'vitest'
 import { MAX_HELD_BYTES } from '../src/dev/proxy-fit.ts'
+import * as words from '../src/words.ts'
 import { ask, DOCUMENT, exchange, front } from './dev-proxy-support.ts'
 import type { Answer } from './dev-proxy-support.ts'
 
@@ -25,22 +26,30 @@ const written = (status: string, size: number): Answer => (req) => {
 
 describe('an answer whose status line the proxy cannot write', () => {
   it.each([
-    ['a page', '200 \x01OK', 1024, 'ERR_INVALID_CHAR'],
-    ['a page past what the proxy holds', '200 \x01OK', MAX_HELD_BYTES + 4096, 'ERR_INVALID_CHAR'],
-    ['a page past what the proxy holds, with a DEL in the reason phrase', '200 O\x7fK', MAX_HELD_BYTES + 4096, 'ERR_INVALID_CHAR'],
-    ['an answer that is not a page', '099 Odd', 16, 'ERR_HTTP_INVALID_STATUS_CODE']
-  ])('is a 502 for %s, and the next request is answered', async (_name, status, size, code) => {
+    ['a page', '200 \x01OK', 1024, 'ERR_INVALID_CHAR', 200],
+    ['a page past what the proxy holds', '200 \x01OK', MAX_HELD_BYTES + 4096, 'ERR_INVALID_CHAR', 200],
+    ['a page past what the proxy holds, with a DEL in the reason phrase', '200 O\x7fK', MAX_HELD_BYTES + 4096, 'ERR_INVALID_CHAR', 200],
+    ['an answer that is not a page', '099 Odd', 16, 'ERR_HTTP_INVALID_STATUS_CODE', 99]
+  ])('is a 502 for %s that says what happened, and the next request is answered', async (_name, status, size, code, number) => {
     const { proxy, dev, lines } = await front((req, res, seen) => {
       if (req.url === '/next') res.end('next')
       else written(status, size)(req, res, seen)
     })
+    const where = `127.0.0.1:${String(dev.port)}`
     const got = await ask(proxy.port, '/odd', { headers: DOCUMENT })
     expect(got.status).toBe(502)
-    expect(got.text()).toContain(code)
-    expect(lines.some((line) => line.includes(code))).toBe(true)
+    expect(got.text()).toBe(words.devProxyUnwritable(where, number, code))
     const next = await ask(proxy.port, '/next')
     expect([next.status, next.text()]).toEqual([200, 'next'])
     expect(dev.seen.map((one) => one.url)).toEqual(['/odd', '/next'])
+    expect(lines.filter((line) => line.includes('did not answer') || line.includes('answers again'))).toEqual([])
+    expect(lines).toEqual([words.devProxyUnwritable(where, number, code)])
+  })
+
+  it('says it once for a status and a code, however many answers are refused, and never marks the dev server as one that did not answer', async () => {
+    const { proxy, dev, lines } = await front((req, res, seen) => { written('200 \x01OK', 16)(req, res, seen) })
+    for (let n = 0; n < 3; n += 1) expect((await ask(proxy.port, `/odd-${String(n)}`, { headers: DOCUMENT })).status).toBe(502)
+    expect(lines).toEqual([words.devProxyUnwritable(`127.0.0.1:${String(dev.port)}`, 200, 'ERR_INVALID_CHAR')])
   })
 })
 

@@ -16,12 +16,15 @@ export const previewWhyMoved = 'the entry is in a folder: the address moves ther
 
 const MOST = 100
 
-/** A request target as one line shows it: cut at 100 characters, and anything but printable ASCII written as its code point, so a request cannot write to the terminal. */
-const targetOf = (target: string): string => withCodePoints(target.length > MOST ? `${target.slice(0, MOST)}...(${String(target.length)} chars)` : target)
+/**
+ * A request target as one line shows it, here and in the log of `dev`: cut at 100 characters with their total, and anything but printable ASCII
+ * written as its code point, so a request cannot write to the terminal.
+ */
+export const requestTarget = (target: string): string => withCodePoints(target.length > MOST ? `${target.slice(0, MOST)}...(${String(target.length)} chars)` : target)
 
 /** `GET /about/  200  about/index.html (why)`: the request, what answered it, and why when it is not the file the path names. A refusal names no file. */
 export const previewRequest = (method: string, target: string, status: number, file?: string, why?: string): string =>
-  `${method} ${targetOf(target)}  ${String(status)}${file === undefined ? '' : `  ${file}`}${why === undefined ? '' : ` (${why})`}`
+  `${method} ${requestTarget(target)}  ${String(status)}${file === undefined ? '' : `  ${file}`}${why === undefined ? '' : ` (${why})`}`
 
 /** The body of a refusal, as the browser words its own. */
 export const previewDenied = (reason: string): string => `Orivon: ${reason}`

@@ -40,6 +40,9 @@ export function hostRefusal (rawHeaders: readonly string[], say: Pick<HostWords,
   return { key: `host:${host}`, sentence: say.foreign(host) }
 }
 
+/** Whether the browser says a request is from a page of another site: `Sec-Fetch-Site` names `cross-site`, in any of its lines or values. */
+export const fromAnotherSite = (rawHeaders: readonly string[]): boolean => valuesOf(rawHeaders, 'sec-fetch-site').includes('cross-site')
+
 /**
  * What a request is refused for, by its Host first: then, when the browser says the request is from another site (`Sec-Fetch-Site`),
  * for anything but the opening of a page (`Sec-Fetch-Mode: navigate`), which is what a link of another site starts. A request that
@@ -48,7 +51,7 @@ export function hostRefusal (rawHeaders: readonly string[], say: Pick<HostWords,
 export function requestRefusal (rawHeaders: readonly string[], say: HostWords): Refusal | undefined {
   const refusal = hostRefusal(rawHeaders, say)
   if (refusal !== undefined) return refusal
-  if (!valuesOf(rawHeaders, 'sec-fetch-site').includes('cross-site')) return undefined
+  if (!fromAnotherSite(rawHeaders)) return undefined
   const modes = valuesOf(rawHeaders, 'sec-fetch-mode')
   if (modes.length > 0 && modes.every((mode) => mode === 'navigate')) return undefined
   const mode = modes.join(', ')
