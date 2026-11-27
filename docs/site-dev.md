@@ -1,0 +1,24 @@
+# Your dev server
+
+For a developer whose Web3site is made by a framework's own build, this page says what `orivon-sdk dev` runs for it, what it prints and what it does not protect.
+
+For a project with a `build` and a `dev` section (`command` starts your dev server, `url` is the `http://` address on this computer where it answers, `port` is where `orivon-sdk dev` itself listens), `orivon-sdk dev [--no-run]` runs your own dev server, hot reload included, behind a proxy that makes its pages run as Orivon runs an installed site. (A project with no build: [cli.md](cli.md#dev).) It prints:
+
+```
+Starting your dev server: vite
+  (the dev server's own lines)
+Your dev server answers at http://localhost:5173
+Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.
+```
+
+- **In order:** the manifest source must be there and read as a manifest; the proxy listens on `dev.port` at `127.0.0.1` (4780 when left out) and on no other port (Orivon keeps a grant for each address), so a port in use is a problem; `dev.command` starts as `build` starts its command, its output passed through and its input closed; then it waits until `dev.url` accepts a connection (`localhost` is tried on IPv4 and IPv6). After ten seconds it says where it waits and that `dev.url` names that address, and waits on, with no deadline.
+- **Open** `http://127.0.0.1:<port>`, or the same port under `localhost` or `[::1]`: any other name, or another site's request for more than a page load, gets a 403 with a sentence, so a page of another site cannot reach your dev server through the proxy. Orivon asks its question once for that address in each launch.
+- **The proxy** answers `/.well-known/orivon.json` from the manifest source, read again at every request, fits each HTML page as `build` does, and passes the rest through, the hot-reload socket included. A page opened at the dev server's own address is not fitted, so it works in Orivon only when it carries no inline script.
+- **What it does not protect:** `dev` fits every page your dev server answers, so an injection your own server reflects into a page runs there with the session's grant, which an installed site's policy would refuse. `dev` is for your own code.
+- **`--no-run`** starts nothing: a dev server you started is expected at `dev.url`, and Ctrl+C closes the proxy only.
+- **It ends** on Ctrl+C or a termination request: the proxy closes, the dev server and all it started are asked to end and, after five seconds, ended; exit 0 once both are gone. When the dev server ends by itself the proxy closes and the exit code is the server's own (1 for a signal); one that ends before it answers is a problem with its code.
+- **No `dev` section** in a project with a build is a problem (exit 1) that names the two keys to add; `init` writes them for the framework it detects. `build` then `preview` need no dev server.
+
+---
+
+[All docs](../README.md#documentation) · Previous: [<- The commands of a site](cli-site.md)
