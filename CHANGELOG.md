@@ -262,6 +262,15 @@ All notable changes to this repository are recorded here. The format follows
   yet run on Windows. A forced kill of `orivon-sdk dev` leaves the dev server running on either system. Fitting a page costs
   time in proportion to its size: the line of an offset is found by bisection, so a page of 32,000 inline scripts takes about a third of a
   second to fit in place of four and a half, for the proxy and for `build`, and the fitted page is the same bytes.
+- `orivon-sdk dev` reaches the dev server where its wait found it, and says what it is waiting for. The wait keeps the loopback address that
+  accepted its connection (`127.0.0.1` or `::1` for `localhost`), and the proxy tries that address first for every new connection, for a
+  page and for the hot-reload socket, then the others as before; it also takes the address from each answer, so a dev server that moves to
+  the other family is still reached. A connection to `localhost` has ten seconds to connect before the next address is tried beside it
+  (Node waits 250 ms, and a 300 ms stall of the program turned a connection to `::1` that had succeeded into `ETIMEDOUT`, which the proxy
+  answered with a 502), and a request that timed out before any byte of an answer came is sent once more, as a reset one is, unless it has a
+  body or the browser left. After ten seconds without an answer `dev` says, while the command it started still runs, that it is waiting for
+  that command to listen at `dev.url` and names `dev.url` only as what to change if the command serves elsewhere; with `--no-run` it says what
+  it said before. `docs/site-dev.md` and the dev server row of the skill's `traps.md` say both lines.
 - `orivon-sdk init` writes the project's own scripts, and says all a SvelteKit project needs. When a script of `package.json` holds the
   row's command as a command of its own (alone, or among others joined by `&&`, `||`, `;` or `|`), `build.command` and `dev.command`
   are the run of that script, `npm run build` and `npm run dev`, and the line `init` prints names the script it took. The package

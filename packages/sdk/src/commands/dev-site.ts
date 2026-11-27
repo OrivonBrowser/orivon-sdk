@@ -59,7 +59,9 @@ async function hold (io: Io, project: SiteProject, proxy: DevProxy, server: Serv
   const answered = waitForAddress(new URL(dev.url), {
     signal: AbortSignal.any([stop, waiting.signal]),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
-    onNotice: () => { io.out(words.devWaiting(dev.url)) }
+    // The wait ends the moment the command does, so a notice is only ever said while the command runs.
+    onNotice: () => { io.out(server === undefined ? words.devWaiting(dev.url) : words.devWaitingForCommand(dev.command, dev.url)) },
+    onFound: (address) => { proxy.found(address) }
   })
   const first = await Promise.race<Outcome>([
     answered.then((result) => ({ kind: 'wait' as const, result })),
@@ -106,7 +108,7 @@ export async function runSite (parsed: Parsed, io: Io, project: SiteProject, opt
   }
   const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }
   // A dev server started where another program answers moves to the next port, and the proxy would serve that program as the site.
-  if (!parsed.switches.has('no-run') && await accepts(new URL(config.dev.url), ending.signal)) {
+  if (!parsed.switches.has('no-run') && (await accepts(new URL(config.dev.url), ending.signal)) !== undefined) {
     ending.release()
     io.out(words.findingLine(problem(file, words.devAddressTaken(config.dev.url))))
     return 1

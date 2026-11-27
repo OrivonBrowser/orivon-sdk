@@ -48,7 +48,7 @@ Each row holds for the Orivon this SDK version is synced to. A row marked *provi
 
 | Trap | What you see | What to do |
 |---|---|---|
-| The dev server answers somewhere other than `dev.url` | After ten seconds: "Still waiting for a dev server at ..." | Start the dev server where `dev.url` says, or set `dev.url` to where it answers |
+| The dev server answers somewhere other than `dev.url` | After ten seconds: "Still waiting for dev.command ... to listen at ..." while the command runs, and with `--no-run` "Still waiting for a dev server at ..." | Start the dev server where `dev.url` says, or set `dev.url` to where it answers; a command still compiling says the first line too, and needs only time |
 | A dev server you started already answers at `dev.url` | `dev` says "something already answers at <url>, so nothing was started: stop it, or run orivon-sdk dev --no-run when it is your own dev server" | Stop it and run `orivon-sdk dev`, or run `orivon-sdk dev --no-run`, which starts nothing |
 | A dev server that answers over https | `dev` says "the dev server at ... is not an http address, and the proxy that puts its pages under Orivon's policy speaks http only in this version: run the dev server without https" | Run it without https, and set `dev.url` to its `http://` address |
 | Port 4780 is in use | `port 4780 on 127.0.0.1 is in use, so nothing was started` | Stop what holds it, or set `dev.port`: Orivon keeps a site's grant for its address, so a changed port asks again |
