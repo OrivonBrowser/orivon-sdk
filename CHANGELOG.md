@@ -210,6 +210,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `check` and `build` stay quiet about what a framework's own build always holds, so a line that is left is one the developer can act on.
+  The hint about servers that scripts name lists `https://` addresses that start a string (`fetch("https://api.acme.dev/v1")`,
+  `const API = "https://api.acme.dev"`) and leaves out an address in the middle of a string, the value of an `href` or `link`, and the
+  addresses the runtimes of React, Vue, Svelte, Next.js, Nuxt and Angular write in their own messages (`src/framework-addresses.ts`, each with
+  the build it was found in); its sentence says what it lists and that a host the site never fetches from needs nothing. `build` hints about
+  `document.currentScript` only when the moved script may read what the move changed (the element's `src` and text), keeps the element in a
+  variable or passes it on: SvelteKit's bootstrap, which asks for `parentElement`, gets none. `check` says an address that begins with `/` and
+  that several files write (Next's icon, on every page) once, with the first three files.
 - `orivon-sdk dev` takes only its own dev server, leaves none behind and fits a large page in time. Before it starts anything it looks at
   `dev.url`: when something already answers there it is a problem that names the address and says to stop it, or to use `--no-run` for a dev
   server you started yourself (a dev server started beside another program moves to the next port, and the proxy served that program under
