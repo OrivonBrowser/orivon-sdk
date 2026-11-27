@@ -96,6 +96,28 @@ describe('gate.js', () => {
     expect(gate()).not.toMatch(/createScript|createScriptURL|trustedTypes\.defaultPolicy|\.stop\(/)
   })
 
+  it('counts a hold only where the write made its element, and hides that element with an attribute, with no style a policy could refuse', () => {
+    expect(gate()).toContain("document.querySelector('plaintext')")
+    expect(gate()).toContain("setAttribute('hidden', '')")
+    expect(gate()).not.toMatch(/\.style\b|cssText|setAttribute\(\s*'style'|createElement\(\s*'style'/)
+  })
+
+  it('makes each link of its own open where it is, whatever `<base target>` the site has', () => {
+    expect(gate().match(/createElement\(\s*'a'|el\('a'/g)).toHaveLength(1)
+    expect(gate()).toContain("node.setAttribute('target', '_self')")
+  })
+
+  it('finds out that it was loaded twice from the tags of the page, and leaves nothing on the window or the document to find it by', () => {
+    expect(gate()).toContain('document.scripts')
+    expect(gate()).not.toMatch(/document\s*(?:\.\s*[A-Za-z_$][\w$]*|\[[^\]]*\])\s*=(?!=)/)
+  })
+
+  it('watches the document only for its own children, and only for the card, which a page that renders the whole document can take out', () => {
+    expect(gate().match(/watching\.observe\(/g)).toHaveLength(3)
+    expect(gate().match(/\{ childList: true \}/g)).toHaveLength(3)
+    expect(gate()).not.toMatch(/subtree|attributes\s*:|characterData/)
+  })
+
   it('reloads the page and nothing else about the location, and reads only its address', () => {
     expect([...gate().matchAll(/window\.location\.([A-Za-z]+)/g)].map((match) => match[1]).sort()).toEqual(['href', 'reload', 'reload'])
   })

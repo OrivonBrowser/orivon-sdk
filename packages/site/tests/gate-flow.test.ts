@@ -16,6 +16,8 @@ afterEach(() => { vi.useRealTimers() })
 
 function shown (options: PageOptions = {}): Page {
   const page = loadPage({ address: NAMED, ...options })
+  // A card goes into the document once it has been read; the parser of a held page is still reading, which is what holds it.
+  if (page.document.querySelector('plaintext') === null) page.parse()
   page.settle()
   return page
 }

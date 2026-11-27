@@ -162,7 +162,7 @@ describe('a page of the dev server', () => {
 
   it('is sent as written when it cannot be fitted, and its warning is logged once for the page and not at every load', async () => {
     const outside = '<!doctype html><html><head><base href="https://cdn.example.com/"></head><body><script>a()</script></body></html>'
-    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(req.url === '/' ? outside : pageWith('document.currentScript.remove()')) })
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(req.url === '/' ? outside : pageWith('run(document.currentScript.src)')) })
     for (let load = 0; load < 3; load += 1) expect((await page(proxy.port)).text()).toBe(outside)
     expect(lines).toEqual([words.findingLine(warning('index.html', words.pageBaseOutside(1, 'https://cdn.example.com/')))])
     for (let load = 0; load < 2; load += 1) await page(proxy.port, '/one')

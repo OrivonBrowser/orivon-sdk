@@ -4,6 +4,7 @@
 // A pattern with a `*` beside other characters, such as `*.example.com`, matches nothing.
 import { isFields } from '../findings.ts'
 import type { Fields } from '../findings.ts'
+import { libraryWrites } from '../framework-addresses.ts'
 
 export interface Server {
   /** `host:port`, the way a pattern writes it. */
@@ -13,7 +14,14 @@ export interface Server {
 }
 
 const PORT = /^([1-9][0-9]{0,4})(?:-([1-9][0-9]{0,4}))?$/
-const SCRIPT_HOST = /\bhttps:\/\/((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?![a-z0-9.-])/gi
+/** An `https://` address with a quote right before it, so one that starts a string: its host, and the rest of it up to the end of the string. */
+const SCRIPT_ADDRESS = /(?<=["'`])https:\/\/((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?![a-z0-9.-])([^\s"'`\\]*)/gi
+/**
+ * What stands before the quote of an address written as a link: a property or an attribute named `href` or `link`, in a script, in HTML or JSON
+ * a script holds (its quotes may be escaped), or as the name in a pair of an attribute list.
+ */
+const WRITTEN_AS_LINK = /(?:\b(?:href|link)\s*[:=]|["'](?:href|link)\\*["']\s*[:=,])\s*\\*$/
+const LOOKBACK = 24
 
 /** A host as a pattern is matched against it: ASCII letters in lower case, no brackets round an IPv6 address, no root dot. */
 function normal (host: string): string {
@@ -71,7 +79,17 @@ export function declaredServers (manifest: Fields): unknown[] {
 /** Whether the manifest writes a `net` under `capabilities`, whatever it holds. */
 export const declaresNet = (manifest: Fields): boolean => capabilitiesOf(manifest)?.['net'] !== undefined
 
-/** The names of the servers a script's text writes as an `https://` address, lower-cased, in the order written and without repeats. */
+/**
+ * The names of the servers a script's text holds as an `https://` address that starts a string, lower-cased, in the order written and
+ * without repeats. An address in the middle of a string is a sentence that mentions it; the value of an `href` is a link, which loads
+ * nothing; and an address a known library writes in its own messages (`libraryWrites`) is not the site's.
+ */
 export function scriptServers (text: string): string[] {
-  return [...new Set([...text.matchAll(SCRIPT_HOST)].map((match) => normal(match[1] ?? '')))]
+  const names = new Set<string>()
+  for (const match of text.matchAll(SCRIPT_ADDRESS)) {
+    const host = normal(match[1] ?? '')
+    const before = text.slice(Math.max(0, match.index - LOOKBACK), match.index - 1)
+    if (!WRITTEN_AS_LINK.test(before) && !libraryWrites(host, match[2] ?? '')) names.add(host)
+  }
+  return [...names]
 }

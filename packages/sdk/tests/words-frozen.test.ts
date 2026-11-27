@@ -78,7 +78,9 @@ describe('the sentences the command line prints', () => {
     expect(words.reachUndeclaredServer('cdn.example.com:443', 9)).toBe('line 9: loads from the server cdn.example.com:443, which capabilities.net.https.connect of the manifest does not declare: Orivon refuses a request to a server the manifest does not declare, so it does not load; add "cdn.example.com:443" to it')
     expect(words.reachNeverFromServer('fonts.example.net:443', 4, 'style sheet')).toBe('line 4: a style sheet loads from the server fonts.example.net:443, and Orivon serves an installed site\'s scripts, style sheets and frames from its own files only, whatever capabilities.net declares: it will not load, so put the file in the site folder')
     expect(words.reachMoreServers(3)).toBe('3 more servers are named in the pages and style sheets of this site, and the same rules hold for them')
-    expect(words.reachScriptHosts(['api.example.com', 'live.example.com'], 2)).toBe('scripts of this site name servers (api.example.com, live.example.com, and 2 more) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each one the site reaches in capabilities.net.https.connect')
+    expect(words.reachScriptHosts(['api.example.com', 'live.example.com'], 2)).toBe('scripts of this site hold addresses at the start of a string (api.example.com, live.example.com, and 2 more) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each server the site fetches from in capabilities.net.https.connect; a host the site never fetches from needs nothing')
+    expect(words.reachRootShared(1, '/favicon.ico?x', ['a.html', 'b.html'], 2)).toBe(`1 address begins with "/", the first, "/favicon.ico?x", in each of 2 files (a.html, b.html): ${rootOnly}`)
+    expect(words.reachRootShared(3, '/a.png', ['a.html', 'b.html', 'c.html'], 5)).toBe(`3 addresses begin with "/", the first, "/a.png", in each of 5 files (a.html, b.html, c.html, and 2 more): ${rootOnly}`)
   })
 
   it('words what check says of a page that loads a file the site folder does not hold, as it always will', () => {
@@ -159,6 +161,7 @@ describe('the sentences the command line prints', () => {
     expect(words.devServerSignalled('SIGKILL')).toBe('Your dev server was ended by SIGKILL, so the proxy is closed.')
     expect(words.devNoDevSection).toBe('orivon-sdk.json has a build and no dev section: add dev.command, the command that starts your dev server, and dev.url, the address it answers at (orivon-sdk init writes both for the framework it detects); orivon-sdk build and then orivon-sdk preview need no dev server')
     expect(words.devPortInUse(4780)).toBe('port 4780 on 127.0.0.1 is in use, so nothing was started: stop what holds it, or set dev.port in orivon-sdk.json to another (Orivon keeps a site\'s grant for its address, so a changed port asks again)')
+    expect(words.devAddressTaken('http://localhost:5173')).toBe('something already answers at http://localhost:5173, so nothing was started: stop it, or run orivon-sdk dev --no-run when it is your own dev server (a dev server started now would move to another port, and the proxy would serve what already answers there as your site)')
     expect(words.devListenFailed(4780, 'EACCES')).toBe('cannot listen on 127.0.0.1:4780: EACCES')
     expect(words.devServerNotStarted('vite', 'spawn /bin/sh ENOENT')).toBe('dev.command "vite" could not be started: spawn /bin/sh ENOENT')
     expect(words.devServerEndedFirst('vite', 3, 'http://localhost:5173')).toBe('dev.command "vite" exited with 3 before anything answered at http://localhost:5173: fix what it printed above, then run orivon-sdk dev again')
@@ -225,6 +228,9 @@ describe('the sentences the command line prints', () => {
       '  <tags>',
       'a page in a folder takes one ../ before orivon-gate for each folder; orivon-sdk check names each page that has none of it, and "gate": "off" in orivon-sdk.json says you want none'
     ])
+    expect(words.initBuildLine('vite build', 'dist')).toBe('build: vite build writes dist')
+    expect(words.initBuildLine('npm run build', 'dist', { name: 'build', runs: 'vite build' })).toBe('build: npm run build writes dist (your package.json script "build", which runs vite build)')
+    expect(words.initDevLine('pnpm run dev', 'http://localhost:5173', { name: 'dev', runs: 'vite' })).toBe('dev: pnpm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)')
     expect(words.initVisitorTaken).toBe('has other content than the visitor page, which init copies into a folder of this name in the site and never over a file of yours: rename this folder, then run init again')
   })
 })

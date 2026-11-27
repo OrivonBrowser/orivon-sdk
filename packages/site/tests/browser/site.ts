@@ -35,6 +35,8 @@ export interface SiteOptions {
   delays?: Record<string, number>
   /** The whole index page, in place of the one built from the other options. */
   html?: string
+  /** The page arrives slowly: what comes before the first `after` is sent at once and the rest `ms` later, so a test can look at a document still being read. */
+  stall?: { after: string, ms: number }
 }
 
 export interface Logged { path: string, referer: string | undefined, dest: string | undefined }
@@ -118,7 +120,11 @@ export async function serveSite (options: SiteOptions = {}): Promise<Site> {
     const send = (): void => {
       if (served === undefined) { response.writeHead(404, headers); response.end(); return }
       response.writeHead(200, { ...headers, 'content-type': served.type })
-      response.end(served.body)
+      const { stall } = options
+      if (stall === undefined || served.body !== index) { response.end(served.body); return }
+      const cut = Math.max(0, index.indexOf(stall.after))
+      response.write(index.slice(0, cut))
+      pending.add(setTimeout(() => { sent['stall'] = Date.now(); response.end(index.slice(cut)) }, stall.ms))
     }
     const delay = inside === undefined ? undefined : options.delays?.[inside]
     if (delay === undefined || inside === undefined) send()

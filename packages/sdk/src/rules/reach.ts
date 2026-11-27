@@ -33,12 +33,45 @@ interface ServerUse {
   shown?: { file: string, line: number }
 }
 
-/** One finding for a file: its root `<base>` if it has one, else the addresses that begin with `/`. */
-function rootFindings (file: string, reading: PageReading): Finding[] {
-  if (reading.base !== undefined) return [warning(file, words.reachRootBase(reading.base.line, reading.base.href))]
-  const roots = reading.references.filter((reference) => isRootAddress(reference.address))
-  const first = roots[0]
-  return first === undefined ? [] : [warning(file, words.reachRootAddresses(roots.length, first.address, first.line))]
+interface FileReading {
+  file: string
+  reading: PageReading
+}
+
+/**
+ * The warnings about addresses that begin with `/`. An address that two files or more write is said once, for those files, and addresses the
+ * same files hold share one sentence; then each file says the rest: its root `<base>` if it has one, else the addresses it holds alone.
+ */
+function rootFindings (readings: readonly FileReading[]): Finding[] {
+  const held = new Map<string, string[]>()
+  for (const { file, reading } of readings) {
+    if (reading.base !== undefined) continue
+    for (const { address } of reading.references) {
+      if (!isRootAddress(address)) continue
+      const files = held.get(address) ?? []
+      if (files.at(-1) !== file) files.push(file)
+      held.set(address, files)
+    }
+  }
+  const groups = new Map<string, { files: string[], addresses: string[] }>()
+  for (const [address, files] of held) {
+    if (files.length < 2) continue
+    const group = groups.get(files.join('\n')) ?? { files, addresses: [] }
+    group.addresses.push(address)
+    groups.set(files.join('\n'), group)
+  }
+  const shared = new Set([...groups.values()].flatMap((group) => group.addresses))
+  const found = [...groups.values()].map(({ files, addresses }) => warning(files[0] ?? '', words.reachRootShared(addresses.length, addresses[0] ?? '', files.slice(0, MAX_EXAMPLES), files.length)))
+  for (const { file, reading } of readings) {
+    if (reading.base !== undefined) {
+      found.push(warning(file, words.reachRootBase(reading.base.line, reading.base.href)))
+      continue
+    }
+    const roots = reading.references.filter((reference) => isRootAddress(reference.address) && !shared.has(reference.address))
+    const first = roots[0]
+    if (first !== undefined) found.push(warning(file, words.reachRootAddresses(roots.length, first.address, first.line)))
+  }
+  return found
 }
 
 /** `sayScripts` is false when the pages rule already says each `<script src>` of another server as a problem, so this one stays quiet about it. */
@@ -88,7 +121,7 @@ export function reachRules (ctx: Context): Finding[] {
   const looksAtScripts = !declaresNet(manifest)
   const sayScripts = !refusesOtherHostScripts(ctx.target)
   const sizes = { total: 0, maps: 0 }
-  const found: Finding[] = []
+  const readings: FileReading[] = []
   for (const file of files) {
     const bytes = site.read(file)
     if (bytes === undefined) continue
@@ -98,12 +131,13 @@ export function reachRules (ctx: Context): Finding[] {
     if (isVisitorFile(file)) continue
     const reading = PAGE.test(file) ? pageReferences(decoder.decode(bytes)) : STYLE_SHEET.test(file) ? { references: sheetReferences(decoder.decode(bytes)), base: undefined } : undefined
     if (reading !== undefined) {
-      found.push(...rootFindings(file, reading))
+      readings.push({ file, reading })
       noteServers(servers, file, reading.references, sayScripts)
     } else if (looksAtScripts && SCRIPT.test(file)) {
       for (const name of scriptServers(decoder.decode(bytes))) if (!scriptNames.has(name)) scriptNames.set(name, file)
     }
   }
+  const found = rootFindings(readings)
   found.push(...folderFindings(all, files, sizes), ...serverFindings(servers, declaredServers(manifest)))
   const names = [...scriptNames.keys()]
   const firstFile = scriptNames.get(names[0] ?? '')

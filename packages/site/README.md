@@ -65,7 +65,7 @@ export const grantsStore = {
 
 `gate/` holds two classic scripts, a stylesheet, a mark and a `noscript` fragment that a build places in a Web3site's `<head>` and `<body>`. A visitor whose
 browser is not Orivon sees "You are accessing a Web3site" with **Open in Orivon**, and can continue in the browser they have; inside Orivon, and in a frame, the
-gate does nothing. It is provisional: tested against a fake page here, and not yet against real browsers. [`gate/README.md`](gate/README.md) is the contract for whoever
+gate does nothing. It is provisional: tested against a fake page and in Chromium, Firefox and WebKit ([how](tests/README.md)). [`gate/README.md`](gate/README.md) is the contract for whoever
 places the files: the tags and where they go, each `data-*` attribute, what the gate stores, the two fixed addresses and what it never does.
 
 ## Testing a site
