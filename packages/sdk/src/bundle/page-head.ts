@@ -46,10 +46,11 @@ export function baseFolder (href: string, pageFolder: string): string | undefine
 export const rootPrefix = (folder: string): string => '../'.repeat(folder.split('/').length - 1)
 
 /**
- * How an address the SDK writes into a page (the visitor page's two scripts, the link to the manifest) leads to the site's root: `root` begins with one
- * `/` and holds wherever the page is answered, which is the entry's whole use for an address that names no file (`/inbox/42`); `relative` climbs with
- * `../` and holds only at the address of the page's own file. A page whose own files are written from the root loses them at once under a path, so
- * `root` costs it nothing; every other page keeps the form that holds under a path.
+ * How an address the SDK writes into a page (the visitor page's two scripts, the link to the manifest) leads to the site's root. `root` begins with one
+ * `/`: it holds at every address the page is answered at, an address that names no file (`/inbox/42`) included, and fails under a path (a gateway's
+ * `/ipfs/<cid>/`). `relative` climbs with `../`: it holds under a path and at the address of the page's own file, and fails where the entry is answered
+ * for an address that names no file. A page whose own files are written from the root already fails under a path, so `root` costs it nothing; every
+ * other page keeps `relative`.
  */
 export type AddressForm = 'root' | 'relative'
 
