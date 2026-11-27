@@ -134,7 +134,7 @@ flowchart LR
 
 ## Documentation
 
-These are the twenty-one developer pages, each true for the Orivon named at the top of this page.
+These are the twenty-two developer pages, each true for the Orivon named at the top of this page.
 
 | | Page | Read it to |
 |---|---|---|
@@ -151,6 +151,7 @@ These are the twenty-one developer pages, each true for the Orivon named at the 
 | **Test** | [Testing](docs/testing.md) | Run the official test vectors in Node |
 | | [Debugging](docs/debugging.md) | Read the browser's log lines and `orivon://report` |
 | | [Checking a site](docs/site-checking.md) | Read what `orivon-sdk check` says of a site and fix it |
+| | [Your dev server](docs/site-dev.md) | Edit with hot reload |
 | **Ship** | [Publishing](docs/publishing.md) | List in the Store, update, and stay reachable |
 | | [Publishing a site](docs/site-publishing.md) | Go from a built folder to an address someone can open |
 | | [Getting judged](docs/getting-judged.md) | Know how a Web3 Score provider rates you |

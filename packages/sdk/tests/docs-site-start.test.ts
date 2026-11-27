@@ -88,7 +88,7 @@ describe('site-getting-started.md, init', () => {
       words.initBuildLine('npm run build', 'dist', { name: 'build', runs: 'vite build' }),
       words.initDevLine('npm run dev', 'http://localhost:5173', { name: 'dev', runs: 'vite' }),
       words.initDevServes(DEFAULTS.devPort),
-      words.initRelativeLine(vite.relative),
+      words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(vite.routing),
       words.initIgnored('out'),
       ...words.initNextSite(true)
@@ -113,17 +113,20 @@ describe('site-getting-started.md, init', () => {
     expect(text).toContain('It writes two files and adds one line to your `.gitignore`; it edits nothing else, and it stops when either file exists.')
   })
 
-  it('says in one sentence what the line for relative addresses is for and links the part that says when to apply it, and names the line of routing and the table that names the framework', async () => {
+  it('says what the line of addresses and the line of a static site are for, links the part that says how to open under a path, and names the line of routing and the table that names the framework', async () => {
     const text = await read(PAGE)
-    expect(words.initRelativeLine('x')).toMatch(/^For relative asset addresses: /)
+    expect(words.initAddressesLine('x')).toMatch(/^Addresses: /)
+    expect(words.initStaticLine('x')).toMatch(/^For a static site: /)
     expect(words.initRoutingLine('x')).toMatch(/^Routing: /)
-    expect(text).toContain('The line that starts `For relative asset addresses` names a setting that only a site that must also open under a path applies, and not a site with a history router whose routes have two parts (`/inbox/42`): [site-frameworks.md](site-frameworks.md#opening-under-a-path) says what it costs.')
+    expect(text).toContain('The line that starts `Addresses` says where Orivon serves a site and that addresses written from the root find their files at every depth there; `init` applies no setting for them, and [site-frameworks.md](site-frameworks.md#opening-under-a-path) says what opening the site under a path as well takes, and what it costs.')
     expect(anchorsOf(await read('docs/site-frameworks.md'))).toContain('opening-under-a-path')
+    expect(words.ADDRESSES_FROM_ROOT).toContain('see section Opening under a path of docs/site-frameworks.md of the SDK')
+    expect(text).not.toContain('For relative asset addresses')
     expect(text).not.toContain('is the one thing you do by hand')
-    for (const id of ['next', 'sveltekit']) expect(FRAMEWORKS.find((one) => one.id === id)?.relative, id).toContain('static site')
-    expect(text).toContain('For Next.js and SvelteKit it begins with what makes the framework write a static site, which you do apply.')
+    expect(FRAMEWORKS.filter((one) => one.staticSite !== undefined).map((one) => one.name)).toEqual(['Next.js', 'Nuxt', 'SvelteKit', 'React Router'])
+    expect(text).toContain('For Next.js, Nuxt, SvelteKit and React Router a line that starts `For a static site` comes first, and says what makes the framework write one, which you do apply.')
     expect(text).toContain('Read the line that starts `Routing` too.')
-    expect(text).toContain('| 1 | `orivon-sdk init` | `orivon-sdk.json` and `orivon.json`, and the setting a site that opens under a path applies |')
+    expect(text).toContain('| 1 | `orivon-sdk init` | `orivon-sdk.json` and `orivon.json`, and what makes your framework write a static site |')
     expect(text).toContain('[site-frameworks.md](site-frameworks.md) has the table')
     expect(text).toContain('A dependency such as `vite` or a file such as `next.config.mjs` names the framework')
     const found = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
@@ -138,12 +141,26 @@ describe('site-getting-started.md, the lines of each command', () => {
     const lines = [words.devStarting('npm run dev'), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.devOpen(`http://127.0.0.1:${String(DEFAULTS.devPort)}`, true)]
     expect(blockWith(text, 'Starting your dev server')).toEqual(lines)
     expect(DEFAULTS.devPort).toBe(4780)
-    expect(await read('docs/cli-site.md')).toContain('Orivon asks its question once for that address in each launch')
+    expect(await read('docs/site-dev.md')).toContain('Orivon asks its question once for that address in each launch')
     expect(text).toContain('Orivon asks its question once for that address in each launch, and a new port asks again, so leave `dev.port` as it is.')
     expect(words.devPortInUse(4780)).toContain('so a changed port asks again')
-    expect(await read('docs/cli-site.md')).toContain('answers `/.well-known/orivon.json` from the manifest source')
-    expect(await read('docs/cli-site.md')).toContain('passes the rest through, the hot-reload socket included')
-    expect(anchorsOf(await read('docs/site-frameworks.md'))).toContain('what-dev-showed')
+    expect(await read('docs/site-dev.md')).toContain('answers `/.well-known/orivon.json` from the manifest source')
+    expect(await read('docs/site-dev.md')).toContain('passes the rest through, the hot-reload socket included')
+    expect(anchorsOf(text)).toContain('what-dev-showed')
+    expect(text).toContain('([below](#what-dev-showed) says what each did)')
+  })
+
+  it('says what a dev server opened at its own address needs, and what each framework showed behind the proxy, as the page of the dev server and the words say', async () => {
+    const whole = await read(PAGE)
+    const text = whole.slice(whole.indexOf('### What `dev` showed'), whole.indexOf('## 3. build'))
+    expect(text.length, 'the part sits between step 2 and step 3').toBeGreaterThan(500)
+    expect(await read('docs/site-dev.md')).toContain('A page opened at the dev server\'s own address is not fitted, so it works in Orivon only when it carries no inline script.')
+    expect(text).toContain('A dev server opened at its own address, with no proxy, is not fitted')
+    expect(text).toContain('Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Orivon')
+    expect(text).toContain('Behind a proxy of the same kind that passes the hot-reload socket through, five more dev servers rendered their page')
+    expect(await read('docs/site-dev.md')).toContain('passes the rest through, the hot-reload socket included')
+    expect(words.devOpen('http://127.0.0.1:4780', true)).toContain('Open http://127.0.0.1:4780 in Orivon')
+    expect(await read('docs/site-frameworks.md')).not.toContain('What `dev` showed')
   })
 
   it('shows what `build` prints, and a real build of a project prints those lines in that order, with its own counts', async () => {
@@ -195,12 +212,12 @@ describe('site-getting-started.md, the lines of each command', () => {
 
   it('links the page that says the rest of each command, and the link of each lands on a heading that is there', async () => {
     const text = await read(PAGE)
-    const targets: Record<string, string[]> = { 'cli-site': ['your-dev-server', 'build'], 'site-manifest': ['in-the-page'], 'site-frameworks': ['what-dev-showed', 'opening-under-a-path'], versioning: ['the-orivon-it-is-synced-to'] }
+    const targets: Record<string, string[]> = { 'cli-site': ['build'], 'site-manifest': ['in-the-page'], 'site-frameworks': ['opening-under-a-path'], versioning: ['the-orivon-it-is-synced-to'] }
     for (const [name, fragments] of Object.entries(targets)) for (const fragment of fragments) {
       expect(text, `${name}#${fragment}`).toContain(`(${name}.md#${fragment})`)
       expect(anchorsOf(await page(name)), `${name}#${fragment}`).toContain(fragment)
     }
-    for (const name of ['site-routing', 'site-checking', 'site-publishing', 'visitor-page', 'site-manifest']) expect(text).toContain(`(${name}.md)`)
+    for (const name of ['site-routing', 'site-checking', 'site-publishing', 'visitor-page', 'site-manifest', 'site-dev']) expect(text).toContain(`(${name}.md)`)
   })
 })
 

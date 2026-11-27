@@ -3,6 +3,7 @@
 // own file, so the proxy tries the loopback of each family it names, then the one it does not.
 import { lookup as resolve } from 'node:dns'
 import type { LookupAddress } from 'node:dns'
+import { Agent } from 'node:http'
 import type { LookupFunction } from 'node:net'
 
 export interface Target {
@@ -45,3 +46,18 @@ const lookup = lookupWithLoopbacks()
 /** What `http.request` and `net.connect` take to reach the target: every address `lookup` gives is tried in turn. */
 export const reaching = (target: Target): { host: string, port: number, lookup: LookupFunction, autoSelectFamily: true } =>
   ({ host: target.host, port: target.port, lookup, autoSelectFamily: true })
+
+export interface PoolLimits {
+  /** Connections open at once to the dev server; a request past it waits for one. */
+  maxSockets: number
+  /** Connections kept idle, ready for the next request. */
+  maxFreeSockets: number
+  /** Milliseconds an idle connection is kept; one that waits for an answer is not ended by it. */
+  timeout: number
+}
+
+/** A browser opens six connections to an address at most, so this is room for several pages and the hot-reload streams of each. */
+export const POOL_LIMITS: PoolLimits = { maxSockets: 64, maxFreeSockets: 8, timeout: 30_000 }
+
+/** The connections kept to the dev server for the requests that can be repeated. */
+export const createPool = (limits: PoolLimits = POOL_LIMITS): Agent => new Agent({ keepAlive: true, ...limits })

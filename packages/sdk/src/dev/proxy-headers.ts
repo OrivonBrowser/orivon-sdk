@@ -27,9 +27,13 @@ function kept (raw: readonly string[], drop: (name: string) => boolean): string[
   return out
 }
 
-/** The headers sent to the dev server: all of them, but the connection's own; a page's request also asks for no compression and no validation. */
+/**
+ * The headers sent to the dev server: all of them, but the connection's own; a page's request also asks for no compression and no
+ * validation. `Transfer-Encoding` goes on: the body reaches the proxy with its framing taken off and leaves it framed by this header,
+ * where it would leave unframed for a method that has no body by default, and be read there as the start of the next request.
+ */
 export function requestHeaders (raw: readonly string[], page: boolean): string[] {
-  const out = kept(raw, (name) => HOP_BY_HOP.has(name) || (page && (name === 'accept-encoding' || REVALIDATING.has(name))))
+  const out = kept(raw, (name) => (HOP_BY_HOP.has(name) && name !== 'transfer-encoding') || (page && (name === 'accept-encoding' || REVALIDATING.has(name))))
   if (page) out.push('Accept-Encoding', 'identity')
   return out
 }

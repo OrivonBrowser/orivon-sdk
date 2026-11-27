@@ -218,6 +218,23 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `init`, `check` and the pages of a site advise addresses written from the root, which is what Orivon, a name and a subdomain gateway serve,
+  and no longer print or count a setting for relative addresses as what every project does. A row of `src/frameworks.ts` says two things
+  apart: `staticSite`, what makes the framework write a static site (Next.js, Nuxt, SvelteKit and React Router have one, which `init` prints
+  as the line `For a static site:`), and `underPath`, what opens the site under a path such as a gateway's `/ipfs/<cid>/` as well, with what
+  that costs (held by `docs/site-frameworks.md`, printed by nothing); the field `relative` and the line `For relative asset addresses` are
+  gone. A row with a `build` prints one line `Addresses:`, the same for each, that points to that page; `plain` keeps its own advice. No row's
+  command applies such a setting: Parcel's `build` is `parcel build <entry>` (it was `parcel build <entry> --public-url ./`), and the Nuxt
+  row needs no `NUXT_APP_BASE_URL`, with which the second page of a project is not built. The routing lines say what was seen: with addresses
+  from the root a history router's `/inbox/42` loads typed and reloaded, in `preview` and installed; with relative ones only a route of one
+  part does; under a gateway's `/ipfs/<cid>/` no history router showed a route with either; a Nuxt reload of a second page ends on the first.
+  `check` says addresses from the root once for the whole site, as a hint with the first address, its file and its line, never a warning, and
+  counts no link of a page (`<a href="/about">`); in a project with a `build` it hints once at an entry page whose own scripts or style
+  sheets are relative, since an address of more than one part with no file of its own does not load them (the visitor page's tags and the
+  files `build` writes to hold a moved inline script or handlers are not the page's own, and do not count); and it says of `_redirects`, apart
+  from the files of other hosts, that Orivon does not read it and that a gateway which serves the site at a subdomain or a name does.
+  `docs/site-publishing.md` gains a part on deep links in another browser (seen with Kubo 0.43.2); the routing and frameworks pages say each
+  fact once, and the part "What `dev` showed" moved from the frameworks page to the start page.
 - The visitor page of `@orivon/site` (`gate/`) hands on less, and `onOpenUrl` delivers each link once. "Download Orivon" goes to
   `https://latest.orivonstack.com/#open=<value>` where the value is the name and the path of the address the visitor is on (`name.eth`,
   `ipfs://<cid>`, `ipns://<name>`, then the path), never its query or fragment, which hold keys and tokens; "Open in Orivon" keeps the whole
@@ -317,6 +334,17 @@ All notable changes to this repository are recorded here. The format follows
   (`git@host:path`, `ssh://`) warns that only someone the host knows can clone it, and anything that is no repository address
   (words, a bare host, `http://`, `git://`, a local path, a password in the address) is a problem in `orivon-sdk.json`. The
   pages list every placeholder that warns, `example.org` among them.
+- The proxy of `orivon-sdk dev` and the server of `preview` answer less of what another site's page can send to a port on loopback. A request that
+  names `Sec-Fetch-Site: cross-site` and a `Sec-Fetch-Mode` other than `navigate` gets a 403 and one sentence in the log for each mode, from
+  the function that already refuses a foreign `Host`; a request with no such header, one from the page's own site and a page load another
+  site's link starts are answered as before, and a WebSocket is still judged by its `Origin` alone. Every line the proxy logs writes a
+  character that is not printable ASCII as its code point (`<U+001B>`), as `preview` does for a request, so a path, a `Host`, an `Origin` or
+  a page's own text cannot write an escape sequence or a line of its own into the terminal. A browser that leaves before the answer head is
+  not asked for again, and no answer is piped into its closed response; the connections kept to the dev server are bounded (64 open, 8
+  idle, an idle one ended after 30 seconds). An answer whose status line the proxy cannot write (a reason phrase with a control character)
+  is a 502 on every path, where it ended the command; a request with `Transfer-Encoding` reaches the dev server framed, where its body was
+  read there as the start of another request. `docs/site-dev.md` says what `dev` does not protect: an injection your own server reflects
+  into a page runs with the session's grant.
 
 ### Changed
 

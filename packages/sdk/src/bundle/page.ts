@@ -62,6 +62,8 @@ interface TagEdit {
 }
 
 const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)
+/** Whether a path is a file this module writes beside a page: the one that holds its moved inline scripts, or the one that holds its handlers. */
+export const isFittedFile = (path: string): boolean => /\.(?:inline|handlers)\.[0-9a-f]{12}\.js$/.test(path)
 const BLANK = /[ \t\n\f\r]/
 
 interface State {

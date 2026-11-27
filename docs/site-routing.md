@@ -42,13 +42,13 @@ The table follows the SDK's sync: a test asks that Orivon's decision for each ro
 
 ## A single-page app with a router
 
-A router that writes `/inbox/42` in the address bar (the history API) works: a reload, or a link followed from outside, is a page load of a route, so Orivon answers with the entry and your router reads the address. Three things to know:
+A router that writes `/inbox/42` in the address bar (the history API) works when the site's addresses are written from the root (`/assets/app.js`, what Vite, Next.js, Nuxt and Astro write with no setting): a reload, or a link followed from outside, is a page load of a route, so Orivon answers with the entry, the entry finds its files at every depth and your router reads the address. Seen with a Vite project and React Router, routes `/`, `/about` and `/inbox/42`, typed, reloaded and by a click, in `preview` and installed. With relative addresses (`./assets/app.js`) only a route of one part works ([below](#addresses-of-scripts-and-style-sheets)). A route of two parts was not run with another framework's build, nor through `dev`. Three things to know:
 
 - Your own request for the same address is not a page load: `fetch('/inbox/42')` is answered 404.
 - A route whose last part has a dot (`/people/jane.doe`, `/v1.2`) is read as a file name and answered 404 to a page load. Put the value in the query (`/people?name=jane.doe`) or after the `#`.
 - The entry is `index.html` unless the manifest's `entry` names another ([cli-site.md](cli-site.md#build)). It is what every route starts, so it must load the whole app.
 
-A hash router (`/#/about`) needs none of this: the root is answered and your router reads what follows. It works however the site is opened.
+A hash router (`/#/inbox/42`) needs none of this: what follows the `#` never reaches a server, so the root is answered and your router reads it, with either kind of address.
 
 ## A site of several HTML pages
 
@@ -60,23 +60,29 @@ Each page is a file of the bundle and is answered at the name it has: `contact.h
 
 ## Addresses of scripts and style sheets
 
-A built page names its scripts and style sheets by address. One that starts with `/` (`/assets/app.js`) is read from the root of the place that serves the site. One that does not (`./assets/app.js`, `assets/app.js`) is read beside the page. One build is opened in more than one place: at the root of an address of its own (a name), and, for a visitor in another browser who continues on [the visitor page](visitor-page.md), under a path: a gateway's `/ipfs/<cid>/`, or the `gate.mount` you name, such as `/repo`. Under a path a root-absolute address leaves the site: the file is not found, and in the builds measured the page stays blank and no message says why: the only trace is the 404s of the browser's network panel. `preview` serves the root of an address, so it cannot show that; the settings below are how you avoid it.
+A built page names its scripts and style sheets by address. One that starts with `/` (`/assets/app.js`) is read from the root of the place that serves the site. One that does not (`./assets/app.js`, `assets/app.js`) is read beside the page.
+
+- **From the root** finds its files at every depth where the site is served at the root of an address: Orivon, `preview`, `dev`, a name and a subdomain gateway. An address with no file is answered with the entry, and the entry asks for `/assets/app.js`, which is a file. Seen at `/inbox/42`, typed, reloaded and by a click, in `preview` and installed, with Vite and React Router.
+- **Relative** finds its files for the entry at the root and for a route of one part. At `/inbox/42` the address `./assets/app.js` is read as `/inbox/assets/app.js`, a file the site lacks and answered 404 to a script, so the page is blank, typed or reloaded, in `preview` and installed; a click from `/` shows it, since its scripts are loaded. No message says why: the only trace is the 404s of the browser's network panel, and `check` hints at it for a project with a `build` ([site-checking.md](site-checking.md#the-other-findings)).
+- **Under a path** such as a gateway's `/ipfs/<cid>/`, or the `gate.mount` you name, such as `/repo`, where a visitor in another browser who continues on [the visitor page](visitor-page.md) opens the site, an address from the root leaves the site: the file is not found and the page stays blank. Relative addresses find their files there, and a history router showed no route with either kind of address (seen with Kubo 0.43.2, Vite and React Router: the router has none for `/ipfs/<cid>/`). A hash router under a path was not run. `preview` serves the root of an address, so it cannot show any of this.
+
+A build that opens under a path is what the settings below make. [site-frameworks.md](site-frameworks.md#opening-under-a-path) says what each costs, and [site-publishing.md](site-publishing.md#deep-links-in-another-browser) what a gateway answers for a deep link.
 
 | Framework | Setting that makes asset addresses relative |
 |---|---|
-| Next.js | `output: 'export'` and `assetPrefix: '.'` in `next.config.*`, the second for the production build only |
-| Nuxt | `NUXT_APP_BASE_URL=./` in the environment of the build |
-| SvelteKit | `@sveltejs/adapter-static`, with `paths.relative` left at its default, `true` |
+| Next.js | `assetPrefix: '.'` in `next.config.*`, for the production build only |
+| Nuxt | none that opens it under a path: `NUXT_APP_BASE_URL=./` in the environment of the build writes relative addresses and the site works at the root of an origin only |
+| SvelteKit | `paths.relative` left at its default, `true` |
 | Astro | `build: { assetsPrefix: '.' }` in `astro.config.*` |
-| React Router | `ssr: false` in `react-router.config.ts` and `base: './'` in `vite.config.ts` |
+| React Router | `base: './'` in `vite.config.ts` |
 | Gatsby | none: Gatsby documents `pathPrefix` for a sub-path only (not confirmed) |
 | Angular | `<base href="./">` in `src/index.html` (not confirmed) |
 | Create React App | `"homepage": "."` in `package.json` |
-| Parcel | `--public-url ./` in the build command |
+| Parcel | `--public-url ./` passed in the build command |
 | Vite | `base: './'` in `vite.config.*` |
 | plain HTML | every address written without a leading slash |
 
-`orivon-sdk init` prints the row of your framework, and [site-frameworks.md](site-frameworks.md) shows each row's configuration and what was built with it. The rows of Gatsby and Angular are not confirmed against the framework's current documentation. What was built and opened in Orivon:
+The rows of Gatsby and Angular are not confirmed against the framework's current documentation. What was built and opened in Orivon:
 
 - **Next.js with no `assetPrefix`**, and **Astro with no setting**, work at the root of an origin (a name) and not under a path.
 - **Nuxt works at the root of an origin only.** With `NUXT_APP_BASE_URL=./` the site works at the root of an origin; under a path the router replaces the address, so a later chunk and a reload answer 404 and the site does not work there.
@@ -93,7 +99,7 @@ GET /inbox/42  200  index.html (the entry: no file at this path)
 GET /missing.js  404
 ```
 
-A 404 on a script or a style sheet is a file the site lacks, or an address that left the folder. A 404 on a page load is an address whose last part has a dot and names no file: a route with a dot, a page you did not build, or a name the bundle leaves out. `preview` reads the folder once, when it starts: start it again after a build ([cli-site.md](cli-site.md#preview)). While you edit, `orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does ([cli-site.md](cli-site.md#your-dev-server)).
+A 404 on a script or a style sheet is a file the site lacks, or an address that left the folder. A 404 on a page load is an address whose last part has a dot and names no file: a route with a dot, a page you did not build, or a name the bundle leaves out. `preview` reads the folder once, when it starts: start it again after a build ([cli-site.md](cli-site.md#preview)). While you edit, `orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does ([site-dev.md](site-dev.md)).
 
 ---
 

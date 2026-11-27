@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { reachRules } from '../src/rules/reach.ts'
 import { scriptServers } from '../src/rules/reach-net.ts'
 import type { CompatEntry } from '../src/compat.ts'
+import type { Config } from '../src/config.ts'
 import { hint, warning } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
 import { MANIFEST_PATH, diskSite } from '../src/site.ts'
@@ -24,17 +25,17 @@ const NO_POLICY: CompatEntry = ((): CompatEntry => {
   return older
 })()
 
-function over (site: Site, capabilities?: Record<string, unknown>, target: CompatEntry = REAL): Finding[] {
+function over (site: Site, capabilities?: Record<string, unknown>, target: CompatEntry = REAL, config: Config = CONFIG): Finding[] {
   const manifest = capabilities === undefined ? { ...MANIFEST } : { ...MANIFEST, capabilities }
-  return reachRules({ manifest, site, config: CONFIG, target, entries: TABLE, definedHere: new Set<string>() })
+  return reachRules({ manifest, site, config, target, entries: TABLE, definedHere: new Set<string>() })
 }
 
 const reach = (files: Record<string, string | Buffer>, capabilities?: Record<string, unknown>, target?: CompatEntry): Finding[] => over(memorySite(files), capabilities, target)
 const connect = (...patterns: unknown[]): Record<string, unknown> => ({ net: { https: { connect: patterns } } })
 const page = (body: string): string => `<!doctype html>\n<html>\n<head>\n<title>t</title>\n</head>\n<body>\n${body}\n</body>\n</html>\n`
 
-describe('an address that starts with a slash', () => {
-  it('is counted once for the page, with the first address and its line, over every attribute a browser loads from', () => {
+describe('addresses from the root', () => {
+  it('are one hint for the whole site, with the first address, its file and its line, over every attribute a browser loads from', () => {
     const text = [
       '<!doctype html>',
       '<html>',
@@ -58,34 +59,41 @@ describe('an address that starts with a slash', () => {
       '</body>',
       '</html>'
     ].join('\n')
-    expect(reach({ 'index.html': text, 'css/app.css': '', 'js/app.js': '' })).toEqual([warning('index.html', words.reachRootAddresses(12, '/favicon.svg', 4))])
+    expect(reach({ 'index.html': text, 'css/app.css': '', 'js/app.js': '' })).toEqual([hint('index.html', words.reachFromRoot('/favicon.svg', 4))])
   })
 
   it.each([
-    ['<img src="/x.png">', 1, '/x.png'],
-    ['<img srcset="/x.png 1x, /y.png 2x">', 2, '/x.png'],
-    ['<img srcset="x.png 1x,/y.png 2x">', 1, '/y.png'],
-    ['<img src="/x.png" srcset="/x.png 1x, /y.png 2x">', 3, '/x.png'],
-    ['<video><source src="/x.mp4"></video>', 1, '/x.mp4'],
-    ['<link rel="preload" as="font" href="/f.woff2">', 1, '/f.woff2'],
-    ['<link rel="canonical" href="/here">', 1, '/here'],
-    ['<a href="/">home</a>', 1, '/'],
-    ['<a href="  /spaced">home</a>', 1, '/spaced'],
-    ['<img src="//host/x.png">', 0, ''],
-    ['<img src="data:image/png;base64,AAAA">', 0, ''],
-    ['<img src="x.png">', 0, ''],
-    ['<img src="">', 0, ''],
-    ['<div data-src="/x.png"></div>', 0, ''],
-    ['<template><a href="/x">inert</a></template>', 0, ''],
-    ['<!-- <a href="/x">commented</a> -->', 0, '']
-  ])('reads %s as %i address(es)', (body, count, first) => {
-    expect(reach({ 'index.html': page(body) })).toEqual(count === 0 ? [] : [warning('index.html', words.reachRootAddresses(count, first, 7))])
+    ['<img src="/x.png">', '/x.png'],
+    ['<img srcset="/x.png 1x, /y.png 2x">', '/x.png'],
+    ['<img srcset="x.png 1x,/y.png 2x">', '/y.png'],
+    ['<img src="/x.png" srcset="/x.png 1x, /y.png 2x">', '/x.png'],
+    ['<video><source src="/x.mp4"></video>', '/x.mp4'],
+    ['<link rel="preload" as="font" href="/f.woff2">', '/f.woff2'],
+    ['<iframe src="/frame.html"></iframe>', '/frame.html'],
+    ['<link rel="canonical" href="/here">', ''],
+    ['<a href="/">home</a>', ''],
+    ['<a href="  /spaced">home</a>', ''],
+    ['<form action="/send"></form>', ''],
+    ['<img src="//host/x.png">', ''],
+    ['<img src="data:image/png;base64,AAAA">', ''],
+    ['<img src="x.png">', ''],
+    ['<img src="">', ''],
+    ['<div data-src="/x.png"></div>', ''],
+    ['<template><a href="/x">inert</a></template>', ''],
+    ['<!-- <a href="/x">commented</a> -->', '']
+  ])('reads %s as a first address of %j', (body, first) => {
+    expect(reach({ 'index.html': page(body) })).toEqual(first === '' ? [] : [hint('index.html', words.reachFromRoot(first, 7))])
+  })
+
+  it('does not count a link of the page: its own links are its routes, and no file they name is loaded', () => {
+    expect(reach({ 'index.html': page('<a href="/about">About</a><a href="/inbox/42">Inbox</a><form action="/send"></form><link rel="canonical" href="/">') })).toEqual([])
+    expect(reach({ 'index.html': page('<a href="/about">About</a>\n<img src="/a.png">') })).toEqual([hint('index.html', words.reachFromRoot('/a.png', 8))])
   })
 
   it('is said once for the page when the page writes <base href="/">, in place of every address', () => {
     const text = page('<base href="/"><img src="/a.png"><script src="/b.js"></script>')
-    expect(reach({ 'index.html': text, 'b.js': '' })).toEqual([warning('index.html', words.reachRootBase(7, '/'))])
-    expect(reach({ 'index.html': page('<base href="/docs/"><img src="x.png">') })).toEqual([warning('index.html', words.reachRootBase(7, '/docs/'))])
+    expect(reach({ 'index.html': text, 'b.js': '' })).toEqual([hint('index.html', words.reachFromRootBase('/', 7))])
+    expect(reach({ 'index.html': page('<base href="/docs/"><img src="x.png">') })).toEqual([hint('index.html', words.reachFromRootBase('/docs/', 7))])
     expect(reach({ 'index.html': page('<base href="./"><img src="x.png"><base href="/">') })).toEqual([])
     expect(reach({ 'index.html': page('<base href="https://cdn.example.com/"><img src="x.png">') })).toEqual([])
   })
@@ -105,71 +113,91 @@ describe('an address that starts with a slash', () => {
       '.g { background: url(./rel.png) url(rel2.png) }',
       '.h { background-image: image-set("/missed.png" 1x) }'
     ].join('\n')
-    expect(reach({ 'css/app.css': css })).toEqual([warning('css/app.css', words.reachRootAddresses(5, '/base.css', 1))])
+    expect(reach({ 'css/app.css': css })).toEqual([hint('css/app.css', words.reachFromRoot('/base.css', 1))])
   })
 
   it('is read in a <style> element and a style attribute of a page, at their lines', () => {
     const text = page('<style>\n@font-face { src: url(/f.woff2) }\n</style>\n<div style="background: url(/b.png)"></div>')
-    expect(reach({ 'index.html': text })).toEqual([warning('index.html', words.reachRootAddresses(2, '/f.woff2', 8))])
+    expect(reach({ 'index.html': text })).toEqual([hint('index.html', words.reachFromRoot('/f.woff2', 8))])
   })
 
-  it('is told for each file, in the order of the files, and not for a page that has none', () => {
-    const found = reach({ 'a.html': page('<img src="/x.png">'), 'b.html': page('<img src="x.png">'), 'c.css': 'a { background: url(/y.png) }' })
-    expect(found).toEqual([warning('a.html', words.reachRootAddresses(1, '/x.png', 7)), warning('c.css', words.reachRootAddresses(1, '/y.png', 1))])
+  it('is one hint for the site however many files write one, from the first file that does, in the order of the files', () => {
+    expect(reach({ 'a.html': page('<img src="/x.png">'), 'b.html': page('<img src="x.png">'), 'c.css': 'a { background: url(/y.png) }' })).toEqual([hint('a.html', words.reachFromRoot('/x.png', 7))])
+    expect(reach({ 'a.html': page('<img src="x.png">'), 'b.html': page('<img src="/b.png">'), 'c.css': 'a { background: url(/y.png) }' })).toEqual([hint('b.html', words.reachFromRoot('/b.png', 7))])
+    expect(reach({ 'a.html': page('<img src="/a.png"><img src="/s.png">'), 'b.html': page('<img src="/s.png">'), 'c.html': page('<img src="/s.png"><img src="/c.png">') })).toEqual([hint('a.html', words.reachFromRoot('/a.png', 7))])
+  })
+
+  it('names a <base href="/"> as the first when its page is the first file with one', () => {
+    expect(reach({ 'a.html': page('<img src="x.png">'), 'b.html': page('<base href="/"><img src="/x.png">'), 'c.html': page('<img src="/x.png">') })).toEqual([hint('b.html', words.reachFromRootBase('/', 7))])
   })
 
   it('leaves a page and a style sheet in a folder the bundle does not hold alone', () => {
     expect(reach({ '.hidden/index.html': page('<img src="/x.png">'), '.git/a.css': 'a{background:url(/x.png)}' })).toEqual([])
   })
 
-  it('words it so that a reader knows where it works and where it does not', () => {
-    expect(words.reachRootAddresses(1, '/a.png', 7)).toBe('1 address begins with "/", the first, "/a.png", on line 7: an address that begins with "/" works where the site is the root of its address, as it is under a name when Orivon opens an installed site, and answers nothing under a path such as a gateway\'s /ipfs/<cid>/')
-    expect(words.reachRootAddresses(3, '/a.png', 7)).toBe('3 addresses begin with "/", the first, "/a.png", on line 7: an address that begins with "/" works where the site is the root of its address, as it is under a name when Orivon opens an installed site, and answers nothing under a path such as a gateway\'s /ipfs/<cid>/')
+  it('is never a warning: a site at the root of an address is how Orivon serves it', () => {
+    for (const files of [{ 'index.html': page('<img src="/a.png">') }, { 'index.html': page('<base href="/">') }, { 'a.css': 'a{background:url(/a.png)}' }]) {
+      expect(reach(files).map((finding) => finding.level)).toEqual(['hint'])
+    }
+  })
+
+  it('words it so that a reader knows where the site opens and where it does not', () => {
+    expect(words.reachFromRoot('/a.png', 7)).toBe('this site writes its addresses from the root, the first, "/a.png", on line 7: the site opens at the root of an address, as it does in Orivon, under a name and at a subdomain gateway, and not under a path such as a gateway\'s /ipfs/<cid>/ (section Opening under a path of docs/site-frameworks.md of the SDK says what opening it there takes)')
   })
 })
 
-describe('an address that several files hold', () => {
-  const icon = '/favicon.ico?favicon.117ezoe8m31dk.ico'
-  /** A page the way a framework writes it: one line, the icon first. */
-  const written = (...addresses: string[]): string => `<!DOCTYPE html><html><head><link rel="icon" href="${icon}"/>${addresses.map((address) => `<img src="${address}"/>`).join('')}</head><body></body></html>`
-  const NEXT = { 'index.html': written('/next.svg', '/vercel.svg', '/globe.svg'), 'about.html': written(), '404.html': written(), '_not-found.html': written() }
+describe('an entry page whose own files are named by relative addresses', () => {
+  const BUILD: Config = { ...CONFIG, build: { command: 'vite build', output: 'dist' } }
+  const entry = (...more: string[]): string => `<!doctype html>\n<html>\n<head>\n<script type="module" src="./assets/app.js"></script>\n<link rel="stylesheet" href="assets/app.css">\n${more.join('\n')}\n</head>\n<body></body>\n</html>\n`
+  const built = (files: Record<string, string>, config: Config = BUILD): Finding[] => reachRules({ manifest: { ...MANIFEST }, site: memorySite({ 'assets/app.js': '', 'assets/app.css': '', ...files }), config, target: REAL, entries: TABLE, definedHere: new Set<string>() })
 
-  it('is said once with the first three files and a count, and a file keeps the sentence for the addresses it holds alone', () => {
-    expect(reach(NEXT)).toEqual([
-      warning('404.html', words.reachRootShared(1, icon, ['404.html', '_not-found.html', 'about.html'], 4)),
-      warning('index.html', words.reachRootAddresses(3, '/next.svg', 1))
-    ])
+  it('is one hint in a project with a build: the first relative address of a script or a style sheet, with its line, and where the docs say why', () => {
+    expect(built({ 'index.html': entry() })).toEqual([hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
+    expect(built({ 'index.html': entry().replace('./assets/app.js', 'assets/app.js') })).toEqual([hint('index.html', words.reachEntryRelative('assets/app.js', 4))])
   })
 
-  it('is said for the files that hold it and no other, and each address of two pages that differ stays with its page', () => {
-    expect(reach({ 'a.html': written('/a.png'), 'b.html': written('/b.png') })).toEqual([
-      warning('a.html', words.reachRootShared(1, icon, ['a.html', 'b.html'], 2)),
-      warning('a.html', words.reachRootAddresses(1, '/a.png', 1)),
-      warning('b.html', words.reachRootAddresses(1, '/b.png', 1))
-    ])
-    expect(reach({ 'a.html': page('<img src="/a.png">'), 'b.html': page('<img src="/b.png">') })).toEqual([warning('a.html', words.reachRootAddresses(1, '/a.png', 7)), warning('b.html', words.reachRootAddresses(1, '/b.png', 7))])
-    expect(reach({ 'a.html': page('<img src="/a.png"><img src="/s.png">'), 'b.html': page('<img src="/s.png">'), 'c.html': page('<img src="/s.png"><img src="/c.png">') })).toEqual([
-      warning('a.html', words.reachRootShared(1, '/s.png', ['a.html', 'b.html', 'c.html'], 3)),
-      warning('a.html', words.reachRootAddresses(1, '/a.png', 7)),
-      warning('c.html', words.reachRootAddresses(1, '/c.png', 7))
-    ])
+  it('takes a style sheet or a module preload of the entry page for its own file as well, and names the first one written', () => {
+    const page2 = '<!doctype html>\n<html>\n<head>\n<link rel="stylesheet" href="./a.css">\n<link rel="modulepreload" href="./a.js">\n</head>\n<body></body>\n</html>\n'
+    expect(built({ 'index.html': page2, 'a.css': '', 'a.js': '' })).toEqual([hint('index.html', words.reachEntryRelative('./a.css', 4))])
+    expect(built({ 'index.html': page2.replace('rel="stylesheet" href="./a.css"', 'rel="icon" href="./i.png"'), 'a.js': '' })).toEqual([hint('index.html', words.reachEntryRelative('./a.js', 5))])
   })
 
-  it('is one sentence for the addresses held by the same files, and one for each other set of files', () => {
-    const two = '<img src="/x.png"><img src="/y.png">'
-    const found = reach({ 'a.html': page(`${two}<img src="/z.png">`), 'b.html': page(two), 'c.html': page('<img src="/z.png">') })
-    expect(found).toEqual([
-      warning('a.html', words.reachRootShared(2, '/x.png', ['a.html', 'b.html'], 2)),
-      warning('a.html', words.reachRootShared(1, '/z.png', ['a.html', 'c.html'], 2))
-    ])
+  it('is said for the entry page only: a page in a folder, a second page and a page that is not at the root are left to the rules of pages', () => {
+    expect(built({ 'index.html': entry().replaceAll('./assets', '/assets').replace('assets/app.css', '/assets/app.css'), 'about.html': entry() })).toEqual([hint('index.html', words.reachFromRoot('/assets/app.js', 4))])
+    expect(built({ 'index.html': '<!doctype html>\n<html><head></head><body></body></html>\n', 'docs/index.html': entry(), 'assets/app.js': '', 'docs/assets/app.js': '', 'docs/assets/app.css': '' }).filter((finding) => finding.what.startsWith('the entry page'))).toEqual([])
   })
 
-  it('counts a file once for an address it writes twice, reads a style sheet like a page, and leaves a page with <base href="/"> to its own sentence', () => {
-    expect(reach({ 'a.html': page('<img src="/x.png"><img src="/x.png">'), 'b.html': page('<img src="/y.png">') })).toEqual([warning('a.html', words.reachRootAddresses(2, '/x.png', 7)), warning('b.html', words.reachRootAddresses(1, '/y.png', 7))])
-    expect(reach({ 'a.html': page('<img src="/x.png">'), 'b.css': 'a{background:url(/x.png)}' })).toEqual([warning('a.html', words.reachRootShared(1, '/x.png', ['a.html', 'b.css'], 2))])
-    expect(reach({ 'a.html': page('<img src="/x.png">'), 'b.html': page('<base href="/"><img src="/x.png">'), 'c.html': page('<img src="/x.png">') })).toEqual([
-      warning('a.html', words.reachRootShared(1, '/x.png', ['a.html', 'c.html'], 2)),
-      warning('b.html', words.reachRootBase(7, '/'))
+  it('is quiet in a project with no build, and for an entry page whose files are written from the root or have none', () => {
+    expect(built({ 'index.html': entry() }, CONFIG)).toEqual([])
+    expect(built({ 'index.html': entry().replaceAll('./assets', '/assets').replace('assets/app.css', '/assets/app.css') }).map((finding) => finding.what)).toEqual([words.reachFromRoot('/assets/app.js', 4)])
+    expect(built({ 'index.html': page('<img src="./a.png"><a href="about.html">about</a>') })).toEqual([])
+  })
+
+  it('does not take the visitor page\'s files for the page\'s own, which build writes beside the page', () => {
+    const tags = '<script src="orivon-gate/core.js"></script><script src="./orivon-gate/gate.js"></script>'
+    expect(built({ 'index.html': page(tags), 'orivon-gate/core.js': '', 'orivon-gate/gate.js': '' })).toEqual([])
+    expect(built({ 'index.html': entry(tags), 'orivon-gate/core.js': '', 'orivon-gate/gate.js': '' })).toEqual([hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
+  })
+
+  it('does not take for the page\'s own the files build wrote to hold its inline scripts and its handlers, which it names beside the page', () => {
+    const moved = '<script src="./index.inline.0123456789ab.js"></script><script src="index.handlers.0123456789ab.js"></script>'
+    const files = { 'index.inline.0123456789ab.js': '', 'index.handlers.0123456789ab.js': '' }
+    expect(built({ 'index.html': page(moved), ...files })).toEqual([])
+    expect(built({ 'index.html': entry(moved), ...files })).toEqual([hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
+    const named = '<script src="./inline.js"></script><script src="./a.inline.js"></script>'
+    expect(built({ 'index.html': page(named), 'inline.js': '', 'a.inline.js': '' })).toEqual([hint('index.html', words.reachEntryRelative('./inline.js', 7))])
+  })
+
+  it('does not say it for a page whose <base href> starts at the root, which reads every relative address from there, and says the root hint instead', () => {
+    expect(built({ 'index.html': entry('<base href="/">') })).toEqual([hint('index.html', words.reachFromRootBase('/', 6))])
+    expect(built({ 'index.html': entry('<base href="https://cdn.example.com/">') })).toEqual([])
+    expect(built({ 'index.html': entry('<base href="./">') })).toEqual([hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
+  })
+
+  it('is said as a hint after the hint of the addresses from the root, when a page holds both', () => {
+    expect(built({ 'index.html': entry('<link rel="icon" href="/favicon.svg">') })).toEqual([
+      hint('index.html', words.reachFromRoot('/favicon.svg', 6)),
+      hint('index.html', words.reachEntryRelative('./assets/app.js', 4))
     ])
   })
 })
@@ -181,18 +209,19 @@ describe('the trees the frameworks write, as committed', () => {
     for (const name of ['vite', 'handlers', 'import-map', 'inline-module', 'meta-policy']) expect(over(tree(name)), name).toEqual([])
   })
 
-  it('tell of a Next export: the root-absolute addresses its pages hold in common once, and its pages in folders', () => {
+  it('tell of a Next export: one hint for the addresses from the root, and its pages in folders', () => {
     expect(over(tree('next-export'))).toEqual([
-      warning('about/index.html', words.reachRootShared(4, '/_next/static/css/app.css', ['about/index.html', 'docs/guide/index.html', 'index.html'], 3)),
+      hint('about/index.html', words.reachFromRoot('/_next/static/css/app.css', 1)),
       warning('about/index.html', words.reachPages(2, ['about/index.html', 'docs/guide/index.html']))
     ])
   })
 
-  it('tell of a <base href="/"> once for each page', () => {
-    expect(over(tree('base-root'))).toEqual([
-      warning('docs/page.html', words.reachRootBase(4, '/')),
-      warning('index.html', words.reachRootBase(5, '/'))
-    ])
+  it('tell of a <base href="/"> once for the site, from the first page', () => {
+    expect(over(tree('base-root'))).toEqual([hint('docs/page.html', words.reachFromRootBase('/', 4))])
+  })
+
+  it('tell of a Vite build in a project with a build as an entry page whose files are relative', () => {
+    expect(over(tree('vite'), undefined, REAL, { ...CONFIG, build: { command: 'vite build', output: 'dist' } })).toEqual([hint('index.html', words.reachEntryRelative('./assets/index-Bf3k2a.js', 8))])
   })
 })
 
@@ -213,13 +242,21 @@ describe('more than one page', () => {
 })
 
 describe('files only another host reads', () => {
-  it('are one hint listing those at the root of the site, in the order the SDK knows them', () => {
+  it('are one hint listing those at the root of the site, in the order the SDK knows them, and _redirects has a hint of its own', () => {
     const files = { '_redirects': '/a /b 301', 'netlify.toml': '', 'CNAME': 'example.com', '.htaccess': '', 'docs/_headers': '', 'index.html': page('') }
-    expect(reach(files)).toEqual([hint('_redirects', words.reachOtherHost(['_redirects', 'netlify.toml', '.htaccess', 'CNAME']))])
+    expect(reach(files)).toEqual([hint('_redirects', words.reachRedirects), hint('netlify.toml', words.reachOtherHost(['netlify.toml', '.htaccess', 'CNAME']))])
   })
 
-  it.each(['_redirects', '_headers', 'netlify.toml', 'vercel.json', '.htaccess', 'firebase.json', 'staticwebapp.config.json', '_routes.json', 'CNAME', '.nojekyll'])('knows %s', (name) => {
+  it.each(['_headers', 'netlify.toml', 'vercel.json', '.htaccess', 'firebase.json', 'staticwebapp.config.json', '_routes.json', 'CNAME', '.nojekyll'])('knows %s', (name) => {
     expect(reach({ [name]: '' })).toEqual([hint(name, words.reachOtherHost([name]))])
+  })
+
+  it('says of _redirects that Orivon does not read it and a gateway that serves the site at a subdomain or a name does, and nothing of the other files', () => {
+    expect(reach({ '_redirects': '/* /index.html 200' })).toEqual([hint('_redirects', words.reachRedirects)])
+    expect(words.reachRedirects).toContain('is not read by Orivon')
+    expect(words.reachRedirects).toContain('a subdomain or a name')
+    expect(words.reachRedirects).not.toContain('nothing in Orivon or on IPFS reads')
+    expect(words.reachOtherHost(['_redirects'])).toBe('_redirects is written for another host: nothing in Orivon or on IPFS reads it, so a redirect, a header or a rewrite written there does not happen')
   })
 
   it('are quiet when none is at the root', () => {
@@ -227,8 +264,8 @@ describe('files only another host reads', () => {
   })
 
   it('are worded as what nothing reads', () => {
-    expect(words.reachOtherHost(['_redirects'])).toBe('_redirects is written for another host: nothing in Orivon or on IPFS reads it, so a redirect, a header or a rewrite written there does not happen')
-    expect(words.reachOtherHost(['_redirects', 'CNAME'])).toBe('_redirects, CNAME are written for another host: nothing in Orivon or on IPFS reads them, so a redirect, a header or a rewrite written there does not happen')
+    expect(words.reachOtherHost(['netlify.toml'])).toBe('netlify.toml is written for another host: nothing in Orivon or on IPFS reads it, so a redirect, a header or a rewrite written there does not happen')
+    expect(words.reachOtherHost(['netlify.toml', 'CNAME'])).toBe('netlify.toml, CNAME are written for another host: nothing in Orivon or on IPFS reads them, so a redirect, a header or a rewrite written there does not happen')
   })
 })
 
@@ -466,9 +503,10 @@ describe('check', () => {
     const root = project({ 'index.html': page('<img src="/a.png">'), 'about/index.html': page(''), '_redirects': '/a /b 301' }, BASE_MANIFEST)
     const ran = await run(root, {}, 'check')
     expect(ran.code).toBe(0)
-    expect(ran.out).toContain(`warning index.html: ${words.reachRootAddresses(1, '/a.png', 7)}`)
+    expect(ran.out).toContain(`hint index.html: ${words.reachFromRoot('/a.png', 7)}`)
+    expect(ran.out.some((line) => line.startsWith('warning') && line.includes('begin with "/"'))).toBe(false)
     expect(ran.out).toContain(`warning about/index.html: ${words.reachPages(1, ['about/index.html'])}`)
-    expect(ran.out).toContain(`hint _redirects: ${words.reachOtherHost(['_redirects'])}`)
+    expect(ran.out).toContain(`hint _redirects: ${words.reachRedirects}`)
   })
 
   it('says the same of a project that declares an integration, which the manifest\'s own checks leave as they were', async () => {
@@ -476,7 +514,17 @@ describe('check', () => {
     cpSync(`${FIXTURES}good`, root, { recursive: true })
     writeFileSync(`${root}/site/extra.html`, page('<img src="/a.png">'))
     const ran = await run(root, {}, 'check', '--config', 'orivon-sdk.json')
-    expect(ran.out).toContain(`warning extra.html: ${words.reachRootAddresses(1, '/a.png', 7)}`)
+    expect(ran.out).toContain(`hint extra.html: ${words.reachFromRoot('/a.png', 7)}`)
     expect(ran.out.filter((line) => line.startsWith('problem'))).toEqual([])
+  })
+
+  it('says one hint of a site\'s addresses from the root, none of its pages\' links, and no warning of the addresses', async () => {
+    const rooted = project({ 'index.html': page('<a href="/about">About</a><img src="/a.png">'), 'about.html': page('<a href="/">home</a><img src="/b.png">') }, BASE_MANIFEST)
+    const ran = await run(rooted, {}, 'check')
+    expect(ran.code).toBe(0)
+    expect(ran.out.filter((line) => line.includes('writes its addresses from the root'))).toEqual([`hint about.html: ${words.reachFromRoot('/b.png', 7)}`])
+    expect(ran.out.filter((line) => line.startsWith('warning') && /from the root|begin with/.test(line))).toEqual([])
+    const links = project({ 'index.html': page('<a href="/about">About</a>') }, BASE_MANIFEST)
+    expect((await run(links, {}, 'check')).out.filter((line) => line.includes('from the root'))).toEqual([])
   })
 })
