@@ -32,10 +32,11 @@ describe('the manifest link', () => {
     expect(fitPage('<head></head>', path).text).toBe(`<head><link rel="orivon-manifest" href="${href}"></head>`)
   })
 
+  // A `<base>` that begins with `/` and stays in the site makes the page's form root (`addressFormOf`): the link is written from the root, which every such base reaches.
   it.each([
     ['<base href="/">', 'docs/guide/page.html', '/.well-known/orivon.json'],
-    ['<base href="/docs/">', 'docs/guide/page.html', '../.well-known/orivon.json'],
-    ['<base href="/docs/guide/index.html">', 'x/page.html', '../../.well-known/orivon.json'],
+    ['<base href="/docs/">', 'docs/guide/page.html', '/.well-known/orivon.json'],
+    ['<base href="/docs/guide/index.html">', 'x/page.html', '/.well-known/orivon.json'],
     ['<base href="./">', 'a/b/page.html', '../../.well-known/orivon.json'],
     ['<base href="../">', 'a/b/page.html', '../.well-known/orivon.json'],
     ['<base href="">', 'a/page.html', '../.well-known/orivon.json'],
@@ -45,7 +46,7 @@ describe('the manifest link', () => {
   })
 
   it('goes after a <base> that stands outside the head', () => {
-    expect(fitPage('<head></head><body><base href="/x/"><p>b</p></body>', 'a/index.html').text).toBe('<head></head><body><base href="/x/"><link rel="orivon-manifest" href="../.well-known/orivon.json"><p>b</p></body>')
+    expect(fitPage('<head></head><body><base href="/x/"><p>b</p></body>', 'a/index.html').text).toBe('<head></head><body><base href="/x/"><link rel="orivon-manifest" href="/.well-known/orivon.json"><p>b</p></body>')
   })
 
   it('is written where a parser puts head content when the page has no </head>', () => {

@@ -89,11 +89,17 @@ describe('an entry page with no file of its own for what build wrote to follow',
     expect(check({ ...page(`${TAGS}${LINK}`), ...GATE }, CONFIG)).toEqual([])
   })
 
-  it('is quiet when the files build wrote are from the root, or the page has a file of its own, or its <base> leaves the page', () => {
+  it('is quiet when the files build wrote are from the root, or the page has a file of its own, or its <base> leaves the page before them', () => {
     const root = '<script src="/orivon-gate/core.js"></script><link rel="orivon-manifest" href="/.well-known/orivon.json">'
     expect(check({ ...page(`${root}<base href="/">`), ...GATE }).filter((found) => found.what === words.reachEntryNothingTells)).toEqual([])
     expect(check({ ...page(`${root}<script src="/app.js"></script>`), ...GATE, 'app.js': '' }).filter((found) => found.what === words.reachEntryNothingTells)).toEqual([])
-    expect(check({ ...page(`${TAGS}${LINK}<base href="/">`), ...GATE }).filter((found) => found.what === words.reachEntryNothingTells)).toEqual([])
+    expect(check({ ...page(`<base href="/">${TAGS}${LINK}`), ...GATE }).filter((found) => found.what === words.reachEntryNothingTells)).toEqual([])
+    expect(check({ ...page(`${TAGS}${LINK}<base href="https://cdn.example/">`), ...GATE }).filter((found) => found.what === words.reachEntryNothingTells)).toEqual(HINT)
+  })
+
+  it('is said when a root <base> stands after the addresses build wrote, which it does not reach', () => {
+    expect(check({ ...page(`${TAGS}<base href="/">${LINK}`), ...GATE }).filter((found) => found.what === words.reachEntryNothingTells)).toEqual(HINT)
+    expect(check({ ...page(`${TAGS}${LINK}<base href="/">`), ...GATE }).filter((found) => found.what === words.reachEntryNothingTells)).toEqual(HINT)
   })
 
   it('leaves the hint for relative own files as it was, and does not add this one to it', () => {

@@ -55,6 +55,7 @@ export async function run (parsed: Parsed, io: Io, options: PreviewOptions = {})
     held: holdSite(prepared.declaration.files, prepared.manifest['entry']),
     root: prepared.siteDir,
     port: wanted,
+    built: prepared.config.build !== undefined,
     ...(parsed.switches.has('quiet') ? {} : { onRequest: (line: string) => { io.out(line) } })
   })
   if ('failed' in listened) {

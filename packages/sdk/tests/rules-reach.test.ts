@@ -188,9 +188,11 @@ describe('an entry page whose own files are named by relative addresses', () => 
     expect(built({ 'index.html': page(named), 'inline.js': '', 'a.inline.js': '' })).toEqual([hint('index.html', words.reachEntryRelative('./inline.js', 7))])
   })
 
-  it('does not say it for a page whose <base href> starts at the root, which reads every relative address from there, and says the root hint instead', () => {
-    expect(built({ 'index.html': entry('<base href="/">') })).toEqual([hint('index.html', words.reachFromRootBase('/', 6))])
-    expect(built({ 'index.html': entry('<base href="https://cdn.example.com/">') })).toEqual([])
+  it('does not say it for a page whose <base href> starts at the root before its own files, which reads every relative address after it from there, and says the root hint instead', () => {
+    expect(built({ 'index.html': entry().replace('<head>\n', '<head>\n<base href="/">\n') })).toEqual([hint('index.html', words.reachFromRootBase('/', 4))])
+    expect(built({ 'index.html': entry('<base href="/">') })).toEqual([hint('index.html', words.reachFromRootBase('/', 6)), hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
+    expect(built({ 'index.html': entry().replace('<head>\n', '<head>\n<base href="https://cdn.example.com/">\n') })).toEqual([])
+    expect(built({ 'index.html': entry('<base href="https://cdn.example.com/">') })).toEqual([hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
     expect(built({ 'index.html': entry('<base href="./">') })).toEqual([hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
   })
 
