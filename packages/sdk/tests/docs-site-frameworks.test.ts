@@ -336,11 +336,11 @@ describe('site-frameworks.md, Astro and Angular', () => {
 describe('site-frameworks.md, what dev showed', () => {
   it('says what a dev server opened at its own address needs, and that a new port asks again, as the page of the commands and the words say', async () => {
     const text = await heading('What `dev` showed')
-    expect(await read('docs/cli-site.md')).toContain('A page opened at the dev server\'s own address is not fitted, so it works in Orivon only when it carries no inline script.')
+    expect(await read('docs/site-dev.md')).toContain('A page opened at the dev server\'s own address is not fitted, so it works in Orivon only when it carries no inline script.')
     expect(text).toContain('A dev server opened at its own address, with no proxy, is not fitted')
     expect(text).toContain('Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Orivon')
     expect(text).toContain('Behind a proxy of the same kind that passes the hot-reload socket through, five more dev servers rendered their page')
-    expect(await read('docs/cli-site.md')).toContain('passes the rest through, the hot-reload socket included')
+    expect(await read('docs/site-dev.md')).toContain('passes the rest through, the hot-reload socket included')
     expect(words.devOpen('http://127.0.0.1:4780', true)).toContain('Open http://127.0.0.1:4780 in Orivon')
   })
 })

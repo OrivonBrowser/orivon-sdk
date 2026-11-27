@@ -317,6 +317,17 @@ All notable changes to this repository are recorded here. The format follows
   (`git@host:path`, `ssh://`) warns that only someone the host knows can clone it, and anything that is no repository address
   (words, a bare host, `http://`, `git://`, a local path, a password in the address) is a problem in `orivon-sdk.json`. The
   pages list every placeholder that warns, `example.org` among them.
+- The proxy of `orivon-sdk dev` and the server of `preview` answer less of what another site's page can send to a port on loopback. A request that
+  names `Sec-Fetch-Site: cross-site` and a `Sec-Fetch-Mode` other than `navigate` gets a 403 and one sentence in the log for each mode, from
+  the function that already refuses a foreign `Host`; a request with no such header, one from the page's own site and a page load another
+  site's link starts are answered as before, and a WebSocket is still judged by its `Origin` alone. Every line the proxy logs writes a
+  character that is not printable ASCII as its code point (`<U+001B>`), as `preview` does for a request, so a path, a `Host`, an `Origin` or
+  a page's own text cannot write an escape sequence or a line of its own into the terminal. A browser that leaves before the answer head is
+  not asked for again, and no answer is piped into its closed response; the connections kept to the dev server are bounded (64 open, 8
+  idle, an idle one ended after 30 seconds). An answer whose status line the proxy cannot write (a reason phrase with a control character)
+  is a 502 on every path, where it ended the command; a request with `Transfer-Encoding` reaches the dev server framed, where its body was
+  read there as the start of another request. `docs/site-dev.md` says what `dev` does not protect: an injection your own server reflects
+  into a page runs with the session's grant.
 
 ### Changed
 

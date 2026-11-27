@@ -16,7 +16,7 @@ import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-dev']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -113,10 +113,11 @@ describe('cli-site.md', () => {
     expect(config?.dev).toEqual({ command: 'vite', url: 'http://localhost:5173' })
     expect(config?.manifest).toBe('orivon.json')
   })
+})
 
+describe('site-dev.md', () => {
   it('shows the lines `dev` prints in a project with a build, as its words write them, and the times and the port its constants hold', async () => {
-    const text = await page('cli-site')
-    const section = text.slice(text.indexOf('## Your dev server'), text.indexOf('## The visitor page'))
+    const section = await page('site-dev')
     for (const line of [words.devStarting('vite'), words.devAnswersAt('http://localhost:5173'), words.devOpen(`http://127.0.0.1:${String(DEFAULTS.devPort)}`, true)]) expect(section, line).toContain(line)
     expect(section).toContain(`(${String(DEFAULTS.devPort)} when left out)`)
     expect([NOTICE_MS, GRACE_MS]).toEqual([10000, 5000])

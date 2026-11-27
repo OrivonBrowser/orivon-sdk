@@ -69,7 +69,7 @@ Your dev server answers at http://localhost:5173
 Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.
 ```
 
-Open that address in Orivon, not the dev server's own: the proxy answers the manifest and fits the pages so that they run as an installed site's do. Orivon asks its question once for that address in each launch, and a new port asks again, so leave `dev.port` as it is. A source change reaches the open page by your framework's own hot reload, which the proxy passes through ([site-frameworks.md](site-frameworks.md#what-dev-showed) says what each did). The rest is in [cli-site.md](cli-site.md#your-dev-server).
+Open that address in Orivon, not the dev server's own: the proxy answers the manifest and fits the pages so that they run as an installed site's do. Orivon asks its question once for that address in each launch, and a new port asks again, so leave `dev.port` as it is. A source change reaches the open page by your framework's own hot reload, which the proxy passes through ([site-frameworks.md](site-frameworks.md#what-dev-showed) says what each did). The rest is in [cli-site.md](site-dev.md).
 
 ## 3. build
 

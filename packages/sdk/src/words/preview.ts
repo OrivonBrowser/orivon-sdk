@@ -40,3 +40,6 @@ const ANSWERS_ONLY = `preview answers only requests addressed to ${LOOPBACK_NAME
 export const previewForeignHost = (host: string): string =>
   `refused a request addressed to ${shown(host)}: ${ANSWERS_ONLY}, so a page of another site whose name has been pointed at this computer cannot read a site that is not published yet through it`
 export const previewNoHost = `refused a request that names no host: ${ANSWERS_ONLY}`
+/** `mode` is the fetch mode the request names, empty when it names none. */
+export const previewCrossSite = (mode: string): string =>
+  `refused a request from a page of another site that was not opening a page (${mode === '' ? 'it names no fetch mode' : `its fetch mode is ${shown(mode)}`}): preview answers a page of another site only when it opens a page, so nothing else that page sends reaches a site that is not published yet`

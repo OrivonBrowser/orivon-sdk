@@ -138,11 +138,11 @@ describe('site-getting-started.md, the lines of each command', () => {
     const lines = [words.devStarting('npm run dev'), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.devOpen(`http://127.0.0.1:${String(DEFAULTS.devPort)}`, true)]
     expect(blockWith(text, 'Starting your dev server')).toEqual(lines)
     expect(DEFAULTS.devPort).toBe(4780)
-    expect(await read('docs/cli-site.md')).toContain('Orivon asks its question once for that address in each launch')
+    expect(await read('docs/site-dev.md')).toContain('Orivon asks its question once for that address in each launch')
     expect(text).toContain('Orivon asks its question once for that address in each launch, and a new port asks again, so leave `dev.port` as it is.')
     expect(words.devPortInUse(4780)).toContain('so a changed port asks again')
-    expect(await read('docs/cli-site.md')).toContain('answers `/.well-known/orivon.json` from the manifest source')
-    expect(await read('docs/cli-site.md')).toContain('passes the rest through, the hot-reload socket included')
+    expect(await read('docs/site-dev.md')).toContain('answers `/.well-known/orivon.json` from the manifest source')
+    expect(await read('docs/site-dev.md')).toContain('passes the rest through, the hot-reload socket included')
     expect(anchorsOf(await read('docs/site-frameworks.md'))).toContain('what-dev-showed')
   })
 
@@ -195,12 +195,12 @@ describe('site-getting-started.md, the lines of each command', () => {
 
   it('links the page that says the rest of each command, and the link of each lands on a heading that is there', async () => {
     const text = await read(PAGE)
-    const targets: Record<string, string[]> = { 'cli-site': ['your-dev-server', 'build'], 'site-manifest': ['in-the-page'], 'site-frameworks': ['what-dev-showed', 'opening-under-a-path'], versioning: ['the-orivon-it-is-synced-to'] }
+    const targets: Record<string, string[]> = { 'cli-site': ['build'], 'site-manifest': ['in-the-page'], 'site-frameworks': ['what-dev-showed', 'opening-under-a-path'], versioning: ['the-orivon-it-is-synced-to'] }
     for (const [name, fragments] of Object.entries(targets)) for (const fragment of fragments) {
       expect(text, `${name}#${fragment}`).toContain(`(${name}.md#${fragment})`)
       expect(anchorsOf(await page(name)), `${name}#${fragment}`).toContain(fragment)
     }
-    for (const name of ['site-routing', 'site-checking', 'site-publishing', 'visitor-page', 'site-manifest']) expect(text).toContain(`(${name}.md)`)
+    for (const name of ['site-routing', 'site-checking', 'site-publishing', 'visitor-page', 'site-manifest', 'site-dev']) expect(text).toContain(`(${name}.md)`)
   })
 })
 
