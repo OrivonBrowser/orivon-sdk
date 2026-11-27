@@ -75,7 +75,7 @@ GET /missing.js  404
 - **A later Orivon** may answer a folder with its own `index.html`; the SDK follows when it is synced there.
 - **What it reads once:** the files are walked when it starts and a file added after is not answered, so start it again after a build. A path only picks among the files it walked: `..`, a backslash, a null byte, or a file that became a link cannot reach a file outside the folder, and a folder that holds a link is refused as `hash` refuses it.
 - **Headers:** a content type by extension, `Cache-Control: no-store`, and none of the policy header an installed site is served under.
-- **Who may ask:** a request addressed to `127.0.0.1`, `localhost` or `[::1]`, and from another site's page only a page load; any other gets a 403 with a sentence and no byte of a file.
+- **Who may ask:** a request addressed to `127.0.0.1`, `localhost` or `[::1]`; any other name gets a 403 with a sentence and no byte of a file. From another site's page, anything that is not the opening of a page (a script, an image, a `fetch`) gets the same 403, so it cannot read or probe the folder through `preview`; a page it opens, by a link, a posted form or a frame, is answered like any request (a posted form gets the 405 every method but GET and HEAD gets). A browser that sends no fetch metadata is answered whatever it asks, and other ports of this computer are not `preview`'s to guard.
 - **`--port`** is 1024 to 65535, and 4781 without it. A port in use is a problem (exit 1) and no other is taken, because Orivon keeps a grant for each address. **`--quiet`** prints no line for a request.
 - **It ends** on Ctrl+C or a termination request, closing every connection, with exit code 0. A wrong `--port` is exit 2.
 

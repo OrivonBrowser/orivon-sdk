@@ -290,6 +290,15 @@ All notable changes to this repository are recorded here. The format follows
   yet run on Windows. A forced kill of `orivon-sdk dev` leaves the dev server running on either system. Fitting a page costs
   time in proportion to its size: the line of an offset is found by bisection, so a page of 32,000 inline scripts takes about a third of a
   second to fit in place of four and a half, for the proxy and for `build`, and the fitted page is the same bytes.
+- `orivon-sdk dev` reaches the dev server where its wait found it, and says what it is waiting for. The wait keeps the loopback address that
+  accepted its connection (`127.0.0.1` or `::1` for `localhost`), and the proxy tries that address first for every new connection, for a
+  page and for the hot-reload socket, then the others as before; it also takes the address from each answer, so a dev server that moves to
+  the other family is still reached. A connection to `localhost` has ten seconds to connect before the next address is tried beside it
+  (Node waits 250 ms, and a 300 ms stall of the program turned a connection to `::1` that had succeeded into `ETIMEDOUT`, which the proxy
+  answered with a 502), and a request that timed out before any byte of an answer came is sent once more, as a reset one is, unless it has a
+  body or the browser left. After ten seconds without an answer `dev` says, while the command it started still runs, that it is waiting for
+  that command to listen at `dev.url` and names `dev.url` only as what to change if the command serves elsewhere; with `--no-run` it says what
+  it said before. `docs/site-dev.md` and the dev server row of the skill's `traps.md` say both lines.
 - `orivon-sdk init` writes the project's own scripts, and says all a SvelteKit project needs. When a script of `package.json` holds the
   row's command as a command of its own (alone, or among others joined by `&&`, `||`, `;` or `|`), `build.command` and `dev.command`
   are the run of that script, `npm run build` and `npm run dev`, and the line `init` prints names the script it took. The package
@@ -363,16 +372,23 @@ All notable changes to this repository are recorded here. The format follows
   (words, a bare host, `http://`, `git://`, a local path, a password in the address) is a problem in `orivon-sdk.json`. The
   pages list every placeholder that warns, `example.org` among them.
 - The proxy of `orivon-sdk dev` and the server of `preview` answer less of what another site's page can send to a port on loopback. A request that
-  names `Sec-Fetch-Site: cross-site` and a `Sec-Fetch-Mode` other than `navigate` gets a 403 and one sentence in the log for each mode, from
-  the function that already refuses a foreign `Host`; a request with no such header, one from the page's own site and a page load another
-  site's link starts are answered as before, and a WebSocket is still judged by its `Origin` alone. Every line the proxy logs writes a
-  character that is not printable ASCII as its code point (`<U+001B>`), as `preview` does for a request, so a path, a `Host`, an `Origin` or
-  a page's own text cannot write an escape sequence or a line of its own into the terminal. A browser that leaves before the answer head is
-  not asked for again, and no answer is piped into its closed response; the connections kept to the dev server are bounded (64 open, 8
-  idle, an idle one ended after 30 seconds). An answer whose status line the proxy cannot write (a reason phrase with a control character)
-  is a 502 on every path, where it ended the command; a request with `Transfer-Encoding` reaches the dev server framed, where its body was
-  read there as the start of another request. `docs/site-dev.md` says what `dev` does not protect: an injection your own server reflects
-  into a page runs with the session's grant.
+  names `Sec-Fetch-Site: cross-site` and a `Sec-Fetch-Mode` other than `navigate` (a script, an image, a `fetch`) gets a 403 and one sentence in
+  the log for each mode, from the function that already refuses a foreign `Host`. A page another site opens is still answered, whatever its
+  method: by a link, a posted form, a frame, an `<object>` or an `<embed>`, so a sign-in that returns by a posted form works during `dev`; the
+  same request can be sent to the dev server's own port, and `preview` answers a posted form with the 405 any method but GET and HEAD gets.
+  So is a request that names no `Sec-Fetch-Site` (an old browser, a tool) and one from the page's own site, a page on another port of
+  `127.0.0.1` included; a WebSocket is still judged by its `Origin` alone. `docs/site-dev.md` and `docs/cli-site.md` say what is refused, what
+  is answered and these two limits. Every line the proxy logs writes a character that is not printable ASCII as its code point (`<U+001B>`),
+  as `preview` does for a request. A finding about a page names it by its path as the request wrote it (escaped, never decoded, with no
+  query), cut at 100 characters with their total as `preview` cuts a request, and none is printed for a page that a page of another site
+  started loading (`Sec-Fetch-Site: cross-site`), so such a page cannot put a line of its own on the terminal or push the real lines off it;
+  a run prints the findings of its first fifty pages and then says once that it prints no more, which bounds what a browser that sends no
+  fetch metadata can make it print. A browser that leaves before the answer head is not asked for again, and no answer is piped into its closed
+  response; the connections kept to the dev server are bounded (64 open, 8 idle, an idle one ended after 30 seconds). An answer whose status
+  line the proxy cannot write (a reason phrase with a control character) is a 502 on every path, where it ended the command, and the log
+  says so with the dev server's status, once for each status and code, where it said the dev server did not answer and then that it answered
+  again; a request with `Transfer-Encoding` reaches the dev server framed, where its body was read there as the start of another request.
+  `docs/site-dev.md` says what `dev` does not protect: an injection your own server reflects into a page runs with the session's grant.
 
 ### Changed
 

@@ -154,9 +154,9 @@ describe('a page of the dev server', () => {
       await page(proxy.port, path)
     }
     expect(lines).toEqual([
-      words.findingLine(warning('latin', words.pageNotUtf8)),
-      words.findingLine(warning('zstd', words.devProxyEncodingUnknown('zstd'))),
-      words.findingLine(warning('gzip', words.devProxyDecodeFailed('gzip')))
+      words.findingLine(warning('/latin', words.pageNotUtf8)),
+      words.findingLine(warning('/zstd', words.devProxyEncodingUnknown('zstd'))),
+      words.findingLine(warning('/gzip', words.devProxyDecodeFailed('gzip')))
     ])
   })
 
@@ -164,10 +164,10 @@ describe('a page of the dev server', () => {
     const outside = '<!doctype html><html><head><base href="https://cdn.example.com/"></head><body><script>a()</script></body></html>'
     const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(req.url === '/' ? outside : pageWith('run(document.currentScript.src)')) })
     for (let load = 0; load < 3; load += 1) expect((await page(proxy.port)).text()).toBe(outside)
-    expect(lines).toEqual([words.findingLine(warning('index.html', words.pageBaseOutside(1, 'https://cdn.example.com/')))])
+    expect(lines).toEqual([words.findingLine(warning('/', words.pageBaseOutside(1, 'https://cdn.example.com/')))])
     for (let load = 0; load < 2; load += 1) await page(proxy.port, '/one')
     await page(proxy.port, '/two')
-    expect(lines.slice(1)).toEqual([words.findingLine(hint('one', words.pageCurrentScript(1))), words.findingLine(hint('two', words.pageCurrentScript(1)))])
+    expect(lines.slice(1)).toEqual([words.findingLine(hint('/one', words.pageCurrentScript(1))), words.findingLine(hint('/two', words.pageCurrentScript(1)))])
   })
 })
 
