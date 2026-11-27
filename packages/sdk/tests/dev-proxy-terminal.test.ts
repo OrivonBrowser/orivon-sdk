@@ -2,13 +2,15 @@
 // every line the proxy logs shows a character that is not printable ASCII as its code point, so a page of another site that sends
 // the request cannot write an escape sequence or a line of its own there.
 import { describe, expect, it } from 'vitest'
-import { hint, warning } from '../src/findings.ts'
+import { warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
-import { ask, DOCUMENT, exchange, fake, front, open, pageWith } from './dev-proxy-support.ts'
+import { ask, DOCUMENT, exchange, fake, front, open } from './dev-proxy-support.ts'
 import { siteProject, start } from './dev-site-support.ts'
 
 const HTML = { 'content-type': 'text/html; charset=utf-8' }
 const PRINTABLE = /^[\x20-\x7e]*$/
+/** A page that gets one finding whatever its path is: an inline import map. */
+const IMPORT_MAP = '<!doctype html><html><head><script type="importmap">{"imports":{}}</script></head><body></body></html>'
 
 /** What the terminal is sent for each line the proxy logs: the line and a newline, so no byte below 0x20 may be in the line. */
 const printable = (lines: readonly string[]): void => {
@@ -18,11 +20,11 @@ const printable = (lines: readonly string[]): void => {
 
 describe('what the proxy logs about a request', () => {
   it('shows the path of a page as code points: no escape sequence, bell, carriage return or line feed of the request reaches a line', async () => {
-    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(pageWith('const here = document.currentScript.parentElement')) })
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(IMPORT_MAP) })
     const got = await ask(proxy.port, '/%1b]52;c;QUJD%07%0d%0afake/', { headers: DOCUMENT })
     expect(got.status).toBe(200)
     printable(lines)
-    expect(lines).toEqual([words.findingLine(hint('<U+001B>]52;c;QUJD<U+0007><U+000D><U+000A>fake/index.html', words.pageCurrentScript(1)))])
+    expect(lines).toEqual([words.findingLine(warning('<U+001B>]52;c;QUJD<U+0007><U+000D><U+000A>fake/index.html', words.pageImportMap(1)))])
   })
 
   it('shows the path of a page that is sent as it came the same way', async () => {
@@ -62,7 +64,7 @@ describe('what the proxy logs about a request', () => {
 
 describe('what `dev` prints', () => {
   it('is, for the path of a request, a line with no byte below 0x20 but its newline', async () => {
-    const server = await fake((req, res) => { res.writeHead(200, HTML).end(pageWith('const here = document.currentScript.parentElement')) })
+    const server = await fake((req, res) => { res.writeHead(200, HTML).end(IMPORT_MAP) })
     const started = await start(siteProject({ command: 'unused', url: `http://127.0.0.1:${String(server.port)}` }), ['--no-run'])
     const got = await ask(started.port as number, '/%1b]52;c;QUJD%07%0d%0afake/', { headers: DOCUMENT })
     expect(got.status).toBe(200)
