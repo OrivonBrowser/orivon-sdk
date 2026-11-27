@@ -50,7 +50,7 @@ export function siteState (): Promise<SiteState>
 /** What the browser has granted this site. */
 export const grants: GrantsStore
 
-/** Hears each link the person sends to this site, whenever the listener was added. Returns the function that removes the listener. */
+/** Hears each link the person sends to this site, once. A link sent while no listener is registered waits for the first one added. Returns the function that removes the listener. */
 export function onOpenUrl (listener: (url: string) => void): () => void
 
 /** One sentence for a failure of `orivon.*`: the code it carries, or `internal` for anything that carries none. */

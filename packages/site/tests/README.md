@@ -1,0 +1,42 @@
+# The gate's scripts and their tests
+
+What stands behind the five files of [`gate/`](../gate/README.md): why there are two scripts, what `core.js` holds, and how the files are tested and the tests
+run. The contract for whoever places the files is `gate/README.md`; what a test holds is in the test.
+
+## Why two scripts
+
+A site that carries the gate is not rebuilt when Orivon changes, and one file of at most 500 lines cannot hold the decisions and the page. `core.js` holds the
+decisions as functions with no DOM and `gate.js` the page; the event that joins them, and what it leaves in reach of the site's own scripts, are in the contract.
+
+## What `core.js` holds
+
+| Function | What it answers |
+|---|---|
+| `decide(facts)` | Nothing, the page or the card, from: inside Orivon or not, framed or not, the mode and what the tab remembers |
+| `targetOf(place, config)` | The address to hand Orivon: the address the visitor is on when it maps (`<name>.eth.limo`, `.eth.link`, a subdomain or path IPFS or IPNS gateway, an IPNS name that is a `.eth` name as that name, a `.eth` host), else `data-address`, with the path, query and fragment, and without the mount |
+| `linkFor(target)`, `downloadFor(link)` | The link, degrading as the contract says, and the download address (its name and path) |
+| `reduce`, `createMachine` | The states `idle`, `opening`, `opened`, `not-installed` and `unsure`, and the reducer joined to a timer. `not-installed`, where the download starts by itself, needs a measured row; none is measured yet, so every page asks instead |
+| `WORDS`, `viewOf` | The words, one table, English only, and what each state shows, for a phone and for no link |
+| `createMemory` | What a tab remembers, under a key that holds the mount, with the history marker |
+
+## Tests
+
+`packages/site/tests/gate-*.test.ts` run the served files as they are. core.js runs in a realm that holds a fake document; gate.js runs in a fake page
+(`gate-dom.ts`: a document, a window and shadow roots with just what the script touches). `gate-served.test.ts` holds what each served file may not contain.
+`gate-parity.test.ts` imports the browser's own link parser from an Orivon checkout (`ORIVON_MVP_ROOT`, else `~/git/orivon-mvp`) and checks every link the gate
+emits against it; without a checkout it is skipped and says so.
+
+`packages/site/tests/browser/` runs the served files in real Chromium, Firefox and WebKit. Each test serves a small site from a loopback port (`site.ts`:
+`index.html` with the two tags, the five files unchanged, a script that sets a marker) and drives it with Playwright. The repository does not carry the
+driver: `ORIVON_GATE_DRIVER` names the folder of a `playwright-core` package (its own `PLAYWRIGHT_BROWSERS_PATH` holds the engines), and without it every
+browser test is skipped with a line saying so.
+
+```sh
+ORIVON_GATE_DRIVER=<folder of playwright-core> npx vitest run packages/site/tests/browser --maxWorkers=1
+```
+
+`ORIVON_GATE_ENGINES=chromium,firefox,webkit` limits the engines (`chromium` is the headless shell; `chromium-full` is the whole browser, which holds a
+tab behind its own prompt after an `orivon:` link, so only the tests that never press Open in Orivon belong to it). `ORIVON_GATE_SHOTS=<folder>` takes a PNG
+per state, `<engine>-<state>-<width>-<scheme>.png`, and `ORIVON_GATE_FACTS=<file>` collects what an engine did where that is a finding, not a pass. A
+test that waits for a real timer (the 2.5 s of "Did Orivon open?", the 3 s of a slow stylesheet) reads what the page recorded or what the site server sent,
+not what the browser can be asked from outside, so a busy machine does not fail it.

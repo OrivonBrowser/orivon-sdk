@@ -28,6 +28,9 @@ export class FakeEvent {
   preventDefault (): void { this.defaultPrevented = true }
 }
 
+/** The option names of `checkVisibility`: the first two are the older ones (Chromium 105 to 120, Firefox 106 to 124), the last two the standard ones. */
+export interface VisibilityOptions { checkOpacity?: boolean, checkVisibilityCSS?: boolean, opacityProperty?: boolean, visibilityProperty?: boolean }
+
 /** What the page did that a test asserts on, in the order it happened. */
 export interface World {
   log: string[]
@@ -40,9 +43,12 @@ export interface World {
   replaced: unknown[]
   /** The names of the Trusted Types policies the page's scripts made. */
   policies: string[]
-  /** What a style of the visitor's own, outside the page's reach, does to the gate: its host and all it holds are not drawn, or are drawn at no opacity. */
+  /** What a style of the visitor's own, outside the page's reach, does to the gate: its host and all it holds are not drawn, are drawn at no opacity, or are drawn with `visibility: hidden`. */
   hiddenHost: boolean
   fadedHost: boolean
+  veiledHost: boolean
+  /** The options each call of `checkVisibility` was made with. */
+  visibilityAsked: VisibilityOptions[]
   observers: Array<{ kind: 'mutation' | 'intersection', callback: (...args: unknown[]) => void, targets: Array<{ target: FakeElement | FakeDocument, childList: boolean }> }>
   document: FakeDocument
   focused: FakeElement | null
@@ -154,10 +160,16 @@ export class FakeElement extends Target {
   }
   /** No box at all where the host is hidden or not in the document, as in a browser. */
   getClientRects (): unknown[] { return this.isConnected && !(this.world.hiddenHost && this.inGate()) ? [{}] : [] }
-  /** Present in every browser the gate meets today and absent in older ones: `checkVisibility: false` models those. */
-  get checkVisibility (): ((options?: { opacityProperty?: boolean, visibilityProperty?: boolean }) => boolean) | undefined {
+  /** Present in every browser the gate meets today and absent in older ones: `checkVisibility: false` models those. An engine reads the option names of its own generation and ignores the others. */
+  get checkVisibility (): ((options?: VisibilityOptions) => boolean) | undefined {
     if (this.world.options.checkVisibility === false) return undefined
-    return (options) => this.getClientRects().length > 0 && !(options?.opacityProperty === true && this.world.fadedHost && this.inGate())
+    return (asked) => {
+      this.world.visibilityAsked.push({ ...asked })
+      const names = this.world.options.visibilityNames ?? 'both'
+      const reads = (older: keyof VisibilityOptions, standard: keyof VisibilityOptions): boolean => (names !== 'standard' && asked?.[older] === true) || (names !== 'older' && asked?.[standard] === true)
+      const here = this.inGate()
+      return this.getClientRects().length > 0 && !(reads('checkOpacity', 'opacityProperty') && this.world.fadedHost && here) && !(reads('checkVisibilityCSS', 'visibilityProperty') && this.world.veiledHost && here)
+    }
   }
   focus (): void { if (this.isConnected) this.world.focused = this }
   select (): void { this.selected = true; this.scrollLeft = this.value.length }
@@ -261,6 +273,8 @@ export interface PageOptions {
   writeIgnored?: boolean
   /** `false` models a browser that has no `checkVisibility`. */
   checkVisibility?: boolean
+  /** Which option names of `checkVisibility` the browser reads: the older ones only, the standard ones only, or both (the default). */
+  visibilityNames?: 'older' | 'standard' | 'both'
   /** Leave out `MutationObserver` or `IntersectionObserver`, as an old browser does. */
   noMutationObserver?: boolean
   noIntersectionObserver?: boolean
@@ -311,15 +325,15 @@ export interface Page {
   mutations: () => Promise<void>
   /** The browser tells the page's intersection observers what they watch. */
   intersect: () => void
-  /** A style of the visitor's own, outside the page's reach, hides what the gate draws, or leaves it no opacity. */
-  hideGate: (how?: 'display' | 'opacity') => void
+  /** A style of the visitor's own, outside the page's reach, hides what the gate draws, leaves it no opacity, or sets `visibility: hidden`. */
+  hideGate: (how?: 'display' | 'opacity' | 'visibility') => void
   /** The globals the scripts added to the window: none. */
   leftBehind: string[]
 }
 
 /** Runs the first script and then the second in a fresh page. Fake timers are the test's to install (`vi.useFakeTimers()`). */
 export function loadPage (options: PageOptions = {}): Page {
-  const world = { log: [], errors: [], navigations: [], reloads: 0, copied: [], stored: new Map(Object.entries(options.stored ?? {})), replaced: [], policies: [], hiddenHost: false, fadedHost: false, observers: [], focused: null, hasFocus: options.hasFocus ?? true, options } as unknown as World
+  const world = { log: [], errors: [], navigations: [], reloads: 0, copied: [], stored: new Map(Object.entries(options.stored ?? {})), replaced: [], policies: [], hiddenHost: false, fadedHost: false, veiledHost: false, visibilityAsked: [], observers: [], focused: null, hasFocus: options.hasFocus ?? true, options } as unknown as World
   const document = new FakeDocument(world)
   world.document = document
   document.readyState = options.readyState ?? 'loading'
@@ -458,7 +472,7 @@ export function loadPage (options: PageOptions = {}): Page {
     parse: () => { document.readyState = 'interactive'; document.dispatchEvent(new FakeEvent('DOMContentLoaded')) },
     mutations: async () => { for (let round = 0; round < 8; round += 1) await Promise.resolve() },
     intersect: () => { for (const one of world.observers) if (one.kind === 'intersection' && one.targets.length > 0) one.callback([], one) },
-    hideGate: (how = 'display') => { if (how === 'display') world.hiddenHost = true; else world.fadedHost = true }
+    hideGate: (how = 'display') => { if (how === 'display') world.hiddenHost = true; else if (how === 'opacity') world.fadedHost = true; else world.veiledHost = true }
   }
 }
 

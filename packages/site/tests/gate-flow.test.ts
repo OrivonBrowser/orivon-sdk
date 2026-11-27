@@ -226,9 +226,9 @@ describe('not installed, through a list that names the page\'s row', () => {
 })
 
 describe('the download', () => {
-  const ADDRESS = 'https://vitalik.eth.limo/blog/post?x=1&y=%2Fhome#top'
+  const ADDRESS = 'https://vitalik.eth.limo/blog/post?x=1&token=T#key=SECRET'
 
-  it('is a link that carries no referrer, to the download address with the very value the link carries', () => {
+  it('is a link that carries no referrer, to the download address with the name and the path of the link and not its query or fragment', () => {
     const page = shown({ address: ADDRESS })
     const link = page.controls()[0]?.href ?? ''
     pressOpen(page)
@@ -236,8 +236,8 @@ describe('the download', () => {
     page.flush()
     const download = page.controls()[0]
     expect(download).toMatchObject({ id: 'download', tag: 'a', rel: 'noreferrer', referrerpolicy: 'no-referrer' })
-    expect(link.startsWith('orivon:open?u=')).toBe(true)
-    expect(download?.href).toBe(`${DOWNLOAD}#open=${link.slice('orivon:open?u='.length)}`)
+    expect(link).toBe(`orivon:open?u=${encodeURIComponent('vitalik.eth/blog/post?x=1&token=T#key=SECRET')}`)
+    expect(download?.href).toBe(`${DOWNLOAD}#open=vitalik.eth%2Fblog%2Fpost`)
   })
 
   it('is followed in the same tab by a click, never by the page assigning a location', () => {
