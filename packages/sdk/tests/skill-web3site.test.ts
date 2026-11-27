@@ -103,7 +103,7 @@ describe('first-run.md, what each command prints', () => {
       words.initBuildLine(config.build.command, config.build.output, { name: 'build', runs: 'vite build' }),
       words.initDevLine(config.dev.command, config.dev.url, { name: 'dev', runs: 'vite' }),
       words.initDevServes(4780),
-      words.initRelativeLine(vite.relative),
+      words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(vite.routing),
       words.initIgnored('out')
     ])
@@ -140,9 +140,9 @@ describe('first-run.md, what each command prints', () => {
     expect(ran.err.join('\n')).toContain(words.initNeedsAnswers(['--build', '--output']))
     expect(words.initSiteFlagUnknown('x')).toContain('--build, --output, --dev and --dev-url')
     expect(words.initDevPair).toContain('--dev and --dev-url together')
-    expect(words.initUnconfirmed('Angular')).toContain('check them there before you rely on them')
+    expect(words.initUnconfirmed('Angular')).toContain('check it there before you rely on it')
     expect(FRAMEWORKS.filter((row) => !row.confirmed).map((row) => row.id)).toEqual(['gatsby', 'angular'])
-    expect(page).toContain('"check them there before you rely on them"')
+    expect(page).toContain('"check it there before you rely on it"')
   })
 
   it('quotes the lines of dev: the command, where it answers and the address to open, with the dev server between', () => {
@@ -227,18 +227,20 @@ describe('SKILL.md', () => {
 const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => {
   const row = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
   return [
-    ['traps.md', "answers nothing under a path such as a gateway's /ipfs/<cid>/", 'reachRootAddresses', words.reachRootAddresses(1, '/assets/app.js', 3)],
-    ['traps.md', 'NUXT_APP_BASE_URL=./', 'the Nuxt row, relative', row('nuxt').relative],
-    ['traps.md', 'the router replaces the address', 'the Nuxt row, relative', row('nuxt').relative],
-    ['traps.md', 'a later chunk and a reload answer 404', 'the Nuxt row, relative', row('nuxt').relative],
-    ['traps.md', 'experimental: { entryImportMap: false }', 'the Nuxt row, routing', row('nuxt').routing],
-    ['traps.md', 'inline import map', 'the Nuxt row, routing', row('nuxt').routing],
-    ['traps.md', 'hash routing (/#/about) works however it is opened', 'the Vite row, routing', row('vite').routing],
-    ['traps.md', 'base: \'./\'', 'the Vite row, relative', row('vite').relative],
-    ['traps.md', 'Leave trailingSlash at its default, false', 'the Next.js row, routing', row('next').routing],
-    ['traps.md', './_next/', 'the Next.js row, routing', row('next').routing],
-    ['traps.md', "build.format: 'file'", 'the Astro row, routing', row('astro').routing],
-    ['traps.md', './_astro/', 'the Astro row, relative', row('astro').relative],
+    ['traps.md', "opens at the root of an address, as it does in Orivon, under a name and at a subdomain gateway, and not under a path such as a gateway's /ipfs/<cid>/", 'reachFromRoot', words.reachFromRoot('/assets/app.js', 3)],
+    ['traps.md', 'an address of more than one part with no file of its own, such as /inbox/42', 'reachEntryRelative', words.reachEntryRelative('./assets/app.js', 6)],
+    ['traps.md', 'the entry page loads its own scripts or style sheets by relative addresses', 'reachEntryRelative', words.reachEntryRelative('./assets/app.js', 6)],
+    ['traps.md', 'NUXT_APP_BASE_URL=./', 'the Nuxt row, under a path', row('nuxt').underPath],
+    ['traps.md', 'the router replaces the address', 'the Nuxt row, under a path', row('nuxt').underPath],
+    ['traps.md', 'a later chunk and a reload answer 404', 'the Nuxt row, under a path', row('nuxt').underPath],
+    ['traps.md', 'experimental: { entryImportMap: false }', 'the Nuxt row, static site', row('nuxt').staticSite as string],
+    ['traps.md', 'inline import map', 'the Nuxt row, static site', row('nuxt').staticSite as string],
+    ['traps.md', 'which no server is sent, so it needs no rule anywhere', 'the Vite row, routing', row('vite').routing],
+    ['traps.md', 'base: \'./\'', 'the Vite row, under a path', row('vite').underPath],
+    ['traps.md', 'Leave trailingSlash at its default, false', 'the Next.js row, under a path', row('next').underPath],
+    ['traps.md', './_next/', 'the Next.js row, under a path', row('next').underPath],
+    ['traps.md', "build.format: 'file'", 'the Astro row, under a path', row('astro').underPath],
+    ['traps.md', './_astro/', 'the Astro row, under a path', row('astro').underPath],
     ['traps.md', 'import.meta.url now names the file the script was moved to', 'pageImportMeta', words.pageImportMeta(1)],
     ['traps.md', 'this, event and return false work', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
     ['traps.md', 'the form and the element as bare names', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
@@ -364,17 +366,16 @@ describe('publishing.md, what pack writes', () => {
 
 /** [a page of the skill, a sentence of it, the page of docs/ that says it]: the skill says what the page says, in the same words. */
 const SHARED: ReadonlyArray<readonly [string, string, string]> = [
-  ['SKILL.md', 'A site opened at the root of an address needs no setting for relative addresses', 'docs/site-frameworks.md'],
-  ['SKILL.md', 'Orivon, `preview`, `dev`, a name and a subdomain gateway serve a site at the root of an address', 'docs/site-frameworks.md'],
-  ['SKILL.md', "Only a path such as a gateway's `/ipfs/<cid>/` needs one", 'docs/site-frameworks.md'],
+  ['SKILL.md', 'Orivon, `preview`, `dev`, a name and a subdomain gateway serve a site at the root of an address, where the addresses Vite, Next.js, Nuxt and Astro write with no setting, from the root, find their files at every depth and a history router needs no setting', 'docs/site-frameworks.md'],
+  ['SKILL.md', "Only a path such as a gateway's `/ipfs/<cid>/` needs relative ones, and they cost", 'docs/site-frameworks.md'],
   ['SKILL.md', 'A route of two parts does not load, and for Next.js and Astro neither does a page in a folder', 'docs/site-frameworks.md'],
-  ['first-run.md', 'names a setting that only a site that must also open under a path applies, and not a site with a history router whose routes have two parts (`/inbox/42`)', 'docs/site-getting-started.md'],
-  ['first-run.md', 'For Next.js and SvelteKit it begins with what makes the framework write a static site, which you do apply', 'docs/site-getting-started.md'],
+  ['first-run.md', 'The line that starts `Addresses` says where Orivon serves a site and that addresses written from the root find their files at every depth there; `init` applies no setting for them', 'docs/site-getting-started.md'],
+  ['first-run.md', 'For Next.js, Nuxt, SvelteKit and React Router a line that starts `For a static site` comes first, and says what makes the framework write one, which you do apply', 'docs/site-getting-started.md'],
   ['traps.md', 'a relative address is read beside the page, so `./assets/app.js` at `/inbox/42` is asked for as `/inbox/assets/app.js`, a file the site lacks', 'docs/site-frameworks.md'],
   ['traps.md', 'a React Router project built with it showed `/` and `/about` and a blank page at `/inbox/42`, typed or reloaded, in `preview` and installed; a click from `/` to `/inbox/42` showed it', 'docs/site-frameworks.md'],
-  ['traps.md', 'a React Router project built with no `base` showed `/`, `/about` and `/inbox/42`, typed, reloaded and by a click, in `preview` and installed', 'docs/site-frameworks.md'],
+  ['traps.md', 'Seen with a Vite project and React Router, routes `/`, `/about` and `/inbox/42`, typed, reloaded and by a click, in `preview` and installed', 'docs/site-routing.md'],
   ['traps.md', '`nuxt generate` stopped on `/./about (404)`', 'docs/site-frameworks.md'],
-  ['traps.md', "Vue ran and React's page stayed blank, since the React plugin writes an inline script", 'docs/site-frameworks.md'],
+  ['traps.md', "Vue ran and React's page stayed blank, since the React plugin writes an inline script", 'docs/site-getting-started.md'],
   ['traps.md', 'with none, a project of two pages built four, the second as `about/index.html`, and a click to it, back and a click again worked in `preview` and installed', 'docs/site-frameworks.md']
 ]
 
@@ -386,17 +387,19 @@ describe('the addresses of a site, as the pages of docs/ say them today', () => 
     expect(plain(read(doc)), `${doc} lacks it`).toContain(plain(sentence))
   })
 
-  it('no longer says a site needs the relative setting to work, or that an address that begins with / leaves a site under a name', () => {
+  it('no longer says a site needs the relative setting to work, that init prints one, or that an address that begins with / leaves a site under a name', () => {
     const text = plain(`${skill('SKILL.md')}\n${skill('first-run.md')}\n${skill('traps.md')}`)
-    for (const old of ['the framework\'s setting that init prints makes them relative', 'apply the "relative asset addresses" line yourself', 'it is the one setting of your framework that decides whether the site works under a path', 'apply the setting init printed for the framework, build again']) expect(text, old).not.toContain(old)
+    for (const old of ['for relative asset addresses', 'the setting `init` printed'.replaceAll('`', ''), 'warns that the address "answers nothing under a path','the framework\'s setting that init prints makes them relative', 'apply the "relative asset addresses" line yourself', 'it is the one setting of your framework that decides whether the site works under a path', 'apply the setting init printed for the framework, build again']) expect(text, old).not.toContain(old)
   })
 
-  it('has the line init prints for Next.js and for SvelteKit begin with what makes the framework write a static site, and the line for every row begin with For relative asset addresses', () => {
-    expect(row('next').relative.startsWith("set output: 'export' in next.config.*, so next build writes a static site")).toBe(true)
-    expect(row('sveltekit').relative.startsWith('use @sveltejs/adapter-static, which builds a static site')).toBe(true)
-    for (const framework of FRAMEWORKS) expect(words.initRelativeLine(framework.relative).startsWith('For relative asset addresses: '), framework.id).toBe(true)
-    expect(plain(skill('SKILL.md'))).toContain(plain('Apply what makes the framework write a static site (Next.js and SvelteKit print it first in the line that starts `For relative asset addresses`)'))
-    expect(plain(skill('SKILL.md'))).toContain(plain('Apply the relative-address setting itself only for a site that must open under a path'))
+  it('has the line init prints for Next.js, Nuxt, SvelteKit and React Router begin with what makes the framework write a static site, and every row with a build say the one sentence about addresses', () => {
+    expect(row('next').staticSite?.startsWith("set output: 'export' in next.config.*, so next build writes a static site")).toBe(true)
+    expect(row('sveltekit').staticSite?.startsWith('use @sveltejs/adapter-static, which builds a static site')).toBe(true)
+    expect(FRAMEWORKS.filter((framework) => framework.staticSite !== undefined).map((framework) => framework.id)).toEqual(['next', 'nuxt', 'sveltekit', 'react-router'])
+    for (const framework of FRAMEWORKS) expect(words.initAddressesLine(framework.build === undefined ? framework.underPath : words.ADDRESSES_FROM_ROOT).startsWith('Addresses: '), framework.id).toBe(true)
+    expect(words.initStaticLine('x')).toBe('For a static site: x.')
+    expect(plain(skill('SKILL.md'))).toContain(plain('Apply what makes the framework write a static site (Next.js, Nuxt, SvelteKit and React Router print it, in the line that starts `For a static site`)'))
+    expect(plain(skill('SKILL.md'))).toContain(plain('Apply a setting for addresses only for a site that must open under a path'))
   })
 
   it('reads a relative address of a route of two parts beside the page: the file is not there, and preview answers 404 for it while it answers the route with the entry', () => {
@@ -417,23 +420,24 @@ describe('the addresses of a site, as the pages of docs/ say them today', () => 
     for (const part of ['a route of two parts (/inbox/42) in a site built with the relative setting', 'blank when the address is typed or the page is reloaded', 'a click from / to the route shows it', 'preview prints get /inbox/assets/']) expect(page, part).toContain(part)
   })
 
-  it('has check say nothing of a built site whose addresses are relative, so a route of two parts that is blank draws no finding, and warn of an address that begins with / once for the page', async () => {
+  it('has check hint once at a built entry page whose addresses are relative and once at a site whose addresses begin with /, never as a warning, and neither for a link of a page', async () => {
     const relative = folder({ 'package.json': PACKAGE })
     await run(relative, 'init')
     write(relative, { 'dist/index.html': '<!doctype html>\n<html>\n<head>\n<title>Shop</title>\n<script type="module" src="./assets/app.js"></script>\n</head>\n<body><div id="root"></div></body>\n</html>\n', 'dist/assets/app.js': 'export {}' })
     expect((await run(relative, 'build', '--no-run')).code).toBe(0)
-    const quiet = await run(relative, 'check')
-    expect(quiet.code).toBe(0)
-    expect(quiet.out.slice(-2)).toEqual([words.siteSummary([], 0, 0), words.SITE_CLOSING])
-    expect(quiet.out.join('\n')).not.toContain('begins with "/"')
-    expect(quiet.out.join('\n')).not.toContain('begin with "/"')
+    const hinted = await run(relative, 'check')
+    expect(hinted.code).toBe(0)
+    expect(hinted.out.slice(-2)).toEqual([words.siteSummary([], 0, 0), words.SITE_CLOSING])
+    expect(hinted.out.filter((line) => line.startsWith('hint ') && line.includes('the entry page loads its own scripts or style sheets by relative addresses'))).toHaveLength(1)
+    expect(hinted.out.some((line) => line.startsWith('warning '))).toBe(false)
     const absolute = folder({ 'package.json': PACKAGE })
     await run(absolute, 'init')
-    write(absolute, { 'dist/index.html': '<!doctype html>\n<html>\n<head>\n<title>Shop</title>\n<script type="module" src="/assets/app.js"></script>\n</head>\n<body><div id="root"></div></body>\n</html>\n', 'dist/assets/app.js': 'export {}' })
+    write(absolute, { 'dist/index.html': '<!doctype html>\n<html>\n<head>\n<title>Shop</title>\n<script type="module" src="/assets/app.js"></script>\n</head>\n<body><div id="root"><a href="/about">about</a></div></body>\n</html>\n', 'dist/assets/app.js': 'export {}' })
     expect((await run(absolute, 'build', '--no-run')).code).toBe(0)
-    const warned = await run(absolute, 'check')
-    expect(warned.code).toBe(0)
-    expect(warned.out.filter((line) => line.startsWith('warning ') && line.includes('begins with "/"'))).toHaveLength(1)
-    expect(warned.out.join('\n')).toContain("answers nothing under a path such as a gateway's /ipfs/<cid>/")
+    const said = await run(absolute, 'check')
+    expect(said.code).toBe(0)
+    expect(said.out.filter((line) => line.startsWith('hint ') && line.includes('this site writes its addresses from the root, the first, "/assets/app.js", on line 6'))).toHaveLength(1)
+    expect(said.out.some((line) => line.startsWith('warning ') || line.includes('the entry page loads'))).toBe(false)
+    expect(said.out.join('\n')).not.toContain('"/about"')
   })
 })

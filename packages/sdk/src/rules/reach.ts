@@ -2,6 +2,7 @@
 // relative, pages that stand in folders, files only another host reads, source maps that fill the bundle, and servers the site reaches that
 // its manifest does not declare. None of it is refused when the site is installed, so each is a warning or a hint, and "what `check`
 // refuses, the browser refuses" holds. The rules read the site folder, whatever the manifest declares, and are quiet on a folder that has none of it.
+import { isFittedFile } from '../bundle/page.ts'
 import { isVisitorFile } from '../bundle/visitor.ts'
 import { isBundled } from '../bundle/walk.ts'
 import { hint, warning } from '../findings.ts'
@@ -55,14 +56,21 @@ function rootFinding (readings: readonly FileReading[]): Finding[] {
   return []
 }
 
+/** Whether a relative address names a file `build` wrote into the page: one of the visitor page's, or one that holds a moved inline script or handlers. */
+function isBuildFile (address: string): boolean {
+  const path = address.trim().replace(/^(?:\.\/)+/, '')
+  return isVisitorFile(path) || isFittedFile(path)
+}
+
 /**
  * In a project with a `build`: one hint when the entry page, which Orivon answers for an address with no file, names its own scripts or style
- * sheets relatively, since an address of more than one part then asks for them below itself. The visitor page's tags are the SDK's, not the page's own.
+ * sheets relatively, since an address of more than one part then asks for them below itself. What `build` writes into the page (the visitor
+ * page's tags, the files that hold a moved inline script or handlers) is the SDK's, not the page's own.
  */
 function entryFinding (readings: readonly FileReading[], config: Config): Finding[] {
   const reading = config.build === undefined ? undefined : readings.find(({ file }) => file === ENTRY_PAGE)?.reading
   if (reading === undefined || reading.base !== undefined || baseLeavesPage(reading.baseHref)) return []
-  const own = reading.references.find(({ address, use }) => (use === 'script' || use === 'style sheet') && isRelativeAddress(address) && !isVisitorFile(address.trim().replace(/^(?:\.\/)+/, '')))
+  const own = reading.references.find(({ address, use }) => (use === 'script' || use === 'style sheet') && isRelativeAddress(address) && !isBuildFile(address))
   return own === undefined ? [] : [hint(ENTRY_PAGE, words.reachEntryRelative(own.address.trim(), own.line))]
 }
 

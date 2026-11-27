@@ -230,7 +230,8 @@ All notable changes to this repository are recorded here. The format follows
   part does; under a gateway's `/ipfs/<cid>/` no history router showed a route with either; a Nuxt reload of a second page ends on the first.
   `check` says addresses from the root once for the whole site, as a hint with the first address, its file and its line, never a warning, and
   counts no link of a page (`<a href="/about">`); in a project with a `build` it hints once at an entry page whose own scripts or style
-  sheets are relative, since an address of more than one part with no file of its own does not load them; and it says of `_redirects`, apart
+  sheets are relative, since an address of more than one part with no file of its own does not load them (the visitor page's tags and the
+  files `build` writes to hold a moved inline script or handlers are not the page's own, and do not count); and it says of `_redirects`, apart
   from the files of other hosts, that Orivon does not read it and that a gateway which serves the site at a subdomain or a name does.
   `docs/site-publishing.md` gains a part on deep links in another browser (seen with Kubo 0.43.2); the routing and frameworks pages say each
   fact once, and the part "What `dev` showed" moved from the frameworks page to the start page.
