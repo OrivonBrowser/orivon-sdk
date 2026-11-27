@@ -50,10 +50,10 @@ In order: a script written in the page, an `on...` attribute, an import map writ
 ```
 warning index.html: line 8: loads from the server img.acme.dev:443, which capabilities.net.https.connect of the manifest does not declare: Orivon refuses a request to a server the manifest does not declare, so it does not load; add "img.acme.dev:443" to it
 warning index.html: line 5: a style sheet loads from the server fonts.acme.dev:443, and Orivon serves an installed site's scripts, style sheets and frames from its own files only, whatever capabilities.net declares: it will not load, so put the file in the site folder
-hint app.js: scripts of this site name servers (api.acme.dev) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each one the site reaches in capabilities.net.https.connect
+hint app.js: scripts of this site hold addresses at the start of a string (api.acme.dev) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each server the site fetches from in capabilities.net.https.connect; a host the site never fetches from needs nothing
 ```
 
-The first is a page or a style sheet that loads an image, a font or other media from a server: add the `host:port` it names to `capabilities.net.https.connect` ([site-manifest.md](site-manifest.md#other-servers)). The second is a script, a style sheet or a frame: declaring changes nothing, so save the file in the site. The third reads the text of your scripts for `https://` addresses, and only while the manifest has no `net` at all: once it has one, an address that only a script names is not checked, so declare each server your code fetches. A `wss:` address is not judged either, since `https.connect` opens no WebSocket.
+The first is a page or a style sheet that loads an image, a font or other media from a server: add the `host:port` it names to `capabilities.net.https.connect` ([site-manifest.md](site-manifest.md#other-servers)). The second is a script, a style sheet or a frame: declaring changes nothing, so save the file in the site. The third reads the text of your scripts for `https://` addresses that start a string (`fetch("https://api.acme.dev/v1")`, `const API = "https://api.acme.dev"`), and only while the manifest has no `net` at all: once it has one, an address that only a script names is not checked, so declare each server your code fetches from. It leaves out what only mentions a server: an address in the middle of a string, the value of an `href` or `link`, and the addresses a framework's runtime writes in its own error messages (`https://react.dev/errors/`). A `wss:` address is not judged either, since `https.connect` opens no WebSocket.
 
 ## A file a page loads that the folder lacks
 
@@ -85,6 +85,8 @@ A project with a `build` is read through the record `build` wrote, and `check` s
 
 `build` moves each inline script and each `on...` attribute of every page into a file beside the page, writes the link to the manifest, places the visitor page, and adds `'self'` to a `<meta>` policy's `script-src` that lacks it. It says so in one line (`Prepared 1 page: inline scripts moved into 2 files`) and `check` of the result says nothing about them.
 
+It hints, with the line, when a script it moved reads `document.currentScript` for what the move changed (its `src` or its text), keeps the element in a variable or passes it on; a script that asks only for the element's place in the page (`parentElement`, `dataset`, `remove`) gets no hint.
+
 It leaves an import map, a `javascript:` address, speculation rules written in the page and a `<base href>` that points outside the site as they are, and warns of each; it leaves a script of another host alone. `check` says the import map and the script of another host as problems, and the rest as warnings.
 
 ## The other findings
@@ -98,6 +100,8 @@ It leaves an import map, a `javascript:` address, speculation rules written in t
 | A page that loads the visitor page while a file of its five is not in the folder: copy it again from `@orivon/site` | warning |
 | A project with a `build` whose `gate` names no `address`, so a visitor on an ordinary domain is never offered "Open in Orivon" | hint |
 | A file written for another host (`_redirects`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle | hint |
+
+An address that begins with `/` works at the root of an address and nowhere under a path. It is said once for each page and style sheet, with the first and how many; one that several files write (Next writes its icon into every page) is said once for all of them, with the first three files.
 
 ---
 
