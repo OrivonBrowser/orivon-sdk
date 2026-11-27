@@ -130,12 +130,21 @@ describe('site-publishing.md, the address of the visitor page', () => {
 })
 
 describe('site-publishing.md, what it does not claim', () => {
-  it('marks the path from the file to a visit provisional and says what would settle it', async () => {
+  it('says which part of the path from the file to a visit a spec holds, marks the rest provisional and says what would settle it', async () => {
     const text = await page()
     expect(text).toContain('**Provisional.**')
-    expect(text).toContain('no test and no measurement has opened in Orivon the CAR file `pack` wrote')
+    expect(text).toContain('gives the CAR file `pack` wrote to a test gateway on its own computer, opens `ipfs://<CID>` in Orivon, answers the install question')
+    expect(text).toContain('the bundle hash `build` printed and the CID `pack` printed in what Orivon recorded')
+    expect(text).toContain('no test and no measurement has opened that file from a pinning service or a node of your own, or by a name')
+    expect(text).not.toContain('no test and no measurement has opened in Orivon the CAR file `pack` wrote')
     expect(text).toContain('What would settle it')
     expect(text).toContain('not described here')
+  })
+
+  it('says the same of the proof in the skill page that follows it', async () => {
+    const skill = await read('skills/orivon-web3site/publishing.md')
+    expect(skill).toContain('opens in Orivon at `ipfs://<CID>` with the install question, each page, and the bundle hash and the CID in what Orivon recorded')
+    expect(skill).toContain('no test and no measurement has opened that file from a pinning service or a node of your own, or by a name')
   })
 })
 

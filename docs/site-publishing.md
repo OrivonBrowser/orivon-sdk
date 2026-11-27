@@ -4,7 +4,7 @@ For a developer with a built site folder who wants an address another person can
 
 This page is for a Web3site, a site that carries a manifest (`.well-known/orivon.json`) and that Orivon runs from its folder. The Store lists integrations, not sites: [publishing.md](publishing.md) is the page for listing one, and `orivon-sdk listing` has nothing to draft for a site. Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)).
 
-**Provisional.** `pack` and the address of the visitor page are held by tests. The way from the file to a visit is not: no test and no measurement has opened in Orivon the CAR file `pack` wrote, by its address or by a name, so that way is described from what each part does. What would settle it: pack a built site, pin it, open `ipfs://<CID>` in Orivon and answer the install question, then point a name at it and open the name.
+**Provisional.** `pack` and the address of the visitor page are held by tests, and so is a first visit by the address: a spec of Orivon's repository gives the CAR file `pack` wrote to a test gateway on its own computer, opens `ipfs://<CID>` in Orivon, answers the install question, and finds each page, the bundle hash `build` printed and the CID `pack` printed in what Orivon recorded. The rest of the way is not held: no test and no measurement has opened that file from a pinning service or a node of your own, or by a name, so those are described from what each part does. What would settle it: pin the file, open `ipfs://<CID>` in Orivon on another computer, then point a name at it and open the name.
 
 ## Make the file
 

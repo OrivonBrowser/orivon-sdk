@@ -2,7 +2,7 @@
 
 For an agent whose developer has a built site and wants an address another person can open: what `pack` writes, what only the developer can do, and what never to write for them.
 
-This page holds for the Orivon this SDK version is synced to, and it is *provisional*, as `docs/site-publishing.md` of your clone of the SDK is: no test and no measurement has opened in Orivon the CAR file `pack` wrote, by its address or by a name, so the way from the file to a visit is described from what each part does. What would settle it: pack a built site, pin it, open `ipfs://<CID>` in Orivon and answer the install question, then point a name at it and open the name.
+This page holds for the Orivon this SDK version is synced to, and part of it is *provisional*, as `docs/site-publishing.md` of your clone of the SDK is. Held by a spec of Orivon's repository: the CAR file `pack` wrote, given to a test gateway on one computer, opens in Orivon at `ipfs://<CID>` with the install question, each page, and the bundle hash and the CID in what Orivon recorded. Not held: no test and no measurement has opened that file from a pinning service or a node of your own, or by a name, so those are described from what each part does. What would settle it: pin the file, open `ipfs://<CID>` in Orivon on another computer, then point a name at it and open the name.
 
 ## What you do
 

@@ -218,6 +218,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `docs/site-publishing.md` and the publishing page of the `orivon-web3site` skill say which part of the way from the file to a visit is now held: a spec
+  of Orivon's repository gives the CAR file `pack` wrote to a test gateway on its own computer, opens `ipfs://<CID>` in Orivon, answers the install question,
+  and finds each page, the bundle hash `build` printed and the CID `pack` printed in what Orivon recorded. They said no test had opened that file. Still
+  provisional, and said so: the file served by a pinning service or a node of your own, a name that points at the CID, and an update.
 - `check` and `build` read the files of a page's own that decide the form of `build`'s addresses with one reading (`decidingFiles` in `bundle/page-head.ts`,
   used by `addressFormOf` and by `check`'s entry hint), so the two cannot disagree. Only what a browser loads as the page's code or style decides: the `src` of
   a classic or module script (not a data block, an import map or speculation rules, and not a classic `nomodule` script, which a browser that reads modules
