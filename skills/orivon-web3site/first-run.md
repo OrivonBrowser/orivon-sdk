@@ -10,20 +10,20 @@ Open `package.json` (its `build` and `dev` scripts, its dependencies), the frame
 
 ## 2. `orivon-sdk init`
 
-In the project's folder, with no folder name and no `--template`. It detects the framework by a dependency or a configuration file, writes `orivon-sdk.json` (the `build` and `dev` sections) and `orivon.json` (the manifest source, with `id`, `name` and `version` taken from `package.json`), and adds the `out` folder to the `.gitignore` it finds. It runs nothing of the project and edits no file the framework owns. For a Vite project it prints:
+In the project's folder, with no folder name and no `--template`. It detects the framework by a dependency or a configuration file, writes `orivon-sdk.json` (the `build` and `dev` sections) and `orivon.json` (the manifest source, with `id`, `name` and `version` taken from `package.json`), and adds the `out` folder to the `.gitignore` it finds. It runs nothing of the project and edits no file the framework owns. Where a script of your `package.json` runs the framework's command, it writes the script's run (`npm run build`) and names the script in its line, so the project's own `build` runs, the type check of the React template before it included. For a Vite project whose scripts are the template's it prints:
 
 ```
 detected Vite (dependency "vite")
 wrote orivon-sdk.json and orivon.json
-build: vite build writes dist
-dev: vite serves http://localhost:5173
+build: npm run build writes dist (your package.json script "build", which runs vite build)
+dev: npm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)
 orivon-sdk dev will serve the site for Orivon at http://127.0.0.1:4780
 For relative asset addresses: set base: './' in vite.config.* (in the object defineConfig takes), so the built pages find their files at relative addresses.
 Routing: Vite chooses no router: history routing (/about) works only once the site is installed in Orivon, and hash routing (/#/about) works however it is opened.
 added out/ to .gitignore
 ```
 
-then the commands to run next. **Apply the "relative asset addresses" line yourself**: it is the one setting of your framework that decides whether the site works under a path. Read the "Routing" line against the project's router. A framework `init` does not know is asked three things, each also a flag: `--build` (the command), `--output` (the folder it writes), and `--dev` with `--dev-url` (the dev server); without a terminal a missing `--build` or `--output` is exit 2. A row it marks as not confirmed says "check them there before you rely on them" after its two lines. `init` stops with exit 1 when `orivon-sdk.json` or `orivon.json` is already there. The row of each framework: `docs/site-frameworks.md`.
+then the commands to run next. The line that starts `For relative asset addresses` names a setting that only a site that must also open under a path applies, and not a site with a history router whose routes have two parts (`/inbox/42`): `docs/site-frameworks.md`, section Opening under a path, says what it costs. For Next.js and SvelteKit it begins with what makes the framework write a static site, which you do apply. Read the "Routing" line against the project's router. A framework `init` does not know is asked three things, each also a flag: `--build` (the command), `--output` (the folder it writes), and `--dev` with `--dev-url` (the dev server); without a terminal a missing `--build` or `--output` is exit 2. A row it marks as not confirmed says "check them there before you rely on them" after its two lines. `init` stops with exit 1 when `orivon-sdk.json` or `orivon.json` is already there. The row of each framework: `docs/site-frameworks.md`.
 
 ## 3. Write the manifest
 
@@ -34,7 +34,7 @@ then the commands to run next. **Apply the "relative asset addresses" line yours
 It starts the project's own dev server behind a proxy that makes its pages run as Orivon runs an installed site:
 
 ```
-Starting your dev server: vite
+Starting your dev server: npm run dev
   (the dev server's own lines)
 Your dev server answers at http://localhost:5173
 Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.
@@ -45,7 +45,7 @@ Open that address in Orivon, which asks once whether the site may use what its m
 ## 5. `orivon-sdk build`
 
 ```
-> vite build
+> npm run build
 Copied dist to out/site: 14 files
 Prepared 1 page: inline scripts moved into 2 files
 Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs
@@ -75,7 +75,7 @@ GET /inbox/42  200  index.html (the entry: no file at this path)
 GET /missing.js  404
 ```
 
-Open the address in Orivon, answer the question once and walk through every page and route: follow each link, then reload on each. Every request is a line. A 404 on a script or a style sheet is a file the site lacks or an address that left the folder; a 404 on a page load is an address whose last part has a dot and names no file. `preview` reads the folder once, so start it again after each `build`. It sends no policy header, pins no copy and runs no update, so it shows how Orivon answers a path and nothing more.
+Open the address in Orivon, answer the question once and walk through every page and route: follow each link, then type each address and reload on it, a route of two parts (`/inbox/42`) first of all, since it is the one a relative address leaves blank. Every request is a line. A 404 on a script or a style sheet is a file the site lacks or an address that left the folder; a 404 on a page load is an address whose last part has a dot and names no file. `preview` reads the folder once, so start it again after each `build`. It sends no policy header, pins no copy and runs no update, so it shows how Orivon answers a path and nothing more.
 
 The visitor page does nothing inside Orivon. Open the address in another browser to see it; `docs/visitor-page.md` says what a visitor sees there.
 

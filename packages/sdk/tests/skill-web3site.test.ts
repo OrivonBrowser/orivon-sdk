@@ -83,17 +83,25 @@ beforeAll(async () => {
   packed = await run(project, 'pack')
 }, 60_000)
 
+/** What `init` wrote into the project file of the project the first run is made in. */
+interface ProjectFile { build: { command: string, output: string }, dev: { command: string, url: string } }
+function projectFile (): ProjectFile {
+  return JSON.parse(readFileSync(join(project, 'orivon-sdk.json'), 'utf8')) as ProjectFile
+}
+
 describe('first-run.md, what each command prints', () => {
   const page = skill('first-run.md')
 
   it('quotes the lines init prints for a Vite project, up to the commands it says come next', () => {
     const quoted = blockUnder(page, '2. `orivon-sdk init`')
     const vite = FRAMEWORKS.find((row) => row.id === 'vite') as (typeof FRAMEWORKS)[number]
+    const config = projectFile()
+    expect([config.build.command, config.dev.command]).toEqual(['npm run build', 'npm run dev'])
     expect(quoted).toEqual([
       words.initDetected(vite.name, words.initByDependency('vite')),
       words.initWroteSite(['orivon-sdk.json', 'orivon.json']),
-      words.initBuildLine('vite build', 'dist'),
-      words.initDevLine('vite', 'http://localhost:5173'),
+      words.initBuildLine(config.build.command, config.build.output, { name: 'build', runs: 'vite build' }),
+      words.initDevLine(config.dev.command, config.dev.url, { name: 'dev', runs: 'vite' }),
       words.initDevServes(4780),
       words.initRelativeLine(vite.relative),
       words.initRoutingLine(vite.routing),
@@ -139,7 +147,7 @@ describe('first-run.md, what each command prints', () => {
 
   it('quotes the lines of dev: the command, where it answers and the address to open, with the dev server between', () => {
     const quoted = blockUnder(page, '4. `orivon-sdk dev`, while you edit')
-    expect(quoted).toEqual([words.devStarting('vite'), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.devOpen('http://127.0.0.1:4780', true)])
+    expect(quoted).toEqual([words.devStarting(projectFile().dev.command), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.devOpen('http://127.0.0.1:4780', true)])
     expect(words.devOpen('http://127.0.0.1:4780', false)).toContain('leaves your dev server running')
     expect(page).toContain('`orivon-sdk dev --no-run` expects it at `dev.url` and starts nothing')
   })
@@ -147,7 +155,7 @@ describe('first-run.md, what each command prints', () => {
   it('quotes the lines of build, which a real build over two inline scripts prints in the same shape', () => {
     const quoted = blockUnder(page, '5. `orivon-sdk build`')
     expect(built.code).toBe(0)
-    expect(quoted[0]).toBe(words.buildRunning('vite build'))
+    expect(quoted[0]).toBe(words.buildRunning(projectFile().build.command))
     expect(quoted[1]).toBe(words.buildCopied('dist', 'out/site', 14))
     expect(quoted[2]).toBe(words.buildPrepared(1, 2, 0))
     expect(quoted[3]).toBe(words.buildVisitor(1, 'page'))
@@ -225,6 +233,8 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
     ['traps.md', 'a later chunk and a reload answer 404', 'the Nuxt row, relative', row('nuxt').relative],
     ['traps.md', 'experimental: { entryImportMap: false }', 'the Nuxt row, routing', row('nuxt').routing],
     ['traps.md', 'inline import map', 'the Nuxt row, routing', row('nuxt').routing],
+    ['traps.md', 'hash routing (/#/about) works however it is opened', 'the Vite row, routing', row('vite').routing],
+    ['traps.md', 'base: \'./\'', 'the Vite row, relative', row('vite').relative],
     ['traps.md', 'Leave trailingSlash at its default, false', 'the Next.js row, routing', row('next').routing],
     ['traps.md', './_next/', 'the Next.js row, routing', row('next').routing],
     ['traps.md', "build.format: 'file'", 'the Astro row, routing', row('astro').routing],
@@ -246,6 +256,8 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
     ['traps.md', 'changed since orivon-sdk build made the site folder: run orivon-sdk build again', 'buildChanged', words.buildChanged(['manifest source orivon.json'])],
     ['traps.md', 'is not an http address', 'devProxyNotHttp', words.devProxyNotHttp('https://localhost:3000')],
     ['traps.md', 'run the dev server without https', 'devProxyNotHttp', words.devProxyNotHttp('https://localhost:3000')],
+    ['traps.md', 'something already answers at', 'devAddressTaken', words.devAddressTaken('http://localhost:5173')],
+    ['traps.md', 'so nothing was started: stop it, or run orivon-sdk dev --no-run when it is your own dev server', 'devAddressTaken', words.devAddressTaken('http://localhost:5173')],
     ['traps.md', 'Still waiting for a dev server at', 'devWaiting', words.devWaiting('http://localhost:5173')],
     ['traps.md', 'port 4780 on 127.0.0.1 is in use, so nothing was started', 'devPortInUse', words.devPortInUse(4780)],
     ['traps.md', "Orivon keeps a site's grant for its address, so a changed port asks again", 'devPortInUse', words.devPortInUse(4780)],
@@ -347,5 +359,81 @@ describe('publishing.md, what pack writes', () => {
     expect(listing.code).toBe(0)
     expect(plain([...listing.out, ...listing.err].join(' '))).toContain('orivon-sdk pack writes')
     expect(page).toContain('`orivon-sdk listing` has nothing to draft for a site')
+  })
+})
+
+/** [a page of the skill, a sentence of it, the page of docs/ that says it]: the skill says what the page says, in the same words. */
+const SHARED: ReadonlyArray<readonly [string, string, string]> = [
+  ['SKILL.md', 'A site opened at the root of an address needs no setting for relative addresses', 'docs/site-frameworks.md'],
+  ['SKILL.md', 'Orivon, `preview`, `dev`, a name and a subdomain gateway serve a site at the root of an address', 'docs/site-frameworks.md'],
+  ['SKILL.md', "Only a path such as a gateway's `/ipfs/<cid>/` needs one", 'docs/site-frameworks.md'],
+  ['SKILL.md', 'A route of two parts does not load, and for Next.js and Astro neither does a page in a folder', 'docs/site-frameworks.md'],
+  ['first-run.md', 'names a setting that only a site that must also open under a path applies, and not a site with a history router whose routes have two parts (`/inbox/42`)', 'docs/site-getting-started.md'],
+  ['first-run.md', 'For Next.js and SvelteKit it begins with what makes the framework write a static site, which you do apply', 'docs/site-getting-started.md'],
+  ['traps.md', 'a relative address is read beside the page, so `./assets/app.js` at `/inbox/42` is asked for as `/inbox/assets/app.js`, a file the site lacks', 'docs/site-frameworks.md'],
+  ['traps.md', 'a React Router project built with it showed `/` and `/about` and a blank page at `/inbox/42`, typed or reloaded, in `preview` and installed; a click from `/` to `/inbox/42` showed it', 'docs/site-frameworks.md'],
+  ['traps.md', 'a React Router project built with no `base` showed `/`, `/about` and `/inbox/42`, typed, reloaded and by a click, in `preview` and installed', 'docs/site-frameworks.md'],
+  ['traps.md', '`nuxt generate` stopped on `/./about (404)`', 'docs/site-frameworks.md'],
+  ['traps.md', "Vue ran and React's page stayed blank, since the React plugin writes an inline script", 'docs/site-frameworks.md'],
+  ['traps.md', 'with none, a project of two pages built four, the second as `about/index.html`, and a click to it, back and a click again worked in `preview` and installed', 'docs/site-frameworks.md']
+]
+
+describe('the addresses of a site, as the pages of docs/ say them today', () => {
+  const row = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
+
+  it.each(SHARED)('%s says "%s" as %s does', (name, sentence, doc) => {
+    expect(plain(skill(name)), `${name} lacks it`).toContain(plain(sentence))
+    expect(plain(read(doc)), `${doc} lacks it`).toContain(plain(sentence))
+  })
+
+  it('no longer says a site needs the relative setting to work, or that an address that begins with / leaves a site under a name', () => {
+    const text = plain(`${skill('SKILL.md')}\n${skill('first-run.md')}\n${skill('traps.md')}`)
+    for (const old of ['the framework\'s setting that init prints makes them relative', 'apply the "relative asset addresses" line yourself', 'it is the one setting of your framework that decides whether the site works under a path', 'apply the setting init printed for the framework, build again']) expect(text, old).not.toContain(old)
+  })
+
+  it('has the line init prints for Next.js and for SvelteKit begin with what makes the framework write a static site, and the line for every row begin with For relative asset addresses', () => {
+    expect(row('next').relative.startsWith("set output: 'export' in next.config.*, so next build writes a static site")).toBe(true)
+    expect(row('sveltekit').relative.startsWith('use @sveltejs/adapter-static, which builds a static site')).toBe(true)
+    for (const framework of FRAMEWORKS) expect(words.initRelativeLine(framework.relative).startsWith('For relative asset addresses: '), framework.id).toBe(true)
+    expect(plain(skill('SKILL.md'))).toContain(plain('Apply what makes the framework write a static site (Next.js and SvelteKit print it first in the line that starts `For relative asset addresses`)'))
+    expect(plain(skill('SKILL.md'))).toContain(plain('Apply the relative-address setting itself only for a site that must open under a path'))
+  })
+
+  it('reads a relative address of a route of two parts beside the page: the file is not there, and preview answers 404 for it while it answers the route with the entry', () => {
+    const root = folder({ 'index.html': '<!doctype html><script src="./assets/app.js"></script>', 'assets/app.js': 'a', '.well-known/orivon.json': '{}' })
+    const site = holdSite(walkSite(root).files, 'index.html')
+    const navigation = { accept: 'text/html,application/xhtml+xml', 'upgrade-insecure-requests': '1' }
+    const ask = (path: string, headers: Record<string, string> = {}): string => {
+      const answer = answerRequest(site, `http://127.0.0.1:4781${path}`, new Headers(headers))
+      return answer.status === 200 ? `200 ${answer.file.relative}` : String(answer.status)
+    }
+    expect(new URL('./assets/app.js', 'http://127.0.0.1:4781/inbox/42').pathname).toBe('/inbox/assets/app.js')
+    expect(new URL('./assets/app.js', 'http://127.0.0.1:4781/about').pathname).toBe('/assets/app.js')
+    expect(ask('/inbox/42', navigation)).toBe('200 index.html')
+    expect(ask('/about', navigation)).toBe('200 index.html')
+    expect(ask('/assets/app.js')).toBe('200 assets/app.js')
+    expect(ask('/inbox/assets/app.js')).toBe('404')
+    const page = plain(skill('traps.md'))
+    for (const part of ['a route of two parts (/inbox/42) in a site built with the relative setting', 'blank when the address is typed or the page is reloaded', 'a click from / to the route shows it', 'preview prints get /inbox/assets/']) expect(page, part).toContain(part)
+  })
+
+  it('has check say nothing of a built site whose addresses are relative, so a route of two parts that is blank draws no finding, and warn of an address that begins with / once for the page', async () => {
+    const relative = folder({ 'package.json': PACKAGE })
+    await run(relative, 'init')
+    write(relative, { 'dist/index.html': '<!doctype html>\n<html>\n<head>\n<title>Shop</title>\n<script type="module" src="./assets/app.js"></script>\n</head>\n<body><div id="root"></div></body>\n</html>\n', 'dist/assets/app.js': 'export {}' })
+    expect((await run(relative, 'build', '--no-run')).code).toBe(0)
+    const quiet = await run(relative, 'check')
+    expect(quiet.code).toBe(0)
+    expect(quiet.out.slice(-2)).toEqual([words.siteSummary([], 0, 0), words.SITE_CLOSING])
+    expect(quiet.out.join('\n')).not.toContain('begins with "/"')
+    expect(quiet.out.join('\n')).not.toContain('begin with "/"')
+    const absolute = folder({ 'package.json': PACKAGE })
+    await run(absolute, 'init')
+    write(absolute, { 'dist/index.html': '<!doctype html>\n<html>\n<head>\n<title>Shop</title>\n<script type="module" src="/assets/app.js"></script>\n</head>\n<body><div id="root"></div></body>\n</html>\n', 'dist/assets/app.js': 'export {}' })
+    expect((await run(absolute, 'build', '--no-run')).code).toBe(0)
+    const warned = await run(absolute, 'check')
+    expect(warned.code).toBe(0)
+    expect(warned.out.filter((line) => line.startsWith('warning ') && line.includes('begins with "/"'))).toHaveLength(1)
+    expect(warned.out.join('\n')).toContain("answers nothing under a path such as a gateway's /ipfs/<cid>/")
   })
 })

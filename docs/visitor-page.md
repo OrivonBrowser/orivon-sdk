@@ -23,19 +23,18 @@ Inside Orivon, and in a frame of another page, the visitor page does nothing. In
 | Is on an ordinary domain, and the project names no `address` | To open it you need a browser that supports its advanced capabilities. | Download Orivon; Copy this address; Continue in this browser. It may not work here. |
 <!-- visitor-states:end -->
 
-- **Open in Orivon** is a link to `orivon:open?u=<address>`. The browser hands it to Orivon where the system has Orivon registered for `orivon:`, and the page cannot tell whether it has: it takes a page that loses the focus or is hidden after the press for a sign that Orivon opened, and asks when there is none.
-- **Download Orivon** goes, in the same tab and with no referrer, to `https://latest.orivonstack.com/#open=<the address in the link>`, so the download page does not learn which site sent the visitor. A phone is offered it in place of Open in Orivon.
-- **Continue** remembers the choice for the tab and loads the page again, so the site starts as it would have. The visitor page then stays as a small card in a corner, which folds to a chip and never closes. Where the browser keeps no choice at all, the page says "This browser will not remember the choice, so the site cannot start here." and does not reload into itself.
+- **Open in Orivon** is a link to `orivon:open?u=<address>`, made from the address the visitor is on when it is pressed, query and fragment included. The browser hands it to Orivon on the visitor's own computer where the system has Orivon registered for `orivon:`. The page cannot tell whether it has: a page that loses the focus or is hidden after the press is its sign that Orivon opened, and it asks when there is none.
+- **Download Orivon** goes, in the same tab and with no referrer, to `https://latest.orivonstack.com/#open=<the name and the path of the site>`. A phone is offered it in place of Open in Orivon.
+- **Continue** remembers the choice for the tab and loads the page again, so the site starts as it would have. The visitor page then stays as a small card in a corner, which folds to a chip and never closes: it stands after `<body>` once the document is read, and puts itself back, three times at most, where a page that renders the whole document takes it out. Where the browser keeps no choice at all, the page says "This browser will not remember the choice, so the site cannot start here." and does not reload into itself.
 - **Copy this address** says "Copied. Open it in Orivon."; where the browser refuses the clipboard, the address is shown selected under "Copy the address below, then open it in Orivon.".
-- A state "Orivon is not installed. Starting the download..." exists, and no page reaches it ([not measured](#not-measured)).
 - A visitor with JavaScript off reads `noscript.html`: what the site needs, and one link to the download.
 
 ## The three modes
 
 | Mode | A visitor outside Orivon gets | Pick it when |
 |---|---|---|
-| **`page`** | The visitor page in place of the site, until Continue. The default | The site cannot do its work without Orivon, so nobody should see it half working |
-| **`card`** | The site, running at once, and a card in a corner that says "This Web3site works best in Orivon." and can be closed for the tab | The site is worth reading or using as a website, and Orivon is a bonus |
+| **`page`** | The visitor page in place of the site, until Continue; a crawler that runs scripts reads it, not the site. The default | The site cannot do its work without Orivon, so nobody should see it half working |
+| **`card`** | The site, running at once, and a card in a corner that says "This Web3site works best in Orivon." and can be closed for the tab; a crawler that runs scripts reads the site | The site is worth reading or using as a website, and Orivon is a bonus |
 | **`off`** | Nothing: no tag, no file | You show that visitor a message of your own, or the site is only ever opened in Orivon |
 
 `gate` is a mode as a bare word (`"gate": "card"`), or an object of `mode`, `address` and `mount`, each optional.
@@ -61,7 +60,7 @@ The visitor page hands Orivon the address the visitor is on when it maps to one 
 
 ## What `build` writes
 
-- It copies the five files of `@orivon/site`'s `gate/` folder, `core.js`, `gate.js`, `gate.css`, `orivon-mark.png` and `noscript.html`, into `<out>/site/orivon-gate/`. It writes two script tags ahead of the first script or stylesheet of every page, and the text of `noscript.html` first in `<body>`, and changes no other byte of a page, and says "Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs". For a page at the root:
+- It copies the five files of `@orivon/site`'s `gate/` folder, `core.js`, `gate.js`, `gate.css`, `orivon-mark.png` and `noscript.html`, into `<out>/site/orivon-gate/`. It writes two script tags ahead of the first script or stylesheet of every page and the text of `noscript.html` first in `<body>`, changes no other byte of a page, and says "Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs". For a page at the root:
 
 ```html
 <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js" data-address="mysite.eth"></script>
@@ -80,28 +79,30 @@ The visitor page loads two scripts, a stylesheet and a mark from the site's own 
 - A `style-src`, `img-src` or `default-src` that would refuse the stylesheet or the mark is left as written, with one warning that names the directive and says what the visitor page then shows: unstyled, or without its mark. Add `'self'` to it.
 - A `script-src` with `strict-dynamic` ignores `'self'`: the warning says to remove the policy from the page.
 - A page that requires Trusted Types, with a `trusted-types` list that omits `orivon-gate`, refuses the write the visitor page holds the site with, and the site runs as if there were no visitor page. `build` says nothing of it: add `orivon-gate` to the list.
-- A policy your host sends as a header is never read by `build`. One that allows scripts by hash or nonce only refuses the two tags, and the site then opens as if there were no visitor page. *Provisional*: that is how a browser reads a policy, and no test here sends one.
+- A policy your host sends as a header is never read by `build`. One that allows scripts by nonce only refuses the two tags, which carry none, and the site then opens as if there were no visitor page: `packages/site/tests/browser/hold-true.test.ts` holds it in the three engines. *Provisional* for hashes only: no test sends one.
 
 ## What is promised, and what is not
 
 In another browser, in mode `page`:
 
-- **No script of the site runs before the visitor continues.** None of an inline, an external, a `defer`, an `async` or a module script, and the title, the `og:` tags and the icons stay as the site wrote them. `packages/site/tests/browser/hold.test.ts` holds it in Chromium, Firefox and WebKit.
+- **No script of the site runs before the visitor continues.** None of an inline, an external, a `defer`, an `async` or a module script, and the title, the `og:` tags and the icons stay as the site wrote them, where the two tags are classic scripts the parser read. `packages/site/tests/browser/hold.test.ts` holds it in Chromium, Firefox and WebKit.
 - **After Continue the site starts as it would have**, every kind of script included.
-- **A fault of the visitor page leaves the site running**, as if it were absent: a refused shadow root, a policy that refuses its script, a page that cannot be written to.
-- **It asks no host but the site's own,** stores only the choice (in `sessionStorage`, or in `history.state` where that is refused), sets no cookie, and does nothing inside Orivon or in a frame.
+- **A fault of the visitor page leaves the site running**, as if it were absent: a refused shadow root, a policy that refuses its script, a page that cannot be written to. So does a visitor page nobody can see (a style hides it, or it was taken out of the document): the site starts as after Continue.
+- **Where it cannot hold the site it shows the card, and the site runs**: for a tag loaded late (`defer`), an `async` tag, one a script inserted. A module tag does nothing; a file loaded twice draws once.
+- **It asks no host but the site's own,** stores only the choice (in `sessionStorage`, or in `history.state` where that is refused) under the site's gateway path, which keeps two sites of one gateway origin apart as a convenience, not a boundary: another page of that origin can write it. It sets no cookie and does nothing inside Orivon or in a frame.
 
 Not promised:
 
 - **That no file of the site is fetched.** The browser may fetch the site's own files ahead of the visitor page and never runs them: the preload scanner did in all three engines, so a visitor's network panel shows them.
+- **That the download page learns nothing of the site.** Its address holds the name and the path of the site, and no more is promised; Open in Orivon carries the whole address, to the visitor's own computer.
 - **The look.** It is provisional, and a built site keeps the one it was built with.
 
 ## Not measured
 
 *Provisional*, each with what would settle it:
 
-- **Which browsers tell a page that nothing took the `orivon:` link, on which systems.** `MEASURED` in `core.js` is empty, so no page starts the download by itself, and every page asks "Did Orivon open?" after 2.5 seconds, a wait that is a guess. A run in real browsers on Windows and macOS with Orivon installed and not would settle both.
-- **Engines.** Chromium, Firefox and WebKit as Linux builds (Playwright's WebKit, not Safari), in a headless driver. Full Chromium holds a tab behind its own prompt after an `orivon:` link, so the press of Open is not run in it. Safari, Windows and macOS engines and a real phone are not run.
+- **Which browsers tell a page that nothing took the `orivon:` link, on which systems.** `MEASURED` in `core.js` is empty, so no page starts the download by itself (the state "Orivon is not installed. Starting the download..." is never reached), and every page asks "Did Orivon open?" after 2.5 seconds, a wait that is a guess. A run in real browsers on Windows and macOS with Orivon installed and not would settle both.
+- **Engines.** Chromium, Firefox and WebKit as Linux builds (Playwright's WebKit, not Safari), in a headless driver. Full Chromium holds a tab behind its own prompt after an `orivon:` link, so the press of Open is not run in it. Safari, Windows and macOS engines and a real phone are not run. A visitor's own style sheet that hides the visitor page is not run: the tests use the site's.
 - **The download page.** That `https://latest.orivonstack.com/` reads `#open=` is not held by a test of this repository.
 
 What a visitor sees, the attributes and the files are in the [contract](../packages/site/gate/README.md); what `check` says of a page is in [site-checking.md](site-checking.md); to place the page in a project, start at [site-getting-started.md](site-getting-started.md).

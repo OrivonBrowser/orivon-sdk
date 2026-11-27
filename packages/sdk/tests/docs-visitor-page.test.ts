@@ -25,6 +25,8 @@ interface Core {
   targetOf: (place: Place, config: { address?: string, mount?: string }) => string | undefined
   linkFor: (target: string) => string | undefined
   downloadFor: (link: string | undefined) => string
+  mountOf: (place: Place, config: { address?: string, mount?: string }) => string
+  createMemory: (env: { storage: () => Storage, history: { state: unknown, replaceState: (state: unknown, title: string) => void }, mount: string }) => { read: () => string | undefined, write: (value: string) => boolean }
   reduce: (state: string, event: { type: string, focused?: boolean, row?: string }) => { state: string, effect?: string }
   viewOf: (state: string, facts: { link: string | undefined, name: string, phone?: boolean, copied?: boolean }) => View
 }
@@ -90,12 +92,28 @@ describe('visitor-page.md, what a visitor sees', () => {
     expect(core.viewOf('not-installed', { link: LINK, name: '' }).line).toBe(word('notInstalled'))
   })
 
-  it('names Download Orivon by the address it carries, which holds the very value the link does, and the one the phone is sent to', async () => {
+  it('names Open in Orivon by the whole address it carries and Download Orivon by the address that holds the name and the path of the site, with no referrer', async () => {
     const text = await page()
-    expect(core.downloadFor(LINK)).toBe('https://latest.orivonstack.com/#open=mysite.eth')
-    expect(text).toContain('`https://latest.orivonstack.com/#open=<the address in the link>`')
-    expect(text).toContain(`\`orivon:open?u=<address>\``)
+    const whole = core.linkFor('mysite.eth/docs/a?x=1#top') as string
+    expect(whole).toBe('orivon:open?u=mysite.eth%2Fdocs%2Fa%3Fx%3D1%23top')
+    expect(core.downloadFor(core.linkFor('mysite.eth/docs/a'))).toBe('https://latest.orivonstack.com/#open=mysite.eth%2Fdocs%2Fa')
+    expect(core.downloadFor(core.linkFor('mysite.eth'))).toBe('https://latest.orivonstack.com/#open=mysite.eth')
+    expect(core.downloadFor(undefined)).toBe('https://latest.orivonstack.com/')
+    const gate = readFileSync(join(ROOT, 'packages', 'site', 'gate', 'gate.js'), 'utf8')
+    expect(gate).toContain("node.setAttribute('rel', 'noreferrer')")
+    expect(gate).toContain("node.setAttribute('referrerpolicy', 'no-referrer')")
+    for (const part of ['`https://latest.orivonstack.com/#open=<the name and the path of the site>`', '`orivon:open?u=<address>`, made from the address the visitor is on when it is pressed, query and fragment included', 'to Orivon on the visitor\'s own computer', 'goes, in the same tab and with no referrer,']) expect(text, part).toContain(part)
+    expect(text).not.toContain('does not learn which site sent the visitor')
     expect(LINK).toBe('orivon:open?u=mysite.eth')
+  })
+
+  it('has the links made when they are pressed, from the address the visitor is on then, and the card back where a page took it out, as the gate\'s own tests hold', async () => {
+    const keep = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'gate-keep.test.ts'), 'utf8')
+    const hold = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'browser', 'hold-true.test.ts'), 'utf8')
+    for (const part of ['names the address the visitor is on now, where the site changed it without a load', 'does the same for Try again and for Download Orivon', 'puts itself back, as it was, when a page takes it out with the other children of <html>', 'puts itself back a small fixed number of times, and then leaves the page its way', 'is put into the document once it has been read, after <body>, and not while <head> is parsed']) expect(keep, part).toContain(part)
+    for (const part of ['makes the link of Open in Orivon from the address the visitor is on when it is pressed', 'stands after <body> once the document is read', 'puts itself back a few times for a page that keeps taking it out, and then leaves it out']) expect(hold, part).toContain(part)
+    const text = await page()
+    expect(text).toContain('it stands after `<body>` once the document is read, and puts itself back, three times at most, where a page that renders the whole document takes it out')
   })
 
   it('has no state that starts the download by itself, since no browser is measured: the wait ends in a question for every page', () => {
@@ -125,6 +143,14 @@ describe('visitor-page.md, the modes', () => {
     expect(bare.findings).toEqual([])
     expect(bare.config?.gate).toBe('card')
     expect(text).toContain('`gate` is a mode as a bare word (`"gate": "card"`)')
+  })
+
+  it('says a reader that runs scripts reads the visitor page in mode page and the site in mode card, which the browsers\' own test shows', async () => {
+    const hold = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'browser', 'hold-true.test.ts'), 'utf8')
+    expect(hold).toContain('shows a reader that runs scripts the visitor page, not the site, in page mode, and the site in card mode')
+    const text = await page()
+    expect(text).toContain('until Continue; a crawler that runs scripts reads it, not the site.')
+    expect(text).toContain('can be closed for the tab; a crawler that runs scripts reads the site |')
   })
 })
 
@@ -226,6 +252,16 @@ describe('visitor-page.md, a page\'s own policy', () => {
     expect(readFileSync(join(ROOT, 'packages', 'site', 'gate', 'gate.js'), 'utf8')).toContain("const POLICY = 'orivon-gate'")
     expect(await page()).toContain('`trusted-types` list that omits `orivon-gate`')
   })
+
+  it('says a header policy that allows scripts by nonce only refuses the two tags, which carry none, as the browsers\' own test sends one; hashes only is marked provisional', async () => {
+    const hold = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'browser', 'hold-true.test.ts'), 'utf8')
+    expect(hold).toContain('is refused by a policy that allows scripts by nonce only, as by one that allows hashes only: the site runs, with no gate')
+    expect(hold).toContain("headers: nonce")
+    expect(visitorTags('', { mode: 'page' })).not.toContain('nonce')
+    const text = await page()
+    expect(text).toContain('One that allows scripts by nonce only refuses the two tags, which carry none, and the site then opens as if there were no visitor page: `packages/site/tests/browser/hold-true.test.ts` holds it in the three engines. *Provisional* for hashes only: no test sends one.')
+    expect(text).not.toContain('no test here sends one')
+  })
 })
 
 describe('visitor-page.md, what is promised', () => {
@@ -239,6 +275,49 @@ describe('visitor-page.md, what is promised', () => {
     const text = await page()
     expect(text).toContain('`packages/site/tests/browser/hold.test.ts`')
     expect(text).toContain('**No script of the site runs before the visitor continues.**')
+  })
+
+  it('says where the gate cannot hold the site it shows the card and the site runs, and a module tag does nothing, as the gate\'s tests hold', async () => {
+    const hold = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'browser', 'hold-true.test.ts'), 'utf8')
+    for (const part of [
+      'holds nothing for an async gate tag that runs while the document is still being read: the site runs, the card shows, no page',
+      'holds nothing for a gate tag another script inserted, and a module tag does nothing at all',
+      'shows the card of a gate tag that ran after the document was read (a deferred one), where it can hold nothing',
+      'does nothing the second time a gate file is loaded, in %s mode: one gate, one card or page'
+    ]) expect(hold, part).toContain(part)
+    expect(readFileSync(join(ROOT, 'packages', 'site', 'gate', 'gate.js'), 'utf8')).toContain('document.currentScript')
+    const text = await page()
+    for (const part of ['**Where it cannot hold the site it shows the card, and the site runs**: for a tag loaded late (`defer`), an `async` tag, one a script inserted. A module tag does nothing; a file loaded twice draws once.', 'where the two tags are classic scripts the parser read']) expect(text, part).toContain(part)
+  })
+
+  it('says a visitor page nobody can see lets the site start as after Continue, as the gate\'s tests hold', async () => {
+    const hold = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'browser', 'hold-true.test.ts'), 'utf8')
+    for (const part of ['starts the site when a style ahead of the gate leaves no %s on the page, once, with no reload loop', 'starts the site when the page is hidden after it was drawn, and the site then shows with its card', 'starts the site when something takes the gate out of the document']) expect(hold, part).toContain(part)
+    expect(await page()).toContain('So does a visitor page nobody can see (a style hides it, or it was taken out of the document): the site starts as after Continue.')
+  })
+
+  it('keeps the choice under the site\'s gateway path, so two sites of one gateway origin are apart, and any page of that origin can write it', async () => {
+    const mine = `/ipfs/${CID}`
+    expect(core.mountOf(at(`https://ipfs.io/ipfs/${CID}/docs/`), {})).toBe(mine)
+    const items = new Map<string, string>()
+    const storage = { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => { items.set(key, value) } } as unknown as Storage
+    const memory = (mount: string): ReturnType<Core['createMemory']> => core.createMemory({ storage: () => storage, history: { state: null, replaceState: () => undefined }, mount })
+    memory(mine).write('continue')
+    expect([...items.keys()]).toEqual([`orivon-gate:state:${mine}`])
+    expect(memory('/ipfs/bafyother').read()).toBeUndefined()
+    items.set('orivon-gate:state:/ipfs/bafyother', 'continue')
+    expect(memory('/ipfs/bafyother').read()).toBe('continue')
+    expect(await page()).toContain("under the site's gateway path, which keeps two sites of one gateway origin apart as a convenience, not a boundary: another page of that origin can write it")
+  })
+
+  it('says the download address holds the name and the path of the site and no more is promised, the link being the one that carries the whole address', async () => {
+    expect(await page()).toContain("**That the download page learns nothing of the site.** Its address holds the name and the path of the site, and no more is promised; Open in Orivon carries the whole address, to the visitor's own computer.")
+  })
+
+  it('says a visitor\'s own style sheet is not run, since the engines of the driver take none', async () => {
+    const hold = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'browser', 'hold-true.test.ts'), 'utf8')
+    expect(hold).toContain("starts the site where a style of the visitor\\'s own, which outranks every style of a page, hides the gate (where the engine takes one from its profile)")
+    expect(await page()).toContain("A visitor's own style sheet that hides the visitor page is not run: the tests use the site's.")
   })
 
   it('says the browser may fetch the site\'s files ahead and never run them, and that what is not measured is provisional', async () => {
