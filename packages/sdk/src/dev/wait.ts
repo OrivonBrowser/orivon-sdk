@@ -30,7 +30,7 @@ export interface WaitOptions {
 }
 
 /** One try: whether something accepts a connection at the address, and false when told to stop. */
-function accepts (address: URL, signal: AbortSignal): Promise<boolean> {
+export function accepts (address: URL, signal: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = connect(reaching(targetOf(address)))
     const finish = (answered: boolean): void => {

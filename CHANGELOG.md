@@ -202,9 +202,36 @@ All notable changes to this repository are recorded here. The format follows
   maps that are more than a quarter of the bundle, a server a page loads from that `capabilities.net.https.connect` does not declare, a script,
   style sheet or frame from another server (refused whatever the manifest declares), and servers that scripts name when the manifest
   declares no `net`. A folder that has none of it prints what it printed.
+- Two pages for a site made by a framework: `docs/site-getting-started.md`, from `init` to the site open in Orivon, with the lines each
+  command prints, and `docs/site-frameworks.md`, a table of the rows `init` reads and what was built and opened in Orivon with each. The
+  `init` lines for Next.js and SvelteKit now say each setting in a clause, the one that makes the framework write a static site apart from
+  the one for relative addresses, and name the section of the second page that holds the configuration, where they carried it; the other
+  rows are as they were.
 
 ### Changed
 
+- `orivon-sdk dev` takes only its own dev server, leaves none behind and fits a large page in time. Before it starts anything it looks at
+  `dev.url`: when something already answers there it is a problem that names the address and says to stop it, or to use `--no-run` for a dev
+  server you started yourself (a dev server started beside another program moves to the next port, and the proxy served that program under
+  the project's manifest and grant); with `--no-run` the wait is as it was. On Windows the dev server's tree is ended by `taskkill` named by its
+  full path under the system folder, never found through the current folder, and also whenever `orivon-sdk dev` itself ends in a way Node
+  sees (an uncaught error included), as it already was on POSIX; that part is written and tested against the command line it builds, and not
+  yet run on Windows. A forced kill of `orivon-sdk dev` leaves the dev server running on either system. Fitting a page costs
+  time in proportion to its size: the line of an offset is found by bisection, so a page of 32,000 inline scripts takes about a third of a
+  second to fit in place of four and a half, for the proxy and for `build`, and the fitted page is the same bytes.
+- `orivon-sdk init` writes the project's own scripts, and says all a SvelteKit project needs. When a script of `package.json` holds the
+  row's command as a command of its own (alone, or among others joined by `&&`, `||`, `;` or `|`), `build.command` and `dev.command`
+  are the run of that script, `npm run build` and `npm run dev`, and the line `init` prints names the script it took. The package
+  manager is the one `packageManager` names, else the one whose lock file the project holds (pnpm, yarn, bun), else npm; the script
+  with the usual name wins (`build`, `generate`; `dev`, `start`, `develop`, `serve`), else the first in the file. A Vite React project
+  made by `create-vite` builds with `tsc -b && vite build`, and `build` now runs that script, type check included. A project whose
+  scripts lack the row's command as the row writes it (Parcel's `--public-url ./`) still gets the row's own command, `--build` and
+  `--dev` still win over both, and the build command offered for a framework the table does not know goes through the same package
+  manager. `dev` ends the package manager and the shell it starts along with the dev server. The SvelteKit line gives the steps in
+  order, with the extensions the tool writes: install `@sveltejs/adapter-static`, change the import in `vite.config.ts`
+  (`vite.config.js` in a JavaScript project, `svelte.config.js` before SvelteKit 3), put `export const prerender = true` in
+  `src/routes/+layout.ts` (`+layout.js` in a JavaScript project), without which the adapter stops the build with "all routes must be
+  fully prerenderable", and leave `paths.relative` at its default.
 - `orivon-sdk init` tells a Next.js project to set `assetPrefix: '.'` for the production build only, as a function of the phase
   (`phase === PHASE_PRODUCTION_BUILD`, imported from `next/constants`, or `next/constants.js` in a `next.config.mjs`, where the name
   without the extension is not found; a `next.config.ts` types the phase). Written as `assetPrefix: '.'` in every phase, the line left

@@ -1,0 +1,222 @@
+// `init` in a project writes the project's own script, run by the package manager the project shows, as the build and dev
+// command when a script of package.json runs the row's command; the scripts below are the ones each framework's own tool wrote
+// into a new project. A command given by a flag, and a row no script runs as the row writes it, stay as they were.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { parseConfig } from '../src/config.ts'
+import type { Config } from '../src/config.ts'
+import { main } from '../src/main.ts'
+import { packageManagerOf, runScript, scriptRunning } from '../src/project-scripts.ts'
+import * as words from '../src/words.ts'
+import { temporary } from './bundle-support.ts'
+
+/** A project folder holding the package.json given and the empty files named. */
+function projectOf (pkg: Record<string, unknown>, files: readonly string[] = []): string {
+  const root = temporary()
+  writeFileSync(join(root, 'package.json'), JSON.stringify(pkg))
+  for (const file of files) writeFileSync(join(root, file), '')
+  return root
+}
+
+async function init (root: string, argv: string[] = []): Promise<{ code: number, out: string[], err: string[] }> {
+  const out: string[] = []
+  const err: string[] = []
+  const code = await main(['init', ...argv], { cwd: root, env: { PATH: '/nonexistent' }, out: (line) => out.push(line), err: (line) => err.push(line) })
+  return { code, out, err }
+}
+
+const configOf = (root: string): Config => {
+  const parsed = parseConfig(readFileSync(join(root, 'orivon-sdk.json'), 'utf8'))
+  expect(parsed.findings).toEqual([])
+  return parsed.config as Config
+}
+
+describe('the package manager a project shows', () => {
+  it('is the one package.json names, whatever the lock file says', () => {
+    expect(packageManagerOf({ packageManager: 'pnpm@9.15.0+sha512.abc' }, ['yarn.lock'])).toBe('pnpm')
+    expect(packageManagerOf({ packageManager: 'yarn@4.1.0' }, ['pnpm-lock.yaml'])).toBe('yarn')
+    expect(packageManagerOf({ packageManager: 'bun@1.1.0' }, [])).toBe('bun')
+    expect(packageManagerOf({ packageManager: 'npm@11.19.1' }, ['yarn.lock'])).toBe('npm')
+  })
+
+  it('is the one whose lock file the project holds, else npm', () => {
+    expect(packageManagerOf({}, ['pnpm-lock.yaml'])).toBe('pnpm')
+    expect(packageManagerOf({}, ['yarn.lock'])).toBe('yarn')
+    expect(packageManagerOf({}, ['bun.lock'])).toBe('bun')
+    expect(packageManagerOf({}, ['bun.lockb'])).toBe('bun')
+    expect(packageManagerOf({}, ['package-lock.json'])).toBe('npm')
+    expect(packageManagerOf({}, ['package.json', 'src/pnpm-lock.yaml'])).toBe('npm')
+    expect(packageManagerOf({}, [])).toBe('npm')
+  })
+
+  it('is read from the lock file when packageManager names none this command knows, or is not text', () => {
+    expect(packageManagerOf({ packageManager: 'deno@2.0.0' }, ['yarn.lock'])).toBe('yarn')
+    expect(packageManagerOf({ packageManager: 7 }, ['pnpm-lock.yaml'])).toBe('pnpm')
+    expect(packageManagerOf({ packageManager: '' }, [])).toBe('npm')
+  })
+
+  it('runs a script as `<manager> run <script>`', () => {
+    expect(['npm', 'pnpm', 'yarn', 'bun'].map((manager) => runScript(manager as 'npm', 'build'))).toEqual(['npm run build', 'pnpm run build', 'yarn run build', 'bun run build'])
+  })
+})
+
+describe('the script that runs a command', () => {
+  const BUILD = ['build', 'generate']
+
+  it('is one whose text holds the command as a command of its own: alone, or among others joined by &&, ||, ; or |', () => {
+    for (const text of ['vite build', 'tsc -b && vite build', 'rimraf dist; vite build', 'vite build || true', 'vite build | tee build.log', 'tsc -b  &&   vite\tbuild  ', 'vite build && node post.mjs']) {
+      expect(scriptRunning({ scripts: { build: text } }, 'vite build', BUILD), text).toBe('build')
+    }
+  })
+
+  it('is none when the command is only part of what a script runs: other flags, another program, a longer name', () => {
+    for (const text of ['vite build --watch', 'echo vite build', 'avite build', 'vite builder', 'vite', 'vite --mode build', 'vite build:x', 'node -e "vite build"']) {
+      expect(scriptRunning({ scripts: { build: text } }, 'vite build', BUILD), text).toBeUndefined()
+    }
+    expect(scriptRunning({ scripts: { build: 'parcel build index.html' } }, 'parcel build index.html --public-url ./', BUILD)).toBeUndefined()
+    expect(scriptRunning({}, 'vite build', BUILD)).toBeUndefined()
+    expect(scriptRunning({ scripts: 'vite build' }, 'vite build', BUILD)).toBeUndefined()
+    expect(scriptRunning({ scripts: { build: 7 } }, 'vite build', BUILD)).toBeUndefined()
+  })
+
+  it('is the one with the usual name, in the order the names are given, else the first in the file', () => {
+    const both = { scripts: { 'build:site': 'vite build', generate: 'vite build', build: 'vite build' } }
+    expect(scriptRunning(both, 'vite build', BUILD)).toBe('build')
+    expect(scriptRunning({ scripts: { 'build:site': 'vite build', generate: 'vite build' } }, 'vite build', BUILD)).toBe('generate')
+    expect(scriptRunning({ scripts: { release: 'vite build', 'build:site': 'vite build' } }, 'vite build', BUILD)).toBe('release')
+    const dev = ['dev', 'start', 'develop', 'serve']
+    expect(scriptRunning({ scripts: { serve: 'vite', start: 'vite', develop: 'vite' } }, 'vite', dev)).toBe('start')
+  })
+
+  it('is never a script whose name a shell would read as more than a name', () => {
+    expect(scriptRunning({ scripts: { 'build site': 'vite build', 'a;b': 'vite build', '-x': 'vite build' } }, 'vite build', BUILD)).toBeUndefined()
+    expect(scriptRunning({ scripts: { 'build site': 'vite build', 'build:site': 'vite build' } }, 'vite build', BUILD)).toBe('build:site')
+  })
+})
+
+/** What each framework's own tool wrote into a new project: its scripts and what shows the framework, and the script of each that `init` takes with the command the row has for it. */
+const MADE_BY_THE_TOOL: Record<string, { pkg: Record<string, unknown>, files?: string[], build: [script: string, runs: string], dev: [script: string, runs: string] }> = {
+  'Vite React (create-vite react-ts)': {
+    pkg: { name: 'react', devDependencies: { vite: '^8.4.0' }, scripts: { dev: 'vite', build: 'tsc -b && vite build', lint: 'oxlint', preview: 'vite preview' } },
+    build: ['build', 'vite build'],
+    dev: ['dev', 'vite']
+  },
+  'Vite Vue (create-vite vue)': {
+    pkg: { name: 'vue', devDependencies: { vite: '^8.4.0' }, scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' } },
+    build: ['build', 'vite build'],
+    dev: ['dev', 'vite']
+  },
+  'SvelteKit (sv create)': {
+    pkg: { name: 'svelte', devDependencies: { '@sveltejs/kit': '^3.4.1', vite: '^8.4.0' }, scripts: { dev: 'vite dev', build: 'vite build', preview: 'vite preview', prepare: "svelte-kit sync || echo ''", check: 'svelte-kit sync && svelte-check --tsconfig ./tsconfig.json' } },
+    build: ['build', 'vite build'],
+    dev: ['dev', 'vite dev']
+  },
+  'Next.js (create-next-app)': {
+    pkg: { name: 'next', dependencies: { next: '16.0.0' }, scripts: { dev: 'next dev', build: 'next build', start: 'next start', lint: 'eslint' } },
+    build: ['build', 'next build'],
+    dev: ['dev', 'next dev']
+  },
+  'Nuxt (nuxi init)': {
+    pkg: { name: 'nuxt', dependencies: { nuxt: '^4.0.0' }, scripts: { build: 'nuxt build', dev: 'nuxt dev', generate: 'nuxt generate', preview: 'nuxt preview', postinstall: 'nuxt prepare' } },
+    build: ['generate', 'nuxt generate'],
+    dev: ['dev', 'nuxt dev']
+  },
+  'Astro (create astro)': {
+    pkg: { name: 'astro', dependencies: { astro: '^5.0.0' }, scripts: { dev: 'astro dev', build: 'astro build', preview: 'astro preview', astro: 'astro' } },
+    build: ['build', 'astro build'],
+    dev: ['dev', 'astro dev']
+  },
+  'Angular (ng new)': {
+    pkg: { name: 'angular', packageManager: 'npm@11.19.1', scripts: { ng: 'ng', start: 'ng serve', build: 'ng build', watch: 'ng build --watch --configuration development', test: 'ng test' } },
+    files: ['angular.json'],
+    build: ['build', 'ng build'],
+    dev: ['start', 'ng serve']
+  }
+}
+
+describe('init in a project a framework\'s own tool made', () => {
+  it.each(Object.entries(MADE_BY_THE_TOOL))('writes the scripts of %s through npm, and says so', async (_name, made) => {
+    const root = projectOf(made.pkg, made.files)
+    const ran = await init(root)
+    expect(ran.err).toEqual([])
+    expect(ran.code).toBe(0)
+    const config = configOf(root)
+    expect(config.build?.command).toBe(`npm run ${made.build[0]}`)
+    expect(config.dev?.command).toBe(`npm run ${made.dev[0]}`)
+    expect(ran.out).toContain(words.initBuildLine(`npm run ${made.build[0]}`, config.build?.output ?? '', { name: made.build[0], runs: made.build[1] }))
+    expect(ran.out).toContain(words.initDevLine(`npm run ${made.dev[0]}`, config.dev?.url ?? '', { name: made.dev[0], runs: made.dev[1] }))
+  })
+
+  it('writes the run of the build script that is the project\'s own: the type check of Vite\'s React template stays in it', async () => {
+    const root = projectOf((MADE_BY_THE_TOOL['Vite React (create-vite react-ts)'] as { pkg: Record<string, unknown> }).pkg)
+    const ran = await init(root)
+    expect(configOf(root).build).toEqual({ command: 'npm run build', output: 'dist' })
+    expect(ran.out).toContain('build: npm run build writes dist (your package.json script "build", which runs vite build)')
+    expect(ran.out).toContain('dev: npm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)')
+  })
+
+  it('takes the package manager the project shows: packageManager, then the lock file, else npm', async () => {
+    const pkg = { name: 'app', devDependencies: { vite: '1' }, scripts: { dev: 'vite', build: 'vite build' } }
+    const named = projectOf({ ...pkg, packageManager: 'pnpm@9.15.0' })
+    await init(named)
+    expect(configOf(named).build?.command).toBe('pnpm run build')
+    expect(configOf(named).dev?.command).toBe('pnpm run dev')
+    const yarn = projectOf(pkg, ['yarn.lock'])
+    await init(yarn)
+    expect(configOf(yarn).build?.command).toBe('yarn run build')
+    const bun = projectOf(pkg, ['bun.lock'])
+    await init(bun)
+    expect(configOf(bun).dev?.command).toBe('bun run dev')
+    const npm = projectOf(pkg, ['package-lock.json'])
+    await init(npm)
+    expect(configOf(npm).build?.command).toBe('npm run build')
+  })
+
+  it('takes the script with the usual name when several run the command, else the first in the file', async () => {
+    const usual = projectOf({ name: 'app', devDependencies: { vite: '1' }, scripts: { 'build:all': 'vite build', build: 'vite build', 'dev:lan': 'vite', start: 'vite', dev: 'vite' } })
+    await init(usual)
+    expect(configOf(usual).build?.command).toBe('npm run build')
+    expect(configOf(usual).dev?.command).toBe('npm run dev')
+    const unusual = projectOf({ name: 'app', devDependencies: { vite: '1' }, scripts: { 'site:build': 'vite build', 'site:dev': 'vite' } })
+    await init(unusual)
+    expect(configOf(unusual).build?.command).toBe('npm run site:build')
+    expect(configOf(unusual).dev?.command).toBe('npm run site:dev')
+  })
+
+  it('writes the row\'s own command, and says nothing of a script, when no script runs it as the row writes it', async () => {
+    const root = projectOf({ name: 'app', devDependencies: { parcel: '2' }, scripts: { build: 'parcel build src/index.html', start: 'parcel src/index.html' } }, ['index.html'])
+    const ran = await init(root)
+    expect(configOf(root).build?.command).toBe('parcel build index.html --public-url ./')
+    expect(configOf(root).dev?.command).toBe('parcel serve index.html')
+    expect(ran.out).toContain(words.initBuildLine('parcel build index.html --public-url ./', 'dist'))
+    expect(ran.out.some((line) => line.includes('package.json script'))).toBe(false)
+    const own = projectOf({ name: 'app', devDependencies: { parcel: '2' }, scripts: { build: 'parcel build index.html --public-url ./' } }, ['index.html'])
+    await init(own)
+    expect(configOf(own).build?.command).toBe('npm run build')
+    expect(configOf(own).dev?.command).toBe('parcel serve index.html')
+  })
+
+  it('lets --build and --dev win over both, and prints their lines as it always did', async () => {
+    const root = projectOf({ name: 'app', devDependencies: { vite: '1' }, scripts: { dev: 'vite', build: 'vite build' } })
+    const ran = await init(root, ['--build', 'make site', '--dev', 'make serve'])
+    expect(configOf(root).build?.command).toBe('make site')
+    expect(configOf(root).dev?.command).toBe('make serve')
+    expect(ran.out).toContain(words.initBuildLine('make site', 'dist'))
+    expect(ran.out).toContain(words.initDevLine('make serve', 'http://localhost:5173'))
+    const dev = projectOf({ name: 'app', devDependencies: { vite: '1' }, scripts: { dev: 'vite', build: 'vite build' } })
+    await init(dev, ['--dev', 'make serve'])
+    expect(configOf(dev).build?.command).toBe('npm run build')
+    expect(configOf(dev).dev?.command).toBe('make serve')
+  })
+
+  it('offers the build script of a project no row knows through the package manager the project shows', async () => {
+    const root = projectOf({ name: 'app', scripts: { build: 'make site' } }, ['pnpm-lock.yaml'])
+    const asked: string[] = []
+    const answers = ['', 'web', '']
+    const io = { cwd: root, env: { PATH: '/nonexistent' }, out: () => undefined, err: () => undefined, ask: async (question: string) => { asked.push(question); return answers.shift() } }
+    expect(await main(['init'], io)).toBe(0)
+    expect(asked[0]).toBe(words.initPrompt(words.initAskBuild, 'pnpm run build'))
+    expect(configOf(root).build).toEqual({ command: 'pnpm run build', output: 'web' })
+  })
+})
