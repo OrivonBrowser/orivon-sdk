@@ -114,6 +114,64 @@ describe.each(SITE_TEMPLATES)('the README of %s, a site', (name) => {
   })
 })
 
+/** The Claude Code skills of this repository, with the pages each folder holds: a folder is copied whole into a project, so nothing else may be in it. */
+const SKILLS: Readonly<Record<string, readonly string[]>> = {
+  'orivon-integration': ['README.md', 'SKILL.md', 'new-integration.md', 'publishing.md', 'testing.md', 'traps.md'],
+  'orivon-web3site': ['README.md', 'SKILL.md', 'first-run.md', 'publishing.md', 'traps.md']
+}
+const SKILL_NAMES = Object.keys(SKILLS)
+
+describe.each(SKILL_NAMES)('the %s skill', (skill) => {
+  const pages = SKILLS[skill] as readonly string[]
+  const skillPage = (name: string): Promise<string> => read(`skills/${skill}/${name}`)
+
+  it('is a folder of exactly its pages, and the folders of skills/ are exactly these skills', async () => {
+    expect((await readdir(join(REPO_ROOT, 'skills', skill))).sort()).toEqual([...pages].sort())
+    expect((await readdir(join(REPO_ROOT, 'skills'))).sort()).toEqual([...SKILL_NAMES].sort())
+  })
+
+  it('opens SKILL.md with its name and a description that says when to use it, and keeps it under sixty lines', async () => {
+    const text = await skillPage('SKILL.md')
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('---')
+    expect(lines[1]).toBe(`name: ${skill}`)
+    expect(lines[2]).toMatch(/^description: Use when [^\n]{80,}$/)
+    expect(lines[3]).toBe('---')
+    expect(lines.length).toBeLessThanOrEqual(60)
+  })
+
+  it.each(pages.filter((name) => name !== 'SKILL.md'))('opens %s with a title and then one sentence that says who the page is for', async (name) => {
+    const [title, blank, sentence, next] = (await skillPage(name)).split('\n')
+    expect(title, name).toMatch(/^# \S/)
+    expect(blank).toBe('')
+    expect(sentence, name).toMatch(/^For (?:(?!\. ).)+\.$/)
+    expect(next, name).toBe('')
+  })
+
+  it('names each of its other pages in SKILL.md, by a link that resolves inside the folder', async () => {
+    const targets = linksOf(await skillPage('SKILL.md')).map((link) => link.target)
+    for (const name of pages.filter((one) => one !== 'SKILL.md' && one !== 'README.md')) expect(targets, name).toContain(name)
+  })
+
+  it('is ASCII prose: no section sign, no typographic dash or quote', async () => {
+    for (const name of pages) expect([...(await skillPage(name))].filter((char) => char.charCodeAt(0) > 127 && char !== '\u00b7'), name).toEqual([])
+  })
+
+  it('names a page of docs/ by its path in a clone of the SDK, and each path it names is a page there', async () => {
+    const named: string[] = []
+    const missing: string[] = []
+    for (const name of pages) {
+      for (const match of (await skillPage(name)).matchAll(/`(docs\/[a-z0-9-]+\.md)`/g)) {
+        const path = match[1] as string
+        named.push(path)
+        if (!(await stat(join(REPO_ROOT, path)).then(() => true, () => false))) missing.push(`${name} names ${path}`)
+      }
+    }
+    expect(named.length).toBeGreaterThan(0)
+    expect([...new Set(missing)]).toEqual([])
+  })
+})
+
 describe('the pages a developer reads', () => {
   it('never say Developer mode, which is on no screen of the browser', async () => {
     const pages = (await walk(REPO_ROOT)).filter((file) => /^(?:README\.md|docs\/.+\.md|skills\/.+\.md|packages\/[^/]+\/README\.md|templates\/[^/]+\/README\.md)$/.test(file))
@@ -136,19 +194,19 @@ describe('the pages a developer reads', () => {
     for (const page of pages) expect(await read(page), page).not.toContain(SDK_REPOSITORY)
   })
 
-  it('say, in the README of the skill, where the folder is after an install of the command line and that its pages work outside the repository', async () => {
-    const text = await read('skills/orivon-integration/README.md')
-    expect(text).toContain('`$(npm root -g)/@orivon/sdk/skills/orivon-integration`')
+  it.each(SKILL_NAMES)('say, in the README of the %s skill, where the folder is after an install of the command line and that its pages work outside the repository', async (skill) => {
+    const text = await read(`skills/${skill}/README.md`)
+    expect(text).toContain(`\`$(npm root -g)/@orivon/sdk/skills/${skill}\``)
     expect(text).toContain('`npm install -g @orivon/sdk` fails: link the command line from the clone instead (`npm ci && npm link --workspace @orivon/sdk`)')
-    expect(text).toContain('cp -r path/to/orivon-sdk/skills/orivon-integration .claude/skills/')
+    expect(text).toContain(`cp -r path/to/orivon-sdk/skills/${skill} .claude/skills/`)
     expect(text).toContain('so a copy works outside it')
   })
 
-  it('leave the skill with no relative link that breaks once its folder is copied into a project', async () => {
+  it.each(SKILL_NAMES)('leave the %s skill with no relative link that breaks once its folder is copied into a project', async (skill) => {
     const copy = await mkdtemp(join(tmpdir(), 'orivon-skill-copy-'))
     try {
-      const folder = join(copy, '.claude', 'skills', 'orivon-integration')
-      await cp(join(REPO_ROOT, 'skills', 'orivon-integration'), folder, { recursive: true })
+      const folder = join(copy, '.claude', 'skills', skill)
+      await cp(join(REPO_ROOT, 'skills', skill), folder, { recursive: true })
       let relative = 0
       for (const file of await walk(folder)) {
         for (const { target } of linksOf(await readFile(join(folder, file), 'utf8'))) {
@@ -157,7 +215,7 @@ describe('the pages a developer reads', () => {
           await expect(stat(join(dirname(join(folder, file)), decodeURIComponent(target.replace(/#.*$/, ''))))).resolves.toBeTruthy()
         }
       }
-      expect(relative).toBeGreaterThan(5)
+      expect(relative).toBeGreaterThan(3)
     } finally {
       await rm(copy, { recursive: true, force: true })
     }

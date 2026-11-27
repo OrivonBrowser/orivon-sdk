@@ -15,8 +15,8 @@ import type { PackageName } from './stage-packages.ts'
 
 export const TEMPLATE = 'name-resolution'
 
-/** The file that makes the folder `@orivon/sdk` carries a skill Claude Code loads. */
-export const SKILL_FILE = 'skills/orivon-integration/SKILL.md'
+/** The file that makes each folder `@orivon/sdk` carries a skill Claude Code loads. */
+export const SKILL_FILES = ['skills/orivon-integration/SKILL.md', 'skills/orivon-web3site/SKILL.md']
 
 /** What the consumer project compiles: one import of each library, the page runtimes, and the globals the contracts bring. */
 export const CONSUMER_SOURCE = `import type { OrivonIntegrationHost } from '@orivon/contracts'
@@ -95,9 +95,9 @@ export function strayFiles (paths: readonly string[]): string[] {
   return paths.filter((path) => !path.startsWith('templates/') && ((path.endsWith('.ts') && !path.endsWith('.d.ts')) || /\.test\./.test(path) || path.includes('node_modules/')))
 }
 
-/** The files the tarball of `name` must hold: the three every package has, the NOTICE of an MIT package and the skill `@orivon/sdk` carries. */
+/** The files the tarball of `name` must hold: the three every package has, the NOTICE of an MIT package and the skills `@orivon/sdk` carries. */
 export function wantedFiles (name: PackageName, license: unknown): string[] {
-  return ['package.json', 'LICENSE', 'README.md', ...(license === 'MIT' ? ['NOTICE'] : []), ...(name === 'sdk' ? [SKILL_FILE] : [])]
+  return ['package.json', 'LICENSE', 'README.md', ...(license === 'MIT' ? ['NOTICE'] : []), ...(name === 'sdk' ? SKILL_FILES : [])]
 }
 
 function packOne (name: PackageName, folder: string, into: string, problems: string[]): string | undefined {
