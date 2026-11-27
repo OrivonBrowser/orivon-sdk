@@ -411,21 +411,35 @@ All notable changes to this repository are recorded here. The format follows
   hint that names the file a page's `on...` attributes were moved into shows the name as a request is shown (escaped, never decoded, cut at 100
   characters, as the finding's own page is): one request gave a line of 5,368 characters with a sentence of its own 2,400 spaces in. After
   ten different values of one kind of line (a refused host, a refused origin, a refused fetch mode, an answer the proxy cannot write) one line
-  says that no more of that kind are printed, and after twenty stops of the dev server one line says that no more are said, so sixty hosts
-  or sixty origins give eleven lines. A request that names `Sec-Fetch-Site: cross-site` and fails on its way to the dev server (a form posted
-  with a large body to a route that answers at once, which gave a 502 and the lines "did not answer" and "answers again" at every round)
-  prints no line and changes nothing the proxy holds of the dev server, and neither does its answer; the developer's own next request says it
-  when the dev server is really down. The findings of the pages that the browser says are the developer's own (`same-origin`, `none`) and
-  those of every other request that is not another site's (`same-site`, no fetch metadata) are counted apart, fifty pages and twenty, each
-  with its own line when spent: after fifty requests from a page on another port of this computer, the developer's page is still named.
-  An answer teaches the proxy an address only while it knows none, and the wait's address replaces it: a restart of the dev server, while
-  another program answers the other loopback family at the same port, no longer moves every later request to that program. A lookup that
-  names no address is `ENOTFOUND` in every form a caller asks in (a list of no address made Node throw outside any handler), and every line
-  `dev` prints in a project with a build that carries a value of `orivon-sdk.json` (the command, the address) shows what is not printable
+  says that no more of that kind are printed, and after twenty stops of the dev server (counted apart for the developer's own requests and for
+  every other request that is not another site's) one line says that no more are said, so sixty hosts or sixty origins give eleven lines. A
+  request that names `Sec-Fetch-Site: cross-site` and fails on its way to the dev server prints no line and changes nothing the proxy holds of
+  the dev server, and neither does its answer; the developer's own next request says it when the dev server is really down. The findings of the
+  pages that the browser says are the developer's own (`same-origin`, `none`) and those of every other request that is not another site's
+  (`same-site`, no fetch metadata) are counted apart, fifty pages and twenty, each with its own line when spent, and a page prints twenty
+  findings at most, each line once in a run: after fifty requests from a page on another port of this computer, the developer's page is still
+  named. An answer teaches the proxy an address only while it knows none, and the wait's address replaces it: a restart of the dev server,
+  while another program answers the other loopback family at the same port, no longer moves every later request to that program. A lookup
+  that names no address is `ENOTFOUND` in every form a caller asks in (a list of no address made Node throw outside any handler), and every
+  line `dev` prints in a project with a build that carries a value of `orivon-sdk.json` (the command, the address) shows what is not printable
   ASCII as its code point (a `dev.url` with an escape sequence reached the terminal as one); the steps of a project with no build name the
-  site folder as it is, since a developer copies it. `docs/site-dev.md` says that the proxy listens on `127.0.0.1` only (`localhost` works where it names
-  that address, `[::1]` does not), that a frame or an `<object>` of another site's page can learn whether an address answers, that a page on
-  another port of this computer is answered for everything, and what bounds each kind of line.
+  site folder as it is, since a developer copies it. `docs/site-dev.md` says that the proxy listens on `127.0.0.1` only (`localhost` works
+  where it names that address, `[::1]` does not), that a frame or an `<object>` of another site's page can learn whether an address answers,
+  that a page on another port of this computer is answered for everything, and what bounds each kind of line.
+- `orivon-sdk dev` says a page's findings once and at most twenty of them, and what a neighbour or another site asks changes neither what the
+  developer is told nor what the proxy holds for the developer's pages. A page with a hundred `javascript:` links gave a hundred lines, and
+  twenty such pages gave 2,400 lines again at every pass of a page on another port of this computer, once the 2,000 lines the proxy remembered
+  were spent; a page now prints twenty lines and then one that says how many more it has, a run prints 1,472 lines about pages at most, and
+  none is forgotten, so none is said twice. An answer the dev server gives before it has read a posted body (a 413 for a body that is too large)
+  reaches the browser as the dev server gave it, for every asker and with no line; it was a 502 and the pair "did not answer" and "answers
+  again" at every round. The body is sent one piece at a time, each after a turn of the event loop, so an answer already on its way is read
+  before a write finds the connection closed and destroys it with the answer unread; a request with a body is still never sent again, and a
+  connection that breaks with no answer on it is still a stop. The dev server's stops are said twenty times for the developer's own requests
+  and, counted apart, twenty times for every other request that is not another site's, so a neighbour that spent its twenty leaves the
+  developer's. The files of a page that another site's page opened are kept in a store of their own (32 files, 1 MiB): after 520 such
+  navigations the developer's handlers file was gone and the dev server's own answer took its place. The sentences of `dev` and `preview` that
+  name what the servers answer to say `127.0.0.1 or localhost`, the names a browser reaches them by, since both listen on `127.0.0.1` only (the
+  guards still take `[::1]` as a name); `docs/site-dev.md`, `docs/cli-site.md` and the first-run page of the skill say the same.
 
 ### Changed
 
