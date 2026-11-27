@@ -113,12 +113,17 @@ describe('site-getting-started.md, init', () => {
     expect(text).toContain('It writes two files and adds one line to your `.gitignore`; it edits nothing else, and it stops when either file exists.')
   })
 
-  it('names the two lines the reader acts on by how they start, and the table that names the framework', async () => {
+  it('says in one sentence what the line for relative addresses is for and links the part that says when to apply it, and names the line of routing and the table that names the framework', async () => {
     const text = await read(PAGE)
     expect(words.initRelativeLine('x')).toMatch(/^For relative asset addresses: /)
     expect(words.initRoutingLine('x')).toMatch(/^Routing: /)
-    expect(text).toContain('The line that starts `For relative asset addresses` is the one thing you do by hand')
-    expect(text).toContain('read the line that starts `Routing`')
+    expect(text).toContain('The line that starts `For relative asset addresses` names a setting that only a site that must also open under a path applies, and not a site with a history router whose routes have two parts (`/inbox/42`): [site-frameworks.md](site-frameworks.md#opening-under-a-path) says what it costs.')
+    expect(anchorsOf(await read('docs/site-frameworks.md'))).toContain('opening-under-a-path')
+    expect(text).not.toContain('is the one thing you do by hand')
+    for (const id of ['next', 'sveltekit']) expect(FRAMEWORKS.find((one) => one.id === id)?.relative, id).toContain('static site')
+    expect(text).toContain('For Next.js and SvelteKit it begins with what makes the framework write a static site, which you do apply.')
+    expect(text).toContain('Read the line that starts `Routing` too.')
+    expect(text).toContain('| 1 | `orivon-sdk init` | `orivon-sdk.json` and `orivon.json`, and the setting a site that opens under a path applies |')
     expect(text).toContain('[site-frameworks.md](site-frameworks.md) has the table')
     expect(text).toContain('A dependency such as `vite` or a file such as `next.config.mjs` names the framework')
     const found = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
@@ -190,12 +195,12 @@ describe('site-getting-started.md, the lines of each command', () => {
 
   it('links the page that says the rest of each command, and the link of each lands on a heading that is there', async () => {
     const text = await read(PAGE)
-    const targets: Record<string, string[]> = { 'cli-site': ['your-dev-server', 'build'], 'site-routing': ['addresses-of-scripts-and-style-sheets'], 'site-manifest': ['in-the-page'], 'site-frameworks': ['what-dev-showed'], versioning: ['the-orivon-it-is-synced-to'] }
+    const targets: Record<string, string[]> = { 'cli-site': ['your-dev-server', 'build'], 'site-manifest': ['in-the-page'], 'site-frameworks': ['what-dev-showed', 'opening-under-a-path'], versioning: ['the-orivon-it-is-synced-to'] }
     for (const [name, fragments] of Object.entries(targets)) for (const fragment of fragments) {
       expect(text, `${name}#${fragment}`).toContain(`(${name}.md#${fragment})`)
       expect(anchorsOf(await page(name)), `${name}#${fragment}`).toContain(fragment)
     }
-    for (const name of ['site-checking', 'site-publishing', 'visitor-page', 'site-manifest']) expect(text).toContain(`(${name}.md)`)
+    for (const name of ['site-routing', 'site-checking', 'site-publishing', 'visitor-page', 'site-manifest']) expect(text).toContain(`(${name}.md)`)
   })
 })
 

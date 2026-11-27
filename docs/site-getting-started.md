@@ -4,7 +4,7 @@ For a developer whose site is made by a framework's own tool (Vite, Next.js, Nux
 
 | Step | Command | What you get |
 |---|---|---|
-| 1 | `orivon-sdk init` | `orivon-sdk.json` and `orivon.json`, and one setting to apply yourself |
+| 1 | `orivon-sdk init` | `orivon-sdk.json` and `orivon.json`, and the setting a site that opens under a path applies |
 | 2 | `orivon-sdk dev` | Your dev server behind a proxy, at an address to open in Orivon |
 | 3 | `orivon-sdk build` | The site folder, made from your build |
 | 4 | `orivon-sdk preview` | That folder, answered as Orivon answers an installed site |
@@ -52,7 +52,7 @@ It writes two files and adds one line to your `.gitignore`; it edits nothing els
 { "orivonApiVersion": 0, "id": "my-site", "name": "my-site", "version": "0.1.0", "entry": "index.html", "capabilities": {} }
 ```
 
-The line that starts `For relative asset addresses` is the one thing you do by hand: it names the setting that makes the built pages find their files by relative addresses, since a site is also opened under a path ([site-routing.md](site-routing.md#addresses-of-scripts-and-style-sheets)). Apply it in your own configuration, and read the line that starts `Routing`.
+The line that starts `For relative asset addresses` names a setting that only a site that must also open under a path applies, and not a site with a history router whose routes have two parts (`/inbox/42`): [site-frameworks.md](site-frameworks.md#opening-under-a-path) says what it costs. For Next.js and SvelteKit it begins with what makes the framework write a static site, which you do apply. Read the line that starts `Routing` too.
 
 ## 2. dev
 
