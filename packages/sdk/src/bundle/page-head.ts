@@ -154,10 +154,10 @@ const agreed = (kinds: readonly AddressKind[]): AddressForm | undefined => (kind
 
 /**
  * The form the SDK's own addresses take in a page. They must hold wherever the page's own code runs, so the files of the page's own that decide
- * (`decidingFiles`) choose: its scripts, and its style sheets only where it has no script of its own. A `<base>` that starts at the root counts for what
- * stands after it, the page's relative addresses among them. Where nothing decides, the form is `relative`, which holds where the page's inline
- * code did: at the address of its own file and under a path. The SDK's own tags stand where it puts them, ahead of the page's first code, which may
- * be before the `<base>`.
+ * (`decidingFiles`) choose: its scripts, and its style sheets only where it has no script of its own. A root `<base>`, one that begins with `/` and stays
+ * in the site (`/`, `/docs/`), counts for what stands after it, the page's relative addresses among them. Where nothing decides, the form is
+ * `relative`, which holds where the page's inline code did: at the address of its own file and under a path. The SDK's own tags stand where it puts
+ * them, ahead of the page's first code, which may be before the `<base>`.
  *
  *   The page's own                           at /inbox/42         under /ipfs/<cid>/    form
  *   scripts it runs, all from the root        run                  lost                  root
@@ -171,7 +171,7 @@ const agreed = (kinds: readonly AddressKind[]): AddressForm | undefined => (kind
  *   a root <base> after the first script      as the scripts say   as the scripts say    the scripts' form, read from the base after it
  *   a root <base> after the first code,
  *     no file of its own                      tags before it lost  tags before it run   relative, and told
- *   a <base> not at the root                  as its scripts       as its scripts        the scripts' form
+ *   a <base> that does not begin with /       as its scripts       as its scripts        the scripts' form
  *   scripts of another host only              not the site's       not the site's        relative, and told
  *   a data script, an import map, a nomodule script, a disabled sheet, a preload as="worker": no file of its own, never fetched or decided on
  *
