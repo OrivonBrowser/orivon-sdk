@@ -48,9 +48,9 @@ const lookup = lookupWithLoopbacks()
 const isLoopback = (address: string): boolean => /^127\./.test(address) || address === '::1'
 
 /**
- * How long one address of `localhost` has to connect before the next is tried alongside it. Node's own is 250 ms, which a Node program
- * left unscheduled for longer on a loaded computer exceeds with a connection that had succeeded (a 300 ms stall was measured to end
- * in ETIMEDOUT); a loopback address answers or refuses at once, so a long window costs nothing.
+ * How long one address of `localhost` has to connect before the next is tried alongside it. Node's own is 250 ms, and a program that
+ * is not scheduled for longer than that on a loaded computer finds a connection that had succeeded timed out (the error is ETIMEDOUT);
+ * a loopback address answers or refuses at once, so a long window costs nothing.
  */
 export const LOOPBACK_WINDOW_MS = 10_000
 
