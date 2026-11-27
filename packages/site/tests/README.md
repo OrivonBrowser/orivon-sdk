@@ -66,7 +66,8 @@ to show it.
   that navigation never commits). The test waits for the state it names: a line, a `data-state`, a marker, an address.
 - **A pause is for "nothing happens".** `pause` belongs where the test is about nothing happening for that long (no reload, no card, no script). It never
   bounds a state that a delay, a stall or a timer of the page can end, and it is never the way to wait for something that will happen.
-- **A wait for something that will happen has a state to wait for.** Its timeout is a limit for a loaded machine, not the length of the state.
+- **A wait for something that will happen has a state to wait for.** Its timeout is a limit for a loaded machine, not the length of the state: `drawn` and
+  `press` give a page 30 s to show a control, and a test that holds a state waits for the page to show it, then releases.
 
 `site-server.test.ts` needs no browser and holds what `site.ts` promises about a held response.
 
