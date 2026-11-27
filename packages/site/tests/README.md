@@ -25,8 +25,8 @@ decisions as functions with no DOM and `gate.js` the page; the event that joins 
 (`gate-dom.ts`: a document, a window and shadow roots with just what the script touches). `gate-served.test.ts` holds what each served file may not contain.
 `gate-parity.test.ts` imports the browser's own link parser from an Orivon checkout (`ORIVON_MVP_ROOT`, else `~/git/orivon-mvp`) and checks every link the gate
 emits against it; without a checkout it is skipped and says so. `gate-choice.test.ts` follows a tab over loads of one site (`Tab`: what its storage and its
-history entry keep from one load to the next, and whether the last load asked for a reload) for every place a choice can go, and counts the reloads: one at
-most, whatever the storage does.
+history entry keep from one load to the next, and whether the last load asked for a reload) for every place a choice can go and for each way a browser can say how a load came (its navigation entry, the older `performance.navigation`, neither), and counts
+the reloads: one at most, whatever the storage does, and none where the browser cannot say.
 
 `packages/site/tests/browser/` runs the served files in real Chromium, Firefox and WebKit. Each test serves a small site from a loopback port (`site.ts`:
 `index.html` with the two tags, the five files unchanged, a script that sets a marker) and drives it with Playwright. The repository does not carry the
@@ -81,7 +81,8 @@ hidden at once (the `hidden` attribute, which no policy refuses) and removed whe
 that write makes is there. Browsers still request the site's files ahead of the parse (the preload scanner) and never run them. A site that sets
 `require-trusted-types-for 'script'` gets the write through a Trusted Types policy named `orivon-gate`, which hands out that one constant: a
 `trusted-types` list that omits the name makes the browser refuse it, and the gate then leaves the site running, as if it were absent; without
-the requirement the write is plain and held, and each load reports a violation of the policy. The gate never calls `window.stop()`.
+the requirement the write is plain and held, and each load reports a violation of the policy. The gate never calls `window.stop()`: it would keep the site
+away in Firefox and WebKit, but Chromium draws nothing in a document that was stopped inside a script of its head.
 
 ## The look
 
@@ -93,5 +94,5 @@ The page stands in the middle of the window, a little above its middle; where th
 *Provisional*, each with what would settle it:
 
 - **Which browsers tell a page that nothing took the `orivon:` link, on which systems.** `MEASURED` in `core.js` is empty, so no page starts the download by itself (the state "Orivon is not installed. Starting the download..." is never reached), and every page asks "Did Orivon open?" after 2.5 seconds, a wait that is a guess. A run in real browsers on Windows and macOS with Orivon installed and not would settle both.
-- **Engines.** Chromium, Firefox and WebKit as Linux builds (Playwright's WebKit, not Safari), in a headless driver. Full Chromium holds a tab behind its own prompt after an `orivon:` link, so the press of Open is not run in it. Safari, Windows and macOS engines and a real phone are not run. A visitor's own style sheet that hides the visitor page is not run: the tests use the site's. A hiding that `checkVisibility` does not report (a clip, a scale of zero, an element on top) is not detected and no test hides the host that way. A real tablet is not run: its tests set the user agent and the touch points a tablet reports, and an Android browser that asks for the desktop site reports a Linux computer, which the gate takes it for.
+- **Engines.** Chromium, Firefox and WebKit as Linux builds (Playwright's WebKit, not Safari), in a headless driver. Full Chromium holds a tab behind its own prompt after an `orivon:` link, so the press of Open is not run in it. Safari, Windows and macOS engines and a real phone are not run. A visitor's own style sheet that hides the visitor page is not run: the tests use the site's. A hiding that `checkVisibility` does not report (a clip, a scale of zero, an element on top) is not detected and no test hides the host that way. A real tablet is not run: its tests set the user agent and the touch points a tablet reports, and an Android browser that asks for the desktop site reports a Linux computer, which the gate takes it for. A browser with no navigation entry is modelled by the fake page only: no engine of the driver lacks it.
 - **The download page.** That `https://latest.orivonstack.com/` reads `#open=` is not held by a test of this repository.

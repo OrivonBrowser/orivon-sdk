@@ -369,7 +369,11 @@
         env.history.replaceState({ ...state, [key]: value }, '')
       } catch (error) { /* the history refuses too: nothing keeps it */ }
     }
-    /** Whether the choice will still be there after a reload: whether a read now answers it. */
+    /**
+     * Whether the choice will still be there after a reload: whether a read now answers it. The marker is written only where the storage does
+     * not answer the value written: one at every choice would put a state object on the history entry of every visitor who continues, and a
+     * router that takes a `history.state` that is not null for its own (Vue Router then skips the set-up of its first entry) loses its place.
+     */
     function write (value) {
       try { env.storage().setItem(key, value) } catch (error) { /* refused: the marker is next */ }
       if (read() !== value) mark(value)
