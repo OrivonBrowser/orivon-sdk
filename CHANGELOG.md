@@ -326,7 +326,7 @@ All notable changes to this repository are recorded here. The format follows
   not asked for again, and no answer is piped into its closed response; the connections kept to the dev server are bounded (64 open, 8
   idle, an idle one ended after 30 seconds). An answer whose status line the proxy cannot write (a reason phrase with a control character)
   is a 502 on every path, where it ended the command; a request with `Transfer-Encoding` reaches the dev server framed, where its body was
-  read there as the start of another request. `docs/cli-site.md` says what `dev` does not protect: an injection your own server reflects
+  read there as the start of another request. `docs/site-dev.md` says what `dev` does not protect: an injection your own server reflects
   into a page runs with the session's grant.
 
 ### Changed
