@@ -35,10 +35,21 @@
     return node
   }
 
-  /** The one thing the gate asks the browser about itself: a phone cannot run Orivon, so it is sent to the download page. */
+  /**
+   * The one thing the gate asks the browser about itself: whether it is a phone or a tablet, which cannot run Orivon, so it is sent to the
+   * download page. An Android browser says `Android` whatever its form; an iPad of this system names itself a Mac, and a Mac has no touch
+   * points. A computer with a touch screen stays a computer, and so does an Android browser that asks for the desktop site.
+   */
   function isPhone () {
     const data = navigator.userAgentData
-    return (typeof data === 'object' && data !== null && data.mobile === true) || /Mobi/.test(String(navigator.userAgent))
+    const agent = String(navigator.userAgent)
+    if ((typeof data === 'object' && data !== null && data.mobile === true) || /Mobi|Android|iPad/.test(agent)) return true
+    return /Macintosh/.test(agent) && Number(navigator.maxTouchPoints) > 1
+  }
+
+  /** Whether this load of the page is itself a reload, as the page asks for one: a page that nobody can see never starts the site by a reload twice in a row. */
+  function reloaded () {
+    try { return performance.getEntriesByType('navigation')[0]?.type === 'reload' } catch (error) { return false }
   }
 
   /** A link. It opens where it is, whatever `<base target>` the site has; the download one leaves without telling its host which site sent the visitor. */
@@ -359,11 +370,15 @@
       ui = buildCard()
       render()
     }
-    /** Where the page cannot be shown, the site starts: Continue's choice is recorded and the document is loaded again. */
+    /**
+     * Where the page cannot be shown, the site starts: Continue's choice is recorded and the document is loaded again, once, and only
+     * where the choice was kept and this load is not itself a reload that came back here. Otherwise a visitor who cannot be shown the
+     * page and cannot have the site started sees a blank page, which does less harm than a reload that never ends.
+     */
     const release = () => {
       if (!held || released) return
       released = true
-      if (memory.write('continue')) window.location.reload()
+      if (memory.write('continue') && !reloaded()) window.location.reload()
     }
 
     /**

@@ -394,3 +394,36 @@ describe('a phone', () => {
     expect(ids(page)).toContain('copy')
   })
 })
+
+describe('a tablet', () => {
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
+  const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36'
+  const LINUX = 'Mozilla/5.0 (X11; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0'
+
+  it.each([
+    ['an Android tablet in Chrome, which says no Mobile', { userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36', mobile: false, touchPoints: 5 }],
+    ['an Android tablet in Chrome that reports nothing of its form', { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36', touchPoints: 10 }],
+    ['an Android tablet in Firefox', { userAgent: 'Mozilla/5.0 (Android 14; Tablet; rv:150.0) Gecko/150.0 Firefox/150.0', touchPoints: 5 }],
+    ['an iPad that names itself a Mac and has touch points', { userAgent: MAC, touchPoints: 5 }],
+    ['an iPad of a system that names it', { userAgent: 'Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1 Safari/604.1', touchPoints: 5 }]
+  ] as Array<[string, PageOptions]>)('is told what a phone is told, with the download address that names the link: %s', (_name, options) => {
+    const page = shown(options)
+    expect(labels(page)).toEqual(['download:Download Orivon', 'continue:Continue in this browser. It may not work here.'])
+    expect(page.controls()[0]).toMatchObject({ tag: 'a', href: `${DOWNLOAD}#open=vitalik.eth`, rel: 'noreferrer', referrerpolicy: 'no-referrer' })
+    expect(page.all().some((node) => (node.getAttribute('href') ?? '').startsWith('orivon:'))).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it.each([
+    ['a Mac, which has no touch points', { userAgent: MAC, touchPoints: 0 }],
+    ['a Mac in a browser that does not say how many touch points it has', { userAgent: MAC }],
+    ['a Windows computer with a touch screen', { userAgent: WINDOWS, touchPoints: 10 }],
+    ['a Linux computer with a touch screen', { userAgent: LINUX, touchPoints: 10 }],
+    ['a Chromebook with a touch screen', { userAgent: 'Mozilla/5.0 (X11; CrOS x86_64 15917.71.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36', mobile: false, touchPoints: 10 }]
+  ] as Array<[string, PageOptions]>)('stays a computer and is offered Open in Orivon: %s', (_name, options) => {
+    const page = shown(options)
+    expect(ids(page)[0]).toBe('open')
+    expect(page.controls()[0]?.href).toBe(OPEN)
+  })
+})
+

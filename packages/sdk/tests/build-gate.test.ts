@@ -14,7 +14,7 @@ import { BUILT, ENV, built, handBuilt, pagesBuilt, pagesCopy, snapshotOf, treeOf
 vi.setConfig({ testTimeout: 60_000 })
 
 /** What the project of three pages makes with the visitor page: the bundle hash moves when a file of `@orivon/site`'s gate/ does, or the form of the addresses `build` writes into a page (its tags, its link to the manifest, the files that hold a moved script) does, on purpose. */
-const PAGES_BUNDLE_LINE = 'Bundle sha256:614c2be33b5d50fbb7e7fc375f16abad67116c11c179c74507fdc5c35ac99b8f · 16 files · 67269 bytes'
+const PAGES_BUNDLE_LINE = 'Bundle sha256:364d132f259018f60afc5f438c84add383b065c3c9b0bae739b70947d63ce448 · 16 files · 68874 bytes'
 /** The committed project with one page, with the gate off, as it was before the visitor page: its hash must not move. */
 const BEFORE_LINE = 'Bundle sha256:6fa643e7d7368a3b5545e3467fa83c0a96dfbb40a5866ff53681b93858ecebb6 · 5 files · 661 bytes'
 const VISITOR_LINE = 'Visitor page on 3 pages (mode page): a browser that is not Orivon is told what this site needs'
