@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { devPortOf } from '../src/config.ts'
 import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
-import { DEV_PAGE_TEXT, ENV, fakeProject, handClock, hasIpv6Loopback, holdPort, serve, siteProject, spyingSpawn, start, unusedPort } from './dev-site-support.ts'
+import { DEV_PAGE_TEXT, ENV, fakeCommand, fakeProject, handClock, hasIpv6Loopback, holdPort, serve, siteProject, spyingSpawn, start, unusedPort } from './dev-site-support.ts'
 
 const IPV6 = await hasIpv6Loopback()
 const DOCUMENT = { 'sec-fetch-dest': 'document', accept: 'text/html,application/xhtml+xml,*/*;q=0.8' }
@@ -151,6 +151,60 @@ describe('dev --no-run: a dev server somebody else started', () => {
     clock.fire()
     expect(started.out.some((line) => line.startsWith('Still waiting'))).toBe(false)
     await started.stop()
+  })
+})
+
+describe('dev in a project with a build: something already answers at dev.url', () => {
+  it('names the address and what to do, starts nothing and listens on nothing, when another program is already there', async () => {
+    const dev = await unusedPort()
+    const other = await serve(dev)
+    const spawned = spyingSpawn()
+    const root = fakeProject(dev, '--record record.json')
+    const started = await start(root, [], { spawn: spawned.spawn })
+    expect(await started.done).toBe(1)
+    expect(started.out).toEqual([`problem orivon-sdk.json: ${words.devAddressTaken(URL_OF(dev))}`])
+    expect(started.err).toEqual([])
+    expect(started.port).toBeUndefined()
+    expect(spawned.calls).toEqual([])
+    expect(existsSync(join(root, 'record.json'))).toBe(false)
+    await other.close()
+  })
+
+  it('says to stop it, or to use --no-run when it is the project\'s own dev server, and names the address as written', () => {
+    const said = words.devAddressTaken('http://localhost:5173')
+    expect(said).toContain('http://localhost:5173')
+    expect(said).toContain('--no-run')
+    expect(said).toContain('stop')
+  })
+
+  it.skipIf(!IPV6)('takes a program on ::1 for an answer at a dev.url on localhost, as the wait does (skipped where this computer has no ::1)', async () => {
+    const dev = await unusedPort()
+    await serve(dev, '::1')
+    const spawned = spyingSpawn()
+    const started = await start(fakeProject(dev), [], { spawn: spawned.spawn })
+    expect(await started.done).toBe(1)
+    expect(started.out).toEqual([`problem orivon-sdk.json: ${words.devAddressTaken(URL_OF(dev))}`])
+    expect(spawned.calls).toEqual([])
+  })
+
+  it('does not look for an answer with --no-run: the dev server is expected there, and the command goes on', async () => {
+    const dev = await unusedPort()
+    await serve(dev)
+    const started = await start(fakeProject(dev), ['--no-run'])
+    await started.line(openLine)
+    expect(started.out).toEqual([words.devAnswersAt(URL_OF(dev)), words.devOpen(`http://127.0.0.1:${String(started.port)}`, false)])
+    expect(await started.stop()).toBe(0)
+  })
+
+  it('starts the dev server when nothing answers there, and the port it names is free again once the command has ended', async () => {
+    const dev = await unusedPort()
+    const first = await start(fakeProject(dev))
+    await first.line(openLine)
+    expect(await first.stop()).toBe(0)
+    const second = await start(fakeProject(dev))
+    await second.line(openLine)
+    expect(second.out[0]).toBe(words.devStarting(fakeCommand(dev)))
+    expect(await second.stop()).toBe(0)
   })
 })
 

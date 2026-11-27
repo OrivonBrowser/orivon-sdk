@@ -10,7 +10,7 @@ import { startDevProxy } from '../dev/proxy.ts'
 import type { DevProxy } from '../dev/proxy.ts'
 import { startServer } from '../dev/server-process.ts'
 import type { Ended, ServerProcess, Spawner } from '../dev/server-process.ts'
-import { waitForAddress } from '../dev/wait.ts'
+import { accepts, waitForAddress } from '../dev/wait.ts'
 import type { Clock } from '../dev/wait.ts'
 import { interrupts } from '../interrupt.ts'
 import type { Io } from '../main.ts'
@@ -105,6 +105,12 @@ export async function runSite (parsed: Parsed, io: Io, project: SiteProject, opt
     return 1
   }
   const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }
+  // A dev server started where another program answers moves to the next port, and the proxy would serve that program as the site.
+  if (!parsed.switches.has('no-run') && await accepts(new URL(config.dev.url), ending.signal)) {
+    ending.release()
+    io.out(words.findingLine(problem(file, words.devAddressTaken(config.dev.url))))
+    return 1
+  }
   const wanted = options.port ?? devPortOf(config)
   let proxy: DevProxy
   try {
