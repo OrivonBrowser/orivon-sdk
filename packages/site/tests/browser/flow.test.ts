@@ -111,6 +111,7 @@ inBrowsers('what a visitor does', (run, engine) => {
       await press(visit.page, 'close')
       expect((await snapshot(visit.page)).present).toBe(false)
       await visit.page.reload({ waitUntil: 'load' })
+      // The thing under test: the card stays away. Nothing is expected to happen, so a longer wait on a slow machine cannot fail it.
       await pause(500)
       expect(await ran(visit.page)).toEqual(['external'])
       expect((await snapshot(visit.page)).present).toBe(false)
@@ -140,6 +141,7 @@ inBrowsers('what a visitor does', (run, engine) => {
       await drawn(visit.page)
       await press(visit.page, 'continue')
       await visit.page.locator('orivon-gate .hint', { hasText: 'will not remember' }).waitFor({ timeout: 10000 })
+      // The thing under test: no reload follows. Nothing is expected to happen for this long.
       await pause(1500)
       expect(await ran(visit.page)).toBeUndefined()
       expect((await snapshot(visit.page)).mode).toBe('page')
@@ -173,23 +175,27 @@ inBrowsers('what a visitor does', (run, engine) => {
   })
 
   it('shows a held page once 3 s pass without its stylesheet, unstyled but usable, and styles it when it arrives', async () => {
-    await run({ site: { attributes: ADDRESS, delays: { [SHEET]: 12000 } } }, async (visit) => {
+    // The stylesheet stays on its way until the test lets it go: the page comes after the gate's own wait, however long the machine takes to get there.
+    await run({ site: { attributes: ADDRESS, delays: { [SHEET]: 'held' } } }, async (visit) => {
       const started = Date.now()
       await visit.open('', 'commit')
-      await visit.page.locator('orivon-gate main h1').waitFor({ state: 'visible', timeout: 11000 })
+      await visit.page.locator('orivon-gate main h1').waitFor({ state: 'visible', timeout: 20000 })
       expect(visit.site.sent[SHEET], 'the page came before the stylesheet').toBeUndefined()
+      // The thing under test: the gate waits about 3 s for its stylesheet. A slow machine only makes the wait longer.
       expect(Date.now() - started, 'and not before the wait ended').toBeGreaterThanOrEqual(2700)
       expect((await styleOf(visit.page, ':host', ['position']))['position'], 'the host has no styles yet').toBe('static')
       const bare = await snapshot(visit.page)
       expect(bare.controls.map((control) => control.id)).toEqual(['open', 'continue'])
       expect(bare.focus).toBe('heading')
-      // Firefox and WebKit hold a picture back until every stylesheet of the page has arrived, so theirs would be of the styled page and
-      // is not kept: the failed-stylesheet test below takes their picture of the unstyled one. The fact says how long a picture took and
-      // whether the page was still unstyled after it.
-      const shooting = Date.now()
-      if (family(engine) === 'chromium') await shot(visit, 'page-slow-sheet-bare')
-      else await visit.page.screenshot()
-      fact(engine, 'slow-sheet: a picture of the unstyled page: took ms, and the page was still unstyled after', [Date.now() - shooting, (await styleOf(visit.page, ':host', ['position']))['position'] === 'static'])
+      // Firefox and WebKit hold a picture back until every stylesheet of the page has arrived, so with the stylesheet held theirs would
+      // never come: the failed-stylesheet test below takes their picture of the unstyled page. The fact says how long a picture took
+      // and whether the page was still unstyled after it.
+      if (family(engine) === 'chromium') {
+        const shooting = Date.now()
+        await shot(visit, 'page-slow-sheet-bare')
+        fact(engine, 'slow-sheet: a picture of the unstyled page: took ms, and the page was still unstyled after', [Date.now() - shooting, (await styleOf(visit.page, ':host', ['position']))['position'] === 'static'])
+      }
+      visit.site.release(SHEET)
       await visit.page.waitForFunction(() => getComputedStyle(document.querySelector('orivon-gate') as Element).position === 'fixed', null, { timeout: 20000 })
       expect((await styleOf(visit.page, 'main', ['background-color']))['background-color']).toBe('rgb(255, 255, 255)')
       await shot(visit, 'page-slow-sheet-styled')
@@ -212,23 +218,26 @@ inBrowsers('what a visitor does', (run, engine) => {
   })
 
   it('lets a visitor go on while the stylesheet is still on its way', async () => {
-    await run({ site: { attributes: ADDRESS, delays: { [SHEET]: 12000 } } }, async (visit) => {
+    await run({ site: { attributes: ADDRESS, delays: { [SHEET]: 'held' } } }, async (visit) => {
       await visit.open('', 'commit')
-      await visit.page.locator('orivon-gate main h1').waitFor({ state: 'visible', timeout: 11000 })
+      await visit.page.locator('orivon-gate main h1').waitFor({ state: 'visible', timeout: 20000 })
       expect(visit.site.sent[SHEET], 'the page came before the stylesheet').toBeUndefined()
       await press(visit.page, 'continue')
-      await visit.page.waitForFunction(() => (window as unknown as { __siteRan?: string[] }).__siteRan !== undefined, null, { timeout: 20000 })
+      await visit.page.waitForFunction(() => (window as unknown as { __siteRan?: string[] }).__siteRan !== undefined, null, { timeout: 20000, polling: 100 })
       expect(await ran(visit.page)).toEqual(['external'])
     })
   })
 
   it('makes a card wait for its stylesheet, while the site runs', async () => {
-    await run({ site: { attributes: CARD, delays: { [SHEET]: 12000 } } }, async (visit) => {
+    await run({ site: { attributes: CARD, delays: { [SHEET]: 'held' } } }, async (visit) => {
       await visit.open('', 'commit')
-      await visit.page.waitForFunction(() => (window as unknown as { __siteRan?: string[] }).__siteRan !== undefined, null, { timeout: 20000 })
+      // The stylesheet is held, so the engine may run no animation frame: the wait polls on a timer.
+      await visit.page.waitForFunction(() => (window as unknown as { __siteRan?: string[] }).__siteRan !== undefined, null, { timeout: 20000, polling: 100 })
+      // The thing under test: nothing is drawn for longer than a page waits (3 s). The stylesheet is held, so no machine can end the wait for it.
       await pause(4500)
       expect(visit.site.sent[SHEET], 'the stylesheet had not been sent').toBeUndefined()
       expect(await visit.page.locator('orivon-gate aside').count(), 'the card before its stylesheet').toBe(0)
+      visit.site.release(SHEET)
       expect((await drawn(visit.page, 'card', 20000)).mode).toBe('card')
     })
   })

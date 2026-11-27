@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { driver, fact, family, inBrowsers } from './driver.ts'
-import type { Page } from './driver.ts'
+import type { Page, Visit } from './driver.ts'
 import { serveSite } from './site.ts'
 import { drawn, pause, press, ran, snapshot, spread } from './view.ts'
 import type { Snapshot } from './view.ts'
@@ -18,9 +18,17 @@ const DOWNLOAD = 'https://latest.orivonstack.com/**'
 const NEVER = (name: string): string => `(window.__siteRan = window.__siteRan || []).push(${JSON.stringify(name)})\n`
 const SHEET = '/orivon/gate/gate.css'
 const KEY = 'orivon-gate:state:'
-/** A parser-blocking script of the site that takes 2.5 s: a document still being read when an `async` gate runs. */
-const SLOW = { files: { '/slow.js': NEVER('slow') }, delays: { '/slow.js': 2500 } }
+/** A parser-blocking script of the site, which the parser cannot pass until it arrives: a document still being read. */
+const SLOW_FILES = { '/slow.js': NEVER('slow') }
 const HEAD_SLOW = '<script src="/site.js"></script>\n<script src="/slow.js"></script>'
+/** What the document was doing when the gate started, taken where the gate makes its shadow root, which is the first thing it does. */
+const GATE_STARTS = 'const attach = Element.prototype.attachShadow; Element.prototype.attachShadow = function (init) { if (window.__gateStarted === undefined) window.__gateStarted = document.readyState; return attach.call(this, init) }'
+/**
+ * Keeps every timer of a second or more from ever firing, and lists them in `window.__held`. In a held page the one such timer is the
+ * gate's wait for its stylesheet (3 s), which would draw the page whatever the test is doing: this keeps the page undrawn for as long
+ * as the test looks.
+ */
+const HOLD_LONG_TIMERS = 'window.__held = []; const set = window.setTimeout; window.setTimeout = function (fn, ms, ...args) { if (ms >= 1000) { window.__held.push(ms); return 0 } return set.call(this, fn, ms, ...args) }'
 const VIOLATIONS = 'window.__violations = []; document.addEventListener("securitypolicyviolation", (event) => window.__violations.push(event.violatedDirective + " " + event.blockedURI))'
 
 /** What the gate drew first, page or card, once it has: waits for it and reads it. */
@@ -32,6 +40,23 @@ async function firstDrawn (page: Page, timeout = 12000): Promise<Snapshot> {
 const children = (page: Page): Promise<string[]> => page.evaluate(() => [...document.documentElement.children].map((node) => node.localName))
 const count = (page: Page): Promise<number> => page.evaluate(() => document.querySelectorAll('orivon-gate').length)
 
+const startedAt = (page: Page): Promise<string | undefined> => page.evaluate(() => (window as unknown as { __gateStarted?: string }).__gateStarted)
+
+/**
+ * Keeps the document unread (the parser waits for `/slow.js`) until the gate has started, then lets `/slow.js` go. Chromium runs an
+ * async script as soon as it arrives, so there the gate starts with the document being read, which the test waits for and checks.
+ * Firefox and WebKit keep such a script until the parser is free, so the gate cannot start before the document is read: it is let go
+ * at once there, and `startedAt` says what the document was doing when the gate started.
+ */
+async function startedWhileReading (visit: Visit): Promise<void> {
+  if (family(visit.engine) === 'chromium') {
+    // Interval polling: the default polls on animation frames, which the engine may not run for a page held by a script it waits for.
+    await visit.page.waitForFunction(() => (window as unknown as { __gateStarted?: string }).__gateStarted !== undefined, null, { timeout: 20000, polling: 100 })
+    expect(await startedAt(visit.page), 'the document when the gate started').toBe('loading')
+  }
+  visit.site.release('/slow.js')
+}
+
 /** The visitor sees nothing the gate drew, yet the site has not started: what a blank page is. */
 async function siteStarted (page: Page, timeout = 12000): Promise<boolean> {
   return page.waitForFunction(() => (window as unknown as { __siteRan?: string[] }).__siteRan !== undefined, null, { timeout }).then(() => true, () => false)
@@ -41,10 +66,12 @@ inBrowsers('a hold told true', (run, engine) => {
   // ---- A script the parser did not write holds nothing ----
 
   it('holds nothing for an async gate tag that runs while the document is still being read: the site runs, the card shows, no page', async () => {
-    await run({ site: { attributes: `async ${ADDRESS}`, head: HEAD_SLOW, ...SLOW } }, async (visit) => {
+    await run({ site: { attributes: `async ${ADDRESS}`, head: HEAD_SLOW, files: SLOW_FILES, delays: { '/slow.js': 'held' } }, init: [GATE_STARTS] }, async (visit) => {
       await visit.open('', 'commit')
+      await startedWhileReading(visit)
       const seen = await firstDrawn(visit.page)
       fact(engine, 'async tag: what the gate drew, and whether the site ran', [seen.mode, (await ran(visit.page)) !== undefined])
+      fact(engine, 'async tag: the document when the gate started', await startedAt(visit.page))
       expect(seen.mode).toBe('card')
       expect(await visit.page.locator('orivon-gate main').count()).toBe(0)
       expect(await visit.page.evaluate(() => document.querySelector('plaintext') !== null)).toBe(false)
@@ -62,18 +89,22 @@ inBrowsers('a hold told true', (run, engine) => {
       `<script>var tag = document.createElement('script'); tag.src = '/orivon/gate/gate.js'; tag.setAttribute('data-address', 'mysite.eth'); document.head.appendChild(tag)</script>`,
       HEAD_SLOW, '</head><body><h1>The Marker Site</h1><p>Real content</p></body></html>'
     ].join('\n')
-    await run({ site: { html: loader, ...SLOW } }, async (visit) => {
+    await run({ site: { html: loader, files: SLOW_FILES, delays: { '/slow.js': 'held' } }, init: [GATE_STARTS] }, async (visit) => {
       await visit.open('', 'commit')
+      await startedWhileReading(visit)
       const seen = await firstDrawn(visit.page)
       fact(engine, 'inserted tag: what the gate drew, and whether the site ran', [seen.mode, (await ran(visit.page)) !== undefined])
+      fact(engine, 'inserted tag: the document when the gate started', await startedAt(visit.page))
       expect(seen.mode).toBe('card')
       expect(await visit.page.locator('orivon-gate main').count()).toBe(0)
       expect(await ran(visit.page)).toContain('external')
     })
     const moduleHtml = loader.replace(/<script>var tag[^]*?<\/script>/, '<script type="module" src="/orivon/gate/gate.js" data-address="mysite.eth"></script>')
-    await run({ site: { html: moduleHtml, ...SLOW } }, async (visit) => {
+    // The document is read slowly here and `open` waits for it to be read, so no timer of the test runs against this delay.
+    await run({ site: { html: moduleHtml, files: SLOW_FILES, delays: { '/slow.js': 2500 } } }, async (visit) => {
       await visit.open()
       await visit.page.waitForLoadState('load')
+      // The thing under test: a module tag does nothing, however long the page is looked at.
       await pause(900)
       fact(engine, 'module tag: gate objects, site ran', [await count(visit.page), (await ran(visit.page)) !== undefined])
       expect(await visit.page.locator('orivon-gate main').count()).toBe(0)
@@ -100,6 +131,7 @@ inBrowsers('a hold told true', (run, engine) => {
       fact(engine, `hidden by ${_name}: the site started by itself`, started)
       expect(started).toBe(true)
       expect(await visit.page.evaluate((key: string) => sessionStorage.getItem(key), KEY)).toBe('continue')
+      // The thing under test: no reload follows the one that started the site. Nothing is expected to happen for this long.
       await pause(900)
       expect(visit.site.requests.filter((request) => request.path === '/').length, 'one load and one reload').toBe(2)
       expect(await ran(visit.page)).toEqual(['external'])
@@ -137,6 +169,7 @@ inBrowsers('a hold told true', (run, engine) => {
     await run({ site: { attributes: ADDRESS, before: '<style>orivon-gate { display: none !important; visibility: hidden !important; opacity: 0 !important }</style>' } }, async (visit) => {
       await visit.open()
       await drawn(visit.page)
+      // The thing under test: a page that is shown never starts the site. Nothing is expected to happen for this long.
       await pause(2500)
       expect(await ran(visit.page)).toBeUndefined()
       expect(visit.site.requests.filter((request) => request.path === '/').length).toBe(1)
@@ -216,6 +249,7 @@ inBrowsers('a hold told true', (run, engine) => {
     await run({ site: { attributes: CARD }, init: [remover] }, async (visit) => {
       await visit.open()
       await visit.page.waitForLoadState('load')
+      // The thing under test: it puts itself back a few times and then stops. Nothing is expected to happen after that.
       await pause(900)
       const appeared = await visit.page.evaluate(() => (window as unknown as { __appeared: number }).__appeared)
       fact(engine, 'a page that removes the gate each time: it appeared', appeared)
@@ -232,6 +266,7 @@ inBrowsers('a hold told true', (run, engine) => {
       await visit.open()
       await drawn(visit.page, 'card')
       await press(visit.page, 'close')
+      // The thing under test: the gate stays out. Nothing is expected to happen for this long.
       await pause(800)
       expect(await count(visit.page)).toBe(0)
       expect(await visit.page.evaluate((key: string) => sessionStorage.getItem(key), KEY)).toBe('closed')
@@ -250,6 +285,7 @@ inBrowsers('a hold told true', (run, engine) => {
       await visit.page.locator('orivon-gate aside[data-state="unsure"]').waitFor({ timeout: 20000 })
       await visit.page.evaluate(() => { history.pushState(null, '', '/docs/b') })
       await press(visit.page, 'again')
+      await visit.page.waitForFunction(() => JSON.parse(sessionStorage.getItem('hrefs') ?? '[]').length >= 2)
       const clicks: Array<[string, boolean]> = await visit.page.evaluate(() => JSON.parse(sessionStorage.getItem('hrefs') ?? '[]'))
       fact(engine, 'links followed after the address changed, and whether each click was the visitor\'s', clicks)
       const hrefs = clicks.map(([href]) => href).filter((href, at, all) => href !== all[at - 1])
@@ -272,9 +308,14 @@ inBrowsers('a hold told true', (run, engine) => {
   })
 
   it('shows no source of the site, in any engine, while the document is still being read and the stylesheet is on its way', async () => {
-    await run({ site: { attributes: ADDRESS, delays: { [SHEET]: 6000 }, stall: { after: '</body>', ms: 4500 } } }, async (visit) => {
+    // Three things end this state by themselves, and the test holds each: the rest of the document (`stall`), the stylesheet (`delays`)
+    // and the gate's own 3 s wait for it, which would draw the page. Each stays held for as long as the test looks, whatever the load.
+    await run({ site: { attributes: ADDRESS, delays: { [SHEET]: 'held' }, stall: { after: '</body>' } }, init: [HOLD_LONG_TIMERS] }, async (visit) => {
       await visit.open('', 'commit')
-      await visit.page.waitForFunction(() => document.querySelector('plaintext') !== null, null, { timeout: 10000 })
+      // Interval polling, for a document that is still being read: the default waits for animation frames, which the engine may not run for it.
+      await visit.page.waitForFunction(() => document.querySelector('plaintext') !== null, null, { timeout: 20000, polling: 100 })
+      expect(await visit.page.evaluate(() => (window as unknown as { __held: unknown[] }).__held.length), 'the gate waits for its stylesheet on a timer, which the test holds').toBeGreaterThan(0)
+      // The thing under test: no source shows. Nothing is expected to happen for this long.
       await pause(900)
       const text = await visit.page.evaluate(() => {
         const node = document.querySelector('plaintext')
@@ -301,7 +342,8 @@ inBrowsers('a hold told true', (run, engine) => {
       fact(engine, 'pages after Open in Orivon with a base target of _blank', visit.context.pages().length)
       expect(visit.context.pages()).toHaveLength(1)
       await press(visit.page, 'download')
-      const left = await visit.page.waitForURL(DOWNLOAD, { timeout: 8000 }).then(() => true, () => false)
+      // The press no longer waits for the navigation it starts, so this wait covers it: it waits for something that will happen.
+      const left = await visit.page.waitForURL(DOWNLOAD, { timeout: 20000 }).then(() => true, () => false)
       fact(engine, 'Download Orivon with a base target of _blank: left the page, tabs', [left, visit.context.pages().length])
       expect(left).toBe(true)
       expect(visit.context.pages()).toHaveLength(1)

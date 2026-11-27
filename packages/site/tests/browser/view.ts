@@ -71,7 +71,7 @@ export async function snapshot (page: Page): Promise<Snapshot> {
  * Waits for the page (`main`) or the card (`aside`) to be drawn and at rest, then reads it. The box slides in over a few frames, and a
  * place read while it moves is not the place it keeps, so every animation of the gate that ends is waited for.
  */
-export async function drawn (page: Page, kind: 'page' | 'card' = 'page', timeout = 15000): Promise<Snapshot> {
+export async function drawn (page: Page, kind: 'page' | 'card' = 'page', timeout = 30000): Promise<Snapshot> {
   await page.locator(kind === 'page' ? 'orivon-gate main h1' : 'orivon-gate aside').first().waitFor({ state: 'visible', timeout })
   await page.evaluate(async () => {
     const root = document.querySelector('orivon-gate')?.shadowRoot
@@ -150,9 +150,13 @@ export async function styleOf (page: Page, selector: string, properties: string[
   }, [selector, properties, pseudo ?? null])
 }
 
-/** Presses the control with `data-id` or the tool with a class, as a visitor does. */
+/**
+ * Presses the control with `data-id` or the tool with a class, as a visitor does, and returns once the click is made. It does not wait
+ * for what the browser does with a link afterwards: for `orivon:` there is no program to handle it, the navigation never commits, and
+ * the driver would wait for it until the click times out. A test waits for the state it names.
+ */
 export async function press (page: Page, name: string): Promise<void> {
-  await page.locator(`orivon-gate [data-id="${name}"], orivon-gate .${name}`).first().click({ timeout: 10000 })
+  await page.locator(`orivon-gate [data-id="${name}"], orivon-gate .${name}`).first().click({ timeout: 30000, noWaitAfter: true })
 }
 
 /** Sleeps in the test, for waits that are the thing under test. */
