@@ -2,8 +2,7 @@
 
 A built Web3site carries these files so that a visitor whose browser is not Orivon is told what the site needs and can open it in Orivon, in place of a
 page that cannot run. Inside Orivon, and in a frame, the gate does nothing. MIT-licensed, like the rest of `@orivon/site`. **Provisional**: it is tested
-against a fake page and in Chromium, Firefox and WebKit ([Tests](#tests)). The wait before "Did Orivon open?" is 2.5 s (`WAIT_MS` in `core.js`) and
-`MEASURED`, the rows where the download starts by itself, is empty: no browser and system is measured against a real Orivon yet.
+against a fake page and in Chromium, Firefox and WebKit ([Tests](#tests)); no browser and system is measured against a real Orivon yet ([Not measured](../tests/README.md#not-measured)).
 `orivon-sdk build` copies these files into a built site and places the tags and the `noscript.html` text in every page, as the next section says.
 
 | File | What it is |
@@ -27,6 +26,10 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 
 - **Where:** after `<meta charset>`, `<base>`, `<title>`, the `og:` tags and the icons; before the first other `<script>`, `modulepreload` and stylesheet. The
   gate keeps the parsed title and tags as they are, so link previews are unchanged.
+- **The addresses** of the two tags are written as the page writes its own files: relative (`orivon-gate/core.js`, `../orivon-gate/core.js` from a folder)
+  or from the root (`/orivon-gate/core.js`). The relative form holds under any path, a gateway's `/ipfs/<cid>/` included, and fails where the page is
+  answered at an address that names no file (`/inbox/42`); the root form holds at every such address and fails under a path. `orivon-sdk build` writes the
+  root form into a page whose own scripts or style sheets are written from the root, which a path loses already, and the relative form into every other.
 - **`noscript.html`** goes in `<body>`, as it is.
 - **`gate.js`** finds `gate.css` and `orivon-mark.png` beside itself, from its own address, so the folder can sit under any path, an IPFS path gateway's
   `/ipfs/<cid>/` included. The site's Content Security Policy must allow its own scripts, styles and images, which any policy that lets the site load its
@@ -49,23 +52,25 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 | After the card was closed | The page again: only Continue takes the page away | Nothing |
 
 - **The page** says "You are accessing a Web3site" and has **Open in Orivon**, a link to `orivon:open?u=<address>` drawn as a button, and a text button to
-  continue. The states are core.js's: opening, "Orivon is opening <name>. You can close this tab." (with Download Orivon, Try again and Continue), "Did Orivon
-  open?" and "Orivon is not installed". Each change is announced through one `role="status"` element. There is no close control and Escape does nothing.
-  The page stands in the middle of the window, a little above its middle; where the window is shorter than the page, it starts at the top and scrolls.
+  continue. The states and their words are core.js's, listed in [the visitor page](../../../docs/visitor-page.md#what-a-visitor-sees). Each change is announced
+  through one `role="status"` element. There is no close control and Escape does nothing.
 - **Without an address to hand over** (an ordinary domain with no `data-address`, or an address the browser would refuse) it offers **Download Orivon** and
   **Copy this address**; where the clipboard is refused, the address is shown selected, from its start, in a read-only field.
-- **A phone** (`navigator.userAgentData.mobile`, else `Mobi` in the user agent) goes straight to the download address, which says to open the address on a
-  computer; the `orivon:` link is not tried.
+- **A phone or a tablet** (`userAgentData.mobile`, `Mobi`, `Android` or `iPad` in the user agent, or a Mac user agent with touch points: an iPad names itself a Mac)
+  goes straight to the download address, which says to open the address on a computer; the `orivon:` link is not tried. A computer with a touch screen is a
+  computer, and so is an Android browser that asks for the desktop site.
 - **Continue** records the choice and loads the page again, so the site starts as it would have. Where nothing can remember it (session storage and the
-  history marker both refused) the page says so and does not reload into itself.
+  history marker both refused, or session storage full and holding an older choice) the page says so and does not reload into itself.
 - **The card** shows "This Web3site works best in Orivon.", **Open in Orivon** and a fold control, at the bottom right whatever the direction of the page. It
   covers at most a third of the height of a short screen and does not take the focus. It goes into the document after `<body>` once it has been read, and
   puts itself back (three times at most) where a page that renders the whole document, or a new `<html>`, takes it out; its own close button is the one
   thing that keeps it out.
-- **A held page** shows once its stylesheet has loaded or failed, or after 3 s without either (a slow connection then shows the text unstyled, and
-  styled as soon as the sheet arrives); the card always waits for its sheet. It adds a viewport tag when the site has none. Where nothing of it is
+- **A held page** shows once its stylesheet has loaded or failed, or after 3 s without either (shown unstyled, and styled as soon as the sheet
+  arrives); the card always waits for its sheet. It adds a viewport tag when the site has none. Where the browser reports none of it as
   shown once drawn (a style of the visitor's own or of the site's hides the host or its `<html>`, or something took the host out of the document),
-  the site starts as after Continue, and the tab records the same choice.
+  the site starts as after Continue, by one reload, and the tab records the same choice. Where that choice cannot be kept, or this load is itself a reload,
+  nothing reloads and the visitor sees a blank page, which does less harm than a reload that never ends. A hiding the browser does not report (a clip, a
+  scale of zero, a size of zero, an element on top) is not seen: that page stays blank.
 - **A gate that cannot hold the site** shows the card and no page: one loaded after the document was parsed (a `defer` tag), or that the parser did not
   write (an `async` tag, one another script inserted), whose `document.write` changes nothing. A module tag has no `document.currentScript`: the gate
   does nothing.
@@ -76,15 +81,15 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
   that write makes is there. Browsers still request the site's files ahead of the parse (the preload scanner) and never run them. A site that sets
   `require-trusted-types-for 'script'` gets the write through a Trusted Types policy named `orivon-gate`, which hands out that one constant: a
   `trusted-types` list that omits the name makes the browser refuse it, and the gate then leaves the site running, as if it were absent; without
-  the requirement the write is plain and held, and each load reports a violation of the policy. The gate never calls `window.stop()`: Chromium
-  draws nothing after it.
+  the requirement the write is plain and held, and each load reports a violation of the policy. The gate never calls `window.stop()`.
 - **A crawler that runs scripts** reads the visitor page, not the site, in `page` mode; in `card` mode it reads the site.
 
 ## What it stores, and the two addresses
 
 - **Stored:** `sessionStorage['orivon-gate:state:<mount>']` is `continue` or `closed`, where `<mount>` is the path-gateway path of the site or `data-mount`.
   The mount keeps two sites on one gateway origin apart as a convenience, not a boundary: another page of that origin can write the choice. Where session
-  storage throws, the same key is kept as a marker in `history.state`, which a reload keeps; an object the site put there stays beside it. Nothing else is
+  storage throws, or is full and will not take the choice, the same key is kept as a marker in `history.state`, which a reload keeps and a read prefers;
+  an object the site put there stays beside it. It lasts for that history entry, not the tab: a link to another page of the site shows the page again. Nothing else is
   stored, and no cookie is set.
 - **The address handed over** is the one the visitor is on when it maps (`<name>.eth.limo`, `.eth.link`, a subdomain or path IPFS or IPNS gateway, an IPNS name
   that is a `.eth` name as that name, a `.eth` host), else `data-address`, with the path, query and fragment, and without the mount.
@@ -99,8 +104,8 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 
 ## What it never does
 
-It never changes the site's title, `og:` tags or icons, never makes a request to any host but the site's own, and never stores anything but the choice above.
-It writes no markup as text, runs no text as code, leaves nothing on `window`, listens for no key and does not count `beforeunload` as a sign that Orivon
+It never changes the site's title, `og:` tags or icons, never makes a request to any host but the site's own, never stores anything but the choice above,
+writes no markup as text, runs no text as code, leaves nothing on `window`, listens for no key and does not count `beforeunload` as a sign that Orivon
 opened. An exception (a refused shadow root, a missing first script, a page that cannot be written to) leaves the site loading as if the gate were absent; an
 exception after the site was held starts the site through Continue.
 

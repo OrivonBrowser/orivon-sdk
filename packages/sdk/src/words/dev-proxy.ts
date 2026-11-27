@@ -1,6 +1,6 @@
 // What the proxy in front of a project's dev server says: in the log of `dev`, and to a browser when the dev server cannot answer.
 // A sentence about a page starts with what the page's finding line names, as the sentences of words/build.ts do.
-import { LOOPBACK_NAMES, NOT_IN_ORIVON, shown } from './shared.ts'
+import { LOOPBACK_NAMES, NOT_IN_ORIVON, counted, shown } from './shared.ts'
 
 const AS_IT_CAME = `so it was sent as it came: an inline script or an on... attribute in it ${NOT_IN_ORIVON}`
 
@@ -8,6 +8,11 @@ export const devProxyNotHttp = (address: string): string =>
   `the dev server at ${shown(address)} is not an http address, and the proxy that puts its pages under Orivon's policy speaks http only in this version: run the dev server without https`
 export const devProxyUnreached = (address: string, code: string): string => `the dev server at ${address} did not answer: ${code}`
 export const devProxyAnswers = (address: string): string => `the dev server at ${address} answers again`
+/** The dev server answered, and what it answered is one the proxy cannot write to the browser (a status line or a header that Node refuses): said in place of a dev server that did not answer. */
+export const devProxyUnwritable = (address: string, status: number, code: string): string =>
+  `the dev server at ${address} answered ${String(status)}, but the proxy could not write that answer to the browser (${code}), so a 502 is sent in its place`
+/** Said once, in place of the findings of the pages after the first `pages`: a run prints those of the pages a developer opened first, and no more. */
+export const devProxyFindingsCapped = (pages: number): string => `the proxy has printed findings for ${counted(pages, 'page')}, so it prints no more for other pages in this run`
 export const devProxyNoManifest = 'this project has no manifest to answer with: its manifest source could not be read'
 export const devProxyManifestFailed = (reason: string): string => `the manifest source of this project could not be read: ${reason}`
 export const devProxyFailed = (reason: string): string => `the proxy failed on this request: ${reason}`

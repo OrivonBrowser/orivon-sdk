@@ -40,6 +40,8 @@ export interface SiteOptions {
   html?: string
   /** The page arrives slowly: what comes before the first `after` is sent at once and the rest is held until `site.release('stall')`, or sent `ms` later where a time is given, so a test can look at a document still being read. */
   stall?: { after: string, ms?: number }
+  /** A path with no file is answered 200 with the index's bytes under the type its name asks for, as a gateway that rewrites does: `/inbox/orivon/gate/core.js` is the page, typed as a script. */
+  rewrite?: boolean
 }
 
 export interface Logged { path: string, referer: string | undefined, dest: string | undefined }
@@ -129,7 +131,9 @@ export async function serveSite (options: SiteOptions = {}): Promise<Site> {
     const headers: Record<string, string> = { 'cache-control': 'no-store', ...options.headers }
     const file = inside === undefined ? undefined : files.get(inside)
     // An address with no file extension is a page of the site: the index answers it, as a single-page site's server does.
-    const served = file ?? (inside !== undefined && !/\.[A-Za-z0-9]+$/.test(inside) ? { type: TYPES['html'] as string, body: index } : undefined)
+    const kept = file ?? (inside !== undefined && !/\.[A-Za-z0-9]+$/.test(inside) ? { type: TYPES['html'] as string, body: index } : undefined)
+    const rewritten = kept === undefined && inside !== undefined && options.rewrite === true ? { type: TYPES[/\.([A-Za-z0-9]+)$/.exec(inside)?.[1] ?? ''] ?? (TYPES['html'] as string), body: index } : undefined
+    const served = kept ?? rewritten
     const send = (): void => {
       if (served === undefined) { response.writeHead(404, headers); response.end(); return }
       response.writeHead(200, { ...headers, 'content-type': served.type })

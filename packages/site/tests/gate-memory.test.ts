@@ -147,12 +147,67 @@ describe('where session storage throws', () => {
     expect(memory({ storage: blockedStorage, history }).read()).toBeUndefined()
   })
 
-  it('prefers the storage, and falls back to the marker only when the storage holds nothing', () => {
+  it('reads the marker where the storage holds nothing, and the choice made last where both hold one', () => {
     const storage = new FakeStorage()
     const history = new FakeHistory()
     memory({ storage: blockedStorage, history }).write('closed')
     expect(memory({ storage: () => storage, history }).read()).toBe('closed')
     memory({ storage: () => storage, history }).write('continue')
     expect(memory({ storage: () => storage, history }).read()).toBe('continue')
+  })
+})
+
+describe('the choice that was just made is the choice that is read', () => {
+  const OTHER = { continue: 'closed', closed: 'continue' } as const
+  const refuse = (): never => { throw new Error('QuotaExceededError') }
+  const KEY = 'orivon-gate:state:'
+
+  /** The places a choice can go, and what each holds before it: a full storage may still hold an older value, which it answers and will not change. */
+  const places: Array<[string, (older: string | undefined) => MemoryEnv, boolean]> = [
+    ['a full storage that holds an older value, and a history that takes a marker', (older) => ({ storage: () => ({ getItem: () => older ?? null, setItem: refuse }), history: new FakeHistory(), mount: '' }), true],
+    ['a full storage that holds nothing, and a history that takes a marker', () => ({ storage: () => ({ getItem: () => null, setItem: refuse }), history: new FakeHistory(), mount: '' }), true],
+    ['a storage that ignores a write without a word, and a history that takes a marker', () => ({ storage: () => ({ getItem: () => null, setItem: () => undefined }), history: new FakeHistory(), mount: '' }), true],
+    ['no storage, and a history that takes a marker', () => ({ storage: blockedStorage, history: new FakeHistory(), mount: '' }), true],
+    ['a full storage that holds an older value, and a history that refuses', (older) => ({ storage: () => ({ getItem: () => older ?? null, setItem: refuse }), history: new FakeHistory(null, true), mount: '' }), false],
+    ['a full storage that holds an older value, and a history state the gate cannot add to', (older) => ({ storage: () => ({ getItem: () => older ?? null, setItem: refuse }), history: new FakeHistory('route'), mount: '' }), false],
+    ['a full storage that holds nothing, and a history that refuses', () => ({ storage: () => ({ getItem: () => null, setItem: refuse }), history: new FakeHistory(null, true), mount: '' }), false],
+    ['no storage, and a history that refuses', () => ({ storage: blockedStorage, history: new FakeHistory(null, true), mount: '' }), false],
+    ['no storage and no history', () => ({ storage: blockedStorage, history: undefined as never, mount: '' }), false]
+  ]
+
+  it.each(places.flatMap(([name, env, takes]) => (['continue', 'closed'] as const).map((value) => [name, value, env, takes] as const)))('is read back after a write, or the write says it was not kept: %s, %s', (_name, value, env, takes) => {
+    const older = OTHER[value]
+    const here = env(older)
+    const one = core.createMemory(here)
+    const before = one.read()
+    const kept = one.write(value)
+    expect(kept, 'the write says what a read answers').toBe(one.read() === value)
+    expect(kept).toBe(takes)
+    // A reload makes a new page over the same storage and the same history entry.
+    expect(core.createMemory(here).read()).toBe(kept ? value : before)
+  })
+
+  it('lets a storage that works take the choice over a marker an earlier refused write left in the history entry', () => {
+    const history = new FakeHistory()
+    memory({ storage: blockedStorage, history }).write('continue')
+    const storage = new FakeStorage()
+    const two = memory({ storage: () => storage, history })
+    expect(two.write('closed')).toBe(true)
+    expect(two.read()).toBe('closed')
+    expect(memory({ storage: () => storage, history }).read()).toBe('closed')
+    expect(storage.items.get(KEY)).toBe('closed')
+  })
+
+  it('does not write a marker where the storage took the choice', () => {
+    const history = new FakeHistory()
+    const storage = new FakeStorage()
+    expect(memory({ storage: () => storage, history }).write('continue')).toBe(true)
+    expect(history.replaced).toEqual([])
+  })
+
+  it('says nothing was kept where a storage takes a write and then does not answer it, unless the history keeps it', () => {
+    const lies = { getItem: blockedStorage, setItem: () => undefined }
+    expect(memory({ storage: () => lies, history: new FakeHistory(null, true) }).write('continue')).toBe(false)
+    expect(memory({ storage: () => lies, history: new FakeHistory() }).write('continue')).toBe(true)
   })
 })

@@ -8,7 +8,8 @@ import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
 import { MARKER, eventOf, isWindowEvent, listenerFile } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
-import { baseFolder, folderOf, isManifestLink, leadsTo, leadsToManifest, manifestHref, placeTag, relOf, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
+import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leadsTo, leadsToManifest, manifestHref, placeTag, relOf, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
+import type { AddressForm } from './page-head.ts'
 import { readPage } from './page-read.ts'
 import type { PageElement, ReadPage, Span } from './page-read.ts'
 import { isJavascriptAddress, readsCurrentScript, readsImportMeta, scriptKind } from './page-script.ts'
@@ -19,9 +20,15 @@ export interface PageOptions {
   /**
    * Text placed ahead of the first thing that runs or loads code: the first script, stylesheet, style or preload of one; else before
    * `</head>`. It goes where the link to the manifest goes, on a line of its own when the page is written on several lines. A function is
-   * given the folder, from the site's root, that the page's relative addresses resolve against at that place, a `<base>` included.
+   * given the folder, from the site's root, that the page's relative addresses resolve against at that place, a `<base>` included, and the form
+   * the page's addresses of the SDK's own take.
    */
-  aheadOfCode?: string | ((folder: string) => string)
+  aheadOfCode?: string | ((folder: string, form: AddressForm) => string)
+  /**
+   * The form of the addresses `fitPage` writes of its own, the link to the manifest among them. Left out, the page decides (`addressFormOf`): from the
+   * root where its own files are, relative otherwise. A caller that fits a page at the address of its own file, as the dev proxy does, asks for `relative`.
+   */
+  form?: AddressForm
   /** Text placed first in `<body>`, exactly as given. */
   firstInBody?: string
   /**
@@ -78,6 +85,8 @@ interface State {
   baseDir: string
   /** False when the page's `<base>` leads outside the site: nothing can then be moved, and the page is left as it is. */
   editable: boolean
+  /** The form of the addresses written of the SDK's own: the link to the manifest, the visitor page's tags and the files put beside the page. */
+  form: AddressForm
   tags: Map<PageElement, TagEdit>
   files: Map<string, string>
   found: { at: number, finding: Finding }[]
@@ -120,7 +129,7 @@ function moveScript (state: State, element: PageElement, open: Span): void {
   state.files.set(`${folderAt(state, open.start)}${name}`, body)
   const edit = tagOf(state, element)
   for (const attribute of kind === 'classic' ? ['async', 'defer', 'integrity', 'nonce'] : ['integrity', 'nonce']) if (element.attrs.has(attribute)) edit.remove.add(attribute)
-  edit.add.push(` src="./${encodeURIComponent(name)}"`)
+  edit.add.push(` src="${fileAddress(name, folderAt(state, open.start), state.form)}"`)
   edit.contentEnd = element.close.start
   if (readsCurrentScript(body)) note(state, open.start, hint(state.path, words.pageCurrentScript(line)))
   if (readsImportMeta(body)) note(state, open.start, hint(state.path, words.pageImportMeta(line)))
@@ -184,7 +193,8 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   const folder = folderOf(path)
   const base = page.elements.find((element) => element.html && element.name === 'base' && element.attrs.has('href'))
   const baseDir = base === undefined ? folder : baseFolder(base.attrs.get('href') ?? '', folder)
-  const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, tags: new Map(), files: new Map(), found: [] }
+  const form = options.form ?? addressFormOf(page.elements, base, baseDir)
+  const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, form, tags: new Map(), files: new Map(), found: [] }
   if (base?.open !== undefined && baseDir === undefined) note(state, base.open.start, warning(path, words.pageBaseOutside(page.lineAt(base.open.start), base.attrs.get('href') ?? '')))
 
   const rows: HandlerRow[] = []
@@ -224,7 +234,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
       const at = late ? source.length : page.bodyEnd
       const written = `${folderAt(state, at)}${name}`
       state.files.set(written, file)
-      place(at, `<script src="./${encodeURIComponent(name)}"></script>`, 3)
+      place(at, `<script src="${fileAddress(name, folderAt(state, at), form)}"></script>`, 3)
       note(state, source.length + 1, hint(path, words.pageHandlersMoved(rows.length, written)))
     }
     // The text placed ahead of the code is a script of the site, as a moved script is, and the policy must let the site's own scripts in.
@@ -251,7 +261,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     }
     if (existingLink === undefined) {
       const at = Math.max(page.headEnd, base?.open?.end ?? 0)
-      place(at, `<link rel="orivon-manifest" href="${manifestHref(folderAt(state, at))}">`, 1)
+      place(at, `<link rel="orivon-manifest" href="${manifestHref(folderAt(state, at), form)}">`, 1)
     } else if (existingLink.open !== undefined) {
       const href = existingLink.attrs.get('href') ?? ''
       if (!leadsToManifest(href, folderAt(state, existingLink.open.start))) note(state, existingLink.open.start, warning(path, words.pageManifestLinkElsewhere(page.lineAt(existingLink.open.start), href)))
@@ -259,7 +269,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     if (holdsAlready && loadsPlacedAt !== undefined) note(state, loadsPlacedAt, problem(path, words.pageVisitorTwice(page.lineAt(loadsPlacedAt), options.placedScript ?? '')))
     else if (options.aheadOfCode !== undefined) {
       const at = firstCode?.open?.start ?? page.headEnd
-      place(at, typeof options.aheadOfCode === 'string' ? options.aheadOfCode : options.aheadOfCode(folderAt(state, at)), 0)
+      place(at, typeof options.aheadOfCode === 'string' ? options.aheadOfCode : options.aheadOfCode(folderAt(state, at), form), 0)
     }
     if (options.firstInBody !== undefined && !holdsAlready) splices.push({ from: page.bodyStart, to: page.bodyStart, text: options.firstInBody, rank: 2 })
     for (const [element, edit] of state.tags) if (element.open !== undefined) splices.push(...tagSplices(source, element, element.open, edit))

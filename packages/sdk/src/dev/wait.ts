@@ -1,6 +1,6 @@
 // Waiting for the address of a dev server: it is there when something accepts a connection, tried as the proxy tries it (the
-// name `localhost` on the loopback of each family). There is no deadline: it ends when the address answers or when it is told to,
-// and says once, after ten seconds, where it is waiting.
+// name `localhost` on the loopback of each family), and it says which address accepted. There is no deadline: it ends when the
+// address answers or when it is told to, and says once, after ten seconds, that it is still waiting.
 import { connect } from 'node:net'
 import { reaching, targetOf } from './proxy-upstream.ts'
 
@@ -27,22 +27,24 @@ export interface WaitOptions {
   clock?: Clock
   /** Called once, when the notice time has passed and nothing answered yet. */
   onNotice: () => void
+  /** Called once with the address that accepted the connection (`127.0.0.1` or `::1` for `localhost`), when something does. */
+  onFound?: (address: string) => void
 }
 
-/** One try: whether something accepts a connection at the address, and false when told to stop. */
-export function accepts (address: URL, signal: AbortSignal): Promise<boolean> {
+/** One try: the address that accepted a connection at `address`, and `undefined` when nothing did or when told to stop. */
+export function accepts (address: URL, signal: AbortSignal): Promise<string | undefined> {
   return new Promise((resolve) => {
     const socket = connect(reaching(targetOf(address)))
-    const finish = (answered: boolean): void => {
+    const finish = (at: string | undefined): void => {
       signal.removeEventListener('abort', cancelled)
       socket.destroy()
-      resolve(answered)
+      resolve(at)
     }
-    const cancelled = (): void => { finish(false) }
+    const cancelled = (): void => { finish(undefined) }
     socket.setTimeout(ATTEMPT_MS)
-    socket.once('connect', () => { finish(true) })
-    socket.once('error', () => { finish(false) })
-    socket.once('timeout', () => { finish(false) })
+    socket.once('connect', () => { finish(socket.remoteAddress ?? '') })
+    socket.once('error', () => { finish(undefined) })
+    socket.once('timeout', () => { finish(undefined) })
     signal.addEventListener('abort', cancelled, { once: true })
   })
 }
@@ -60,7 +62,11 @@ export async function waitForAddress (address: URL, options: WaitOptions): Promi
   const cancel = signal.aborted ? (): void => undefined : (options.clock ?? systemClock).after(NOTICE_MS, options.onNotice)
   try {
     while (!signal.aborted) {
-      if (await accepts(address, signal)) return 'answered'
+      const at = await accepts(address, signal)
+      if (at !== undefined) {
+        options.onFound?.(at)
+        return 'answered'
+      }
       await pause(RETRY_MS, signal)
     }
     return 'aborted'

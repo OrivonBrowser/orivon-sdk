@@ -16,12 +16,23 @@ export const previewWhyMoved = 'the entry is in a folder: the address moves ther
 
 const MOST = 100
 
-/** A request target as one line shows it: cut at 100 characters, and anything but printable ASCII written as its code point, so a request cannot write to the terminal. */
-const targetOf = (target: string): string => withCodePoints(target.length > MOST ? `${target.slice(0, MOST)}...(${String(target.length)} chars)` : target)
+/**
+ * A request target as one line shows it, here and in the log of `dev`: cut at 100 characters with their total, and anything but printable ASCII
+ * written as its code point, so a request cannot write to the terminal.
+ */
+export const requestTarget = (target: string): string => withCodePoints(target.length > MOST ? `${target.slice(0, MOST)}...(${String(target.length)} chars)` : target)
 
 /** `GET /about/  200  about/index.html (why)`: the request, what answered it, and why when it is not the file the path names. A refusal names no file. */
 export const previewRequest = (method: string, target: string, status: number, file?: string, why?: string): string =>
-  `${method} ${targetOf(target)}  ${String(status)}${file === undefined ? '' : `  ${file}`}${why === undefined ? '' : ` (${why})`}`
+  `${method} ${requestTarget(target)}  ${String(status)}${file === undefined ? '' : `  ${file}`}${why === undefined ? '' : ` (${why})`}`
+
+/**
+ * What a 404 for a file below a folder means when the site holds that file nearer the root: a page answered at an address of more than one part
+ * (a route such as /inbox/42) that names its own files relative to itself asks for them below that address, where the site holds none, and nothing
+ * shows. Said once a run, after the line of the request, with the file the site does hold.
+ */
+export const previewRelativeFiles = (file: string): string =>
+  `note: the file asked for is not in the site, but ${withCodePoints(file)} is. A page answered at an address of more than one part (a route such as /inbox/42) that writes its own files relative to itself asks for them below that address, where the site holds none, and shows nothing. Write the page's own files from the root (/${withCodePoints(file)}); docs/site-routing.md says more`
 
 /** The body of a refusal, as the browser words its own. */
 export const previewDenied = (reason: string): string => `Orivon: ${reason}`

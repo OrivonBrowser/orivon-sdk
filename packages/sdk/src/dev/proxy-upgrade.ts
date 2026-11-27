@@ -6,11 +6,11 @@ import { connect } from 'node:net'
 import type { Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import * as words from '../words.ts'
-import { reaching } from './proxy-upstream.ts'
-import type { Target } from './proxy-upstream.ts'
+import type { Upstream } from './proxy-upstream.ts'
 
 export interface Reach {
-  answered: () => void
+  /** `at` is the address the dev server answered at, when the connection knows it. */
+  answered: (at?: string) => void
   failed: (code: string) => void
 }
 
@@ -43,8 +43,8 @@ function endGently (socket: Duplex): void {
   socket.end()
 }
 
-export function pipeUpgrade (req: IncomingMessage, browser: Duplex, head: Buffer, target: Target, reach: Reach, hold: (socket: Duplex) => void): void {
-  const upstream: Socket = connect({ ...reaching(target), noDelay: true })
+export function pipeUpgrade (req: IncomingMessage, browser: Duplex, head: Buffer, to: Upstream, reach: Reach, hold: (socket: Duplex) => void): void {
+  const upstream: Socket = connect({ ...to.connecting(), noDelay: true })
   hold(browser)
   hold(upstream)
   let connected = false
@@ -62,12 +62,12 @@ export function pipeUpgrade (req: IncomingMessage, browser: Duplex, head: Buffer
     }
     const code = codeOf(error)
     reach.failed(code)
-    if (browser.writable) browser.end(plainAnswer(502, words.devProxyUnreached(target.label, code)))
+    if (browser.writable) browser.end(plainAnswer(502, words.devProxyUnreached(to.target.label, code)))
     upstream.destroy()
   })
   upstream.on('connect', () => {
     connected = true
-    reach.answered()
+    reach.answered(upstream.remoteAddress)
     const lines = [`${req.method ?? 'GET'} ${req.url ?? '/'} HTTP/${req.httpVersion}`]
     for (let at = 0; at + 1 < req.rawHeaders.length; at += 2) lines.push(`${req.rawHeaders[at] ?? ''}: ${req.rawHeaders[at + 1] ?? ''}`)
     upstream.write(`${lines.join('\r\n')}\r\n\r\n`)

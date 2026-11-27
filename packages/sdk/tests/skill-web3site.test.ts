@@ -261,6 +261,8 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
     ['traps.md', 'something already answers at', 'devAddressTaken', words.devAddressTaken('http://localhost:5173')],
     ['traps.md', 'so nothing was started: stop it, or run orivon-sdk dev --no-run when it is your own dev server', 'devAddressTaken', words.devAddressTaken('http://localhost:5173')],
     ['traps.md', 'Still waiting for a dev server at', 'devWaiting', words.devWaiting('http://localhost:5173')],
+    ['traps.md', 'Still waiting for dev.command', 'devWaitingForCommand', words.devWaitingForCommand('vite', 'http://localhost:5173')],
+    ['traps.md', 'to listen at', 'devWaitingForCommand', words.devWaitingForCommand('vite', 'http://localhost:5173')],
     ['traps.md', 'port 4780 on 127.0.0.1 is in use, so nothing was started', 'devPortInUse', words.devPortInUse(4780)],
     ['traps.md', "Orivon keeps a site's grant for its address, so a changed port asks again", 'devPortInUse', words.devPortInUse(4780)],
     ['traps.md', 'gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon', 'reachVisitorNoAddress', words.reachVisitorNoAddress],

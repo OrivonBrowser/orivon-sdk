@@ -12,7 +12,7 @@ import { pipeline } from 'node:stream'
 import type { BundleFile } from '../bundle/walk.ts'
 import { requestRefusal } from '../host-guard.ts'
 import * as words from '../words.ts'
-import { answerRequest } from './answer.ts'
+import { answerRequest, nearerFile } from './answer.ts'
 import type { Held } from './answer.ts'
 
 export interface ServeOptions {
@@ -71,11 +71,16 @@ function send (res: ServerResponse, status: number, headers: OutgoingHttpHeaders
   res.end(body)
 }
 
-/** Answers one request and says the line to print for it. */
-async function respond (held: Held, inside: string, port: number, req: IncomingMessage, res: ServerResponse): Promise<string> {
+/** What a run has said already: the explanation of a file asked below a route is said once. */
+interface Said {
+  relative: boolean
+}
+
+/** Answers one request and says the lines to print for it: its own, and after it the one explanation a run gives of a file asked below a route. */
+async function respond (held: Held, inside: string, port: number, req: IncomingMessage, res: ServerResponse, said: Said): Promise<string[]> {
   const method = req.method ?? ''
   const target = req.url ?? ''
-  const line = (status: number, file?: string, why?: string): string => words.previewRequest(method, target, status, file, why)
+  const line = (status: number, file?: string, why?: string): string[] => [words.previewRequest(method, target, status, file, why)]
   const refusal = requestRefusal(req.rawHeaders, { foreign: words.previewForeignHost, none: words.previewNoHost, crossSite: words.previewCrossSite })
   if (refusal !== undefined) {
     req.resume()
@@ -90,16 +95,19 @@ async function respond (held: Held, inside: string, port: number, req: IncomingM
     send(res, 400, { 'cache-control': 'no-store' })
     return line(400)
   }
+  const headers = headersOf(req)
   let answer: ReturnType<typeof answerRequest>
   try {
-    answer = answerRequest(held, `http://127.0.0.1:${String(port)}${target}`, headersOf(req))
+    answer = answerRequest(held, `http://127.0.0.1:${String(port)}${target}`, headers)
   } catch {
     send(res, 400, { 'cache-control': 'no-store' })
     return line(400)
   }
   if (answer.status === 404) {
     send(res, 404, base(TEXT), method === 'HEAD' ? undefined : words.previewDenied(answer.reason))
-    return line(404)
+    const nearer = said.relative ? undefined : nearerFile(held, target, headers)
+    said.relative ||= nearer !== undefined
+    return nearer === undefined ? line(404) : [...line(404), words.previewRelativeFiles(nearer)]
   }
   if (answer.status === 302) {
     send(res, 302, { ...base(answer.type), location: answer.location })
@@ -120,8 +128,9 @@ async function respond (held: Held, inside: string, port: number, req: IncomingM
 export async function listen (options: ServeOptions): Promise<{ running: Running } | { failed: NodeJS.ErrnoException }> {
   const inside = await realpath(options.root)
   let port = options.port
+  const said: Said = { relative: false }
   const made = createServer((req, res) => {
-    respond(options.held, inside, port, req, res).then((line) => { options.onRequest?.(line) }, () => { res.destroy() })
+    respond(options.held, inside, port, req, res, said).then((lines) => { for (const line of lines) options.onRequest?.(line) }, () => { res.destroy() })
   })
   return new Promise((done) => {
     made.once('error', (error: NodeJS.ErrnoException) => { done({ failed: error }) })

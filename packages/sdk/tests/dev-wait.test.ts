@@ -57,4 +57,36 @@ describe('waitForAddress', () => {
     await serve(port, '::1')
     expect(await waitForAddress(new URL(`http://localhost:${String(port)}`), { signal: never, clock: handClock(), onNotice: () => undefined })).toBe('answered')
   })
+
+  it('says which address accepted, once, and not before something does', async () => {
+    const port = await unusedPort()
+    const clock = handClock()
+    const found: string[] = []
+    const waiting = waitForAddress(new URL(`http://localhost:${String(port)}`), { signal: never, clock, onNotice: () => undefined, onFound: (address) => found.push(address) })
+    await clock.armed()
+    expect(found).toEqual([])
+    await serve(port)
+    expect(await waiting).toBe('answered')
+    expect(found).toEqual(['127.0.0.1'])
+  })
+
+  it.skipIf(!IPV6)('says ::1 when a server on ::1 only accepted, through localhost (skipped where this computer has no ::1)', async () => {
+    const port = await unusedPort()
+    await serve(port, '::1')
+    const found: string[] = []
+    expect(await waitForAddress(new URL(`http://localhost:${String(port)}`), { signal: never, clock: handClock(), onNotice: () => undefined, onFound: (address) => found.push(address) })).toBe('answered')
+    expect(found).toEqual(['::1'])
+  })
+
+  it('says no address when it is told to stop before something accepts', async () => {
+    const port = await unusedPort()
+    const clock = handClock()
+    const stop = new AbortController()
+    const found: string[] = []
+    const waiting = waitForAddress(new URL(`http://127.0.0.1:${String(port)}`), { signal: stop.signal, clock, onNotice: () => undefined, onFound: (address) => found.push(address) })
+    await clock.armed()
+    stop.abort()
+    expect(await waiting).toBe('aborted')
+    expect(found).toEqual([])
+  })
 })
