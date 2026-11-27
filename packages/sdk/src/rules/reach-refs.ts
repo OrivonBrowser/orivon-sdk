@@ -1,8 +1,8 @@
 // The addresses a page and a style sheet name, each with the line it is written on and what loading it means. A page is read by `readPage`
 // (so a comment, a `<template>` and the markup of another namespace hold none); a style sheet by `cssAddresses`, and so is the text of
 // a `<style>` element and of a `style` attribute.
-import { baseFolder, fileAddress, folderOf, isManifestLink, manifestHref, siteAddress, stemOf } from '../bundle/page-head.ts'
-import type { AddressForm } from '../bundle/page-head.ts'
+import { baseFolder, beginsAtRoot, decidingFiles, fileAddress, folderOf, isManifestLink, manifestHref, siteAddress, stemOf } from '../bundle/page-head.ts'
+import type { AddressForm, DecidingFile } from '../bundle/page-head.ts'
 import { readPage } from '../bundle/page-read.ts'
 import type { PageElement } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
@@ -24,9 +24,19 @@ export interface Reference {
   script?: true
 }
 
+/** A file of the page's own that decides the form of what `build` writes (`decidingFiles`), as the page says it. */
+export interface DecidingReference extends Pick<DecidingFile, 'kind' | 'code'> {
+  address: string
+  line: number
+  /** Set when a `<base>` that leaves the page stands before it, so that a relative address is read from there and found at every depth. */
+  reached: boolean
+}
+
 export interface PageReading {
   references: Reference[]
-  /** Whether an address `build` wrote of its own into the page (the visitor page's scripts, the link to the manifest, a moved file) is written relative to the page. */
+  /** The page's own files that decide the form of what `build` writes, in the order they are written, the addresses `build` wrote itself left out. */
+  deciding?: DecidingReference[]
+  /** Whether an address `build` wrote of its own into the page (the visitor page's scripts, the link to the manifest, a moved file) is written relative to the page and stands where no `<base>` that leaves the page reaches it. */
   builtRelative?: boolean
   /** The `<base>` the page's addresses resolve against, when it starts at the root: the first one that has an `href`, as a browser takes it. */
   base: { line: number, href: string } | undefined
@@ -140,9 +150,11 @@ export function sheetReferences (text: string): Reference[] {
 export function pageReferences (text: string, options: { path: string, own?: boolean }): PageReading {
   const page = readPage(text)
   const references: Reference[] = []
+  const deciding: DecidingReference[] = []
   let base: PageReading['base']
   let baseHref: string | undefined
   let sawBase = false
+  let leaves = false
   let builtRelative = false
   const stem = stemOf(options.path)
   /** The folder the address of the element in hand resolves against; undefined after a `<base>` that leads outside the site, where `build` writes nothing. */
@@ -155,16 +167,21 @@ export function pageReferences (text: string, options: { path: string, own?: boo
       if (value === undefined) continue
       const line = lineOfAttribute(name)
       const built = folder === undefined || name === 'srcset' ? undefined : builtForm(element, value, folder, stem)
-      if (built === 'relative') builtRelative = true
+      if (built === 'relative' && !leaves) builtRelative = true
       for (const address of name === 'srcset' ? srcsetAddresses(value) : [value.replace(LEADING_SPACE, '').trimEnd()]) {
         if (address !== '' && (options.own === true || built === undefined)) references.push(script === true ? { address, line, use, script } : { address, line, use })
       }
+    }
+    for (const file of decidingFiles(element, text)) {
+      const built = folder === undefined ? undefined : builtForm(element, file.address, folder, stem)
+      if (built === undefined || options.own === true) deciding.push({ address: file.address.replace(LEADING_SPACE, '').trimEnd(), line: page.lineAt(file.at), kind: file.kind, code: file.code, reached: leaves })
     }
     if (element.name === 'base' && !sawBase && element.attrs.has('href')) {
       sawBase = true
       const href = element.attrs.get('href') ?? ''
       baseHref = href
-      if (isRootAddress(href)) base = { line: lineOfAttribute('href'), href }
+      leaves = baseLeavesPage(href)
+      if (beginsAtRoot(href)) base = { line: lineOfAttribute('href'), href }
       folder = baseFolder(href, folderOf(options.path))
     }
     const style = element.attrs.get('style')
@@ -174,20 +191,8 @@ export function pageReferences (text: string, options: { path: string, own?: boo
       references.push(...styleReferences(text.slice(start, element.close?.start ?? text.length), (at) => page.lineAt(start + at)))
     }
   }
-  return { references: references.sort(byLine), builtRelative, base, baseHref }
-}
-
-/** Whether an address begins with one `/`: it leaves the folder the page is in for the root of the address the site is opened at. `//` and `/\` begin another host. */
-export function isRootAddress (address: string): boolean {
-  const trimmed = address.replace(LEADING_SPACE, '')
-  return trimmed.startsWith('/') && trimmed[1] !== '/' && trimmed[1] !== '\\'
-}
-
-/** Whether an address is written beside its page: not from the root or another host, and with no scheme (`data:`, `https:`). */
-export function isRelativeAddress (address: string): boolean {
-  const text = address.replace(LEADING_SPACE, '').replace(/[\t\n\r]/g, '')
-  return text !== '' && !/^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(text)
+  return { references: references.sort(byLine), deciding, builtRelative, base, baseHref }
 }
 
 /** Whether a `<base href>` takes every relative address of its page to the root or to another host, so that the page's own files are no longer written beside it. */
-export const baseLeavesPage = (href: string | undefined): boolean => href !== undefined && /^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(href.replace(LEADING_SPACE, ''))
+const baseLeavesPage = (href: string | undefined): boolean => href !== undefined && /^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(href.replace(LEADING_SPACE, ''))

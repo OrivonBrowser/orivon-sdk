@@ -1,7 +1,9 @@
 // Where a page's relative addresses lead (its folder, or its `<base>`'s), the link that points a browser at the site's
 // manifest, the policy a `<meta>` may carry, and how a tag is placed so the page still reads as its author wrote it.
+import { cssAddresses } from '../rules/reach-css.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import type { PageElement } from './page-read.ts'
+import { scriptKind } from './page-script.ts'
 
 /** A made-up address for the site, so the URL parser does the resolving: its origin is the site, any other origin is outside. */
 const SITE = 'http://site.invalid'
@@ -63,32 +65,79 @@ export const fileAddress = (name: string, folder: string, form: AddressForm = 'r
 /** The address of the site's manifest from a page that resolves against `folder`. */
 export const manifestHref = (folder: string, form: AddressForm = 'relative'): string => siteAddress(MANIFEST_PATH, folder, form)
 
-/** What an address is to a browser reading it in a page: `root` begins at the root of its origin with one `/`, `relative` is written beside the page, `other` names another host (a scheme, `//host`, `/\host`) or nothing. A browser drops leading blanks and every tab and line end. */
+/**
+ * What an address is to a browser reading it in a page served over http or https: `root` begins at the root of its origin with one `/`, `relative` is written
+ * beside the page, `other` names another host (a scheme, `//host`) or nothing. A browser drops leading blanks and every tab and line end, and reads a backslash as a slash.
+ */
 export type AddressKind = 'root' | 'relative' | 'other'
 
 export function kindOfAddress (address: string): AddressKind {
   const text = address.replace(/^[\0-\x20]+/, '').replace(/[\t\n\r]/g, '')
-  if (text === '' || text.startsWith('\\')) return 'other'
-  if (text.startsWith('/')) return text[1] === '/' || text[1] === '\\' ? 'other' : 'root'
+  if (text === '') return 'other'
+  if (text.startsWith('/') || text.startsWith('\\')) return text[1] === '/' || text[1] === '\\' ? 'other' : 'root'
   return /^[a-z][a-z0-9+.-]*:/i.test(text) ? 'other' : 'relative'
 }
 
 /** Whether an address begins at the root of its origin: with one `/`. */
 export const beginsAtRoot = (address: string): boolean => kindOfAddress(address) === 'root'
 
-/** A file the page loads as its own code (a script's `src`, a module preload, a preload of a script) or as its own style (a style sheet, a preload of one). */
-function ownFileOf (element: PageElement): { code: boolean, address: string } | undefined {
-  if (!element.html) return undefined
-  if (element.name === 'script') {
-    const address = element.attrs.get('src')
-    return address === undefined ? undefined : { code: true, address }
-  }
+/** A file of the page's own that decides the form of the addresses the SDK writes: what its address begins as, whether the file is code, and where it is written. */
+export interface DecidingFile {
+  address: string
+  /** Never `other`: an address of another host decides nothing. */
+  kind: 'root' | 'relative'
+  /** Code, not style. */
+  code: boolean
+  /** Where the address is written, as an offset into the page. */
+  at: number
+}
+
+/** The file a `<link>` loads for the page, whether it is code, or undefined where it decides nothing: see `decidingFiles`. */
+function linkFile (element: PageElement): { address: string, code: boolean } | undefined {
   const address = element.attrs.get('href')
-  if (element.name !== 'link' || address === undefined) return undefined
+  if (address === undefined) return undefined
   const rel = relOf(element)
   const as = (element.attrs.get('as') ?? '').toLowerCase()
-  if (rel.includes('stylesheet') || (rel.includes('preload') && as === 'style')) return { code: false, address }
-  return rel.includes('modulepreload') || (rel.includes('preload') && as === 'script') ? { code: true, address } : undefined
+  if (rel.includes('stylesheet')) return element.attrs.has('disabled') ? undefined : { address, code: false }
+  if (rel.includes('modulepreload') || (rel.includes('preload') && as === 'script')) return { address, code: true }
+  return rel.includes('preload') && as === 'style' ? { address, code: false } : undefined
+}
+
+/**
+ * The files of the page's own that decide the form of the addresses the SDK writes (`addressFormOf`), and the ones `check` says a relative address of
+ * is lost at a route (`entryFinding`): one reading, so the two cannot disagree. Only what a browser loads as the page's code or style decides, and
+ * only where the file is the site's (an address of another host decides nothing):
+ *
+ *   - a script a browser runs: the `src` of a classic or a module script. A script of another `type` is a block of data, an import map or rules, and
+ *     is never fetched; a classic script with `nomodule` is skipped by every browser that reads modules, as the HTML standard says, whatever stands
+ *     beside it, while `nomodule` on a module script changes nothing.
+ *   - a style sheet that is not `disabled`, of any `media`: a browser fetches it, a disabled one applies to nothing.
+ *   - a module preload, and a preload of a script or of a style sheet: the file the page's own code or style then loads, at the address the page writes it.
+ *   - each `@import` of an inline `<style>`: a browser fetches it for the page. A `url()` there is a file the page shows, not a style sheet.
+ *
+ * A preload `as="worker"` decides nothing: it names a file only a worker starts, `check` cannot show that a browser fetches it for the page, and a
+ * hint must not name a file a browser may never fetch. What `build` wrote itself decides nothing either; the reading of a built page leaves it out
+ * (`pageReferences`). `source` is the page's text, which an inline `<style>` is read from.
+ */
+export function decidingFiles (element: PageElement, source: string): DecidingFile[] {
+  if (!element.html) return []
+  const written = (address: string | undefined, code: boolean, at: number): DecidingFile[] => {
+    if (address === undefined) return []
+    const kind = kindOfAddress(address)
+    return kind === 'other' ? [] : [{ address, kind, code, at }]
+  }
+  const attributeAt = (attribute: string): number => element.spans.get(attribute)?.start ?? element.open?.start ?? 0
+  if (element.name === 'script') {
+    const kind = scriptKind(element.attrs)
+    return kind === 'module' || (kind === 'classic' && !element.attrs.has('nomodule')) ? written(element.attrs.get('src'), true, attributeAt('src')) : []
+  }
+  if (element.name === 'link') {
+    const file = linkFile(element)
+    return file === undefined ? [] : written(file.address, file.code, attributeAt('href'))
+  }
+  if (element.name !== 'style' || element.open === undefined) return []
+  const start = element.open.end
+  return cssAddresses(source.slice(start, element.close?.start ?? source.length)).filter((found) => found.imported).flatMap((found) => written(found.address, false, start + found.at))
 }
 
 /** Whether the element runs code or loads code the page's own text did not hold: the visitor page goes ahead of the first. */
@@ -104,39 +153,40 @@ export function loadsCode (element: PageElement): boolean {
 const agreed = (kinds: readonly AddressKind[]): AddressForm | undefined => (kinds.length === 0 ? undefined : kinds.every((kind) => kind === 'root') ? 'root' : 'relative')
 
 /**
- * The form the SDK's own addresses take in a page. They must hold wherever the page's own code runs, so the page's own scripts decide, a style
- * sheet decides only where the page has no script of its own, and a `<base>` that starts at the root counts for what stands after it, the page's
- * relative addresses among them. Where nothing tells, the form is `relative`, which holds where the page's inline code did: at the address of
- * its own file and under a path. The SDK's own tags stand where it puts them, ahead of the page's first code, which may be before the `<base>`.
+ * The form the SDK's own addresses take in a page. They must hold wherever the page's own code runs, so the files of the page's own that decide
+ * (`decidingFiles`) choose: its scripts, and its style sheets only where it has no script of its own. A `<base>` that starts at the root counts for what
+ * stands after it, the page's relative addresses among them. Where nothing decides, the form is `relative`, which holds where the page's inline
+ * code did: at the address of its own file and under a path. The SDK's own tags stand where it puts them, ahead of the page's first code, which may
+ * be before the `<base>`.
  *
- *   The page's own                       at /inbox/42         under /ipfs/<cid>/    form
- *   scripts, all from the root            run                  lost                  root
- *   scripts, all relative                 lost                 run                   relative
- *   scripts of both kinds                 part runs            part runs             relative
- *   no script, a style sheet from root    sheet found          sheet lost            root
- *   no script, a relative sheet only      sheet lost           sheet found           relative
- *   no own file: all code inline          inline code runs     inline code runs      relative, and told
- *   a root <base> before every address    all found            all lost              root
- *   a root <base> after the first script  as the scripts say   as the scripts say    the scripts' form, read from the base after it
- *   a <base> not at the root              as its scripts       as its scripts        the scripts' form
- *   scripts of another host only          not the site's       not the site's        relative, and told
+ *   The page's own                           at /inbox/42         under /ipfs/<cid>/    form
+ *   scripts it runs, all from the root        run                  lost                  root
+ *   scripts it runs, all relative             lost                 run                   relative
+ *   scripts it runs, of both kinds            part runs            part runs             relative
+ *   no script, a style sheet from the root    sheet found          sheet lost            root
+ *   no script, a relative sheet only          sheet lost           sheet found           relative
+ *   an @import of an inline <style>           as a style sheet     as a style sheet      as a style sheet
+ *   no own file: all code inline              inline code runs     inline code runs      relative, and told
+ *   a root <base> before every address        all found            all lost              root
+ *   a root <base> after the first script      as the scripts say   as the scripts say    the scripts' form, read from the base after it
+ *   a root <base> after the first code,
+ *     no file of its own                      tags before it lost  tags before it run   relative, and told
+ *   a <base> not at the root                  as its scripts       as its scripts        the scripts' form
+ *   scripts of another host only              not the site's       not the site's        relative, and told
+ *   a data script, an import map, a nomodule script, a disabled sheet, a preload as="worker": no file of its own, never fetched or decided on
  *
- * `elements` are the page's, in order; `base` is its first `<base href>` and `baseDir` the folder it resolves to, undefined where it leads outside the site.
+ * `elements` are the page's, in order, and `source` its text; `base` is its first `<base href>` and `baseDir` the folder it resolves to, undefined
+ * where it leads outside the site. A `<base>` that begins with `/` and stays in the site (`/`, `/docs/`) makes every relative address after it one from the root.
  */
-export function addressFormOf (elements: readonly PageElement[], base: PageElement | undefined, baseDir: string | undefined): AddressForm {
-  const rooted = base !== undefined && baseDir === '' && beginsAtRoot(base.attrs.get('href') ?? '')
+export function addressFormOf (elements: readonly PageElement[], source: string, base: PageElement | undefined, baseDir: string | undefined): AddressForm {
+  const rooted = base !== undefined && baseDir !== undefined && beginsAtRoot(base.attrs.get('href') ?? '')
   const baseAt = rooted ? base.open?.start ?? Infinity : Infinity
   const code: AddressKind[] = []
   const style: AddressKind[] = []
   let firstCode: number | undefined
   for (const element of elements) {
-    const at = element.open?.start ?? 0
-    if (loadsCode(element)) firstCode ??= at
-    const own = ownFileOf(element)
-    if (own === undefined) continue
-    const kind = kindOfAddress(own.address)
-    if (kind === 'other') continue
-    ;(own.code ? code : style).push(kind === 'relative' && at > baseAt ? 'root' : kind)
+    if (loadsCode(element)) firstCode ??= element.open?.start ?? 0
+    for (const file of decidingFiles(element, source)) (file.code ? code : style).push(file.kind === 'relative' && file.at > baseAt ? 'root' : file.kind)
   }
   return agreed(code) ?? agreed(style) ?? (baseAt < (firstCode ?? Infinity) ? 'root' : 'relative')
 }

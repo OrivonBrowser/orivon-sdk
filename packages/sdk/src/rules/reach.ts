@@ -2,20 +2,20 @@
 // relative, pages that stand in folders, files only another host reads, source maps that fill the bundle, and servers the site reaches that
 // its manifest does not declare. None of it is refused when the site is installed, so each is a warning or a hint, and "what `check`
 // refuses, the browser refuses" holds. The rules read the site folder, whatever the manifest declares, and are quiet on a folder that has none of it.
-import { kindOfAddress } from '../bundle/page-head.ts'
+import { beginsAtRoot } from '../bundle/page-head.ts'
 import { isVisitorFile } from '../bundle/visitor.ts'
 import { isBundled } from '../bundle/walk.ts'
 import { hint, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Config } from '../config.ts'
-import { DDOC_PATH, MANIFEST_PATH } from '../site.ts'
+import { DDOC_PATH, MANIFEST_PATH, fileName } from '../site.ts'
 import { MAX_ASSET_BYTES, MAX_BUNDLE_BYTES } from '../synced/bundle-hash.ts'
 import * as words from '../words.ts'
 import type { Context } from './context.ts'
 import { declaredServers, declares, declaresNet, scriptServers, serverOf } from './reach-net.ts'
 import type { Server } from './reach-net.ts'
 import { refusesOtherHostScripts } from './pages.ts'
-import { baseLeavesPage, isRelativeAddress, isRootAddress, pageReferences, sheetReferences } from './reach-refs.ts'
+import { pageReferences, sheetReferences } from './reach-refs.ts'
 import type { PageReading, Reference, Use } from './reach-refs.ts'
 import { missingFileFindings } from './reach-missing.ts'
 
@@ -30,6 +30,12 @@ const OTHER_HOST_FILES = ['_headers', 'netlify.toml', 'vercel.json', '.htaccess'
 const MAX_EXAMPLES = 3
 const MAX_SERVERS = 5
 const MAX_SCRIPT_SERVERS = 5
+
+/** The entry page: the file the manifest's `entry` names, as the folder holds it, and `index.html` where it names none. */
+function entryOf (manifest: Context['manifest']): string {
+  const entry = manifest['entry']
+  return typeof entry === 'string' ? fileName(entry) ?? entry : ENTRY_PAGE
+}
 
 /** Where a server is first named, as something Orivon serves from the site's own files only, and as something the page shows. */
 interface ServerUse {
@@ -50,24 +56,26 @@ interface FileReading {
 function rootFinding (readings: readonly FileReading[]): Finding[] {
   for (const { file, reading } of readings) {
     if (reading.base !== undefined) return [hint(file, words.reachFromRootBase(reading.base.href, reading.base.line))]
-    const first = reading.references.find((reference) => reference.use !== 'link' && isRootAddress(reference.address))
+    const first = reading.references.find((reference) => reference.use !== 'link' && beginsAtRoot(reference.address))
     if (first !== undefined) return [hint(file, words.reachFromRoot(first.address, first.line))]
   }
   return []
 }
 
 /**
- * In a project with a `build`: the hints for the entry page, which Orivon answers for an address with no file. One when it names its own scripts or style
- * sheets relatively, since an address of more than one part then asks for them below itself. One when it names none to follow and the addresses `build`
- * wrote into it are relative for want of one: the same loss, for the SDK's files. What `build` wrote (`pageReferences` leaves it out) is the SDK's, not the page's own.
+ * In a project with a `build`: the hints for the entry page the manifest names (`index.html` where it names none), which Orivon answers for an address with
+ * no file. One when a file of its own that decides the form of `build`'s addresses (`decidingFiles`) is written relative where no `<base>` that leaves the
+ * page reaches it, since an address of more than one part then asks for it below itself. Else one when no file of its own decides and an address `build`
+ * wrote into the page is relative where no such `<base>` reaches it: the same loss, for the SDK's files. What `build` wrote (`pageReferences` leaves it out)
+ * is the SDK's, not the page's own.
  */
-function entryFinding (readings: readonly FileReading[], config: Config): Finding[] {
-  const reading = config.build === undefined ? undefined : readings.find(({ file }) => file === ENTRY_PAGE)?.reading
-  if (reading === undefined || reading.base !== undefined || baseLeavesPage(reading.baseHref)) return []
-  const own = reading.references.filter(({ use }) => use === 'script' || use === 'style sheet')
-  const relative = own.find(({ address }) => isRelativeAddress(address))
-  if (relative !== undefined) return [hint(ENTRY_PAGE, words.reachEntryRelative(relative.address.trim(), relative.line))]
-  return reading.builtRelative === true && !own.some(({ address }) => kindOfAddress(address) !== 'other') ? [hint(ENTRY_PAGE, words.reachEntryNothingTells)] : []
+function entryFinding (readings: readonly FileReading[], config: Config, entry: string): Finding[] {
+  const reading = config.build === undefined ? undefined : readings.find(({ file }) => file === entry)?.reading
+  if (reading === undefined) return []
+  const deciding = reading.deciding ?? []
+  const lost = deciding.find(({ kind, reached }) => kind === 'relative' && !reached)
+  if (lost !== undefined) return [hint(entry, words.reachEntryRelative(lost.address, lost.line))]
+  return reading.builtRelative === true && deciding.length === 0 ? [hint(entry, words.reachEntryNothingTells)] : []
 }
 
 /** `sayScripts` is false when the pages rule already says each `<script src>` of another server as a problem, so this one stays quiet about it. */
@@ -134,7 +142,7 @@ export function reachRules (ctx: Context): Finding[] {
       for (const name of scriptServers(decoder.decode(bytes))) if (!scriptNames.has(name)) scriptNames.set(name, file)
     }
   }
-  const found = [...rootFinding(readings), ...entryFinding(readings, ctx.config)]
+  const found = [...rootFinding(readings), ...entryFinding(readings, ctx.config, entryOf(manifest))]
   found.push(...folderFindings(all, files, sizes), ...serverFindings(servers, declaredServers(manifest)))
   const names = [...scriptNames.keys()]
   const firstFile = scriptNames.get(names[0] ?? '')

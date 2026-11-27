@@ -35,11 +35,12 @@ export const previewRelativeFiles = (file: string): string =>
   `note: the file asked for is not in the site, but ${withCodePoints(file)} is. A page answered at an address of more than one part (a route such as /inbox/42) that writes its own files relative to itself asks for them below that address, where the site holds none, and shows nothing. Write the page's own files from the root (/${withCodePoints(file)}); docs/site-routing.md says more`
 
 /**
- * The same, when the file is one `build` wrote (a moved script, a file of the visitor page): the developer wrote none of it, so it says why the file is
- * relative and what makes `build` write it from the root, and never tells them to rewrite it.
+ * The same, when the file is one `build` wrote (a moved script, a file of the visitor page) in a project with a `build`: the developer wrote none of it, so it
+ * says why the file is relative and what makes `build` write it from the root, and never tells them to rewrite it. Where no `build` ran the files are the
+ * developer's, and the note above is the one said.
  */
 export const previewRelativeBuilt = (file: string): string =>
-  `note: the file asked for is not in the site, but ${withCodePoints(file)} is, and build wrote it: build writes its files relative to the page when the page's own scripts and style sheets are relative or it names none. A page answered at an address of more than one part (a route such as /inbox/42) asks for a relative file below that address, where the site holds none, and shows nothing. With the page's own files written from the root, or <base href="/"> as the first thing in <head>, build writes its files from the root; docs/site-routing.md says more`
+  `note: the file asked for is not in the site, but ${withCodePoints(file)} is, and build wrote it: build writes its files relative to the page when the page's own scripts and style sheets are relative or it loads none. A page answered at an address of more than one part (a route such as /inbox/42) asks for a relative file below that address, where the site holds none, and shows nothing. With the page's own files written from the root, or <base href="/"> as the first thing in <head>, build writes its files from the root; docs/site-routing.md says more`
 
 /** The body of a refusal, as the browser words its own. */
 export const previewDenied = (reason: string): string => `Orivon: ${reason}`

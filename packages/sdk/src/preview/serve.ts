@@ -25,6 +25,8 @@ export interface ServeOptions {
   port: number
   /** One line for each request, as the command prints it; not called with `--quiet`. */
   onRequest?: (line: string) => void
+  /** Set when the folder is the output of the project's `build`: a file named like one `build` writes is then said to be `build`'s, and in any other folder it is the developer's. */
+  built?: boolean
 }
 
 export interface Running {
@@ -73,8 +75,8 @@ function send (res: ServerResponse, status: number, headers: OutgoingHttpHeaders
   res.end(body)
 }
 
-/** The note for the file a request would have found nearer the root: one sentence for a file `build` wrote, another for a file of the page's own. */
-const noteFor = (file: string): string => (isFittedFile(file) || isVisitorFile(file) ? words.previewRelativeBuilt(file) : words.previewRelativeFiles(file))
+/** The note for the file a request would have found nearer the root: one sentence for a file `build` wrote, in a folder it made, another for a file of the page's own. */
+const noteFor = (file: string, built: boolean): string => (built && (isFittedFile(file) || isVisitorFile(file)) ? words.previewRelativeBuilt(file) : words.previewRelativeFiles(file))
 
 /** What a run has said already: the explanation of a file asked below a route is said once. */
 interface Said {
@@ -82,7 +84,7 @@ interface Said {
 }
 
 /** Answers one request and says the lines to print for it: its own, and after it the one explanation a run gives of a file asked below a route. */
-async function respond (held: Held, inside: string, port: number, req: IncomingMessage, res: ServerResponse, said: Said): Promise<string[]> {
+async function respond (held: Held, inside: string, built: boolean, port: number, req: IncomingMessage, res: ServerResponse, said: Said): Promise<string[]> {
   const method = req.method ?? ''
   const target = req.url ?? ''
   const line = (status: number, file?: string, why?: string): string[] => [words.previewRequest(method, target, status, file, why)]
@@ -112,7 +114,7 @@ async function respond (held: Held, inside: string, port: number, req: IncomingM
     send(res, 404, base(TEXT), method === 'HEAD' ? undefined : words.previewDenied(answer.reason))
     const nearer = said.relative ? undefined : nearerFile(held, target, headers)
     said.relative ||= nearer !== undefined
-    return nearer === undefined ? line(404) : [...line(404), noteFor(nearer)]
+    return nearer === undefined ? line(404) : [...line(404), noteFor(nearer, built)]
   }
   if (answer.status === 302) {
     send(res, 302, { ...base(answer.type), location: answer.location })
@@ -135,7 +137,7 @@ export async function listen (options: ServeOptions): Promise<{ running: Running
   let port = options.port
   const said: Said = { relative: false }
   const made = createServer((req, res) => {
-    respond(options.held, inside, port, req, res, said).then((lines) => { for (const line of lines) options.onRequest?.(line) }, () => { res.destroy() })
+    respond(options.held, inside, options.built === true, port, req, res, said).then((lines) => { for (const line of lines) options.onRequest?.(line) }, () => { res.destroy() })
   })
   return new Promise((done) => {
     made.once('error', (error: NodeJS.ErrnoException) => { done({ failed: error }) })

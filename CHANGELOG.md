@@ -218,11 +218,26 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `check` and `build` read the files of a page's own that decide the form of `build`'s addresses with one reading (`decidingFiles` in `bundle/page-head.ts`,
+  used by `addressFormOf` and by `check`'s entry hint), so the two cannot disagree. Only what a browser loads as the page's code or style decides: the `src` of
+  a classic or module script (not a data block, an import map or speculation rules, and not a classic `nomodule` script, which a browser that reads modules
+  skips), a style sheet that is not `disabled`, a module preload, a preload of a script or of a style sheet, and each `@import` of an inline `<style>`; a
+  preload `as="worker"` decides nothing, and an address of another host never did. A page with inline code and a root `@import` or a root worker preload got
+  relative tags and lost its visitor page at a route with `check` quiet, and a page whose module runs from the root with a relative data script, import map,
+  `nomodule` script or disabled sheet beside it got relative tags and a hint naming a file no browser fetches; each now has the form its own code asks for, or
+  is told. The entry hint reaches every page that has an address `build` wrote relative where no `<base>` that leaves the page reaches it, so a page whose
+  root `<base>` stands after its first code is told (it was not), and both entry hints read the page the manifest's `entry` names, `index.html` where it
+  names none (they read `index.html` only). A `<base>` that begins with `/` and stays in the site (`/docs/`, not only `/`) now makes the relative addresses
+  after it addresses from the root, as `<base href="/">` did. The hint for a page with no file of its own says it "loads" none in place of "names" none, and
+  `preview`'s note for a file `build` wrote says "loads none" the same way. `preview` says that `build` wrote a file only in a project with a `build`; in any
+  other the files are the developer's, and the note is the one for a page's own files. A leading backslash in an address is read as a browser reads it:
+  `\app.js` begins at the root, and `\\host`, `/\host` and `\/host` name another host. `docs/visitor-page.md`, `docs/site-routing.md` and `docs/site-checking.md`
+  say the scripts a page runs decide, and the older entry below is corrected where this one leaves it false. No frozen value moves.
 - `build` chooses the form of the addresses it writes of its own (the visitor page's two scripts, the link to the manifest, the files its inline scripts
   and handlers move into) by what the page itself loads, as one rule that a test holds row by row (`addressFormOf` in `bundle/page-head.ts`): the
-  page's own scripts decide (all from the root, the root form; relative or of both forms, the relative form); a style sheet decides only for a page with
+  scripts of the page's own that a browser runs decide (all from the root, the root form; relative or of both forms, the relative form); a style sheet decides only for a page with
   no script of its own; a `<base>` counts for what stands after it, so a root `<base>` before every address of the page gives the root form and one
-  after its first own script does not; an address of another host, a `<base>` that is not the root and what `build` itself wrote decide nothing; and
+  after its first own script does not; an address of another host, a `<base>` that does not begin with `/` and what `build` itself wrote decide nothing; and
   where nothing tells, the form is relative. It replaces the rule of the entry below that begins "`build` writes the addresses of its own into a page", by which any own file written from the root, or any root `<base>`,
   gave the root form: a page with a style sheet from the root and a relative script, or a root `<base>` after its first script, lost its visitor page
   under a gateway path. `check` hints once, on the entry page of a project with a `build`, when what `build` wrote there is relative and no file of

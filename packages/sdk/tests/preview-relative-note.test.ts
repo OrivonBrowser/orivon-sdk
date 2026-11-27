@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as words from '../src/words.ts'
+import { built, pagesBuilt, treeOf } from './build-support.ts'
 import { NAVIGATION, ask, previewCopy, start, text } from './preview-support.ts'
 
 const NOTE = words.previewRelativeFiles('app.js')
@@ -91,14 +92,6 @@ describe('preview, when nothing says a page asked below a route', () => {
 
 describe('preview, when the file asked below a route is one build wrote', () => {
   const MOVED = 'index.inline.0123456789ab.js'
-  /** The committed site with the files `build` writes beside a page: a moved script, and the visitor page's. */
-  const built = (): string => {
-    const root = previewCopy()
-    mkdirSync(join(root, 'site', 'orivon-gate'), { recursive: true })
-    writeFileSync(join(root, 'site', MOVED), 'go()')
-    writeFileSync(join(root, 'site', 'orivon-gate', 'core.js'), 'gate()')
-    return root
-  }
 
   it('says that build wrote the file and names <base href="/">, and never tells the developer to rewrite a file that is not theirs', () => {
     const note = words.previewRelativeBuilt(MOVED)
@@ -111,29 +104,66 @@ describe('preview, when the file asked below a route is one build wrote', () => 
     expect(note).not.toBe(words.previewRelativeFiles(MOVED))
   })
 
-  it.each([[MOVED, '/inbox/' + MOVED], ['orivon-gate/core.js', '/inbox/orivon-gate/core.js']])('says it for %s, once, in place of the note for the page\'s own files', async (file, target) => {
-    const started = await start(built())
+  it('says it for the file a build moved a script into, once, in place of the note for the page\'s own files, in a project with a build', async () => {
+    const { root } = await built()
+    const moved = treeOf(root, 'out/site').map((file) => file.slice('out/site/'.length)).find((file) => /\.inline\.[0-9a-f]{12}\.js$/.test(file)) as string
+    const started = await start(root)
+    const port = started.at?.port as number
+    await ask(port, `/inbox/${moved}`)
+    await ask(port, '/inbox/assets/app.css')
+    await ask(port, `/inbox/${moved}`)
+    expect(started.out.slice(3)).toEqual([
+      words.previewRequest('GET', `/inbox/${moved}`, 404),
+      words.previewRelativeBuilt(moved),
+      words.previewRequest('GET', '/inbox/assets/app.css', 404),
+      words.previewRequest('GET', `/inbox/${moved}`, 404)
+    ])
+  })
+
+  it('says it for a file of the visitor page the same way, in a project with a build', async () => {
+    const { root } = await pagesBuilt()
+    const started = await start(root)
+    const port = started.at?.port as number
+    await ask(port, '/inbox/orivon-gate/core.js')
+    await ask(port, '/inbox/orivon-gate/gate.js')
+    expect(started.out.slice(3)).toEqual([
+      words.previewRequest('GET', '/inbox/orivon-gate/core.js', 404),
+      words.previewRelativeBuilt('orivon-gate/core.js'),
+      words.previewRequest('GET', '/inbox/orivon-gate/gate.js', 404)
+    ])
+  })
+
+  it.each([[MOVED, '/inbox/' + MOVED], ['orivon-gate/core.js', '/inbox/orivon-gate/core.js'], ['orivon-gate/gate.js', '/inbox/orivon-gate/gate.js']])('says the note for a page\'s own files for %s, in a project with no build: the developer wrote it', async (file, target) => {
+    const root = previewCopy()
+    mkdirSync(join(root, 'site', 'orivon-gate'), { recursive: true })
+    writeFileSync(join(root, 'site', MOVED), 'go()')
+    writeFileSync(join(root, 'site', 'orivon-gate', 'core.js'), 'gate()')
+    writeFileSync(join(root, 'site', 'orivon-gate', 'gate.js'), 'gate()')
+    const started = await start(root)
     const port = started.at?.port as number
     await ask(port, target)
     await ask(port, '/inbox/app.js')
     await ask(port, target)
     expect(started.out.slice(3)).toEqual([
       words.previewRequest('GET', target, 404),
-      words.previewRelativeBuilt(file),
+      words.previewRelativeFiles(file),
       words.previewRequest('GET', '/inbox/app.js', 404),
       words.previewRequest('GET', target, 404)
     ])
+    expect(started.out.join('\n')).not.toContain('build wrote it')
   })
 
   it('says the note for a page\'s own file when that is the first asked, and nothing of the built files after it', async () => {
-    const started = await start(built())
+    const { root } = await built()
+    const moved = treeOf(root, 'out/site').map((file) => file.slice('out/site/'.length)).find((file) => /\.inline\.[0-9a-f]{12}\.js$/.test(file)) as string
+    const started = await start(root)
     const port = started.at?.port as number
-    await ask(port, '/inbox/app.js')
-    await ask(port, '/inbox/' + MOVED)
+    await ask(port, '/inbox/favicon.svg')
+    await ask(port, `/inbox/${moved}`)
     expect(started.out.slice(3)).toEqual([
-      words.previewRequest('GET', '/inbox/app.js', 404),
-      NOTE,
-      words.previewRequest('GET', '/inbox/' + MOVED, 404)
+      words.previewRequest('GET', '/inbox/favicon.svg', 404),
+      words.previewRelativeFiles('favicon.svg'),
+      words.previewRequest('GET', `/inbox/${moved}`, 404)
     ])
   })
 })
