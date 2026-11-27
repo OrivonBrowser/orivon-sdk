@@ -1,0 +1,86 @@
+# The first run in an existing project
+
+For an agent whose developer has a framework project and wants to see it in Orivon: the steps from `init` to a built site opened through `preview`, what each prints and what to do with it.
+
+Each step holds for the Orivon this SDK version is synced to (the "Synced Orivon" row of `orivon-sdk doctor`). The lines below are the SDK's own: your framework prints its own between them.
+
+## 1. Read the project, change nothing
+
+Open `package.json` (its `build` and `dev` scripts, its dependencies), the framework's configuration file, and the folder the framework copies as it is (`public/`, or `static/` in SvelteKit and Gatsby). Note which files a component names by an address that begins with `/`: [traps.md](traps.md) says why. A project that is plain HTML has an `index.html` in `site/`, `public/`, `www/` or `docs/` and no `build` script.
+
+## 2. `orivon-sdk init`
+
+In the project's folder, with no folder name and no `--template`. It detects the framework by a dependency or a configuration file, writes `orivon-sdk.json` (the `build` and `dev` sections) and `orivon.json` (the manifest source, with `id`, `name` and `version` taken from `package.json`), and adds the `out` folder to the `.gitignore` it finds. It runs nothing of the project and edits no file the framework owns. Where a script of your `package.json` runs the framework's command, it writes the script's run (`npm run build`) and names the script in its line, so the project's own `build` runs, the type check of the React template before it included. For a Vite project whose scripts are the template's it prints:
+
+```
+detected Vite (dependency "vite")
+wrote orivon-sdk.json and orivon.json
+build: npm run build writes dist (your package.json script "build", which runs vite build)
+dev: npm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)
+orivon-sdk dev will serve the site for Orivon at http://127.0.0.1:4780
+For relative asset addresses: set base: './' in vite.config.* (in the object defineConfig takes), so the built pages find their files at relative addresses.
+Routing: Vite chooses no router: history routing (/about) works only once the site is installed in Orivon, and hash routing (/#/about) works however it is opened.
+added out/ to .gitignore
+```
+
+then the commands to run next. The line that starts `For relative asset addresses` names a setting that only a site that must also open under a path applies, and not a site with a history router whose routes have two parts (`/inbox/42`): `docs/site-frameworks.md`, section Opening under a path, says what it costs. For Next.js and SvelteKit it begins with what makes the framework write a static site, which you do apply. Read the "Routing" line against the project's router. A framework `init` does not know is asked three things, each also a flag: `--build` (the command), `--output` (the folder it writes), and `--dev` with `--dev-url` (the dev server); without a terminal a missing `--build` or `--output` is exit 2. A row it marks as not confirmed says "check them there before you rely on them" after its two lines. `init` stops with exit 1 when `orivon-sdk.json` or `orivon.json` is already there. The row of each framework: `docs/site-frameworks.md`.
+
+## 3. Write the manifest
+
+`orivon.json` is the one manifest you edit. Keep the `id` and `version`, set `name`, and declare in `capabilities` only the keys a page asks for. Leave `assets` out: `build` writes it, and refuses a source that has it. Which keys, and what each lets a page do: `docs/site-manifest.md`.
+
+## 4. `orivon-sdk dev`, while you edit
+
+It starts the project's own dev server behind a proxy that makes its pages run as Orivon runs an installed site:
+
+```
+Starting your dev server: npm run dev
+  (the dev server's own lines)
+Your dev server answers at http://localhost:5173
+Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.
+```
+
+Open that address in Orivon, which asks once whether the site may use what its manifest declares. Hot reload works through the proxy. If you started the dev server yourself, `orivon-sdk dev --no-run` expects it at `dev.url` and starts nothing. The proxy answers only to `127.0.0.1`, `localhost` and `[::1]`.
+
+## 5. `orivon-sdk build`
+
+```
+> npm run build
+Copied dist to out/site: 14 files
+Prepared 1 page: inline scripts moved into 2 files
+Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs
+Bundle sha256:<64 hex> · 22 files · 243113 bytes
+```
+
+The first line is your build command and what it prints. The rest is the SDK's: the output copied to `<out>/site`, the pages fitted (inline scripts and `on...=` attributes moved into files, the manifest link written), the visitor page placed, and the bundle hash. A failing command ends `build` with its own exit code and nothing is copied: fix what it printed above the SDK's line.
+
+A project with no build runs `orivon-sdk hash` in place of `build`, and `site/` is the folder.
+
+## 6. `orivon-sdk check`
+
+```
+the manifest, the files and the capability keys checked · 0 problems, 0 warnings
+The browser's install plan runs more checks when the site is added in Orivon.
+```
+
+A finding is a line before these: `problem`, `warning` or `hint`, with the file and the cause. A problem is exit 1; fix each. A warning or a hint is yours to judge with the developer. What causes each line and the one thing to do: `docs/site-checking.md`. The hint that `gate` has no address is the developer's to settle once the site has a name ([publishing.md](publishing.md)): never write one yourself.
+
+## 7. `orivon-sdk preview`, before you publish
+
+```
+Serving out/site at http://127.0.0.1:4781 the way <the Orivon> answers an installed site
+Open that address in Orivon. Ctrl+C stops it.
+GET /  200  index.html (the entry)
+GET /inbox/42  200  index.html (the entry: no file at this path)
+GET /missing.js  404
+```
+
+Open the address in Orivon, answer the question once and walk through every page and route: follow each link, then type each address and reload on it, a route of two parts (`/inbox/42`) first of all, since it is the one a relative address leaves blank. Every request is a line. A 404 on a script or a style sheet is a file the site lacks or an address that left the folder; a 404 on a page load is an address whose last part has a dot and names no file. `preview` reads the folder once, so start it again after each `build`. It sends no policy header, pins no copy and runs no update, so it shows how Orivon answers a path and nothing more.
+
+The visitor page does nothing inside Orivon. Open the address in another browser to see it; `docs/visitor-page.md` says what a visitor sees there.
+
+## 8. `orivon-sdk pack`
+
+When `check` is clean and the walk through `preview` was right, `pack` writes the CAR file, its CID and the package hash: [publishing.md](publishing.md).
+
+The long form of this page, for a framework you have not met: `docs/site-getting-started.md`.

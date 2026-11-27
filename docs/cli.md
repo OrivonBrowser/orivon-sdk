@@ -45,7 +45,7 @@ orivon-sdk init <dir> --template <name> [--<question> <answer>]... [--yes]
 > write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing
 
 - **Options:** `--template` names a folder of `templates/`. `--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`). A flag the template does not ask is a usage error. One left out is asked at a terminal. The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).
-- **Piped answers:** when standard input is a pipe or a file, each question no flag answers takes the next line, one per question in the order the terminal asks them (`printf 'com.acme.names\nAcme names\n.acme\nNAMES_0_3\n' | orivon-sdk init names --template name-resolution`). An empty line takes the default, and so does each question left once the input has ended, or when nothing is on it (`< /dev/null`). A refused line is exit 1: nobody is there to ask again. `--yes` asks nothing and reads nothing, which is how a script takes every default.
+- **Piped answers:** the next line of a pipe or a file answers each question no flag does, and `--yes` takes every default ([templates.md](templates.md#piped-answers)).
 - **Writes:** the project into `<dir>`, which must not exist or hold nothing but `.git`, `.gitattributes`, `.gitkeep` and `.keep`, so `git init` can come first. It copies the page runtime in, runs `hash` and prints the next three commands, after a warning for each address of the manifest still on a placeholder host (`example.com`, `example.net` or `example.org`: `--suggest` answers a search template's second one). The paths it prints are relative to `<dir>`.
 - **Exit 1:** a refused answer or folder, with nothing written.
 - **Exit 2:** a missing or unknown template, `--template` given twice, or a flag the template does not ask.
@@ -56,7 +56,7 @@ orivon-sdk init [--build <command>] [--output <folder>] [--dev <command>] [--dev
 
 > add Orivon to the project in this folder: detect its framework and write orivon-sdk.json and orivon.json
 
-With no `<dir>` and no `--template`, in a folder that holds a `package.json`. It prints what the framework needs, edits no file the framework owns and never overwrites one (exit 1). A framework it does not know takes `--build` and `--output`, required without a terminal (exit 2). More: [README](../packages/sdk/README.md#init-in-a-project).
+With no `<dir>` and no `--template`, in a folder that holds a `package.json`. It prints what the framework needs, edits no file the framework owns and never overwrites one (exit 1). A framework it does not know takes `--build` and `--output`, required without a terminal (exit 2). More: [templates.md](templates.md#init-in-a-project).
 
 ## `check`
 
@@ -144,7 +144,8 @@ orivon-sdk dev [--no-watch] [--recipe] [--no-run] [--config <path>]
 - **Does:** the work of `hash`, prints the bundle hash and the steps that load the folder in Orivon, and then watches the site folder until Ctrl-C. A site with no integration is told how to serve it.
 - **`--no-watch`:** exits after the steps.
 - **The steps** are for the Orivon `dev` targets. The one this SDK is synced to loads a folder: turn on "Unpacked integrations" in Settings > Developer, then press `Add folder...` in Integrations > Unpacked; for an older one `dev` prints the from-source steps instead.
-- **`--recipe`:** writes nothing and prints the from-source recipe in place of the steps. Orivon's ports tool takes the recipe as it is, saved as `apps/<id>/recipe.json` beside a copy (never a link) of your site folder at `apps/<id>/site/` ([getting-started.md](getting-started.md)). It holds `id` (the package name's last label), `name` (the manifest's), a free `port` from 8900 to 8999, `eth` (`<id>.eth`), `"site": "site"`, `"manifest": "site/.well-known/orivon.json"`, and `entry` when the manifest's is not `index.html`.
+- **`--recipe`:** writes nothing and prints the from-source recipe in place of the steps. Orivon's ports tool takes the recipe as it is, saved as `apps/<id>/recipe.json` beside a copy (never a link) of your site folder at `apps/<id>/site/` ([getting-started.md](getting-started.md#if-your-orivon-cannot-load-a-folder), which lists its fields).
+- **`--no-run`:** starts nothing: a dev server you started is expected at `dev.url`, and Ctrl+C closes the proxy only. It is for a project with a `build` and a `dev` section ([cli-site.md](cli-site.md#your-dev-server)); any other project is exit 2.
 
 ## The project file
 
