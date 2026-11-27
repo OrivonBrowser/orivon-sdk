@@ -192,6 +192,8 @@ describe('site-checking.md, levels and exit codes', () => {
     expect(text).toContain("a page's own links (`<a href=\"/about\">`) are not counted")
     expect(text).toContain('a project with no `build` is not asked')
     expect(text).toContain('answered with the entry, which then asks for its own files below that address and gets none')
+    expect(text).toContain('The hint for an entry page with no file of its own says that `<base href="/">` first in `<head>` makes `build` write its addresses from the root')
+    expect(words.reachEntryNothingTells).toContain('<base href="/"> as the first thing in <head> says the site stands at the root of its address, and build then writes them from the root')
   })
 
   it('lists the levels of the other findings as the command prints them', async () => {
@@ -200,6 +202,7 @@ describe('site-checking.md, levels and exit codes', () => {
       'A page with no `<link rel="orivon-manifest">`': [['noLink', /has no <link rel="orivon-manifest"/]],
       'A site that writes its addresses from the root, or a `<base href="/">`': [['other', /^hint index\.html: this site writes its addresses from the root, the first, "\/a\.png"/], ['roots', /^hint about\.html: this site writes its addresses from the root/]],
       'An entry page of a project with a `build` whose own scripts or style sheets are relative addresses': [['relativeEntry', /^hint index\.html: the entry page loads its own scripts or style sheets by relative addresses, the first, ".\/assets\/app\.js", on line 6/]],
+      'An entry page of a project with a `build` that names no script or style sheet of its own, so what `build` wrote into it is relative': [['built', /^hint index\.html: the entry page names no script or style sheet of its own, so the addresses build wrote into it/]],
       'A page in a folder, such as `about/index.html`': [['folder', /1 page stands in a folder/]],
       'A file of the folder that `assets` does not list: run `orivon-sdk hash`': [['unlisted', /x\.js is in the site folder but not in assets: run orivon-sdk hash/]],
       'A page that loads the visitor page while a file of its five is not in the folder: copy it again from `@orivon/site`': [['carrier', /^warning index\.html: loads the visitor page, whose five files are copied together from the gate\/ folder of @orivon\/site, and orivon-gate\/gate\.css is not in the site folder/]],

@@ -10,6 +10,8 @@ import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:
 import { isAbsolute, relative, sep } from 'node:path'
 import { pipeline } from 'node:stream'
 import type { BundleFile } from '../bundle/walk.ts'
+import { isFittedFile } from '../bundle/page.ts'
+import { isVisitorFile } from '../bundle/visitor.ts'
 import { requestRefusal } from '../host-guard.ts'
 import * as words from '../words.ts'
 import { answerRequest, nearerFile } from './answer.ts'
@@ -71,6 +73,9 @@ function send (res: ServerResponse, status: number, headers: OutgoingHttpHeaders
   res.end(body)
 }
 
+/** The note for the file a request would have found nearer the root: one sentence for a file `build` wrote, another for a file of the page's own. */
+const noteFor = (file: string): string => (isFittedFile(file) || isVisitorFile(file) ? words.previewRelativeBuilt(file) : words.previewRelativeFiles(file))
+
 /** What a run has said already: the explanation of a file asked below a route is said once. */
 interface Said {
   relative: boolean
@@ -107,7 +112,7 @@ async function respond (held: Held, inside: string, port: number, req: IncomingM
     send(res, 404, base(TEXT), method === 'HEAD' ? undefined : words.previewDenied(answer.reason))
     const nearer = said.relative ? undefined : nearerFile(held, target, headers)
     said.relative ||= nearer !== undefined
-    return nearer === undefined ? line(404) : [...line(404), words.previewRelativeFiles(nearer)]
+    return nearer === undefined ? line(404) : [...line(404), noteFor(nearer)]
   }
   if (answer.status === 302) {
     send(res, 302, { ...base(answer.type), location: answer.location })

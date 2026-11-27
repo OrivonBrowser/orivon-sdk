@@ -1,5 +1,5 @@
 // What `build` writes of its own addresses (the visitor page's two scripts, the link to the manifest) into pages of each kind: from the root
-// where a page's own files are, so that the entry answered at `/inbox/42` finds them, and relative to the page otherwise. The tree is shaped
+// where a page's own scripts are, so that the entry answered at `/inbox/42` finds them, and relative to the page otherwise. The tree is shaped
 // like a framework's build: an entry that names `/assets/...`, or `./assets/...`, a page in a folder, a page that loads nothing.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -165,14 +165,14 @@ describe('check, for a tree whose tags are in either form', () => {
 describe('the addresses a page names, read by the rules that count a page\'s own files', () => {
   const head = (prefix: string): string => `<head>${tagsFrom(prefix)}${linkFrom(prefix)}<script src="${prefix}app.js"></script></head>`
 
-  it.each([['from the root', '/'], ['relative', '../']])('leave out the addresses build wrote of its own, %s, and keep the page\'s', (_name, prefix) => {
+  it.each([['from the root', '/', 'index.html'], ['relative', '../', 'docs/index.html']])('leave out the addresses build wrote of its own, %s, and keep the page\'s', (_name, prefix, path) => {
     const text = head(prefix)
-    expect(pageReferences(text).references.map((one) => one.address)).toEqual([`${prefix}app.js`])
-    expect(pageReferences(text, { own: true }).references.map((one) => one.address)).toEqual([`${prefix}orivon-gate/core.js`, `${prefix}orivon-gate/gate.js`, `${prefix}.well-known/orivon.json`, `${prefix}app.js`])
+    expect(pageReferences(text, { path }).references.map((one) => one.address)).toEqual([`${prefix}app.js`])
+    expect(pageReferences(text, { path, own: true }).references.map((one) => one.address)).toEqual([`${prefix}orivon-gate/core.js`, `${prefix}orivon-gate/gate.js`, `${prefix}.well-known/orivon.json`, `${prefix}app.js`])
   })
 
   it('keep a script of the page that has the name of one of the SDK\'s in another folder', () => {
     const text = '<head><script src="/assets/orivon-gate/core.js"></script><script src="/orivon-gate/other.js"></script><link href="/x/.well-known/orivon.json"></head>'
-    expect(pageReferences(text).references.map((one) => one.address)).toEqual(['/assets/orivon-gate/core.js', '/orivon-gate/other.js', '/x/.well-known/orivon.json'])
+    expect(pageReferences(text, { path: 'index.html' }).references.map((one) => one.address)).toEqual(['/assets/orivon-gate/core.js', '/orivon-gate/other.js', '/x/.well-known/orivon.json'])
   })
 })

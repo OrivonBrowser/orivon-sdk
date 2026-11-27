@@ -168,7 +168,8 @@ describe('first-run.md, what each command prints', () => {
     expect(quoted).toEqual([words.siteSummary([], 0, 0), words.SITE_CLOSING])
     expect(checked.code).toBe(0)
     expect(checked.out.slice(-2)).toEqual(quoted)
-    expect(checked.out[0]).toContain(words.reachVisitorNoAddress)
+    expect(checked.out.filter((line) => line.includes(words.reachVisitorNoAddress))).toHaveLength(1)
+    expect(checked.out).toContain(`hint index.html: ${words.reachEntryNothingTells}`)
   })
 
   it('quotes the lines of preview as the words print them, and says what a page load and a script get for the two routes', () => {

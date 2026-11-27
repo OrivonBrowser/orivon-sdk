@@ -34,7 +34,9 @@ driver: `ORIVON_GATE_DRIVER` names the folder of a `playwright-core` package (it
 browser test is skipped with a line saying so.
 `browser/choice.test.ts` puts the same failures into the engine's own storage, history and navigation entry by a script that runs ahead of the page, and sets the user agent and touch points of a tablet and of computers.
 `browser/deep.test.ts` serves an entry at a route of two and of four parts, with the tags written from the root and relative to the page, and again where the host answers the entry
-for every path with no file (`rewrite` in `site.ts`, as a gateway that rewrites does): the tags from the root hold the site there, the relative ones do not.
+for every path with no file (`rewrite` in `site.ts`, as a gateway that rewrites does): the tags from the root hold the site there, the relative ones do not. Its entries are the pages
+`build` writes (`built-entry.html`, `built-entry-relative.html`), kept by `packages/sdk/tests/site-browser-entry.test.ts`, since this server holds no SDK source: when `build` changes the
+form it chooses, that test fails until the files are written again (`ORIVON_WRITE_BROWSER_ENTRY=1`), and the browser run then shows what the change does at a route.
 
 ```sh
 ORIVON_GATE_DRIVER=<folder of playwright-core> npx vitest run packages/site/tests/browser --maxWorkers=1
@@ -45,6 +47,17 @@ tab behind its own prompt after an `orivon:` link, so only the tests that never 
 per state, `<engine>-<state>-<width>-<scheme>.png`, and `ORIVON_GATE_FACTS=<file>` collects what an engine did where that is a finding, not a pass. A
 test that waits for a real timer (the 2.5 s of "Did Orivon open?", the 3 s of a slow stylesheet) reads what the page recorded or what the site server sent,
 not what the browser can be asked from outside, so a busy machine does not fail it.
+
+## How the site is held
+
+What the gate does to the site it holds in `page` mode, for whoever reads `gate.js` or debugs a site that did not hold ([the contract](../gate/README.md#what-the-visitor-gets) says what a visitor gets):
+
+The gate writes `<plaintext>`, so the parser reads the rest of the document as text and starts no script; the text is
+hidden at once (the `hidden` attribute, which no policy refuses) and removed when the document is parsed. It counts as held only where the element
+that write makes is there. Browsers still request the site's files ahead of the parse (the preload scanner) and never run them. A site that sets
+`require-trusted-types-for 'script'` gets the write through a Trusted Types policy named `orivon-gate`, which hands out that one constant: a
+`trusted-types` list that omits the name makes the browser refuse it, and the gate then leaves the site running, as if it were absent; without
+the requirement the write is plain and held, and each load reports a violation of the policy. The gate never calls `window.stop()`.
 
 ## The look
 

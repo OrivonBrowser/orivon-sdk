@@ -218,6 +218,22 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` chooses the form of the addresses it writes of its own (the visitor page's two scripts, the link to the manifest, the files its inline scripts
+  and handlers move into) by what the page itself loads, as one rule that a test holds row by row (`addressFormOf` in `bundle/page-head.ts`): the
+  page's own scripts decide (all from the root, the root form; relative or of both forms, the relative form); a style sheet decides only for a page with
+  no script of its own; a `<base>` counts for what stands after it, so a root `<base>` before every address of the page gives the root form and one
+  after its first own script does not; an address of another host, a `<base>` that is not the root and what `build` itself wrote decide nothing; and
+  where nothing tells, the form is relative. It replaces the rule of the entry below that begins "`build` writes the addresses of its own into a page", by which any own file written from the root, or any root `<base>`,
+  gave the root form: a page with a style sheet from the root and a relative script, or a root `<base>` after its first script, lost its visitor page
+  under a gateway path. `check` hints once, on the entry page of a project with a `build`, when what `build` wrote there is relative and no file of
+  the page's own tells (`<base href="/">` first in `<head>` says the site stands at the root of its address, and `build` then writes from the root),
+  and reads a page's own addresses exactly: what `build` wrote is left out only where it is an address of the site itself in the form and place `build`
+  writes it, so a script of another host named like the visitor page's is the page's own. `preview`'s note for a file `build` wrote names that file and
+  `<base href="/">`, and `nearerFile` tries at most eight folders (`NEARER_FOLDERS`), so an address of thousands of parts costs what one of eight does.
+  `docs/visitor-page.md`, `docs/site-routing.md`, `docs/site-checking.md` and the contract of `gate/` say it; the gate's text on how a site is held
+  moved whole to `packages/site/tests/README.md` to make room. The browser test `deep.test.ts` serves the pages `build` writes
+  (`built-entry.html`, `built-entry-relative.html`), which `packages/sdk/tests/site-browser-entry.test.ts` keeps current, in place of tags written by
+  hand. No frozen value moves: the bundle hash of the project of three pages in the tests and the `site` template's smoke CID are as they were.
 - The visitor page of `@orivon/site` (`gate/`) keeps the choice a visitor just made, never reloads into itself, and treats a tablet as a phone. After
   a `write`, `createMemory` answers the value that was written from the place that took it, and `write` says `true` only when a read answers it: where
   session storage is full and holds an older choice, or ignores a write, the marker in `history.state` takes the choice and a read prefers it (before,
@@ -263,7 +279,8 @@ All notable changes to this repository are recorded here. The format follows
   `./<stem>.inline.<hash>.js` beside it. One function of `bundle/` (`addressFormOf`) decides it, `build` goes through it, and `dev` keeps the relative
   form since it answers a page at its own address. `check`, the detection of a page that already carries the tags and the link's "leads elsewhere"
   warning read both forms, and the rules that count a page's own files leave what `build` wrote out, so the hint about addresses from the root names
-  the page's own first address and a second build over its own output is the same bytes. `preview` says once a run, after the line of the request,
+  the page's own first address, and the same sources built again are the same bytes (a built folder fed back to `build` with the visitor page on is
+  refused, by design, since its pages already carry the tags). `preview` says once a run, after the line of the request,
   when it answers 404 for a file below a folder that the site holds nearer the root: a page answered at an address of more than one part asked for
   its relative files below that address. The gate files do not change. `docs/visitor-page.md` and the contract of `gate/` state the two forms; the
   visitor page's section "Not measured" moved whole to `packages/site/tests/README.md` to make room, and the page now says that an escaped letter

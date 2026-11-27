@@ -64,17 +64,29 @@ export function answerRequest (held: Held, url: string, headers: Headers): Answe
 }
 
 /**
- * The file a request for a file below a folder would have been answered with nearer the root: its path with the leading folders taken off, one at a
- * time, asked of the same decision; undefined when none is a file, and for a page load, which asks for what it names. A page answered at an address
- * of more than one part (a route) that wrote its own files relative to itself asks for them below that address, and this is the file it meant.
- * `target` is the raw request target.
+ * How many leading folders of a path `nearerFile` takes off. They are the ones a route puts in front of a page's own files, and a route of eight parts
+ * is deeper than any router writes; each costs one decision, so a request that writes thousands of folders costs what one of eight does.
+ */
+export const NEARER_FOLDERS = 8
+
+/** The paths `nearerFile` asks about for the raw request `target`: it with its first folder taken off, then its first two, and so on, at most `NEARER_FOLDERS` and never past the file's own name. */
+export function nearerPaths (target: string): string[] {
+  const parts = (target.split(/[?#]/, 1)[0] ?? '').split('/').slice(1)
+  const paths: string[] = []
+  for (let at = 1; at < parts.length && at <= NEARER_FOLDERS; at += 1) paths.push(parts.slice(at).join('/'))
+  return paths
+}
+
+/**
+ * The file a request for a file below a folder would have been answered with nearer the root: the paths of `nearerPaths`, asked of the same decision;
+ * undefined when none is a file, and for a page load, which asks for what it names. A page answered at an address of more than one part (a route)
+ * that wrote its own files relative to itself asks for them below that address, and this is the file it meant. `target` is the raw request target.
  */
 export function nearerFile (held: Held, target: string, headers: Headers): string | undefined {
   if (isNavigationRequest(new Request(BASE, { headers }))) return undefined
-  const parts = (target.split(/[?#]/, 1)[0] ?? '').split('/').slice(1)
-  for (let at = 1; at < parts.length; at += 1) {
+  for (const path of nearerPaths(target)) {
     try {
-      const found = answerRequest(held, `${BASE}${parts.slice(at).join('/')}`, headers)
+      const found = answerRequest(held, `${BASE}${path}`, headers)
       if (found.status === 200 && found.why === 'file') return found.file.relative
     } catch {
       return undefined

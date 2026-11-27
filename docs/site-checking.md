@@ -96,6 +96,7 @@ It leaves an import map, a `javascript:` address, speculation rules written in t
 | A page with no `<link rel="orivon-manifest">` | hint |
 | A site that writes its addresses from the root, or a `<base href="/">` | hint |
 | An entry page of a project with a `build` whose own scripts or style sheets are relative addresses | hint |
+| An entry page of a project with a `build` that names no script or style sheet of its own, so what `build` wrote into it is relative | hint |
 | A page in a folder, such as `about/index.html` | warning |
 | A file of the folder that `assets` does not list: run `orivon-sdk hash` | warning |
 | A page that loads the visitor page while a file of its five is not in the folder: copy it again from `@orivon/site` | warning |
@@ -103,7 +104,7 @@ It leaves an import map, a `javascript:` address, speculation rules written in t
 | A file written for another host (`netlify.toml`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle | hint |
 | `_redirects`, which Orivon does not read | hint |
 
-A site that writes its addresses from the root is said once for the whole site, with the first address, its file and its line; a page's own links (`<a href="/about">`) are not counted. It is no fault: the site opens at the root of an address, where Orivon serves it, and not under a path ([site-routing.md](site-routing.md#addresses-of-scripts-and-style-sheets)). The hint for the entry page says that an address of more than one part with no file of its own (`/inbox/42`) is answered with the entry, which then asks for its own files below that address and gets none; a project with no `build` is not asked. Orivon does not read `_redirects`: [site-publishing.md](site-publishing.md#deep-links-in-another-browser) says what a gateway does with it.
+A site that writes its addresses from the root is said once for the whole site, with the first address, its file and its line; a page's own links (`<a href="/about">`) are not counted. It is no fault: the site opens at the root of an address, where Orivon serves it, and not under a path ([site-routing.md](site-routing.md#addresses-of-scripts-and-style-sheets)). The hint for the entry page says that an address of more than one part with no file of its own (`/inbox/42`) is answered with the entry, which then asks for its own files below that address and gets none; a project with no `build` is not asked. The hint for an entry page with no file of its own says that `<base href="/">` first in `<head>` makes `build` write its addresses from the root. Orivon does not read `_redirects`: [site-publishing.md](site-publishing.md#deep-links-in-another-browser) says what a gateway does with it.
 
 ---
 
