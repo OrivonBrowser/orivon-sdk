@@ -202,6 +202,11 @@ All notable changes to this repository are recorded here. The format follows
   maps that are more than a quarter of the bundle, a server a page loads from that `capabilities.net.https.connect` does not declare, a script,
   style sheet or frame from another server (refused whatever the manifest declares), and servers that scripts name when the manifest
   declares no `net`. A folder that has none of it prints what it printed.
+- Two pages for a site made by a framework: `docs/site-getting-started.md`, from `init` to the site open in Orivon, with the lines each
+  command prints, and `docs/site-frameworks.md`, a table of the rows `init` reads and what was built and opened in Orivon with each. The
+  `init` lines for Next.js and SvelteKit now say each setting in a clause, the one that makes the framework write a static site apart from
+  the one for relative addresses, and name the section of the second page that holds the configuration, where they carried it; the other
+  rows are as they were.
 
 ### Changed
 

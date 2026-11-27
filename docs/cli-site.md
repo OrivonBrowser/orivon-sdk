@@ -90,7 +90,7 @@ GET /missing.js  404
 - `manifest` is the manifest source, a file of the project (`orivon.json` when left out). With `build`, `site` is not set: the site folder is `<out>/site`.
 - `gate` is what a visitor whose browser is not Orivon is shown: [the visitor page](visitor-page.md).
 - `dev` is for `orivon-sdk dev`: [below](#your-dev-server).
-- `init` in a project with a framework writes the section, with your own `package.json` script run by your package manager (`npm run build`) where one runs the framework's command, and adds `out/` to the `.gitignore` it finds.
+- [`init`](site-frameworks.md) in a project with a framework writes the section, with your `package.json` script run by your package manager where one runs the framework's command, and adds `out/` to the `.gitignore` it finds.
 
 ## Your dev server
 

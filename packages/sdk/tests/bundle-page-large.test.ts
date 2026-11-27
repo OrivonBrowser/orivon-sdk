@@ -28,8 +28,8 @@ function lineByCounting (text: string, offset: number): number {
 
 /** The digest of everything `fitPage` gives for the page of `SCRIPTS` scripts: its text, the files beside it and what it says. It changes only when a fitted page does. */
 const FITTED_DIGEST = '061ac3c8defb27716d412ff2462559212098b2b9585e56b5e9b6b6da69f7339f'
-/** What fitting a page of this many scripts may take, in milliseconds. */
-const LIMIT_MS = 1000
+/** How many times the cost of reading the page fitting it may cost: about twice when a line is found by bisection, and some thirty times with a search through the lines for each script. */
+const MOST_TIMES = 8
 /** What twenty thousand lookups of a line may take, in milliseconds: a few are enough, and a search from the first line takes seconds. */
 const LOOKUPS_MS = 250
 
@@ -66,15 +66,19 @@ describe('fitting a page of 32000 inline scripts', () => {
     expect(createHash('sha256').update(JSON.stringify(fitted)).digest('hex')).toBe(FITTED_DIGEST)
   }, 60_000)
 
-  it('takes well under a second, so the proxy that fits it on its one event loop is not stalled for seconds', () => {
+  it('costs a few times what reading the page costs, so the proxy that fits it on its one event loop is not stalled for seconds', () => {
     const page = largePage(SCRIPTS)
-    const taken: number[] = []
-    // A loaded computer may stall one run; the cost of the page itself shows in the fastest of three.
-    for (let run = 0; run < 3 && !taken.some((ms) => ms < LIMIT_MS); run += 1) {
+    const fastest = (work: () => unknown, runs: number[]): number => {
       const started = performance.now()
-      fitPage(page, 'index.html')
-      taken.push(performance.now() - started)
+      work()
+      runs.push(performance.now() - started)
+      return Math.min(...runs)
     }
-    expect(Math.min(...taken)).toBeLessThan(LIMIT_MS)
-  }, 60_000)
+    const fitting: number[] = []
+    const reading: number[] = []
+    let times = Infinity
+    // A loaded computer slows both alike, and may stall one run: the page is fitted and read in turn, and the fastest run of each is compared.
+    for (let run = 0; run < 3 && times >= MOST_TIMES; run += 1) times = fastest(() => fitPage(page, 'index.html'), fitting) / fastest(() => readPage(page), reading)
+    expect(times).toBeLessThan(MOST_TIMES)
+  }, 120_000)
 })
