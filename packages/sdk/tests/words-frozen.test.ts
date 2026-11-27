@@ -157,6 +157,12 @@ describe('the sentences the command line prints', () => {
     expect(words.devProxyCrossSite('no-cors')).toBe('refused a request from a page of another site that was not opening a page (its fetch mode is "no-cors"): the proxy to the dev server answers a page of another site only when it opens a page, so nothing else that page sends reaches the dev server')
     expect(words.devProxyCrossSite('')).toBe('refused a request from a page of another site that was not opening a page (it names no fetch mode): the proxy to the dev server answers a page of another site only when it opens a page, so nothing else that page sends reaches the dev server')
     expect(words.devProxyTooLarge(16 * 1024 * 1024)).toBe(`is more than 16 MiB, as much of a page as the proxy holds to fit it, ${AS_IT_CAME}`)
+    expect(words.devProxyUnwritable('localhost:5173', 200, 'ERR_INVALID_CHAR')).toBe('the dev server at localhost:5173 answered 200, but the proxy could not write that answer to the browser (ERR_INVALID_CHAR), so a 502 is sent in its place')
+    expect(words.devProxyFindingsCapped(50)).toBe('the proxy has printed findings for 50 pages, so it prints no more for other pages in this run')
+    expect(words.devProxyFindingsCapped(1)).toBe('the proxy has printed findings for 1 page, so it prints no more for other pages in this run')
+    expect(words.requestTarget('/about/')).toBe('/about/')
+    expect(words.requestTarget(`/${'a'.repeat(120)}`)).toBe(`/${'a'.repeat(99)}...(121 chars)`)
+    expect(words.requestTarget('/a\u0000\u00e9 b')).toBe('/a<U+0000><U+00E9> b')
   })
 
   it('words what dev says in a project with a build, and what stops it, as it always will', () => {
