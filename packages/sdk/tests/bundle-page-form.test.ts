@@ -135,3 +135,51 @@ describe('a page made to carry the tags, in either form', () => {
     expect(fitPage(text, 'index.html', OPTIONS).findings).toEqual([problem('index.html', words.pageVisitorTwice(1, 'orivon-gate/gate.js'))])
   })
 })
+
+describe('the files put beside a page, which hold its moved inline scripts and its handlers', () => {
+  const MOVED = /src="([^"]*\.(?:inline|handlers)\.[0-9a-f]{12}\.js)"/g
+  const withCode = (head: string): string => `${head}<script>go()</script>`
+  const fitted = (head: string, path: string, body = '<div id="app"></div>'): { srcs: string[], files: string[], text: string } => {
+    const text = page(withCode(head)).replace('<div id="app"></div>', body)
+    const result = fitPage(text, path, OPTIONS)
+    return { srcs: [...result.text.matchAll(MOVED)].map((found) => found[1] as string), files: result.files.map((file) => file.path), text: result.text }
+  }
+
+  it('are named from the root in a page whose own files are, and relative to the page in every other, as the SDK\'s other addresses are', () => {
+    const root = fitted('<script type="module" src="/assets/a.js"></script>', 'inbox/index.html')
+    expect(root.files).toHaveLength(1)
+    expect(root.srcs).toEqual([`/${root.files[0] as string}`])
+    expect(root.files[0]).toMatch(/^inbox\/index\.inline\.[0-9a-f]{12}\.js$/)
+    const relative = fitted('<script type="module" src="./assets/a.js"></script>', 'inbox/index.html')
+    expect(relative.srcs).toEqual([`./${(relative.files[0] as string).slice('inbox/'.length)}`])
+    expect(fitted('<p>x</p>', 'index.html').srcs).toEqual([expect.stringMatching(/^\.\/index\.inline\./)])
+  })
+
+  it('are named from the root for the handlers file too, with each folder of the page escaped as an address is', () => {
+    const result = fitted('<link rel="stylesheet" href="/a.css">', 'my docs/a#b/page.html', '<button onclick="go()">x</button>')
+    expect(result.files).toHaveLength(2)
+    expect(result.srcs).toHaveLength(2)
+    for (const file of result.files) expect(result.srcs, file).toContain(`/${file.replace('my docs/a#b/', 'my%20docs/a%23b/')}`)
+    expect(result.files.some((file) => file.includes('.handlers.'))).toBe(true)
+  })
+
+  it('are named beside the folder a <base> leads to, from the root or relative to it', () => {
+    const result = fitted('<base href="/docs/"><script type="module" src="/a.js"></script>', 'docs/guide/page.html')
+    expect(result.srcs).toHaveLength(1)
+    expect(result.files).toEqual([`docs/${result.srcs[0]?.split('/').pop() as string}`])
+    expect(result.srcs[0]).toMatch(/^\/docs\/page\.inline\.[0-9a-f]{12}\.js$/)
+  })
+
+  it('leave a page unchanged when it is fitted again, in either form: the moved file is already an external script', () => {
+    for (const head of ['<script type="module" src="/assets/a.js"></script>', '<script type="module" src="./assets/a.js"></script>']) {
+      const first = fitPage(page(withCode(head)), 'inbox/index.html', OPTIONS)
+      expect(fitPage(first.text, 'inbox/index.html').text).toBe(first.text)
+      expect(fitPage(first.text, 'inbox/index.html').files).toEqual([])
+    }
+  })
+
+  it('stay beside the page, relative, where the caller asks for the relative form, as the dev proxy does at the address of the file', () => {
+    const text = fitPage(page(withCode('<script type="module" src="/assets/a.js"></script>')), 'inbox/index.html', { form: 'relative' }).text
+    expect(text).toMatch(/<script src="\.\/index\.inline\.[0-9a-f]{12}\.js">/)
+  })
+})

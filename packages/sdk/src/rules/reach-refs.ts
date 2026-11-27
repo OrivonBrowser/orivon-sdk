@@ -35,11 +35,13 @@ const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\
 
 /**
  * What `build` writes of its own into a page, in either form (`/orivon-gate/gate.js`, or `../` for each folder down): the visitor page's two
- * scripts and the link to the manifest. They are the SDK's, not the page's own addresses, so no rule that reads the page's own files counts them.
+ * scripts, the link to the manifest, and the files that hold a moved inline script or a page's handlers (`index.inline.<hash>.js`, from the root or
+ * beside the page). They are the SDK's, not the page's own addresses, so no rule that reads the page's own files counts them.
  */
 const OWN_SCRIPT = new RegExp(`^(?:/|(?:\\.\\./)*)${escaped(VISITOR_FOLDER)}/(?:core|gate)\\.js$`)
+const OWN_MOVED = /(?:^|\/)[^/]*\.(?:inline|handlers)\.[0-9a-f]{12}\.js$/
 const OWN_LINK = new RegExp(`^(?:/|(?:\\.\\./)*)${escaped(MANIFEST_PATH)}$`)
-const isOwn = (address: string, use: Use): boolean => (use === 'script' && OWN_SCRIPT.test(address)) || (use === 'link' && OWN_LINK.test(address))
+const isOwn = (address: string, use: Use): boolean => (use === 'script' && (OWN_SCRIPT.test(address) || OWN_MOVED.test(address))) || (use === 'link' && OWN_LINK.test(address))
 
 /** The `rel` values of an icon, which a page shows. */
 const ICONS = new Set(['icon', 'apple-touch-icon', 'apple-touch-icon-precomposed', 'mask-icon'])

@@ -229,7 +229,7 @@ describe('visitor-page.md, what build writes', () => {
 
   it('has the tags and the link from the root for a page whose own files are written so, and relative for every other, as build writes them', async () => {
     const text = await page()
-    for (const part of ['A page whose own scripts or style sheets begin with `/`, or that has a `<base href="/">`, has its tags and its link to the manifest from the root (`/orivon-gate/core.js`, `/orivon-gate/gate.js`, `/.well-known/orivon.json`), so a router\'s entry answered at `/inbox/42` finds them', 'the root form is lost under a gateway path (`/ipfs/<cid>/`), where such a page\'s own files are lost too']) expect(text, part).toContain(part)
+    for (const part of ['A page whose own scripts or style sheets begin with `/`, or that has a `<base href="/">`, has its tags, its link to the manifest and the files its inline scripts move into from the root (`/orivon-gate/core.js`, `/orivon-gate/gate.js`, `/.well-known/orivon.json`), so a router\'s entry answered at `/inbox/42` finds them', 'the root form is lost under a gateway path (`/ipfs/<cid>/`), where such a page\'s own files are lost too']) expect(text, part).toContain(part)
     expect(visitorTags('docs/', { mode: 'card' }, 'root')).toBe('<script src="/orivon-gate/core.js"></script><script src="/orivon-gate/gate.js" data-mode="card"></script>')
     const fitted = (head: string): string => fitPage(`<!doctype html><html><head><title>t</title>${head}</head><body></body></html>`, 'inbox/index.html', visitorOptions({ mode: 'page', address: 'mysite.eth' })).text
     for (const head of ['<script type="module" src="/assets/app.js"></script>', '<link rel="stylesheet" href="/app.css">', '<base href="/"><script src="./app.js"></script>']) {

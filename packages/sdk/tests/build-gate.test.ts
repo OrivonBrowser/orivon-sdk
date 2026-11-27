@@ -13,8 +13,8 @@ import { BUILT, ENV, built, handBuilt, pagesBuilt, pagesCopy, snapshotOf, treeOf
 
 vi.setConfig({ testTimeout: 60_000 })
 
-/** What the project of three pages makes with the visitor page: the bundle hash moves when a file of `@orivon/site`'s gate/ does, or the form of the addresses `build` writes into a page does, on purpose. */
-const PAGES_BUNDLE_LINE = 'Bundle sha256:8a99b7b89307ada14eb6584363694d16d8ccdf8b959809a024c16af42b6365af · 16 files · 67270 bytes'
+/** What the project of three pages makes with the visitor page: the bundle hash moves when a file of `@orivon/site`'s gate/ does, or the form of the addresses `build` writes into a page (its tags, its link to the manifest, the files that hold a moved script) does, on purpose. */
+const PAGES_BUNDLE_LINE = 'Bundle sha256:614c2be33b5d50fbb7e7fc375f16abad67116c11c179c74507fdc5c35ac99b8f · 16 files · 67269 bytes'
 /** The committed project with one page, with the gate off, as it was before the visitor page: its hash must not move. */
 const BEFORE_LINE = 'Bundle sha256:6fa643e7d7368a3b5545e3467fa83c0a96dfbb40a5866ff53681b93858ecebb6 · 5 files · 661 bytes'
 const VISITOR_LINE = 'Visitor page on 3 pages (mode page): a browser that is not Orivon is told what this site needs'
@@ -42,7 +42,7 @@ describe('build, with the visitor page on every page', () => {
     const index = readPageOf(root, 'index.html')
     expect(index).toContain(`  <title>Pages</title>\n  ${tags('')}\n  <link rel="stylesheet" href="./assets/app.css">\n`)
     expect(readPageOf(root, 'docs/guide/index.html')).toContain(`  <title>Guide</title>\n  ${tags('../../')}\n  <link rel="stylesheet" href="../../assets/app.css">\n`)
-    expect(readPageOf(root, 'docs/page.html')).toContain(`<base href="/">\n<title>Docs page</title>\n${tags('/')}\n<script src="./page.inline.`)
+    expect(readPageOf(root, 'docs/page.html')).toContain(`<base href="/">\n<title>Docs page</title>\n${tags('/')}\n<script src="/page.inline.`)
     for (const path of PAGE_PATHS) expect((readPageOf(root, path).match(/orivon-gate\/gate\.js/g) ?? []).length, path).toBe(1)
   })
 
@@ -57,7 +57,7 @@ describe('build, with the visitor page on every page', () => {
     const placed = (path: string, before: string, up: string, indent: string): string => readPageOf(off, path).replace(`${indent}${before}`, `${indent}${tags(up)}\n${indent}${before}`).replace('<body>', `<body>${NOSCRIPT}`)
     expect(readPageOf(root, 'index.html')).toBe(placed('index.html', '<link rel="stylesheet"', '', '  '))
     expect(readPageOf(root, 'docs/guide/index.html')).toBe(placed('docs/guide/index.html', '<link rel="stylesheet"', '../../', '  '))
-    expect(readPageOf(root, 'docs/page.html')).toBe(placed('docs/page.html', '<script src="./page.inline.', '/', ''))
+    expect(readPageOf(root, 'docs/page.html')).toBe(placed('docs/page.html', '<script src="/page.inline.', '/', ''))
     expect(snapshotOf(join(root, 'out/site/assets'))).toEqual(snapshotOf(join(off, 'out/site/assets')))
   })
 

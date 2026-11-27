@@ -57,6 +57,10 @@ export type AddressForm = 'root' | 'relative'
 /** The address of the file at `path`, from the site's root, as a page that resolves against `folder` writes it in `form`: the one place the SDK's own addresses are made. */
 export const siteAddress = (path: string, folder: string, form: AddressForm = 'relative'): string => (form === 'root' ? `/${path}` : `${rootPrefix(folder)}${path}`)
 
+/** The address of a file `fitPage` wrote in `folder`, the folder the page's relative addresses resolve against where the file is named: `./name` beside the page, or the file's path from the root. */
+export const fileAddress = (name: string, folder: string, form: AddressForm = 'relative'): string =>
+  form === 'root' ? `/${folder.split('/').map(encodeURIComponent).join('/')}${encodeURIComponent(name)}` : `./${encodeURIComponent(name)}`
+
 /** The address of the site's manifest from a page that resolves against `folder`. */
 export const manifestHref = (folder: string, form: AddressForm = 'relative'): string => siteAddress(MANIFEST_PATH, folder, form)
 

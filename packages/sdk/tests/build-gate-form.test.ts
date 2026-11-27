@@ -17,6 +17,8 @@ const ASSETS = { 'assets/index-DGNrK5qb.js': 'export {}\n', 'assets/index-BRWKFk
 const page = (own: string): string => `<!doctype html>\n<html lang="en">\n  <head>\n    <meta charset="UTF-8" />\n    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />\n    <title>app</title>\n${own}  </head>\n  <body>\n    <div id="root"></div>\n  </body>\n</html>\n`
 const own = (prefix: string): string => `    <script type="module" crossorigin src="${prefix}assets/index-DGNrK5qb.js"></script>\n    <link rel="stylesheet" crossorigin href="${prefix}assets/index-BRWKFkDe.css">\n`
 
+/** An inline script ahead of the page's own files, which `build` moves into a file named from the root or beside the page, as the page's own files are. */
+const INLINE = '    <script>window.config = { api: 1 }</script>\n'
 const ROOT_TAGS = '<script src="/orivon-gate/core.js"></script><script src="/orivon-gate/gate.js" data-address="mysite.eth"></script>'
 const ROOT_LINK = '<link rel="orivon-manifest" href="/.well-known/orivon.json">'
 const tagsFrom = (up: string): string => `<script src="${up}orivon-gate/core.js"></script><script src="${up}orivon-gate/gate.js" data-address="mysite.eth"></script>`
@@ -50,6 +52,16 @@ describe('build, for a tree shaped like a framework\'s build', () => {
     expect(text).not.toMatch(/(?:src|href)="\/(?:orivon-gate|\.well-known)/)
   })
 
+  it.each([['from the root', '/', '/about/index.inline.', '/index.inline.'], ['relative', './', './index.inline.', './index.inline.']])('names the files its moved scripts go into as it names the tags, %s, and the files are there', async (_form, prefix, deep, shallow) => {
+    const root = await built({ 'index.html': page(`${INLINE}${own(prefix)}`), 'about/index.html': page(`${INLINE}${own(prefix === '/' ? '/' : '../')}`), ...ASSETS })
+    for (const [path, start, folder] of [['index.html', shallow, ''], ['about/index.html', deep, 'about/']] as const) {
+      const text = read(root, path)
+      const src = new RegExp(`<script src="(${start.replace(/[./]/g, '\\$&')}[0-9a-f]{12}\\.js)">`).exec(text)?.[1] ?? ''
+      expect(src, `${path}: ${text}`).not.toBe('')
+      expect(read(root, `${folder}${src.slice(src.lastIndexOf('/') + 1)}`)).toBe('window.config = { api: 1 }')
+    }
+  })
+
   it('decides for each page by what the page itself loads: a page in a folder with root addresses has them from the root, one with relative addresses climbs, one that loads nothing climbs', async () => {
     const root = await built({
       'index.html': page(own('/')),
@@ -78,7 +90,7 @@ describe('build, for a tree shaped like a framework\'s build', () => {
 
 describe('build, run again over the same folder', () => {
   it.each([['from the root', '/', '/'], ['relative', './', '../']])('writes the same bytes, %s, and a tree that hash --check accepts', async (_name, prefix, deeper) => {
-    const root = await built({ 'index.html': page(own(prefix)), 'about/index.html': page(own(deeper)), ...ASSETS })
+    const root = await built({ 'index.html': page(`${INLINE}${own(prefix)}`), 'about/index.html': page(`${INLINE}${own(deeper)}`), ...ASSETS })
     const first = snapshotOf(join(root, 'out'))
     const again = await run(root, ENV, 'build', '--no-run')
     expect(again.code).toBe(0)
@@ -87,7 +99,7 @@ describe('build, run again over the same folder', () => {
   })
 
   it.each([['from the root', '/', '/'], ['relative', './', '../']])('changes no byte of a page of its own output when it is built again with the visitor page off, %s', async (_name, prefix, deeper) => {
-    const first = await built({ 'index.html': page(own(prefix)), 'docs/index.html': page(own(deeper)), ...ASSETS })
+    const first = await built({ 'index.html': page(`${INLINE}${own(prefix)}`), 'docs/index.html': page(`${INLINE}${own(deeper)}`), ...ASSETS })
     const dist = Object.fromEntries(treeOf(join(first, 'out/site')).filter((path) => !path.startsWith('.well-known/')).map((path) => [path, readFileSync(join(first, 'out/site', path))]))
     const second = await built(dist, 'off')
     for (const path of ['index.html', 'docs/index.html']) expect(read(second, path), path).toBe(read(first, path))
@@ -107,6 +119,29 @@ describe('check, for a tree whose tags are in either form', () => {
     const placed = await checked(await built(dist))
     expect(placed.out.filter((line) => /orivon-gate|orivon\.json|visitor/i.test(line))).toEqual([])
     expect(placed).toEqual(without)
+  })
+
+  // What a framework's default output looks like without an icon, so the visitor page's tags, which `build` puts ahead of the first script, are the first address the page holds.
+  const bare = (code: string, prefix: string): string => page(`${code}${own(prefix)}`).replace(/ *<link rel="icon"[^\n]*\n/, '')
+  const SDKS = /(?:^|[^\w.])\/(?:orivon-gate|\.well-known)\/|\.(?:inline|handlers)\.[0-9a-f]{12}\.js/
+
+  it.each([['no script of its own ahead of the module script', ''], ['an inline script ahead of it, which build moves into a file', INLINE]])('names the page\'s own first address in what it says of a site written from the root, never the visitor page\'s tags, the manifest link or a moved file, with %s', async (_with, code) => {
+    const ran = await checked(await built({ 'index.html': bare(code, '/'), ...ASSETS }))
+    const lines = ran.out.filter((line) => line.startsWith('index.html:') || /^(?:hint|warning) index\.html:/.test(line))
+    expect(lines.some((line) => line.includes('"/assets/index-DGNrK5qb.js"') || line.includes('/assets/index-DGNrK5qb.js')), ran.out.join('\n')).toBe(true)
+    expect(ran.out.filter((line) => SDKS.test(line)), ran.out.join('\n')).toEqual([])
+  })
+
+  it.each([['its own files from the root', ''], ['the same and an inline script ahead of its module script', INLINE]])('says no word of an entry page that loads its own files relatively when the tags and the files are from the root, a page with %s', async (_with, code) => {
+    const ran = await checked(await built({ 'index.html': bare(code, '/'), ...ASSETS }))
+    expect(ran.out.filter((line) => /entry page/.test(line)), ran.out.join('\n')).toEqual([])
+  })
+
+  it.each([['relative own files', ''], ['relative own files and an inline script ahead of them', INLINE]])('names, in what it says of an entry page that loads its files relatively, the page\'s own first address and none the SDK wrote, a page with %s', async (_with, code) => {
+    const ran = await checked(await built({ 'index.html': bare(code, './'), ...ASSETS }))
+    const hints = ran.out.filter((line) => /entry page/.test(line))
+    expect(hints.filter((line) => SDKS.test(line)), ran.out.join('\n')).toEqual([])
+    for (const line of hints) expect(line, ran.out.join('\n')).toContain('./assets/index-DGNrK5qb.js')
   })
 
   it('finds a page whose tags lead to a file the folder lacks, in either form, and names the file', async () => {
