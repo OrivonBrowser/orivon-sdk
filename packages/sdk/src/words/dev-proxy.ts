@@ -29,9 +29,15 @@ export const devProxyKindCapped = (kind: LineKind, count: number): string =>
 /** Said once, in place of the findings of the pages after the first `pages` that something other than the developer's own page or the developer asked for. */
 export const devProxyNearFindingsCapped = (pages: number): string =>
   `the proxy has printed findings for ${counted(pages, 'page')} that something other than your own site's page or you asked for (a page on another port of this computer, a client that sends no fetch metadata), so it prints no more for those in this run`
-/** Said once, in place of the lines that say the dev server stops answering and answers again, after the first `count` stops. */
+/** Said once, in place of the lines that say the dev server stops answering and answers again, after the first `count` stops the developer's own requests found. */
 export const devProxyReachCapped = (address: string, count: number): string =>
   `the dev server at ${address} has been found not answering ${counted(count, 'time')} in this run, so the proxy prints no more about whether it answers`
+/** The same for the stops that every other request that is not another site's found: they are counted apart from the developer's own. */
+export const devProxyNearReachCapped = (address: string, count: number): string =>
+  `the dev server at ${address} has been found not answering ${counted(count, 'time')} by requests other than your own site's page or you (a page on another port of this computer, a client that sends no fetch metadata), so the proxy prints no more about whether it answers to those in this run`
+/** Said once for a page, in place of the findings it has past the first `most`: `more` is how many of them the read that went past the bound had. `page` is shown as a request shows a path. */
+export const devProxyPageFindingsCapped = (page: string, most: number, more: number): string =>
+  `${page} has ${counted(more, 'more finding')} than the ${String(most)} the proxy prints for a page, so it prints no more for that page in this run`
 export const devProxyNoManifest = 'this project has no manifest to answer with: its manifest source could not be read'
 export const devProxyManifestFailed = (reason: string): string => `the manifest source of this project could not be read: ${reason}`
 export const devProxyFailed = (reason: string): string => `the proxy failed on this request: ${reason}`

@@ -24,8 +24,11 @@ export const list = (items: readonly string[], none: string): string => (items.l
 export const atLine = (line: number): string => `line ${String(line)}`
 export const NOT_IN_ORIVON = 'will not run in Orivon'
 
-/** The three names a server on loopback answers a request addressed to: `preview` and the proxy of `dev` word what they refuse with them. */
-export const LOOPBACK_NAMES = '127.0.0.1, localhost or [::1]'
+/**
+ * The names a browser reaches `preview` and the proxy of `dev` by, since both listen on `127.0.0.1` only: they word what they refuse with them.
+ * The guards also take `[::1]` as a name, which only a client that connects to `127.0.0.1` and writes it can send.
+ */
+export const LOOPBACK_NAMES = '127.0.0.1 or localhost'
 
 /** `1 file`, `2 files`: the count and its noun, which takes an `s` for any count but one. */
 export const counted = (count: number, noun: string): string => `${String(count)} ${noun}${count === 1 ? '' : 's'}`
