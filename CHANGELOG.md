@@ -218,6 +218,17 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The visitor page of `@orivon/site` (`gate/`) keeps the choice a visitor just made, never reloads into itself, and treats a tablet as a phone. After
+  a `write`, `createMemory` answers the value that was written from the place that took it, and `write` says `true` only when a read answers it: where
+  session storage is full and holds an older choice, or ignores a write, the marker in `history.state` takes the choice and a read prefers it (before,
+  `write` said `true` for a marker that a read then ignored, so Continue reloaded into the same page, and a page nobody can see reloaded on every load
+  with no click, for ever). A page nobody can see starts the site by one reload where the choice was kept; where nothing can keep it, or where the load
+  is itself a reload (its navigation entry says `reload`), nothing reloads and the visitor sees a blank page, so a storage that takes a write and forgets
+  it cannot send the tab round again. An Android browser of any kind and an iPad, which names itself a Mac and has touch points, are told what a phone
+  is told, the download in place of Open in Orivon; a Mac, and a Windows or Linux computer with a touch screen, stay computers. The contract and
+  `docs/visitor-page.md` say what the visitor sees where the choice cannot be kept, that a hiding the browser does not report (a clip, a scale of zero,
+  a size of zero, an element on top) is not seen, and that with session storage refused the choice lasts for the history entry, not the tab. The gate
+  files change, so the bundle hash of a built site and the smoke CID of the `site` template change.
 - `init`, `check` and the pages of a site advise addresses written from the root, which is what Orivon, a name and a subdomain gateway serve,
   and no longer print or count a setting for relative addresses as what every project does. A row of `src/frameworks.ts` says two things
   apart: `staticSite`, what makes the framework write a static site (Next.js, Nuxt, SvelteKit and React Router have one, which `init` prints
