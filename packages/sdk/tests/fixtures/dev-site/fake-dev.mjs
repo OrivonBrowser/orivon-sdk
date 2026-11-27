@@ -1,5 +1,5 @@
 // A dev server for the specs of `orivon-sdk dev`, started by the command under test as a project's `dev.command` would be.
-// Flags: --port N, --host 127.0.0.1|::1, --record FILE (what it was started with, as JSON, written before it listens),
+// Flags: --port N, --host 127.0.0.1|::1, --record FILE (what it was started with, its pid and its parent's, as JSON, written before it listens),
 // --witness PORT (a connection it holds open to the spec, so the spec learns from the socket closing that this process is
 // gone), --child (starts a child of its own that holds one too), --no-listen (never listens), --exit-code N (ends at once),
 // --stubborn (ignores SIGTERM). GET /__exit/N ends it with code N, GET /__kill/SIGNAME ends it with that signal. Everything it listens on is on loopback.
@@ -35,7 +35,7 @@ function inputEnds () {
 
 if (has('--record')) {
   const stdinEnded = await inputEnds()
-  writeFileSync(value('--record'), JSON.stringify({ pid: process.pid, cwd: process.cwd(), path: process.env.PATH, stdinEnded }))
+  writeFileSync(value('--record'), JSON.stringify({ pid: process.pid, ppid: process.ppid, cwd: process.cwd(), path: process.env.PATH, stdinEnded }))
 }
 
 const PAGE = '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>Dev</title>\n</head>\n<body>\n<div id="app"></div>\n<script>document.getElementById("app").textContent = "from the dev server"</script>\n</body>\n</html>\n'

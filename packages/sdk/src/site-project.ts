@@ -10,12 +10,15 @@ import type { Context } from './rules/context.ts'
 import { idRule, nameRule, versionRule } from './rules/root.ts'
 import { CAR_NAME } from './site.ts'
 import type { Site } from './site.ts'
+import type { OwnScript } from './words.ts'
 
 /** What the project file is made of: how the site is built and served, or the folder that holds a site that is files already. */
 export interface Plan {
   build?: { command: string, output: string }
   dev?: { command: string, url: string }
   site?: string
+  /** The scripts of the project's package.json that `build.command` and `dev.command` run, for the lines `init` prints; they are not part of the file. */
+  scripts?: { build?: OwnScript, dev?: OwnScript }
 }
 
 /** The folders `out` may be, in order: the first the build's own output is not inside. */

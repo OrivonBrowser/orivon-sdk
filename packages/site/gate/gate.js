@@ -3,8 +3,9 @@
 // wires it to the browser. Loaded by a synchronous <script src> tag after core.js and before any script of the site.
 //
 // Outside Orivon, in the top frame, with no remembered Continue, it keeps the site from starting and draws the page; after Continue
-// the site starts as it would have and a card in a corner offers Orivon. The site is never harmed by the gate: everything that is
-// built is built before anything is held or inserted, and a throw anywhere leaves the site loading as if the gate were absent.
+// the site starts as it would have and a card in a corner offers Orivon. A page that cannot be held (a tag the parser did not write)
+// shows the card too. The site is never harmed by the gate: everything that is built is built before anything is held or inserted, and a
+// throw anywhere leaves the site loading as if the gate were absent.
 //
 // A site that carries the gate is never rebuilt, so this is a classic script: no import, no inline code or style, no markup written
 // as text, nothing left on the window, no request to any host. The two addresses it can reach are core.js's.
@@ -19,6 +20,8 @@
   const POLICY = 'orivon-gate'
   /** How long a held page waits for its stylesheet before it shows unstyled; a card waits for ever, since the site is running meanwhile. */
   const SHEET_WAIT_MS = 3000
+  /** How many times a card that something took out of the document puts itself back. */
+  const RESTORES = 3
 
   /** `fn` made safe to hand to the browser: what goes wrong inside the gate never reaches the site or the visitor. */
   const quiet = (fn) => (...args) => {
@@ -38,10 +41,11 @@
     return (typeof data === 'object' && data !== null && data.mobile === true) || /Mobi/.test(String(navigator.userAgent))
   }
 
-  /** A link. The download one leaves without telling its host which site sent the visitor. */
+  /** A link. It opens where it is, whatever `<base target>` the site has; the download one leaves without telling its host which site sent the visitor. */
   function anchorTo (href, download) {
     const node = el('a')
     node.setAttribute('href', href)
+    node.setAttribute('target', '_self')
     if (download) {
       node.setAttribute('rel', 'noreferrer')
       node.setAttribute('referrerpolicy', 'no-referrer')
@@ -62,23 +66,44 @@
     }
   }
 
+  /** Runs `fn` once the document has been read: at once where it has been, else when the parser reaches its end. */
+  function afterParse (fn) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', quiet(fn), { once: true })
+    else fn()
+  }
+
+  /** Whether a tag of the document earlier than `tag` loads the very file `tag` does. */
+  function repeated (tag) {
+    const scripts = document.scripts
+    for (let at = 0; at < scripts.length; at += 1) {
+      if (scripts[at] === tag) return false
+      if (scripts[at].src === tag.src) return true
+    }
+    return false
+  }
+
   /**
-   * Keeps the site from starting, and says whether it did. A `<plaintext>` start tag makes the parser read the rest of the document
-   * as one run of text, so no script after this one is reached, whether inline, external, deferred, async or a module, and the
-   * document still ends and fires its load events; the text is removed at DOMContentLoaded. Where the page refuses the write the
-   * site is left to start: `window.stop()` would keep it away in Firefox and WebKit, but Chromium draws nothing in a document that
-   * was stopped inside a script of its head. Only a parser still reading may be written to: later, a write would replace the whole
-   * document, so a gate loaded late holds nothing.
+   * Keeps the site from starting, and says how it went: `held`, `free` (the site runs and the page cannot be held) or `refused` (the
+   * page would not take the write: the site runs and nothing is drawn). A `<plaintext>` start tag makes the parser read the rest of the
+   * document as one run of text, so no script after this one is reached, whether inline, external, deferred, async or a module, and the
+   * document still ends and fires its load events; the text is hidden at once, so that no source shows before the page does, and
+   * removed at DOMContentLoaded. Where the page refuses the write the site is left to start: `window.stop()` would keep it away in
+   * Firefox and WebKit, but Chromium draws nothing in a document that was stopped inside a script of its head. Only a parser still
+   * reading, and a script it wrote, can write: later, or from a script the parser did not write (an `async` tag, one that another script
+   * inserted), a write replaces the document or returns having done nothing, so what shows that the site is held is the element it made.
    */
   function hold () {
-    if (document.readyState !== 'loading') return false
+    if (document.readyState !== 'loading') return 'free'
     try {
       document.write(markup())
     } catch (error) {
-      return false
+      return 'refused'
     }
-    quiet(() => document.addEventListener('DOMContentLoaded', quiet(() => { document.querySelector('plaintext')?.remove() }), { once: true }))()
-    return true
+    const text = quiet(() => document.querySelector('plaintext'))()
+    if (text === null || text === undefined) return 'free'
+    quiet(() => { text.setAttribute('hidden', '') })()
+    quiet(afterParse)(() => { document.querySelector('plaintext')?.remove() })
+    return 'held'
   }
 
   /** A held page needs a viewport to be laid out at the width of the screen; a site that has one keeps it. */
@@ -105,12 +130,16 @@
     const link = target === undefined ? undefined : core.linkFor(target)
     const facts = { link, name: core.nameOf(target), phone: isPhone(), copied: false }
     const asset = (file) => new URL(file, String(tag.src)).href
-    const isPage = mode === 'page'
+    /** Whether the page is what shows: a page that cannot be held shows the card. */
+    let isPage = mode === 'page'
     /** Whether the card can be closed for the tab's session; a card after Continue stays. */
     const closable = config.mode === 'card'
     let note = ''
     let queued = false
     let held = false
+    let released = false
+    /** Whether the card was closed by its own button, which nothing is to undo. */
+    let closed = false
 
     const host = el('orivon-gate')
     host.setAttribute('data-mode', mode)
@@ -136,6 +165,18 @@
       const node = anchorTo(href, true)
       root.append(node)
       try { node.click() } finally { node.remove() }
+    }
+
+    /**
+     * Reads the address the visitor is on now: a site that routes by itself changes it without a load, so a link is made from what it
+     * is when the link is pressed. An address that maps to no link leaves the link the page was drawn with.
+     */
+    function now () {
+      const place = core.targetOf(window.location, config)
+      const fresh = place === undefined ? undefined : core.linkFor(place)
+      if (fresh === undefined) return
+      facts.link = fresh
+      facts.name = core.nameOf(place)
     }
 
     /** The site starts on a reload, because its markup was never parsed. Where the choice cannot be remembered, a reload would come back here. */
@@ -181,14 +222,18 @@
       changed: () => { later() },
       // Open and Try again are links: the click is the navigation, so there is nothing left to do for it here.
       perform: (effect) => {
-        if (effect === 'download') leave(core.downloadFor(link))
+        if (effect === 'download') { now(); leave(core.downloadFor(facts.link)) }
         else if (effect === 'continue') goOn()
       }
     })
 
     function press (id, node, event) {
-      if (node.getAttribute('aria-disabled') === 'true') event.preventDefault()
-      else if (id === 'open') machine.send('pressed')
+      if (node.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return }
+      if (id === 'open' || id === 'again' || id === 'download') {
+        now()
+        node.setAttribute('href', id === 'download' ? core.downloadFor(facts.link) : facts.link)
+      }
+      if (id === 'open') machine.send('pressed')
       else if (id === 'again') machine.send('again')
       else if (id === 'continue') machine.send('continue')
       else if (id === 'copy') copy()
@@ -200,8 +245,8 @@
     function control (action, index) {
       const { id } = action
       let node
-      if (id === 'download') node = anchorTo(core.downloadFor(link), true)
-      else if (id === 'open' || id === 'again') node = anchorTo(link, false)
+      if (id === 'download') node = anchorTo(core.downloadFor(facts.link), true)
+      else if (id === 'open' || id === 'again') node = anchorTo(facts.link, false)
       else {
         node = el('button')
         node.setAttribute('type', 'button')
@@ -287,7 +332,7 @@
       chip.addEventListener('click', quiet(() => { unfold(true) }))
       const tools = el('div', 'tools')
       tools.append(fold)
-      if (closable) tools.append(tool('close', WORDS.close, () => { memory.write('closed'); host.remove() }))
+      if (closable) tools.append(tool('close', WORDS.close, () => { memory.write('closed'); closed = true; host.remove() }))
       const top = el('div', 'top')
       top.append(mark(28), el('span', 'word', 'Orivon'), tools)
       panel.append(top, status, list, slot)
@@ -299,15 +344,57 @@
       return { box, focus: undefined }
     }
 
-    const ui = isPage ? buildPage() : buildCard()
+    let ui = isPage ? buildPage() : buildCard()
     render()
 
     // ---- Nothing above touched the document or the window. From here the site is held, and every step must end in the site starting. ----
 
-    held = isPage
-    if (held && !hold()) return
+    const how = isPage ? hold() : 'free'
+    if (how === 'refused') return
+    held = how === 'held'
+    if (isPage && !held) {
+      // The site runs and cannot be held: it gets the card a site in card mode gets, which stays unless the visitor folds it.
+      isPage = false
+      host.setAttribute('data-mode', 'card')
+      ui = buildCard()
+      render()
+    }
     /** Where the page cannot be shown, the site starts: Continue's choice is recorded and the document is loaded again. */
-    const release = () => { if (held && memory.write('continue')) window.location.reload() }
+    const release = () => {
+      if (!held || released) return
+      released = true
+      if (memory.write('continue')) window.location.reload()
+    }
+
+    /** Whether what the gate drew is shown: a style of the visitor's own or of the site's can hide the host, whatever the host says of itself. */
+    const visible = (box) => {
+      if (!box.isConnected) return false
+      if (typeof box.checkVisibility === 'function') return box.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      return box.getClientRects().length > 0
+    }
+
+    /** The page, once drawn, is looked at when it is placed and whenever the browser says what it shows changed: a page nobody can see starts the site. */
+    function watchPage () {
+      const look = quiet(() => { if (!visible(ui.box)) release() })
+      look()
+      if (typeof IntersectionObserver === 'function') new IntersectionObserver(look).observe(ui.box)
+    }
+
+    /** The card goes into the document once it has been read, after <body>, where a page that renders the whole document no longer counts it. */
+    function keepCard () {
+      let restores = 0
+      document.documentElement.append(host)
+      if (typeof MutationObserver !== 'function') return
+      const watching = new MutationObserver(quiet(() => {
+        if (host.isConnected || closed || restores >= RESTORES) return
+        restores += 1
+        document.documentElement.append(host)
+        watching.observe(document.documentElement, { childList: true })
+      }))
+      watching.observe(document, { childList: true })
+      watching.observe(document.documentElement, { childList: true })
+    }
+
     try {
       if (held) quiet(fitScreen)()
       let placed = false
@@ -319,6 +406,7 @@
         try {
           root.append(ui.box)
           if (ui.focus !== undefined) ui.focus.focus()
+          if (held) watchPage()
         } catch (error) { release() }
       })
       sheet.addEventListener('load', show, { once: true })
@@ -330,10 +418,11 @@
       window.addEventListener('blur', quiet(() => { machine.send('blurred') }))
       window.addEventListener('pagehide', quiet(() => { machine.send('hidden') }))
       document.addEventListener('visibilitychange', quiet(() => { if (document.visibilityState === 'hidden') machine.send('hidden') }))
-      document.documentElement.append(host)
+      if (held) document.documentElement.append(host)
+      else afterParse(keepCard)
     } catch (error) { release() }
   }
 
   const tag = document.currentScript
-  if (tag !== null && tag !== undefined) quiet(start)(tag)
+  if (tag !== null && tag !== undefined && quiet(repeated)(tag) !== true) quiet(start)(tag)
 })()
