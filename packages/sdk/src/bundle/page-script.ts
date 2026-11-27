@@ -25,8 +25,29 @@ export function scriptKind (attrs: ReadonlyMap<string, string>): ScriptKind {
   return 'data'
 }
 
-/** A script that asks for the element it runs in, whose text and address are no longer the page's. */
-export const readsCurrentScript = (text: string): boolean => /\bdocument\s*\.\s*currentScript\b/.test(text)
+const CURRENT_SCRIPT = /\bdocument\s*\.\s*currentScript\b/g
+/** What a script reads of its own element that moving it into a file leaves as it was: where it stands in the page, its `id`, `nonce` and `data-` attributes, and removing it. */
+const SAME_AFTER_MOVE = new Set(['parentElement', 'parentNode', 'dataset', 'closest', 'remove', 'nextSibling', 'previousSibling', 'nextElementSibling', 'previousElementSibling', 'ownerDocument', 'id', 'nonce'])
+const MEMBER = /^\s*\??\.\s*([\w$]+)/
+const DATA_ATTRIBUTE = /^\s*\(\s*(["'`])data-[^"'`\\]*\1\s*\)/
+const AFTER = 80
+
+/**
+ * A script that asks for the element it runs in and may read what moving the script changed: the element has a `src` now and no text. A member
+ * the move leaves as it was is no such read; the element kept in a variable, passed on or read by any other member is.
+ */
+export function readsCurrentScript (text: string): boolean {
+  for (const match of text.matchAll(CURRENT_SCRIPT)) {
+    const after = text.slice(match.index + match[0].length, match.index + match[0].length + AFTER)
+    const member = MEMBER.exec(after)
+    const name = member?.[1]
+    if (name === undefined) return true
+    if (SAME_AFTER_MOVE.has(name)) continue
+    if (!(name === 'getAttribute' && DATA_ATTRIBUTE.test(after.slice(member?.[0].length)))) return true
+  }
+  return false
+}
+
 /** A script that asks where it was loaded from, which is now the file it was moved to. */
 export const readsImportMeta = (text: string): boolean => /\bimport\s*\.\s*meta\b/.test(text)
 

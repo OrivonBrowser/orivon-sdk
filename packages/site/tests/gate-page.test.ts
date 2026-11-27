@@ -14,6 +14,8 @@ afterEach(() => { vi.useRealTimers() })
 /** A page whose stylesheet has loaded, so whatever the gate draws is there to read. */
 function shown (options: PageOptions = {}): ReturnType<typeof loadPage> {
   const page = loadPage({ address: NAMED, ...options })
+  // A card goes into the document once it has been read; the parser of a held page is still reading, which is what holds it.
+  if (page.document.querySelector('plaintext') === null) page.parse()
   page.settle()
   return page
 }
@@ -134,11 +136,12 @@ describe('holding the site', () => {
     expect(page.world.errors).toEqual([])
   })
 
-  it('holds nothing when it is loaded after the document was parsed, where a write would replace the document', () => {
+  it('holds nothing when it is loaded after the document was parsed, where a write would replace the document, and shows the card', () => {
     for (const readyState of ['interactive', 'complete']) {
       const page = shown({ readyState })
       expect(held(page), readyState).toBe(false)
-      expect(page.host(), readyState).toBeUndefined()
+      expect(page.host()?.getAttribute('data-mode'), readyState).toBe('card')
+      expect(page.box()?.tag, readyState).toBe('aside')
     }
   })
 
@@ -209,6 +212,7 @@ describe('the page', () => {
 
   it('keeps a card waiting for its stylesheet however long that takes: the site runs meanwhile', () => {
     const page = loadPage({ address: NAMED, data: { mode: 'card' } })
+    page.parse()
     vi.advanceTimersByTime(600000)
     expect(page.box()).toBeUndefined()
     expect(held(page)).toBe(false)

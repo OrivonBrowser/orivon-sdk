@@ -53,9 +53,13 @@ describe.skipIf(process.platform === 'win32')('preview: the signals that end it'
     const { createConnection } = await import('node:net')
     const held = createConnection({ host: '127.0.0.1', port })
     await new Promise<void>((done) => { held.on('connect', () => { done() }) })
+    // The server ends with half a request read or unread: the client is cut off, by a reset where bytes of it were still unread.
+    held.on('error', () => undefined)
+    const cut = new Promise<void>((done) => { held.on('close', () => { done() }) })
     held.write('GET /app.js HTTP/1.1\r\nHost: 127.0.0.1\r\n')
     running.child.kill('SIGINT')
     expect(await running.ended).toEqual({ code: 0, signal: null })
+    await cut
     held.destroy()
   }, 30000)
 })

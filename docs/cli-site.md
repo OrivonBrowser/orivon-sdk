@@ -90,7 +90,7 @@ GET /missing.js  404
 - `manifest` is the manifest source, a file of the project (`orivon.json` when left out). With `build`, `site` is not set: the site folder is `<out>/site`.
 - `gate` is what a visitor whose browser is not Orivon is shown: [the visitor page](visitor-page.md).
 - `dev` is for `orivon-sdk dev`: [below](#your-dev-server).
-- `init` in a project with a framework writes the section and adds the `out` folder to the `.gitignore` it finds.
+- [`init`](site-frameworks.md) in a project with a framework writes the section, with your `package.json` script run by your package manager where one runs the framework's command, and adds `out/` to the `.gitignore` it finds.
 
 ## Your dev server
 
@@ -103,7 +103,7 @@ Your dev server answers at http://localhost:5173
 Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.
 ```
 
-- **In order:** the manifest source must be there and read as a manifest; the proxy listens on `dev.port` at `127.0.0.1` (4780 when left out) and on no other port (Orivon keeps a grant for each address), so a port in use is a problem; `dev.command` starts as `build` starts its command, its output passed through and its input closed; then it waits until `dev.url` accepts a connection (`localhost` is tried on IPv4 and IPv6). After ten seconds it says where it waits and that `dev.url` names that address, and waits on, with no deadline.
+- **In order:** the manifest source must read as a manifest; an answer already at `dev.url` is a problem (stop it, or `--no-run`); the proxy listens on `dev.port` at `127.0.0.1` (4780 when left out) and no other (Orivon keeps a grant per address), so a port in use is a problem; `dev.command` starts as `build`'s does, output passed through, input closed; then waits until `dev.url` accepts a connection (`localhost` on IPv4 and IPv6). After ten seconds it says where it waits and that `dev.url` names that address; no deadline.
 - **Open** `http://127.0.0.1:<port>`, or the same port under `localhost` or `[::1]`: any other name gets a 403 with a sentence, so a page of another site cannot reach your dev server through the proxy. Orivon asks its question once for that address in each launch.
 - **The proxy** answers `/.well-known/orivon.json` from the manifest source, read again at every request, fits each HTML page as `build` does, and passes the rest through, the hot-reload socket included. A page opened at the dev server's own address is not fitted, so it works in Orivon only when it carries no inline script.
 - **`--no-run`** starts nothing: a dev server you started is expected at `dev.url`, and Ctrl+C closes the proxy only.

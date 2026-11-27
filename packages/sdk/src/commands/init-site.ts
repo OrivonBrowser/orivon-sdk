@@ -11,11 +11,14 @@ import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Framework } from '../frameworks.ts'
 import type { Io } from '../main.ts'
+import { USUAL_BUILD, USUAL_DEV, packageManagerOf, runScript, scriptRunning } from '../project-scripts.ts'
+import type { PackageManager } from '../project-scripts.ts'
 import { ASKS } from '../scaffold.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import { configTextOf, devPortFor, factsOf, fillRow, manifestTextOf, outFolderFor } from '../site-project.ts'
 import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
+import type { OwnScript } from '../words.ts'
 
 /** The flags `init` takes in a project, each the answer to one question asked when a framework is not recognised. */
 export const SITE_FLAGS: readonly string[] = ['build', 'output', 'dev', 'dev-url']
@@ -89,8 +92,8 @@ async function answer (flag: string, label: string, fallback: string, required: 
 }
 
 /** What the answers and the flags say for a project whose framework is not recognised; a number is the exit code, after what it printed. */
-async function askPlan (parsed: Parsed, pkg: Fields, io: Io): Promise<Plan | number> {
-  const command = await answer('build', words.initAskBuild, hasScript(pkg, 'build') ? 'npm run build' : '', true, parsed, io)
+async function askPlan (parsed: Parsed, pkg: Fields, manager: PackageManager, io: Io): Promise<Plan | number> {
+  const command = await answer('build', words.initAskBuild, hasScript(pkg, 'build') ? runScript(manager, 'build') : '', true, parsed, io)
   const output = command === undefined ? undefined : await answer('output', words.initAskOutput, '', true, parsed, io)
   const dev = output === undefined ? undefined : await answer('dev', words.initAskDev, '', false, parsed, io)
   const url = dev === undefined ? undefined : dev === '' && parsed.values['dev-url'] === undefined ? '' : await answer('dev-url', words.initAskDevUrl, '', dev !== '', parsed, io)
@@ -101,19 +104,28 @@ async function askPlan (parsed: Parsed, pkg: Fields, io: Io): Promise<Plan | num
   return { build: { command, output }, ...(dev === '' ? {} : { dev: { command: dev, url } }) }
 }
 
+/** What the project runs for the command a row gives: a flag's value, else the project's script that runs `command` through its package manager, else `command`. */
+function commandFor (flag: string | undefined, command: string, usual: readonly string[], project: { pkg: Fields, manager: PackageManager }): { command: string, script?: OwnScript } {
+  if (flag !== undefined) return { command: flag }
+  const name = scriptRunning(project.pkg, command, usual)
+  return name === undefined ? { command } : { command: runScript(project.manager, name), script: { name, runs: command } }
+}
+
 /** What a row of the table says, with the flags laid over it; a number is the exit code, after what it printed. */
-function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], facts: { project: string, entry: string }, io: Io): Plan | number {
-  const command = parsed.values['dev'] ?? (row.dev === undefined ? undefined : fillRow(row.dev.command, facts))
+function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], facts: { project: string, entry: string }, project: { pkg: Fields, manager: PackageManager }, io: Io): Plan | number {
+  const dev = parsed.values['dev'] !== undefined || row.dev !== undefined ? commandFor(parsed.values['dev'], fillRow(row.dev?.command ?? '', facts), USUAL_DEV, project) : undefined
   const url = parsed.values['dev-url'] ?? row.dev?.url
-  if ((command === undefined) !== (url === undefined)) return usage(io, words.initDevPair)
-  const dev = command === undefined || url === undefined ? {} : { dev: { command, url } }
+  if ((dev === undefined) !== (url === undefined)) return usage(io, words.initDevPair)
+  const served = dev === undefined || url === undefined ? {} : { dev: { command: dev.command, url } }
   if (row.build === undefined) {
     const site = row.site?.find((folder) => files.includes(`${folder}/index.html`))
-    if (site !== undefined) return { site, ...dev }
+    if (site !== undefined) return { site, ...served }
     io.out(words.findingLine(problem(INDEX_PAGE, words.initSiteAtRoot)))
     return 1
   }
-  return { build: { command: parsed.values['build'] ?? fillRow(row.build.command, facts), output: parsed.values['output'] ?? fillRow(row.build.output, facts) }, ...dev }
+  const build = commandFor(parsed.values['build'], fillRow(row.build.command, facts), USUAL_BUILD, project)
+  const scripts = { ...(build.script === undefined ? {} : { build: build.script }), ...(dev?.script === undefined ? {} : { dev: dev.script }) }
+  return { build: { command: build.command, output: parsed.values['output'] ?? fillRow(row.build.output, facts) }, ...served, ...(Object.keys(scripts).length === 0 ? {} : { scripts }) }
 }
 
 /** Says that init will not overwrite `file`; the exit code. */
@@ -156,7 +168,8 @@ export async function initInPlace (parsed: Parsed, io: Io, known: readonly strin
   // A project that says how it builds is not plain HTML, whatever its folders hold.
   const row = found !== 'unknown' && found.build === undefined && (parsed.values['build'] !== undefined || parsed.values['output'] !== undefined) ? 'unknown' : found
   const facts = factsOf(files, pkg, basename(root), angularOf(root, files))
-  const plan = row === 'unknown' ? await askPlan(parsed, pkg, io) : rowPlan(row, parsed, files, facts, io)
+  const manager = packageManagerOf(pkg, files)
+  const plan = row === 'unknown' ? await askPlan(parsed, pkg, manager, io) : rowPlan(row, parsed, files, facts, { pkg, manager }, io)
   if (typeof plan === 'number') return plan
   const config = configTextOf(plan)
   const invalid = parseConfig(config).findings
@@ -183,8 +196,8 @@ export async function initInPlace (parsed: Parsed, io: Io, known: readonly strin
   }
   const lines = row === 'unknown' ? [words.initNoFramework] : [words.initDetected(row.name, detectedBy(row, files, pkg))]
   lines.push(words.initWroteSite([words.CONFIG_FILE, manifestFile]))
-  if (plan.build !== undefined) lines.push(words.initBuildLine(plan.build.command, plan.build.output))
-  if (plan.dev !== undefined) lines.push(words.initDevLine(plan.dev.command, plan.dev.url), words.initDevServes(devPortFor(plan.dev.url)))
+  if (plan.build !== undefined) lines.push(words.initBuildLine(plan.build.command, plan.build.output, plan.scripts?.build))
+  if (plan.dev !== undefined) lines.push(words.initDevLine(plan.dev.command, plan.dev.url, plan.scripts?.dev), words.initDevServes(devPortFor(plan.dev.url)))
   if (row !== 'unknown') lines.push(words.initRelativeLine(row.relative), words.initRoutingLine(row.routing), ...(row.confirmed ? [] : [words.initUnconfirmed(row.name)]))
   const out = outFolderFor(plan.build?.output)
   if (ignoreOut(root, out)) lines.push(words.initIgnored(out))

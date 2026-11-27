@@ -100,7 +100,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/check-gate.ts`, `src/engine-first.ts` | what `pack` and `listing` ask of `check`, and whether the browser installs a namespace's resolver below its engine row |
 | `src/rules/` | each rule its own small function, grouped as root, capabilities, entry, types, codes, compat, score hints and pages |
 | `src/commands/` | `init.ts`, `init-site.ts`, `build.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
-| `src/frameworks.ts`, `src/detect.ts`, `src/site-project.ts` | the table of frameworks `init` knows, the choice of a row from a folder listing and a package.json, and the text of the two files `init` writes in a project |
+| `src/frameworks.ts`, `src/detect.ts`, `src/project-scripts.ts`, `src/site-project.ts` | the table of frameworks `init` knows, its choice of a row, a package manager and a script, and the text of the two files it writes |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
 | `src/dev/` | what `dev` does in a project with a build: the proxy in front of your dev server (`proxy.ts`, with `proxy-guard.ts` for who may use it, `proxy-headers.ts`, `proxy-upstream.ts` for how it reaches the dev server, `proxy-upgrade.ts` for the hot-reload socket, `proxy-store.ts` and `proxy-log.ts`), the fitting of its pages (`proxy-fit.ts`), the dev server as a process (`server-process.ts`) and the wait for its address (`wait.ts`) |
 | `src/preview/` | what `preview` does: which file answers a path (`answer.ts`, the browser's own decision over the files the folder holds) and the server on loopback (`serve.ts`) |

@@ -5,6 +5,10 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess, SpawnOptions } from 'node:child_process'
 import { commandEnv } from '../command-env.ts'
+import { systemKiller, taskkillCommand } from './tree-end.ts'
+import type { TreeKiller } from './tree-end.ts'
+
+export { taskkillArgs } from './tree-end.ts'
 
 /** `child_process.spawn` for a shell command; a spec passes one that records what it was asked. */
 export type Spawner = (command: string, options: SpawnOptions) => ChildProcess
@@ -22,6 +26,8 @@ export interface ServerOptions {
   spawn?: Spawner
   /** How long a group is given to end after it is asked to, before it is ended; `GRACE_MS` when left out. */
   graceMs?: number
+  /** Runs the program that ends a tree where there is no group to signal (Windows); the system's `taskkill` by default. */
+  killer?: TreeKiller
 }
 
 export interface ServerProcess {
@@ -66,17 +72,6 @@ async function emptiedWithin (pid: number, ms: number): Promise<boolean> {
   return true
 }
 
-/** The arguments of the program that ends a process and everything under it on Windows, which has no group to signal. */
-export const taskkillArgs = (pid: number): string[] => ['/pid', String(pid), '/T', '/F']
-
-function endTree (pid: number): Promise<void> {
-  return new Promise((done) => {
-    const killer = spawn('taskkill', taskkillArgs(pid), { stdio: 'ignore', windowsHide: true })
-    killer.once('error', () => { done() })
-    killer.once('exit', () => { done() })
-  })
-}
-
 export function startServer (options: ServerOptions, platform: NodeJS.Platform = process.platform): ServerProcess {
   const launch: Spawner = options.spawn ?? ((command, spawnOptions) => spawn(command, spawnOptions))
   const child = launch(options.command, {
@@ -92,14 +87,29 @@ export function startServer (options: ServerOptions, platform: NodeJS.Platform =
     child.once('error', (error) => { resolve({ failed: error.message }) })
     child.once('exit', (code, signal) => { resolve(signal === null ? { code: code ?? 1 } : { signal }) })
   })
+  const killer = options.killer ?? systemKiller
+  // Once the process has ended its pid is no longer its own, and a tree is never ended by it where there is no group to tell.
+  let leaderGone = false
+  child.once('exit', () => { leaderGone = true })
   // A command that stops without reaching `stop` (a failure of its own) still leaves nothing running.
-  const last = (): void => { if (pid !== undefined && posix(platform)) signalGroup(pid, 'SIGKILL') }
+  const last = (): void => {
+    if (pid === undefined) return
+    if (posix(platform)) {
+      signalGroup(pid, 'SIGKILL')
+      return
+    }
+    if (leaderGone) return
+    const { file, args } = taskkillCommand(pid, process.env)
+    killer.runNow(file, args)
+  }
   process.once('exit', last)
   let stopping: Promise<void> | undefined
   const end = async (): Promise<void> => {
     if (pid === undefined) return
     if (!posix(platform)) {
-      await endTree(pid)
+      if (leaderGone) return
+      const { file, args } = taskkillCommand(pid, process.env)
+      await killer.run(file, args)
       return
     }
     if (!groupAlive(pid)) return
