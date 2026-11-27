@@ -233,6 +233,18 @@ All notable changes to this repository are recorded here. The format follows
   other the files are the developer's, and the note is the one for a page's own files. A leading backslash in an address is read as a browser reads it:
   `\app.js` begins at the root, and `\\host`, `/\host` and `\/host` name another host. `docs/visitor-page.md`, `docs/site-routing.md` and `docs/site-checking.md`
   say the scripts a page runs decide, and the older entry below is corrected where this one leaves it false. No frozen value moves.
+- The visitor page of `@orivon/site` (`gate/`) tells in every browser whether a load is itself a reload, or says it cannot, and a page nobody can see
+  reloads nothing where it cannot tell. `reloaded()` reads the navigation entry; where the browser has none, the older `performance.navigation.type`
+  (1 is a reload); where neither is there, or reading throws, the answer is "not known", and `release` reloads only when the load is known not to be a
+  reload. Before, a browser with no navigation entry answered "no" for ever, so a storage that takes a write and forgets it sent a page nobody can see round
+  on every load with no click, without end; now such a page reloads once at most in every browser, and where the load cannot be told from a reload the
+  visitor sees a blank page, which the contract already prefers to a reload that never ends. A click of Continue where a storage takes the write and forgets
+  it still goes round once per click: the memory writes the history marker only where the storage does not answer the value written, since a marker at
+  every choice would put a state object on the history entry of every visitor who continues, and a router that takes a `history.state` that is not null
+  for its own would lose its place. The contract says what a site that clears session storage does (the choice goes with it: the page shows again at the
+  next load, and a page nobody can see stays blank at a reload) and that a Mac user agent with more than one touch point is a tablet, `docs/visitor-page.md`
+  that a reload happens only where the load is known not to be one, and `packages/site/tests/README.md` why the scripts never call `window.stop()`. The gate
+  files change, so the bundle hash of a built site and the smoke CID of the `site` template change.
 - `build` chooses the form of the addresses it writes of its own (the visitor page's two scripts, the link to the manifest, the files its inline scripts
   and handlers move into) by what the page itself loads, as one rule that a test holds row by row (`addressFormOf` in `bundle/page-head.ts`): the
   scripts of the page's own that a browser runs decide (all from the root, the root form; relative or of both forms, the relative form); a style sheet decides only for a page with
@@ -255,8 +267,10 @@ All notable changes to this repository are recorded here. The format follows
   `write` said `true` for a marker that a read then ignored, so Continue reloaded into the same page, and a page nobody can see reloaded on every load
   with no click, for ever). A page nobody can see starts the site by one reload where the choice was kept; where nothing can keep it, or where the load
   is itself a reload (its navigation entry says `reload`), nothing reloads and the visitor sees a blank page, so a storage that takes a write and forgets
-  it cannot send the tab round again. An Android browser of any kind and an iPad, which names itself a Mac and has touch points, are told what a phone
-  is told, the download in place of Open in Orivon; a Mac, and a Windows or Linux computer with a touch screen, stay computers. The contract and
+  it cannot send a page nobody can see round again, while a click of Continue there still reloads and shows the page again, once per click. An Android
+  browser (not one that asks for the desktop site, which names itself a Linux computer and is taken for one) and an iPad, which names itself a Mac and has
+  more than one touch point, are told what a phone is told, the download in place of Open in Orivon; a Mac with one touch point or none, and a Windows or
+  Linux computer with a touch screen, stay computers. The contract and
   `docs/visitor-page.md` say what the visitor sees where the choice cannot be kept, that a hiding the browser does not report (a clip, a scale of zero,
   a size of zero, an element on top) is not seen, and that with session storage refused the choice lasts for the history entry, not the tab. The gate
   files change, so the bundle hash of a built site and the smoke CID of the `site` template change.

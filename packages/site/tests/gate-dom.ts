@@ -270,8 +270,10 @@ export interface PageOptions {
   mobile?: boolean
   /** `navigator.maxTouchPoints`: 0 unless given. */
   touchPoints?: number
-  /** The navigation entry of this load says `reload`, as one the page asked for does; otherwise `navigate`. `absent`: the browser has no `performance` to ask. */
-  reloaded?: boolean | 'absent'
+  /** How this load came: it is a reload, as one the page asked for is (`true`), came by Back or Forward (`back`), or is a first visit. */
+  reloaded?: boolean | 'back'
+  /** What the browser can say of it: its navigation `entry` (the default), only the older `performance.navigation` (`older`), neither with an empty `performance` (`empty`) or with none (`none`), or a `performance` that throws when read. */
+  timing?: 'entry' | 'older' | 'empty' | 'none' | 'throws'
   clipboard?: 'works' | 'refused' | 'throws' | 'absent'
   writeThrows?: boolean
   /** The write returns and does nothing, as it does from an `async` script or one another script inserted. */
@@ -403,8 +405,13 @@ export function loadPage (options: PageOptions = {}): Page {
   sandbox['self'] = sandbox
   sandbox['top'] = options.framed === true ? {} : sandbox
   if (options.inOrivon === true) sandbox['orivon'] = { version: 1 }
-  if (options.reloaded !== 'absent') sandbox['performance'] = { getEntriesByType: () => [{ type: options.reloaded === true ? 'reload' : 'navigate' }] }
   const blocked = (): never => { throw new Error('SecurityError: the document is sandboxed') }
+  const [entry, older] = options.reloaded === true ? ['reload', 1] : options.reloaded === 'back' ? ['back_forward', 2] : ['navigate', 0]
+  const timing = options.timing ?? 'entry'
+  if (timing === 'entry') sandbox['performance'] = { getEntriesByType: () => [{ type: entry }] }
+  else if (timing === 'older') sandbox['performance'] = { getEntriesByType: () => [], navigation: { type: older } }
+  else if (timing === 'empty') sandbox['performance'] = { getEntriesByType: () => [] }
+  else if (timing === 'throws') sandbox['performance'] = { getEntriesByType: blocked, get navigation () { return blocked() } }
   const full = (): never => { throw new Error('QuotaExceededError') }
   sandbox['sessionStorage'] = options.storage === 'throws'
     ? { getItem: blocked, setItem: blocked }

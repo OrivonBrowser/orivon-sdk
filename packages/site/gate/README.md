@@ -58,7 +58,7 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
   through one `role="status"` element. There is no close control and Escape does nothing.
 - **Without an address to hand over** (an ordinary domain with no `data-address`, or an address the browser would refuse) it offers **Download Orivon** and
   **Copy this address**; where the clipboard is refused, the address is shown selected, from its start, in a read-only field.
-- **A phone or a tablet** (`userAgentData.mobile`, `Mobi`, `Android` or `iPad` in the user agent, or a Mac user agent with touch points: an iPad names itself a Mac)
+- **A phone or a tablet** (`userAgentData.mobile`, `Mobi`, `Android` or `iPad` in the user agent, or a Mac user agent with more than one touch point: an iPad names itself a Mac)
   goes straight to the download address, which says to open the address on a computer; the `orivon:` link is not tried. A computer with a touch screen is a
   computer, and so is an Android browser that asks for the desktop site.
 - **Continue** records the choice and loads the page again, so the site starts as it would have. Where nothing can remember it (session storage and the
@@ -70,9 +70,10 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 - **A held page** shows once its stylesheet has loaded or failed, or after 3 s without either (shown unstyled, and styled as soon as the sheet
   arrives); the card always waits for its sheet. It adds a viewport tag when the site has none. Where the browser reports none of it as
   shown once drawn (a style of the visitor's own or of the site's hides the host or its `<html>`, or something took the host out of the document),
-  the site starts as after Continue, by one reload, and the tab records the same choice. Where that choice cannot be kept, or this load is itself a reload,
-  nothing reloads and the visitor sees a blank page, which does less harm than a reload that never ends. A hiding the browser does not report (a clip, a
-  scale of zero, a size of zero, an element on top) is not seen: that page stays blank.
+  the site starts as after Continue, by one reload, and the tab records the same choice. Where that choice cannot be kept, or this load is itself a reload or
+  cannot be told from one (neither a navigation entry nor `performance.navigation`), nothing reloads and the visitor sees a blank page, which does less harm
+  than a reload that never ends. A hiding the browser does not report (a clip, a scale of zero, a size of zero, an element on top) is not seen: that page
+  stays blank.
 - **A gate that cannot hold the site** shows the card and no page: one loaded after the document was parsed (a `defer` tag), or that the parser did not
   write (an `async` tag, one another script inserted), whose `document.write` changes nothing. A module tag has no `document.currentScript`: the gate
   does nothing.
@@ -85,8 +86,9 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 - **Stored:** `sessionStorage['orivon-gate:state:<mount>']` is `continue` or `closed`, where `<mount>` is the path-gateway path of the site or `data-mount`.
   The mount keeps two sites on one gateway origin apart as a convenience, not a boundary: another page of that origin can write the choice. Where session
   storage throws, or is full and will not take the choice, the same key is kept as a marker in `history.state`, which a reload keeps and a read prefers;
-  an object the site put there stays beside it. It lasts for that history entry, not the tab: a link to another page of the site shows the page again. Nothing else is
-  stored, and no cookie is set.
+  an object the site put there stays beside it. It lasts for that history entry, not the tab: a link to another page of the site shows the page again. A site that
+  clears all of session storage clears the choice (`orivon-gate:state:<mount>`) with it: the page shows again at the next load, and a page nobody can see stays
+  blank at a reload. Such a site removes its own keys instead. Nothing else is stored, and no cookie is set.
 - **The address handed over** is the one the visitor is on when it maps (`<name>.eth.limo`, `.eth.link`, a subdomain or path IPFS or IPNS gateway, an IPNS name
   that is a `.eth` name as that name, a `.eth` host), else `data-address`, with the path, query and fragment, and without the mount.
 - **The link:** `orivon:open?u=<the address, encoded once>`: the whole address the visitor is on, query and fragment included, handed to the visitor's own
