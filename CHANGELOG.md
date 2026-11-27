@@ -210,6 +210,15 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `orivon-sdk dev` takes only its own dev server, leaves none behind and fits a large page in time. Before it starts anything it looks at
+  `dev.url`: when something already answers there it is a problem that names the address and says to stop it, or to use `--no-run` for a dev
+  server you started yourself (a dev server started beside another program moves to the next port, and the proxy served that program under
+  the project's manifest and grant); with `--no-run` the wait is as it was. On Windows the dev server's tree is ended by `taskkill` named by its
+  full path under the system folder, never found through the current folder, and also whenever `orivon-sdk dev` itself ends in a way Node
+  sees (an uncaught error included), as it already was on POSIX; that part is written and tested against the command line it builds, and not
+  yet run on Windows. A forced kill of `orivon-sdk dev` leaves the dev server running on either system. Fitting a page costs
+  time in proportion to its size: the line of an offset is found by bisection, so a page of 32,000 inline scripts takes about a third of a
+  second to fit in place of four and a half, for the proxy and for `build`, and the fitted page is the same bytes.
 - `orivon-sdk init` writes the project's own scripts, and says all a SvelteKit project needs. When a script of `package.json` holds the
   row's command as a command of its own (alone, or among others joined by `&&`, `||`, `;` or `|`), `build.command` and `dev.command`
   are the run of that script, `npm run build` and `npm run dev`, and the line `init` prints names the script it took. The package

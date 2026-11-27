@@ -76,6 +76,18 @@ function lineStarts (text: string): number[] {
   return starts
 }
 
+/** How many of the ascending `starts` are at or before `offset`, which is the line it is on: found by bisection, so a page with many lines costs a lookup its logarithm, not its length. */
+function startsUpTo (starts: number[], offset: number): number {
+  let low = 0
+  let high = starts.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if ((starts[middle] as number) <= offset) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+
 /** The text read as a page; `text` has no byte order mark, which a browser takes off before it parses. */
 export function readPage (text: string): ReadPage {
   const document = parse(text, { sourceCodeLocationInfo: true })
@@ -99,6 +111,6 @@ export function readPage (text: string): ReadPage {
     headEnd: head?.close?.start ?? body?.open?.start ?? firstInBody ?? text.length,
     bodyStart: body?.open?.end ?? firstInBody ?? text.length,
     bodyEnd: body?.close?.start ?? text.length,
-    lineAt: (offset) => starts.findLastIndex((start) => start <= offset) + 1
+    lineAt: (offset) => startsUpTo(starts, offset)
   }
 }
