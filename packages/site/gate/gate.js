@@ -366,10 +366,14 @@
       if (memory.write('continue')) window.location.reload()
     }
 
-    /** Whether what the gate drew is shown: a style of the visitor's own or of the site's can hide the host, whatever the host says of itself. */
+    /**
+     * Whether what the gate drew is shown: a style of the visitor's own or of the site's can hide the host, whatever the host says of itself.
+     * The browser is asked with the option names of both generations, since one reads only the names it knows (the older `checkOpacity` and
+     * `checkVisibilityCSS` in Chromium 105 to 120 and Firefox 106 to 124, the standard `opacityProperty` and `visibilityProperty` after them).
+     */
     const visible = (box) => {
       if (!box.isConnected) return false
-      if (typeof box.checkVisibility === 'function') return box.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      if (typeof box.checkVisibility === 'function') return box.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true })
       return box.getClientRects().length > 0
     }
 

@@ -52,6 +52,12 @@ export interface Site {
   close: () => Promise<void>
 }
 
+/** A path with each escape of a letter, a digit or one of `-._~` read as the character, as a gateway reads it: WebKit sends a path that way, Chromium and Firefox as written. */
+const plain = (path: string): string => path.replace(/%([0-9A-Fa-f]{2})/g, (escape, hex: string) => {
+  const char = String.fromCharCode(parseInt(hex, 16))
+  return /^[A-Za-z0-9._~-]$/.test(char) ? char : escape
+})
+
 /** The text of the site's script: it records that it ran. */
 const marker = (name: string): string => `(window.__siteRan = window.__siteRan || []).push(${JSON.stringify(name)})\n`
 
@@ -103,7 +109,9 @@ export async function serveSite (options: SiteOptions = {}): Promise<Site> {
   const pending = new Set<NodeJS.Timeout>()
   const answer = (request: IncomingMessage, response: ServerResponse): void => {
     const path = (request.url ?? '/').split('?')[0] as string
-    const inside = prefix === '' ? path : path.startsWith(`${prefix}/`) || path === prefix ? path.slice(prefix.length) || '/' : undefined
+    const decoded = plain(path)
+    const under = plain(prefix)
+    const inside = prefix === '' ? path : decoded.startsWith(`${under}/`) || decoded === under ? decoded.slice(under.length) || '/' : undefined
     requests.push({ path, referer: request.headers.referer, dest: request.headers['sec-fetch-dest'] as string | undefined })
     const headers: Record<string, string> = { 'cache-control': 'no-store', ...options.headers }
     const file = inside === undefined ? undefined : files.get(inside)

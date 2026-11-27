@@ -119,6 +119,22 @@ describe('a page the visitor cannot see', () => {
     expect(old.world.reloads, 'where there is no checkVisibility only a missing box is seen').toBe(0)
   })
 
+  it('asks the browser with the option names of both generations, so one that reads only the older names is asked the same', () => {
+    const page = loadPage({ address: NAMED })
+    page.settle()
+    expect(page.world.visibilityAsked.length).toBeGreaterThan(0)
+    for (const asked of page.world.visibilityAsked) expect(asked).toEqual({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true })
+  })
+
+  it.each(['older', 'standard'] as const)('starts the site when the page has no opacity or is set to visibility hidden, in a browser that reads only the %s option names', (visibilityNames) => {
+    for (const how of ['opacity', 'visibility'] as const) {
+      const page = loadPage({ address: NAMED, visibilityNames })
+      page.hideGate(how)
+      page.settle()
+      expect(page.world.reloads, how).toBe(1)
+    }
+  })
+
   it('leaves a page that is drawn alone, whatever the browser reports', () => {
     const page = loadPage({ address: NAMED })
     page.settle()

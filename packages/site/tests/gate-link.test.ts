@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { corpus, fuzz } from './gate-corpus.ts'
-import { CID, KEY, sharedCore } from './gate-harness.ts'
+import { CID, KEY, at, sharedCore } from './gate-harness.ts'
+import type { Config } from './gate-harness.ts'
 
 const core = sharedCore()
 const PREFIX = 'orivon:open?u='
@@ -118,32 +119,87 @@ describe('the link degrades one part at a time, in a fixed order', () => {
 })
 
 describe('the download address', () => {
-  it('is the one fixed address, with the very value the link carries after #open=', () => {
+  const DOWNLOAD = 'https://latest.orivonstack.com/'
+  /** The value after `#open=`, read back as the download page would. */
+  const valueOf = (address: string): string => decodeURIComponent(address.split('#open=')[1] ?? '')
+  const downloadFrom = (address: string, config: Partial<Config> = {}): string => core.downloadFor(core.linkFor(core.targetOf(at(address), config) as string))
+
+  it('is the one fixed address, with the name and the path of the link and nothing after them', () => {
     const link = core.linkFor('vitalik.eth/a?b=c#d') as string
-    expect(core.downloadFor(link)).toBe('https://latest.orivonstack.com/#open=vitalik.eth%2Fa%3Fb%3Dc%23d')
-    expect(core.downloadFor(link).split('#open=')[1]).toBe(link.slice(PREFIX.length))
+    expect(link).toBe('orivon:open?u=vitalik.eth%2Fa%3Fb%3Dc%23d')
+    expect(core.downloadFor(link)).toBe(`${DOWNLOAD}#open=vitalik.eth%2Fa`)
   })
 
-  it('has the same value for an ipfs address', () => {
-    const link = core.linkFor(`ipfs://${CID}/x`) as string
-    expect(core.downloadFor(link)).toBe(`https://latest.orivonstack.com/#open=ipfs%3A%2F%2F${CID}%2Fx`)
+  it('has the same for an ipfs address, and for a name alone', () => {
+    expect(core.downloadFor(core.linkFor(`ipfs://${CID}/x?k=1#key=SECRET`) as string)).toBe(`${DOWNLOAD}#open=ipfs%3A%2F%2F${CID}%2Fx`)
+    expect(core.downloadFor(core.linkFor(`ipns://${KEY}?k=1`) as string)).toBe(`${DOWNLOAD}#open=ipns%3A%2F%2F${KEY}`)
+    expect(core.downloadFor(core.linkFor('vitalik.eth') as string)).toBe(`${DOWNLOAD}#open=vitalik.eth`)
+    expect(core.downloadFor(core.linkFor('vitalik.eth#top') as string)).toBe(`${DOWNLOAD}#open=vitalik.eth`)
+  })
+
+  it('leaves out the query and the fragment of an address on a gateway, which hold keys and tokens, and the link beside it keeps them', () => {
+    const address = `https://ipfs.io/ipfs/${CID}/docs/?invite=TOKEN123#key=SECRET-KEY`
+    const link = core.linkFor(core.targetOf(at(address), {}) as string) as string
+    expect(link).toBe(`orivon:open?u=${encodeURIComponent(`ipfs://${CID}/docs/?invite=TOKEN123#key=SECRET-KEY`)}`)
+    expect(downloadFrom(address)).toBe(`${DOWNLOAD}#open=${encodeURIComponent(`ipfs://${CID}/docs/`)}`)
+  })
+
+  it('leaves them out of an address on a name, and of one that follows the declared address', () => {
+    expect(downloadFrom('https://legit.eth.limo/a/b?invite=TOKEN123#access_token=abc')).toBe(`${DOWNLOAD}#open=legit.eth%2Fa%2Fb`)
+    expect(downloadFrom('https://example.com/about/team?x=1&token=T#frag', { address: 'site.eth' })).toBe(`${DOWNLOAD}#open=site.eth%2Fabout%2Fteam`)
+    expect(downloadFrom('https://example.com/?x=1#frag', { address: 'site.eth' })).toBe(`${DOWNLOAD}#open=site.eth%2F`)
+    expect(downloadFrom('https://example.com/', { address: 'site.eth' })).toBe(`${DOWNLOAD}#open=site.eth`)
+    expect(downloadFrom(`https://${CID}.ipfs.dweb.link/p?x=1#y`)).toBe(`${DOWNLOAD}#open=${encodeURIComponent(`ipfs://${CID}/p`)}`)
+  })
+
+  it('carries no ? and no # in its value, whatever the address held, and the link beside it still does', () => {
+    for (const address of ['https://vitalik.eth.limo/a?x=1#y', 'https://vitalik.eth.limo/?x=1', 'https://vitalik.eth.limo/#/route?x=1', `https://ipfs.io/ipfs/${CID}/a%3Fb?c=d#e`]) {
+      const target = core.targetOf(at(address), {}) as string
+      const link = core.linkFor(target) as string
+      const value = valueOf(core.downloadFor(link))
+      expect(value, address).not.toMatch(/[?#]/)
+      expect(core.downloadFor(link).split('#open=')).toHaveLength(2)
+      expect(decodeURIComponent(link.slice(PREFIX.length)), address).toBe(target)
+      expect(target.startsWith(value), address).toBe(true)
+    }
+  })
+
+  it('follows the link where it degraded: a link that kept only the name gives the name', () => {
+    const link = core.linkFor('vitalik.eth/a%2Fb?x=1#top') as string
+    expect(link).toBe('orivon:open?u=vitalik.eth')
+    expect(core.downloadFor(link)).toBe(`${DOWNLOAD}#open=vitalik.eth`)
+    expect(core.downloadFor(core.linkFor('vitalik.eth/a%20b/c?x=1#top') as string)).toBe(`${DOWNLOAD}#open=vitalik.eth%2Fa%2520b%2Fc`)
+  })
+
+  it('is a value the browser reads back as the same name and path', () => {
+    for (const target of ['vitalik.eth/a/b?x=1#y', `ipfs://${CID}/docs/index.html?k=v#h`, `ipns://${KEY}/x`, 'Vitalik.ETH/A?q']) {
+      const value = valueOf(core.downloadFor(core.linkFor(target) as string))
+      expect(core.linkFor(value), target).toBe(`${PREFIX}${encodeURIComponent(value)}`)
+      expect(value, target).toBe((/^[^?#]*/.exec(target) as RegExpExecArray)[0].replace(/^[^/]*/, (name) => name.toLowerCase()))
+    }
   })
 
   it('is the address alone when there is no link', () => {
-    expect(core.downloadFor(undefined)).toBe('https://latest.orivonstack.com/')
-    expect(core.downloadFor('')).toBe('https://latest.orivonstack.com/')
-    expect(core.downloadFor(core.linkFor('a_b.eth'))).toBe('https://latest.orivonstack.com/')
+    expect(core.downloadFor(undefined)).toBe(DOWNLOAD)
+    expect(core.downloadFor('')).toBe(DOWNLOAD)
+    expect(core.downloadFor(core.linkFor('a_b.eth'))).toBe(DOWNLOAD)
   })
 
   it('carries nothing but an escaped value: anything else it is handed is left out', () => {
     for (const link of ['https://example.com/', 'orivon:open?u=', 'orivon:open?u=vitalik.eth/a', 'orivon:open?u=a b', 'orivon:open?u=a#b', 'orivon:open?u=%%', 'orivon:open?u=a<b>', 'ORIVON:open?u=vitalik.eth']) {
-      expect(core.downloadFor(link), link).toBe('https://latest.orivonstack.com/')
+      expect(core.downloadFor(link), link).toBe(DOWNLOAD)
     }
-    for (const value of [5, null, {}, []]) expect(core.downloadFor(value as never)).toBe('https://latest.orivonstack.com/')
+    for (const value of [5, null, {}, []]) expect(core.downloadFor(value as never)).toBe(DOWNLOAD)
+  })
+
+  it('names no site the browser would refuse: a value that is not a name it reads gives the address alone', () => {
+    for (const link of ['orivon:open?u=example.com%2Fa', 'orivon:open?u=https%3A%2F%2Fvitalik.eth', 'orivon:open?u=%2Fa', 'orivon:open?u=a_b.eth', 'orivon:open?u=%E0%A4%A']) {
+      expect(core.downloadFor(link), link).toBe(DOWNLOAD)
+    }
   })
 
   it('has no file name, no version and nothing that depends on the system', () => {
-    expect(core.DOWNLOAD).toBe('https://latest.orivonstack.com/')
+    expect(core.DOWNLOAD).toBe(DOWNLOAD)
     expect(core.LINK).toBe(PREFIX)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CID, KEY, at, sharedCore } from './gate-harness.ts'
+import { CID, KEY, at, escaped, sharedCore } from './gate-harness.ts'
 import type { Config } from './gate-harness.ts'
 
 const core = sharedCore()
@@ -73,6 +73,72 @@ describe('the address the visitor is on, when it maps', () => {
     expect(core.targetOf({ hostname: 'vitalik.eth.limo', pathname: '/a', search: '', hash: '', href: 'x', host: 'y' } as never, {})).toBe('vitalik.eth/a')
     expect(core.targetOf({} as never, {})).toBe(none)
     expect(core.targetOf({ hostname: 'vitalik.eth.limo' } as never, {})).toBe('vitalik.eth')
+  })
+})
+
+describe('an escape of a plain character in the name a path gateway holds', () => {
+  const ipfs = (name: string, rest = '/'): string => `https://ipfs.io/ipfs/${name}${rest}`
+  const ipns = (name: string, rest = '/'): string => `https://ipfs.io/ipns/${name}${rest}`
+
+  it.each([
+    ['a letter of an ipfs CID', ipfs(escaped(CID, [3])), `ipfs://${CID}`],
+    ['a letter of an ipfs CID, with the escape in capitals', ipfs(escaped(CID, [3, 10], true)), `ipfs://${CID}`],
+    ['a digit of an ipfs CID', ipfs(escaped(CID, [CID.indexOf('5')])), `ipfs://${CID}`],
+    ['every character of an ipfs CID', ipfs(escaped(CID, [...CID].map((_char, index) => index))), `ipfs://${CID}`],
+    ['an ipfs CID with a path, a query and a fragment', ipfs(escaped(CID, [3]), '/docs/a%61b/index.html?x=1#top'), `ipfs://${CID}/docs/a%61b/index.html?x=1#top`],
+    ['an ipfs CID with no closing slash', ipfs(escaped(CID, [3]), ''), `ipfs://${CID}`],
+    ['a letter of an ipns key', ipns(escaped(KEY, [4]), '/x?y=1'), `ipns://${KEY}/x?y=1`],
+    ['a dot of an ipns domain', ipns('docs%2eipfs%2Etech', '/a'), 'ipns://docs.ipfs.tech/a'],
+    ['a hyphen, an underscore and a tilde of an ipns domain', ipns('my%2Dsite%2eexample%7e.com', '/'), 'ipns://my-site.example~.com'],
+    ['a dot of an ipns .eth name, which Orivon reads by its own verified path', ipns('name%2eeth', '/x'), 'name.eth/x']
+  ])('is read as the character: %s', (_name, address, target) => {
+    expect(core.targetOf(at(address), {})).toBe(target)
+  })
+
+  it('reads the declared address the same way, so the address the visitor is on still wins', () => {
+    expect(core.targetOf(at(ipfs(escaped(CID, [3]), '/a')), { address: 'legit.eth' })).toBe(`ipfs://${CID}/a`)
+    expect(core.targetOf(at(ipfs(CID, '/a')), { address: 'legit.eth' })).toBe(`ipfs://${CID}/a`)
+  })
+
+  it('has one mount for the escaped name and the plain one, which is the key the choice is remembered under', () => {
+    for (const [escapedAddress, plainAddress] of [
+      [ipfs(escaped(CID, [3]), '/a'), ipfs(CID, '/a')],
+      [ipfs(escaped(CID, [3, 20, 40], true), ''), ipfs(CID, '/')],
+      [ipns(escaped(KEY, [4]), '/x'), ipns(KEY, '/x')],
+      [ipns('docs%2eipfs%2etech', '/'), ipns('docs.ipfs.tech', '/')]
+    ] as const) {
+      expect(core.mountOf(at(escapedAddress), {}), escapedAddress).toBe(core.mountOf(at(plainAddress), {}))
+    }
+    expect(core.mountOf(at(ipfs(escaped(CID, [3]), '/a')), {})).toBe(`/ipfs/${CID}`)
+    expect(core.mountOf(at(ipns(escaped(KEY, [4]), '/x')), {})).toBe(`/ipns/${KEY}`)
+  })
+
+  it('keeps two sites of one gateway apart, whichever way each is written', () => {
+    const other = 'bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    expect(core.mountOf(at(ipfs(escaped(CID, [3]))), {})).not.toBe(core.mountOf(at(ipfs(escaped(other, [3]))), {}))
+    expect(core.mountOf(at(ipfs(escaped(CID, [3]))), {})).not.toBe(core.mountOf(at(ipfs(other)), {}))
+  })
+
+  it('decodes nothing else: a separator, a dot of the path, an escape of an escape and a letter outside the alphabet are left as they are', () => {
+    for (const address of [
+      ipfs(`${CID}%2f`), ipfs(`${CID.slice(0, 5)}%2F${CID.slice(5)}`), ipfs(`${CID.slice(0, 5)}%5c${CID.slice(5)}`), ipfs(`${CID.slice(0, 5)}%25${CID.slice(5)}`),
+      ipfs(`${CID.slice(0, 3)}%2561${CID.slice(5)}`), ipfs(`${CID.slice(0, 3)}%00${CID.slice(5)}`), ipfs(`${CID.slice(0, 3)}%C3%A9${CID.slice(5)}`), ipfs(`${CID.slice(0, 3)}%${CID.slice(5)}`),
+      ipfs(`${CID.slice(0, 3)}%2${CID.slice(5)}`), ipfs(`${CID.slice(0, 3)}%2%361${CID.slice(5)}`), ipfs('%2e%2e'), ipfs('%2e'), ipns('%2e%2e'), ipns('a%2e%2e', '/x'), ipns('docs%2eipfs%2e', '/'),
+      ipns('docs%2f.ipfs.tech'), 'https://ipfs.io/%69pfs/' + CID + '/', `https://ipfs.io/ipfs%2f${CID}/`, `https://ipfs.io/ipfs/%2f${CID}/`
+    ]) {
+      expect(core.targetOf(at(address), {}), address).toBe(none)
+      expect(core.mountOf(at(address), {}), address).toBe('')
+    }
+  })
+
+  it('leaves the path after the name as the address spells it', () => {
+    expect(core.targetOf(at(ipfs(CID, '/a%61b/%7e/c%2fd?x=%61#%62')), {})).toBe(`ipfs://${CID}/a%61b/%7e/c%2fd?x=%61#%62`)
+  })
+
+  it('gives a link the browser takes, to the very target the plain address gives', () => {
+    const plainLink = core.linkFor(core.targetOf(at(ipfs(CID, '/a?x=1#y')), {}) as string)
+    expect(core.linkFor(core.targetOf(at(ipfs(escaped(CID, [3]), '/a?x=1#y')), {}) as string)).toBe(plainLink)
+    expect(core.nameOf(core.targetOf(at(ipfs(escaped(CID, [3]), '/a')), {}) as string)).toBe(`ipfs://${CID}`)
   })
 })
 

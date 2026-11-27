@@ -246,32 +246,97 @@ describe('grants', () => {
 })
 
 describe('onOpenUrl', () => {
-  it('gives a link that arrived before any listener to every listener added later, in order', async () => {
+  const PAY = 'ethereum:0xabc@1?value=1e18'
+
+  /** Registers a listener that records what it hears, under `name`, in `heard`. */
+  function listen (heard: Record<string, string[]>, name: string): () => void {
+    heard[name] = []
+    return site.onOpenUrl((url) => { heard[name]?.push(url) })
+  }
+
+  it('gives a link that arrived before any listener to the first listener only, in order, and then forgets it', () => {
     const fake = install()
     fake.open('web+x://one')
     fake.open('web+x://two')
-    const first: string[] = []
-    const second: string[] = []
-    site.onOpenUrl((url) => first.push(url))
-    expect(first).toEqual(['web+x://one', 'web+x://two'])
-    site.onOpenUrl((url) => second.push(url))
-    expect(second).toEqual(['web+x://one', 'web+x://two'])
+    const heard: Record<string, string[]> = {}
+    listen(heard, 'first')
+    expect(heard['first']).toEqual(['web+x://one', 'web+x://two'])
+    listen(heard, 'second')
+    expect(heard['second']).toEqual([])
     fake.open('web+x://three')
-    expect(first).toEqual(['web+x://one', 'web+x://two', 'web+x://three'])
-    expect(second).toEqual(first)
+    expect(heard['first']).toEqual(['web+x://one', 'web+x://two', 'web+x://three'])
+    expect(heard['second']).toEqual(['web+x://three'])
+    listen(heard, 'third')
+    expect(heard['third']).toEqual([])
     expect(fake.openUrlRegistrations).toBe(1)
   })
 
-  it('keeps what arrived while a component was unmounted, as a double mount in development leaves it', () => {
+  it('delivers a link that arrives while a listener is registered once, however many listeners register after it', () => {
     const fake = install()
-    const seen: string[] = []
-    const stop = site.onOpenUrl((url) => seen.push(`first ${url}`))
+    const heard: Record<string, string[]> = {}
+    listen(heard, 'first')
+    fake.open(PAY)
+    listen(heard, 'second')
+    listen(heard, 'third')
+    expect(heard).toEqual({ first: [PAY], second: [], third: [] })
+  })
+
+  it('does not give a link again to a component that mounts again, as a route change or a development double mount does', () => {
+    const fake = install()
+    const heard: Record<string, string[]> = {}
+    const stop = listen(heard, 'mount 1')
+    fake.open(PAY)
+    stop()
+    listen(heard, 'mount 2')
+    expect(heard).toEqual({ 'mount 1': [PAY], 'mount 2': [] })
+  })
+
+  it('gives a link to every listener that is registered when it arrives', () => {
+    const fake = install()
+    const heard: Record<string, string[]> = {}
+    listen(heard, 'a')
+    listen(heard, 'b')
+    fake.open(PAY)
+    expect(heard).toEqual({ a: [PAY], b: [PAY] })
+  })
+
+  it('keeps what arrived while no listener was registered, as a component that is unmounted leaves it, for the next listener only', () => {
+    const fake = install()
+    const heard: Record<string, string[]> = {}
+    const stop = listen(heard, 'first')
     stop()
     fake.open('web+x://between')
-    site.onOpenUrl((url) => seen.push(`second ${url}`))
-    expect(seen).toEqual(['second web+x://between'])
+    listen(heard, 'second')
+    listen(heard, 'third')
+    expect(heard).toEqual({ first: [], second: ['web+x://between'], third: [] })
     expect(fake.openUrlRegistrations).toBe(1)
     expect(fake.openUrlListeners).toBe(1)
+  })
+
+  it('counts a link as given to the first listener even when that listener throws on it', () => {
+    const fake = install()
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    site.onOpenUrl(() => undefined)()
+    fake.open(PAY)
+    site.onOpenUrl(() => { throw new Error('listener bug') })
+    const heard: Record<string, string[]> = {}
+    listen(heard, 'second')
+    expect(heard['second']).toEqual([])
+    expect(logged).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives what was kept once to the first listener, and not to one that registers while it is hearing it', () => {
+    const fake = install()
+    site.onOpenUrl(() => undefined)()
+    fake.open('web+x://one')
+    fake.open('web+x://two')
+    const heard: Record<string, string[]> = { outer: [] }
+    site.onOpenUrl((url) => {
+      if (heard['inner'] === undefined) listen(heard, 'inner')
+      heard['outer']?.push(url)
+    })
+    expect(heard['outer']).toEqual(['web+x://one', 'web+x://two'])
+    expect(heard['inner']).toEqual([])
   })
 
   it('stops calling a listener that was removed, and the same function added twice is two listeners', () => {
@@ -288,14 +353,17 @@ describe('onOpenUrl', () => {
     expect(seen).toEqual(['web+x://a', 'web+x://a', 'web+x://b'])
   })
 
-  it('keeps the last sixteen links, the number the browser itself holds', () => {
+  it('keeps the last sixteen links of those that arrive with no listener, the number the browser itself holds, and gives them once', () => {
     const fake = install()
+    site.onOpenUrl(() => undefined)()
     for (let index = 0; index < 20; index += 1) fake.open(`web+x://${String(index)}`)
-    const seen: string[] = []
-    site.onOpenUrl((url) => seen.push(url))
-    expect(seen).toHaveLength(16)
-    expect(seen[0]).toBe('web+x://4')
-    expect(seen[15]).toBe('web+x://19')
+    const heard: Record<string, string[]> = {}
+    listen(heard, 'first')
+    listen(heard, 'second')
+    expect(heard['first']).toHaveLength(16)
+    expect(heard['first']?.[0]).toBe('web+x://4')
+    expect(heard['first']?.[15]).toBe('web+x://19')
+    expect(heard['second']).toEqual([])
   })
 
   it('does not let a listener that throws stop the others, or reach the browser', () => {

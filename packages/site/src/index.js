@@ -244,10 +244,13 @@ function deliver (url, entry) {
   try { entry.listener(url) } catch (error) { console.error('[orivon/site] an onOpenUrl listener threw', error) }
 }
 
-/** @param {string} url a link the browser handed over: kept for the listeners added later, and given to those there now */
+/** @param {string} url a link the browser handed over: given to the listeners registered now, or, with none, kept for the first one added */
 function arrive (url) {
-  links.push(url)
-  while (links.length > KEEP_LINKS) links.shift()
+  if (linkListeners.size === 0) {
+    links.push(url)
+    while (links.length > KEEP_LINKS) links.shift()
+    return
+  }
   for (const entry of [...linkListeners]) deliver(url, entry)
 }
 
@@ -278,9 +281,11 @@ function registerAgain () {
 }
 
 /**
- * Hears each link the person sends to this site. The browser gives its queued links to the first listener only, so this registers
- * once, keeps the last sixteen links, and gives them, oldest first, to each listener added later: a component mounted twice, a reload
- * of the module in development. With no browser to register with, the listener hears nothing and the returned function does nothing.
+ * Hears each link the person sends to this site, once, as the browser's own listener does. A link that arrives while listeners are
+ * registered goes to those and is not kept. One that arrives while none is registered (a page that is not listening yet, a component
+ * that is unmounted) is kept, the last sixteen, and given to the first listener added, oldest first, and then dropped: a component
+ * that mounts again does not hear it again. This registers with the browser once, since the browser gives its queued links to the
+ * first listener only. With no browser to register with, the listener hears nothing and the returned function does nothing.
  * @param {(url: string) => void} listener
  * @returns {() => void} removes the listener
  */
@@ -288,7 +293,7 @@ export function onOpenUrl (listener) {
   if (typeof listener !== 'function') throw new TypeError('onOpenUrl needs a function')
   const entry = { listener }
   linkListeners.add(entry)
-  for (const url of [...links]) deliver(url, entry)
+  for (const url of links.splice(0)) deliver(url, entry)
   stopBrowser ??= registerWithBrowser()
   return () => { linkListeners.delete(entry) }
 }
