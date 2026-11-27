@@ -78,7 +78,9 @@ describe('the sentences the command line prints', () => {
     expect(words.reachUndeclaredServer('cdn.example.com:443', 9)).toBe('line 9: loads from the server cdn.example.com:443, which capabilities.net.https.connect of the manifest does not declare: Orivon refuses a request to a server the manifest does not declare, so it does not load; add "cdn.example.com:443" to it')
     expect(words.reachNeverFromServer('fonts.example.net:443', 4, 'style sheet')).toBe('line 4: a style sheet loads from the server fonts.example.net:443, and Orivon serves an installed site\'s scripts, style sheets and frames from its own files only, whatever capabilities.net declares: it will not load, so put the file in the site folder')
     expect(words.reachMoreServers(3)).toBe('3 more servers are named in the pages and style sheets of this site, and the same rules hold for them')
-    expect(words.reachScriptHosts(['api.example.com', 'live.example.com'], 2)).toBe('scripts of this site name servers (api.example.com, live.example.com, and 2 more) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each one the site reaches in capabilities.net.https.connect')
+    expect(words.reachScriptHosts(['api.example.com', 'live.example.com'], 2)).toBe('scripts of this site hold addresses at the start of a string (api.example.com, live.example.com, and 2 more) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each server the site fetches from in capabilities.net.https.connect; a host the site never fetches from needs nothing')
+    expect(words.reachRootShared(1, '/favicon.ico?x', ['a.html', 'b.html'], 2)).toBe(`1 address begins with "/", the first, "/favicon.ico?x", in each of 2 files (a.html, b.html): ${rootOnly}`)
+    expect(words.reachRootShared(3, '/a.png', ['a.html', 'b.html', 'c.html'], 5)).toBe(`3 addresses begin with "/", the first, "/a.png", in each of 5 files (a.html, b.html, c.html, and 2 more): ${rootOnly}`)
   })
 
   it('words what check says of a page that loads a file the site folder does not hold, as it always will', () => {

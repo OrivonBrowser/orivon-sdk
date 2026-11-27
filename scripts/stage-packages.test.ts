@@ -97,9 +97,9 @@ describe('storeGitignores', () => {
 })
 
 describe('stagePackages', () => {
-  /** The smallest tree a stage can lay out: each package's shipped files and a built `dist/`, the templates and the skill. */
+  /** The smallest tree a stage can lay out: each package's shipped files and a built `dist/`, the templates and the two skills. */
   const tree = (): Record<string, string> => {
-    const files: Record<string, string> = { 'templates/t/a.txt': 'a', 'skills/orivon-integration/SKILL.md': '# skill\n' }
+    const files: Record<string, string> = { 'templates/t/a.txt': 'a', 'skills/orivon-integration/SKILL.md': '# skill\n', 'skills/orivon-web3site/SKILL.md': '# site skill\n' }
     for (const name of PACKAGES) {
       files[`packages/${name}/package.json`] = JSON.stringify({ name: `@orivon/${name}`, version: '0.0.0', license: name === 'sdk' ? 'BUSL-1.1' : 'MIT' })
       files[`dist/${name}/index.js`] = ''
@@ -108,19 +108,21 @@ describe('stagePackages', () => {
     return files
   }
 
-  it('gives @orivon/sdk the skill beside its templates, and each MIT package its NOTICE', async () => {
+  it('gives @orivon/sdk both skills beside its templates, and each MIT package its NOTICE', async () => {
     const root = await makeTree(tree())
     const { folders, problems } = stagePackages(root, join(root, 'out', 'release'))
     expect(problems).toEqual([])
     expect(readFileSync(join(folders.sdk, 'skills', 'orivon-integration', 'SKILL.md'), 'utf8')).toBe('# skill\n')
+    expect(readFileSync(join(folders.sdk, 'skills', 'orivon-web3site', 'SKILL.md'), 'utf8')).toBe('# site skill\n')
     expect(existsSync(join(folders.sdk, 'templates', 't', 'a.txt'))).toBe(true)
     for (const name of ['contracts', 'standards', 'integration', 'site'] as const) expect(existsSync(join(folders[name], 'NOTICE')), name).toBe(true)
     expect(existsSync(join(folders.contracts, 'skills'))).toBe(false)
   })
 
-  it('says so when the skill it ships is missing, or a NOTICE is', async () => {
+  it('says so when the skills it ships are missing, or a NOTICE is', async () => {
     const files = tree()
     delete files['skills/orivon-integration/SKILL.md']
+    delete files['skills/orivon-web3site/SKILL.md']
     delete files['packages/standards/NOTICE']
     const root = await makeTree(files)
     expect(stagePackages(root, join(root, 'out', 'release')).problems).toEqual([

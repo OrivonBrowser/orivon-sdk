@@ -44,6 +44,29 @@ Each template is a project you edit. Its README says what to change first. `oriv
 
 What each command checks, writes and prints: [`packages/sdk/commands.md`](../packages/sdk/commands.md). Its options: [`packages/sdk/README.md`](../packages/sdk/README.md).
 
+## What `init` writes
+
+`init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
+prints `wrote <dir> from the <template> template · <n> files` (the ddoc counted), the files `hash` wrote (from the project's
+root), the hash line and the next three commands. Each question of a template is a flag by its `key` in `template.json`;
+one no flag answers is asked at a terminal (a refused answer again, three times at most) or answered by the next line of a pipe
+or file, in the terminal's order, and an empty line, the end of the input and `--yes` give the default. Refused, with nothing
+written: a folder holding more than `.git`, `.gitattributes`, `.gitkeep` or `.keep`, a package name the Store refuses, a
+namespace `check` refuses, an answer that misses its pattern. No template, two `--template`, an unknown template or flag: exit 2.
+
+### Piped answers
+
+When standard input is a pipe or a file, each question no flag answers takes the next line, one per question in the order the terminal asks them (`printf 'com.acme.names\nAcme names\n.acme\nNAMES_0_3\n' | orivon-sdk init names --template name-resolution`). An empty line takes the default, and so does each question left once the input has ended, or when nothing is on it (`< /dev/null`). A refused line is exit 1: nobody is there to ask again. `--yes` asks nothing and reads nothing, which is how a script takes every default.
+
+## `init` in a project
+
+In a folder that holds a `package.json`, `init` with no `<dir>` and no `--template` takes the project for one row of the table in `src/frameworks.ts` (Next.js, Nuxt, SvelteKit, Astro, React Router, Gatsby, Angular, Create React App, Parcel, Vite, or plain HTML), the first row that matches by a dependency or a config file at the root, so a framework comes before the one it is built on. It writes `orivon-sdk.json` (`sdk`, `build`, `dev` with the dev server's `url` and the `port` that `orivon-sdk dev` serves on, 4780 or the next of 4782 and 4783 when the dev server holds it, `manifest`, `out`) and the manifest source `orivon.json` (`orivonApiVersion`, an `id`, `name` and `version` taken from `package.json` where the manifest rules take them, `entry`, an empty `capabilities`), and prints what it detected, the build and dev commands it wrote, the one setting that makes asset addresses relative, one caveat about pages and routes, and the next three commands. It runs nothing of the project and edits no file the framework owns; the one line it adds to an existing file is the `out` folder in `.gitignore`, which moves to `orivon-out` when the framework's own output is `out`, as Next.js's is.
+
+- **Plain HTML** is an `index.html` in `site/`, `public/`, `www/` or `docs/`, in a project with no `build` script. It writes `site` in place of `build`, and puts the manifest in that folder at `.well-known/orivon.json`. A site at the project root is refused: its `package.json` and `node_modules` would go into the bundle.
+- **A framework no row matches** is asked three things, each also a flag: the build command (`--build`), the folder it writes (`--output`), and the command that serves it while you edit with its address (`--dev` and `--dev-url`). `--yes` takes the project's own `build` script as the command. Without a terminal a missing `--build` or `--output` is exit 2. A flag also overrides what a row says.
+- **A row not confirmed** against the framework's current documentation says so after its two lines. A row's facts are printed and written, never applied: the table can be wrong without breaking a project.
+- **Exit 1:** `orivon-sdk.json` or the manifest source already there (nothing is written), a `package.json` that cannot be read, a value the project file refuses. **Exit 2:** a folder with no template, no `package.json`, a flag `init` has no question for.
+
 ## Next
 
 | Read | When |

@@ -134,12 +134,13 @@ flowchart LR
 
 ## Documentation
 
-These are the twenty developer pages, each true for the Orivon named at the top of this page.
+These are the twenty-two developer pages, each true for the Orivon named at the top of this page.
 
 | | Page | Read it to |
 |---|---|---|
 | **Start** | [Getting started](docs/getting-started.md) | Go from an empty folder to a draft listing |
 | | [Templates](docs/templates.md) | Pick a starting point |
+| | [Getting started with a site](docs/site-getting-started.md) | Go from a framework project to the site open in Orivon |
 | **Write** | [The manifest](docs/manifest.md) | Know which fields of `orivon.json` you write, and which the SDK writes |
 | | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, which capabilities a page can ask for, and how `@orivon/site` follows them |
 | | [Types and codes](docs/types-and-codes.md) | See every integration type and official code |
@@ -158,6 +159,7 @@ These are the twenty developer pages, each true for the Orivon named at the top 
 | **Look up** | [The command line](docs/cli.md) | Find every command, flag and exit code |
 | | [The commands of a site](docs/cli-site.md) | Build a site with your framework and turn its output into the folder Orivon runs |
 | | [The visitor page](docs/visitor-page.md) | Know what a visitor without Orivon is shown, and set it |
+| | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row, its setting, and what was built and opened with it |
 
 ### In Orivon's own documentation
 
@@ -182,7 +184,7 @@ These are the twenty developer pages, each true for the Orivon named at the top 
 [o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/src/contracts/capability-api.ts
 
 For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
-integration: copy the folder from this clone into your project's `.claude/skills/`. Until the packages are on npm, `npm link` (above) is the install, and the skill stays in the clone: the link puts none in the global modules.
+integration: copy the folder from this clone into your project's `.claude/skills/`. Until the packages are on npm, `npm link` (above) is the install, and the skill stays in the clone: the link puts none in the global modules. [`skills/orivon-web3site/`](skills/orivon-web3site/README.md) does the same for a Web3site built with a framework.
 
 ## Where the rules come from: the sync
 

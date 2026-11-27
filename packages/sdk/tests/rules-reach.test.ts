@@ -3,6 +3,7 @@
 import { cpSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { reachRules } from '../src/rules/reach.ts'
+import { scriptServers } from '../src/rules/reach-net.ts'
 import type { CompatEntry } from '../src/compat.ts'
 import { hint, warning } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
@@ -127,6 +128,52 @@ describe('an address that starts with a slash', () => {
   })
 })
 
+describe('an address that several files hold', () => {
+  const icon = '/favicon.ico?favicon.117ezoe8m31dk.ico'
+  /** A page the way a framework writes it: one line, the icon first. */
+  const written = (...addresses: string[]): string => `<!DOCTYPE html><html><head><link rel="icon" href="${icon}"/>${addresses.map((address) => `<img src="${address}"/>`).join('')}</head><body></body></html>`
+  const NEXT = { 'index.html': written('/next.svg', '/vercel.svg', '/globe.svg'), 'about.html': written(), '404.html': written(), '_not-found.html': written() }
+
+  it('is said once with the first three files and a count, and a file keeps the sentence for the addresses it holds alone', () => {
+    expect(reach(NEXT)).toEqual([
+      warning('404.html', words.reachRootShared(1, icon, ['404.html', '_not-found.html', 'about.html'], 4)),
+      warning('index.html', words.reachRootAddresses(3, '/next.svg', 1))
+    ])
+  })
+
+  it('is said for the files that hold it and no other, and each address of two pages that differ stays with its page', () => {
+    expect(reach({ 'a.html': written('/a.png'), 'b.html': written('/b.png') })).toEqual([
+      warning('a.html', words.reachRootShared(1, icon, ['a.html', 'b.html'], 2)),
+      warning('a.html', words.reachRootAddresses(1, '/a.png', 1)),
+      warning('b.html', words.reachRootAddresses(1, '/b.png', 1))
+    ])
+    expect(reach({ 'a.html': page('<img src="/a.png">'), 'b.html': page('<img src="/b.png">') })).toEqual([warning('a.html', words.reachRootAddresses(1, '/a.png', 7)), warning('b.html', words.reachRootAddresses(1, '/b.png', 7))])
+    expect(reach({ 'a.html': page('<img src="/a.png"><img src="/s.png">'), 'b.html': page('<img src="/s.png">'), 'c.html': page('<img src="/s.png"><img src="/c.png">') })).toEqual([
+      warning('a.html', words.reachRootShared(1, '/s.png', ['a.html', 'b.html', 'c.html'], 3)),
+      warning('a.html', words.reachRootAddresses(1, '/a.png', 7)),
+      warning('c.html', words.reachRootAddresses(1, '/c.png', 7))
+    ])
+  })
+
+  it('is one sentence for the addresses held by the same files, and one for each other set of files', () => {
+    const two = '<img src="/x.png"><img src="/y.png">'
+    const found = reach({ 'a.html': page(`${two}<img src="/z.png">`), 'b.html': page(two), 'c.html': page('<img src="/z.png">') })
+    expect(found).toEqual([
+      warning('a.html', words.reachRootShared(2, '/x.png', ['a.html', 'b.html'], 2)),
+      warning('a.html', words.reachRootShared(1, '/z.png', ['a.html', 'c.html'], 2))
+    ])
+  })
+
+  it('counts a file once for an address it writes twice, reads a style sheet like a page, and leaves a page with <base href="/"> to its own sentence', () => {
+    expect(reach({ 'a.html': page('<img src="/x.png"><img src="/x.png">'), 'b.html': page('<img src="/y.png">') })).toEqual([warning('a.html', words.reachRootAddresses(2, '/x.png', 7)), warning('b.html', words.reachRootAddresses(1, '/y.png', 7))])
+    expect(reach({ 'a.html': page('<img src="/x.png">'), 'b.css': 'a{background:url(/x.png)}' })).toEqual([warning('a.html', words.reachRootShared(1, '/x.png', ['a.html', 'b.css'], 2))])
+    expect(reach({ 'a.html': page('<img src="/x.png">'), 'b.html': page('<base href="/"><img src="/x.png">'), 'c.html': page('<img src="/x.png">') })).toEqual([
+      warning('a.html', words.reachRootShared(1, '/x.png', ['a.html', 'c.html'], 2)),
+      warning('b.html', words.reachRootBase(7, '/'))
+    ])
+  })
+})
+
 describe('the trees the frameworks write, as committed', () => {
   const tree = (name: string): Site => diskSite(`${FIXTURES}site-outputs/${name}`)
 
@@ -134,11 +181,9 @@ describe('the trees the frameworks write, as committed', () => {
     for (const name of ['vite', 'handlers', 'import-map', 'inline-module', 'meta-policy']) expect(over(tree(name)), name).toEqual([])
   })
 
-  it('tell of a Next export: its root-absolute addresses on each page, and its pages in folders', () => {
+  it('tell of a Next export: the root-absolute addresses its pages hold in common once, and its pages in folders', () => {
     expect(over(tree('next-export'))).toEqual([
-      warning('about/index.html', words.reachRootAddresses(5, '/_next/static/css/app.css', 1)),
-      warning('docs/guide/index.html', words.reachRootAddresses(5, '/_next/static/css/app.css', 1)),
-      warning('index.html', words.reachRootAddresses(5, '/_next/static/css/app.css', 1)),
+      warning('about/index.html', words.reachRootShared(4, '/_next/static/css/app.css', ['about/index.html', 'docs/guide/index.html', 'index.html'], 3)),
       warning('about/index.html', words.reachPages(2, ['about/index.html', 'docs/guide/index.html']))
     ])
   })
@@ -366,9 +411,45 @@ describe('a server only a script names', () => {
     expect(reach({ 'a.js': '"https://x.example.com/1" "https://X.example.com/2"', 'b.js': '"https://x.example.com/3" "https://y.example.com"' })).toEqual([hint('a.js', words.reachScriptHosts(['x.example.com', 'y.example.com'], 0))])
   })
 
+  it('does not count an address written as a link: the value of an href property or attribute, in any way a script writes one', () => {
+    const links = [
+      'a("a",{href:"https://one.example.com/",target:"_blank"})',
+      'a({ "href": \'https://two.example.com\' })',
+      'link.href = "https://three.example.com/x"',
+      'e.setAttribute("href","https://four.example.com")',
+      '["target","_blank","href","https://five.example.com/y","rel","noopener"]',
+      'h(`<a href="https://six.example.com/">six</a>`)',
+      'h("<a href=\\"https://seven.example.com/\\">seven</a>")',
+      "h('<a class=\"x\" href=\"https://eight.example.com/\">eight</a>')",
+      '{title:"Docs",link:"https://nine.example.com/docs"}',
+      'self.__next_f.push([1,"0:[[\\"$\\",\\"a\\",null,{\\"href\\":\\"https://ten.example.com/templates?x=1\\u0026y=2\\",\\"target\\":\\"_blank\\"}]]\\n"])'
+    ]
+    for (const link of links) expect(reach({ 'app.js': link }), link).toEqual([])
+  })
+
+  it('counts an address that is the value of a property that is not a link, and one that only looks like one', () => {
+    for (const text of ['x({href:"https://a.example.com/",api:"https://b.example.com"})', 'x({ src: "https://b.example.com" })', 'x(href, "https://b.example.com")', 'x({ ref: "https://b.example.com" })', 'x({ hrefs: "https://b.example.com" })']) {
+      expect(scriptServers(text), text).toContain('b.example.com')
+    }
+    expect(scriptServers('x({href:"https://a.example.com/",api:"https://b.example.com"})')).toEqual(['b.example.com'])
+  })
+
+  it('does not count an address in the middle of a string, and counts one that starts it, whatever quote the string is written in', () => {
+    const middle = ['"see https://docs.example.com/guide for more"', "'visit: https://help.example.com'", 'throw new Error(`failed\nhttps://svelte.example.net/e/x`)', '"Read https://r.example.org/errors/"', '"x=https://q.example.com"']
+    for (const text of middle) expect(reach({ 'app.js': text }), text).toEqual([])
+    for (const text of ['fetch("https://api.example.com/x")', "get('https://api.example.com')", 'get(`https://api.example.com/${id}`)', 'const API = "https://api.example.com"', 'cfg = { url:"https://api.example.com/v1" }', 'a("https://api.example.com"+path)']) {
+      expect(reach({ 'app.js': text }), text).toEqual([hint('app.js', words.reachScriptHosts(['api.example.com'], 0))])
+    }
+  })
+
+  it('does not count an address a known library writes at the start of a string of its messages, and counts the same host anywhere else', () => {
+    expect(scriptServers('const url = "https://react.dev/errors/" + code; throw Error(`https://svelte.dev/e/effect_orphan`); const o = "https://a.invalid"')).toEqual([])
+    expect(scriptServers('fetch("https://react.dev/api/x"); fetch("https://svelte.dev/blog.json"); fetch("https://a.invalid.example.com/x")')).toEqual(['react.dev', 'svelte.dev', 'a.invalid.example.com'])
+  })
+
   it('is worded as what Orivon refuses', () => {
-    expect(words.reachScriptHosts(['a.example.com', 'b.example.com'], 0)).toBe('scripts of this site name servers (a.example.com, b.example.com) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each one the site reaches in capabilities.net.https.connect')
-    expect(words.reachScriptHosts(['a.example.com'], 3)).toBe('scripts of this site name servers (a.example.com, and 3 more) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each one the site reaches in capabilities.net.https.connect')
+    expect(words.reachScriptHosts(['a.example.com', 'b.example.com'], 0)).toBe('scripts of this site hold addresses at the start of a string (a.example.com, b.example.com) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each server the site fetches from in capabilities.net.https.connect; a host the site never fetches from needs nothing')
+    expect(words.reachScriptHosts(['a.example.com'], 3)).toBe('scripts of this site hold addresses at the start of a string (a.example.com, and 3 more) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each server the site fetches from in capabilities.net.https.connect; a host the site never fetches from needs nothing')
   })
 })
 

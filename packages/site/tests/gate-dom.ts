@@ -40,6 +40,10 @@ export interface World {
   replaced: unknown[]
   /** The names of the Trusted Types policies the page's scripts made. */
   policies: string[]
+  /** What a style of the visitor's own, outside the page's reach, does to the gate: its host and all it holds are not drawn, or are drawn at no opacity. */
+  hiddenHost: boolean
+  fadedHost: boolean
+  observers: Array<{ kind: 'mutation' | 'intersection', callback: (...args: unknown[]) => void, targets: Array<{ target: FakeElement | FakeDocument, childList: boolean }> }>
   document: FakeDocument
   focused: FakeElement | null
   hasFocus: boolean
@@ -112,16 +116,19 @@ export class FakeElement extends Target {
       node.parent = this
       this.children.push(node)
     }
+    this.world.document.changed(this)
   }
   replaceChildren (...nodes: FakeElement[]): void {
     for (const child of [...this.children]) child.remove()
     this.append(...nodes)
   }
   remove (): void {
-    if (this.parent === null) return
-    this.parent.children = this.parent.children.filter((child) => child !== this)
+    const from = this.parent
+    if (from === null) return
+    from.children = from.children.filter((child) => child !== this)
     this.parent = null
     if (this.world.focused !== null && this.contains(this.world.focused)) this.world.focused = null
+    this.world.document.changed(from)
   }
   contains (node: FakeElement | null): boolean {
     for (let at = node; at !== null; at = at.parent) if (at === this) return true
@@ -140,6 +147,18 @@ export class FakeElement extends Target {
     return this.shadow
   }
   get shadowRoot (): FakeShadow | null { return this.shadow }
+  /** Whether the visitor's own style hides the gate: this node is in its host, or is it. */
+  private inGate (): boolean {
+    for (let at: FakeElement | null = this; at !== null; at = at.parent ?? (at instanceof FakeShadow ? at.host : null)) if (at.tag === 'orivon-gate') return true
+    return false
+  }
+  /** No box at all where the host is hidden or not in the document, as in a browser. */
+  getClientRects (): unknown[] { return this.isConnected && !(this.world.hiddenHost && this.inGate()) ? [{}] : [] }
+  /** Present in every browser the gate meets today and absent in older ones: `checkVisibility: false` models those. */
+  get checkVisibility (): ((options?: { opacityProperty?: boolean, visibilityProperty?: boolean }) => boolean) | undefined {
+    if (this.world.options.checkVisibility === false) return undefined
+    return (options) => this.getClientRects().length > 0 && !(options?.opacityProperty === true && this.world.fadedHost && this.inGate())
+  }
   focus (): void { if (this.isConnected) this.world.focused = this }
   select (): void { this.selected = true; this.scrollLeft = this.value.length }
   setSelectionRange (start: number, end: number, direction = 'none'): void { this.selected = start === 0 && end === this.value.length; this.direction = direction }
@@ -165,12 +184,14 @@ export class FakeShadow extends FakeElement {
 }
 
 export class FakeDocument extends Target {
-  readonly documentElement: FakeElement
-  readonly head: FakeElement
-  readonly body: FakeElement
+  documentElement: FakeElement
+  head: FakeElement
+  body: FakeElement
   readyState = 'loading'
   visibilityState = 'visible'
   currentScript: FakeElement | null = null
+  /** The script elements of the document, in order. */
+  readonly scripts: FakeElement[] = []
   constructor (world: World) {
     super(world)
     this.documentElement = new FakeElement('html', world)
@@ -181,6 +202,24 @@ export class FakeDocument extends Target {
     this.body.parent = this.documentElement
   }
   protected override label (): string { return 'document' }
+  /** A change of the children of `parent` or of the document itself, as the observers of a page are told of it: later, once, as the browser does. */
+  changed (parent: FakeElement | FakeDocument): void {
+    for (const observer of this.world.observers) {
+      if (observer.kind !== 'mutation' || !observer.targets.some((one) => one.target === parent && one.childList)) continue
+      queueMicrotask(() => { observer.callback([], observer) })
+    }
+  }
+  /** What a framework that renders the whole document does: a new `<html>` in place of the old one. */
+  replaceRoot (): void {
+    const next = new FakeElement('html', this.world)
+    this.documentElement = next
+    this.head = new FakeElement('head', this.world)
+    this.body = new FakeElement('body', this.world)
+    next.children = [this.head, this.body]
+    this.head.parent = next
+    this.body.parent = next
+    this.changed(this)
+  }
   set title (_value: string) { this.world.log.push('title') }
   get title (): string { return '' }
   createElement (tag: string): FakeElement { return new FakeElement(tag.toLowerCase(), this.world) }
@@ -190,8 +229,9 @@ export class FakeDocument extends Target {
     if (options.writeThrows === true || (options.trustedTypes !== undefined && options.trustedTypes !== 'available' && typeof input === 'string')) throw new TypeError('This document requires TrustedHTML assignment')
     const text = typeof input === 'string' ? input : input.trusted
     this.world.log.push('write')
-    // A <plaintext> tag turns the rest of the document into text; the page then holds this element and nothing the site wrote.
-    if (text === '<plaintext>') this.body.append(this.createElement('plaintext'))
+    // A <plaintext> tag turns the rest of the document into text; the page then holds this element and nothing the site wrote. A script the
+    // parser did not write has no place to write at: the call returns, says nothing and changes nothing.
+    if (text === '<plaintext>' && options.writeIgnored !== true) this.body.append(this.createElement('plaintext'))
   }
   querySelector (selector: string): FakeElement | null {
     const meta = /^meta\[name="([^"]+)"\]$/.exec(selector)
@@ -217,6 +257,13 @@ export interface PageOptions {
   mobile?: boolean
   clipboard?: 'works' | 'refused' | 'throws' | 'absent'
   writeThrows?: boolean
+  /** The write returns and does nothing, as it does from an `async` script or one another script inserted. */
+  writeIgnored?: boolean
+  /** `false` models a browser that has no `checkVisibility`. */
+  checkVisibility?: boolean
+  /** Leave out `MutationObserver` or `IntersectionObserver`, as an old browser does. */
+  noMutationObserver?: boolean
+  noIntersectionObserver?: boolean
   /** Whether the page has Trusted Types: `available` where it does not require them, `required` where a write needs TrustedHTML, and `allow-list` where it also names the policies that may be made, the gate's not among them. */
   trustedTypes?: 'available' | 'required' | 'allow-list'
   attachShadowThrows?: boolean
@@ -233,8 +280,8 @@ export interface PageOptions {
   gateSource?: string
   /** Leave out the first script, as a page that lost it. */
   noCore?: boolean
-  /** Load the second script twice, as a page that carries its tag twice does. */
-  twice?: boolean
+  /** Load the second script again, as a page that carries its tag twice does; `core` loads the first script again too. */
+  twice?: boolean | 'core'
 }
 
 export interface Control { id: string | null, tag: string, text: string, href: string | null, rel: string | null, referrerpolicy: string | null, disabled: boolean, className: string | null }
@@ -258,13 +305,21 @@ export interface Page {
   flush: () => void
   windowEvent: (type: string) => void
   hide: () => void
+  /** The parser reaches the end of the document: the text it held is removed and what waited for it runs. */
+  parse: () => void
+  /** Lets the observers of a page deliver what changed, as the browser does once the running script is done. */
+  mutations: () => Promise<void>
+  /** The browser tells the page's intersection observers what they watch. */
+  intersect: () => void
+  /** A style of the visitor's own, outside the page's reach, hides what the gate draws, or leaves it no opacity. */
+  hideGate: (how?: 'display' | 'opacity') => void
   /** The globals the scripts added to the window: none. */
   leftBehind: string[]
 }
 
 /** Runs the first script and then the second in a fresh page. Fake timers are the test's to install (`vi.useFakeTimers()`). */
 export function loadPage (options: PageOptions = {}): Page {
-  const world = { log: [], errors: [], navigations: [], reloads: 0, copied: [], stored: new Map(Object.entries(options.stored ?? {})), replaced: [], policies: [], focused: null, hasFocus: options.hasFocus ?? true, options } as unknown as World
+  const world = { log: [], errors: [], navigations: [], reloads: 0, copied: [], stored: new Map(Object.entries(options.stored ?? {})), replaced: [], policies: [], hiddenHost: false, fadedHost: false, observers: [], focused: null, hasFocus: options.hasFocus ?? true, options } as unknown as World
   const document = new FakeDocument(world)
   world.document = document
   document.readyState = options.readyState ?? 'loading'
@@ -306,6 +361,19 @@ export function loadPage (options: PageOptions = {}): Page {
     dispatchEvent: (event: FakeEvent) => windowListeners.dispatchEvent(event),
     stop: () => { world.log.push('stop') }
   }
+  const observer = (kind: 'mutation' | 'intersection') => class {
+    private readonly record: World['observers'][number]
+    constructor (callback: (...args: unknown[]) => void) {
+      this.record = { kind, callback, targets: [] }
+      world.observers.push(this.record)
+    }
+    observe (target: FakeElement | FakeDocument, init?: { childList?: boolean }): void {
+      this.record.targets = [...this.record.targets.filter((one) => one.target !== target), { target, childList: init?.childList === true }]
+    }
+    disconnect (): void { this.record.targets = [] }
+  }
+  if (options.noMutationObserver !== true) sandbox['MutationObserver'] = observer('mutation')
+  if (options.noIntersectionObserver !== true) sandbox['IntersectionObserver'] = observer('intersection')
   if (options.trustedTypes !== undefined) {
     sandbox['trustedTypes'] = {
       createPolicy: (name: string, rules: { createHTML: (text: string) => string }) => {
@@ -331,15 +399,27 @@ export function loadPage (options: PageOptions = {}): Page {
     ? { getItem: blocked, setItem: blocked }
     : { getItem: (key: string) => world.stored.get(key) ?? null, setItem: (key: string, value: string) => { world.stored.set(key, value) } }
   const before = Object.keys(sandbox)
-  const script = document.createElement('script')
-  script.src = SCRIPT_SRC
-  script.dataset = { ...(options.data ?? {}) }
+  /** A tag of the page: the second script's, as the page placed it, with the attributes it carries. */
+  const tag = (): FakeElement => {
+    const script = document.createElement('script')
+    script.src = SCRIPT_SRC
+    script.dataset = { ...(options.data ?? {}) }
+    document.scripts.push(script)
+    return script
+  }
   const context = vm.createContext(sandbox)
-  if (options.noCore !== true) vm.runInContext(options.coreSource ?? CORE_SOURCE, context)
-  document.currentScript = script
-  vm.runInContext(options.gateSource ?? GATE_SOURCE, context)
-  if (options.twice === true) vm.runInContext(options.gateSource ?? GATE_SOURCE, context)
-  document.currentScript = null
+  const first = (): void => { if (options.noCore !== true) vm.runInContext(options.coreSource ?? CORE_SOURCE, context) }
+  const second = (script: FakeElement): void => {
+    document.currentScript = script
+    vm.runInContext(options.gateSource ?? GATE_SOURCE, context)
+    document.currentScript = null
+  }
+  first()
+  second(tag())
+  if (options.twice !== undefined && options.twice !== false) {
+    if (options.twice === 'core') first()
+    second(tag())
+  }
   const leftBehind = Object.keys(sandbox).filter((key) => !before.includes(key))
 
   const host = (): FakeElement | undefined => document.documentElement.children.find((child) => child.tag === 'orivon-gate')
@@ -374,7 +454,11 @@ export function loadPage (options: PageOptions = {}): Page {
     },
     flush: () => { vi.advanceTimersByTime(1) },
     windowEvent: (type) => { windowListeners.dispatchEvent(new FakeEvent(type)) },
-    hide: () => { document.visibilityState = 'hidden'; document.dispatchEvent(new FakeEvent('visibilitychange')) }
+    hide: () => { document.visibilityState = 'hidden'; document.dispatchEvent(new FakeEvent('visibilitychange')) },
+    parse: () => { document.readyState = 'interactive'; document.dispatchEvent(new FakeEvent('DOMContentLoaded')) },
+    mutations: async () => { for (let round = 0; round < 8; round += 1) await Promise.resolve() },
+    intersect: () => { for (const one of world.observers) if (one.kind === 'intersection' && one.targets.length > 0) one.callback([], one) },
+    hideGate: (how = 'display') => { if (how === 'display') world.hiddenHost = true; else world.fadedHost = true }
   }
 }
 

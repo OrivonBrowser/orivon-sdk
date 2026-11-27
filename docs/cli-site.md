@@ -47,7 +47,7 @@ orivon-sdk preview [--port <n>] [--quiet] [--config <path>]
 
 > serve the site folder on 127.0.0.1 and answer each path the way Orivon answers an installed site
 
-Serves the folder you will publish (`<out>/site` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. It reads the folder once, when it starts ([what a path reaches](site-routing.md#seeing-it-before-you-publish)). What it prints:
+Serves the folder you will publish (`<out>/site` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. What it prints:
 
 ```
 Serving out/site at http://127.0.0.1:4781 the way Orivon at e45fe72ce (no release) answers an installed site
@@ -73,6 +73,7 @@ GET /missing.js  404
 | Any method but GET and HEAD | 405 |
 
 - **A later Orivon** may answer a folder with its own `index.html`; the SDK follows when it is synced there.
+- **What it reads once:** the files are walked when it starts and a file added after is not answered, so start it again after a build. A path only picks among the files it walked: `..`, a backslash, a null byte, or a file that became a link cannot reach a file outside the folder, and a folder that holds a link is refused as `hash` refuses it.
 - **Headers:** a content type by extension, `Cache-Control: no-store`, and none of the policy header an installed site is served under.
 - **Who may ask:** a request addressed to `127.0.0.1`, `localhost` or `[::1]`, and from another site's page only a page load; any other gets a 403 with a sentence and no byte of a file.
 - **`--port`** is 1024 to 65535, and 4781 without it. A port in use is a problem (exit 1) and no other is taken, because Orivon keeps a grant for each address. **`--quiet`** prints no line for a request.
@@ -89,7 +90,7 @@ GET /missing.js  404
 - `manifest` is the manifest source, a file of the project (`orivon.json` when left out). With `build`, `site` is not set: the site folder is `<out>/site`.
 - `gate` is what a visitor whose browser is not Orivon is shown: [the visitor page](visitor-page.md).
 - `dev` is for `orivon-sdk dev`: [Your dev server](site-dev.md).
-- `init` in a project with a framework writes the section, with your own `package.json` script run by your package manager (`npm run build`) where one runs the framework's command, and adds `out/` to the `.gitignore` it finds.
+- [`init`](site-frameworks.md) in a project with a framework writes the section, with your `package.json` script run by your package manager where one runs the framework's command, and adds `out/` to the `.gitignore` it finds.
 
 ## Your dev server
 

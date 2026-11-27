@@ -76,7 +76,7 @@ A built page names its scripts and style sheets by address. One that starts with
 | Vite | `base: './'` in `vite.config.*` |
 | plain HTML | every address written without a leading slash |
 
-`orivon-sdk init` prints the row of your framework. The rows of Gatsby and Angular are not confirmed against the framework's current documentation. What was built and opened in Orivon:
+`orivon-sdk init` prints the row of your framework, and [site-frameworks.md](site-frameworks.md) shows each row's configuration and what was built with it. The rows of Gatsby and Angular are not confirmed against the framework's current documentation. What was built and opened in Orivon:
 
 - **Next.js with no `assetPrefix`**, and **Astro with no setting**, work at the root of an origin (a name) and not under a path.
 - **Nuxt works at the root of an origin only.** With `NUXT_APP_BASE_URL=./` the site works at the root of an origin; under a path the router replaces the address, so a later chunk and a reload answer 404 and the site does not work there.
@@ -93,7 +93,7 @@ GET /inbox/42  200  index.html (the entry: no file at this path)
 GET /missing.js  404
 ```
 
-A 404 on a script or a style sheet is a file the site lacks, or an address that left the folder. A 404 on a page load is an address whose last part has a dot and names no file: a route with a dot, a page you did not build, or a name the bundle leaves out. `preview` reads the folder once, when it starts, and a file added after is not answered, so start it again after a build. A path only picks among the files it walked: `..`, a backslash, a null byte, or a file that became a link cannot reach a file outside the folder, and a folder that holds a link is refused as `hash` refuses it ([cli-site.md](cli-site.md#preview)). While you edit, `orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does ([site-dev.md](site-dev.md)).
+A 404 on a script or a style sheet is a file the site lacks, or an address that left the folder. A 404 on a page load is an address whose last part has a dot and names no file: a route with a dot, a page you did not build, or a name the bundle leaves out. `preview` reads the folder once, when it starts: start it again after a build ([cli-site.md](cli-site.md#preview)). While you edit, `orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does ([site-dev.md](site-dev.md)).
 
 ---
 

@@ -8,6 +8,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The Claude Code skill `skills/orivon-web3site/` (`SKILL.md`, `first-run.md`, `traps.md`, `publishing.md` and a README that says to copy the folder into
+  `.claude/skills/`), for the coding agent of a developer who takes a framework project to Orivon as a Web3site: the model in one screen, the commands in
+  order, the first run with the lines each command prints, and the traps a real project met, each with what to do. `@orivon/sdk` ships it beside
+  `skills/orivon-integration/`, and `verify:packed` fails when the packed package lacks either `SKILL.md`. `docs/visitor-page.md` says what a visitor
+  outside Orivon sees state by state, the three modes, `address` and `mount`, what `build` writes, the policy a page has to allow, what is promised
+  and what is not; each is held by a test of the gate's own words. The command pages list `dev --no-run`, the Visitor page row of `doctor` and the
+  files of `src/dev/` and `src/preview/`; what `init` writes, `init` in a project and the fields of the recipe `dev --recipe` prints are in
+  `docs/templates.md` and `docs/getting-started.md`.
 - `orivon-sdk dev` runs a framework project's own dev server behind the proxy of `src/dev/`. In a project with a `build` and a `dev` section it
   checks the manifest source, listens on `dev.port` (4780 when left out) and takes no other port, starts `dev.command` as `build` starts its
   command (in a process group of its own, its output passed through, its input closed), waits until `dev.url` accepts a connection (`localhost`
@@ -202,9 +210,22 @@ All notable changes to this repository are recorded here. The format follows
   maps that are more than a quarter of the bundle, a server a page loads from that `capabilities.net.https.connect` does not declare, a script,
   style sheet or frame from another server (refused whatever the manifest declares), and servers that scripts name when the manifest
   declares no `net`. A folder that has none of it prints what it printed.
+- Two pages for a site made by a framework: `docs/site-getting-started.md`, from `init` to the site open in Orivon, with the lines each
+  command prints, and `docs/site-frameworks.md`, a table of the rows `init` reads and what was built and opened in Orivon with each. The
+  `init` lines for Next.js and SvelteKit now say each setting in a clause, the one that makes the framework write a static site apart from
+  the one for relative addresses, and name the section of the second page that holds the configuration, where they carried it; the other
+  rows are as they were.
 
 ### Changed
 
+- `check` and `build` stay quiet about what a framework's own build always holds, so a line that is left is one the developer can act on.
+  The hint about servers that scripts name lists `https://` addresses that start a string (`fetch("https://api.acme.dev/v1")`,
+  `const API = "https://api.acme.dev"`) and leaves out an address in the middle of a string, the value of an `href` or `link`, and the
+  addresses the runtimes of React, Vue, Svelte, Next.js, Nuxt and Angular write in their own messages (`src/framework-addresses.ts`, each with
+  the build it was found in); its sentence says what it lists and that a host the site never fetches from needs nothing. `build` hints about
+  `document.currentScript` only when the moved script may read what the move changed (the element's `src` and text), keeps the element in a
+  variable or passes it on: SvelteKit's bootstrap, which asks for `parentElement`, gets none. `check` says an address that begins with `/` and
+  that several files write (Next's icon, on every page) once, with the first three files.
 - `orivon-sdk dev` takes only its own dev server, leaves none behind and fits a large page in time. Before it starts anything it looks at
   `dev.url`: when something already answers there it is a problem that names the address and says to stop it, or to use `--no-run` for a dev
   server you started yourself (a dev server started beside another program moves to the next port, and the proxy served that program under
@@ -234,6 +255,17 @@ All notable changes to this repository are recorded here. The format follows
   config forms (`.ts`, `.mjs`, `.js`), and `next dev` serves the addresses and the hot-reload socket path it serves with no `assetPrefix`
   and hydrates; setting it from `process.env.NODE_ENV` does the same except in a shell that exports `NODE_ENV=production`, so the line
   does not suggest it.
+- The visitor page of `@orivon/site` (`gate/`) no longer claims a hold it does not have, and no longer leaves a blank page. A tag the parser did
+  not write (`async`, or inserted by another script) holds nothing: the hold counts only where the element its write makes is there, and
+  a gate that cannot hold the site shows the card, as one loaded after the document was parsed now does too, in place of drawing the full page
+  over a site that is running. A held page that nobody can see (a style of the visitor's own or of the site hides it or its `<html>`, or something
+  took it out of the document) starts the site as Continue does, once. The card goes into the document after `<body>` once it has been
+  read, and puts itself back up to three times when a page that renders the whole document, or a new `<html>`, takes it out; its own close
+  button still closes it. The held text of the site is hidden the moment it is written, so no source shows before the page, and the links of
+  the page open where they are whatever `<base target>` the site has. Open in Orivon, Try again and Download Orivon are made from the address
+  the visitor is on when they are pressed; a gate file loaded twice runs once. The README of `gate/` says what a policy that allows scripts by
+  nonce only, a `trusted-types` list without `orivon-gate` and a crawler that runs scripts each meet. The bundle hash of a built site moves with
+  `gate.js`, and the smoke CID of the `site` template with it.
 - The visitor page of `@orivon/site` (`gate/`) stands in the middle of the window, a little above its middle, in place of a column that
   started a tenth of the window's height from the top: the page grows and shrinks around that middle as its state changes, and a window shorter than the page
   starts it at the top with its padding and scrolls. A long address shown in the field after a refused copy shows its start. The words,

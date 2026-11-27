@@ -1,12 +1,12 @@
 # The commands of `@orivon/sdk`
 
-What each `orivon-sdk` command checks, writes and prints. The command table, the exit codes and the project file are in
-the [package README](README.md).
+What each `orivon-sdk` command checks, writes and prints, except `init`, which [templates.md](../../docs/templates.md#what-init-writes) says.
+The command table, the exit codes and the project file are in the [package README](README.md).
 
 A manifest with no `integrations` is a Web3site's. Its `id` may be any text of 1 to 255 characters unless it has a `package` block;
 `check` says what it read, not a count; `test` and `listing` say there is nothing to test or list (`listing` adds how to publish a
-site, with `pack`); `dev` says how to serve the folder and open it in Orivon, or, with a `build`, that it serves none yet, and
-names `build` and `check`. Each exits 0.
+site, with `pack`); `dev` says how to serve the folder and open it in Orivon. Each exits 0. With a `build`, `dev` runs your dev server behind a proxy
+([cli-site.md](../../docs/site-dev.md)).
 
 ## `check`
 
@@ -55,6 +55,7 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and its release version, if any |
 | Project | the folder's `orivon-sdk.json` has problems (fail); with none the project checks are skipped |
 | Vendored runtime | in the site folder, `vendor/orivon-integration.js` or `vendor/orivon-site.js` differs from the SDK's own copy (warn); none vendored, no row |
+| Visitor page | the site folder (`<out>/site` with a `build`) holds an `orivon-gate/` whose five files are not all the SDK's own: each that differs or is missing is named (warn: `build` again for a built folder, else copy the five again from `@orivon/site`); with no such folder, no row |
 | `out folder` | in a project folder, the output folder cannot be written (fail) |
 
 ## `hash`
@@ -102,16 +103,6 @@ Keep this bundle pinned where it stays reachable: the Store hides a listing whos
 
 `--kubo` asks Kubo for `ipfs add --only-hash -r -H --cid-version=1 -Q` over the same files. A different CID or a failing
 Kubo is a problem and nothing is written; no `ipfs` on the PATH is a warning.
-
-## `init`
-
-`init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
-prints `wrote <dir> from the <template> template · <n> files` (the ddoc counted), the files `hash` wrote (from the project's
-root), the hash line and the next three commands. Each question of a template is a flag by its `key` in `template.json`;
-one no flag answers is asked at a terminal (a refused answer again, three times at most) or answered by the next line of a pipe
-or file, in the terminal's order, and an empty line, the end of the input and `--yes` give the default. Refused, with nothing
-written: a folder holding more than `.git`, `.gitattributes`, `.gitkeep` or `.keep`, a package name the Store refuses, a
-namespace `check` refuses, an answer that misses its pattern. No template, two `--template`, an unknown template or flag: exit 2.
 
 ## `listing`
 
