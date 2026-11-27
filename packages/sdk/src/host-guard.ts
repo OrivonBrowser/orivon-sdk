@@ -40,8 +40,21 @@ export function hostRefusal (rawHeaders: readonly string[], say: Pick<HostWords,
   return { key: `host:${host}`, sentence: say.foreign(host) }
 }
 
+/**
+ * Who the browser says a request is from, by `Sec-Fetch-Site`: `another` is a page of another site (`cross-site`, in any of its lines or values);
+ * `own` is the page of the site the request goes to, or the person (`same-origin`, `none`); `near` is everything else, a page on another port of this
+ * computer (`same-site`) and a client that says nothing, which only a browser's own header could tell apart from the first.
+ */
+export type Asker = 'own' | 'near' | 'another'
+
+export function askerOf (rawHeaders: readonly string[]): Asker {
+  const sites = valuesOf(rawHeaders, 'sec-fetch-site')
+  if (sites.includes('cross-site')) return 'another'
+  return sites.length > 0 && sites.every((site) => site === 'same-origin' || site === 'none') ? 'own' : 'near'
+}
+
 /** Whether the browser says a request is from a page of another site: `Sec-Fetch-Site` names `cross-site`, in any of its lines or values. */
-export const fromAnotherSite = (rawHeaders: readonly string[]): boolean => valuesOf(rawHeaders, 'sec-fetch-site').includes('cross-site')
+export const fromAnotherSite = (rawHeaders: readonly string[]): boolean => askerOf(rawHeaders) === 'another'
 
 /**
  * What a request is refused for, by its Host first: then, when the browser says the request is from another site (`Sec-Fetch-Site`),

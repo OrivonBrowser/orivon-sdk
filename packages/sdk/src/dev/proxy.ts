@@ -3,20 +3,22 @@
 // and keeps the files that gives, and passes everything else through: the request as the browser sent it, the answer as it came,
 // the hot-reload socket included. It names no framework: what a dev server writes into its pages is read from the pages. Whatever it
 // logs is shown with every character that is not printable ASCII as its code point: a request and an answer are not its words. A finding
-// about a page names it by its path as the request wrote it, and is printed only for a page that no page of another site started loading.
+// about a page names it by its path as the request wrote it, and is printed only for a page that no page of another site started loading;
+// no kind of line is unbounded, and a request that a page of another site started changes nothing the proxy says or knows of the dev server.
 import { STATUS_CODES, createServer, request } from 'node:http'
 import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
 import type { LookupFunction } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
-import { fromAnotherSite } from '../host-guard.ts'
+import { askerOf } from '../host-guard.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
+import type { LineKind } from '../words.ts'
 import { MAX_HELD_BYTES, encodingOf, fitReceived, isDecodable, isWholePage } from './proxy-fit.ts'
 import { hostRefusal, originRefusal, requestRefusal } from './proxy-guard.ts'
 import type { Refusal } from './proxy-guard.ts'
-import { onceEach, pageFindings } from './proxy-log.ts'
+import { boundedLines, fileNamesShown, pageFindings, reachLines } from './proxy-log.ts'
 import { fittedHeaders, isPageRequest, passedHeaders, requestHeaders } from './proxy-headers.ts'
 import { createFileStore } from './proxy-store.ts'
 import { codeOf, pipeUpgrade, refuseUpgrade } from './proxy-upgrade.ts'
@@ -38,7 +40,7 @@ export interface DevProxyOptions {
 
 export interface DevProxy {
   port: number
-  /** Tells the proxy where the dev server answered: every new connection to it tries that loopback address first. Any other address changes nothing. */
+  /** Tells the proxy where the dev server was found: every new connection to it tries that loopback address first, whatever an answer taught before. Any other address changes nothing. */
   found: (address: string) => void
   /** Ends the listener, every connection and every piped upgrade; the port is free again when it settles. */
   close: () => Promise<void>
@@ -56,6 +58,10 @@ function repeatable (req: IncomingMessage): boolean {
   const bodiless = (req.headers['content-length'] === undefined || req.headers['content-length'] === '0') && req.headers['transfer-encoding'] === undefined
   return bodiless && (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS')
 }
+
+/** What a refusal is a kind of: the part of its key before the first colon names it (`host:`, `origin:`, `cross-site:` for a fetch mode). */
+const REFUSAL_KINDS: Record<string, LineKind> = { host: 'host', origin: 'origin', 'cross-site': 'mode' }
+const kindOf = (refusal: Refusal): LineKind => REFUSAL_KINDS[refusal.key.slice(0, refusal.key.indexOf(':'))] ?? 'host'
 
 const decoded = (text: string): string | undefined => {
   try {
@@ -94,8 +100,9 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   const upstream = reachUpstream(options.upstream, options.lookup)
   const target = upstream.target
   const log = (line: string): void => { options.log?.(words.withCodePoints(line)) }
-  const once = onceEach(log)
+  const bounded = boundedLines(log)
   const findings = pageFindings(log)
+  const stops = reachLines(log, target.label)
   /** The port the browser reaches the proxy at, known once it listens. */
   let ownPort = options.port
   const store = createFileStore()
@@ -105,15 +112,17 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   let reachable: boolean | undefined
   const reach: Reach = {
     answered: (at) => {
-      if (reachable === false) log(words.devProxyAnswers(target.label))
+      if (reachable === false) stops.answers()
       reachable = true
-      upstream.found(at)
+      upstream.learned(at)
     },
     failed: (code) => {
-      if (reachable !== false) log(words.devProxyUnreached(target.label, code))
+      if (reachable !== false) stops.stopped(code)
       reachable = false
     }
   }
+  /** What a request that a page of another site started reports of the dev server: nothing, so such a page cannot change what the proxy says of it, or holds it to be. */
+  const quiet: Reach = { answered: () => undefined, failed: () => undefined }
 
   function answerManifest (req: IncomingMessage, res: ServerResponse): void {
     const head = req.method === 'HEAD'
@@ -133,10 +142,11 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     const headers = requestHeaders(req.rawHeaders, isPageRequest(req.method, req.headers))
     const again = repeatable(req)
     const pagePath = pagePathOf(pathname)
-    /** What a finding about this page is named by, and whether it is the developer's: a page that a page of another site started loading says nothing. */
+    /** What a finding about this page is named by, and who asked: a page that a page of another site started loading says nothing, and nothing it does to the dev server is reported. */
     const shown = words.requestTarget(writtenPath(req.url))
-    const own = !fromAnotherSite(req.rawHeaders)
-    const say = (finding: Finding): void => { findings(finding, shown, own) }
+    const asker = askerOf(req.rawHeaders)
+    const reports = asker === 'another' ? quiet : reach
+    const say = (finding: Finding): void => { findings(finding, shown, asker) }
     let answered = false
     let gone = false
     let current: ClientRequest | undefined
@@ -146,7 +156,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
       if (gone || failed || res.destroyed) return
       failed = true
       const code = codeOf(error)
-      reach.failed(code)
+      reports.failed(code)
       if (res.headersSent) res.destroy()
       else sendText(res, 502, { 'content-type': 'text/plain; charset=utf-8' }, words.devProxyUnreached(target.label, code))
     }
@@ -157,7 +167,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
       failed = true
       const code = codeOf(error)
       const sentence = words.devProxyUnwritable(target.label, status, code)
-      once(`unwritable:${String(status)}:${code}`, sentence)
+      if (asker !== 'another') bounded('unwritable', `${String(status)}:${code}`, sentence)
       if (res.headersSent) res.destroy()
       else sendText(res, 502, { 'content-type': 'text/plain; charset=utf-8' }, sentence)
     }
@@ -220,7 +230,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
             return
           }
           store.keep(fitted.files)
-          for (const finding of fitted.findings) say(finding)
+          for (const finding of fitted.findings) say(fileNamesShown(finding, fitted.files))
           if (writeHead(up, status, fittedHeaders(up.rawHeaders, fitted.body.length))) res.end(fitted.body)
         }).catch(fail)
       }
@@ -232,7 +242,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     const attempt = (first: boolean): void => {
       const out = request({ ...upstream.connecting(), method: req.method, path: req.url, headers, agent: again ? pool : false }, (up) => {
         answered = true
-        reach.answered(up.socket.remoteAddress)
+        reports.answered(up.socket.remoteAddress)
         try {
           onAnswer(up)
         } catch (error) {
@@ -270,7 +280,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     }
   }
 
-  const refuse = (refusal: Refusal): void => { once(refusal.key, refusal.sentence) }
+  const refuse = (refusal: Refusal): void => { bounded(kindOf(refusal), refusal.key, refusal.sentence) }
 
   const server = createServer((req, res) => {
     const pathname = pathnameOf(req.url)
@@ -308,7 +318,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
       refuseUpgrade(socket, refusal.sentence)
       return
     }
-    pipeUpgrade(req, socket, head, upstream, reach, keepPiped)
+    pipeUpgrade(req, socket, head, upstream, askerOf(req.rawHeaders) === 'another' ? quiet : reach, keepPiped)
   })
 
   try {
