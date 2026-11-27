@@ -47,9 +47,18 @@
     return /Macintosh/.test(agent) && Number(navigator.maxTouchPoints) > 1
   }
 
-  /** Whether this load of the page is itself a reload, as the page asks for one: a page that nobody can see never starts the site by a reload twice in a row. */
+  /**
+   * Whether this load of the page is itself a reload, as the page asks for one: a page that nobody can see never starts the site by a reload
+   * twice in a row. The navigation entry tells; where the browser has none, the older `performance.navigation.type` does (1 is a reload).
+   * Where neither is there, or reading throws, it is `undefined`: not known, and a load that may be a reload is not reloaded.
+   */
   function reloaded () {
-    try { return performance.getEntriesByType('navigation')[0]?.type === 'reload' } catch (error) { return false }
+    try {
+      const entry = performance.getEntriesByType('navigation')[0]
+      if (typeof entry?.type === 'string') return entry.type === 'reload'
+      const older = performance.navigation?.type
+      return typeof older === 'number' ? older === 1 : undefined
+    } catch (error) { return undefined }
   }
 
   /** A link. It opens where it is, whatever `<base target>` the site has; the download one leaves without telling its host which site sent the visitor. */
@@ -372,13 +381,14 @@
     }
     /**
      * Where the page cannot be shown, the site starts: Continue's choice is recorded and the document is loaded again, once, and only
-     * where the choice was kept and this load is not itself a reload that came back here. Otherwise a visitor who cannot be shown the
-     * page and cannot have the site started sees a blank page, which does less harm than a reload that never ends.
+     * where the choice was kept and this load is known not to be a reload that came back here. Otherwise (the choice is not kept, the load
+     * is a reload, or the browser cannot say) a visitor who cannot be shown the page and cannot have the site started sees a blank page,
+     * which does less harm than a reload that never ends.
      */
     const release = () => {
       if (!held || released) return
       released = true
-      if (memory.write('continue') && !reloaded()) window.location.reload()
+      if (memory.write('continue') && reloaded() === false) window.location.reload()
     }
 
     /**

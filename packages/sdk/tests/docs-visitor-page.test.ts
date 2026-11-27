@@ -332,7 +332,20 @@ describe('visitor-page.md, what is promised', () => {
     for (const part of ['starts the site by a reload once at most, whatever the storage does', 'does not reload where nothing can keep the choice', 'keeps the choice but does not reload a page that is itself a reload']) expect(choice, part).toContain(part)
     for (const part of ['is told what a phone is told, with the download address that names the link', 'stays a computer and is offered Open in Orivon']) expect(flow, part).toContain(part)
     const text = await page()
-    for (const part of ['A phone or a tablet (an Android browser, an iPad) is offered it in place of Open in Orivon.', 'It does so by one reload, where the choice can be kept; else, and for a hiding the browser does not report (a clip, a scale of zero, an element on top), the visitor sees a blank page.', 'for that history entry and not the tab']) expect(text, part).toContain(part)
+    for (const part of ['A phone or a tablet (an Android browser, an iPad) is offered it in place of Open in Orivon.', 'It does so by one reload, where the choice can be kept and the load is known not to be a reload; else, and for a hiding the browser does not report (a clip, a scale of zero, an element on top), the page stays blank.', 'for that history entry and not the tab']) expect(text, part).toContain(part)
+  })
+
+  it('says what the gate does where a browser cannot tell a reload and where a site clears session storage, as the gate\'s tests hold, and why the scripts never call window.stop()', async () => {
+    const choice = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'gate-choice.test.ts'), 'utf8')
+    for (const part of ['starts the site by one reload with no click at most over 25 loads, and none where the browser cannot tell a reload', 'reads the older `performance.navigation` where the browser has no navigation entry', 'keeps the choice and reloads nothing where the browser cannot say whether a load is a reload', 'shows the page again after a site cleared session storage, and a page nobody can see stays blank at a reload']) expect(choice, part).toContain(part)
+    const gate = readFileSync(join(ROOT, 'packages', 'site', 'gate', 'gate.js'), 'utf8')
+    expect(gate).toContain("performance.getEntriesByType('navigation')")
+    expect(gate).toContain('performance.navigation?.type')
+    expect(gate).toContain('reloaded() === false')
+    expect(readFileSync(join(ROOT, 'packages', 'site', 'tests', 'gate-served.test.ts'), 'utf8')).toContain('and never stops the window, which leaves Chromium with nothing drawn')
+    const contract = await read('packages/site/gate/README.md')
+    for (const part of ['or a Mac user agent with more than one touch point: an iPad names itself a Mac', 'or this load is itself a reload or\n  cannot be told from one (neither a navigation entry nor `performance.navigation`)', "A site that\n  clears all of session storage clears the choice (`orivon-gate:state:<mount>`) with it: the page shows again at the next load, and a page nobody can see stays\n  blank at a reload. Such a site removes its own keys instead."]) expect(contract, part).toContain(part)
+    expect(await read('packages/site/tests/README.md')).toContain('The gate never calls `window.stop()`: it would keep the site\naway in Firefox and WebKit, but Chromium draws nothing in a document that was stopped inside a script of its head.')
   })
 
   it('keeps the choice under the site\'s gateway path, so two sites of one gateway origin are apart, and any page of that origin can write it', async () => {

@@ -17,8 +17,11 @@ type Choice = keyof typeof OTHER
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
 
-/** What the tab's session storage does, and what its history entry does with a marker: `takes` it, `refuses` it, or holds a state the gate cannot add to. */
-interface Place { storage: 'works' | 'full' | 'ignores' | 'throws' | 'forgets', history: 'takes' | 'refuses' | 'foreign', older: boolean }
+/**
+ * What the tab's session storage does, what its history entry does with a marker (`takes` it, `refuses` it, or holds a state the gate cannot
+ * add to) and what the browser can say of how a load came (`timing`, the navigation entry where none is given).
+ */
+interface Place { storage: 'works' | 'full' | 'ignores' | 'throws' | 'forgets', history: 'takes' | 'refuses' | 'foreign', older: boolean, timing?: NonNullable<PageOptions['timing']> }
 
 const PLACES: Array<[string, Place, boolean]> = [
   ['a storage that works', { storage: 'works', history: 'takes', older: false }, true],
@@ -51,8 +54,11 @@ class Tab {
     this.loads += 1
     const reloaded = this.reloading
     this.reloading = false
-    return loadPage({ address: NAMED, storage: this.place.storage === 'forgets' ? 'works' : this.place.storage, stored: this.stored, historyState: this.state, historyRefuses: this.place.history === 'refuses', reloaded, ...options })
+    const timing = this.place.timing === undefined ? {} : { timing: this.place.timing }
+    return loadPage({ address: NAMED, storage: this.place.storage === 'forgets' ? 'works' : this.place.storage, stored: this.stored, historyState: this.state, historyRefuses: this.place.history === 'refuses', reloaded, ...timing, ...options })
   }
+  /** What a site does that clears session storage once it runs. */
+  clear (): void { this.stored = {} }
   /** What the tab keeps once `page` is done; whether the page asked for a reload. */
   end (page: Page): boolean {
     this.stored = this.place.storage === 'forgets' ? {} : Object.fromEntries(page.world.stored)
@@ -160,11 +166,69 @@ describe('a page that nobody can see', () => {
     expect(first.world.reloads).toBe(1)
   })
 
-  it('starts the site by a reload as before where the browser has no navigation entry to read', () => {
-    const page = loadPage({ address: NAMED, reloaded: 'absent' })
-    page.hideGate()
-    page.settle()
-    expect(page.world.reloads).toBe(1)
-    expect(page.world.errors).toEqual([])
+  it('reads the older `performance.navigation` where the browser has no navigation entry: a reload is not reloaded, a first visit and Back are', () => {
+    const asks = (reloaded: boolean | 'back'): number => {
+      const page = loadPage({ address: NAMED, reloaded, timing: 'older' })
+      page.hideGate()
+      page.settle()
+      return page.world.reloads
+    }
+    expect([asks(false), asks('back'), asks(true)]).toEqual([1, 1, 0])
+    for (const timing of ['entry', 'older'] as const) {
+      const page = loadPage({ address: NAMED, reloaded: true, timing })
+      page.hideGate()
+      page.settle()
+      expect(page.world.stored.get(KEY), timing).toBe('continue')
+    }
+  })
+
+  it.each(['empty', 'none', 'throws'] as const)('keeps the choice and reloads nothing where the browser cannot say whether a load is a reload (%s): the page stays blank', (timing) => {
+    for (const reloaded of [false, true]) {
+      const page = loadPage({ address: NAMED, reloaded, timing })
+      page.hideGate()
+      page.settle()
+      expect(page.world.reloads).toBe(0)
+      expect(page.world.stored.get(KEY)).toBe('continue')
+      expect(page.world.errors).toEqual([])
+      expect(mode(page)).toBe('page')
+    }
+  })
+
+  it('shows the page again after a site cleared session storage, and a page nobody can see stays blank at a reload', () => {
+    const tab = new Tab({ storage: 'works', history: 'refuses', older: false }, 'continue')
+    const first = visit(tab, {}, true)
+    expect(first.world.reloads).toBe(1)
+    tab.end(first)
+    const second = visit(tab)
+    expect(mode(second)).toBe('card')
+    tab.end(second)
+    tab.clear()
+    const third = visit(tab)
+    expect(mode(third)).toBe('page')
+    tab.end(third)
+    tab.clear()
+    const reload = visit(tab, { reloaded: true }, true)
+    expect(mode(reload)).toBe('page')
+    expect(reload.world.reloads).toBe(0)
+  })
+})
+
+describe('a page that nobody can see, in every browser', () => {
+  const TIMINGS = ['entry', 'older', 'empty', 'none', 'throws'] as const
+  const ROWS = TIMINGS.flatMap((timing) => (['works', 'forgets'] as const).flatMap((storage) => (['takes', 'refuses'] as const).map((history): [string, Place, boolean] => [
+    `${timing}: storage that ${storage === 'works' ? 'keeps' : 'forgets'}, history that ${history} a marker`, { storage, history, older: false, timing }, timing === 'entry' || timing === 'older'
+  ])))
+
+  it.each(ROWS)('starts the site by one reload with no click at most over 25 loads, and none where the browser cannot tell a reload: %s', (_name, place, tells) => {
+    const tab = new Tab(place, 'continue')
+    const shown: string[] = []
+    for (let round = 0; round < 25; round += 1) {
+      const page = visit(tab, {}, true)
+      expect(page.world.errors).toEqual([])
+      shown.push(mode(page))
+      if (!tab.end(page)) break
+    }
+    expect(tab.reloads, 'reloads with no click').toBe(tells ? 1 : 0)
+    expect(shown, 'what each load shows: the page it could not show, then the card where the choice was kept, else the same blank page').toEqual(tells ? ['page', place.storage === 'works' ? 'card' : 'page'] : ['page'])
   })
 })
