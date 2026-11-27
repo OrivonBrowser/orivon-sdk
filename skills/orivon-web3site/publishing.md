@@ -1,0 +1,29 @@
+# Publishing a site
+
+For an agent whose developer has a built site and wants an address another person can open: what `pack` writes, what only the developer can do, and what never to write for them.
+
+This page holds for the Orivon this SDK version is synced to, and it is *provisional*, as `docs/site-publishing.md` of your clone of the SDK is: no test and no measurement has opened in Orivon the CAR file `pack` wrote, by its address or by a name, so the way from the file to a visit is described from what each part does. What would settle it: pack a built site, pin it, open `ipfs://<CID>` in Orivon and answer the install question, then point a name at it and open the name.
+
+## What you do
+
+Run `orivon-sdk build` (a project with no build runs `orivon-sdk hash`), `orivon-sdk check` and `orivon-sdk pack`. `pack` refuses a folder `hash` has not declared as it stands, and a project `check` finds a problem in. It writes `<out>/<id>-<version>.car` and `<out>/pack.json`, and prints the `car` line, `CID <CID>` and `pkg-hash sha256:<64 hex>`. The same folder gives the same file and the same CID, and a changed byte gives another bundle hash and another CID. Read the CID from that output and copy it: never type one.
+
+The Store lists integrations, not sites, so `orivon-sdk listing` has nothing to draft for a site. A Web3site is published as the folder `pack` writes, at the `ipfs://` address of the CID it prints.
+
+## What only the developer does
+
+- **Keep it reachable.** The SDK sends the file nowhere, and nothing in Orivon keeps a copy. To pin the CID is to ask a node to keep a copy and serve it for as long as the site should open: a pinning service that takes CAR uploads, or a node of their own that imports the file and stays on.
+- **Give it a name.** A CID names one build, and a name that moves gives people one address that outlasts builds: an ENS name whose `contenthash` record is set to `ipfs://<CID>` (a transaction the developer signs), or an IPNS key they point at the CID. The SDK sets neither, and you set neither for them.
+- **Settle `gate.address`.** On an ordinary domain a visitor outside Orivon can only be offered "Open in Orivon" when the project names the address, as `"gate": { "address": "mysite.eth" }`: a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name. An `https://` address, or a path after the name, makes the project file refused.
+
+**Name it with a name, not a CID**: the address is written into every page, so it is part of the bundle: change it and `build` makes another bundle, and `check`, `hash` and `pack` ask for a new build. The CID of a build cannot be written into the build it names.
+
+## An update
+
+1. Change the site and raise `version` in the manifest source: the CAR file's name carries it.
+2. Run `build` (or `hash`), `check` and `pack`: a new bundle hash, a new CID, a new file.
+3. Pin the new file, then move the name: the ENS record is set again (a transaction the developer signs), or the IPNS key is published to the new CID.
+
+A `gate.address` that is a name stays the same in every build. What a person who installed the old build is shown when the name moves is not described anywhere: no test and no measurement of this SDK shows it, so say so when asked.
+
+The long form: `docs/site-publishing.md`.

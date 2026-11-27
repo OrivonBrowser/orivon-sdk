@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
-import { SKILL_FILE, strayFiles, verifyPacked, wantedFiles } from './verify-packed.ts'
+import { SKILL_FILES, strayFiles, verifyPacked, wantedFiles } from './verify-packed.ts'
 
 describe('strayFiles', () => {
   it('names a TypeScript source, a test and a node_modules file, and nothing else', () => {
@@ -16,11 +16,12 @@ describe('strayFiles', () => {
 })
 
 describe('wantedFiles', () => {
-  it('asks every tarball for its manifest, licence and README, an MIT one for the NOTICE, and the sdk one for the skill', () => {
+  it('asks every tarball for its manifest, licence and README, an MIT one for the NOTICE, and the sdk one for both skills', () => {
     expect(wantedFiles('contracts', 'MIT')).toEqual(['package.json', 'LICENSE', 'README.md', 'NOTICE'])
     expect(wantedFiles('integration', 'MIT')).toContain('NOTICE')
-    expect(wantedFiles('sdk', 'BUSL-1.1')).toEqual(['package.json', 'LICENSE', 'README.md', SKILL_FILE])
-    expect(SKILL_FILE.endsWith('/SKILL.md')).toBe(true)
+    expect(wantedFiles('sdk', 'BUSL-1.1')).toEqual(['package.json', 'LICENSE', 'README.md', ...SKILL_FILES])
+    expect(SKILL_FILES).toEqual(['skills/orivon-integration/SKILL.md', 'skills/orivon-web3site/SKILL.md'])
+    for (const file of SKILL_FILES) expect(file.endsWith('/SKILL.md')).toBe(true)
   })
 })
 

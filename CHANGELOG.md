@@ -8,6 +8,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The Claude Code skill `skills/orivon-web3site/` (`SKILL.md`, `first-run.md`, `traps.md`, `publishing.md` and a README that says to copy the folder into
+  `.claude/skills/`), for the coding agent of a developer who takes a framework project to Orivon as a Web3site: the model in one screen, the commands in
+  order, the first run with the lines each command prints, and the traps a real project met, each with what to do. `@orivon/sdk` ships it beside
+  `skills/orivon-integration/`, and `verify:packed` fails when the packed package lacks either `SKILL.md`. `docs/visitor-page.md` says what a visitor
+  outside Orivon sees state by state, the three modes, `address` and `mount`, what `build` writes, the policy a page has to allow, what is promised
+  and what is not; each is held by a test of the gate's own words. The command pages list `dev --no-run`, the Visitor page row of `doctor` and the
+  files of `src/dev/` and `src/preview/`; what `init` writes, `init` in a project and the fields of the recipe `dev --recipe` prints are in
+  `docs/templates.md` and `docs/getting-started.md`.
 - `orivon-sdk dev` runs a framework project's own dev server behind the proxy of `src/dev/`. In a project with a `build` and a `dev` section it
   checks the manifest source, listens on `dev.port` (4780 when left out) and takes no other port, starts `dev.command` as `build` starts its
   command (in a process group of its own, its output passed through, its input closed), waits until `dev.url` accepts a connection (`localhost`
