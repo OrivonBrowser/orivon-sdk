@@ -14,7 +14,7 @@ In this repository today the package is not published; its only dependencies are
 import { siteState, grants, onOpenUrl, explain } from '@orivon/site'
 
 const state = await siteState() // 'absent' | 'unregistered' | 'registered' | 'refused'
-onOpenUrl((url) => openLink(url)) // links the person sends to this site, whenever the listener is added
+onOpenUrl((url) => openLink(url)) // each link the person sends to this site, once
 const granted = await grants.request({ capability: 'fs' }) // may prompt, then reads the grants again
   .catch((error) => { showMessage(explain(error).words); return false })
 ```
@@ -24,7 +24,7 @@ const granted = await grants.request({ capability: 'fs' }) // may prompt, then r
 | `getOrivon()` | The page's `window.orivon`, or `null`. Orivon gives it to the top frame of a tab only, so `null` in a frame is normal, and so it is in a Worker the page starts: call from the page and post the result. |
 | `siteState()` | `absent`: no `orivon`. `registered`: the browser knows this site's manifest. `unregistered`: it does not (a website, a Web3site not added yet). `refused`: the browser will not speak for this page. Rejects only for a failure no state describes, such as a `timeout`. |
 | `grants` | The grants as a store. `get()` is a frozen `{ loaded, grants }` whose identity changes only when its content does; `subscribe(listener)` follows it and returns the function that stops; `refresh()` reads again; `request({ capability, patterns? })` asks the browser to grant, then reads again. Following reads the grants at the first listener and again whenever the document becomes visible, since a grant can be changed in Settings and the browser sends no event. |
-| `onOpenUrl(listener)` | Hears each link sent to this site. The browser gives its queued links to the first listener only; this registers once, keeps the last sixteen, and replays them, oldest first, to each listener added later (a component mounted twice). Returns the function that removes the listener. |
+| `onOpenUrl(listener)` | Hears each link sent to this site, once, as the browser's own listener does. A link that arrives while listeners are registered goes to those and is not kept. One that arrives while none is registered (the page is not listening yet, or a component is unmounted) is kept, the last sixteen, and given to the first listener added, oldest first, and then dropped, so a component that mounts again does not act on it again. Registers with the browser once. Returns the function that removes the listener. |
 | `explain(error)` | `{ code, words }`: the code an error carries and one plain sentence for the person, a spent daily limit worded apart from calling too often. Anything with no code reads as `internal`. |
 | `retryOnLimit(fn, { retries?, delayMs?, signal? })` | Runs `fn(attempt)`. On a `limit` it waits, twice as long each time, and runs it again, 3 times by default and 10 at most. A spent daily budget is never run again, nor is any other failure. |
 

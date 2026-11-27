@@ -4,7 +4,7 @@
 //
 // A site that carries the gate is never rebuilt, so this is a classic script: no import, no inline code, nothing left on the
 // window, no request to any host. It holds two fixed forms and nothing that moves with a release: the link
-// `orivon:open?u=<target>` and the address `https://latest.orivonstack.com/#open=<the same value>`.
+// `orivon:open?u=<target>` and the address `https://latest.orivonstack.com/#open=<the name and the path of that target>`.
 // Which names a link may carry is the browser's own parser (orivon-link.ts in the Orivon repository). `canonical` restates its
 // rules, and tests/gate-parity.test.ts runs that parser over everything this file emits.
 //
@@ -89,10 +89,17 @@
     return undefined
   }
 
-  /** The download address, carrying the very value the link carries; the address alone where there is no link. */
+  /**
+   * The download address, which carries the name and the path of the link's target and nothing after them: the query and the
+   * fragment hold keys and tokens on purpose, and the download page is another party's page. The address alone where there is no link.
+   */
   function downloadFor (link) {
     const value = typeof link === 'string' && link.startsWith(LINK) ? link.slice(LINK.length) : ''
-    return /^(?:[A-Za-z0-9\-_.!~*'()]|%[0-9A-Fa-f]{2})+$/.test(value) ? `${DOWNLOAD}#open=${value}` : DOWNLOAD
+    if (!/^(?:[A-Za-z0-9\-_.!~*'()]|%[0-9A-Fa-f]{2})+$/.test(value)) return DOWNLOAD
+    let parts = null
+    try { parts = SPLIT.exec(decodeURIComponent(value)) } catch (error) { return DOWNLOAD }
+    const kept = parts === null ? undefined : linkOf(parts[1] + parts[2])
+    return kept === undefined ? DOWNLOAD : `${DOWNLOAD}#open=${kept.slice(LINK.length)}`
   }
 
   /** The name a person is told Orivon opens: the target up to its path, as the address bar spells it. */
@@ -126,6 +133,17 @@
     return { target: base + (rest === '/' ? '' : rest), mount }
   }
 
+  /**
+   * `name` with each escape of a letter, a digit or one of `-._~` read as that character, as a gateway that keeps an address as it was
+   * sent is asked for one. No other escape is read, so no separator, no dot segment and no second escape can appear in it.
+   */
+  function plainName (name) {
+    return name.replace(/%([0-9A-Fa-f]{2})/g, (escape, hex) => {
+      const char = String.fromCharCode(parseInt(hex, 16))
+      return /^[A-Za-z0-9._~-]$/.test(char) ? char : escape
+    })
+  }
+
   /** What a gateway page is: a name served by eth.limo or eth.link, a subdomain gateway, or a path gateway; undefined for any other address. */
   function where (place) {
     const host = text(place.hostname).toLowerCase().replace(/\.$/, '')
@@ -143,7 +161,9 @@
       if (found !== undefined) return found
     }
     const gateway = /^\/(ipfs|ipns)\/([^/?#]+)(\/[^]*)?$/.exec(path)
-    return gateway === null ? undefined : built(gateway[1], gateway[2], gateway[3] ?? '', tail, `/${gateway[1]}/${gateway[2]}`)
+    if (gateway === null) return undefined
+    const name = plainName(gateway[2])
+    return built(gateway[1], name, gateway[3] ?? '', tail, `/${gateway[1]}/${name}`)
   }
 
   /** The declared address as a bare name, or undefined: a .eth name, `ipfs://name` or `ipns://name`, nothing after the name. */

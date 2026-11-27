@@ -92,7 +92,7 @@ Scripts, style sheets and frames from another server are refused whatever the ma
 | `getOrivon()` | The page's `window.orivon`, or `null`: Orivon gives it to the top frame of a tab only |
 | `siteState()` | Which of four things the page is, below |
 | `grants` | The grants as a store: `get()`, `subscribe(listener)`, `refresh()` and `request({ capability })`, which may ask the person and then reads again |
-| `onOpenUrl(listener)` | Hears each link sent to the site, including those that arrived before the listener |
+| `onOpenUrl(listener)` | Hears each link sent to the site, once; a link that arrived before any listener is given to the first one added |
 | `explain(error)` | `{ code, words }`: a failure of `orivon.*` as one plain sentence |
 | `retryOnLimit(fn)` | Runs `fn` again, after a longer wait each time, when Orivon holds the site back with `limit` |
 

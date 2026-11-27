@@ -70,13 +70,20 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 
 ## What it stores, and the two addresses
 
-- **Stored:** `sessionStorage['orivon-gate:state:<mount>']` is `continue` or `closed`, where `<mount>` is the path-gateway path of the site (so two sites on
-  one gateway origin stay apart) or `data-mount`. Where session storage throws, the same key is kept as a marker in `history.state`, which a reload keeps; an
+- **Stored:** `sessionStorage['orivon-gate:state:<mount>']` is `continue` or `closed`, where `<mount>` is the path-gateway path of the site or `data-mount`.
+  The mount keeps two sites on one gateway origin apart as a convenience, not as a boundary: another page of that origin can write the remembered choice,
+  and the gate cannot tell it from the visitor's. Where session storage throws, the same key is kept as a marker in `history.state`, which a reload keeps; an
   object the site put there stays beside it. Nothing else is stored, and no cookie is set.
-- **The link:** `orivon:open?u=<the address, encoded once>`. core.js predicts what the browser's parser refuses (an escaped slash, a backslash, a dot
-  segment, more than 2048 characters) and gives up one part at a time: the whole address, without the fragment, without the query, the name alone, no link.
-- **The download address:** `https://latest.orivonstack.com/#open=<the very value the link carries>`, or the address alone with no link. It is followed in the
-  same tab through a link with `rel="noreferrer"` and `referrerpolicy="no-referrer"`, so the download page is not told which site sent the visitor.
+- **The link:** `orivon:open?u=<the address, encoded once>`. It carries the whole address the visitor is on, query and fragment included, and goes to the
+  visitor's own computer. core.js predicts what the browser's parser refuses (an escaped slash, a backslash, a dot segment, more than 2048 characters) and
+  gives up one part at a time: the whole address, without the fragment, without the query, the name alone, no link.
+- **The download address:** `https://latest.orivonstack.com/#open=<the name and the path of the link's address, encoded once>`, or the address alone with no
+  link. The value is the name (`name.eth`, `ipfs://<cid>`, `ipns://<name>`) and the path, and never the query or the fragment, which hold keys and tokens on
+  purpose: the download page is another party's page and is told which site the visitor came from, as far as the name and the path say. It is followed in the
+  same tab through a link with `rel="noreferrer"` and `referrerpolicy="no-referrer"`, so no Referer goes with it.
+- **An address on a path gateway** (`/ipfs/<cid>/`, `/ipns/<name>/`) is read with each escape of a letter, a digit or one of `-._~` in the name that follows
+  `/ipfs/` or `/ipns/` taken as that character, because a gateway serves `/ipfs/bafy%61.../` and Firefox and Safari keep the address as written. No other escape
+  is read, so no separator, no dot segment and no second escape can come out of it, and the path after the name is left as it is.
 
 ## What it never does
 
@@ -89,7 +96,9 @@ exception after the site was held starts the site through Continue.
 
 A site that carries the gate is not rebuilt when Orivon changes, and one file of at most 500 lines cannot hold the decisions and the page. `core.js` defines
 the functions and waits for one event on the document, `orivon-gate:core`, whose `detail` is an object; `gate.js` dispatches it and finds the functions at
-`detail.core`. The first event is the last: the listener removes itself, so the functions are not left within reach of the site's own scripts.
+`detail.core`. The first event is the last: once both scripts have run once, the listener has removed itself, so the functions are not left within reach of
+the site's own scripts. Where `gate.js` does not load, or `core.js` is loaded twice, a listener stays and answers a later event with the same functions,
+which are frozen, hold no state and know nothing of the visitor.
 
 ## What `core.js` holds
 
@@ -97,7 +106,7 @@ the functions and waits for one event on the document, `orivon-gate:core`, whose
 |---|---|
 | `decide(facts)` | Nothing, the page or the card, from: inside Orivon or not, framed or not, the mode and what the tab remembers |
 | `targetOf(place, config)` | The address to hand Orivon: the address the visitor is on when it maps (`<name>.eth.limo`, `.eth.link`, a subdomain or path IPFS or IPNS gateway, an IPNS name that is a `.eth` name as that name, a `.eth` host), else `data-address`, with the path, query and fragment, and without the mount |
-| `linkFor(target)`, `downloadFor(link)` | The link, degrading as above, and the download address carrying the same value |
+| `linkFor(target)`, `downloadFor(link)` | The link, degrading as above, and the download address carrying the name and the path of that link's address |
 | `reduce`, `createMachine` | The states `idle`, `opening`, `opened`, `not-installed` and `unsure`, and the reducer joined to a timer. `not-installed`, where the download starts by itself, needs a measured row; none is measured yet, so every page asks instead |
 | `WORDS`, `viewOf` | The words, one table, English only, and what each state shows, for a phone and for no link |
 | `createMemory` | What a tab remembers, under a key that holds the mount, with the history marker |

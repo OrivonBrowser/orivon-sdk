@@ -205,6 +205,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The visitor page of `@orivon/site` (`gate/`) hands on less, and `onOpenUrl` delivers each link once. "Download Orivon" goes to
+  `https://latest.orivonstack.com/#open=<value>` where the value is the name and the path of the address the visitor is on (`name.eth`,
+  `ipfs://<cid>`, `ipns://<name>`, then the path), never its query or fragment, which hold keys and tokens; "Open in Orivon" keeps the whole
+  address. On a path gateway, an escape of a letter, a digit or one of `-._~` in the name after `/ipfs/` or `/ipns/` (`/ipfs/bafy%61.../`)
+  is read as that character, so the link and the key the choice is remembered under are those of the plain address; no other escape is read.
+  The contract says that two sites on one gateway origin are kept apart as a convenience, not as a boundary, and that the functions are out of
+  reach once both scripts ran. `onOpenUrl` gives a link that arrives while a listener is registered to the listeners registered then and keeps
+  no copy; a link that arrives while none is registered is kept (the last sixteen) and given to the first listener added, then dropped, so
+  a component that mounts again does not act on it again. The gate files and the `site` template's `index.js` change, so the bundle hash of a
+  built site and the template's frozen CID change; a site built earlier keeps the page it carries.
 - `orivon-sdk init` tells a Next.js project to set `assetPrefix: '.'` for the production build only, as a function of the phase
   (`phase === PHASE_PRODUCTION_BUILD`, imported from `next/constants`, or `next/constants.js` in a `next.config.mjs`, where the name
   without the extension is not found; a `next.config.ts` types the phase). Written as `assetPrefix: '.'` in every phase, the line left
