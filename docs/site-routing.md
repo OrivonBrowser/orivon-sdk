@@ -76,7 +76,7 @@ A built page names its scripts and style sheets by address. One that starts with
 | Vite | `base: './'` in `vite.config.*` |
 | plain HTML | every address written without a leading slash |
 
-`orivon-sdk init` prints the row of your framework. The rows of Gatsby and Angular are not confirmed against the framework's current documentation. What was built and opened in Orivon:
+`orivon-sdk init` prints the row of your framework, and [site-frameworks.md](site-frameworks.md) shows each row's configuration and what was built with it. The rows of Gatsby and Angular are not confirmed against the framework's current documentation. What was built and opened in Orivon:
 
 - **Next.js with no `assetPrefix`**, and **Astro with no setting**, work at the root of an origin (a name) and not under a path.
 - **Nuxt works at the root of an origin only.** With `NUXT_APP_BASE_URL=./` the site works at the root of an origin; under a path the router replaces the address, so a later chunk and a reload answer 404 and the site does not work there.
