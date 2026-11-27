@@ -250,7 +250,7 @@ inBrowsers('a hold told true', (run, engine) => {
       await visit.page.locator('orivon-gate aside[data-state="unsure"]').waitFor({ timeout: 20000 })
       await visit.page.evaluate(() => { history.pushState(null, '', '/docs/b') })
       await press(visit.page, 'again')
-      const clicks = await visit.page.evaluate(() => JSON.parse(sessionStorage.getItem('hrefs') ?? '[]') as Array<[string, boolean]>)
+      const clicks: Array<[string, boolean]> = await visit.page.evaluate(() => JSON.parse(sessionStorage.getItem('hrefs') ?? '[]'))
       fact(engine, 'links followed after the address changed, and whether each click was the visitor\'s', clicks)
       const hrefs = clicks.map(([href]) => href).filter((href, at, all) => href !== all[at - 1])
       expect(hrefs).toEqual(['orivon:open?u=mysite.eth%2Fdocs%2Fa%3Fx%3D1', 'orivon:open?u=mysite.eth%2Fdocs%2Fb'])
