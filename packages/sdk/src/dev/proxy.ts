@@ -6,6 +6,7 @@
 // about a page names it by its path as the request wrote it, and is printed only for a page that no page of another site started loading.
 import { STATUS_CODES, createServer, request } from 'node:http'
 import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
+import type { LookupFunction } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -20,7 +21,7 @@ import { fittedHeaders, isPageRequest, passedHeaders, requestHeaders } from './p
 import { createFileStore } from './proxy-store.ts'
 import { codeOf, pipeUpgrade, refuseUpgrade } from './proxy-upgrade.ts'
 import type { Reach } from './proxy-upgrade.ts'
-import { createPool, reaching, targetOf } from './proxy-upstream.ts'
+import { createPool, reachUpstream } from './proxy-upstream.ts'
 
 export interface DevProxyOptions {
   /** The dev server: only its host and port are used; every request keeps its own path. */
@@ -31,19 +32,24 @@ export interface DevProxyOptions {
   manifest: () => Buffer | undefined
   /** Where the proxy says what a developer must know: what a page could not be fitted to, a dev server that stopped answering. A line is one line of printable ASCII. */
   log?: (line: string) => void
+  /** How the dev server's host is turned into addresses; this computer's own lookup, with the loopback of each family added for `localhost`, by default. */
+  lookup?: LookupFunction
 }
 
 export interface DevProxy {
   port: number
+  /** Tells the proxy where the dev server answered: every new connection to it tries that loopback address first. Any other address changes nothing. */
+  found: (address: string) => void
   /** Ends the listener, every connection and every piped upgrade; the port is free again when it settles. */
   close: () => Promise<void>
 }
 
 /**
- * A dev server closes a connection it has kept idle now and then, as the next request is on its way to it. A request that ends in one
- * of these before any answer byte came is asked once more, on a new connection, when it can be (see `repeatable`).
+ * A dev server closes a connection it has kept idle now and then, as the next request is on its way to it, and a connection to it can
+ * time out before it is made. A request that ends in one of these before any answer byte came is asked once more, on a new
+ * connection, when it can be (see `repeatable`).
  */
-const RETRIED = new Set(['ECONNRESET', 'EPIPE'])
+const RETRIED = new Set(['ECONNRESET', 'EPIPE', 'ETIMEDOUT'])
 
 /** A GET, HEAD or OPTIONS with no body can be sent again; every other request has a body that is read once, and is never repeated. */
 function repeatable (req: IncomingMessage): boolean {
@@ -85,7 +91,8 @@ function sendText (res: ServerResponse, status: number, headers: Record<string, 
 
 export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy> {
   if (options.upstream.protocol !== 'http:') throw new Error(words.devProxyNotHttp(options.upstream.origin))
-  const target = targetOf(options.upstream)
+  const upstream = reachUpstream(options.upstream, options.lookup)
+  const target = upstream.target
   const log = (line: string): void => { options.log?.(words.withCodePoints(line)) }
   const once = onceEach(log)
   const findings = pageFindings(log)
@@ -97,9 +104,10 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   const piped = new Set<Duplex>()
   let reachable: boolean | undefined
   const reach: Reach = {
-    answered: () => {
+    answered: (at) => {
       if (reachable === false) log(words.devProxyAnswers(target.label))
       reachable = true
+      upstream.found(at)
     },
     failed: (code) => {
       if (reachable !== false) log(words.devProxyUnreached(target.label, code))
@@ -222,9 +230,9 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     }
 
     const attempt = (first: boolean): void => {
-      const out = request({ ...reaching(target), method: req.method, path: req.url, headers, agent: again ? pool : false }, (up) => {
+      const out = request({ ...upstream.connecting(), method: req.method, path: req.url, headers, agent: again ? pool : false }, (up) => {
         answered = true
-        reach.answered()
+        reach.answered(up.socket.remoteAddress)
         try {
           onAnswer(up)
         } catch (error) {
@@ -300,7 +308,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
       refuseUpgrade(socket, refusal.sentence)
       return
     }
-    pipeUpgrade(req, socket, head, target, reach, keepPiped)
+    pipeUpgrade(req, socket, head, upstream, reach, keepPiped)
   })
 
   try {
@@ -317,6 +325,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   let closing: Promise<void> | undefined
   return {
     port: typeof address === 'object' && address !== null ? address.port : options.port,
+    found: upstream.found,
     close: () => closing ??= new Promise<void>((done) => {
       for (const socket of piped) socket.destroy()
       pool.destroy()

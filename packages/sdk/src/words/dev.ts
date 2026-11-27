@@ -38,9 +38,12 @@ export const devStarting = (command: string): string => `Starting your dev serve
 export const devAnswersAt = (url: string): string => `Your dev server answers at ${url}`
 export const devOpen = (address: string, started: boolean): string =>
   `Open ${address} in Orivon and answer its question once. ${started ? 'Ctrl+C stops both.' : 'Ctrl+C stops this proxy and leaves your dev server running.'}`
-/** Said once, after ten seconds with no answer: where it waits, and that `dev.url` is what names that address. */
+/** Said once, after ten seconds with no answer, with `--no-run`: where it waits, and that `dev.url` is what names that address. */
 export const devWaiting = (url: string): string =>
   `Still waiting for a dev server at ${url}: dev.url in orivon-sdk.json names that address, so your dev server must answer there, or dev.url must name where it does. Ctrl+C stops.`
+/** Said once, after ten seconds with no answer, while the command `dev` started (`dev.command`) still runs: it waits for that command, and `dev.url` is only what to change if the command serves elsewhere. */
+export const devWaitingForCommand = (command: string, url: string): string =>
+  `Still waiting for dev.command ${shown(command)} to listen at ${url}: it is still running, and a first start can take a while. If it serves at another address, set dev.url in orivon-sdk.json to that address. Ctrl+C stops.`
 export const devServerEnded = (code: number): string => `Your dev server exited with ${String(code)}, so the proxy is closed.`
 export const devServerSignalled = (signal: string): string => `Your dev server was ended by ${signal}, so the proxy is closed.`
 

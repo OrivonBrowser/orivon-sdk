@@ -171,6 +171,7 @@ describe('the sentences the command line prints', () => {
     expect(words.devOpen('http://127.0.0.1:4780', true)).toBe('Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.')
     expect(words.devOpen('http://127.0.0.1:4780', false)).toBe('Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops this proxy and leaves your dev server running.')
     expect(words.devWaiting('http://localhost:5173')).toBe('Still waiting for a dev server at http://localhost:5173: dev.url in orivon-sdk.json names that address, so your dev server must answer there, or dev.url must name where it does. Ctrl+C stops.')
+    expect(words.devWaitingForCommand('vite', 'http://localhost:5173')).toBe('Still waiting for dev.command "vite" to listen at http://localhost:5173: it is still running, and a first start can take a while. If it serves at another address, set dev.url in orivon-sdk.json to that address. Ctrl+C stops.')
     expect(words.devServerEnded(3)).toBe('Your dev server exited with 3, so the proxy is closed.')
     expect(words.devServerSignalled('SIGKILL')).toBe('Your dev server was ended by SIGKILL, so the proxy is closed.')
     expect(words.devNoDevSection).toBe('orivon-sdk.json has a build and no dev section: add dev.command, the command that starts your dev server, and dev.url, the address it answers at (orivon-sdk init writes both for the framework it detects); orivon-sdk build and then orivon-sdk preview need no dev server')
