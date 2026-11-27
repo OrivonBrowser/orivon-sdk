@@ -184,7 +184,7 @@ describe('site-routing.md, what preview prints and which Orivon the table is', (
 
   it('says `preview` names, once, the file a page asked for below a route that the site holds nearer the root, and `build` writes its own addresses to match each page', async () => {
     const text = await page()
-    for (const part of ['`preview` says once, when it answers 404 for a file the site holds nearer the root, that a page asked for its relative files below that address', 'from the root for a page whose own files are, and relative for every other ([what it writes](visitor-page.md#what-build-writes))']) expect(text, part).toContain(part)
+    for (const part of ['`preview` says once, when it answers 404 for a file the site holds nearer the root, that a page asked for its relative files below that address', '`build` writes its addresses in the form of the page\'s own files ([below](#addresses-of-scripts-and-style-sheets))']) expect(text, part).toContain(part)
     expect(nearerFile(MAIN, '/inbox/assets/app.js', new Headers())).toBe('assets/app.js')
     expect(nearerFile(MAIN, '/inbox/42/docs/a%20b.css?v=1', new Headers())).toBe('docs/a b.css')
     expect(nearerFile(MAIN, '/inbox/missing.js', new Headers())).toBeUndefined()
@@ -226,6 +226,7 @@ describe('site-routing.md, addresses from the root and relative addresses', () =
     expect(text).toContain('what follows the `#` never reaches a server, so the root is answered and your router reads it, with either kind of address')
     expect(text).toContain('a history router showed no route with either kind of address (seen with Kubo 0.43.2, Vite and React Router: the router has none for `/ipfs/<cid>/`). A hash router under a path was not run.')
     expect(text).toContain('an address from the root leaves the site: the file is not found and the page stays blank')
+    expect(text).toContain("The addresses `build` adds to a page ([which](visitor-page.md#what-build-writes)) follow the page's own scripts, else its style sheets. A page with no file of its own gets them relative, lost at `/inbox/42`: `check` hints at it, and `<base href=\"/\">` first in `<head>`, which says the site stands at the root of its address, makes `build` write them from the root.")
     expect(new URL('/assets/app.js', `${ORIGIN}/ipfs/bafy/`).pathname).toBe('/assets/app.js')
   })
 

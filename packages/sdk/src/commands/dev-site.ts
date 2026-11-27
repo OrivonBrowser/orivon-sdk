@@ -89,7 +89,9 @@ async function hold (io: Io, project: SiteProject, proxy: DevProxy, server: Serv
   return code
 }
 
-export async function runSite (parsed: Parsed, io: Io, project: SiteProject, options: DevSiteOptions): Promise<number> {
+export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, options: DevSiteOptions): Promise<number> {
+  // Every line this command prints carries a value of the project's own file (the command, the address, the folder): what a terminal acts on is shown as its code point.
+  const io: Io = { ...shell, out: (line) => { shell.out(words.withCodePoints(line)) } }
   const { config, root, file } = project
   if (config.dev === undefined) {
     io.out(words.findingLine(problem(file, words.devNoDevSection)))

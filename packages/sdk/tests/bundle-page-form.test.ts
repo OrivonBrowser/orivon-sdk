@@ -1,5 +1,6 @@
 // The two forms of the addresses `fitPage` writes of its own (the visitor page's two scripts and the link to the manifest): from the root of
-// the address the site is served at, for a page whose own files are written that way, and relative to the page, for every other page.
+// the address the site is served at, for a page whose own scripts are all written that way (its style sheets where it has no script), and relative
+// to the page, for every other page. `bundle-page-table.test.ts` holds the whole rule, row by row.
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
 import { carriesVisitor, visitorOptions } from '../src/bundle/visitor.ts'
@@ -25,7 +26,7 @@ describe('a page whose own scripts or style sheets are written from the root', (
     ['a module preload', '<link rel="modulepreload" href="/assets/chunk.js">'],
     ['a preload of a script', '<link rel="preload" as="script" href="/assets/a.js">'],
     ['a preload of a style sheet', '<link rel="preload" as="style" href="/assets/a.css">'],
-    ['one such address among relative ones', '<script src="./a.js"></script><link rel="stylesheet" href="/b.css">'],
+    ['a script from the root and a relative style sheet', '<script src="/a.js"></script><link rel="stylesheet" href="./b.css">'],
     ['an address that starts with blanks', '<script src="\n  /app.js"></script>'],
     ['relative addresses under a base at the root', '<base href="/"><script src="./app.js"></script>']
   ])('gets all three addresses from the root, whatever its own folder: %s', (_name, head) => {
@@ -49,7 +50,8 @@ describe('every other page', () => {
     ['an inline script', '<script>go()</script>'],
     ['an inline import map', '<script type="importmap">{"imports":{}}</script>'],
     ['a script of another namespace', '<svg><script href="/a.js"></script></svg>'],
-    ['a base that is a folder of its own', '<base href="./"><script src="./a.js"></script>']
+    ['a base that is a folder of its own', '<base href="./"><script src="./a.js"></script>'],
+    ['a relative script and a style sheet from the root, which decides nothing beside a script', '<script src="./a.js"></script><link rel="stylesheet" href="/b.css">']
   ])('gets them relative to its own folder, as it always did: %s', (_name, head) => {
     expect(placed(head, 'index.html')).toEqual({ tags: ROOT_TAGS.replaceAll('"/', '"'), link: ROOT_LINK.replace('"/', '"') })
     expect(placed(head, 'docs/guide/index.html')).toEqual({ tags: ROOT_TAGS.replaceAll('"/', '"../../'), link: ROOT_LINK.replace('"/', '"../../') })

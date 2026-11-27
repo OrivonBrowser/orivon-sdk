@@ -94,7 +94,7 @@ export function missingFileFindings (site: Site, files: readonly string[]): Find
     if (!PAGE.test(file)) continue
     const bytes = site.read(file)
     if (bytes === undefined) continue
-    const reading = pageReferences(decoder.decode(bytes), { own: true })
+    const reading = pageReferences(decoder.decode(bytes), { path: file, own: true })
     // A `<base>` that leads outside the site is what `fitPage` says; no address of the page can then be looked up here.
     const folder = reading.baseHref === undefined ? folderOf(file) : baseFolder(reading.baseHref, folderOf(file))
     if (folder === undefined) continue

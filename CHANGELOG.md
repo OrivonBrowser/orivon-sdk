@@ -218,6 +218,22 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` chooses the form of the addresses it writes of its own (the visitor page's two scripts, the link to the manifest, the files its inline scripts
+  and handlers move into) by what the page itself loads, as one rule that a test holds row by row (`addressFormOf` in `bundle/page-head.ts`): the
+  page's own scripts decide (all from the root, the root form; relative or of both forms, the relative form); a style sheet decides only for a page with
+  no script of its own; a `<base>` counts for what stands after it, so a root `<base>` before every address of the page gives the root form and one
+  after its first own script does not; an address of another host, a `<base>` that is not the root and what `build` itself wrote decide nothing; and
+  where nothing tells, the form is relative. It replaces the rule of the entry below that begins "`build` writes the addresses of its own into a page", by which any own file written from the root, or any root `<base>`,
+  gave the root form: a page with a style sheet from the root and a relative script, or a root `<base>` after its first script, lost its visitor page
+  under a gateway path. `check` hints once, on the entry page of a project with a `build`, when what `build` wrote there is relative and no file of
+  the page's own tells (`<base href="/">` first in `<head>` says the site stands at the root of its address, and `build` then writes from the root),
+  and reads a page's own addresses exactly: what `build` wrote is left out only where it is an address of the site itself in the form and place `build`
+  writes it, so a script of another host named like the visitor page's is the page's own. `preview`'s note for a file `build` wrote names that file and
+  `<base href="/">`, and `nearerFile` tries at most eight folders (`NEARER_FOLDERS`), so an address of thousands of parts costs what one of eight does.
+  `docs/visitor-page.md`, `docs/site-routing.md`, `docs/site-checking.md` and the contract of `gate/` say it; the gate's text on how a site is held
+  moved whole to `packages/site/tests/README.md` to make room. The browser test `deep.test.ts` serves the pages `build` writes
+  (`built-entry.html`, `built-entry-relative.html`), which `packages/sdk/tests/site-browser-entry.test.ts` keeps current, in place of tags written by
+  hand. No frozen value moves: the bundle hash of the project of three pages in the tests and the `site` template's smoke CID are as they were.
 - The visitor page of `@orivon/site` (`gate/`) keeps the choice a visitor just made, never reloads into itself, and treats a tablet as a phone. After
   a `write`, `createMemory` answers the value that was written from the place that took it, and `write` says `true` only when a read answers it: where
   session storage is full and holds an older choice, or ignores a write, the marker in `history.state` takes the choice and a read prefers it (before,
@@ -263,7 +279,8 @@ All notable changes to this repository are recorded here. The format follows
   `./<stem>.inline.<hash>.js` beside it. One function of `bundle/` (`addressFormOf`) decides it, `build` goes through it, and `dev` keeps the relative
   form since it answers a page at its own address. `check`, the detection of a page that already carries the tags and the link's "leads elsewhere"
   warning read both forms, and the rules that count a page's own files leave what `build` wrote out, so the hint about addresses from the root names
-  the page's own first address and a second build over its own output is the same bytes. `preview` says once a run, after the line of the request,
+  the page's own first address, and the same sources built again are the same bytes (a built folder fed back to `build` with the visitor page on is
+  refused, by design, since its pages already carry the tags). `preview` says once a run, after the line of the request,
   when it answers 404 for a file below a folder that the site holds nearer the root: a page answered at an address of more than one part asked for
   its relative files below that address. The gate files do not change. `docs/visitor-page.md` and the contract of `gate/` state the two forms; the
   visitor page's section "Not measured" moved whole to `packages/site/tests/README.md` to make room, and the page now says that an escaped letter
@@ -292,11 +309,11 @@ All notable changes to this repository are recorded here. The format follows
   second to fit in place of four and a half, for the proxy and for `build`, and the fitted page is the same bytes.
 - `orivon-sdk dev` reaches the dev server where its wait found it, and says what it is waiting for. The wait keeps the loopback address that
   accepted its connection (`127.0.0.1` or `::1` for `localhost`), and the proxy tries that address first for every new connection, for a
-  page and for the hot-reload socket, then the others as before; it also takes the address from each answer, so a dev server that moves to
-  the other family is still reached. A connection to `localhost` has ten seconds to connect before the next address is tried beside it
+  page and for the hot-reload socket, then the others as before; an answer teaches the proxy an address only while it knows none (a proxy
+  started with no wait), so a dev server that moves to the other family is still reached, since the address is only the one tried first. A connection to `localhost` has ten seconds to connect before the next address is tried beside it
   (Node waits 250 ms, and a 300 ms stall of the program turned a connection to `::1` that had succeeded into `ETIMEDOUT`, which the proxy
-  answered with a 502), and a request that timed out before any byte of an answer came is sent once more, as a reset one is, unless it has a
-  body or the browser left. After ten seconds without an answer `dev` says, while the command it started still runs, that it is waiting for
+  answered with a 502), and a request that timed out before any byte of an answer came is sent once more, as a reset one is, unless it is not
+  a GET, HEAD or OPTIONS without a body, or the browser left. After ten seconds without an answer `dev` says, while the command it started still runs, that it is waiting for
   that command to listen at `dev.url` and names `dev.url` only as what to change if the command serves elsewhere; with `--no-run` it says what
   it said before. `docs/site-dev.md` and the dev server row of the skill's `traps.md` say both lines.
 - `orivon-sdk init` writes the project's own scripts, and says all a SvelteKit project needs. When a script of `package.json` holds the
@@ -381,14 +398,34 @@ All notable changes to this repository are recorded here. The format follows
   is answered and these two limits. Every line the proxy logs writes a character that is not printable ASCII as its code point (`<U+001B>`),
   as `preview` does for a request. A finding about a page names it by its path as the request wrote it (escaped, never decoded, with no
   query), cut at 100 characters with their total as `preview` cuts a request, and none is printed for a page that a page of another site
-  started loading (`Sec-Fetch-Site: cross-site`), so such a page cannot put a line of its own on the terminal or push the real lines off it;
-  a run prints the findings of its first fifty pages and then says once that it prints no more, which bounds what a browser that sends no
-  fetch metadata can make it print. A browser that leaves before the answer head is not asked for again, and no answer is piped into its closed
+  started loading (`Sec-Fetch-Site: cross-site`), whatever its path says, so such a page cannot put a line of its own on the terminal; a run
+  prints the findings of its first fifty pages that the browser says are its own (`same-origin`, `none`) and of twenty pages of its own for
+  every other request that is not another site's (`same-site`, no fetch metadata), then says once that it prints no more of each, so a page
+  on another port of this computer cannot spend the places of the developer's own pages. A browser that leaves before the answer head is not asked for again, and no answer is piped into its closed
   response; the connections kept to the dev server are bounded (64 open, 8 idle, an idle one ended after 30 seconds). An answer whose status
   line the proxy cannot write (a reason phrase with a control character) is a 502 on every path, where it ended the command, and the log
   says so with the dev server's status, once for each status and code, where it said the dev server did not answer and then that it answered
   again; a request with `Transfer-Encoding` reaches the dev server framed, where its body was read there as the start of another request.
   `docs/site-dev.md` says what `dev` does not protect: an injection your own server reflects into a page runs with the session's grant.
+- `orivon-sdk dev` prints a bounded number of lines whatever a request or a file chooses, and its proxy keeps the address its wait found. The
+  hint that names the file a page's `on...` attributes were moved into shows the name as a request is shown (escaped, never decoded, cut at 100
+  characters, as the finding's own page is): one request gave a line of 5,368 characters with a sentence of its own 2,400 spaces in. After
+  ten different values of one kind of line (a refused host, a refused origin, a refused fetch mode, an answer the proxy cannot write) one line
+  says that no more of that kind are printed, and after twenty stops of the dev server one line says that no more are said, so sixty hosts
+  or sixty origins give eleven lines. A request that names `Sec-Fetch-Site: cross-site` and fails on its way to the dev server (a form posted
+  with a large body to a route that answers at once, which gave a 502 and the lines "did not answer" and "answers again" at every round)
+  prints no line and changes nothing the proxy holds of the dev server, and neither does its answer; the developer's own next request says it
+  when the dev server is really down. The findings of the pages that the browser says are the developer's own (`same-origin`, `none`) and
+  those of every other request that is not another site's (`same-site`, no fetch metadata) are counted apart, fifty pages and twenty, each
+  with its own line when spent: after fifty requests from a page on another port of this computer, the developer's page is still named.
+  An answer teaches the proxy an address only while it knows none, and the wait's address replaces it: a restart of the dev server, while
+  another program answers the other loopback family at the same port, no longer moves every later request to that program. A lookup that
+  names no address is `ENOTFOUND` in every form a caller asks in (a list of no address made Node throw outside any handler), and every line
+  `dev` prints in a project with a build that carries a value of `orivon-sdk.json` (the command, the address) shows what is not printable
+  ASCII as its code point (a `dev.url` with an escape sequence reached the terminal as one); the steps of a project with no build name the
+  site folder as it is, since a developer copies it. `docs/site-dev.md` says that the proxy listens on `127.0.0.1` only (`localhost` works where it names
+  that address, `[::1]` does not), that a frame or an `<object>` of another site's page can learn whether an address answers, that a page on
+  another port of this computer is answered for everything, and what bounds each kind of line.
 
 ### Changed
 

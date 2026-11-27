@@ -28,8 +28,10 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
   gate keeps the parsed title and tags as they are, so link previews are unchanged.
 - **The addresses** of the two tags are written as the page writes its own files: relative (`orivon-gate/core.js`, `../orivon-gate/core.js` from a folder)
   or from the root (`/orivon-gate/core.js`). The relative form holds under any path, a gateway's `/ipfs/<cid>/` included, and fails where the page is
-  answered at an address that names no file (`/inbox/42`); the root form holds at every such address and fails under a path. `orivon-sdk build` writes the
-  root form into a page whose own scripts or style sheets are written from the root, which a path loses already, and the relative form into every other.
+  answered at an address that names no file (`/inbox/42`); the root form holds at every such address and fails under a path. `orivon-sdk build` follows the
+  page's own scripts: the root form where they are all written from the root, which a path loses already, else the relative form; a page with no script of
+  its own follows its style sheets, and with no file of its own gets the relative form. `<base href="/">` first in `<head>` says the site stands at the root
+  of its address, and `build` then writes the root form.
 - **`noscript.html`** goes in `<body>`, as it is.
 - **`gate.js`** finds `gate.css` and `orivon-mark.png` beside itself, from its own address, so the folder can sit under any path, an IPFS path gateway's
   `/ipfs/<cid>/` included. The site's Content Security Policy must allow its own scripts, styles and images, which any policy that lets the site load its
@@ -76,12 +78,6 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
   does nothing.
 - **Its links** to Orivon and the download are made from the address the visitor is on when they are pressed, and open where they are, whatever
   `<base target>` the site has. A file loaded a second time does nothing.
-- **How the site is held:** the gate writes `<plaintext>`, so the parser reads the rest of the document as text and starts no script; the text is
-  hidden at once (the `hidden` attribute, which no policy refuses) and removed when the document is parsed. It counts as held only where the element
-  that write makes is there. Browsers still request the site's files ahead of the parse (the preload scanner) and never run them. A site that sets
-  `require-trusted-types-for 'script'` gets the write through a Trusted Types policy named `orivon-gate`, which hands out that one constant: a
-  `trusted-types` list that omits the name makes the browser refuse it, and the gate then leaves the site running, as if it were absent; without
-  the requirement the write is plain and held, and each load reports a violation of the policy. The gate never calls `window.stop()`.
 - **A crawler that runs scripts** reads the visitor page, not the site, in `page` mode; in `card` mode it reads the site.
 
 ## What it stores, and the two addresses
@@ -114,7 +110,8 @@ exception after the site was held starts the site through Continue.
 `core.js` defines the functions and waits for one event on the document, `orivon-gate:core`, whose `detail` is an object; `gate.js` dispatches it and finds the
 functions at `detail.core`. The first event is the last: once both scripts have run once, the listener has removed itself, so the functions are out of reach of
 the site's own scripts. Where `gate.js` does not load, or `core.js` loads twice, a listener stays: the functions are frozen and hold no state. Why there are
-two, and what each function of `core.js` answers: [`../tests/README.md`](../tests/README.md#why-two-scripts).
+two, and what each function of `core.js` answers: [`../tests/README.md`](../tests/README.md#why-two-scripts). How `gate.js` holds the site (a `<plaintext>` write, and
+the Trusted Types policy `orivon-gate` where a site requires them): [`../tests/README.md`](../tests/README.md#how-the-site-is-held).
 
 ## Tests
 

@@ -13,6 +13,9 @@ const HTML = { 'content-type': 'text/html; charset=utf-8' }
 const IMPORT_MAP = '<!doctype html><html><head><script type="importmap">{"imports":{}}</script></head><body></body></html>'
 const FINDING = words.pageImportMap(1)
 
+/** What a browser sends when the person opens a page, or the site's own page loads one: the pages that count toward the first fifty. */
+const OWN = { ...DOCUMENT, 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate' }
+
 /** What a browser sends when a page of another site loads `dest` (a frame, an object) at this address. */
 const another = (dest: string): Record<string, string> => ({ ...DOCUMENT, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': dest })
 
@@ -94,22 +97,22 @@ describe('a page the developer opens', () => {
 })
 
 describe('the findings of a run', () => {
-  it(`are printed for the first ${String(MOST_PAGES)} pages, and then one line says that no more are: the next pages are counted, not printed`, async () => {
+  it(`are printed for the first ${String(MOST_PAGES)} pages the developer's own browser opens, and then one line says that no more are: the next pages are counted, not printed`, async () => {
     const { proxy, lines } = await serving()
-    for (let n = 0; n < MOST_PAGES; n += 1) await ask(proxy.port, `/page-${String(n)}`, { headers: DOCUMENT })
+    for (let n = 0; n < MOST_PAGES; n += 1) await ask(proxy.port, `/page-${String(n)}`, { headers: OWN })
     expect(lines).toHaveLength(MOST_PAGES)
     expect(lines.at(-1)).toBe(words.findingLine(warning(`/page-${String(MOST_PAGES - 1)}`, FINDING)))
-    for (let n = MOST_PAGES; n < MOST_PAGES + 20; n += 1) await ask(proxy.port, `/page-${String(n)}`, { headers: DOCUMENT })
+    for (let n = MOST_PAGES; n < MOST_PAGES + 20; n += 1) await ask(proxy.port, `/page-${String(n)}`, { headers: OWN })
     expect(lines).toHaveLength(MOST_PAGES + 1)
     expect(lines.at(-1)).toBe(words.devProxyFindingsCapped(MOST_PAGES))
-    await ask(proxy.port, '/page-0', { headers: DOCUMENT })
+    await ask(proxy.port, '/page-0', { headers: OWN })
     expect(lines).toHaveLength(MOST_PAGES + 1)
   })
 
   it('count only the pages a developer opened: pages that other sites started loading take none of the places', async () => {
     const { proxy, lines } = await serving()
     for (let n = 0; n < MOST_PAGES + 5; n += 1) await ask(proxy.port, `/foreign-${String(n)}`, { headers: another('iframe') })
-    for (let n = 0; n < MOST_PAGES; n += 1) await ask(proxy.port, `/own-${String(n)}`, { headers: DOCUMENT })
+    for (let n = 0; n < MOST_PAGES; n += 1) await ask(proxy.port, `/own-${String(n)}`, { headers: OWN })
     expect(lines).toHaveLength(MOST_PAGES)
     expect(lines.every((line) => line.startsWith('warning /own-'))).toBe(true)
   })
