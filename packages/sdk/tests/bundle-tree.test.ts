@@ -59,7 +59,8 @@ describe('a build that already fits', () => {
 
 describe('nested pages with inline scripts, as a Next export writes them', () => {
   const pages = ['about/index.html', 'docs/guide/index.html', 'index.html']
-  const hrefs: Record<string, string> = { 'index.html': '.well-known/orivon.json', 'about/index.html': '../.well-known/orivon.json', 'docs/guide/index.html': '../../.well-known/orivon.json' }
+  // The export names its own scripts from the root (`/_next/...`), so a page in any folder is given the link, and the files that hold its moved scripts, from the root too.
+  const hrefs: Record<string, string> = { 'index.html': '/.well-known/orivon.json', 'about/index.html': '/.well-known/orivon.json', 'docs/guide/index.html': '/.well-known/orivon.json' }
   const inline = ['self.__next_f=self.__next_f||[]', 'self.__next_f.push([1,"0:[\\"$\\",\\"main\\",null,{}]\\n"])', 'self.__next_f.push([1,"done"])']
 
   it('moves each script that runs into a file of its page folder, in the same place, and leaves the JSON block', () => {
@@ -76,16 +77,16 @@ describe('nested pages with inline scripts, as a Next export writes them', () =>
       expect(scriptTags(text)).toEqual([
         '<script src="/_next/static/chunks/webpack.js" async="">',
         '<script src="/_next/static/chunks/main.js" async="">',
-        `<script src="./${named('index', 'inline', inline[0] ?? '')}">`,
-        `<script src="./${named('index', 'inline', inline[1] ?? '')}">`,
+        `<script src="/${folderOf(page)}${named('index', 'inline', inline[0] ?? '')}">`,
+        `<script src="/${folderOf(page)}${named('index', 'inline', inline[1] ?? '')}">`,
         '<script src="/_next/static/chunks/page.js" defer="">',
         '<script id="__NEXT_DATA__" type="application/json">',
-        `<script src="./${named('index', 'inline', inline[2] ?? '')}">`
+        `<script src="/${folderOf(page)}${named('index', 'inline', inline[2] ?? '')}">`
       ])
       expect(text).toContain('<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{}},"page":"/"}</script>')
       expect(text).toContain(`<link rel="orivon-manifest" href="${hrefs[page] ?? ''}"></head>`)
       let expected = original.replace('</head>', `<link rel="orivon-manifest" href="${hrefs[page] ?? ''}"></head>`)
-      for (const script of inline) expected = expected.replace(`<script>${script}</script>`, `<script src="./${named('index', 'inline', script)}"></script>`)
+      for (const script of inline) expected = expected.replace(`<script>${script}</script>`, `<script src="/${folderOf(page)}${named('index', 'inline', script)}"></script>`)
       expect(text).toBe(expected)
       for (const [index, script] of inline.entries()) expect(read(root, `${folderOf(page)}${named('index', 'inline', script)}`), `${page} ${String(index)}`).toBe(script)
     }
@@ -112,8 +113,8 @@ describe('a <base href="/">', () => {
     expect(fitted.pages).toEqual(['docs/page.html', 'index.html'])
     expect(fitted.files).toEqual([named('page', 'inline', 'window.docsPage = true'), named('index', 'inline', 'window.rootPage = true')])
     expect(read(root, named('page', 'inline', 'window.docsPage = true'))).toBe('window.docsPage = true')
-    expect(read(root, 'docs/page.html')).toContain(`<script src="./${named('page', 'inline', 'window.docsPage = true')}"></script>`)
-    expect(read(root, 'docs/page.html')).toContain('<title>Docs page</title>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n</head>')
+    expect(read(root, 'docs/page.html')).toContain(`<script src="/${named('page', 'inline', 'window.docsPage = true')}"></script>`)
+    expect(read(root, 'docs/page.html')).toContain('<title>Docs page</title>\n<link rel="orivon-manifest" href="/.well-known/orivon.json">\n</head>')
     expect(existsSync(join(root, 'docs', named('page', 'inline', 'window.docsPage = true')))).toBe(false)
   })
 })

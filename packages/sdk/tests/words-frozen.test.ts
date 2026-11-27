@@ -157,6 +157,12 @@ describe('the sentences the command line prints', () => {
     expect(words.devProxyCrossSite('no-cors')).toBe('refused a request from a page of another site that was not opening a page (its fetch mode is "no-cors"): the proxy to the dev server answers a page of another site only when it opens a page, so nothing else that page sends reaches the dev server')
     expect(words.devProxyCrossSite('')).toBe('refused a request from a page of another site that was not opening a page (it names no fetch mode): the proxy to the dev server answers a page of another site only when it opens a page, so nothing else that page sends reaches the dev server')
     expect(words.devProxyTooLarge(16 * 1024 * 1024)).toBe(`is more than 16 MiB, as much of a page as the proxy holds to fit it, ${AS_IT_CAME}`)
+    expect(words.devProxyUnwritable('localhost:5173', 200, 'ERR_INVALID_CHAR')).toBe('the dev server at localhost:5173 answered 200, but the proxy could not write that answer to the browser (ERR_INVALID_CHAR), so a 502 is sent in its place')
+    expect(words.devProxyFindingsCapped(50)).toBe('the proxy has printed findings for 50 pages, so it prints no more for other pages in this run')
+    expect(words.devProxyFindingsCapped(1)).toBe('the proxy has printed findings for 1 page, so it prints no more for other pages in this run')
+    expect(words.requestTarget('/about/')).toBe('/about/')
+    expect(words.requestTarget(`/${'a'.repeat(120)}`)).toBe(`/${'a'.repeat(99)}...(121 chars)`)
+    expect(words.requestTarget('/a\u0000\u00e9 b')).toBe('/a<U+0000><U+00E9> b')
   })
 
   it('words what dev says in a project with a build, and what stops it, as it always will', () => {
@@ -259,6 +265,7 @@ describe('the sentences preview prints', () => {
     expect(words.previewRequest('POST', '/', 405)).toBe('POST /  405')
     expect(words.previewRequest('GET', '/a\u0000\u00e9b', 404)).toBe('GET /a<U+0000><U+00E9>b  404')
     expect(words.previewRequest('GET', `/${'a'.repeat(120)}`, 404)).toBe(`GET /${'a'.repeat(99)}...(121 chars)  404`)
+    expect(words.previewRelativeFiles('assets/app.js')).toBe('note: the file asked for is not in the site, but assets/app.js is. A page answered at an address of more than one part (a route such as /inbox/42) that writes its own files relative to itself asks for them below that address, where the site holds none, and shows nothing. Write the page\'s own files from the root (/assets/app.js); docs/site-routing.md says more')
     expect(words.previewPortInUse(4781)).toBe('port 4781 on 127.0.0.1 is in use, so nothing was started: stop what holds it, or give another with --port (Orivon keeps a site\'s grant for its address, so a changed port asks again)')
     expect(words.previewPortInvalid('80')).toBe('--port is "80", which is not a whole number from 1024 to 65535')
     expect(words.previewListenFailed(4781, 'EACCES')).toBe('cannot listen on 127.0.0.1:4781: EACCES')

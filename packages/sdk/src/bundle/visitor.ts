@@ -10,7 +10,8 @@ import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
 import { fitPage } from './page.ts'
 import type { PageOptions } from './page.ts'
-import { rootPrefix } from './page-head.ts'
+import { siteAddress } from './page-head.ts'
+import type { AddressForm } from './page-head.ts'
 import type { BundleFile } from './walk.ts'
 
 export const VISITOR_FOLDER = 'orivon-gate'
@@ -45,9 +46,9 @@ export const isVisitorFile = (path: string): boolean => VISITOR_FILES.some((name
 /** `value` as the text of an attribute written in double quotes. */
 export const escapeAttribute = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
-/** The two tags for a page that resolves its addresses against `folder`: the first script, then the second with the attributes that have a value (`page` is the mode when it is left out). */
-export function visitorTags (folder: string, settings: VisitorSettings): string {
-  const up = `${rootPrefix(folder)}${VISITOR_FOLDER}`
+/** The two tags for a page that resolves its addresses against `folder`, written in `form`: the first script, then the second with the attributes that have a value (`page` is the mode when it is left out). */
+export function visitorTags (folder: string, settings: VisitorSettings, form: AddressForm = 'relative'): string {
+  const up = siteAddress(VISITOR_FOLDER, folder, form)
   const attributes = [['mode', settings.mode === 'page' ? undefined : settings.mode], ['address', settings.address], ['mount', settings.mount]]
     .flatMap(([name, value]) => (value === undefined ? [] : [` data-${name as string}="${escapeAttribute(value)}"`])).join('')
   return `<script src="${up}/core.js"></script><script src="${up}/gate.js"${attributes}></script>`
@@ -59,7 +60,7 @@ export const visitorNoscript = (): string => visitorBytes('noscript.html').toStr
 /** What `fitPage` places for the visitor page: nothing when the mode is off. */
 export function visitorOptions (settings: VisitorSettings): PageOptions {
   if (settings.mode === 'off') return {}
-  return { aheadOfCode: (folder) => visitorTags(folder, settings), firstInBody: visitorNoscript(), placedScript: VISITOR_SCRIPT, loadsSheetAndImage: true }
+  return { aheadOfCode: (folder, form) => visitorTags(folder, settings, form), firstInBody: visitorNoscript(), placedScript: VISITOR_SCRIPT, loadsSheetAndImage: true }
 }
 
 /** Whether the file at `absolute`, which stands at `relative` from the site's root, is anything but the package's own file of that name. */

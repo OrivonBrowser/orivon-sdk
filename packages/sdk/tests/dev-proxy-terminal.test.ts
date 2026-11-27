@@ -1,6 +1,6 @@
 // What the proxy logs reaches a developer's terminal, and neither a request nor a dev server's answer is the developer's own words:
-// every line the proxy logs shows a character that is not printable ASCII as its code point, so a page of another site that sends
-// the request cannot write an escape sequence or a line of its own there.
+// every line the proxy logs shows a character that is not printable ASCII as its code point, and names a path as the request wrote it,
+// so a request cannot write an escape sequence there. (What a page of another site can make a line say is in dev-proxy-findings.test.ts.)
 import { describe, expect, it } from 'vitest'
 import { warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -19,19 +19,19 @@ const printable = (lines: readonly string[]): void => {
 }
 
 describe('what the proxy logs about a request', () => {
-  it('shows the path of a page as code points: no escape sequence, bell, carriage return or line feed of the request reaches a line', async () => {
+  it('names the path of a page as the request wrote it: an escape sequence, bell, carriage return or line feed the request wrote as escapes stays escaped in a line', async () => {
     const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(IMPORT_MAP) })
     const got = await ask(proxy.port, '/%1b]52;c;QUJD%07%0d%0afake/', { headers: DOCUMENT })
     expect(got.status).toBe(200)
     printable(lines)
-    expect(lines).toEqual([words.findingLine(warning('<U+001B>]52;c;QUJD<U+0007><U+000D><U+000A>fake/index.html', words.pageImportMap(1)))])
+    expect(lines).toEqual([words.findingLine(warning('/%1b]52;c;QUJD%07%0d%0afake/', words.pageImportMap(1)))])
   })
 
-  it('shows the path of a page that is sent as it came the same way', async () => {
+  it('names the path of a page that is sent as it came the same way', async () => {
     const { proxy, lines } = await front((req, res) => { res.writeHead(200, { ...HTML, 'content-encoding': 'gzip' }).end('not gzip at all') })
     await ask(proxy.port, '/%1b%5b2J%0aX', { headers: DOCUMENT })
     printable(lines)
-    expect(lines).toEqual([words.findingLine(warning('<U+001B>[2J<U+000A>X', words.devProxyDecodeFailed('gzip')))])
+    expect(lines).toEqual([words.findingLine(warning('/%1b%5b2J%0aX', words.devProxyDecodeFailed('gzip')))])
   })
 
   it('shows what a page quotes of itself the same way: the address of its <base>', async () => {
@@ -58,7 +58,7 @@ describe('what the proxy logs about a request', () => {
     const { proxy, lines } = await front((req, res) => { res.writeHead(200, { ...HTML, 'content-encoding': 'x\x9b2J' }).end('<html></html>') })
     await ask(proxy.port, '/', { headers: DOCUMENT })
     printable(lines)
-    expect(lines).toEqual([words.findingLine(warning('index.html', words.devProxyEncodingUnknown('x<U+009B>2j')))])
+    expect(lines).toEqual([words.findingLine(warning('/', words.devProxyEncodingUnknown('x<U+009B>2j')))])
   })
 })
 
@@ -68,9 +68,9 @@ describe('what `dev` prints', () => {
     const started = await start(siteProject({ command: 'unused', url: `http://127.0.0.1:${String(server.port)}` }), ['--no-run'])
     const got = await ask(started.port as number, '/%1b]52;c;QUJD%07%0d%0afake/', { headers: DOCUMENT })
     expect(got.status).toBe(200)
-    const said = await started.line((line) => line.includes('fake/index.html'))
+    const said = await started.line((line) => line.includes('QUJD'))
     expect(`${said}\n`).toMatch(/^[\x20-\x7e]*\n$/)
-    expect(said).toContain('<U+001B>]52;c;QUJD<U+0007><U+000D><U+000A>fake/index.html')
+    expect(said).toContain('warning /%1b]52;c;QUJD%07%0d%0afake/: ')
     for (const line of started.out) expect(`${line}\n`, line).toMatch(/^[\x20-\x7e]*\n$/)
     await started.stop()
   })

@@ -2,19 +2,21 @@
 // the policy Orivon serves a registered site with. It answers the manifest, fits each HTML page as `build` does (the same `fitPage`)
 // and keeps the files that gives, and passes everything else through: the request as the browser sent it, the answer as it came,
 // the hot-reload socket included. It names no framework: what a dev server writes into its pages is read from the pages. Whatever it
-// logs is shown with every character that is not printable ASCII as its code point: a request and an answer are not its words.
+// logs is shown with every character that is not printable ASCII as its code point: a request and an answer are not its words. A finding
+// about a page names it by its path as the request wrote it, and is printed only for a page that no page of another site started loading.
 import { STATUS_CODES, createServer, request } from 'node:http'
 import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
 import type { LookupFunction } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
+import { fromAnotherSite } from '../host-guard.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
 import { MAX_HELD_BYTES, encodingOf, fitReceived, isDecodable, isWholePage } from './proxy-fit.ts'
 import { hostRefusal, originRefusal, requestRefusal } from './proxy-guard.ts'
 import type { Refusal } from './proxy-guard.ts'
-import { findingKey, onceEach } from './proxy-log.ts'
+import { onceEach, pageFindings } from './proxy-log.ts'
 import { fittedHeaders, isPageRequest, passedHeaders, requestHeaders } from './proxy-headers.ts'
 import { createFileStore } from './proxy-store.ts'
 import { codeOf, pipeUpgrade, refuseUpgrade } from './proxy-upgrade.ts'
@@ -63,6 +65,9 @@ const decoded = (text: string): string | undefined => {
   }
 }
 
+/** The path of a request target as the request wrote it: not decoded, and up to its query. */
+const writtenPath = (url: string | undefined): string => (url ?? '').split(/[?#]/, 1)[0] || '/'
+
 function pathnameOf (url: string | undefined): string {
   try {
     return new URL((url ?? '/').startsWith('/') ? `http://x${url ?? '/'}` : url ?? '/').pathname
@@ -90,7 +95,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   const target = upstream.target
   const log = (line: string): void => { options.log?.(words.withCodePoints(line)) }
   const once = onceEach(log)
-  const say = (finding: Finding): void => { once(findingKey(finding), words.findingLine(finding)) }
+  const findings = pageFindings(log)
   /** The port the browser reaches the proxy at, known once it listens. */
   let ownPort = options.port
   const store = createFileStore()
@@ -128,6 +133,10 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     const headers = requestHeaders(req.rawHeaders, isPageRequest(req.method, req.headers))
     const again = repeatable(req)
     const pagePath = pagePathOf(pathname)
+    /** What a finding about this page is named by, and whether it is the developer's: a page that a page of another site started loading says nothing. */
+    const shown = words.requestTarget(writtenPath(req.url))
+    const own = !fromAnotherSite(req.rawHeaders)
+    const say = (finding: Finding): void => { findings(finding, shown, own) }
     let answered = false
     let gone = false
     let current: ClientRequest | undefined
@@ -142,6 +151,29 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
       else sendText(res, 502, { 'content-type': 'text/plain; charset=utf-8' }, words.devProxyUnreached(target.label, code))
     }
 
+    /** The dev server answered with `status` and the proxy cannot write that answer to the browser: a 502 in its place, said as that, and the dev server still one that answers. */
+    const unwritable = (error: unknown, status: number): void => {
+      if (gone || failed || res.destroyed) return
+      failed = true
+      const code = codeOf(error)
+      const sentence = words.devProxyUnwritable(target.label, status, code)
+      once(`unwritable:${String(status)}:${code}`, sentence)
+      if (res.headersSent) res.destroy()
+      else sendText(res, 502, { 'content-type': 'text/plain; charset=utf-8' }, sentence)
+    }
+
+    /** The head of the answer, written to the browser; false, with the answer ended, when the status line or a header is one that cannot be written. */
+    const writeHead = (up: IncomingMessage, status: number, headers: string[]): boolean => {
+      try {
+        res.writeHead(status, up.statusMessage, headers)
+        return true
+      } catch (error) {
+        up.destroy()
+        unwritable(error, status)
+        return false
+      }
+    }
+
     const onAnswer = (up: IncomingMessage): void => {
       if (gone) {
         up.destroy()
@@ -150,9 +182,9 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
       const status = up.statusCode ?? 0
       const encoding = encodingOf(up.headers)
       const whole = isWholePage(req.method, status, up.headers)
-      if (whole && !isDecodable(encoding)) say(warning(pagePath, words.devProxyEncodingUnknown(encoding)))
       if (!whole || !isDecodable(encoding)) {
-        res.writeHead(status, up.statusMessage, passedHeaders(up.rawHeaders))
+        if (!writeHead(up, status, passedHeaders(up.rawHeaders))) return
+        if (whole) say(warning(pagePath, words.devProxyEncodingUnknown(encoding)))
         up.on('error', () => { res.destroy() })
         up.pipe(res)
         return
@@ -165,38 +197,31 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
           chunks.push(chunk)
           return
         }
-        // Past what is held to fit a page: what came is sent as it came, and the rest is streamed.
+        // Past what is held to fit a page: what came is sent as it came, and the rest is streamed. A status line the response refuses
+        // (a reason phrase with a control character) sends nothing: the browser is told, and the page was not sent as it came.
         up.off('data', hold)
         up.off('end', finish)
-        try {
+        const written = writeHead(up, status, passedHeaders(up.rawHeaders))
+        if (written) {
           say(warning(pagePath, words.devProxyTooLarge(MAX_HELD_BYTES)))
-          res.writeHead(status, up.statusMessage, passedHeaders(up.rawHeaders))
-          for (const earlier of chunks) res.write(earlier)
-          res.write(chunk)
-        } catch (error) {
-          // A status line the response refuses (a reason phrase with a control character): nothing was sent, so the browser is told.
-          chunks.length = 0
-          up.destroy()
-          fail(error)
-          return
+          for (const earlier of [...chunks, chunk]) res.write(earlier)
         }
         chunks.length = 0
-        up.pipe(res)
+        if (written) up.pipe(res)
       }
       const finish = (): void => {
         const received = Buffer.concat(chunks)
         void fitReceived(received, encoding, pagePath).then((fitted) => {
           if (gone) return
           if (fitted.kind === 'as-received') {
+            if (!writeHead(up, status, passedHeaders(up.rawHeaders))) return
             say(fitted.finding)
-            res.writeHead(status, up.statusMessage, passedHeaders(up.rawHeaders))
             res.end(received)
             return
           }
           store.keep(fitted.files)
           for (const finding of fitted.findings) say(finding)
-          res.writeHead(status, up.statusMessage, fittedHeaders(up.rawHeaders, fitted.body.length))
-          res.end(fitted.body)
+          if (writeHead(up, status, fittedHeaders(up.rawHeaders, fitted.body.length))) res.end(fitted.body)
         }).catch(fail)
       }
       up.on('data', hold)

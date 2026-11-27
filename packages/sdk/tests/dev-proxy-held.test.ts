@@ -54,7 +54,7 @@ describe('what the proxy holds to fit a page', () => {
     expect(first.headers['content-length']).toBeUndefined()
     first.leave()
     await left.open
-    expect(lines).toEqual([words.findingLine(warning('index.html', words.devProxyTooLarge(MAX_HELD_BYTES)))])
+    expect(lines).toEqual([words.findingLine(warning('/', words.devProxyTooLarge(MAX_HELD_BYTES)))])
   })
 
   it('is also the limit of what a compressed answer may become: past it the compressed bytes go as they came', async () => {
@@ -63,7 +63,7 @@ describe('what the proxy holds to fit a page', () => {
     const got = await page(proxy.port)
     expect(got.body.equals(big)).toBe(true)
     expect(got.headers['content-encoding']).toBe('gzip')
-    expect(lines).toEqual([words.findingLine(warning('index.html', words.devProxyTooLarge(MAX_HELD_BYTES)))])
+    expect(lines).toEqual([words.findingLine(warning('/', words.devProxyTooLarge(MAX_HELD_BYTES)))])
   })
 
   it('holds an answer just under the limit and fits it', async () => {
