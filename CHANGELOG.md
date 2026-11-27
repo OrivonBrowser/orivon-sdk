@@ -205,6 +205,15 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `orivon-sdk dev` takes only its own dev server, leaves none behind and fits a large page in time. Before it starts anything it looks at
+  `dev.url`: when something already answers there it is a problem that names the address and says to stop it, or to use `--no-run` for a dev
+  server you started yourself (a dev server started beside another program moves to the next port, and the proxy served that program under
+  the project's manifest and grant); with `--no-run` the wait is as it was. On Windows the dev server's tree is ended by `taskkill` named by its
+  full path under the system folder, never found through the current folder, and also whenever `orivon-sdk dev` itself ends in a way Node
+  sees (an uncaught error included), as it already was on POSIX; that part is written and tested against the command line it builds, and not
+  yet run on Windows. A forced kill of `orivon-sdk dev` leaves the dev server running on either system. Fitting a page costs
+  time in proportion to its size: the line of an offset is found by bisection, so a page of 32,000 inline scripts takes about a third of a
+  second to fit in place of four and a half, for the proxy and for `build`, and the fitted page is the same bytes.
 - `orivon-sdk init` tells a Next.js project to set `assetPrefix: '.'` for the production build only, as a function of the phase
   (`phase === PHASE_PRODUCTION_BUILD`, imported from `next/constants`, or `next/constants.js` in a `next.config.mjs`, where the name
   without the extension is not found; a `next.config.ts` types the phase). Written as `assetPrefix: '.'` in every phase, the line left
