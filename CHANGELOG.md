@@ -239,6 +239,17 @@ All notable changes to this repository are recorded here. The format follows
   config forms (`.ts`, `.mjs`, `.js`), and `next dev` serves the addresses and the hot-reload socket path it serves with no `assetPrefix`
   and hydrates; setting it from `process.env.NODE_ENV` does the same except in a shell that exports `NODE_ENV=production`, so the line
   does not suggest it.
+- The visitor page of `@orivon/site` (`gate/`) no longer claims a hold it does not have, and no longer leaves a blank page. A tag the parser did
+  not write (`async`, or inserted by another script) holds nothing: the hold counts only where the element its write makes is there, and
+  a gate that cannot hold the site shows the card, as one loaded after the document was parsed now does too, in place of drawing the full page
+  over a site that is running. A held page that nobody can see (a style of the visitor's own or of the site hides it or its `<html>`, or something
+  took it out of the document) starts the site as Continue does, once. The card goes into the document after `<body>` once it has been
+  read, and puts itself back up to three times when a page that renders the whole document, or a new `<html>`, takes it out; its own close
+  button still closes it. The held text of the site is hidden the moment it is written, so no source shows before the page, and the links of
+  the page open where they are whatever `<base target>` the site has. Open in Orivon, Try again and Download Orivon are made from the address
+  the visitor is on when they are pressed; a gate file loaded twice runs once. The README of `gate/` says what a policy that allows scripts by
+  nonce only, a `trusted-types` list without `orivon-gate` and a crawler that runs scripts each meet. The bundle hash of a built site moves with
+  `gate.js`, and the smoke CID of the `site` template with it.
 - The visitor page of `@orivon/site` (`gate/`) stands in the middle of the window, a little above its middle, in place of a column that
   started a tenth of the window's height from the top: the page grows and shrinks around that middle as its state changes, and a window shorter than the page
   starts it at the top with its padding and scrolls. A long address shown in the field after a refused copy shows its start. The words,
