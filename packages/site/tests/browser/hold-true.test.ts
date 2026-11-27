@@ -50,7 +50,8 @@ const startedAt = (page: Page): Promise<string | undefined> => page.evaluate(() 
  */
 async function startedWhileReading (visit: Visit): Promise<void> {
   if (family(visit.engine) === 'chromium') {
-    await visit.page.waitForFunction(() => (window as unknown as { __gateStarted?: string }).__gateStarted !== undefined, null, { timeout: 20000 })
+    // Interval polling: the default polls on animation frames, which the engine may not run for a page held by a script it waits for.
+    await visit.page.waitForFunction(() => (window as unknown as { __gateStarted?: string }).__gateStarted !== undefined, null, { timeout: 20000, polling: 100 })
     expect(await startedAt(visit.page), 'the document when the gate started').toBe('loading')
   }
   visit.site.release('/slow.js')
@@ -311,7 +312,8 @@ inBrowsers('a hold told true', (run, engine) => {
     // and the gate's own 3 s wait for it, which would draw the page. Each stays held for as long as the test looks, whatever the load.
     await run({ site: { attributes: ADDRESS, delays: { [SHEET]: 'held' }, stall: { after: '</body>' } }, init: [HOLD_LONG_TIMERS] }, async (visit) => {
       await visit.open('', 'commit')
-      await visit.page.waitForFunction(() => document.querySelector('plaintext') !== null, null, { timeout: 10000 })
+      // Interval polling, for a document that is still being read: the default waits for animation frames, which the engine may not run for it.
+      await visit.page.waitForFunction(() => document.querySelector('plaintext') !== null, null, { timeout: 20000, polling: 100 })
       expect(await visit.page.evaluate(() => (window as unknown as { __held: unknown[] }).__held.length), 'the gate waits for its stylesheet on a timer, which the test holds').toBeGreaterThan(0)
       // The thing under test: no source shows. Nothing is expected to happen for this long.
       await pause(900)

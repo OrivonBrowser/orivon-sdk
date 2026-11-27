@@ -53,6 +53,8 @@ to show it.
   `hold-true.test.ts`), and a state is checked where the page is in it (`GATE_STARTS` records the document's `readyState` when the gate starts), not by
   timing a press against a delay. Where an engine cannot reach the state, the test says so and records what the engine did: Firefox and WebKit keep an
   `async` script until the parser is free, so an async gate tag never starts there with the document still being read.
+- **A wait on a document the test holds polls on a timer.** `waitForFunction` polls on animation frames by default, and an engine may run none for a page
+  whose document a script or a stall keeps unfinished (seen in Chromium behind a held script and in WebKit behind a stall): such a wait passes `polling: 100`.
 - **A press is a press.** `press` clicks and returns: it does not wait for what the browser does with a link afterwards (no program handles `orivon:`, so
   that navigation never commits). The test waits for the state it names: a line, a `data-state`, a marker, an address.
 - **A pause is for "nothing happens".** `pause` belongs where the test is about nothing happening for that long (no reload, no card, no script). It never
