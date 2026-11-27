@@ -27,6 +27,10 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 
 - **Where:** after `<meta charset>`, `<base>`, `<title>`, the `og:` tags and the icons; before the first other `<script>`, `modulepreload` and stylesheet. The
   gate keeps the parsed title and tags as they are, so link previews are unchanged.
+- **The addresses** of the two tags are written as the page writes its own files: relative (`orivon-gate/core.js`, `../orivon-gate/core.js` from a folder)
+  or from the root (`/orivon-gate/core.js`). The relative form holds under any path, a gateway's `/ipfs/<cid>/` included, and fails where the page is
+  answered at an address that names no file (`/inbox/42`); the root form holds at every such address and fails under a path. `orivon-sdk build` writes the
+  root form into a page whose own scripts or style sheets are written from the root, which a path loses already, and the relative form into every other.
 - **`noscript.html`** goes in `<body>`, as it is.
 - **`gate.js`** finds `gate.css` and `orivon-mark.png` beside itself, from its own address, so the folder can sit under any path, an IPFS path gateway's
   `/ipfs/<cid>/` included. The site's Content Security Policy must allow its own scripts, styles and images, which any policy that lets the site load its

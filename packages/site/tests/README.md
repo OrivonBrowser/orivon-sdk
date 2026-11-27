@@ -1,7 +1,7 @@
 # The gate's scripts and their tests
 
-What stands behind the five files of [`gate/`](../gate/README.md): why there are two scripts, what `core.js` holds, and how the files are tested and the tests
-run. The contract for whoever places the files is `gate/README.md`; what a test holds is in the test.
+What stands behind the five files of [`gate/`](../gate/README.md): why there are two scripts, what `core.js` holds, how the files are tested and the tests
+run, and what no test measures yet. The contract for whoever places the files is `gate/README.md`; what a test holds is in the test.
 
 ## Why two scripts
 
@@ -30,6 +30,8 @@ emits against it; without a checkout it is skipped and says so.
 `index.html` with the two tags, the five files unchanged, a script that sets a marker) and drives it with Playwright. The repository does not carry the
 driver: `ORIVON_GATE_DRIVER` names the folder of a `playwright-core` package (its own `PLAYWRIGHT_BROWSERS_PATH` holds the engines), and without it every
 browser test is skipped with a line saying so.
+`browser/deep.test.ts` serves an entry at a route of two and of four parts, with the tags written from the root and relative to the page, and again where the host answers the entry
+for every path with no file (`rewrite` in `site.ts`, as a gateway that rewrites does): the tags from the root hold the site there, the relative ones do not.
 
 ```sh
 ORIVON_GATE_DRIVER=<folder of playwright-core> npx vitest run packages/site/tests/browser --maxWorkers=1
@@ -40,3 +42,11 @@ tab behind its own prompt after an `orivon:` link, so only the tests that never 
 per state, `<engine>-<state>-<width>-<scheme>.png`, and `ORIVON_GATE_FACTS=<file>` collects what an engine did where that is a finding, not a pass. A
 test that waits for a real timer (the 2.5 s of "Did Orivon open?", the 3 s of a slow stylesheet) reads what the page recorded or what the site server sent,
 not what the browser can be asked from outside, so a busy machine does not fail it.
+
+## Not measured
+
+*Provisional*, each with what would settle it:
+
+- **Which browsers tell a page that nothing took the `orivon:` link, on which systems.** `MEASURED` in `core.js` is empty, so no page starts the download by itself (the state "Orivon is not installed. Starting the download..." is never reached), and every page asks "Did Orivon open?" after 2.5 seconds, a wait that is a guess. A run in real browsers on Windows and macOS with Orivon installed and not would settle both.
+- **Engines.** Chromium, Firefox and WebKit as Linux builds (Playwright's WebKit, not Safari), in a headless driver. Full Chromium holds a tab behind its own prompt after an `orivon:` link, so the press of Open is not run in it. Safari, Windows and macOS engines and a real phone are not run. A visitor's own style sheet that hides the visitor page is not run: the tests use the site's.
+- **The download page.** That `https://latest.orivonstack.com/` reads `#open=` is not held by a test of this repository.

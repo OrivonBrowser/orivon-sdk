@@ -264,6 +264,7 @@ describe('the sentences preview prints', () => {
     expect(words.previewRequest('POST', '/', 405)).toBe('POST /  405')
     expect(words.previewRequest('GET', '/a\u0000\u00e9b', 404)).toBe('GET /a<U+0000><U+00E9>b  404')
     expect(words.previewRequest('GET', `/${'a'.repeat(120)}`, 404)).toBe(`GET /${'a'.repeat(99)}...(121 chars)  404`)
+    expect(words.previewRelativeFiles('assets/app.js')).toBe('note: the file asked for is not in the site, but assets/app.js is. A page answered at an address of more than one part (a route such as /inbox/42) that writes its own files relative to itself asks for them below that address, where the site holds none, and shows nothing. Write the page\'s own files from the root (/assets/app.js); docs/site-routing.md says more')
     expect(words.previewPortInUse(4781)).toBe('port 4781 on 127.0.0.1 is in use, so nothing was started: stop what holds it, or give another with --port (Orivon keeps a site\'s grant for its address, so a changed port asks again)')
     expect(words.previewPortInvalid('80')).toBe('--port is "80", which is not a whole number from 1024 to 65535')
     expect(words.previewListenFailed(4781, 'EACCES')).toBe('cannot listen on 127.0.0.1:4781: EACCES')

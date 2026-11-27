@@ -26,6 +26,14 @@ export const requestTarget = (target: string): string => withCodePoints(target.l
 export const previewRequest = (method: string, target: string, status: number, file?: string, why?: string): string =>
   `${method} ${requestTarget(target)}  ${String(status)}${file === undefined ? '' : `  ${file}`}${why === undefined ? '' : ` (${why})`}`
 
+/**
+ * What a 404 for a file below a folder means when the site holds that file nearer the root: a page answered at an address of more than one part
+ * (a route such as /inbox/42) that names its own files relative to itself asks for them below that address, where the site holds none, and nothing
+ * shows. Said once a run, after the line of the request, with the file the site does hold.
+ */
+export const previewRelativeFiles = (file: string): string =>
+  `note: the file asked for is not in the site, but ${withCodePoints(file)} is. A page answered at an address of more than one part (a route such as /inbox/42) that writes its own files relative to itself asks for them below that address, where the site holds none, and shows nothing. Write the page's own files from the root (/${withCodePoints(file)}); docs/site-routing.md says more`
+
 /** The body of a refusal, as the browser words its own. */
 export const previewDenied = (reason: string): string => `Orivon: ${reason}`
 export const previewGone = 'the file is no longer in the site folder'
