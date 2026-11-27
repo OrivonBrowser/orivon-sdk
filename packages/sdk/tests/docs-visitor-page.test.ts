@@ -326,6 +326,15 @@ describe('visitor-page.md, what is promised', () => {
     expect(await page()).toContain('So does a visitor page nobody can see (a style hides it, or it was taken out of the document): the site starts as after Continue.')
   })
 
+  it('says how a page nobody can see starts the site, and that a tablet is told what a phone is told, as the gate\'s tests hold', async () => {
+    const choice = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'gate-choice.test.ts'), 'utf8')
+    const flow = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'gate-flow.test.ts'), 'utf8')
+    for (const part of ['starts the site by a reload once at most, whatever the storage does', 'does not reload where nothing can keep the choice', 'keeps the choice but does not reload a page that is itself a reload']) expect(choice, part).toContain(part)
+    for (const part of ['is told what a phone is told, with the download address that names the link', 'stays a computer and is offered Open in Orivon']) expect(flow, part).toContain(part)
+    const text = await page()
+    for (const part of ['A phone or a tablet (an Android browser, an iPad) is offered it in place of Open in Orivon.', 'It does so by one reload, where the choice can be kept; else, and for a hiding the browser does not report (a clip, a scale of zero, an element on top), the visitor sees a blank page.', 'for that history entry and not the tab']) expect(text, part).toContain(part)
+  })
+
   it('keeps the choice under the site\'s gateway path, so two sites of one gateway origin are apart, and any page of that origin can write it', async () => {
     const mine = `/ipfs/${CID}`
     expect(core.mountOf(at(`https://ipfs.io/ipfs/${CID}/docs/`), {})).toBe(mine)

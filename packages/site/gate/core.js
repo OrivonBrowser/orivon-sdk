@@ -312,7 +312,7 @@
   /**
    * What the page shows in `state`: a heading, a line, a hint that goes before the download and the actions, each `open`, `again`,
    * `download`, `copy` or `continue` with its label and whether it is held down. `facts` is the `link` (undefined where there is
-   * none), the `name` of what is opening, `phone` (true on a phone, which offers the download in place of Open in Orivon) and
+   * none), the `name` of what is opening, `phone` (true on a phone or a tablet, which offers the download in place of Open in Orivon) and
    * `copied` (true once the address was copied, where there is no link).
    */
   function viewOf (state, facts) {
@@ -338,17 +338,16 @@
   /**
    * What this tab remembers, `continue` or `closed`, under a key that holds the site's `mount` (two sites on one path gateway
    * share an origin). `env` is `storage()`, the page's session storage (a function, because asking for it can throw), the
-   * `history` and the `mount`. Where the storage is blocked the choice is kept as a marker in the history state, which a reload keeps.
+   * `history` and the `mount`. Where the storage does not take a choice (it is blocked, full, or answers something else) the choice is
+   * kept as a marker in the history state, which a reload keeps and which outranks the storage, so that after a write a read answers
+   * the choice that was written, from whichever place took it. `write` says whether it does.
    */
   function createMemory (env) {
     const key = MEMORY + text(env?.mount)
     const known = (value) => (REMEMBERED.includes(value) ? value : undefined)
     const plain = (state) => Object.prototype.toString.call(state) === '[object Object]'
-    function read () {
-      try {
-        const found = known(env.storage().getItem(key))
-        if (found !== undefined) return found
-      } catch (error) { /* blocked: the marker is next */ }
+    /** What the history state holds for this key; undefined where it holds nothing or cannot be read. */
+    function marked () {
       try {
         const state = env.history.state
         return plain(state) ? known(state[key]) : undefined
@@ -356,20 +355,25 @@
         return undefined
       }
     }
-    /** Whether the choice will still be there after a reload. */
-    function write (value) {
-      try {
-        env.storage().setItem(key, value)
-        return true
-      } catch (error) { /* blocked: the marker is next */ }
+    function stored () {
+      try { return known(env.storage().getItem(key)) } catch (error) { return undefined }
+    }
+    function read () {
+      return marked() ?? stored()
+    }
+    /** Adds the marker to the history state, which keeps what the site put there; a state that is not a plain object is left as it is. */
+    function mark (value) {
       try {
         const state = env.history.state
-        if (state !== null && state !== undefined && !plain(state)) return false
+        if (state !== null && state !== undefined && !plain(state)) return
         env.history.replaceState({ ...state, [key]: value }, '')
-        return true
-      } catch (error) {
-        return false
-      }
+      } catch (error) { /* the history refuses too: nothing keeps it */ }
+    }
+    /** Whether the choice will still be there after a reload: whether a read now answers it. */
+    function write (value) {
+      try { env.storage().setItem(key, value) } catch (error) { /* refused: the marker is next */ }
+      if (read() !== value) mark(value)
+      return read() === value
     }
     return { read, write }
   }

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { vi } from 'vitest'
 import { CORE_SOURCE } from './gate-harness.ts'
+import { observerOf } from './gate-observers.ts'
 
 // A fake page for the gate's second script: just the parts of a document, a window and a shadow root that gate.js touches, so a
 // member the script starts to rely on fails here and not in a visitor's browser. It runs the served files as they are, in a realm
@@ -259,14 +260,18 @@ export interface PageOptions {
   data?: Record<string, string>
   inOrivon?: boolean
   framed?: boolean
-  /** What session storage does: works (the default), throws on access, or is absent. */
-  storage?: 'works' | 'throws'
+  /** What session storage does: works (the default), throws on access, is full (reads work, writes throw) or ignores a write without a word. */
+  storage?: 'works' | 'throws' | 'full' | 'ignores'
   /** What session storage already holds. */
   stored?: Record<string, string>
   historyState?: unknown
   historyRefuses?: boolean
   userAgent?: string
   mobile?: boolean
+  /** `navigator.maxTouchPoints`: 0 unless given. */
+  touchPoints?: number
+  /** The navigation entry of this load says `reload`, as one the page asked for does; otherwise `navigate`. `absent`: the browser has no `performance` to ask. */
+  reloaded?: boolean | 'absent'
   clipboard?: 'works' | 'refused' | 'throws' | 'absent'
   writeThrows?: boolean
   /** The write returns and does nothing, as it does from an `async` script or one another script inserted. */
@@ -361,6 +366,7 @@ export function loadPage (options: PageOptions = {}): Page {
         return options.userAgent ?? 'Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/150.0'
       },
       userAgentData: options.mobile === undefined ? undefined : { mobile: options.mobile },
+      maxTouchPoints: options.touchPoints ?? 0,
       clipboard: options.clipboard === 'absent' ? undefined : {
         writeText: (text: string) => {
           if (options.clipboard === 'throws') throw new Error('NotAllowedError')
@@ -375,19 +381,8 @@ export function loadPage (options: PageOptions = {}): Page {
     dispatchEvent: (event: FakeEvent) => windowListeners.dispatchEvent(event),
     stop: () => { world.log.push('stop') }
   }
-  const observer = (kind: 'mutation' | 'intersection') => class {
-    private readonly record: World['observers'][number]
-    constructor (callback: (...args: unknown[]) => void) {
-      this.record = { kind, callback, targets: [] }
-      world.observers.push(this.record)
-    }
-    observe (target: FakeElement | FakeDocument, init?: { childList?: boolean }): void {
-      this.record.targets = [...this.record.targets.filter((one) => one.target !== target), { target, childList: init?.childList === true }]
-    }
-    disconnect (): void { this.record.targets = [] }
-  }
-  if (options.noMutationObserver !== true) sandbox['MutationObserver'] = observer('mutation')
-  if (options.noIntersectionObserver !== true) sandbox['IntersectionObserver'] = observer('intersection')
+  if (options.noMutationObserver !== true) sandbox['MutationObserver'] = observerOf(world, 'mutation')
+  if (options.noIntersectionObserver !== true) sandbox['IntersectionObserver'] = observerOf(world, 'intersection')
   if (options.trustedTypes !== undefined) {
     sandbox['trustedTypes'] = {
       createPolicy: (name: string, rules: { createHTML: (text: string) => string }) => {
@@ -408,10 +403,12 @@ export function loadPage (options: PageOptions = {}): Page {
   sandbox['self'] = sandbox
   sandbox['top'] = options.framed === true ? {} : sandbox
   if (options.inOrivon === true) sandbox['orivon'] = { version: 1 }
+  if (options.reloaded !== 'absent') sandbox['performance'] = { getEntriesByType: () => [{ type: options.reloaded === true ? 'reload' : 'navigate' }] }
   const blocked = (): never => { throw new Error('SecurityError: the document is sandboxed') }
+  const full = (): never => { throw new Error('QuotaExceededError') }
   sandbox['sessionStorage'] = options.storage === 'throws'
     ? { getItem: blocked, setItem: blocked }
-    : { getItem: (key: string) => world.stored.get(key) ?? null, setItem: (key: string, value: string) => { world.stored.set(key, value) } }
+    : { getItem: (key: string) => world.stored.get(key) ?? null, setItem: options.storage === 'full' ? full : (key: string, value: string) => { if (options.storage !== 'ignores') world.stored.set(key, value) } }
   const before = Object.keys(sandbox)
   /** A tag of the page: the second script's, as the page placed it, with the attributes it carries. */
   const tag = (): FakeElement => {
