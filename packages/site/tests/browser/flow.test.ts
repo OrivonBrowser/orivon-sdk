@@ -50,20 +50,25 @@ inBrowsers('what a visitor does', (run, engine) => {
     })
   })
 
-  it('goes to the download address with the same value as the link, and no Referer, for a plain address and for one with a path, a query and a fragment', async () => {
-    for (const path of ['', 'docs/a%20b?x=1&y=%C3%A9&next=%2Fhome#top']) {
+  it('goes to the download address with the name and the path of the link, and no Referer, for a plain address and for one with a path, a query and a fragment', async () => {
+    // The path the visitor is on, the target the link carries, and the target the download address carries: a query with an escaped slash costs the link its query and fragment, any other keeps them.
+    for (const [path, linked, downloaded] of [
+      ['', 'mysite.eth', 'mysite.eth'],
+      ['docs/a%20b?x=1&y=%C3%A9&next=%2Fhome#top', 'mysite.eth/docs/a%20b', 'mysite.eth/docs/a%20b'],
+      ['docs/a%20b?x=1&token=T#key=SECRET', 'mysite.eth/docs/a%20b?x=1&token=T#key=SECRET', 'mysite.eth/docs/a%20b']
+    ] as const) {
       await run({ site: { attributes: ADDRESS }, fulfil: { [DOWNLOAD]: { body: '<!doctype html><title>Download</title>' } } }, async (visit) => {
         await visit.open(path)
         await drawn(visit.page)
         const link = (await snapshot(visit.page)).controls[0]?.href as string
-        expect(link.startsWith(LINK)).toBe(true)
+        expect(link).toBe(`${LINK}${encodeURIComponent(linked)}`)
         await press(visit.page, 'open')
         await visit.page.locator(STATE.replace('%s', 'unsure')).waitFor({ timeout: 15000 })
         const download = (await snapshot(visit.page)).controls[0]
         expect(download).toMatchObject({ id: 'download', tag: 'a', rel: 'noreferrer', referrerpolicy: 'no-referrer' })
         await press(visit.page, 'download')
         await visit.page.waitForURL('https://latest.orivonstack.com/**', { timeout: 15000 })
-        expect(visit.page.url()).toBe(`https://latest.orivonstack.com/#open=${link.slice(LINK.length)}`)
+        expect(visit.page.url()).toBe(`https://latest.orivonstack.com/#open=${encodeURIComponent(downloaded)}`)
         expect(visit.answered).toHaveLength(1)
         expect(visit.answered[0]?.headers['referer'], 'the Referer of the download request').toBeUndefined()
         expect(visit.answered[0]?.url).toBe('https://latest.orivonstack.com/')
@@ -144,6 +149,19 @@ inBrowsers('what a visitor does', (run, engine) => {
   it('finds its files beside itself on a path gateway, hands over the address the visitor is on, and remembers Continue for that site only', async () => {
     const cid = 'bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi'
     await run({ site: { prefix: `/ipfs/${cid}`, attributes: ADDRESS } }, async (visit) => {
+      await visit.open('docs/a?x=1#top')
+      const idle = await drawn(visit.page)
+      expect(idle.controls[0]).toMatchObject({ id: 'open', href: `${LINK}ipfs%3A%2F%2F${cid}%2Fdocs%2Fa%3Fx%3D1%23top` })
+      await press(visit.page, 'continue')
+      await drawn(visit.page, 'card')
+      expect(await visit.page.evaluate(() => Object.keys(sessionStorage))).toEqual([`orivon-gate:state:/ipfs/${cid}`])
+      expect(await ran(visit.page)).toEqual(['external'])
+    })
+  })
+
+  it('reads an escape of a plain character in the name on a path gateway as that character: the same link, and the same site remembered', async () => {
+    const cid = 'bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi'
+    await run({ site: { prefix: `/ipfs/${cid.slice(0, 3)}%79${cid.slice(4)}`, attributes: ADDRESS } }, async (visit) => {
       await visit.open('docs/a?x=1#top')
       const idle = await drawn(visit.page)
       expect(idle.controls[0]).toMatchObject({ id: 'open', href: `${LINK}ipfs%3A%2F%2F${cid}%2Fdocs%2Fa%3Fx%3D1%23top` })

@@ -114,3 +114,12 @@ export function at (address: string): Where {
   const url = new URL(address)
   return { hostname: url.hostname, pathname: url.pathname, search: url.search, hash: url.hash }
 }
+
+/** `text` with the character at each of `positions` written as the escape of its code, as an address that a gateway keeps as it was sent spells a name. */
+export function escaped (text: string, positions: number[], upper = false): string {
+  return [...text].map((char, index) => {
+    if (!positions.includes(index)) return char
+    const hex = char.charCodeAt(0).toString(16).padStart(2, '0')
+    return `%${upper ? hex.toUpperCase() : hex}`
+  }).join('')
+}

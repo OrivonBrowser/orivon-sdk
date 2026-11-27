@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { corpus, fuzz, rungs } from './gate-corpus.ts'
-import { CID, KEY, at, sharedCore } from './gate-harness.ts'
+import { CID, KEY, at, escaped, sharedCore } from './gate-harness.ts'
 
 // Orivon's own parser reads every link the gate emits. These tests import it from an Orivon checkout: the one `ORIVON_MVP_ROOT`
 // names, else `~/git/orivon-mvp`. Without a checkout the file is skipped and the run says so; a later step replaces the import
@@ -126,7 +126,9 @@ describe.skipIf(!found)(`the gate and the browser's parser (${found ? 'checkout 
   it('maps a gateway address to a name the parser takes, for each kind of gateway', () => {
     for (const address of [
       `https://${CID}.ipfs.dweb.link/a?b=c#d`, `https://${KEY}.ipns.dweb.link/a`, 'https://docs-ipfs-tech.ipns.dweb.link/', `https://ipfs.io/ipfs/${CID}/a/b?x=1`,
-      `http://127.0.0.1:8080/ipns/${KEY}/x#y`, 'https://gateway.example/ipns/docs.ipfs.tech/a', 'https://vitalik.eth.limo/blog?x=1', 'https://www.vitalik.eth.link/'
+      `http://127.0.0.1:8080/ipns/${KEY}/x#y`, 'https://gateway.example/ipns/docs.ipfs.tech/a', 'https://vitalik.eth.limo/blog?x=1', 'https://www.vitalik.eth.link/',
+      `https://ipfs.io/ipfs/${escaped(CID, [3])}/a/b?x=1#k`, `https://ipfs.io/ipfs/${escaped(CID, [3])}`, `http://127.0.0.1:8080/ipns/${escaped(KEY, [4])}/x#y`,
+      'https://gateway.example/ipns/docs%2eipfs%2Etech/a', 'https://gateway.example/ipns/name%2eeth/a?x=1'
     ]) {
       const target = core.targetOf(at(address), {})
       expect(target, address).toBeDefined()
@@ -135,6 +137,23 @@ describe.skipIf(!found)(`the gate and the browser's parser (${found ? 'checkout 
       expect(parse(link as string)?.target, address).toBe(firstAccepted(target as string).target)
       expect(plain(core.nameOf(target as string)), address).toBeDefined()
     }
+  })
+
+  it('is given, for each target the gate links, a download value the parser reads as the name and the path alone', () => {
+    let seen = 0
+    const wrong: string[] = []
+    for (const target of [...corpus(), ...fuzz(5000)]) {
+      const link = core.linkFor(target)
+      if (link === undefined) continue
+      const address = core.downloadFor(link)
+      const value = decodeURIComponent(address.slice(`${core.DOWNLOAD}#open=`.length))
+      const carried = decodeURIComponent(link.slice(PREFIX.length))
+      seen += 1
+      const read = parse(`${PREFIX}${encodeURIComponent(value)}`)
+      if (!address.startsWith(`${core.DOWNLOAD}#open=`) || /[?#]/.test(value) || !carried.startsWith(value) || read?.target !== value) wrong.push(`${target.slice(0, 80)}: value ${value.slice(0, 80)}, parser ${JSON.stringify(read)?.slice(0, 80)}`)
+    }
+    expect(wrong.slice(0, 5)).toEqual([])
+    expect(seen).toBeGreaterThan(10000)
   })
 
   it('reads a declared address as the parser reads it', () => {

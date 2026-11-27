@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sharedCore } from './gate-harness.ts'
+import { CID, at, escaped, sharedCore } from './gate-harness.ts'
 import type { MemoryEnv } from './gate-harness.ts'
 
 const core = sharedCore()
@@ -59,6 +59,17 @@ describe('what a tab remembers', () => {
     expect(second.read()).toBe('closed')
     expect(memory({ storage: () => storage }).read()).toBeUndefined()
     expect([...storage.items.keys()].every((key) => key.startsWith('orivon-gate:'))).toBe(true)
+  })
+
+  it('keeps one key for a gateway site, whether the address spells a letter of its name as an escape or not', () => {
+    const storage = new FakeStorage()
+    const plain = memory({ storage: () => storage, mount: core.mountOf(at(`https://ipfs.io/ipfs/${CID}/a`), {}) })
+    const spelled = memory({ storage: () => storage, mount: core.mountOf(at(`https://ipfs.io/ipfs/${escaped(CID, [3])}/b`), {}) })
+    spelled.write('continue')
+    expect([...storage.items.keys()]).toEqual([`orivon-gate:state:/ipfs/${CID}`])
+    expect(plain.read()).toBe('continue')
+    const other = memory({ storage: () => storage, mount: core.mountOf(at('https://ipfs.io/ipfs/bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/'), {}) })
+    expect(other.read()).toBeUndefined()
   })
 
   it('answers nothing for a value the gate never writes', () => {

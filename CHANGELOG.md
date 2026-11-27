@@ -218,6 +218,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The visitor page of `@orivon/site` (`gate/`) hands on less, and `onOpenUrl` delivers each link once. "Download Orivon" goes to
+  `https://latest.orivonstack.com/#open=<value>` where the value is the name and the path of the address the visitor is on (`name.eth`,
+  `ipfs://<cid>`, `ipns://<name>`, then the path), never its query or fragment, which hold keys and tokens; "Open in Orivon" keeps the whole
+  address. On a path gateway, an escape of a letter, a digit or one of `-._~` in the name after `/ipfs/` or `/ipns/` (`/ipfs/bafy%61.../`)
+  is read as that character, so the link and the key the choice is remembered under are those of the plain address; no other escape is read.
+  The contract says that two sites on one gateway origin are kept apart as a convenience, not as a boundary, and that the functions are out of
+  reach once both scripts ran. `onOpenUrl` gives a link that arrives while a listener is registered to the listeners registered then and keeps
+  no copy; a link that arrives while none is registered is kept (the last sixteen) and given to the first listener added, then dropped, so
+  a component that mounts again does not act on it again. The gate files and the `site` template's `index.js` change, so the bundle hash of a
+  built site and the template's frozen CID change; a site built earlier keeps the page it carries.
 - `check` and `build` stay quiet about what a framework's own build always holds, so a line that is left is one the developer can act on.
   The hint about servers that scripts name lists `https://` addresses that start a string (`fetch("https://api.acme.dev/v1")`,
   `const API = "https://api.acme.dev"`) and leaves out an address in the middle of a string, the value of an `href` or `link`, and the
@@ -259,7 +269,9 @@ All notable changes to this repository are recorded here. The format follows
   not write (`async`, or inserted by another script) holds nothing: the hold counts only where the element its write makes is there, and
   a gate that cannot hold the site shows the card, as one loaded after the document was parsed now does too, in place of drawing the full page
   over a site that is running. A held page that nobody can see (a style of the visitor's own or of the site hides it or its `<html>`, or something
-  took it out of the document) starts the site as Continue does, once. The card goes into the document after `<body>` once it has been
+  took it out of the document) starts the site as Continue does, once; a browser that reads only the older option names of `checkVisibility`
+  (Chromium 105 to 120, Firefox 106 to 124) sees a page at no opacity or with `visibility: hidden` too, since it is asked with the names of
+  both generations. The card goes into the document after `<body>` once it has been
   read, and puts itself back up to three times when a page that renders the whole document, or a new `<html>`, takes it out; its own close
   button still closes it. The held text of the site is hidden the moment it is written, so no source shows before the page, and the links of
   the page open where they are whatever `<base target>` the site has. Open in Orivon, Try again and Download Orivon are made from the address

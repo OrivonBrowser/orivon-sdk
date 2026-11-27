@@ -1,8 +1,8 @@
 # `gate/`: the page a visitor without Orivon sees
 
 A built Web3site carries these files so that a visitor whose browser is not Orivon is told what the site needs and can open it in Orivon, in place of a
-page that cannot run. MIT-licensed, like the rest of `@orivon/site`. **Provisional**: it is tested
-against a fake page and in Chromium, Firefox and WebKit (section Tests). The wait before "Did Orivon open?" is 2.5 s (`WAIT_MS` in `core.js`) and
+page that cannot run. Inside Orivon, and in a frame, the gate does nothing. MIT-licensed, like the rest of `@orivon/site`. **Provisional**: it is tested
+against a fake page and in Chromium, Firefox and WebKit ([Tests](#tests)). The wait before "Did Orivon open?" is 2.5 s (`WAIT_MS` in `core.js`) and
 `MEASURED`, the rows where the download starts by itself, is empty: no browser and system is measured against a real Orivon yet.
 `orivon-sdk build` copies these files into a built site and places the tags and the `noscript.html` text in every page, as the next section says.
 
@@ -82,13 +82,20 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 
 ## What it stores, and the two addresses
 
-- **Stored:** `sessionStorage['orivon-gate:state:<mount>']` is `continue` or `closed`, where `<mount>` is the path-gateway path of the site (so two sites on
-  one gateway origin stay apart) or `data-mount`. Where session storage throws, the same key is kept as a marker in `history.state`, which a reload keeps; an
-  object the site put there stays beside it. Nothing else is stored, and no cookie is set.
-- **The link:** `orivon:open?u=<the address, encoded once>`. core.js predicts what the browser's parser refuses (an escaped slash, a backslash, a dot
-  segment, more than 2048 characters) and gives up one part at a time: the whole address, without the fragment, without the query, the name alone, no link.
-- **The download address:** `https://latest.orivonstack.com/#open=<the very value the link carries>`, or the address alone with no link. It is followed in the
-  same tab through a link with `rel="noreferrer"` and `referrerpolicy="no-referrer"`, so the download page is not told which site sent the visitor.
+- **Stored:** `sessionStorage['orivon-gate:state:<mount>']` is `continue` or `closed`, where `<mount>` is the path-gateway path of the site or `data-mount`.
+  The mount keeps two sites on one gateway origin apart as a convenience, not a boundary: another page of that origin can write the choice. Where session
+  storage throws, the same key is kept as a marker in `history.state`, which a reload keeps; an object the site put there stays beside it. Nothing else is
+  stored, and no cookie is set.
+- **The address handed over** is the one the visitor is on when it maps (`<name>.eth.limo`, `.eth.link`, a subdomain or path IPFS or IPNS gateway, an IPNS name
+  that is a `.eth` name as that name, a `.eth` host), else `data-address`, with the path, query and fragment, and without the mount.
+- **The link:** `orivon:open?u=<the address, encoded once>`: the whole address the visitor is on, query and fragment included, handed to the visitor's own
+  computer. core.js predicts what the browser's parser refuses (an escaped slash, a backslash, a dot segment, more than 2048 characters) and gives up one
+  part at a time: the whole address, without the fragment, without the query, the name alone, no link.
+- **The download address:** `https://latest.orivonstack.com/#open=<name and path>`, or the address alone with no link. The value is the name (`name.eth`,
+  `ipfs://<cid>`, `ipns://<name>`) and the path, never the query or the fragment, which hold keys and tokens and the download page is another party's.
+  It is followed in the same tab through a link with `rel="noreferrer"` and `referrerpolicy="no-referrer"`.
+- **A path gateway:** an escape of a letter, a digit or one of `-._~` in the name after `/ipfs/` or `/ipns/` is read as that
+  character (`/ipfs/bafy%61.../`, which Firefox and Safari keep as written). Nothing else is decoded, so no separator can appear.
 
 ## What it never does
 
@@ -97,37 +104,13 @@ It writes no markup as text, runs no text as code, leaves nothing on `window`, l
 opened. An exception (a refused shadow root, a missing first script, a page that cannot be written to) leaves the site loading as if the gate were absent; an
 exception after the site was held starts the site through Continue.
 
-## Why two scripts
+## The two scripts
 
-A site that carries the gate is not rebuilt when Orivon changes, and one file of at most 500 lines cannot hold the decisions and the page. `core.js` waits for
-one event on the document, `orivon-gate:core`, and puts its frozen functions in the `detail.core` of the first one; `gate.js` dispatches it, and the
-listener removes itself.
-
-## What `core.js` holds
-
-| Function | What it answers |
-|---|---|
-| `decide(facts)` | Nothing, the page or the card: inside Orivon or not, framed or not, the mode, what the tab remembers |
-| `targetOf(place, config)` | The address to hand Orivon: the one the visitor is on when it maps (`.eth.limo`, `.eth.link`, a subdomain or path IPFS or IPNS gateway, a `.eth` host), else `data-address`, with path, query and fragment, without the mount |
-| `linkFor(target)`, `downloadFor(link)` | The link, degrading as above, and the download address carrying the same value |
-| `reduce`, `createMachine` | The states `idle`, `opening`, `opened`, `not-installed` and `unsure`, and the reducer joined to a timer |
-| `WORDS`, `viewOf` | The words (English only) and what each state shows, for a phone and for no link |
-| `createMemory` | What a tab remembers, under a key that holds the mount, with the history marker |
+`core.js` defines the functions and waits for one event on the document, `orivon-gate:core`, whose `detail` is an object; `gate.js` dispatches it and finds the
+functions at `detail.core`. The first event is the last: once both scripts have run once, the listener has removed itself, so the functions are out of reach of
+the site's own scripts. Where `gate.js` does not load, or `core.js` loads twice, a listener stays: the functions are frozen and hold no state. Why there are
+two, and what each function of `core.js` answers: [`../tests/README.md`](../tests/README.md#why-two-scripts).
 
 ## Tests
 
-`packages/site/tests/gate-*.test.ts` run the served files as they are: core.js in a realm that holds a fake document, gate.js in a fake page (`gate-dom.ts`),
-`gate-served.test.ts` holds what each served file may not contain, and `gate-parity.test.ts` checks every link the gate emits against the browser's own
-link parser from an Orivon checkout (`ORIVON_MVP_ROOT`, else `~/git/orivon-mvp`; without one it is skipped and says so).
-
-`packages/site/tests/browser/` runs them in real Chromium, Firefox and WebKit against a small site served from a loopback port (`site.ts`), driven with
-Playwright. The repository does not carry the driver: `ORIVON_GATE_DRIVER` names the folder of a `playwright-core` package (its own
-`PLAYWRIGHT_BROWSERS_PATH` holds the engines), and without it every browser test is skipped with a line saying so.
-
-```sh
-ORIVON_GATE_DRIVER=<folder of playwright-core> npx vitest run packages/site/tests/browser --maxWorkers=1
-```
-
-`ORIVON_GATE_ENGINES=chromium,firefox,webkit` limits the engines (`chromium-full` is the whole browser, which holds a tab behind its own prompt after an
-`orivon:` link, so only tests that never press Open in Orivon belong to it), `ORIVON_GATE_SHOTS=<folder>` takes a PNG per state and
-`ORIVON_GATE_FACTS=<file>` collects what an engine did where that is a finding, not a pass.
+The fake-page tests and the Chromium, Firefox and WebKit tests, and how to run them: [`../tests/README.md`](../tests/README.md#tests).
