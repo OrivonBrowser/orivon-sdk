@@ -67,9 +67,11 @@ describe('what check says of a tree that holds the visitor page', () => {
   it('says the same of the pages with the tags and the text as of the pages without them: only what a page of the project says', async () => {
     const off = await pagesBuilt('off')
     const placed = await pagesBuilt({ address: 'mysite.eth' })
+    // A finding names its line in the page `check` read, which the visitor page's tags push down.
+    const unplaced = (ran: Awaited<ReturnType<typeof run>>): typeof ran => ({ ...ran, out: ran.out.map((line) => line.replace(/\bon line \d+/, 'on line N')) })
     const without = await run(off.root, ENV, 'check')
     expect(without.out.filter((line) => /^(?:problem|warning|hint) /.test(line)).length).toBeGreaterThan(0)
-    expect(await run(placed.root, ENV, 'check')).toEqual(without)
+    expect(unplaced(await run(placed.root, ENV, 'check'))).toEqual(unplaced(without))
   })
 
   it('still reads a script of the project\'s own that names a server, beside the visitor page\'s files', async () => {

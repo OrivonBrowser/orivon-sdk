@@ -184,7 +184,7 @@ describe('site-routing.md, what preview prints and which Orivon the table is', (
 
   it('says `preview` names, once, the file a page asked for below a route that the site holds nearer the root, and `build` writes its own addresses to match each page', async () => {
     const text = await page()
-    for (const part of ['`preview` says so once when it answers that 404 for a file the site holds nearer the root', 'from the root for a page whose own files are, and relative for every other ([what it writes](visitor-page.md#what-build-writes))']) expect(text, part).toContain(part)
+    for (const part of ['`preview` says once, when it answers 404 for a file the site holds nearer the root, that a page asked for its relative files below that address', 'from the root for a page whose own files are, and relative for every other ([what it writes](visitor-page.md#what-build-writes))']) expect(text, part).toContain(part)
     expect(nearerFile(MAIN, '/inbox/assets/app.js', new Headers())).toBe('assets/app.js')
     expect(nearerFile(MAIN, '/inbox/42/docs/a%20b.css?v=1', new Headers())).toBe('docs/a b.css')
     expect(nearerFile(MAIN, '/inbox/missing.js', new Headers())).toBeUndefined()
@@ -192,8 +192,8 @@ describe('site-routing.md, what preview prints and which Orivon the table is', (
   })
 
   it('says `dev` passes every address but the manifest through to the dev server, as the page of the commands says', async () => {
-    expect(await read('docs/cli-site.md')).toContain('passes the rest through')
-    expect(await read('docs/cli-site.md')).toContain('answers `/.well-known/orivon.json` from the manifest source')
+    expect(await read('docs/site-dev.md')).toContain('passes the rest through')
+    expect(await read('docs/site-dev.md')).toContain('answers `/.well-known/orivon.json` from the manifest source')
     expect(await page()).toContain('`orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does')
   })
 
@@ -206,23 +206,53 @@ describe('site-routing.md, what preview prints and which Orivon the table is', (
   })
 })
 
-describe('site-routing.md, relative addresses', () => {
+describe('site-routing.md, addresses from the root and relative addresses', () => {
+  it('asks for a file from the root of the site at every depth, and for a relative one beside the route, which the site answers 404 at two parts', async () => {
+    const asked = (route: string, address: string): string => new URL(address, `${ORIGIN}${route}`).pathname
+    expect(asked('/inbox/42', '/assets/app.js')).toBe('/assets/app.js')
+    expect(asked('/about', './assets/app.js')).toBe('/assets/app.js')
+    expect(asked('/inbox/42', './assets/app.js')).toBe('/inbox/assets/app.js')
+    expect(ask(MAIN, '/assets/app.js').status).toBe(200)
+    expect(ask(MAIN, '/inbox/assets/app.js').status).toBe(404)
+    expect(ask(MAIN, '/inbox/42', PAGE_LOAD)).toMatchObject({ status: 200, file: { relative: 'index.html' } })
+    const text = await page()
+    for (const part of ['(`/assets/app.js`, what Vite, Next.js, Nuxt and Astro write with no setting)', 'Seen with a Vite project and React Router, routes `/`, `/about` and `/inbox/42`, typed, reloaded and by a click, in `preview` and installed.', 'With relative addresses (`./assets/app.js`) only a route of one part works', 'A route of two parts was not run with another framework\'s build, nor through `dev`.', 'At `/inbox/42` the address `./assets/app.js` is read as `/inbox/assets/app.js`, a file the site lacks and answered 404 to a script']) expect(text, part).toContain(part)
+  })
+
+  it('says what the browser is not sent, and that a gateway path leaves the site for an address from the root and showed no route of a history router with either kind', async () => {
+    expect(words.fwViteRouting).toContain('hash routing (/#/inbox/42) keeps its route after the #, which no server is sent, so it needs no rule anywhere')
+    expect(words.fwViteRouting).toContain("under a gateway's /ipfs/<cid>/ no history router showed a route with either kind of address")
+    const text = await page()
+    expect(text).toContain('what follows the `#` never reaches a server, so the root is answered and your router reads it, with either kind of address')
+    expect(text).toContain('a history router showed no route with either kind of address (seen with Kubo 0.43.2, Vite and React Router: the router has none for `/ipfs/<cid>/`). A hash router under a path was not run.')
+    expect(text).toContain('an address from the root leaves the site: the file is not found and the page stays blank')
+    expect(new URL('/assets/app.js', `${ORIGIN}/ipfs/bafy/`).pathname).toBe('/assets/app.js')
+  })
+
+  it('says `check` hints at a relative entry for a project with a `build`, and links the pages that hold the costs and the deep link', async () => {
+    const text = await page()
+    expect(text).toContain('`check` hints at it for a project with a `build` ([site-checking.md](site-checking.md#the-other-findings))')
+    expect(words.reachEntryRelative('./assets/app.js', 6)).toContain('(section Addresses of scripts and style sheets of docs/site-routing.md of the SDK)')
+    expect(text).toContain('[site-frameworks.md](site-frameworks.md#opening-under-a-path) says what each costs')
+    expect(text).toContain('[site-publishing.md](site-publishing.md#deep-links-in-another-browser)')
+  })
+
   /** Per framework row: how the page names the setting, and the words of the row the page's cell must be made of. */
   const SETTINGS: Record<string, { shown: string, fragments: readonly string[] }> = {
-    next: { shown: "`output: 'export'` and `assetPrefix: '.'` in `next.config.*`, the second for the production build only", fragments: ["output: 'export'", "assetPrefix: '.'", 'next.config.*', 'for the production build only'] },
-    nuxt: { shown: '`NUXT_APP_BASE_URL=./` in the environment of the build', fragments: ['NUXT_APP_BASE_URL=./'] },
-    sveltekit: { shown: '`@sveltejs/adapter-static`, with `paths.relative` left at its default, `true`', fragments: ['@sveltejs/adapter-static', 'paths.relative'] },
+    next: { shown: "`assetPrefix: '.'` in `next.config.*`, for the production build only", fragments: ["assetPrefix: '.'", 'for the production build only'] },
+    nuxt: { shown: 'none that opens it under a path: `NUXT_APP_BASE_URL=./` in the environment of the build writes relative addresses and the site works at the root of an origin only', fragments: ['NUXT_APP_BASE_URL=./', 'root of an origin'] },
+    sveltekit: { shown: '`paths.relative` left at its default, `true`', fragments: ['paths.relative'] },
     astro: { shown: "`build: { assetsPrefix: '.' }` in `astro.config.*`", fragments: ["assetsPrefix: '.'", 'astro.config.*'] },
-    'react-router': { shown: "`ssr: false` in `react-router.config.ts` and `base: './'` in `vite.config.ts`", fragments: ['ssr: false', 'react-router.config.ts', "base: './'", 'vite.config.ts'] },
+    'react-router': { shown: "`base: './'` in `vite.config.ts`", fragments: ["base: './'", 'vite.config.ts'] },
     gatsby: { shown: 'none: Gatsby documents `pathPrefix` for a sub-path only', fragments: ['pathPrefix'] },
     angular: { shown: '`<base href="./">` in `src/index.html`', fragments: ['<base href="./">', 'src/index.html'] },
     cra: { shown: '`"homepage": "."` in `package.json`', fragments: ['"homepage": "."', 'package.json'] },
-    parcel: { shown: '`--public-url ./` in the build command', fragments: ['--public-url ./'] },
+    parcel: { shown: '`--public-url ./` passed in the build command', fragments: ['--public-url ./', 'in the build command'] },
     vite: { shown: "`base: './'` in `vite.config.*`", fragments: ["base: './'", 'vite.config.*'] },
     plain: { shown: 'every address written without a leading slash', fragments: ['without a leading slash'] }
   }
 
-  it('has one row for each framework `init` knows, in the order `init` has them, each cell made of the words of its row', async () => {
+  it('has one row for each framework `init` knows, in the order `init` has them, each cell made of the words of the part of its row about opening under a path', async () => {
     const text = await page()
     expect(Object.keys(SETTINGS)).toEqual(FRAMEWORKS.map((row) => row.id))
     let from = 0
@@ -234,9 +264,10 @@ describe('site-routing.md, relative addresses', () => {
       from = at
       for (const fragment of setting.fragments) {
         expect(setting.shown, row.id).toContain(fragment)
-        expect(row.relative, row.id).toContain(fragment)
+        expect(row.underPath, row.id).toContain(fragment)
       }
     }
+    expect(text).toContain('| Framework | Setting that makes asset addresses relative |')
   })
 
   it('names the rows `init` does not confirm', async () => {
@@ -246,18 +277,18 @@ describe('site-routing.md, relative addresses', () => {
   })
 
   /** A framework row, the part of it that says a thing, and the sentence of the page that says it. */
-  const MEASURED: readonly (readonly [id: string, part: 'relative' | 'routing', said: string, sentence: string])[] = [
-    ['next', 'relative', "with no assetPrefix every _next address is root-absolute, and the site works at the root of an origin (a name) and not under a path (a gateway's /ipfs/<cid>/)", 'Next.js with no `assetPrefix`'],
-    ['astro', 'relative', "with no setting the site works at the root of an origin (a name) and not under a path (a gateway's /ipfs/<cid>/)", 'Astro with no setting'],
-    ['nuxt', 'relative', 'makes the site work at the root of an origin (a name); under a path', 'Nuxt works at the root of an origin only'],
-    ['nuxt', 'relative', 'so a later chunk and a reload answer 404 and the site does not work there', 'Nuxt works at the root of an origin only'],
-    ['next', 'relative', 'a page at the root of the site, or one that is a file beside _next/ (about.html), finds its files', 'a page that is a file beside the asset folder (`about.html` beside `_next/`)'],
-    ['next', 'routing', "with assetPrefix: '.' a page in a folder (about/index.html, which trailingSlash: true writes) is blank", 'A page in a folder is blank'],
-    ['next', 'routing', 'leave trailingSlash at its default, false, and Next writes about.html beside _next/', 'leave `trailingSlash` at its default, `false`'],
-    ['astro', 'relative', 'and a page in a folder (about/index.html) is blank', 'A page in a folder is blank'],
-    ['astro', 'routing', "build.format: 'file' writes about.html, which works with assetsPrefix: '.', and 'directory', the default, writes about/index.html, which does not", "`build.format: 'file'`, which writes `about.html`"],
-    ['next', 'relative', 'addresses of public/ files written in components (/next.svg) and the icon stay root-absolute', '`public/` file named in a component'],
-    ['astro', 'relative', 'addresses a page writes itself (/favicon.svg) stay root-absolute', '`public/` file named in a component']
+  const MEASURED: readonly (readonly [id: string, part: 'underPath' | 'routing', said: string, sentence: string])[] = [
+    ['next', 'underPath', "with no assetPrefix every _next address is root-absolute, and the site works at the root of an origin (a name) and not under a path (a gateway's /ipfs/<cid>/)", 'Next.js with no `assetPrefix`'],
+    ['astro', 'underPath', "with no setting the site works at the root of an origin (a name) and not under a path (a gateway's /ipfs/<cid>/)", 'Astro with no setting'],
+    ['nuxt', 'underPath', 'makes the site work at the root of an origin (a name) and does not open it under a path', 'Nuxt works at the root of an origin only'],
+    ['nuxt', 'underPath', 'so a later chunk and a reload answer 404', 'Nuxt works at the root of an origin only'],
+    ['next', 'underPath', 'a page at the root of the site, or one that is a file beside _next/ (about.html), finds its files', 'a page that is a file beside the asset folder (`about.html` beside `_next/`)'],
+    ['next', 'underPath', 'a page in a folder (about/index.html, which trailingSlash: true writes) is blank', 'A page in a folder is blank'],
+    ['next', 'underPath', 'leave trailingSlash at its default, false, and Next writes about.html beside _next/', 'leave `trailingSlash` at its default, `false`'],
+    ['astro', 'underPath', 'and a page in a folder (about/index.html) is blank', 'A page in a folder is blank'],
+    ['astro', 'underPath', "about.html, which build.format: 'file' writes where the default, 'directory', writes about/index.html", "`build.format: 'file'`, which writes `about.html`"],
+    ['next', 'underPath', 'addresses of public/ files written in components (/next.svg) and the icon stay root-absolute', '`public/` file named in a component'],
+    ['astro', 'underPath', 'addresses a page writes itself (/favicon.svg) stay root-absolute', '`public/` file named in a component']
   ]
 
   it.each(MEASURED)('says of %s what its %s clause says: %s', async (id, part, fragment, sentence) => {
@@ -271,11 +302,5 @@ describe('site-routing.md, relative addresses', () => {
     expect(asked).toBe('/about/_astro/page.js')
     expect(ask(MAIN, asked).status).toBe(404)
     expect(new URL('./_astro/page.js', `${ORIGIN}/contact.html`).pathname).toBe('/_astro/page.js')
-    expect(new URL('/assets/app.js', `${ORIGIN}/ipfs/bafy/`).pathname).toBe('/assets/app.js')
-  })
-
-  it('tells a hash route from a history route in the words `init` uses', async () => {
-    expect(words.fwViteRouting).toContain('hash routing (/#/about) works however it is opened')
-    expect(await page()).toContain('works however the site is opened')
   })
 })

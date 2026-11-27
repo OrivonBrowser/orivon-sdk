@@ -1,7 +1,8 @@
 // The server `preview` runs: one loopback port, GET and HEAD, every answer decided by `answerRequest` and every file read from
 // the list the folder was walked into when it started, never from a path the request wrote. What a request names can only pick
 // among those files; a file that is no longer what was walked (gone, a link, moved outside the folder) is refused as one. A
-// request is answered only when it is addressed to a loopback name: the folder is a site that is not published yet.
+// request is answered only when it is addressed to a loopback name and is not another site's page asking for anything but a page:
+// the folder is a site that is not published yet.
 import { createReadStream } from 'node:fs'
 import { lstat, realpath } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -9,7 +10,7 @@ import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:
 import { isAbsolute, relative, sep } from 'node:path'
 import { pipeline } from 'node:stream'
 import type { BundleFile } from '../bundle/walk.ts'
-import { hostRefusal } from '../host-guard.ts'
+import { requestRefusal } from '../host-guard.ts'
 import * as words from '../words.ts'
 import { answerRequest, nearerFile } from './answer.ts'
 import type { Held } from './answer.ts'
@@ -80,7 +81,7 @@ async function respond (held: Held, inside: string, port: number, req: IncomingM
   const method = req.method ?? ''
   const target = req.url ?? ''
   const line = (status: number, file?: string, why?: string): string[] => [words.previewRequest(method, target, status, file, why)]
-  const refusal = hostRefusal(req.rawHeaders, { foreign: words.previewForeignHost, none: words.previewNoHost })
+  const refusal = requestRefusal(req.rawHeaders, { foreign: words.previewForeignHost, none: words.previewNoHost, crossSite: words.previewCrossSite })
   if (refusal !== undefined) {
     req.resume()
     send(res, 403, { 'content-type': TEXT, 'cache-control': 'no-store', connection: 'close' }, method === 'HEAD' ? undefined : refusal.sentence)

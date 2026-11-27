@@ -1,6 +1,7 @@
 // The addresses a page and a style sheet name, each with the line it is written on and what loading it means. A page is read by `readPage`
 // (so a comment, a `<template>` and the markup of another namespace hold none); a style sheet by `cssAddresses`, and so is the text of
 // a `<style>` element and of a `style` attribute.
+import { isFittedFile } from '../bundle/page.ts'
 import { readPage } from '../bundle/page-read.ts'
 import type { PageElement } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
@@ -35,13 +36,12 @@ const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\
 
 /**
  * What `build` writes of its own into a page, in either form (`/orivon-gate/gate.js`, or `../` for each folder down): the visitor page's two
- * scripts, the link to the manifest, and the files that hold a moved inline script or a page's handlers (`index.inline.<hash>.js`, from the root or
- * beside the page). They are the SDK's, not the page's own addresses, so no rule that reads the page's own files counts them.
+ * scripts, the link to the manifest, and the files that hold a moved inline script or a page's handlers (`isFittedFile`, from the root or beside the
+ * page). They are the SDK's, not the page's own addresses, so no rule that reads the page's own files counts them.
  */
-const OWN_SCRIPT = new RegExp(`^(?:/|(?:\\.\\./)*)${escaped(VISITOR_FOLDER)}/(?:core|gate)\\.js$`)
-const OWN_MOVED = /(?:^|\/)[^/]*\.(?:inline|handlers)\.[0-9a-f]{12}\.js$/
-const OWN_LINK = new RegExp(`^(?:/|(?:\\.\\./)*)${escaped(MANIFEST_PATH)}$`)
-const isOwn = (address: string, use: Use): boolean => (use === 'script' && (OWN_SCRIPT.test(address) || OWN_MOVED.test(address))) || (use === 'link' && OWN_LINK.test(address))
+const OWN_SCRIPT = new RegExp(`^(?:/|(?:\\./|\\.\\./)*)${escaped(VISITOR_FOLDER)}/(?:core|gate)\\.js$`)
+const OWN_LINK = new RegExp(`^(?:/|(?:\\./|\\.\\./)*)${escaped(MANIFEST_PATH)}$`)
+const isOwn = (address: string, use: Use): boolean => (use === 'script' && (OWN_SCRIPT.test(address) || isFittedFile(address))) || (use === 'link' && OWN_LINK.test(address))
 
 /** The `rel` values of an icon, which a page shows. */
 const ICONS = new Set(['icon', 'apple-touch-icon', 'apple-touch-icon-precomposed', 'mask-icon'])
@@ -164,3 +164,12 @@ export function isRootAddress (address: string): boolean {
   const trimmed = address.replace(LEADING_SPACE, '')
   return trimmed.startsWith('/') && trimmed[1] !== '/' && trimmed[1] !== '\\'
 }
+
+/** Whether an address is written beside its page: not from the root or another host, and with no scheme (`data:`, `https:`). */
+export function isRelativeAddress (address: string): boolean {
+  const text = address.replace(LEADING_SPACE, '').replace(/[\t\n\r]/g, '')
+  return text !== '' && !/^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(text)
+}
+
+/** Whether a `<base href>` takes every relative address of its page to the root or to another host, so that the page's own files are no longer written beside it. */
+export const baseLeavesPage = (href: string | undefined): boolean => href !== undefined && /^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(href.replace(LEADING_SPACE, ''))

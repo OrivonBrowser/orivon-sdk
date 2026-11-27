@@ -8,6 +8,7 @@ import { carriesVisitor, visitorNoscript } from '../src/bundle/visitor.ts'
 import { missingFileFindings } from '../src/rules/reach-missing.ts'
 import { pageReferences } from '../src/rules/reach-refs.ts'
 import { diskSite } from '../src/site.ts'
+import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { ENV, handBuilt, snapshotOf, treeOf } from './build-support.ts'
 
@@ -125,10 +126,14 @@ describe('check, for a tree whose tags are in either form', () => {
   const bare = (code: string, prefix: string): string => page(`${code}${own(prefix)}`).replace(/ *<link rel="icon"[^\n]*\n/, '')
   const SDKS = /(?:^|[^\w.])\/(?:orivon-gate|\.well-known)\/|\.(?:inline|handlers)\.[0-9a-f]{12}\.js/
 
+  /** A hint as `checked` reads it, with the line number, which the visitor page's lines move, left out. */
+  const said = (sentence: string): string => `hint index.html: ${sentence.replace(/on line \d+/, 'on line N')}`
+  const OWN_FIRST = '/assets/index-DGNrK5qb.js'
+
   it.each([['no script of its own ahead of the module script', ''], ['an inline script ahead of it, which build moves into a file', INLINE]])('names the page\'s own first address in what it says of a site written from the root, never the visitor page\'s tags, the manifest link or a moved file, with %s', async (_with, code) => {
     const ran = await checked(await built({ 'index.html': bare(code, '/'), ...ASSETS }))
-    const lines = ran.out.filter((line) => line.startsWith('index.html:') || /^(?:hint|warning) index\.html:/.test(line))
-    expect(lines.some((line) => line.includes('"/assets/index-DGNrK5qb.js"') || line.includes('/assets/index-DGNrK5qb.js')), ran.out.join('\n')).toBe(true)
+    expect(ran.out, ran.out.join('\n')).toContain(said(words.reachFromRoot(OWN_FIRST, 0)))
+    expect(ran.out.filter((line) => /writes its addresses from the root/.test(line))).toHaveLength(1)
     expect(ran.out.filter((line) => SDKS.test(line)), ran.out.join('\n')).toEqual([])
   })
 
@@ -139,9 +144,9 @@ describe('check, for a tree whose tags are in either form', () => {
 
   it.each([['relative own files', ''], ['relative own files and an inline script ahead of them', INLINE]])('names, in what it says of an entry page that loads its files relatively, the page\'s own first address and none the SDK wrote, a page with %s', async (_with, code) => {
     const ran = await checked(await built({ 'index.html': bare(code, './'), ...ASSETS }))
-    const hints = ran.out.filter((line) => /entry page/.test(line))
-    expect(hints.filter((line) => SDKS.test(line)), ran.out.join('\n')).toEqual([])
-    for (const line of hints) expect(line, ran.out.join('\n')).toContain('./assets/index-DGNrK5qb.js')
+    expect(ran.out, ran.out.join('\n')).toContain(said(words.reachEntryRelative('./assets/index-DGNrK5qb.js', 0)))
+    expect(ran.out.filter((line) => /entry page/.test(line))).toHaveLength(1)
+    expect(ran.out.filter((line) => SDKS.test(line)), ran.out.join('\n')).toEqual([])
   })
 
   it('finds a page whose tags lead to a file the folder lacks, in either form, and names the file', async () => {

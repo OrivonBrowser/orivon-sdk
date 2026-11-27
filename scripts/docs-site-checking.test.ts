@@ -47,9 +47,10 @@ beforeAll(async () => {
   start('changed', runCheck({ 'index.html': sitePage(), '/orivon.json': '{}', '/out/build.json': STALE_RECORD }, { config: BUILD }))
   start('unfinished', runCheck({ 'index.html': sitePage(), '/orivon.json': '{}', '/out/build.json': UNFINISHED_RECORD }, { config: BUILD }))
   start('noLink', runCheck({ 'index.html': '<!doctype html>\n<title>x</title>\n<p>hi\n' }))
-  start('other', runCheck({ 'index.html': sitePage('', '<img src="/a.png">'), '_redirects': '/ /index.html', 'x.js': 'a', 'x.js.gz': 'b', 'm.js': 'c', 'm.js.map': 'd'.repeat(400) }))
+  start('other', runCheck({ 'index.html': sitePage('', '<img src="/a.png">'), '_redirects': '/ /index.html', 'CNAME': 'example.com', 'x.js': 'a', 'x.js.gz': 'b', 'm.js': 'c', 'm.js.map': 'd'.repeat(400) }))
   const icon = '<img src="/a.png">'
   start('roots', runCheck({ 'index.html': sitePage('', icon), 'about.html': sitePage('', icon) }))
+  start('links', runCheck({ 'index.html': sitePage('', '<a href="/about">about</a>'), 'about.html': sitePage('', '<a href="/">home</a>') }))
   start('unlisted', runCheck({ 'index.html': sitePage(), 'x.js': 'a' }, { unlisted: true }))
   start('warned', runCheck({ 'index.html': sitePage('<script type="speculationrules">{}</script>', '<a href="javascript:void(0)">x</a>') }))
   start('unchecked', runCheck({ 'index.html': sitePage('', '<img src="./nothing.png"><img src="wss://live.acme.dev/a.png">') }))
@@ -57,6 +58,8 @@ beforeAll(async () => {
   start('carrier', runCheck({ 'index.html': sitePage(gateTags), 'orivon-gate/core.js': 'a', 'orivon-gate/gate.js': 'b' }, { config: { sdk: 1 } }))
   const made = runBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>x</title>\n<script>window.cart = []</script>\n<script>window.total = 0</script>\n</head>\n<body></body>\n</html>\n' })
   jobs.push(made.then((one) => { built = one.built; ran['built'] = one.checked }))
+  const relativeEntry = runBuilt({ 'index.html': sitePage('<script type="module" src="./assets/app.js"></script>'), 'assets/app.js': 'a' })
+  jobs.push(relativeEntry.then((one) => { ran['relativeEntry'] = one.checked }))
   start('integration', runCheck({ 'index.html': sitePage() }, { config: { sdk: 1 }, manifest: { integrations: [{ type: 'search', id: 'engine', name: 'Engine', url: 'https://search.acme.dev/?q=%s' }] } }))
   await Promise.all(jobs)
 }, 120_000)
@@ -174,21 +177,35 @@ describe('site-checking.md, levels and exit codes', () => {
     for (const left of ['the middle of a string', 'the value of an `href` or `link`', 'https://react.dev/errors/', 'a host the site never fetches from needs nothing']) expect(text, left).toContain(left)
   })
 
-  it('says an address that several files write once for all of them, with the first three files', async () => {
-    expect(lines('roots').filter((line) => line.startsWith('warning '))).toHaveLength(1)
-    expect(section(await page('site-checking'), 'The other findings')).toContain('once for all of them, with the first three files')
+  it('says the addresses from the root once for the whole site, with the first address, its file and its line, as a hint and never a warning', async () => {
+    expect(lines('roots').filter((line) => /^(?:warning|hint) /.test(line))).toEqual([lineOf('roots', /^hint about\.html: this site writes its addresses from the root, the first, "\/a\.png", on line 8: /)])
+    expect(lines('roots').filter((line) => line.startsWith('warning '))).toEqual([])
+    expect(ran['roots']?.code).toBe(0)
+    expect(section(await page('site-checking'), 'The other findings')).toContain('A site that writes its addresses from the root is said once for the whole site, with the first address, its file and its line')
+  })
+
+  it('counts no link of a page for an address from the root, and says nothing of a project with no build for its entry page', async () => {
+    expect(lines('links').filter((line) => /^(?:warning|hint|problem) /.test(line))).toEqual([])
+    expect(lines('relativeEntry').filter((line) => /^hint index\.html: the entry page loads/.test(line))).toHaveLength(1)
+    expect(lines('roots').some((line) => line.includes('the entry page loads'))).toBe(false)
+    const text = section(await page('site-checking'), 'The other findings')
+    expect(text).toContain("a page's own links (`<a href=\"/about\">`) are not counted")
+    expect(text).toContain('a project with no `build` is not asked')
+    expect(text).toContain('answered with the entry, which then asks for its own files below that address and gets none')
   })
 
   it('lists the levels of the other findings as the command prints them', async () => {
     const table = rows(section(await page('site-checking'), 'The other findings'))
     const found: Record<string, [string, RegExp][]> = {
       'A page with no `<link rel="orivon-manifest">`': [['noLink', /has no <link rel="orivon-manifest"/]],
-      'An address that begins with `/`, or a `<base href="/">`': [['other', /1 address begins with "\/"/], ['roots', /in each of 2 files/]],
+      'A site that writes its addresses from the root, or a `<base href="/">`': [['other', /^hint index\.html: this site writes its addresses from the root, the first, "\/a\.png"/], ['roots', /^hint about\.html: this site writes its addresses from the root/]],
+      'An entry page of a project with a `build` whose own scripts or style sheets are relative addresses': [['relativeEntry', /^hint index\.html: the entry page loads its own scripts or style sheets by relative addresses, the first, ".\/assets\/app\.js", on line 6/]],
       'A page in a folder, such as `about/index.html`': [['folder', /1 page stands in a folder/]],
       'A file of the folder that `assets` does not list: run `orivon-sdk hash`': [['unlisted', /x\.js is in the site folder but not in assets: run orivon-sdk hash/]],
       'A page that loads the visitor page while a file of its five is not in the folder: copy it again from `@orivon/site`': [['carrier', /^warning index\.html: loads the visitor page, whose five files are copied together from the gate\/ folder of @orivon\/site, and orivon-gate\/gate\.css is not in the site folder/]],
       'A project with a `build` whose `gate` names no `address`, so a visitor on an ordinary domain is never offered "Open in Orivon"': [['built', /^hint orivon-sdk\.json: gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon/]],
-      'A file written for another host (`_redirects`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle': [['other', /^hint _redirects: /], ['other', /^hint x\.js\.gz: /], ['other', /source maps \(\.map files\)/]]
+      'A file written for another host (`netlify.toml`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle': [['other', /^hint CNAME: /], ['other', /^hint x\.js\.gz: /], ['other', /source maps \(\.map files\)/]],
+      '`_redirects`, which Orivon does not read': [['other', /^hint _redirects: _redirects is not read by Orivon/]]
     }
     expect(table.map((row) => row[0])).toEqual(Object.keys(found))
     for (const [what, level] of table) {

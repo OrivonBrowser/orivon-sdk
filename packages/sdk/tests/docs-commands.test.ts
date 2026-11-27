@@ -45,9 +45,9 @@ describe('docs/cli.md, dev', () => {
   it('lists --no-run in the words cli-site.md uses, for a project with a build and a dev section, and says any other project is exit 2', async () => {
     const said = 'starts nothing: a dev server you started is expected at `dev.url`, and Ctrl+C closes the proxy only'
     expect(dev).toContain(`**\`--no-run\`:** ${said}`)
-    expect(read('docs/cli-site.md')).toContain(said)
-    expect(dev).toContain('[cli-site.md](cli-site.md#your-dev-server)')
-    expect(hasHeading('docs/cli-site.md', 'your-dev-server')).toBe(true)
+    expect(read('docs/site-dev.md')).toContain(said)
+    expect(dev).toContain('[site-dev.md](site-dev.md)')
+    expect(hasHeading('docs/site-dev.md', 'your-dev-server')).toBe(true)
     const plain = project({ 'index.html': 'x' })
     const ran = await run(plain, { PATH: '' }, 'dev', '--no-run')
     expect(ran.code).toBe(2)
@@ -102,7 +102,7 @@ describe('packages/sdk/commands.md', () => {
 
   it('says of dev that a project with a build runs the dev server behind a proxy, which the sentence it replaces denied', () => {
     expect(page).not.toContain('that it serves none yet')
-    expect(page).toContain('(../../docs/cli-site.md#your-dev-server)')
+    expect(page).toContain('(../../docs/site-dev.md)')
   })
 
   it('leaves init to templates.md, which holds the whole of what it said', () => {

@@ -51,12 +51,12 @@ describe('check over the output of a framework', () => {
     expect(out.at(-2)).toMatch(/ · 9 problems, \d+ warnings$/)
   })
 
-  it('has no problem left once fitTree has run over the folder, and no hint, since it wrote the link', async () => {
+  it('has no problem left once fitTree has run over the folder, and no hint but the one for its addresses from the root, since it wrote the link', async () => {
     const { root, site } = projectOf('next-export', NEXT)
     expect(fitTree(site).findings).toEqual([])
     const { code, out } = await run(root, NO_ENV, 'check')
     expect(problems(out)).toEqual([])
-    expect(out.filter((line) => line.startsWith('hint '))).toEqual([])
+    expect(out.filter((line) => line.startsWith('hint '))).toEqual([`hint about/index.html: ${words.reachFromRoot('/_next/static/css/app.css', 1)}`])
     expect(code).toBe(0)
   })
 
@@ -70,11 +70,11 @@ describe('check over the output of a framework', () => {
 })
 
 describe('check over a folder a build wrote', () => {
-  it('says to run the build again, and does not ask for the link a build always writes', async () => {
+  it('says to run the build again, and does not ask for the link a build always writes, only that the entry page names its style sheet relatively', async () => {
     const { root } = projectOf('handlers', ['late.css'], true)
     const { code, out } = await run(root, NO_ENV, 'check')
     expect(problems(out)).toEqual([`problem index.html: ${words.pageHandlerAttribute(5, 'link', 'onload', true)}`, `problem index.html: ${words.pageHandlerAttribute(8, 'button', 'onclick', true)}`])
-    expect(out.filter((line) => line.startsWith('hint '))).toEqual([])
+    expect(out.filter((line) => line.startsWith('hint '))).toEqual([`hint index.html: ${words.reachEntryRelative('late.css', 5)}`])
     expect(code).toBe(1)
   })
 })

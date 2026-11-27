@@ -22,5 +22,8 @@ export const devProxyForeignHost = (host: string): string =>
 export const devProxyNoHost = `refused a request that names no host: ${ANSWERS_ONLY}`
 export const devProxyForeignOrigin = (origin: string): string =>
   `refused a WebSocket opened from ${shown(origin)}: the proxy to the dev server connects a WebSocket only for a page of its own, whose origin is http:// with ${LOOPBACK_NAMES} and the proxy's own port, or for a client that sends no origin`
+/** `mode` is the fetch mode the request names, empty when it names none. */
+export const devProxyCrossSite = (mode: string): string =>
+  `refused a request from a page of another site that was not opening a page (${mode === '' ? 'it names no fetch mode' : `its fetch mode is ${shown(mode)}`}): the proxy to the dev server answers a page of another site only when it opens a page, so nothing else that page sends reaches the dev server`
 export const devProxyTooLarge = (bytes: number): string =>
   `is more than ${String(bytes / 1024 / 1024)} MiB, as much of a page as the proxy holds to fit it, ${AS_IT_CAME}`
