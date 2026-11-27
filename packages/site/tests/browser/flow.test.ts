@@ -223,7 +223,7 @@ inBrowsers('what a visitor does', (run, engine) => {
       await visit.page.locator('orivon-gate main h1').waitFor({ state: 'visible', timeout: 20000 })
       expect(visit.site.sent[SHEET], 'the page came before the stylesheet').toBeUndefined()
       await press(visit.page, 'continue')
-      await visit.page.waitForFunction(() => (window as unknown as { __siteRan?: string[] }).__siteRan !== undefined, null, { timeout: 20000 })
+      await visit.page.waitForFunction(() => (window as unknown as { __siteRan?: string[] }).__siteRan !== undefined, null, { timeout: 20000, polling: 100 })
       expect(await ran(visit.page)).toEqual(['external'])
     })
   })
@@ -231,7 +231,8 @@ inBrowsers('what a visitor does', (run, engine) => {
   it('makes a card wait for its stylesheet, while the site runs', async () => {
     await run({ site: { attributes: CARD, delays: { [SHEET]: 'held' } } }, async (visit) => {
       await visit.open('', 'commit')
-      await visit.page.waitForFunction(() => (window as unknown as { __siteRan?: string[] }).__siteRan !== undefined, null, { timeout: 20000 })
+      // The stylesheet is held, so the engine may run no animation frame: the wait polls on a timer.
+      await visit.page.waitForFunction(() => (window as unknown as { __siteRan?: string[] }).__siteRan !== undefined, null, { timeout: 20000, polling: 100 })
       // The thing under test: nothing is drawn for longer than a page waits (3 s). The stylesheet is held, so no machine can end the wait for it.
       await pause(4500)
       expect(visit.site.sent[SHEET], 'the stylesheet had not been sent').toBeUndefined()
