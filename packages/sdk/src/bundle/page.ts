@@ -184,7 +184,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   const folder = folderOf(path)
   const base = page.elements.find((element) => element.html && element.name === 'base' && element.attrs.has('href'))
   const baseDir = base === undefined ? folder : baseFolder(base.attrs.get('href') ?? '', folder)
-  const form = options.form ?? addressFormOf(page.elements, base, baseDir)
+  const form = options.form ?? addressFormOf(page.elements, source, base, baseDir)
   const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, form, tags: new Map(), files: new Map(), found: [] }
   if (base?.open !== undefined && baseDir === undefined) note(state, base.open.start, warning(path, words.pageBaseOutside(page.lineAt(base.open.start), base.attrs.get('href') ?? '')))
 

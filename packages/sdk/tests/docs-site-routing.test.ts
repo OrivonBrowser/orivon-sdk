@@ -226,7 +226,7 @@ describe('site-routing.md, addresses from the root and relative addresses', () =
     expect(text).toContain('what follows the `#` never reaches a server, so the root is answered and your router reads it, with either kind of address')
     expect(text).toContain('a history router showed no route with either kind of address (seen with Kubo 0.43.2, Vite and React Router: the router has none for `/ipfs/<cid>/`). A hash router under a path was not run.')
     expect(text).toContain('an address from the root leaves the site: the file is not found and the page stays blank')
-    expect(text).toContain("The addresses `build` adds to a page ([which](visitor-page.md#what-build-writes)) follow the page's own scripts, else its style sheets. A page with no file of its own gets them relative, lost at `/inbox/42`: `check` hints at it, and `<base href=\"/\">` first in `<head>`, which says the site stands at the root of its address, makes `build` write them from the root.")
+    expect(text).toContain("The addresses `build` adds to a page ([which](visitor-page.md#what-build-writes)) follow the scripts the page runs, else its style sheets. A page with no file of its own gets them relative, lost at `/inbox/42`: `check` hints at it, and `<base href=\"/\">` first in `<head>`, which says the site stands at the root of its address, makes `build` write them from the root.")
     expect(new URL('/assets/app.js', `${ORIGIN}/ipfs/bafy/`).pathname).toBe('/assets/app.js')
   })
 

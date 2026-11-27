@@ -3,6 +3,7 @@
 // to the page, for every other page. `bundle-page-table.test.ts` holds the whole rule, row by row.
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
+import { beginsAtRoot, kindOfAddress } from '../src/bundle/page-head.ts'
 import { carriesVisitor, visitorOptions } from '../src/bundle/visitor.ts'
 import { problem } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -57,8 +58,12 @@ describe('every other page', () => {
     expect(placed(head, 'docs/guide/index.html')).toEqual({ tags: ROOT_TAGS.replaceAll('"/', '"../../'), link: ROOT_LINK.replace('"/', '"../../') })
   })
 
-  it('resolves against a base that is not the root, as before: a base at a folder gets the climb from that folder', () => {
-    expect(placed('<base href="/docs/"><script src="./a.js"></script>', 'docs/guide/page.html')).toEqual({ tags: ROOT_TAGS.replaceAll('"/', '"../'), link: ROOT_LINK.replace('"/', '"../') })
+  it('resolves against a base that does not begin with a slash: a base at a folder gets the climb from that folder', () => {
+    expect(placed('<base href="../"><script src="./a.js"></script>', 'docs/guide/page.html')).toEqual({ tags: ROOT_TAGS.replaceAll('"/', '"../'), link: ROOT_LINK.replace('"/', '"../') })
+  })
+
+  it('gets the root form under a base that begins with a slash and stays in the site, as under <base href="/">: a relative address after it is read from the root', () => {
+    expect(placed('<base href="/docs/"><script src="./a.js"></script>', 'docs/guide/page.html')).toEqual({ tags: ROOT_TAGS, link: ROOT_LINK })
   })
 })
 
@@ -183,5 +188,16 @@ describe('the files put beside a page, which hold its moved inline scripts and i
   it('stay beside the page, relative, where the caller asks for the relative form, as the dev proxy does at the address of the file', () => {
     const text = fitPage(page(withCode('<script type="module" src="/assets/a.js"></script>')), 'inbox/index.html', { form: 'relative' }).text
     expect(text).toMatch(/<script src="\.\/index\.inline\.[0-9a-f]{12}\.js">/)
+  })
+})
+
+describe('what an address begins as, read as a browser reads it', () => {
+  it.each([
+    ['/app.js', 'root'], ['\\app.js', 'root'], ['  \\app.js', 'root'], ['\n\t/app.js', 'root'], ['/a/\\b.js', 'root'],
+    ['//host/app.js', 'other'], ['\\\\host/app.js', 'other'], ['/\\host/app.js', 'other'], ['\\/host/app.js', 'other'], ['https://host/a.js', 'other'], ['data:text/javascript,1', 'other'], ['', 'other'],
+    ['app.js', 'relative'], ['./app.js', 'relative'], ['../app.js', 'relative'], ['a\\b.js', 'relative']
+  ] as const)('reads %j as %s', (address, kind) => {
+    expect(kindOfAddress(address)).toBe(kind)
+    expect(beginsAtRoot(address)).toBe(kind === 'root')
   })
 })
