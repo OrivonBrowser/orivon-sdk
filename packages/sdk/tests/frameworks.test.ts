@@ -34,7 +34,8 @@ describe('the table', () => {
     expect(existsSync(join(TREES, id, 'package.json')), `a tree named ${id}`).toBe(true)
     expect(found(id)).toBe(id)
     expect(row.name.trim()).not.toBe('')
-    expect(row.relative.trim()).not.toBe('')
+    expect(row.underPath.trim()).not.toBe('')
+    expect(row.staticSite?.trim() ?? 'none').not.toBe('')
     expect(row.routing.trim()).not.toBe('')
     expect(row.detect.length).toBeGreaterThan(0)
     expect(typeof row.confirmed).toBe('boolean')
@@ -50,7 +51,8 @@ describe('the table', () => {
 
   it('keeps its sentences in words.ts: a row holds the ones words/init.ts names', () => {
     const row = FRAMEWORKS.find((one) => one.id === 'vite')
-    expect(row?.relative).toBe(words.fwViteRelative)
+    expect(row?.staticSite).toBeUndefined()
+    expect(row?.underPath).toBe(words.fwVitePath)
     expect(row?.routing).toBe(words.fwViteRouting)
   })
 })

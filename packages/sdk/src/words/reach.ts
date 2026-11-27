@@ -1,23 +1,23 @@
-// `check`: what on a built site works in some places only, said once and plainly: an address that leaves the folder, pages in
-// folders, files only another host reads, source maps, servers the manifest does not declare, and a page that loads a file the site
-// folder does not hold.
+// `check`: what on a built site works in some places only, said once and plainly: addresses written from the root, an entry page whose
+// own files are relative, pages in folders, files only another host reads, source maps, servers the manifest does not declare, and a
+// page that loads a file the site folder does not hold.
 import { MULTI_PAGE } from './init.ts'
 import { atLine, counted, shown } from './shared.ts'
 
 const mebibytes = (bytes: number): string => `${String(bytes / 1024 / 1024)} MiB`
 const these = (count: number): string => (count === 1 ? 'it' : 'them')
 
-/** What an address that begins with "/" does, which the two findings about it end with. */
-const ROOT_ONLY = 'an address that begins with "/" works where the site is the root of its address, as it is under a name when Orivon opens an installed site, and answers nothing under a path such as a gateway\'s /ipfs/<cid>/'
+/** What a site whose addresses begin at "/" is: served at the root of an address, as Orivon, a name and a subdomain gateway serve one, and not under a path. */
+const FROM_ROOT = 'the site opens at the root of an address, as it does in Orivon, under a name and at a subdomain gateway, and not under a path such as a gateway\'s /ipfs/<cid>/ (section Opening under a path of docs/site-frameworks.md of the SDK says what opening it there takes)'
+const fromRoot = (first: string, line: number): string => `this site writes its addresses from the root, the first, ${first}, on line ${String(line)}: ${FROM_ROOT}`
 
-export const reachRootAddresses = (count: number, first: string, line: number): string =>
-  `${count === 1 ? '1 address begins' : `${String(count)} addresses begin`} with "/", the first, ${shown(first)}, on line ${String(line)}: ${ROOT_ONLY}`
-/** The same addresses in several files, said once for the files that hold them: the first three files and how many there are. */
-export const reachRootShared = (count: number, first: string, examples: readonly string[], files: number): string => {
-  const more = files - examples.length
-  return `${count === 1 ? '1 address begins' : `${String(count)} addresses begin`} with "/", the first, ${shown(first)}, in each of ${String(files)} files (${examples.join(', ')}${more > 0 ? `, and ${String(more)} more` : ''}): ${ROOT_ONLY}`
-}
-export const reachRootBase = (line: number, href: string): string => `line ${String(line)}: <base href=${shown(href)}> makes every address of this page begin at "/": ${ROOT_ONLY}`
+/** The one hint for a site whose addresses begin with "/": `address` is the first of them, written on `line` of the file the hint names. */
+export const reachFromRoot = (address: string, line: number): string => fromRoot(shown(address), line)
+/** The same hint when the first thing is a `<base href>` that starts at the root, which makes every address of its page begin there. */
+export const reachFromRootBase = (href: string, line: number): string => fromRoot(`<base href=${shown(href)}>`, line)
+/** The other side: the entry page names its own scripts or style sheets relatively, which an address of more than one part answered with the entry cannot find. */
+export const reachEntryRelative = (address: string, line: number): string =>
+  `the entry page loads its own scripts or style sheets by relative addresses, the first, ${shown(address)}, on line ${String(line)}: an address of more than one part with no file of its own, such as /inbox/42, is answered with this page, which then asks for those files below that address (/inbox/assets/app.js) and gets none, so they do not load there; written from the root (/assets/app.js) they load at every depth (section Addresses of scripts and style sheets of docs/site-routing.md of the SDK)`
 
 /** The pages that stand in folders: how many, the first few, and what Orivon does with their addresses. */
 export const reachPages = (count: number, examples: readonly string[]): string => {
@@ -27,6 +27,8 @@ export const reachPages = (count: number, examples: readonly string[]): string =
 
 export const reachOtherHost = (names: readonly string[]): string =>
   `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} written for another host: nothing in Orivon or on IPFS reads ${these(names.length)}, so a redirect, a header or a rewrite written there does not happen`
+/** `_redirects` is read by a gateway that serves the site at a subdomain or a name, as the specification of the file says, and never under a path; Orivon answers an address with no file itself. */
+export const reachRedirects = '_redirects is not read by Orivon, which answers an address with no file by itself; the specification of the file says a gateway that serves the site at a subdomain or a name reads it and one that serves it under a path does not, so a rule there, such as /* /index.html 200, decides what a visitor in another browser gets for an address with no file (section Deep links in another browser of docs/site-publishing.md of the SDK)'
 export const reachTwins = (count: number, first: string): string =>
   `${count === 1 ? '1 file is' : `${String(count)} files are`} a .gz or .br copy of a file beside ${these(count)} (the first, ${first}): nothing serves ${these(count)}, and ${count === 1 ? 'it counts' : 'they count'} toward the bundle's size`
 export const reachSourceMaps = (mapBytes: number, totalBytes: number, maxAsset: number, maxBundle: number): string =>

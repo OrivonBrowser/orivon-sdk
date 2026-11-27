@@ -145,3 +145,12 @@ export function isRootAddress (address: string): boolean {
   const trimmed = address.replace(LEADING_SPACE, '')
   return trimmed.startsWith('/') && trimmed[1] !== '/' && trimmed[1] !== '\\'
 }
+
+/** Whether an address is written beside its page: not from the root or another host, and with no scheme (`data:`, `https:`). */
+export function isRelativeAddress (address: string): boolean {
+  const text = address.replace(LEADING_SPACE, '').replace(/[\t\n\r]/g, '')
+  return text !== '' && !/^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(text)
+}
+
+/** Whether a `<base href>` takes every relative address of its page to the root or to another host, so that the page's own files are no longer written beside it. */
+export const baseLeavesPage = (href: string | undefined): boolean => href !== undefined && /^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(href.replace(LEADING_SPACE, ''))
