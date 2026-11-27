@@ -1,0 +1,77 @@
+// What the proxy logs reaches a developer's terminal, and neither a request nor a dev server's answer is the developer's own words:
+// every line the proxy logs shows a character that is not printable ASCII as its code point, so a page of another site that sends
+// the request cannot write an escape sequence or a line of its own there.
+import { describe, expect, it } from 'vitest'
+import { warning } from '../src/findings.ts'
+import * as words from '../src/words.ts'
+import { ask, DOCUMENT, exchange, fake, front, open } from './dev-proxy-support.ts'
+import { siteProject, start } from './dev-site-support.ts'
+
+const HTML = { 'content-type': 'text/html; charset=utf-8' }
+const PRINTABLE = /^[\x20-\x7e]*$/
+/** A page that gets one finding whatever its path is: an inline import map. */
+const IMPORT_MAP = '<!doctype html><html><head><script type="importmap">{"imports":{}}</script></head><body></body></html>'
+
+/** What the terminal is sent for each line the proxy logs: the line and a newline, so no byte below 0x20 may be in the line. */
+const printable = (lines: readonly string[]): void => {
+  expect(lines.length).toBeGreaterThan(0)
+  for (const line of lines) expect(line, JSON.stringify(line)).toMatch(PRINTABLE)
+}
+
+describe('what the proxy logs about a request', () => {
+  it('shows the path of a page as code points: no escape sequence, bell, carriage return or line feed of the request reaches a line', async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(IMPORT_MAP) })
+    const got = await ask(proxy.port, '/%1b]52;c;QUJD%07%0d%0afake/', { headers: DOCUMENT })
+    expect(got.status).toBe(200)
+    printable(lines)
+    expect(lines).toEqual([words.findingLine(warning('<U+001B>]52;c;QUJD<U+0007><U+000D><U+000A>fake/index.html', words.pageImportMap(1)))])
+  })
+
+  it('shows the path of a page that is sent as it came the same way', async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, { ...HTML, 'content-encoding': 'gzip' }).end('not gzip at all') })
+    await ask(proxy.port, '/%1b%5b2J%0aX', { headers: DOCUMENT })
+    printable(lines)
+    expect(lines).toEqual([words.findingLine(warning('<U+001B>[2J<U+000A>X', words.devProxyDecodeFailed('gzip')))])
+  })
+
+  it('shows what a page quotes of itself the same way: the address of its <base>', async () => {
+    const page = '<!doctype html><html><head><base href="https://cdn.example/\x9b2J\x7f/"></head><body></body></html>'
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(page) })
+    await ask(proxy.port, '/', { headers: DOCUMENT })
+    printable(lines)
+    expect(lines.join('\n')).toContain('<base href="https://cdn.example/<U+009B>2J<U+007F>/">')
+  })
+
+  it('shows a Host or an Origin the request names the same way', async () => {
+    const { proxy, dev, lines } = await front((req, res) => { res.end('x') })
+    const reply = await exchange(proxy.port, 'GET / HTTP/1.1\r\nHost: evil\x9b2J.example\r\nConnection: close\r\n\r\n')
+    expect(reply).toMatch(/^HTTP\/1\.1 403 /)
+    const refused = await open(proxy.port, '/', { Origin: 'http://evil\x9b2J.example' })
+    expect('socket' in refused).toBe(false)
+    expect(dev.seen).toEqual([])
+    printable(lines)
+    expect(lines).toHaveLength(2)
+    for (const line of lines) expect(line).toContain('<U+009B>2J.example')
+  })
+
+  it('shows the compression a dev server names the same way', async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, { ...HTML, 'content-encoding': 'x\x9b2J' }).end('<html></html>') })
+    await ask(proxy.port, '/', { headers: DOCUMENT })
+    printable(lines)
+    expect(lines).toEqual([words.findingLine(warning('index.html', words.devProxyEncodingUnknown('x<U+009B>2j')))])
+  })
+})
+
+describe('what `dev` prints', () => {
+  it('is, for the path of a request, a line with no byte below 0x20 but its newline', async () => {
+    const server = await fake((req, res) => { res.writeHead(200, HTML).end(IMPORT_MAP) })
+    const started = await start(siteProject({ command: 'unused', url: `http://127.0.0.1:${String(server.port)}` }), ['--no-run'])
+    const got = await ask(started.port as number, '/%1b]52;c;QUJD%07%0d%0afake/', { headers: DOCUMENT })
+    expect(got.status).toBe(200)
+    const said = await started.line((line) => line.includes('fake/index.html'))
+    expect(`${said}\n`).toMatch(/^[\x20-\x7e]*\n$/)
+    expect(said).toContain('<U+001B>]52;c;QUJD<U+0007><U+000D><U+000A>fake/index.html')
+    for (const line of started.out) expect(`${line}\n`, line).toMatch(/^[\x20-\x7e]*\n$/)
+    await started.stop()
+  })
+})

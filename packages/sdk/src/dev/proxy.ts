@@ -1,8 +1,9 @@
 // The proxy `orivon-sdk dev` puts on loopback in front of a project's own dev server, so the pages the dev server writes run under
 // the policy Orivon serves a registered site with. It answers the manifest, fits each HTML page as `build` does (the same `fitPage`)
 // and keeps the files that gives, and passes everything else through: the request as the browser sent it, the answer as it came,
-// the hot-reload socket included. It names no framework: what a dev server writes into its pages is read from the pages.
-import { Agent, createServer, request } from 'node:http'
+// the hot-reload socket included. It names no framework: what a dev server writes into its pages is read from the pages. Whatever it
+// logs is shown with every character that is not printable ASCII as its code point: a request and an answer are not its words.
+import { STATUS_CODES, createServer, request } from 'node:http'
 import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { warning } from '../findings.ts'
@@ -10,14 +11,14 @@ import type { Finding } from '../findings.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
 import { MAX_HELD_BYTES, encodingOf, fitReceived, isDecodable, isWholePage } from './proxy-fit.ts'
-import { hostRefusal, originRefusal } from './proxy-guard.ts'
+import { hostRefusal, originRefusal, requestRefusal } from './proxy-guard.ts'
 import type { Refusal } from './proxy-guard.ts'
 import { findingKey, onceEach } from './proxy-log.ts'
 import { fittedHeaders, isPageRequest, passedHeaders, requestHeaders } from './proxy-headers.ts'
 import { createFileStore } from './proxy-store.ts'
 import { codeOf, pipeUpgrade, refuseUpgrade } from './proxy-upgrade.ts'
 import type { Reach } from './proxy-upgrade.ts'
-import { reaching, targetOf } from './proxy-upstream.ts'
+import { createPool, reaching, targetOf } from './proxy-upstream.ts'
 
 export interface DevProxyOptions {
   /** The dev server: only its host and port are used; every request keeps its own path. */
@@ -26,7 +27,7 @@ export interface DevProxyOptions {
   port: number
   /** The manifest, read at every request; `undefined` when it cannot be read. */
   manifest: () => Buffer | undefined
-  /** Where the proxy says what a developer must know: what a page could not be fitted to, a dev server that stopped answering. */
+  /** Where the proxy says what a developer must know: what a page could not be fitted to, a dev server that stopped answering. A line is one line of printable ASCII. */
   log?: (line: string) => void
 }
 
@@ -70,23 +71,24 @@ function pagePathOf (pathname: string): string {
   return (path.endsWith('/') ? `${path}index.html` : path).replace(/^\/+/, '')
 }
 
+/** Written with the standard reason phrase: `writeHead` keeps the one an earlier call gave it even when it refused it, and would refuse this answer for it. */
 function sendText (res: ServerResponse, status: number, headers: Record<string, string>, body: string | Buffer, head = false): void {
   const bytes = Buffer.from(body)
-  res.writeHead(status, { ...headers, 'content-length': String(bytes.length) })
+  res.writeHead(status, STATUS_CODES[status], { ...headers, 'content-length': String(bytes.length) })
   res.end(head ? undefined : bytes)
 }
 
 export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy> {
   if (options.upstream.protocol !== 'http:') throw new Error(words.devProxyNotHttp(options.upstream.origin))
   const target = targetOf(options.upstream)
-  const log = options.log ?? ((): void => undefined)
+  const log = (line: string): void => { options.log?.(words.withCodePoints(line)) }
   const once = onceEach(log)
   const say = (finding: Finding): void => { once(findingKey(finding), words.findingLine(finding)) }
   /** The port the browser reaches the proxy at, known once it listens. */
   let ownPort = options.port
   const store = createFileStore()
   /** The connections to the dev server that requests which can be repeated share; every other request has one of its own. */
-  const pool = new Agent({ keepAlive: true })
+  const pool = createPool()
   const piped = new Set<Duplex>()
   let reachable: boolean | undefined
   const reach: Reach = {
@@ -133,6 +135,10 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     }
 
     const onAnswer = (up: IncomingMessage): void => {
+      if (gone) {
+        up.destroy()
+        return
+      }
       const status = up.statusCode ?? 0
       const encoding = encodingOf(up.headers)
       const whole = isWholePage(req.method, status, up.headers)
@@ -154,10 +160,18 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
         // Past what is held to fit a page: what came is sent as it came, and the rest is streamed.
         up.off('data', hold)
         up.off('end', finish)
-        say(warning(pagePath, words.devProxyTooLarge(MAX_HELD_BYTES)))
-        res.writeHead(status, up.statusMessage, passedHeaders(up.rawHeaders))
-        for (const earlier of chunks) res.write(earlier)
-        res.write(chunk)
+        try {
+          say(warning(pagePath, words.devProxyTooLarge(MAX_HELD_BYTES)))
+          res.writeHead(status, up.statusMessage, passedHeaders(up.rawHeaders))
+          for (const earlier of chunks) res.write(earlier)
+          res.write(chunk)
+        } catch (error) {
+          // A status line the response refuses (a reason phrase with a control character): nothing was sent, so the browser is told.
+          chunks.length = 0
+          up.destroy()
+          fail(error)
+          return
+        }
         chunks.length = 0
         up.pipe(res)
       }
@@ -189,11 +203,13 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
         try {
           onAnswer(up)
         } catch (error) {
+          up.destroy()
           fail(error)
         }
       })
       current = out
       out.on('error', (error: NodeJS.ErrnoException) => {
+        if (gone) return
         if (first && again && !answered && RETRIED.has(error.code ?? '')) {
           attempt(false)
           return
@@ -227,7 +243,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     const pathname = pathnameOf(req.url)
     res.on('error', () => undefined)
     try {
-      const refusal = hostRefusal(req.rawHeaders)
+      const refusal = requestRefusal(req.rawHeaders)
       if (refusal !== undefined) {
         refuse(refusal)
         req.resume()

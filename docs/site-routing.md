@@ -99,7 +99,7 @@ GET /inbox/42  200  index.html (the entry: no file at this path)
 GET /missing.js  404
 ```
 
-A 404 on a script or a style sheet is a file the site lacks, or an address that left the folder. A 404 on a page load is an address whose last part has a dot and names no file: a route with a dot, a page you did not build, or a name the bundle leaves out. `preview` reads the folder once, when it starts: start it again after a build ([cli-site.md](cli-site.md#preview)). While you edit, `orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does ([cli-site.md](cli-site.md#your-dev-server)).
+A 404 on a script or a style sheet is a file the site lacks, or an address that left the folder. A 404 on a page load is an address whose last part has a dot and names no file: a route with a dot, a page you did not build, or a name the bundle leaves out. `preview` reads the folder once, when it starts: start it again after a build ([cli-site.md](cli-site.md#preview)). While you edit, `orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does ([site-dev.md](site-dev.md)).
 
 ---
 

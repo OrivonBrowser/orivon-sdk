@@ -312,7 +312,7 @@ describe('traps.md, the sentences it quotes', () => {
 
   it('names, for the dev proxy, the three names it answers to, and for a page opened at the dev server itself, that it is not fitted', () => {
     expect(words.devProxyForeignHost('example.com')).toContain('127.0.0.1')
-    expect(read('docs/cli-site.md')).toContain('A page opened at the dev server\'s own address is not fitted, so it works in Orivon only when it carries no inline script')
+    expect(read('docs/site-dev.md')).toContain('A page opened at the dev server\'s own address is not fitted, so it works in Orivon only when it carries no inline script')
     expect(plain(skill('first-run.md'))).toContain('answers only to 127.0.0.1, localhost and [::1]')
   })
 })

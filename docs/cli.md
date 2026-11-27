@@ -145,7 +145,7 @@ orivon-sdk dev [--no-watch] [--recipe] [--no-run] [--config <path>]
 - **`--no-watch`:** exits after the steps.
 - **The steps** are for the Orivon `dev` targets. The one this SDK is synced to loads a folder: turn on "Unpacked integrations" in Settings > Developer, then press `Add folder...` in Integrations > Unpacked; for an older one `dev` prints the from-source steps instead.
 - **`--recipe`:** writes nothing and prints the from-source recipe in place of the steps. Orivon's ports tool takes the recipe as it is, saved as `apps/<id>/recipe.json` beside a copy (never a link) of your site folder at `apps/<id>/site/` ([getting-started.md](getting-started.md#if-your-orivon-cannot-load-a-folder), which lists its fields).
-- **`--no-run`:** starts nothing: a dev server you started is expected at `dev.url`, and Ctrl+C closes the proxy only. It is for a project with a `build` and a `dev` section ([cli-site.md](cli-site.md#your-dev-server)); any other project is exit 2.
+- **`--no-run`:** starts nothing: a dev server you started is expected at `dev.url`, and Ctrl+C closes the proxy only. It is for a project with a `build` and a `dev` section ([site-dev.md](site-dev.md)); any other project is exit 2.
 
 ## The project file
 
