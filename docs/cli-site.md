@@ -47,7 +47,7 @@ orivon-sdk preview [--port <n>] [--quiet] [--config <path>]
 
 > serve the site folder on 127.0.0.1 and answer each path the way Orivon answers an installed site
 
-Serves the folder you will publish (`<out>/site` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. What it prints:
+Serves the folder you will publish (`<out>/site` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. It reads the folder once, when it starts ([what a path reaches](site-routing.md#seeing-it-before-you-publish)). What it prints:
 
 ```
 Serving out/site at http://127.0.0.1:4781 the way Orivon at e45fe72ce (no release) answers an installed site
@@ -73,9 +73,8 @@ GET /missing.js  404
 | Any method but GET and HEAD | 405 |
 
 - **A later Orivon** may answer a folder with its own `index.html`; the SDK follows when it is synced there.
-- **What it reads once:** the files are walked when it starts and a file added after is not answered, so start it again after a build. A path only picks among the files it walked: `..`, a backslash, a null byte, or a file that became a link cannot reach a file outside the folder, and a folder that holds a link is refused as `hash` refuses it.
 - **Headers:** a content type by extension, `Cache-Control: no-store`, and none of the policy header an installed site is served under.
-- **Who may ask:** a request addressed to `127.0.0.1`, `localhost` or `[::1]`; any other gets a 403 with a sentence and no byte of a file.
+- **Who may ask:** a request addressed to `127.0.0.1`, `localhost` or `[::1]`, and from another site's page only a page load; any other gets a 403 with a sentence and no byte of a file.
 - **`--port`** is 1024 to 65535, and 4781 without it. A port in use is a problem (exit 1) and no other is taken, because Orivon keeps a grant for each address. **`--quiet`** prints no line for a request.
 - **It ends** on Ctrl+C or a termination request, closing every connection, with exit code 0. A wrong `--port` is exit 2.
 
@@ -104,8 +103,9 @@ Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops 
 ```
 
 - **In order:** the manifest source must be there and read as a manifest; the proxy listens on `dev.port` at `127.0.0.1` (4780 when left out) and on no other port (Orivon keeps a grant for each address), so a port in use is a problem; `dev.command` starts as `build` starts its command, its output passed through and its input closed; then it waits until `dev.url` accepts a connection (`localhost` is tried on IPv4 and IPv6). After ten seconds it says where it waits and that `dev.url` names that address, and waits on, with no deadline.
-- **Open** `http://127.0.0.1:<port>`, or the same port under `localhost` or `[::1]`: any other name gets a 403 with a sentence, so a page of another site cannot reach your dev server through the proxy. Orivon asks its question once for that address in each launch.
+- **Open** `http://127.0.0.1:<port>`, or the same port under `localhost` or `[::1]`: any other name, or another site's request for more than a page load, gets a 403 with a sentence, so a page of another site cannot reach your dev server through the proxy. Orivon asks its question once for that address in each launch.
 - **The proxy** answers `/.well-known/orivon.json` from the manifest source, read again at every request, fits each HTML page as `build` does, and passes the rest through, the hot-reload socket included. A page opened at the dev server's own address is not fitted, so it works in Orivon only when it carries no inline script.
+- **What it does not protect:** `dev` fits every page your dev server answers, so an injection your own server reflects into a page runs there with the session's grant, which an installed site's policy would refuse. `dev` is for your own code.
 - **`--no-run`** starts nothing: a dev server you started is expected at `dev.url`, and Ctrl+C closes the proxy only.
 - **It ends** on Ctrl+C or a termination request: the proxy closes, the dev server and all it started are asked to end and, after five seconds, ended; exit 0 once both are gone. When the dev server ends by itself the proxy closes and the exit code is the server's own (1 for a signal); one that ends before it answers is a problem with its code.
 - **No `dev` section** in a project with a build is a problem (exit 1) that names the two keys to add; `init` writes them for the framework it detects. `build` then `preview` need no dev server.
