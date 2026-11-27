@@ -1,5 +1,6 @@
 // The two forms of the addresses `fitPage` writes of its own (the visitor page's two scripts and the link to the manifest): from the root of
-// the address the site is served at, for a page whose own files are written that way, and relative to the page, for every other page.
+// the address the site is served at, for a page whose own scripts are all written that way (its style sheets where it has no script), and relative
+// to the page, for every other page. `bundle-page-table.test.ts` holds the whole rule, row by row.
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
 import { carriesVisitor, visitorOptions } from '../src/bundle/visitor.ts'

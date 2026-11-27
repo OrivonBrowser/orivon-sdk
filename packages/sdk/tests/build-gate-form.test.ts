@@ -1,5 +1,5 @@
 // What `build` writes of its own addresses (the visitor page's two scripts, the link to the manifest) into pages of each kind: from the root
-// where a page's own files are, so that the entry answered at `/inbox/42` finds them, and relative to the page otherwise. The tree is shaped
+// where a page's own scripts are, so that the entry answered at `/inbox/42` finds them, and relative to the page otherwise. The tree is shaped
 // like a framework's build: an entry that names `/assets/...`, or `./assets/...`, a page in a folder, a page that loads nothing.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
