@@ -14,6 +14,8 @@ afterEach(() => { vi.useRealTimers() })
 
 function shown (options: PageOptions = {}): Page {
   const page = loadPage({ address: NAMED, ...options })
+  // The card goes into the document once it has been read.
+  page.parse()
   page.settle()
   return page
 }

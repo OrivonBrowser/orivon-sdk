@@ -83,6 +83,7 @@ describe('an exception after the site is held', () => {
 
   it('has nothing to start in card mode, where the site was never held', () => {
     const page = loadPage({ address: NAMED, data: { mode: 'card' }, showThrows: true })
+    page.parse()
     page.settle()
     expect(page.world.reloads).toBe(0)
     expect(page.world.stored.size).toBe(0)
