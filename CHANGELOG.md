@@ -218,6 +218,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `npm ci` installs the repository again under every npm tried, 10.5 to 12.2: `package-lock.json` held no entry for `@emnapi/core` and `@emnapi/runtime`, which
+  `@rolldown/binding-wasm32-wasi` (an optional package of `rolldown`, which `vite` and so `vitest` depend on) and `@napi-rs/wasm-runtime` list, and
+  stopped with `Missing: @emnapi/core@2.0.0-beta.2 from lock file`. npm 11.6.1 and 11.6.2 write a lock without what an optional package of another
+  system needs and accept it; the other versions tried, 10.5 to 12.2, refuse it. The lock is written again by npm 11.19.1: two entries added, no version moved, and
+  three `peer` flags those two npm versions had set on `@types/node`, `picomatch` and `vite` gone. `npm run check:lock`, in `npm run check` and a step of
+  both workflows, fails with the line when an entry lists a dependency, an optional dependency or a peer that no entry holds, looked up as Node looks up
+  `node_modules`, and says how to write the lock again. `CONTRIBUTING.md` installs with `npm ci` and says what the two npm versions do to the lock.
 - `docs/site-publishing.md` and the publishing page of the `orivon-web3site` skill say which part of the way from the file to a visit is now held: a spec
   of Orivon's repository gives the CAR file `pack` wrote to a test gateway on its own computer, opens `ipfs://<CID>` in Orivon, answers the install question,
   and finds each page, the bundle hash `build` printed and the CID `pack` printed in what Orivon recorded. They said no test had opened that file. Still

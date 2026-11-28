@@ -18,8 +18,13 @@ template's `template.json`; a template that changes on purpose changes its CID, 
 ```bash
 git clone <this repository>
 cd orivon-sdk
-npm install
+npm ci
 ```
+
+`npm ci` installs exactly what `package-lock.json` holds, as CI does. A change to a dependency is `npm install <name>`, which
+writes the lock, and `npm run check:lock` reads it. npm 11.6.1 and 11.6.2 write the lock without the entries `@emnapi/core`
+and `@emnapi/runtime`, which an optional package of another system lists, and the other versions refuse such a lock: under those
+two, do not commit a lock that `npm install` rewrote (`git checkout package-lock.json`), or update npm.
 
 Before you open a pull request:
 
@@ -46,6 +51,7 @@ failing.
 | `check:pure` | A copied file imports anything but a sibling in its package or `@orivon/contracts` |
 | `check:ambient` | The globals of `@orivon/contracts` disagree with what the contracts say |
 | `check:docs-links` | A link of a page names no file, or a link into Orivon's repository names another commit or a path not synced or allowlisted |
+| `check:lock` | An entry of `package-lock.json` lists a dependency, optional dependency or peer that no entry holds, so `npm ci` would refuse the lock |
 
 Two guards need more than the tree:
 

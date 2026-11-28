@@ -65,6 +65,7 @@ jobs:
       - run: npm run check:pure
       - run: npm run check:ambient
       - run: npm run check:docs-links
+      - run: npm run check:lock
       - run: npm run smoke
 
       # What a release adds to those: the synced commit is public now, and no word of the private list is in a tracked file.

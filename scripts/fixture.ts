@@ -94,6 +94,19 @@ export const FIXTURE_LICENCE = 'Business Source License 1.1 (fixture text)\n'
 export const FIXTURE_LICENCE_MIT = 'MIT License (fixture text)\n'
 export const FIXTURE_NOTICE = 'NOTICE (fixture text)\n'
 
+/** A lock that lists nothing it does not hold: a package and the one it depends on. */
+const FIXTURE_LOCK = `${JSON.stringify({
+  name: 'orivon-sdk',
+  version: '0.0.0',
+  lockfileVersion: 3,
+  requires: true,
+  packages: {
+    '': { name: 'orivon-sdk', version: '0.0.0', devDependencies: { a: '^1.0.0' } },
+    'node_modules/a': { version: '1.0.0', dependencies: { b: '^1.0.0' } },
+    'node_modules/b': { version: '1.0.0' }
+  }
+}, null, 2)}\n`
+
 /** A tree that every guard accepts. `check:published` also accepts it unless `published` is false. */
 export function cleanFiles (published = true): Record<string, string> {
   const manifest = (name: string, license = 'MIT'): string => JSON.stringify({ name, version: '0.0.0', license, files: license === 'MIT' ? ['LICENSE', 'NOTICE'] : ['LICENSE'] })
@@ -101,6 +114,7 @@ export function cleanFiles (published = true): Record<string, string> {
   return {
     ...syncedFiles(published),
     'package.json': JSON.stringify({ name: 'orivon-sdk', version: '0.0.0', license: 'BUSL-1.1' }),
+    'package-lock.json': FIXTURE_LOCK,
     LICENSE: FIXTURE_LICENCE,
     'LICENSE-MIT': FIXTURE_LICENCE_MIT,
     'packages/contracts/package.json': manifest('@orivon/contracts'),
