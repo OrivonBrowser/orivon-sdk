@@ -235,7 +235,8 @@ All notable changes to this repository are recorded here. The format follows
   never with `about/index.html` are rewritten where they stand: the routing line `init` prints for the rows that carry it, `check`'s warning of a page in a
   folder, `docs/cli-site.md`, `docs/site-routing.md`, `docs/site-checking.md` and the traps of the `orivon-web3site` skill. A relative prefix still blanks a page
   in a folder, and an address with no file and no folder index is still answered with the entry to a page load and 404 to a script or a `fetch`. The same sync
-  carries what Orivon changed for Accounts since e45fe72ce (`camera`, a function with no deadline, `accountOperateMany`). The frozen values that move are the
+  carries what Orivon changed for Accounts since e45fe72ce (`camera`, a function with no deadline, `accountOperateMany`) and its new words for the `internal` error,
+  which `docs/site-manifest.md` quotes for the reading of `unregistered`. The frozen values that move are the
   folder sentence of `MULTI_PAGE` and of `fwPlainRouting`.
 - `npm ci` installs the repository again under every npm tried, 10.5 to 12.2: `package-lock.json` held no entry for `@emnapi/core` and `@emnapi/runtime`, which
   `@rolldown/binding-wasm32-wasi` (an optional package of `rolldown`, which `vite` and so `vitest` depend on) and `@napi-rs/wasm-runtime` list, and
