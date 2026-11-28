@@ -381,7 +381,10 @@ const SHARED: ReadonlyArray<readonly [string, string, string]> = [
   ['traps.md', 'Seen with a Vite project and React Router, routes `/`, `/about` and `/inbox/42`, typed, reloaded and by a click, in `preview` and installed', 'docs/site-routing.md'],
   ['traps.md', '`nuxt generate` stopped on `/./about (404)`', 'docs/site-frameworks.md'],
   ['traps.md', "Vue ran and React's page stayed blank, since the React plugin writes an inline script", 'docs/site-getting-started.md'],
-  ['traps.md', 'with none, a project of two pages built four, the second as `about/index.html`, and a click to it, back and a click again worked in `preview` and installed', 'docs/site-frameworks.md']
+  ['traps.md', 'with none, a project of two pages built four, the second as `about/index.html`, and a click to it, back and a click again worked in `preview` and installed', 'docs/site-frameworks.md'],
+  ['traps.md', "an id that never changes also fixes Next's own cache paths for `_next/static/<id>/`", 'docs/site-repeatable-builds.md'],
+  ['traps.md', 'never a literal that does not change', 'docs/site-repeatable-builds.md'],
+  ['traps.md', 'No setting of Nuxt was found for `prerenderedAt`', 'docs/site-repeatable-builds.md']
 ]
 
 describe('the addresses of a site, as the pages of docs/ say them today', () => {
@@ -444,5 +447,31 @@ describe('the addresses of a site, as the pages of docs/ say them today', () => 
     expect(said.out.filter((line) => line.startsWith('hint ') && line.includes('this site writes its addresses from the root, the first, "/assets/app.js", on line 6'))).toHaveLength(1)
     expect(said.out.some((line) => line.startsWith('warning ') || line.includes('the entry page loads'))).toBe(false)
     expect(said.out.join('\n')).not.toContain('"/about"')
+  })
+})
+
+describe('traps.md, the rows of builds that print another Bundle line', () => {
+  const row = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
+
+  it.each([
+    ['sveltekit', 'A SvelteKit site whose bundle hash differs between two builds of the same source', ['version: { name: ... }', 'sveltekit() takes in vite.config.ts']],
+    ['next', 'A Next.js site with another bundle hash at each build', ['generateBuildId']],
+    ['nuxt', 'A Nuxt site with another bundle hash at each build', ['buildId', 'experimental: { appManifest: false }', 'prerenderedAt']]
+  ] as const)('has a row for %s, with the settings its row of the table names, and the page that holds the code', (id, trap, settings) => {
+    const rowText = skill('traps.md').split('\n').find((line) => line.startsWith(`| ${trap} |`)) as string
+    expect(rowText, trap).toBeDefined()
+    for (const setting of settings) {
+      expect(row(id).repeatable, setting).toContain(setting)
+      expect(plain(rowText), setting).toContain(plain(setting))
+    }
+    expect(rowText).toContain('`docs/site-repeatable-builds.md`')
+    expect(read('docs/site-repeatable-builds.md')).toContain(settings[0])
+  })
+
+  it('no longer calls the SvelteKit row provisional, and no longer says to compare the files instead of the Bundle line', () => {
+    const text = plain(skill('traps.md'))
+    expect(text).not.toContain('should fix it, and no test here sets it')
+    expect(text).not.toContain('compare the files and not the bundle line')
+    expect(text).not.toContain('kit.version.name')
   })
 })

@@ -31,15 +31,14 @@ Synced from Orivon at e45fe72ce (no release)
 ### 🧰 One command line
 
 `orivon-sdk` writes a project from a template, checks it, tests it, packs it and drafts its Store listing.
-`orivon-sdk doctor` says what your computer is missing.
+`orivon-sdk doctor` says what your computer lacks.
 
 </td>
 <td width="50%" valign="top">
 
 ### 🎯 The browser's own rules
 
-`check`, `test` and `hash` run rules and code copied from Orivon, never rewritten. What they refuse, the
-browser refuses too.
+`check`, `test` and `hash` run rules and code copied from Orivon, never rewritten. What they refuse, the browser refuses.
 
 </td>
 </tr>
@@ -49,7 +48,7 @@ browser refuses too.
 ### 📦 Nine templates
 
 A working project for each common kind of integration and one for a Web3site, each with its test, README and MIT
-licence. You edit; you never start from zero.
+licence.
 
 </td>
 <td valign="top">
@@ -84,7 +83,7 @@ reader.
 ## Quick start
 
 ```bash
-# Until the packages are on npm, the command line comes from a clone of this repository
+# Until the packages are on npm, run the command line from a clone of this repository
 npm ci && npm link --workspace @orivon/sdk
 
 orivon-sdk doctor            # Node, git, and the Orivon this computer would use
@@ -134,32 +133,33 @@ flowchart LR
 
 ## Documentation
 
-These are the twenty-two developer pages, each true for the Orivon named at the top of this page.
+These are the twenty-three developer pages, each true for the Orivon named at the top.
 
 | | Page | Read it to |
 |---|---|---|
 | **Start** | [Getting started](docs/getting-started.md) | Go from an empty folder to a draft listing |
 | | [Templates](docs/templates.md) | Pick a starting point |
 | | [Getting started with a site](docs/site-getting-started.md) | Go from a framework project to the site open in Orivon |
-| **Write** | [The manifest](docs/manifest.md) | Know which fields of `orivon.json` you write, and which the SDK writes |
-| | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, which capabilities a page can ask for, and how `@orivon/site` follows them |
+| **Write** | [The manifest](docs/manifest.md) | Know which fields of `orivon.json` you write and which the SDK writes |
+| | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, which capabilities a page asks for, and how `@orivon/site` follows them |
 | | [Types and codes](docs/types-and-codes.md) | See every integration type and official code |
 | | [Name resolvers](docs/name-resolvers.md) | Know what the browser keeps of a resolver's answer |
 | | [Own codes](docs/own-codes.md) | Define a code of your own, end to end |
-| | [Hosting](docs/hosting.md) | Choose page, component or data, and know what each cannot do |
-| | [Pages and routes of a site](docs/site-routing.md) | Know which file Orivon answers for each address of an installed site |
+| | [Hosting](docs/hosting.md) | Choose page, component or data, and what each cannot do |
+| | [Pages and routes of a site](docs/site-routing.md) | Know which file Orivon answers for an address of an installed site |
 | **Test** | [Testing](docs/testing.md) | Run the official test vectors in Node |
 | | [Debugging](docs/debugging.md) | Read the browser's log lines and `orivon://report` |
-| | [Checking a site](docs/site-checking.md) | Read what `orivon-sdk check` says of a site and fix it |
+| | [Checking a site](docs/site-checking.md) | Read what `check` says of a site and fix it |
 | | [Your dev server](docs/site-dev.md) | Edit with hot reload |
 | **Ship** | [Publishing](docs/publishing.md) | List in the Store, update, and stay reachable |
 | | [Publishing a site](docs/site-publishing.md) | Go from a built folder to an address someone can open |
 | | [Getting judged](docs/getting-judged.md) | Know how a Web3 Score provider rates you |
 | | [Versioning](docs/versioning.md) | Match an SDK version to an Orivon |
 | **Look up** | [The command line](docs/cli.md) | Find every command, flag and exit code |
-| | [The commands of a site](docs/cli-site.md) | Build a site with your framework and turn its output into the folder Orivon runs |
+| | [The commands of a site](docs/cli-site.md) | Build a site with your framework into the folder Orivon runs |
 | | [The visitor page](docs/visitor-page.md) | Know what a visitor without Orivon is shown, and set it |
 | | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row, its setting, and what was built and opened with it |
+| | [Builds that repeat](docs/site-repeatable-builds.md) | Know which frameworks print another `Bundle` line per build, and the fix |
 
 ### In Orivon's own documentation
 
@@ -167,13 +167,13 @@ These are the twenty-two developer pages, each true for the Orivon named at the 
 |---|---|
 | [Orivon's README](https://github.com/OrivonBrowser/orivon-mvp#readme) | What Orivon is, and how to run it |
 | [Architecture][o-arch] | How Orivon's pieces fit, in five minutes |
-| [Integrations][o-int] | The rules for integration types, entries and grants: the pages here follow them |
+| [Integrations][o-int] | The rules for integration types, entries and grants, which these pages follow |
 | [Integration hosting][o-host] | How a page, a component and data are hosted and sealed |
 | [Bundle hash][o-hash] | How a bundle is hashed, and the file names it may not hold |
 | [Standard modules][o-std] | What an official code is, and where its boundary sits |
 | [Web3 Score providers][o-score] | What a provider rates, and how a level caps a page |
 | [The capability API][o-api] | Every `orivon.*` member, as TypeScript types |
-| [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Real apps ported to Orivon, as worked examples |
+| [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Real apps ported to Orivon, as examples |
 
 [o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/ARCHITECTURE.md
 [o-int]: https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/docs/architecture/integrations.md
@@ -188,8 +188,8 @@ integration: copy the folder from this clone into your project's `.claude/skills
 
 ## Where the rules come from: the sync
 
-The SDK never writes Orivon's rules a second time. It **copies** them from one exact Orivon commit, so the answer
-`check`, `test` and `hash` give you is the answer the browser gives. That copy is the *sync*.
+The SDK never writes Orivon's rules a second time: it **copies** them from one exact Orivon commit, so `check`, `test`
+and `hash` answer as the browser does. That copy is the *sync*.
 
 | Copied from | Into | Used by |
 |---|---|---|
@@ -202,7 +202,7 @@ The SDK never writes Orivon's rules a second time. It **copies** them from one e
 - **You never run it.** The maintainers sync when Orivon changes ([CONTRIBUTING.md](CONTRIBUTING.md#the-sync)).
 - **A copied file is never edited by hand.** `npm run check:synced` fails on any change to one.
 - **[`SOURCE.json`](SOURCE.json) is the receipt:** the Orivon commit, and the hash of every copied file.
-- **The line at the top of this page** names that commit; `orivon-sdk doctor` shows it too. [Versioning](docs/versioning.md)
+- **The line at the top of this page** names that commit, and `orivon-sdk doctor` shows it. [Versioning](docs/versioning.md)
   says what a newer or an older Orivon changes.
 
 ## Packages
