@@ -48,7 +48,7 @@ Synced from Orivon at 7b536ff42 (no release)
 ### 📦 Nine templates
 
 A working project for each common kind of integration and one for a Web3site, each with its test, README and MIT
-licence.
+licence. You edit; you never start from zero.
 
 </td>
 <td valign="top">
@@ -83,7 +83,7 @@ reader.
 ## Quick start
 
 ```bash
-# Until the packages are on npm, run the command line from a clone of this repository
+# Until the packages are on npm, work from a clone of this repository
 npm ci && npm link --workspace @orivon/sdk
 
 orivon-sdk doctor            # Node, git, and the Orivon this computer would use
@@ -159,7 +159,7 @@ These are the twenty-three developer pages, each true for the Orivon named at th
 | | [The commands of a site](docs/cli-site.md) | Build a site with your framework into the folder Orivon runs |
 | | [The visitor page](docs/visitor-page.md) | Know what a visitor without Orivon is shown, and set it |
 | | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row, its setting, and what was built and opened with it |
-| | [Builds that repeat](docs/site-repeatable-builds.md) | Know which frameworks print another `Bundle` line per build, and the fix |
+| | [Builds that repeat](docs/site-repeatable-builds.md) | Keep the `Bundle` line the same from build to build |
 
 ### In Orivon's own documentation
 
