@@ -346,7 +346,8 @@ describe('publishing.md, what pack writes', () => {
       'The CID of a build cannot be written into the build it names',
       'a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name',
       'An `https://` address, or a path after the name, makes the project file refused',
-      'What would settle it: pack a built site, pin it, open `ipfs://<CID>` in Orivon and answer the install question, then point a name at it and open the name',
+      'What would settle it: pin the file, open `ipfs://<CID>` in Orivon on another computer, then point a name at it and open the name',
+      'no test and no measurement has opened that file from a pinning service or a node of your own, or by a name, so those are described from what each part does',
       'no test and no measurement of this SDK shows it'
     ]) {
       expect(here, part).toContain(plain(part))
