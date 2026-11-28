@@ -215,6 +215,14 @@ All notable changes to this repository are recorded here. The format follows
   `init` lines for Next.js and SvelteKit now say each setting in a clause, the one that makes the framework write a static site apart from
   the one for relative addresses, and name the section of the second page that holds the configuration, where they carried it; the other
   rows are as they were.
+- `docs/site-repeatable-builds.md` says which frameworks print another `Bundle` line at each build of the same source, measured by building each twice: Vite
+  (React and Vue), Angular, Astro and a project with no framework repeat as they come; SvelteKit, Next.js and Nuxt do not. For each of the three it gives what
+  moves and the setting that stops it (`version: { name }`, `generateBuildId`, and for Nuxt `buildId` and `experimental: { appManifest: false }`, with no setting
+  found for `prerenderedAt` and a hook of the developer's own given as a workaround, provisional), and what was not measured. A row of the table has one more
+  optional clause, `repeatable`, which `init` prints as a line that starts `Repeatable builds` and names the page, for those three rows; every other row prints
+  what it printed. `docs/site-frameworks.md` no longer calls the SvelteKit setting provisional, `docs/cli-site.md` says the same file holds for what `build`
+  writes and not for a framework's own output, `docs/site-publishing.md` says a rebuild is the same folder only where the framework's build repeats, and the
+  traps page of the `orivon-web3site` skill has a row for each of the three.
 
 ### Changed
 
