@@ -36,4 +36,4 @@ Run them in the project's folder, in this order: `orivon-sdk init` once; `dev` w
 | The first run in an existing project | [first-run.md](first-run.md) |
 | The refusals and the silent mistakes met so far | [traps.md](traps.md) |
 | An address another person can open | [publishing.md](publishing.md) |
-| The long form | The `docs/` folder of your clone of the SDK: `docs/site-getting-started.md`, `docs/site-frameworks.md`, `docs/site-manifest.md`, `docs/site-routing.md`, `docs/site-checking.md`, `docs/site-publishing.md`, `docs/visitor-page.md`, `docs/cli-site.md` |
+| The long form | The `docs/` folder of your clone of the SDK: `docs/site-getting-started.md`, `docs/site-frameworks.md`, `docs/site-repeatable-builds.md`, `docs/site-manifest.md`, `docs/site-routing.md`, `docs/site-checking.md`, `docs/site-publishing.md`, `docs/visitor-page.md`, `docs/cli-site.md` |

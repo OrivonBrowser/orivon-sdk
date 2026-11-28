@@ -119,9 +119,22 @@ describe('init in a project, with a framework it knows', () => {
       expect(ran.out.filter((line) => line.startsWith('For a static site')), `${one.id} says what writes its static site when its row has it`).toEqual(one.staticSite === undefined ? [] : [words.initStaticLine(one.staticSite)])
       expect(ran.out.filter((line) => line.startsWith('Addresses: ')), `${one.id} says one sentence of addresses`).toEqual([words.initAddressesLine(one.build === undefined ? one.underPath : words.ADDRESSES_FROM_ROOT)])
       expect(ran.out.some((line) => line.startsWith('For relative')), `${one.id} prints no setting for relative addresses`).toBe(false)
+      expect(ran.out.filter((line) => line.startsWith('Repeatable builds: ')), `${one.id} says what makes its builds repeat when its row has it, and prints nothing more when it has none`).toEqual(one.repeatable === undefined ? [] : [words.initRepeatableLine(one.repeatable)])
       expect(ran.out).toContain(words.initRoutingLine(one.routing))
       expect(ran.out.includes(words.initUnconfirmed(one.name)), `${one.id} says so when its row is unconfirmed`).toBe(!one.confirmed)
     }
+  })
+
+  it('prints the line of repeatable builds for Next.js, Nuxt and SvelteKit right after the line of routing, naming the page, and none for a row whose builds repeat', async () => {
+    for (const id of ['next', 'nuxt', 'sveltekit']) {
+      const ran = await init(copyOf(id))
+      const sentence = row(id).repeatable as string
+      const at = ran.out.indexOf(words.initRoutingLine(row(id).routing))
+      expect(ran.out[at + 1], id).toBe(words.initRepeatableLine(sentence))
+      expect(ran.out[at + 1], id).toContain('docs/site-repeatable-builds.md of the SDK')
+      expect(ran.out[at + 2], `${id} goes on to what it did`).not.toMatch(/^Repeatable builds: /)
+    }
+    for (const id of ['vite', 'astro', 'angular', 'plain']) expect((await init(copyOf(id))).out.some((line) => line.startsWith('Repeatable builds: ')), id).toBe(false)
   })
 
   it('writes what the row says for a framework whose build names a project or an entry: Angular from angular.json, Parcel from the file it finds', async () => {

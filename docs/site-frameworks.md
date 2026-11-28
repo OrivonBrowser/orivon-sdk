@@ -34,7 +34,7 @@ Vite writes a static site with no setting. Seen with vite 8.4.0, a React 19 and 
 
 The scaffold of `create-next-app` 16.4.6 sets `cacheComponents` and `partialPrefetching`: remove both, or the build fails. Set `output: "export"` in `next.config.*`, and `next build` writes the site to `out`, so the SDK writes `orivon-out` beside it.
 
-Seen with next 16.4.6, two pages, built with the `assetPrefix` below: `build` fitted four pages and moved 12 inline scripts into files, three a page. Two builds of the same source gave two bundle hashes, because Next writes a build id into every page.
+Seen with next 16.4.6, two pages, built with the `assetPrefix` below: `build` fitted four pages and moved 12 inline scripts into files, three a page. Two builds of the same source gave two bundle hashes, because Next writes a random build id into every page; `generateBuildId` stops it ([site-repeatable-builds.md](site-repeatable-builds.md)).
 
 ## Nuxt
 
@@ -48,7 +48,7 @@ export default defineNuxtConfig({
 
 The default page holds an inline import map, which Orivon refuses once the site holds a grant, so the root renders and a lazy component does not. `build` warns of it on each page and `check` stops with a problem.
 
-Seen with nuxt 4.7.0: with the base setting below, one page and a lazy component, `build` fitted three pages and moved three inline scripts; with none, a project of two pages built four, the second as `about/index.html`, and a click to it, back and a click again worked in `preview` and installed. **A Nuxt site is opened by a name or by a gateway that gives each site an origin of its own, never under a path such as `/ipfs/<cid>/`**: there the router replaces the address, so a later chunk and a reload answer 404. Nuxt's router sets the address to the route of the page it was given, so where the entry page answers for another address (a reload at `/about` in `preview`, which answers the entry) the visitor ends on the first page at `/`; the cause is Nuxt's, since Orivon answered the entry. `/_payload.json?_b=<id>` carries a build id, so the bundle hash changes on every build.
+Seen with nuxt 4.7.0: with the base setting below, one page and a lazy component, `build` fitted three pages and moved three inline scripts; with none, a project of two pages built four, the second as `about/index.html`, and a click to it, back and a click again worked in `preview` and installed. **A Nuxt site is opened by a name or by a gateway that gives each site an origin of its own, never under a path such as `/ipfs/<cid>/`**: there the router replaces the address, so a later chunk and a reload answer 404. Nuxt's router sets the address to the route of the page it was given, so where the entry page answers for another address (a reload at `/about` in `preview`, which answers the entry) the visitor ends on the first page at `/`; the cause is Nuxt's, since Orivon answered the entry. Two builds of the same source gave two bundle hashes, for three reasons, and no setting of Nuxt was found for the third ([site-repeatable-builds.md](site-repeatable-builds.md)).
 
 ## SvelteKit
 
@@ -58,7 +58,7 @@ Three steps. In the project: `npm install -D @sveltejs/adapter-static`. In `vite
 export const prerender = true;
 ```
 
-Without it the adapter stops the build with "all routes must be fully prerenderable". Seen with kit 3.4.1 and svelte 5.59.2: `build` fitted one page and moved SvelteKit's bootstrap script into a file; a second page, `src/routes/about/+page.svelte`, builds as `about.html` beside `_app/`; `dev` updated the open page in place. `_app/version.json` holds the build time, so every build has another bundle hash. Provisional: `kit.version.name` in the SvelteKit config is documented to fix the version and was not tried here; two builds with it set and one hash would settle it.
+Without it the adapter stops the build with "all routes must be fully prerenderable". Seen with kit 3.4.1 and svelte 5.59.2: `build` fitted one page and moved SvelteKit's bootstrap script into a file; a second page, `src/routes/about/+page.svelte`, builds as `about.html` beside `_app/`; `dev` updated the open page in place. `_app/version.json` holds the build time, so every build has another bundle hash; `version: { name: ... }` stops it ([site-repeatable-builds.md](site-repeatable-builds.md)).
 
 ## Astro
 

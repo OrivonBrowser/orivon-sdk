@@ -68,6 +68,7 @@ describe('the sentences the command line prints', () => {
     expect(words.initStaticLine('set output: \'export\' in next.config.*')).toBe('For a static site: set output: \'export\' in next.config.*.')
     expect(words.initAddressesLine(words.ADDRESSES_FROM_ROOT)).toBe('Addresses: Orivon, a name and a subdomain gateway serve a site at the root of an address, where addresses written from the root (/assets/app.js) find their files at every depth; to open the site under a path such as a gateway\'s /ipfs/<cid>/ as well, see section Opening under a path of docs/site-frameworks.md of the SDK.')
     expect(words.initRoutingLine('each page is its own HTML file')).toBe('Routing: each page is its own HTML file.')
+    expect(words.initRepeatableLine('set generateBuildId in next.config.*')).toBe('Repeatable builds: set generateBuildId in next.config.*.')
     expect(words.initUnconfirmed('Angular')).toBe('What is said above of Angular itself is not confirmed against the current documentation of Angular: check it there before you rely on it.')
   })
 

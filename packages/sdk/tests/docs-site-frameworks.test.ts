@@ -223,6 +223,13 @@ describe('site-frameworks.md, Next.js', () => {
   })
 })
 
+describe('site-frameworks.md, Next.js, what repeats', () => {
+  it('says Next writes a random build id, that `generateBuildId` stops it, and points at the page that holds the code', async () => {
+    expect(await heading('Next.js')).toContain('Two builds of the same source gave two bundle hashes, because Next writes a random build id into every page; `generateBuildId` stops it ([site-repeatable-builds.md](site-repeatable-builds.md)).')
+    expect(row('next').repeatable).toContain('set generateBuildId in next.config.*')
+  })
+})
+
 describe('site-frameworks.md, Nuxt', () => {
   it('names the variable and the import map as the rows do, and says init writes the command with no variable, as a script when the project has one', async () => {
     const text = await heading('Nuxt')
@@ -276,6 +283,13 @@ describe('site-frameworks.md, Nuxt', () => {
     for (const part of ['It does not open Nuxt under a path (section Nuxt), and it costs the second page', '`nuxt generate` stopped on `/./about (404)`', "Nuxt's router replaced the address, with no new document", 'A reload at `/about` showed the home page, in `preview` and installed']) expect(path, part).toContain(part)
     expect(`${text}${path}`).not.toContain('being measured')
   })
+
+  it('says two builds gave two bundle hashes for three reasons, none of them a setting for the third, and points at the page that holds them', async () => {
+    const text = await heading('Nuxt')
+    expect(text).toContain('Two builds of the same source gave two bundle hashes, for three reasons, and no setting of Nuxt was found for the third ([site-repeatable-builds.md](site-repeatable-builds.md)).')
+    expect(text).not.toContain('_payload.json?_b=')
+    expect(row('nuxt').repeatable).toContain('no setting of Nuxt was found for prerenderedAt')
+  })
 })
 
 describe('site-frameworks.md, SvelteKit', () => {
@@ -298,10 +312,12 @@ describe('site-frameworks.md, SvelteKit', () => {
     for (const part of ['`paths.relative` is `true` by default and writes `./_app/...`', 'a route of two parts built as `inbox/42.html` showed its page when typed as `/inbox/42.html`', "typed as `/inbox/42` it showed the home page's markup with no script run", '`./_app/...` files asked for as `/inbox/_app/...` and answered 404']) expect(text, part).toContain(part)
   })
 
-  it('marks what the version name would do as provisional, and says what would settle it', async () => {
+  it('says what the version name does in a clause, with the setting the row of repeatable builds names, and no longer calls it provisional', async () => {
     const text = await heading('SvelteKit')
-    expect(text).toContain('Provisional: `kit.version.name`')
-    expect(text).toContain('two builds with it set and one hash would settle it')
+    expect(text).toContain('`_app/version.json` holds the build time, so every build has another bundle hash; `version: { name: ... }` stops it ([site-repeatable-builds.md](site-repeatable-builds.md)).')
+    expect(row('sveltekit').repeatable).toContain('set version: { name: ... } in the options sveltekit() takes in vite.config.ts')
+    expect(text).not.toContain('Provisional')
+    expect(text).not.toContain('kit.version.name')
   })
 })
 

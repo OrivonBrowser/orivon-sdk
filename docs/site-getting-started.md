@@ -52,7 +52,7 @@ It writes two files and adds one line to your `.gitignore`; it edits nothing els
 { "orivonApiVersion": 0, "id": "my-site", "name": "my-site", "version": "0.1.0", "entry": "index.html", "capabilities": {} }
 ```
 
-The line that starts `Addresses` says where Orivon serves a site and that addresses written from the root find their files at every depth there; `init` applies no setting for them, and [site-frameworks.md](site-frameworks.md#opening-under-a-path) says what opening the site under a path as well takes, and what it costs. For Next.js, Nuxt, SvelteKit and React Router a line that starts `For a static site` comes first, and says what makes the framework write one, which you do apply. Read the line that starts `Routing` too.
+The line that starts `Addresses` says where Orivon serves a site and that addresses written from the root find their files at every depth there; `init` applies no setting for them, and [site-frameworks.md](site-frameworks.md#opening-under-a-path) says what opening the site under a path as well takes, and what it costs. For Next.js, Nuxt, SvelteKit and React Router a line that starts `For a static site` comes first, and says what makes the framework write one, which you do apply. Read the line that starts `Routing` too. For Next.js, Nuxt and SvelteKit a line that starts `Repeatable builds` says what makes two builds of the same source print the same `Bundle` line ([site-repeatable-builds.md](site-repeatable-builds.md)).
 
 ## 2. dev
 

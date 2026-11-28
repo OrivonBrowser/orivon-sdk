@@ -112,12 +112,13 @@ function commandFor (flag: string | undefined, command: string, usual: readonly 
   return name === undefined ? { command } : { command: runScript(project.manager, name), script: { name, runs: command } }
 }
 
-/** What `init` says of a framework's row after the commands: what writes its static site, one sentence about addresses (a site of plain files has its own), the routing caveat, and that the row is not confirmed when it is not. */
+/** What `init` says of a framework's row after the commands: what writes its static site, one sentence about addresses (a site of plain files has its own), the routing caveat, what makes its builds print one `Bundle` line when they do not, and that the row is not confirmed when it is not. */
 function advice (row: Framework): string[] {
   return [
     ...(row.staticSite === undefined ? [] : [words.initStaticLine(row.staticSite)]),
     words.initAddressesLine(row.build === undefined ? row.underPath : words.ADDRESSES_FROM_ROOT),
     words.initRoutingLine(row.routing),
+    ...(row.repeatable === undefined ? [] : [words.initRepeatableLine(row.repeatable)]),
     ...(row.confirmed ? [] : [words.initUnconfirmed(row.name)])
   ]
 }

@@ -26,7 +26,7 @@ Keep this bundle pinned where it stays reachable: the Store hides a listing whos
 - **The CAR file** is a container for the blocks IPFS tools import. IPFS is a network where content is named by what it holds: the **CID** is a hash of your site folder, so whoever serves that CID serves exactly those files. The file's only root is that CID, which is the one Kubo computes for the folder (`ipfs add --only-hash -r -H --cid-version=1`): `pack --kubo` asks Kubo and stops on a difference.
 - **`pkg-hash`** is the bundle hash: one SHA-256 over the paths and bytes of the files of the bundle, the value `build` and `hash` print last, after `Bundle` ([how it is made](https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/docs/architecture/bundle-hash.md)).
 - **`<out>/pack.json`** holds `cid`, `car`, `bundleHash`, `files`, `bytes` and `sdk`.
-- **Packing is repeatable:** the same folder gives the same file and the same CID, and a changed byte gives another bundle hash and another CID.
+- **Packing is repeatable:** the same folder gives the same file and the same CID, and a changed byte gives another bundle hash and another CID. A rebuild of the same source is the same folder only where the framework's build repeats ([site-repeatable-builds.md](site-repeatable-builds.md)).
 - **The last line** is the SDK's one reminder, written for the Store. A site has no listing; the other half of it, keeping the bundle where it stays reachable, is the next section. For a site `listing` says it plainly: a Web3site is published as the folder orivon-sdk pack writes, at the ipfs:// address of the CID it prints.
 
 ## Keep it reachable
