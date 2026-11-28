@@ -16,7 +16,7 @@ Build, write down the `Bundle` line, and build again, three ways:
 2. **Clean:** remove `out/`, the framework's output folder (`build.output` of `orivon-sdk.json`) and its own build and cache folders (the measurement removed `.svelte-kit`, `.next`, `.nuxt`, `.output`, `node_modules/.cache` and `node_modules/.vite`, where a framework has them), then build.
 3. **Moved:** copy the clean project to a folder with another name, two folders deeper, remove the same folders there, and build.
 
-Three equal lines mean the build repeats. Then change the text of one page and build: the line must change, and it did in every run measured. To see what moved, keep `<out>/site` of each build and compare the two folders, then read the framework's own output first: `build` makes the script files named by their content, the asset list, `.well-known/orivon-ddoc.json` and `build.json` from it, and they move only after it. A project with no framework printed one line at every build, so `build` writes no time and no machine path of its own.
+Three equal lines mean the build repeats. Then change the text of one page and build: the line must change, and it did in every run measured. To see what moved, keep `<out>/site` and the framework's output folder of each build and compare each pair, the framework's folder first: `build` makes the script files named by their content, the asset list, `.well-known/orivon-ddoc.json` and `build.json` from it, and they move only after it. A project with no framework printed one line at every build, so `build` writes no time and no machine path of its own.
 
 ## Frameworks that repeat as they come
 
@@ -75,11 +75,11 @@ Measured with nuxt 4.7.0: every build printed another line, for three reasons. I
 2. **A time** in `_nuxt/builds/latest.json` and `_nuxt/builds/meta/<id>.json`, `"timestamp":1795867049499`. `experimental: { appManifest: false }` stops it by not writing the app manifest, which Nuxt's client reads (its check for an outdated build and its route rules). Not run in a browser.
 3. **`prerenderedAt`,** a 13-digit time Nuxt writes into every prerendered page (`__NUXT_DATA__` of `index.html`, `200.html`, `404.html`, and `_payload.json`), with no condition and no option. No setting of Nuxt was found for `prerenderedAt`. Each of these still printed another line in the three comparisons: `buildId` as a literal; `buildId` from the commit; those with `appManifest: false` (`_payload.json`, `index.html`, `200.html` and `404.html` still moved); those with `experimental: { payloadExtraction: false }` as well (`index.html`, `200.html`, `404.html`).
 
-Built with the setting of Opening under a path, Nuxt moved the same and the same settings applied.
+Built with `NUXT_APP_BASE_URL=./` ([Opening under a path](site-frameworks.md#opening-under-a-path)), Nuxt moved the same, and the hook below with its two settings stopped it.
 
 ### A workaround, provisional
 
-What stopped the third cause is a Nitro hook of your own, a workaround and not a setting of Nuxt for it (`prerender:generate` is Nitro's documented hook, and `route.contents` the file's text). With it, `buildId` and `appManifest: false`, the line was the same in the three comparisons, in both rows, and a changed page text gave another:
+What stopped the third cause is a Nitro hook of your own, a workaround and not a setting of Nuxt for it (`prerender:generate` is Nitro's documented hook, and `route.contents` the file's text). With it, `buildId` and `appManifest: false`, the line was the same in the three comparisons, with and without that variable, and a changed page text gave another:
 
 ```ts
 export default defineNuxtConfig({

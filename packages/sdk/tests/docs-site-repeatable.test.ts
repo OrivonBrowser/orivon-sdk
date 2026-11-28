@@ -64,7 +64,7 @@ describe('site-repeatable-builds.md, the line and the three ways of comparing', 
     const root = builtCopy()
     expect(await bundleOf(root)).toMatch(HASH)
     expect(treeOf(root, 'out/site').filter((path) => /^out\/site\/index\.inline\.[0-9a-f]{12}\.js$/.test(path))).toHaveLength(1)
-    expect(text).toContain('`build` makes the script files named by their content, the asset list, `.well-known/orivon-ddoc.json` and `build.json` from it')
+    expect(text).toContain('compare each pair, the framework\'s folder first: `build` makes the script files named by their content, the asset list, `.well-known/orivon-ddoc.json` and `build.json` from it, and they move only after it.')
   })
 
   it('has a project whose build writes no clock print one line at the three comparisons, and another once a page changes', async () => {
@@ -201,6 +201,9 @@ describe('site-repeatable-builds.md, the settings it shows', () => {
     const bytes = { contents: new Uint8Array([49, 50]) }
     hook(bytes)
     expect(bytes.contents).toEqual(new Uint8Array([49, 50]))
+    expect(text).toContain('Built with `NUXT_APP_BASE_URL=./` ([Opening under a path](site-frameworks.md#opening-under-a-path)), Nuxt moved the same, and the hook below with its two settings stopped it.')
+    expect(text).toContain('with and without that variable')
+    expect(await read('docs/site-frameworks.md')).toContain('`NUXT_APP_BASE_URL=./` in the environment of the build')
     for (const part of ['The hook rewrites every 13-digit number that starts with 1 in every prerendered file, your own content included: narrow the pattern to your site before you use it.', "`buildId: 'my-build-id'` at the top level of `nuxt.config.ts` fixes it: `buildId`, not `app.buildId`. Alone it is not enough."]) expect(text, part).toContain(part)
     expect(text).toContain('`experimental: { appManifest: false }` stops it by not writing the app manifest, which Nuxt\'s client reads (its check for an outdated build and its route rules). Not run in a browser.')
   })
