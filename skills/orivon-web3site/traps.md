@@ -30,7 +30,7 @@ Each row holds for the Orivon this SDK version is synced to. A row marked *provi
 | Trap | What you see | What to do |
 |---|---|---|
 | A history router (`/about`) | Reload and a followed link work: Orivon answers the entry. Your own `fetch('/about')` answers 404, and so does a route whose last part has a dot (`/people/jane.doe`) | Put the value in the query or after the `#`; a hash router keeps its route after the `#`, which no server is sent. The table is in `docs/site-routing.md` |
-| A link to a folder (`/about/`) | This Orivon answers it with the entry, never with `about/index.html`: the page you meant does not open. A later Orivon may answer the folder's own `index.html`, and the SDK follows when it is synced there | Link to the file: `/about/index.html`. `/contact` is a route and never `contact.html`: link `/contact.html` |
+| A link to a folder (`/about/`) | The Orivon this SDK is synced to answers it with `about/index.html`, and `/about` moves to `/about/`; no release of Orivon does yet, and one answers it with the entry: the page you meant does not open | Link to the file, which every Orivon answers: `/about/index.html`. `/contact` is a route and never `contact.html`: link `/contact.html` |
 
 ## The build and its record
 

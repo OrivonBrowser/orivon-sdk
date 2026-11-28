@@ -94,15 +94,19 @@ describe('cli-site.md', () => {
 
   it('shows the lines `preview` prints, as its words write them, and says what its decision answers a folder with', async () => {
     const text = await page('cli-site')
-    const orivon = 'Orivon at e45fe72ce (no release)'
+    const orivon = 'Orivon at 7b536ff42 (no release)'
     const lines = [
       words.previewServing('out/site', 'http://127.0.0.1:4781', orivon), words.previewOpen, words.previewNot,
       words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot),
       words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute),
+      words.previewRequest('GET', '/about/', 200, 'about/index.html', words.previewWhyFolder),
+      words.previewRequest('GET', '/about', 302, 'about/index.html', words.previewWhyFolderMoved),
       words.previewRequest('GET', '/missing.js', 404)
     ]
     for (const line of lines) expect(text, line).toContain(line)
-    expect(text).toContain('| A folder such as `/about/` | The same as a route: the entry, never `about/index.html` |')
+    expect(text).toContain('| A folder that holds an `index.html`, such as `/about/` | 200 with that file, for a page load and for anything else; `/about` is sent to `/about/` (302, query kept) |')
+    expect(text).toContain('| A folder that holds none | The same as a route: the entry for a page load, 404 for anything else |')
+    expect(text).toContain('is answered by the Orivon this SDK is synced to and by no release of Orivon yet')
   })
 
   it('names the project file keys that make a site, and the project example parses with no finding', async () => {

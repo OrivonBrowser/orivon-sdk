@@ -241,6 +241,13 @@ describe('more than one page', () => {
     expect(words.reachPages(1, ['about/index.html'])).toBe(`1 page stands in a folder (about/index.html): ${words.MULTI_PAGE}`)
     expect(words.reachPages(5, ['a/index.html', 'b/index.html', 'c/index.html'])).toBe(`5 pages stand in folders (a/index.html, b/index.html, c/index.html, and 2 more): ${words.MULTI_PAGE}`)
   })
+
+  it('says what the synced decision does for a folder and that no release does it yet, never that a folder is not answered with its own index.html', () => {
+    const said = words.reachPages(1, ['about/index.html'])
+    expect(said).toContain('answers a folder of an installed site with its own index.html (/about/ answers about/index.html, and /about moves to /about/)')
+    expect(said).toContain('which no release of Orivon does yet: a release answers an address with no file extension with the entry page')
+    expect(said).not.toContain('never with about/index.html')
+  })
 })
 
 describe('files only another host reads', () => {

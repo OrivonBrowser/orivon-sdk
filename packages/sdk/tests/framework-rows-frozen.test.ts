@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 
-const MULTI_PAGE = 'each page is its own HTML file; once the site is installed in Orivon an address with no file extension is answered with the entry page, never with about/index.html, so reach the other pages by client-side navigation, or open the site by ipfs:// or a name, which serve a folder\'s index.html'
+const MULTI_PAGE = 'each page is its own HTML file; the Orivon this SDK is synced to answers a folder of an installed site with its own index.html (/about/ answers about/index.html, and /about moves to /about/), which no release of Orivon does yet: a release answers an address with no file extension with the entry page, so until one has the rule reach the other pages by client-side navigation, or open the site by ipfs:// or a name, which serve a folder\'s index.html'
 const HISTORY_ROUTING = 'history routing (/inbox/42) loads on a typed address and on a reload in Orivon, installed and through orivon-sdk preview, when the site\'s addresses are written from the root, and with relative addresses only for a route of one part (/about); under a gateway\'s /ipfs/<cid>/ no history router showed a route with either kind of address; hash routing (/#/inbox/42) keeps its route after the #, which no server is sent, so it needs no rule anywhere'
 
 interface Expected {

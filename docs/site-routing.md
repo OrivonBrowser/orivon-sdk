@@ -8,7 +8,7 @@ An installed site is one a person accepted in Orivon's install question. Orivon 
 
 <!-- routing-table:begin -->
 
-Answers of Orivon at e45fe72ce (no release), asked of a bundle of `index.html`, `contact.html`, `about/index.html`, `assets/app.js`, `docs/a b.css` and `.well-known/orivon.json`. The folder also holds `.env` and `.git/config`, which a bundle leaves out.
+Answers of Orivon at 7b536ff42 (no release), asked of a bundle of `index.html`, `contact.html`, `about/index.html`, `assets/app.js`, `docs/a b.css` and `.well-known/orivon.json`. The folder also holds `.env` and `.git/config`, which a bundle leaves out.
 
 | A request for | Address | A page load gets | A script, a style sheet or `fetch()` gets |
 |---|---|---|---|
@@ -16,7 +16,6 @@ Answers of Orivon at e45fe72ce (no release), asked of a bundle of `index.html`, 
 | The root, when the entry is `app/index.html` | `/` | 302 to `/app/index.html` | 302 to `/app/index.html` |
 | A hash route | `/#/about` | 200, the entry | 200, the entry |
 | A file the site holds | `/assets/app.js` | 200, that file | 200, that file |
-| The same, with a query | `/assets/app.js?v=3` | 200, that file | 200, that file |
 | A page that is a file in a folder | `/about/index.html` | 200, that file | 200, that file |
 | A file whose name needs an escape | `/docs/a%20b.css` | 200, that file | 200, that file |
 | The manifest | `/.well-known/orivon.json` | 200, that file | 200, that file |
@@ -24,21 +23,22 @@ Answers of Orivon at e45fe72ce (no release), asked of a bundle of `index.html`, 
 | A route with a dot in its query | `/people?name=jane.doe` | 200, the entry | 404 |
 | A route whose last part has a dot | `/people/jane.doe` | 404 | 404 |
 | A page file, without its extension | `/contact` | 200, the entry | 404 |
-| A folder | `/about/` | 200, the entry | 404 |
-| A folder, without its slash | `/about` | 200, the entry | 404 |
+| A folder with an `index.html` | `/about/` | 200, `about/index.html` | 200, `about/index.html` |
+| That folder, without its slash | `/about` | 302 to `/about/` | 302 to `/about/` |
+| A folder with no `index.html` | `/docs/` | 200, the entry | 404 |
 | A file the site does not hold | `/missing.js` | 404 | 404 |
 | A name the bundle leaves out | `/.env` | 404 | 404 |
 
 <!-- routing-table:end -->
 
-The table follows the SDK's sync: a test asks that Orivon's decision for each row and fails when this page differs, so the table is written again when the SDK is synced to another Orivon, and the rows for a folder are the ones to read twice.
+The table follows the SDK's sync: a test asks that Orivon's decision for each row and fails when this page differs, so the table is written again when the SDK is synced to another Orivon.
 
-- **A page load** is the browser opening an address: typed, followed from a link, or reloaded. Orivon tells it by `Sec-Fetch-Mode: navigate` or, where that header is missing, by `Upgrade-Insecure-Requests: 1` with an `Accept` that names `text/html`. Everything else is the last column: a `<script>`, a style sheet, an image, an `import()` or a `fetch()`. A plain `curl` is the last column too; ask as a page load with `curl -H 'Sec-Fetch-Mode: navigate' http://127.0.0.1:4781/inbox/42`.
+- **A page load** is the browser opening an address: typed, followed from a link, or reloaded. Orivon tells it by `Sec-Fetch-Mode: navigate` or, where that header is missing, by `Upgrade-Insecure-Requests: 1` with an `Accept` that names `text/html`. Everything else is the last column: a `<script>`, a style sheet, an image, `import()` or `fetch()`. A plain `curl` is the last column too; ask as a page load with `curl -H 'Sec-Fetch-Mode: navigate' http://127.0.0.1:4781/inbox/42`.
 - **A route** is an address whose last part has no `.`. One that no file names is answered with the entry, to a page load only.
 - **A file** is answered with itself when its name is the one the bundle holds it under: a name that needs an escape is asked for by it (`/docs/a%20b.css`), and a query is ignored. What the bundle leaves out, a name that starts with a dot apart from `.well-known/`, is no file there: it is answered 404, or as a route (the entry) when its last part has no `.` and the request is a page load.
-- **A folder** is a row to read twice. This Orivon answers it as the table says; a later Orivon may answer `/about/` with the folder's own `about/index.html`, and the SDK follows when it is synced there. A link that names the file (`/about/index.html`, `/contact.html`) is the row "A file" and does not depend on it.
+- **A folder** that pins an `index.html` answers that file, whatever asks, and its address without the closing slash moves to the one with it (302, query kept), so relative addresses are read from the folder; one that pins none is a route. The Orivon this SDK is synced to does this; no release does yet: a link that names the file (`/about/index.html`) is the row "A file" and does not depend on it.
 - **The part after `#`** never reaches Orivon, so every hash route is the root.
-- **An entry in a folder** (the manifest's `entry`, such as `app/index.html`): the root moves to it, so that its relative addresses resolve from its own folder.
+- **An entry in a folder** (the manifest's `entry`, such as `app/index.html`): the root moves to it, so its relative addresses resolve from its folder.
 
 ## A single-page app with a router
 
@@ -52,11 +52,11 @@ A hash router (`/#/inbox/42`) needs none of this: what follows the `#` never rea
 
 ## A site of several HTML pages
 
-Each page is a file of the bundle and is answered at the name it has: `contact.html` at `/contact.html`, `about/index.html` at `/about/index.html`.
+Each page is a file of the bundle and is answered at the name it has: `contact.html` at `/contact.html`, `about/index.html` at `/about/index.html`, and at `/about/`.
 
 - **`/contact` is not `contact.html`.** It is a route, so a page load gets the entry. Link with the extension, or let a client-side router take the click.
-- **`/about/` follows the folder rows.** Until they say a folder gets its own `index.html`, link to `about/index.html`.
-- **What a framework writes.** Next.js writes `about.html` unless `trailingSlash: true`, which writes `about/index.html`. Astro writes `about/index.html` unless `build.format: 'file'`, which writes `about.html`. The next section says why that matters.
+- **`/about/` follows the folder row,** in no release yet: link to `about/index.html`.
+- **What a framework writes.** Next.js writes `about.html`, or `about/index.html` with `trailingSlash: true`. Astro writes `about/index.html` unless `build.format: 'file'`, which writes `about.html`. The next section says why that matters.
 
 ## Addresses of scripts and style sheets
 
@@ -101,7 +101,7 @@ GET /inbox/42  200  index.html (the entry: no file at this path)
 GET /missing.js  404
 ```
 
-A 404 on a script or a style sheet is a file the site lacks, or an address that left the folder. A 404 on a page load is an address whose last part has a dot and names no file: a route with a dot, a page you did not build, or a name the bundle leaves out. `preview` reads the folder once, when it starts: start it again after a build ([cli-site.md](cli-site.md#preview)). While you edit, `orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does ([site-dev.md](site-dev.md)).
+A 404 on a script or a style sheet is a file the site lacks or an address that left the folder; on a page load, an address whose last part has a dot and names no file (a route with a dot, a page you did not build, a name the bundle leaves out). `preview` reads the folder once, when it starts: start it again after a build ([cli-site.md](cli-site.md#preview)). While you edit, `orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does ([site-dev.md](site-dev.md)).
 
 ---
 

@@ -284,7 +284,7 @@ describe('traps.md, the sentences it quotes', () => {
     for (const id of ['next', 'nuxt', 'astro']) expect(FRAMEWORKS.find((row) => row.id === id)?.confirmed, id).toBe(true)
   })
 
-  it('says the folder and the route rows as the code answers them: the entry for /about/, 404 for a script and for a route with a dot, the file for its own name', () => {
+  it('says the folder and the route rows as the code answers them: the folder\'s own index.html for /about/ and a move to it for /about, 404 for a script and for a route with a dot, the file for its own name', () => {
     const root = folder({ 'index.html': 'i', 'contact.html': 'c', 'about/index.html': 'a', '.well-known/orivon.json': '{}' })
     const walked = walkSite(root)
     expect(walked.problems).toEqual([])
@@ -294,14 +294,16 @@ describe('traps.md, the sentences it quotes', () => {
       const answer = answerRequest(site, `http://127.0.0.1:4781${path}`, new Headers(headers))
       return answer.status === 200 ? `200 ${answer.file.relative}` : String(answer.status)
     }
-    expect(ask('/about/', navigation), 'a folder').toBe('200 index.html')
+    expect(ask('/about/', navigation), 'a folder').toBe('200 about/index.html')
+    expect(ask('/about', navigation), 'a folder without its slash').toBe('302')
+    expect(ask('/inbox/42', navigation), 'a route').toBe('200 index.html')
     expect(ask('/about/index.html', navigation), 'the file of a folder').toBe('200 about/index.html')
     expect(ask('/contact', navigation), 'a page without its extension').toBe('200 index.html')
     expect(ask('/contact.html', navigation), 'a page file').toBe('200 contact.html')
-    expect(ask('/about'), 'a route asked by a script').toBe('404')
+    expect(ask('/inbox/42'), 'a route asked by a script').toBe('404')
     expect(ask('/people/jane.doe', navigation), 'a route whose last part has a dot').toBe('404')
     const page = plain(skill('traps.md'))
-    for (const part of ['a link to a folder (/about/)', 'this orivon answers it with the entry, never with about/index.html', 'link to the file: /about/index.html', '/contact is a route and never contact.html: link /contact.html', 'a history router (/about)', 'your own fetch(\'/about\') answers 404', 'a route whose last part has a dot (/people/jane.doe)']) expect(page, part).toContain(part)
+    for (const part of ['a link to a folder (/about/)', 'the orivon this sdk is synced to answers it with about/index.html, and /about moves to /about/; no release of orivon does yet, and one answers it with the entry', 'link to the file, which every orivon answers: /about/index.html', '/contact is a route and never contact.html: link /contact.html', 'a history router (/about)', 'your own fetch(\'/about\') answers 404', 'a route whose last part has a dot (/people/jane.doe)']) expect(page, part).toContain(part)
   })
 
   it('says a file added after preview started is not answered, since the folder is walked once', () => {

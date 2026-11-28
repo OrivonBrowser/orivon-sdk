@@ -226,6 +226,17 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- An installed site answers a folder with that folder's own `index.html`, and the SDK says and does so. The sync at Orivon 7b536ff42 brings the rule in
+  `src/synced/path.ts`: `/about/` answers `about/index.html` and `/about` is sent to `/about/` (302, query kept), to a page load and to any other request alike,
+  after the exact file and before the entry for a page load; a folder that pins no `index.html` is a route as before, and the root moves to an entry in a folder
+  with its query. No release of Orivon has the rule yet. `preview` answers through it: a move now names the file its address answers with (a folder's
+  `index.html`, or the entry), which a move of a folder needs, and its line says `the folder's own index.html`, or that the address moves to the one with a
+  closing slash. The table of `docs/site-routing.md` gains the rows of a folder, and the sentences that said an installed site answers a folder with the entry and
+  never with `about/index.html` are rewritten where they stand: the routing line `init` prints for the rows that carry it, `check`'s warning of a page in a
+  folder, `docs/cli-site.md`, `docs/site-routing.md`, `docs/site-checking.md` and the traps of the `orivon-web3site` skill. A relative prefix still blanks a page
+  in a folder, and an address with no file and no folder index is still answered with the entry to a page load and 404 to a script or a `fetch`. The same sync
+  carries what Orivon changed for Accounts since e45fe72ce (`camera`, a function with no deadline, `accountOperateMany`). The frozen values that move are the
+  folder sentence of `MULTI_PAGE` and of `fwPlainRouting`.
 - `npm ci` installs the repository again under every npm tried, 10.5 to 12.2: `package-lock.json` held no entry for `@emnapi/core` and `@emnapi/runtime`, which
   `@rolldown/binding-wasm32-wasi` (an optional package of `rolldown`, which `vite` and so `vitest` depend on) and `@napi-rs/wasm-runtime` list, and
   stopped with `Missing: @emnapi/core@2.0.0-beta.2 from lock file`. npm 11.6.1 and 11.6.2 write a lock without what an optional package of another
