@@ -274,6 +274,8 @@ describe('the sentences preview prints', () => {
     expect(words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute)).toBe('GET /inbox/42  200  index.html (the entry: no file at this path)')
     expect(words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot)).toBe('GET /  200  index.html (the entry)')
     expect(words.previewRequest('GET', '/', 302, 'app/index.html', words.previewWhyMoved)).toBe('GET /  302  app/index.html (the entry is in a folder: the address moves there)')
+    expect(words.previewRequest('GET', '/about/', 200, 'about/index.html', words.previewWhyFolder)).toBe('GET /about/  200  about/index.html (the folder\'s own index.html)')
+    expect(words.previewRequest('GET', '/about', 302, 'about/index.html', words.previewWhyFolderMoved)).toBe('GET /about  302  about/index.html (a folder: the address moves to the one with a closing slash)')
     expect(words.previewRequest('GET', '/missing.js', 404)).toBe('GET /missing.js  404')
     expect(words.previewRequest('POST', '/', 405)).toBe('POST /  405')
     expect(words.previewRequest('GET', '/a\u0000\u00e9b', 404)).toBe('GET /a<U+0000><U+00E9>b  404')

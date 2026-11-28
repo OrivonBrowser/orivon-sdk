@@ -83,6 +83,9 @@ interface Said {
   relative: boolean
 }
 
+/** What a line says of a 200 whose file is not the one the path names. */
+const WHY_PRINTED = { file: undefined, root: words.previewWhyRoot, folder: words.previewWhyFolder, route: words.previewWhyRoute } as const
+
 /** Answers one request and says the lines to print for it: its own, and after it the one explanation a run gives of a file asked below a route. */
 async function respond (held: Held, inside: string, built: boolean, port: number, req: IncomingMessage, res: ServerResponse, said: Said): Promise<string[]> {
   const method = req.method ?? ''
@@ -118,7 +121,7 @@ async function respond (held: Held, inside: string, built: boolean, port: number
   }
   if (answer.status === 302) {
     send(res, 302, { ...base(answer.type), location: answer.location })
-    return line(302, answer.file.relative, words.previewWhyMoved)
+    return line(302, answer.file.relative, answer.why === 'entry' ? words.previewWhyMoved : words.previewWhyFolderMoved)
   }
   const found = await opened(answer.file, inside)
   if ('reason' in found) {
@@ -128,7 +131,7 @@ async function respond (held: Held, inside: string, built: boolean, port: number
   res.writeHead(200, { ...base(answer.type), 'content-length': String(found.size) })
   if (method === 'HEAD') res.end()
   else pipeline(createReadStream(found.path), res, (error) => { if (error !== undefined && error !== null) res.destroy() })
-  return line(200, answer.file.relative, answer.why === 'root' ? words.previewWhyRoot : answer.why === 'route' ? words.previewWhyRoute : undefined)
+  return line(200, answer.file.relative, WHY_PRINTED[answer.why])
 }
 
 /** Listens on 127.0.0.1, or says why it cannot: the error the system gave, `EADDRINUSE` among them. Nothing listens after an error. */

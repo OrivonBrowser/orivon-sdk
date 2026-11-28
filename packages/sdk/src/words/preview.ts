@@ -9,10 +9,12 @@ export const previewOpen = 'Open that address in Orivon. Ctrl+C stops it.'
 /** What it is not: the three things an installed site has that a served folder does not. */
 export const previewNot = 'It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.'
 
-/** Why the file answered is not the one the path names: the root, a route with no file (a navigation), or a root moved to an entry in a folder. */
+/** Why the file answered is not the one the path names: the root, a route with no file (a navigation), a folder's own index.html, or an address moved (the root to an entry in a folder, a folder to its closing slash). */
 export const previewWhyRoot = 'the entry'
 export const previewWhyRoute = 'the entry: no file at this path'
+export const previewWhyFolder = 'the folder\'s own index.html'
 export const previewWhyMoved = 'the entry is in a folder: the address moves there'
+export const previewWhyFolderMoved = 'a folder: the address moves to the one with a closing slash'
 
 const MOST = 100
 

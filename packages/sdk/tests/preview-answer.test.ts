@@ -83,14 +83,11 @@ describe('serve.test.ts: resolveRequestPath', () => {
     expect(ask(site, '/not-pinned.js', NAVIGATION_HEADERS).status).toBe(404)
   })
 
-  it('"denies a directory-ish path other than the bare root -- no directory index fallback beyond "/""', () => {
-    const folders = held(['index.html', 'about/index.html'])
+  it('"denies a folder that pins no index.html -- the root and a folder\'s own index.html are the only directory answers"', () => {
+    const folders = held(['index.html', 'about/home.html'])
     expect(ask(folders, '/about/').status).toBe(404)
+    expect(ask(folders, '/about').status).toBe(404)
     expect(ask(folders, '/subdir/').status).toBe(404)
-  })
-
-  it('answers the entry, and not the folder\'s own index.html, to a navigation to a folder at this commit', () => {
-    expect(ask(held(['index.html', 'about/index.html']), '/about/', NAVIGATION_HEADERS)).toMatchObject({ status: 200, file: { relative: 'index.html' }, why: 'route' })
   })
 
   it('"never serves the pin record itself -- "/pin.json" is not a canonical asset path any bundle can pin"', () => {
