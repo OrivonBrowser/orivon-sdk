@@ -1,6 +1,7 @@
 // The frameworks `init` knows: how each is detected, the commands and folders that build and serve it, what makes it write a
-// static site, what makes the site open under a path as well, and its routing caveat, as the framework's own documentation gives
-// them. A row is printed and written to the project file, never applied: `init` edits no file the framework owns. `{project}` and
+// static site, what makes the site open under a path as well, what makes two builds of one source print the same `Bundle` line
+// where they do not (found by building each twice), and its routing caveat, as the framework's own documentation gives them.
+// A row is printed and written to the project file, never applied: `init` edits no file the framework owns. `{project}` and
 // `{entry}` in a command or a folder are filled by `init` from the project (angular.json, and the entry page a bundler is given).
 import * as words from './words.ts'
 
@@ -24,6 +25,8 @@ export interface Framework {
   site?: readonly string[]
   /** What a developer must do so the framework writes a static site at all, as a clause, which `init` prints; none for a framework that writes one by default. */
   staticSite?: string
+  /** What makes two builds of the same source print the same `Bundle` line, as a clause, which `init` prints; none for a framework whose builds were seen to repeat as they come. */
+  repeatable?: string
   /** What makes the site open under a path (a gateway's `/ipfs/<cid>/`) as well, with what was seen it costs, as a clause: the frameworks page holds it, `init` does not print it, and no row's command applies it. */
   underPath: string
   /** The one caveat about pages and routes, as a clause. */
@@ -43,6 +46,7 @@ export const FRAMEWORKS: readonly Framework[] = [
     dev: { command: 'next dev', url: 'http://localhost:3000' },
     publicDir: 'public',
     staticSite: words.fwNextStatic,
+    repeatable: words.fwNextRepeatable,
     underPath: words.fwNextPath,
     routing: words.fwNextRouting,
     confirmed: true
@@ -55,6 +59,7 @@ export const FRAMEWORKS: readonly Framework[] = [
     dev: { command: 'nuxt dev', url: 'http://localhost:3000' },
     publicDir: 'public',
     staticSite: words.fwNuxtStatic,
+    repeatable: words.fwNuxtRepeatable,
     underPath: words.fwNuxtPath,
     routing: words.fwNuxtRouting,
     confirmed: true
@@ -67,6 +72,7 @@ export const FRAMEWORKS: readonly Framework[] = [
     dev: { command: 'vite dev', url: 'http://localhost:5173' },
     publicDir: 'static',
     staticSite: words.fwSveltekitStatic,
+    repeatable: words.fwSveltekitRepeatable,
     underPath: words.fwSveltekitPath,
     routing: words.fwSveltekitRouting,
     confirmed: true

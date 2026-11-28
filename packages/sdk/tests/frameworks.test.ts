@@ -36,6 +36,7 @@ describe('the table', () => {
     expect(row.name.trim()).not.toBe('')
     expect(row.underPath.trim()).not.toBe('')
     expect(row.staticSite?.trim() ?? 'none').not.toBe('')
+    expect(row.repeatable?.trim() ?? 'none').not.toBe('')
     expect(row.routing.trim()).not.toBe('')
     expect(row.detect.length).toBeGreaterThan(0)
     expect(typeof row.confirmed).toBe('boolean')
