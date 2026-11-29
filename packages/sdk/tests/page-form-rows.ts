@@ -72,7 +72,9 @@ export const REVIEW_ROWS: readonly Row[] = [
   { name: 'n2: a page in a folder, inline only', head: '<script>go()</script>', body: '<button onclick="x()">b</button>', path: 'blog/post.html', form: 'relative', hint: 'nothing' },
   { name: 'o: a page whose name is not ASCII, inline code and a handler', head: '<script>go()</script>', body: '<button onclick="x()">b</button>', path: 'caf\u00e9/na\u00efve page.html', form: 'relative', hint: 'nothing' },
   { name: 'q: a root <base> after the first code, the page loading a relative script after it', head: '<script>before()</script><base href="/"><script src="./y.js"></script>', form: 'root', hint: 'none' },
-  { name: 'q2: a <base> that starts at a folder under the root, a relative script after it', head: '<script>before()</script><base href="/foo/"><script src="./y.js"></script>', form: 'root', hint: 'none' }
+  { name: 'q2: a <base> that starts at a folder under the root, a relative script after it', head: '<script>before()</script><base href="/foo/"><script src="./y.js"></script>', form: 'root', hint: 'none' },
+  { name: 'r: a <base> whose href begins with a vertical tab, which the URL parser drops, then /docs/', head: '<script>before()</script><base href="\u000b/docs/"><script src="./y.js"></script>', form: 'root', hint: 'none' },
+  { name: 'r2: a <base> whose href begins with a control character, then /', head: '<base href="\u0001/"><script src="./app.js"></script>', form: 'root', hint: 'none' }
 ]
 
 export const ALL_ROWS: readonly Row[] = [...TABLE_ROWS, ...REVIEW_ROWS]

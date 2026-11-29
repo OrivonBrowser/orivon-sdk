@@ -1,15 +1,16 @@
 // An answer the dev server gives before it has read a posted body (a 413 for a body that is too large) reaches the browser as the dev server gave
 // it, whoever asked and however large the body, and is no stop of the dev server; a request with a body is never sent again; a connection that
-// breaks while the body is sent, with no answer on it, is still the stop it was. And what another site's page loads does not push out the
-// files of the pages the developer opened.
-import type { ServerResponse } from 'node:http'
-import { connect } from 'node:net'
+// breaks while the body is sent, with no answer on it, is no stop of the dev server either, and has a line of its own. The dev server runs in this
+// process, where its answer always comes first; dev-proxy-early-process.test.ts has it in a process of its own. And what another site's page loads
+// does not push out the files of the pages the developer opened.
+import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
+import { PassThrough, Writable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
+import { PACED_PIECES, sendBody } from '../src/dev/proxy-body.ts'
 import { MAX_FOREIGN_FILES } from '../src/dev/proxy-store.ts'
 import * as words from '../src/words.ts'
-import { ask, DOCUMENT, front, sources } from './dev-proxy-support.ts'
+import { ask, BODY_SIZE as SIZE, DOCUMENT, front, postBody, sources } from './dev-proxy-support.ts'
 
-const SIZE = 32 * 1024 * 1024
 const SITES: [string, string][] = [
   ['the developer\'s own page', 'Sec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: navigate\r\n'],
   ['the developer, from the address bar', 'Sec-Fetch-Site: none\r\nSec-Fetch-Mode: navigate\r\n'],
@@ -17,30 +18,6 @@ const SITES: [string, string][] = [
   ['a client that sends no fetch metadata', ''],
   ['a page of another site', 'Sec-Fetch-Site: cross-site\r\nSec-Fetch-Mode: navigate\r\n']
 ]
-
-interface Reply {
-  status: number
-  text: string
-}
-
-/**
- * A POST of `size` bytes, sent as a client does that goes on sending while it reads: the answer read to the end, a connection closed under it taken
- * for no error. The client never closes its own side: a server that sees that closes the connection before it answers.
- */
-function postBody (port: number, site: string, size = SIZE): Promise<Reply> {
-  return new Promise((done) => {
-    const socket = connect(port, '127.0.0.1')
-    const got: Buffer[] = []
-    socket.on('data', (chunk) => got.push(chunk))
-    socket.on('error', () => undefined)
-    socket.on('close', () => {
-      const text = Buffer.concat(got).toString('latin1')
-      done({ status: Number(/^HTTP\/1\.1 (\d+)/.exec(text)?.[1] ?? 0), text: text.split('\r\n\r\n').slice(1).join('\r\n\r\n') })
-    })
-    socket.write(`POST /api/upload HTTP/1.1\r\nHost: 127.0.0.1:${String(port)}\r\n${site}Content-Type: application/x-www-form-urlencoded\r\nContent-Length: ${String(size)}\r\nConnection: close\r\n\r\n`)
-    socket.write(Buffer.alloc(size, 0x61))
-  })
-}
 
 /** The dev server's answer, with its length written, so the client reads the text as it is. */
 function reply (res: ServerResponse, status: number, text: string, close = false): void {
@@ -86,24 +63,26 @@ describe('an answer the dev server gives before it has read a posted body', () =
 })
 
 describe('a connection to the dev server that breaks while a body is sent, with no answer on it', () => {
-  const BREAKS = /^the dev server at 127\.0\.0\.1:\d+ did not answer: (ECONNRESET|EPIPE)$/
+  /** What the browser and the log are told, for each code a closed connection ends in. */
+  const told = (port: number): string[] => ['ECONNRESET', 'EPIPE'].map((code) => words.devProxyClosedWhileSending(`127.0.0.1:${String(port)}`, code))
 
-  it('is a stop, said once for the developer: the browser gets the proxy\'s 502, and the body is never sent again', async () => {
+  it('is no stop of the dev server, said once for the developer: the browser gets the proxy\'s 502 that says the connection closed, the body is never sent again, and nothing says the dev server answers again', async () => {
     const { proxy, lines, dev } = await front((req, res) => {
       if (req.method === 'POST') req.once('data', () => { req.socket.destroy() })
       else reply(res, 200, 'ok')
     })
     const got = await postBody(proxy.port, SITES[0]?.[1] as string)
     expect(got.status).toBe(502)
-    expect(got.text).toMatch(/^the dev server at 127\.0\.0\.1:\d+ did not answer: (ECONNRESET|EPIPE)$/)
+    expect(told(dev.port)).toContain(got.text)
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatch(BREAKS)
+    expect(told(dev.port)).toContain(lines[0])
     expect(dev.seen.filter((one) => one.method === 'POST')).toHaveLength(1)
+    await postBody(proxy.port, SITES[0]?.[1] as string)
     await ask(proxy.port, '/', { headers: { ...DOCUMENT, 'sec-fetch-site': 'same-origin' } })
-    expect(lines).toEqual([lines[0], words.devProxyAnswers(`127.0.0.1:${String(dev.port)}`)])
+    expect(lines).toHaveLength(1)
   })
 
-  it('is a stop for the browser and a quiet one for another site\'s page, as every request of its own is', async () => {
+  it('is a 502 for another site\'s page as well, and a quiet one, as every request of its own is', async () => {
     const { proxy, lines } = await front((req, res) => {
       if (req.method === 'POST') req.once('data', () => { req.socket.destroy() })
       else reply(res, 200, 'ok')
@@ -142,5 +121,34 @@ describe('the files of the pages the developer opened', () => {
     }
     expect(await typeOf(proxy.port, files.at(-1) as string)).toMatch(/^text\/javascript/)
     expect(await typeOf(proxy.port, files[0] as string)).toMatch(/^text\/html/)
+  })
+})
+
+describe('the body of a request on its way to the dev server', () => {
+  it('is passed on whole and in order, and none of it in the turn of the loop it arrived in', async () => {
+    const from = new PassThrough()
+    const got: Buffer[] = []
+    const to = new Writable({ write (chunk: Buffer, _encoding, done) { got.push(chunk); done() } })
+    sendBody(from as unknown as IncomingMessage, to as unknown as ClientRequest)
+    const pieces = Array.from({ length: PACED_PIECES + 4 }, (_, at) => Buffer.alloc(1000, at))
+    for (const piece of pieces) from.write(piece)
+    await new Promise<void>((done) => { setImmediate(done) })
+    expect(got).toEqual([])
+    from.end()
+    await new Promise<void>((done) => { to.once('finish', () => { done() }) })
+    expect(Buffer.concat(got).equals(Buffer.concat(pieces))).toBe(true)
+  })
+
+  it('is stopped with pieces held: what is held is not passed on, and nothing throws', async () => {
+    const from = new PassThrough()
+    const got: Buffer[] = []
+    const to = new Writable({ write (chunk: Buffer, _encoding, done) { got.push(chunk); done() } })
+    const stop = sendBody(from as unknown as IncomingMessage, to as unknown as ClientRequest)
+    from.write(Buffer.alloc(1000))
+    from.write(Buffer.alloc(1000))
+    stop()
+    from.write(Buffer.alloc(1000))
+    await new Promise<void>((done) => { setTimeout(done, 50) })
+    expect(got).toEqual([])
   })
 })

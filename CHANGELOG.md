@@ -392,17 +392,19 @@ All notable changes to this repository are recorded here. The format follows
   reload on the about page at `/about/`; both say so now. The traps row of a history router said Orivon answers the entry and `fetch('/about')` answers 404: it says
   so for an address that names no file or built folder, and points at the new page for a folder. `docs/site-routing.md` says in a line what a framework writes and
   points at the new page for the rest. The frozen value that moves is the Nuxt routing line of `framework-rows-frozen.test.ts`.
-- `npm ci` installs the repository again under every npm tried, 10.5 to 12.2: `package-lock.json` held no entry for `@emnapi/core` and `@emnapi/runtime`, which
+- `npm ci` installs the repository again under every npm tried, 10.5 to 11.21 (npm 12.2 writes the same lock): `package-lock.json` held no entry for `@emnapi/core` and `@emnapi/runtime`, which
   `@rolldown/binding-wasm32-wasi` (an optional package of `rolldown`, which `vite` and so `vitest` depend on) and `@napi-rs/wasm-runtime` list, and
   stopped with `Missing: @emnapi/core@2.0.0-beta.2 from lock file`. npm 11.6.1 and 11.6.2 write a lock without what an optional package of another
-  system needs and accept it; the other versions tried, 10.5 to 12.2, refuse it. The lock is written again by npm 11.19.1: two entries added, no version moved, and
+  system needs and accept it; the other versions tried, 10.5 to 11.21, refuse it, and so does npm 12.2. The lock is written again by npm 11.19.1: two entries added, no version moved, and
   three `peer` flags those two npm versions had set on `@types/node`, `picomatch` and `vite` gone. `npm run check:lock`, in `npm run check` and a step of
   both workflows, fails with the line when an entry lists a dependency, an optional dependency or a peer that no entry holds, looked up as Node looks up
   `node_modules`, and says how to write the lock again. `CONTRIBUTING.md` installs with `npm ci` and says what the two npm versions do to the lock.
-- `docs/site-publishing.md` and the publishing page of the `orivon-web3site` skill say which part of the way from the file to a visit is now held: a spec
-  of Orivon's repository gives the CAR file `pack` wrote to a test gateway on its own computer, opens `ipfs://<CID>` in Orivon, answers the install question,
-  and finds each page, the bundle hash `build` printed and the CID `pack` printed in what Orivon recorded. They said no test had opened that file. Still
-  provisional, and said so: the file served by a pinning service or a node of your own, a name that points at the CID, and an update.
+- `docs/site-publishing.md` and the publishing page of the `orivon-web3site` skill say which part of the way from the file to a visit was tried: a first visit
+  by the address was made by hand at SDK commit bfd7dc9, no test of this repository holds it, and nothing runs it again when `pack` changes. The CAR file `pack`
+  wrote was given to a test gateway on one computer, `ipfs://<CID>` was opened in a development build of Orivon (not the commit the SDK is synced to), the
+  install question was answered, and each page, the bundle hash `build` printed and the CID `pack` printed were found in what Orivon recorded. They said no test
+  and no measurement had opened that file. Still provisional, and said so: the file served by a pinning service or a node of your own, a name that points at the
+  CID, and an update.
 - `check` and `build` read the files of a page's own that decide the form of `build`'s addresses with one reading (`decidingFiles` in `bundle/page-head.ts`,
   used by `addressFormOf` and by `check`'s entry hint), so the two cannot disagree. Only what a browser loads as the page's code or style decides: the `src` of
   a classic or module script (not a data block, an import map or speculation rules, and not a classic `nomodule` script, which a browser that reads modules
@@ -418,6 +420,16 @@ All notable changes to this repository are recorded here. The format follows
   other the files are the developer's, and the note is the one for a page's own files. A leading backslash in an address is read as a browser reads it:
   `\app.js` begins at the root, and `\\host`, `/\host` and `\/host` name another host. `docs/visitor-page.md`, `docs/site-routing.md` and `docs/site-checking.md`
   say the scripts a page runs decide, and the older entry below is corrected where this one leaves it false. No frozen value moves.
+- `check` says of an entry page and of pages in folders what Orivon does. The hint for an entry page with no file of its own said the page "loads no script or
+  style sheet of its own" of one whose inline module imports `./app.js`; it says the page loads none through a tag or an `@import`, and an import of an inline
+  module still decides nothing. Its example, an address of two parts that asks for `/inbox/orivon-gate/core.js`, is what happens for an entry at the root; for
+  an entry in a folder (`app/index.html`) the relative addresses climb one `../` more and are found at `/inbox/42`, so the hint counts from the entry's
+  folder (`reachEntryNothingTellsAt`): one folder down, an address of more than two parts, such as `/inbox/a/42`, is where they are lost. The warning "N pages
+  stand in folders" no longer counts or names the entry page, which Orivon answers at the root by a move to it. A `<base href>` that begins with a control
+  character other than a tab, a line end, a form feed or a space (`\v/docs/`, `\x01/`) was rooted for `build` and not for `check`, which then gave the entry hint
+  with nothing lost, and a scheme with a tab inside it (`ht<tab>tps:`) was a base that leaves the site for `build` and not for `check`; both read the start of an
+  address by one rule now, `addressText` in `bundle/page-head.ts`. The frozen value that moves is the entry hint of `words-frozen.test.ts`, with the row of
+  `docs/site-checking.md` that lists it.
 - The visitor page of `@orivon/site` (`gate/`) tells in every browser whether a load is itself a reload, or says it cannot, and a page nobody can see
   reloads nothing where it cannot tell. `reloaded()` reads the navigation entry; where the browser has none, the older `performance.navigation.type`
   (1 is a reload); where neither is there, or reading throws, the answer is "not known", and `release` reloads only when the load is known not to be a
@@ -645,15 +657,30 @@ All notable changes to this repository are recorded here. The format follows
   twenty such pages gave 2,400 lines again at every pass of a page on another port of this computer, once the 2,000 lines the proxy remembered
   were spent; a page now prints twenty lines and then one that says how many more it has, a run prints 1,472 lines about pages at most, and
   none is forgotten, so none is said twice. An answer the dev server gives before it has read a posted body (a 413 for a body that is too large)
-  reaches the browser as the dev server gave it, for every asker and with no line; it was a 502 and the pair "did not answer" and "answers
-  again" at every round. The body is sent one piece at a time, each after a turn of the event loop, so an answer already on its way is read
-  before a write finds the connection closed and destroys it with the answer unread; a request with a body is still never sent again, and a
-  connection that breaks with no answer on it is still a stop. The dev server's stops are said twenty times for the developer's own requests
+  reaches the browser as the dev server gave it, for every asker and with no line, when the proxy reads it before a write finds the connection
+  closed and destroys it with the answer unread, which is every round with the dev server in the proxy's own process and not every round with
+  it in a process of its own (the entry on early answers below says how often); before, it was a 502 and the pair "did not answer" and
+  "answers again" at every round of the first. The body is sent one piece at a time, each after a turn of the event loop; a request with a body
+  is still never sent again. The dev server's stops are said twenty times for the developer's own requests
   and, counted apart, twenty times for every other request that is not another site's, so a neighbour that spent its twenty leaves the
   developer's. The files of a page that another site's page opened are kept in a store of their own (32 files, 1 MiB): after 520 such
   navigations the developer's handlers file was gone and the dev server's own answer took its place. The sentences of `dev` and `preview` that
   name what the servers answer to say `127.0.0.1 or localhost`, the names a browser reaches them by, since both listen on `127.0.0.1` only (the
   guards still take `[::1]` as a name); `docs/site-dev.md`, `docs/cli-site.md` and the first-run page of the skill say the same.
+- `orivon-sdk dev` says only what holds of an answer the dev server gives early, and says a line about a page once in a run whichever page it is
+  about. A dev server that answers a posted body before it has read it (a 413 for a body that is too large) and closes the connection has its
+  answer lost when the proxy's next write finds the connection closed before the proxy read the answer: the computer holds the answer, Node has
+  read none of it, and Node gives no way to read it after the write fails. With the dev server in a process of its own (the entry above had
+  tested it in the specs' own process only) that was a 502 and the pair "did not answer" and "answers again" in 54 of 500 measured rounds
+  of 0.3 to 32 MiB, on one computer, for several ways of closing, though the dev server had been reached and had answered. The first sixteen
+  pieces of a body are now sent a millisecond apart, so the loop waits for the dev server between two writes: 5 of 760 measured rounds
+  lost the answer (the specs do not hold these numbers). What the specs hold, with the dev server in a process of its own and in the specs'
+  own, is what the proxy says whichever way a round ends: the answer as the dev server gave it, or, when the connection closed while the body
+  of a request was being sent before the answer was read, a 502 whose words say that, with one line for each code under the cap of ten values
+  that every kind of line has, and no stop of the dev server, so nothing says it answers again; a connection that breaks after the whole body
+  was sent, with no answer on it, is still a stop. A line about a page is said once in a run: the text of every line printed is kept, so two pages whose paths differ only
+  after the cut at 100 characters, which are shown by one name, say a line once between them (each still has its twenty, and the cap line is said
+  once); each said the same text, up to twenty times each, before. `docs/site-dev.md` says both.
 
 ### Changed
 

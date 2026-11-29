@@ -356,6 +356,8 @@ describe('publishing.md, what pack writes', () => {
       'The CID of a build cannot be written into the build it names',
       'a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name',
       'An `https://` address, or a path after the name, makes the project file refused',
+      'was made by hand at SDK commit bfd7dc9, no test of this repository holds it, and nothing runs it again when `pack` changes',
+      'a development build of Orivon (not the commit this SDK is synced to)',
       'What would settle it: pin the file, open `ipfs://<CID>` in Orivon on another computer, then point a name at it and open the name',
       'no test and no measurement has opened that file from a pinning service or a node of your own, or by a name, so those are described from what each part does',
       'no test and no measurement of this SDK shows it'

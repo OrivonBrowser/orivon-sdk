@@ -1,7 +1,7 @@
 // The addresses a page and a style sheet name, each with the line it is written on and what loading it means. A page is read by `readPage`
 // (so a comment, a `<template>` and the markup of another namespace hold none); a style sheet by `cssAddresses`, and so is the text of
 // a `<style>` element and of a `style` attribute.
-import { baseFolder, beginsAtRoot, decidingFiles, fileAddress, folderOf, isManifestLink, manifestHref, siteAddress, stemOf } from '../bundle/page-head.ts'
+import { addressText, baseFolder, beginsAtRoot, decidingFiles, fileAddress, folderOf, isManifestLink, manifestHref, siteAddress, stemOf } from '../bundle/page-head.ts'
 import type { AddressForm, DecidingFile } from '../bundle/page-head.ts'
 import { readPage } from '../bundle/page-read.ts'
 import type { PageElement } from '../bundle/page-read.ts'
@@ -194,4 +194,4 @@ export function pageReferences (text: string, options: { path: string, own?: boo
 }
 
 /** Whether a `<base href>` takes every relative address of its page to the root or to another host, so that the page's own files are no longer written beside it. */
-const baseLeavesPage = (href: string | undefined): boolean => href !== undefined && /^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(href.replace(LEADING_SPACE, ''))
+const baseLeavesPage = (href: string | undefined): boolean => href !== undefined && /^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(addressText(href))
