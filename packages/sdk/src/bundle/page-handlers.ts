@@ -42,7 +42,15 @@ export interface HandlerRow {
 /** The marker attribute that ties a listener to the element that held the attribute. */
 export const MARKER = 'data-orivon-on'
 
-/** The file that attaches every row as a listener once the page is read: `this`, `event` and `return false` are kept, the attribute's scope chain is not. */
+/**
+ * The file that attaches every row as a listener once the page is read: `this`, `event` and `return false` are kept, the attribute's scope chain is not.
+ *
+ * A `load` handler on a style sheet link or an image runs once for each load of the element. The file may run after a load, so a load the element
+ * already holds is called at once, and the event of that same load, when it has not been dispatched yet, is skipped: a load is told by what the
+ * element holds for it (a style sheet is another object at every load, an image has the address it loaded), never by time. A later load holds
+ * another sheet or address, so its event runs the handler. An image reloaded from the very address its first load came from, when that first
+ * load's event had been dispatched before the file ran, is not told apart from it, and its event is skipped once.
+ */
 export function listenerFile (page: string, rows: readonly HandlerRow[]): string {
   const list = rows.map((row) => `    [${String(row.id)}, ${JSON.stringify(row.event)}, ${String(row.window)}, function (event) {\n${row.code}\n    }]`).join(',\n')
   return `// The on... attributes of ${page}, attached to the elements marked ${MARKER}.
@@ -50,8 +58,21 @@ export function listenerFile (page: string, rows: readonly HandlerRow[]): string
   var rows = [
 ${list}
   ];
-  function loaded (target) {
-    return target.sheet != null || (target.complete === true && target.naturalWidth > 0);
+  // What an element holds for the load it has finished: its style sheet (another object at every load), or its image's address; null while it holds none.
+  function loadOf (target) {
+    if (target.sheet != null) return target.sheet;
+    if (target.complete === true && target.naturalWidth > 0) return target.currentSrc;
+    return null;
+  }
+  // The file may run after a load: the load held now is called at once, and its event, if it is still to come, is skipped. A later load runs the handler.
+  function listenToLoad (target, run) {
+    var called = loadOf(target);
+    target.addEventListener('load', function (event) {
+      var sameLoad = called !== null && loadOf(target) === called;
+      called = null;
+      if (!sameLoad) run.call(target, event);
+    });
+    if (called !== null) run.call(target, new Event('load'));
   }
   rows.forEach(function (row) {
     function run (event) {
@@ -59,8 +80,8 @@ ${list}
     }
     var targets = row[2] ? [window] : document.querySelectorAll('[${MARKER}="' + row[0] + '"]');
     for (var i = 0; i < targets.length; i++) {
-      targets[i].addEventListener(row[1], run);
-      if (row[1] === 'load' && !row[2] && loaded(targets[i])) run.call(targets[i], new Event('load'));
+      if (row[1] === 'load' && !row[2]) listenToLoad(targets[i], run);
+      else targets[i].addEventListener(row[1], run);
     }
   });
 })();

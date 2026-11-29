@@ -223,6 +223,15 @@ All notable changes to this repository are recorded here. The format follows
   what it printed. `docs/site-frameworks.md` no longer calls the SvelteKit setting provisional, `docs/cli-site.md` says the same file holds for what `build`
   writes and not for a framework's own output, `docs/site-publishing.md` says a rebuild is the same folder only where the framework's build repeats, and the
   traps page of the `orivon-web3site` skill has a row for each of the three.
+- The file `build` writes for a page's `on...=` attributes runs a `load` handler on a style sheet link or an image once for each load of the element. The
+  file runs when the page is read, so it calls the handler at once for a load the element already holds and listens for the next. An element loaded while its
+  `load` event was still waiting to be dispatched ran the handler twice, once at once and once when the event arrived (a counter, a class toggle or a
+  one-shot start in the handler went wrong; seen on an installed site after the browser's back, never through `preview`). The file now keeps what the element
+  held for the load it called (a style sheet is another object at every load, an image has the address it loaded) and skips the event of that same load,
+  once; a later load holds another sheet or address, so its event runs the handler. An image reloaded from the very address of its first load is told from it
+  only while the first load's event had not been dispatched before the file ran. The handlers file has other text, so its name and the `Bundle` line of a built
+  site with a moved `on...=` attribute are others at the next `build`. A `<link rel="preload" as="style" onload="...">` whose `load` came before the file ran
+  has no style sheet to read and is still not heard, as any event that fires before the page is read.
 
 ### Changed
 

@@ -221,8 +221,21 @@ this.media='all'
 count(); return false
     }]
   ];
-  function loaded (target) {
-    return target.sheet != null || (target.complete === true && target.naturalWidth > 0);
+  // What an element holds for the load it has finished: its style sheet (another object at every load), or its image's address; null while it holds none.
+  function loadOf (target) {
+    if (target.sheet != null) return target.sheet;
+    if (target.complete === true && target.naturalWidth > 0) return target.currentSrc;
+    return null;
+  }
+  // The file may run after a load: the load held now is called at once, and its event, if it is still to come, is skipped. A later load runs the handler.
+  function listenToLoad (target, run) {
+    var called = loadOf(target);
+    target.addEventListener('load', function (event) {
+      var sameLoad = called !== null && loadOf(target) === called;
+      called = null;
+      if (!sameLoad) run.call(target, event);
+    });
+    if (called !== null) run.call(target, new Event('load'));
   }
   rows.forEach(function (row) {
     function run (event) {
@@ -230,8 +243,8 @@ count(); return false
     }
     var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
     for (var i = 0; i < targets.length; i++) {
-      targets[i].addEventListener(row[1], run);
-      if (row[1] === 'load' && !row[2] && loaded(targets[i])) run.call(targets[i], new Event('load'));
+      if (row[1] === 'load' && !row[2]) listenToLoad(targets[i], run);
+      else targets[i].addEventListener(row[1], run);
     }
   });
 })();
