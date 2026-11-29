@@ -304,6 +304,23 @@ describe('build, the lines it prints about the pages', () => {
     expect(readFileSync(join(root, 'out/site/index.html'), 'utf8')).toContain('<template><button onclick="go()">x</button></template>')
     expect(treeOf(join(root, 'out/site'))).toEqual(['.well-known/orivon-ddoc.json', '.well-known/orivon.json', 'index.html'])
   })
+
+  it('says the scripts nothing moves in the same place, and moves nothing for them', async () => {
+    const scripts = '\n<svg><script>a()</script></svg>\n<template><script>b()</script></template>\n<script src="data:text/javascript,c()"></script>\n'
+    const root = handBuilt({ 'index.html': PAGE('<title>x</title>', scripts) })
+    const ran = await run(root, ENV, 'build', '--no-run')
+    expect(ran.out).toEqual([
+      words.buildCopied('dist', 'out/site', 1),
+      words.buildPrepared(1, 0, 0),
+      `warning index.html: ${words.pageSvgScript(7)}`,
+      `warning index.html: ${words.pageTemplateScript(8, 'src')}`,
+      `warning index.html: ${words.pageDataScript(9, 'src')}`,
+      bundleLine
+    ])
+    const written = readFileSync(join(root, 'out/site/index.html'), 'utf8')
+    for (const kept of ['<svg><script>a()</script></svg>', '<template><script>b()</script></template>', '<script src="data:text/javascript,c()"></script>']) expect(written).toContain(kept)
+    expect(treeOf(join(root, 'out/site'))).toEqual(['.well-known/orivon-ddoc.json', '.well-known/orivon.json', 'index.html'])
+  })
 })
 
 describe('build, the command it runs', () => {

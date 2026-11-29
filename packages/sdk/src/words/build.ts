@@ -15,6 +15,15 @@ export const pageJavascriptAddress = (line: number, element: string, attribute: 
 /** An `on...=` attribute inside a `<template>`: nothing moves it, and a script that copies the template makes a copy that holds it. */
 export const pageTemplateHandler = (line: number, element: string, attribute: string): string =>
   `${at(line)}: the ${attribute} of <${element}> is inside a <template>, so it stays where it is written, and in a copy of the template it ${NOT_IN_ORIVON}: the policy of a registered site refuses it, so set the handler from the script that copies the template, with addEventListener`
+/** The code of a `<script>` of an inline `<svg>`: `build` moves the scripts of HTML only, and nothing else puts the text in a file. */
+export const pageSvgScript = (line: number): string =>
+  `${at(line)}: this <script> of an <svg> holds its code in the page, and build moves the scripts of HTML only, so it ${NOT_IN_ORIVON}: the policy of a registered site refuses it, so write the script in a file of the site and name it in the script's href`
+/** A script with text inside a `<template>`: a script that copies the template makes a copy that holds it. `address` is the attribute that names a file: `src`, or `href` for a script of an `<svg>`. */
+export const pageTemplateScript = (line: number, address: string): string =>
+  `${at(line)}: this <script> is inside a <template>, so it stays where it is written, and in a copy of the template it ${NOT_IN_ORIVON}: the policy of a registered site refuses it, so write the script in a file of the site and name it in the script's ${address}`
+/** A script whose address is a `data:` address; `attribute` is the one that holds it: `src`, `href` or `xlink:href`. */
+export const pageDataScript = (line: number, attribute: string): string =>
+  `${at(line)}: the ${attribute} of this <script> is a data: address, which ${NOT_IN_ORIVON}: the policy of a registered site lets in the files of the site only, so write the script in a file of the site and name that file in the ${attribute}`
 export const pageUnclosedScript = (line: number): string =>
   `${at(line)}: this <script> is never closed, so no browser runs it and it was left as written: close it with </script>`
 export const pageManifestLinkElsewhere = (line: number, href: string): string =>

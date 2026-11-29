@@ -117,6 +117,45 @@ describe('check over a page whose handlers are in a template', () => {
   })
 })
 
+describe('check over a page whose scripts nothing moves', () => {
+  /** The page `check` reads: it holds the link already, so the lines below are the lines the file shows. */
+  const pageOf = (...lines: string[]): string => `<!doctype html>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n${lines.join('\n')}\n<ul id="list"></ul>\n`
+  const onThePage = (out: string[]): string[] => out.filter((line) => /^(?:problem|warning|hint) index\.html/.test(line))
+  /** The number the line that counts the findings gives for warnings. */
+  const warningsOf = (out: string[]): number => Number(/ (\d+) warnings?$/.exec(out.at(-2) ?? '')?.[1])
+  const SVG = '<svg><script>a()</script></svg>'
+  const TEMPLATE = '<template><script>b()</script></template>'
+  const DATA = '<script src="data:text/javascript,c()"></script>'
+
+  it('says each of the three once, as a warning in its own words, never as the problem that an inline script of HTML is, and counts them', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), pageOf())
+    const before = await run(root, NO_ENV, 'check')
+    writeFileSync(join(site, 'index.html'), pageOf(SVG, TEMPLATE, DATA))
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([
+      `warning index.html: ${words.pageSvgScript(3)}`,
+      `warning index.html: ${words.pageTemplateScript(4, 'src')}`,
+      `warning index.html: ${words.pageDataScript(5, 'src')}`
+    ])
+    expect(problems(out)).toEqual([])
+    expect(warningsOf(out)).toBe(warningsOf(before.out) + 3)
+    expect(out.at(-2)).toMatch(/ · 0 problems, \d+ warnings$/)
+    expect(code).toBe(0)
+  })
+
+  it('says three of a kind and one line for the rest, each kind counted apart from the others', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), pageOf(SVG, SVG, SVG, SVG, SVG, TEMPLATE))
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([
+      ...[3, 4, 5].map((line) => `warning index.html: ${words.pageSvgScript(line)}`),
+      `warning index.html: ${words.pageTemplateScript(8, 'src')}`,
+      `warning index.html: ${words.pageMore(2)}`
+    ])
+  })
+})
+
 describe('check against an Orivon that records no script policy', () => {
   it('says so once and reads no page', async () => {
     const older = loadCompat().find((entry) => entry.pagePolicy === undefined)

@@ -14,7 +14,7 @@ import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leads
 import type { AddressForm } from './page-head.ts'
 import { readPage } from './page-read.ts'
 import type { PageElement, ReadPage, Span } from './page-read.ts'
-import { isJavascriptAddress, readsCurrentScript, readsImportMeta, scriptKind } from './page-script.ts'
+import { isDataAddress, isJavascriptAddress, readsCurrentScript, readsImportMeta, scriptKind } from './page-script.ts'
 import { applySplices } from './page-splice.ts'
 import type { Splice } from './page-splice.ts'
 
@@ -203,6 +203,32 @@ function sayTemplateHandlers (state: State): void {
 }
 
 /**
+ * The scripts that no move reaches and the policy refuses, one warning each, left where they are: the text of a script of an inline `<svg>` (only a script of HTML is
+ * moved), a script with text inside a `<template>` (a script that copies the template makes a copy that runs it), and a script whose address is a `data:` one (the
+ * policy lets in the site's own files only). An `<svg>` script names its file in `href`, which wins over `xlink:href` as in SVG 2. What no browser runs (a block of data,
+ * an import map, text under a `src`) is not said, and an import map has a rule of its own.
+ */
+function saySkippedScripts (state: State): void {
+  const say = (element: PageElement, templated: boolean): void => {
+    const open = element.open
+    if (open === undefined || element.name !== 'script') return
+    const kind = scriptKind(element.attrs)
+    if (kind !== 'classic' && kind !== 'module') return
+    const line = state.page.lineAt(open.start)
+    const attribute = element.html ? 'src' : element.attrs.has('href') ? 'href' : 'xlink:href'
+    const address = element.attrs.get(attribute)
+    if (address !== undefined) {
+      if (isDataAddress(address)) note(state, open.start, warning(state.path, words.pageDataScript(line, attribute)))
+    } else if ((element.text ?? '').trim() !== '') {
+      if (templated) note(state, open.start, warning(state.path, words.pageTemplateScript(line, element.html ? 'src' : 'href')))
+      else if (!element.html) note(state, open.start, warning(state.path, words.pageSvgScript(line)))
+    }
+  }
+  for (const element of state.page.elements) say(element, false)
+  for (const element of state.page.templated) say(element, true)
+}
+
+/**
  * `text`, the page at `path` from the site's root, made to fit; the files that go beside it, each with its path from the
  * site's root; and what could not be made to fit. Every change is a splice where the parser said the thing is written.
  */
@@ -249,7 +275,10 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     }
   }
 
-  if (state.editable) sayTemplateHandlers(state)
+  if (state.editable) {
+    sayTemplateHandlers(state)
+    saySkippedScripts(state)
+  }
 
   const splices: Splice[] = []
   const place = (offset: number, tag: string, rank: number): void => {
