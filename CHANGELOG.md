@@ -232,19 +232,19 @@ All notable changes to this repository are recorded here. The format follows
   (the page stayed unstyled), an `<img onerror="this.src='fallback.png'">`, a `<script src onload>` and an `<iframe onload>` whose event came first were never
   heard, and in an installed site, where files answer at once, that is the usual order. A page with such a handler now has a second file, the early file
   (`<page>.early.<hash>.js`, written for each page, since it holds the functions), by a script tag right before the first element that holds one (before the
-  outermost `<svg>` for an element of an svg); the handlers file keeps the page's other handlers, so a page that holds only such handlers has no handlers file and
-  a page that holds none has no early file. The early file listens on the document in the capture phase, where an event that does not bubble passes before the
+  outermost `<svg>` for an element of an svg); the handlers file keeps the page's other handlers, so a page that holds only such handlers has a handlers file of one line (it tells the
+  early file the body has been read, as the entry after this one says) and a page that holds none has no early file. The early file listens on the document in the capture phase, where an event that does not bubble passes before the
   element's own listeners, and when the first event of a handler's type reaches the element that carries its marker it sets the handler on that element as its
   event handler, which the browser runs for that very event, with the element as `this` and as the event's target. It does so once for each element and handler,
   so a handler that sets `this.onload = null` is never set again, and it leaves a function that a script of the page assigned before the event alone. A handler
-  whose event does not come before the page has been read is set then, and the file takes its listeners off the document; it leaves no name on the window. The
-  types are `load`, `error`, `abort`, `loadstart`, `suspend`, `emptied`, `stalled`, `loadedmetadata`, `loadeddata`, `canplay`, `canplaythrough`, `durationchange`,
-  `play`, `playing`, `waiting` and `ended` (`EARLY_EVENTS` in `bundle/page-handlers.ts`, with the reason for each). The call made at once from a style sheet's or an
+  whose event does not come before the page has been read is set then; the file keeps its listeners on the document for as long as the page lives, as the entry after this one says, and leaves no name on the window. It
+  was first made for `load`, `error`, `abort`, `loadstart`, `suspend`, `emptied`, `stalled`, `loadedmetadata`, `loadeddata`, `canplay`, `canplaythrough`, `durationchange`,
+  `play`, `playing`, `waiting` and `ended`, the events an element fires by itself while the page is read; the entry after this one gives it every event of an element. The call made at once from a style sheet's or an
   image's state is gone, so a link that preloads a style sheet is switched by its load, and an image reloaded from the address of its first load runs the handler
   for both loads. Still missed: an event of another type that fires before the page is read (`toggle` of an open `<details>`, the `focus` of an autofocus control,
   the events of animations and transitions, `progress` and `timeupdate`) and an event of the window (a script's `error` before the end of the body). `<html>` and `<head>` fire none of the early events, so a
   handler of either stays in the handlers file and never puts the early file's tag ahead of the page's own `<head>` tag, whose attributes a script ahead of it
-  would make the parser drop. The hint of `build` is one line for each file, the early file's listing the types, so its words changed; `build` counts both files in
+  would make the parser drop. The hint of `build` is one line for each file, so its words changed; `build` counts both files in
   its `Prepared` line; the handlers file's text and name, and the `Bundle` line of a built site with a moved `on...=` attribute, are others at the next `build`;
   `check` does not take the early file for the page's own, `preview` and `dev` serve it as they serve the others, and `isFittedFile` knows it.
 - A handler in an `on...=` attribute inside a `<template>` is moved as any element's is, and runs in a copy a script puts in the page. `build` left it where it was
@@ -293,7 +293,7 @@ All notable changes to this repository are recorded here. The format follows
   body, tells the early file the body has been read with one event on the document, `orivon-body-read`, and the early file sets every row of every element in the page
   then (and at `DOMContentLoaded`, for a page whose handlers file is not there), so that a script that reads `element.onclick` afterwards sees a function exactly when
   it did; the two files share no name on the window and no property on an element. A page whose rows are all an element's has a handlers file of one line, and the
-  `Prepared` line counts the files that hold rows, so it still says one file for them. `EARLY_EVENTS` is gone, since the types are those of the rows, and the words of
+  `Prepared` line counts the files that hold rows, so it still says one file for them. The list of types is gone, since the types are those of the rows, and the words of
   both hints changed. Measured the same way, a new page of the proof project, `/heard/` (a click on the child of a marked button, a handler that takes itself off, a
   function a script assigned first, a copy put in the page), reads `dkkmttz` as written, `dmz` under the policy alone and `dkmtz` fitted before this entry, and now
   `dkkmttz`; the pages of the proof project the early file was proven on read what they read. Still not heard: an event fired at a copy a script never puts in the
@@ -371,6 +371,25 @@ All notable changes to this repository are recorded here. The format follows
   warning of `build` that starts `page` is named or left out with a reason, the ten things `fitPage` leaves and the two it moves are asked of `fitPage`, the levels of `check`
   of the command, and the policy's lines of the source the sync recorded. The README lists it and counts twenty-five developer pages; `docs/site-checking.md` points at it
   in place of its paragraph on what `build` leaves, and `docs/cli-site.md` and the `orivon-web3site` skill link it. No command and no word it prints changed.
+- The files `build` and `dev` write for a page's `on...=` attributes run nothing that the name of the page or an attribute that is not code says, and the rows in
+  them cannot read or change the file's own names. Each file named the page in its first line, a `//` comment, as the page was named, so a page named with a line feed,
+  a carriage return, U+2028 or U+2029 followed by code and `<!--` (which makes the rest of that line a comment, so the file still compiled) ended the comment and ran
+  that code in the page's own file, in the early file, the handlers file and the file that only tells the early file the body has been read. The name is written as
+  `encodeURIComponent` writes it, which holds none of them and nothing that starts a comment, and a name of letters, digits and `-_.!~*'()` reads as it did. In `dev`,
+  a request whose decoded path holds a control character (U+0000 to U+001F, U+007F), U+2028 or U+2029 is passed on as the dev server answered it and fitted by nothing,
+  with one warning ("has a control character, U+2028 or U+2029 in its address, which no page of a site has"): no page of a site has such a name, and the line the proxy
+  prints about a path is as bounded as it was. The functions of the rows are made at the top level of each file and passed to the function that sets them, where they
+  were made inside it, so a name an attribute calls that the file also held (`rows`, `types`, `targets`, `set`, `read`, `done` or another) is the page's own, as
+  it is for an attribute that stays in the page, and a row cannot read or change what the file keeps; the files' text and names change at the next `build` or `dev`. A
+  value that is not code, tried as the body of a function with Node's compile-without-running (the element's handlers take `event`, the window's `onerror` takes five
+  parameters) and never run, stays where it is written (inside a `<template>` too), with one warning that has its line ("fix its code, or remove the attribute"), and the other attributes of the
+  page are moved as they were: a value such as `go(` made the whole early file a syntax error, so no handler of the page ran, and one that closes the function and opens
+  another (`}); other(); (function () {`) ran its middle part when the file ran. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three, a new
+  page of the proof project, `/bad/` (a button whose attribute is not code beside one that is, both clicked while the page is read and at the window's `load`), reads
+  `dlo` as written, `d` under the policy of an installed site with nothing moved, `d` fitted before this entry (neither ran), and now `dlo`; `/scope/` (a page whose
+  global functions `done`, `read` and `set` are called from attributes, names the files used inside) reads `drs.` as written and now, and `EE.` fitted before; every other page of the proof
+  project reads what it read. `check` says "run `orivon-sdk build` again" about an `on...=` attribute only when `build` would move it, and says an attribute that is
+  not code as one `build` leaves; `docs/site-policy.md` has a row for it under what `build` leaves, and says so.
 
 ### Changed
 

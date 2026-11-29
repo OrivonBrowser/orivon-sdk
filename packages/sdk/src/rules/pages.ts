@@ -4,7 +4,7 @@
 // page that will not run before the page is opened in Orivon. What counts as a script that runs is what `fitPage` reads, through the
 // same helpers, so `check` and `build` cannot disagree; what `fitPage` says of a page it cannot fit is passed on in its own words.
 import { fitPage } from '../bundle/page.ts'
-import { eventOf } from '../bundle/page-handlers.ts'
+import { compiles, eventOf, isWindowEvent } from '../bundle/page-handlers.ts'
 import { folderOf, isManifestLink, manifestHref } from '../bundle/page-head.ts'
 import { earlyPlaceOf, readPage } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
@@ -101,6 +101,11 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
   // A build moves what it can, so a folder it wrote that still holds a script was changed after it; for a page it cannot fit, it moves nothing.
   const buildMoves = built && fit.files.length > 0
   const found: Found[] = []
+  /** Whether a build moves this attribute of a page it fits: a value that is not code is left where it is written, so a folder that holds one was not changed after the build. */
+  const movedBy = (tag: string, name: string, value: string): boolean => {
+    const event = eventOf(name)
+    return buildMoves && event !== undefined && compiles({ event, window: isWindowEvent(tag, event), code: value })
+  }
   const add = (kind: string, finding: Finding, at = Infinity): void => { found.push({ kind, finding, at }) }
   const importMaps = new Set<string>()
   let linked = false
@@ -123,7 +128,7 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
       }
     }
     for (const [name, value] of element.attrs) {
-      if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, buildMoves)), open.start)
+      if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, movedBy(element.name, name, value))), open.start)
     }
   }
   // What a template holds is no script of the page, but a handler there is moved as any, since a copy carries it.
@@ -131,7 +136,7 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
     const open = element.open
     if (open === undefined || earlyPlaceOf(element) === undefined) continue
     for (const [name, value] of element.attrs) {
-      if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(page.lineAt(open.start), element.name, name, buildMoves)), open.start)
+      if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(page.lineAt(open.start), element.name, name, movedBy(element.name, name, value))), open.start)
     }
   }
   found.sort((one, other) => one.at - other.at)

@@ -214,15 +214,7 @@ describe('on... attributes', () => {
     expect(early?.path).toMatch(/^index\.early\.[0-9a-f]{12}\.js$/)
     expect(handlers?.path).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
     expect(early?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on as the first event of each passes, for as long as the page lives, and on every one of them when the body has been read.
-(function () {
-  var rows = [
-    [1, "load", false, function (event) {
-this.media='all'
-    }],
-    [2, "click", false, function (event) {
-count(); return false
-    }]
-  ];
+(function (rows) {
   var types = ["load","click"];
   // The rows of each element, by the number of its marker.
   var byId = new Map();
@@ -289,7 +281,14 @@ count(); return false
   }
   document.addEventListener('orivon-body-read', read);
   document.addEventListener('DOMContentLoaded', read);
-})();
+})([
+    [1, "load", false, function (event) {
+this.media='all'
+    }],
+    [2, "click", false, function (event) {
+count(); return false
+    }]
+]);
 `)
     expect(handlers?.text).toBe(`// The body of index.html has been read: the early file sets its rows on every element that is in the page.
 document.dispatchEvent(new Event('orivon-body-read'));
@@ -302,21 +301,11 @@ document.dispatchEvent(new Event('orivon-body-read'));
     const fitted = fitPage('<body><button id="go" onclick="count(); return false">Go</button></body>', 'index.html')
     expect(fitted.files).toHaveLength(2)
     expect(fitted.files[0]?.text.startsWith(`// The on... attributes of index.html, set on the elements marked data-orivon-on as the first event of each passes, for as long as the page lives, and on every one of them when the body has been read.
-(function () {
-  var rows = [
-    [1, "click", false, function (event) {
-count(); return false
-    }]
-  ];
+(function (rows) {
   var types = ["click"];
 `)).toBe(true)
     expect(fitted.files[0]?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on as the first event of each passes, for as long as the page lives, and on every one of them when the body has been read.
-(function () {
-  var rows = [
-    [1, "click", false, function (event) {
-count(); return false
-    }]
-  ];
+(function (rows) {
   var types = ["click"];
   // The rows of each element, by the number of its marker.
   var byId = new Map();
@@ -383,7 +372,11 @@ count(); return false
   }
   document.addEventListener('orivon-body-read', read);
   document.addEventListener('DOMContentLoaded', read);
-})();
+})([
+    [1, "click", false, function (event) {
+count(); return false
+    }]
+]);
 `)
     expect(fitted.files[1]?.text).toBe(`// The body of index.html has been read: the early file sets its rows on every element that is in the page.
 document.dispatchEvent(new Event('orivon-body-read'));

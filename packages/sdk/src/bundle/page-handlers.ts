@@ -1,5 +1,6 @@
 // The `on...=` attributes of a page: which names are event handlers, which of them are for the early file (`page-early.ts`), and the handlers file, which sets the
 // others once the body is read and tells the early file when it has been.
+import { compileFunction } from 'node:vm'
 
 /** The event handler content attributes of HTML, SVG animation and the touch, pointer and clipboard events a page may name. */
 const EVENTS = new Set((
@@ -36,7 +37,7 @@ export interface HandlerRow {
   id: number
   event: string
   window: boolean
-  /** The attribute's text, which is the body of the function a browser makes of it. */
+  /** The attribute's text, which is the body of the function a browser makes of it, and the one value of a row that is written into a file as code. */
   code: string
 }
 
@@ -101,14 +102,37 @@ export const SET = `  // An element's row becomes its own event handler, as its 
 `
 
 /** The parameters of the function a browser makes of an attribute: the window's error handler has five, every other has the event. */
-const parametersOf = (row: HandlerRow): string => (row.window && row.event === 'error' ? 'event, source, lineno, colno, error' : 'event')
+const parametersOf = (row: Pick<HandlerRow, 'event' | 'window'>): string => (row.window && row.event === 'error' ? 'event, source, lineno, colno, error' : 'event')
 
-/** The rows as the `var rows = [...]` of a file holds them: the element's number, the event, whether it is the window's, and the function the attribute's text makes. */
+/**
+ * Whether a browser can compile the code of an attribute as the body of the function it makes of it, with the parameters its kind takes. The code is compiled and never
+ * run: `compileFunction` parses the text as the body of a function and gives the function back without calling it, so a page's code is read and no line of it is executed.
+ * A value that does not parse as a body alone (a `}`, a string never closed, a `${...}` or `<%= %>` a tool left in, one written to close the function a row is written in) is
+ * one no browser runs, and in a file it would stop every other row or run when the file loads.
+ */
+export function compiles (row: Pick<HandlerRow, 'event' | 'window' | 'code'>): boolean {
+  try {
+    compileFunction(row.code, parametersOf(row).split(', '))
+    return true
+  } catch (error) {
+    if ((error as { name?: unknown }).name === 'SyntaxError') return false
+    throw error
+  }
+}
+
+/**
+ * A page's name as the first line of a file writes it. The name is a file name or, in `dev`, the decoded path of a request, so it may hold anything, and JavaScript ends a
+ * `//` comment at a line feed, a carriage return, U+2028 and U+2029, and starts one over the rest of a line at `<!--`: written as it is, a name could run code in the file.
+ * `encodeURIComponent` leaves letters, digits and `- _ . ! ~ * ' ( )` and writes every other character as `%` and hex, so the text holds no line end and no `<`, and it reads as the name.
+ */
+export const nameInComment = (page: string): string => encodeURIComponent(page)
+
+/**
+ * The rows as the argument list of a file's own function holds them: the element's number, the event, whether it is the window's, and the function the attribute's text
+ * makes. An argument is evaluated where the call is, at the top level of the script, so no name the file declares stands between a row's code and the page's globals.
+ */
 export const rowList = (rows: readonly HandlerRow[]): string =>
   rows.map((row) => `    [${String(row.id)}, ${JSON.stringify(row.event)}, ${String(row.window)}, function (${parametersOf(row)}) {\n${row.code}\n    }]`).join(',\n')
-
-/** Whether the text of a file `listenerFile` or `earlyFile` wrote holds the rows of attributes: the handlers file that only tells the early file the body has been read holds none. */
-export const holdsRows = (text: string): boolean => text.includes('var rows = [')
 
 /** What the handlers file does for the early file: one event on the document, which the early file listens for. */
 const TELL = `document.dispatchEvent(new Event('${READ_EVENT}'));`
@@ -130,17 +154,17 @@ const TELL = `document.dispatchEvent(new Event('${READ_EVENT}'));`
  * An event that fired at an element of one of these rows before this file ran is missed: the rows of every other element are the early file's (`earlyFile`).
  */
 export function listenerFile (page: string, rows: readonly HandlerRow[], tellsEarlyFile = false): string {
-  if (rows.length === 0 && tellsEarlyFile) return `// The body of ${page} has been read: the early file sets its rows on every element that is in the page.\n${TELL}\n`
+  const name = nameInComment(page)
+  if (rows.length === 0 && tellsEarlyFile) return `// The body of ${name} has been read: the early file sets its rows on every element that is in the page.\n${TELL}\n`
   const special = rows.some((row) => row.window && (row.event === 'error' || row.event === 'beforeunload'))
-  return `// The on... attributes of ${page}, set on the elements marked ${MARKER}${tellsEarlyFile ? ', and the event that tells the early file the body has been read' : ''}.
-(function () {
-  var rows = [
-${rowList(rows)}
-  ];
+  return `// The on... attributes of ${name}, set on the elements marked ${MARKER}${tellsEarlyFile ? ', and the event that tells the early file the body has been read' : ''}.
+(function (rows) {
 ${special ? CALL_WINDOW : CALL}${SET}  rows.forEach(function (row) {
     var targets = row[2] ? [window] : document.querySelectorAll('[${MARKER}="' + row[0] + '"]');
     for (var i = 0; i < targets.length; i++) set(row, targets[i]);
   });
-${tellsEarlyFile ? `  ${TELL}\n` : ''}})();
+${tellsEarlyFile ? `  ${TELL}\n` : ''}})([
+${rowList(rows)}
+]);
 `
 }
