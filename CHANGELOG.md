@@ -382,6 +382,39 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A page's `on...=` attributes go into one file in the head, which sets each handler as its element is read and never one that belongs to another page's markup. `build` and
+  `dev` wrote two files for a page, the early file (set when the first event of an element passed, and on every element when the body had been read) and a handlers file
+  at the end of the body, and marked an element with a count of the page (`data-orivon-on="1"`). Now the page has the one file `<page>.early.<12 hex>.js`, by a script tag
+  in the head right ahead of the first element of the head that holds a handler, else at the end of the head, and nothing is written into the body, so `li:first-child`,
+  the first line of a `<pre>` and every other selector of the body read as written. The marker is the first 16 hexadecimal digits of the SHA-256 of the element's rows
+  (each as its event, whether it is the window's, and its code, in the order of the attributes), so markup of another page of the site put into this one (an include, a
+  swap of the body) gets a handler only where this page holds the very same row; before, it got whichever row of this page had the same count, a wrong handler. The file
+  holds each marker's rows once, and a `data-orivon-on` already in a page is replaced. A `MutationObserver` on the document sets the rows of an element as it is read,
+  before the next script of the page runs, so a script that reads `element.onclick` finds the handler, wraps it, replaces it with `onclick = null` (which stays) and adds a
+  listener that runs after it and sees its `return false`; at `DOMContentLoaded` the file looks once more at everything and stops observing, and a file loaded after the
+  page was read (a library that merges the next page's head loads the next page's) sets what the document holds once and starts no observer. A row of `<body>` or
+  `<frameset>` for an event of the window is set as `window.onload = f` (`window['on' + event]`), so `window.onload = g` in a later script replaces `<body onload>` as the
+  attribute did and `<body onload>` replaces one a script of the head set; the rows of `<html>` and `<head>` are an element's like any. The listener on the document in
+  the capture phase stays for the page's life, for an element the observer never sees (one in a shadow tree) and for a copy; what the file set is kept by element under
+  `Symbol.for('orivon.on')` on the document, so two early files set an element once. The attribute is gone from the element, which the hint and the docs say:
+  `getAttribute` and a selector on it find none, and `removeAttribute('onclick')` takes nothing off. The cost of the observer is bounded by a test: it looks only at what
+  the records of the observer name, and once more at everything at the end, so a page read in 20 steps of 100 elements costs at most twice its elements, where a file that
+  searched the whole document at each call looks at every element once for each script; in the test's stand, a page of 20,000 elements with 200 marked and 200 scripts took
+  40,000 looks and 298 ms against 2,050,000 and 739 ms for the sweep (286 ms without a file; 20,000 of the looks are the stand's own). The handlers file, its
+  `orivon-body-read` event, the rule that stood the tag ahead of the outermost `<template>` and the list of places where a script cannot stand ahead of one
+  (`noPlaceAhead`) are gone; so are the hint of a handler left in a template for that reason (`pageTemplateHandler`) and the hint of the handlers file
+  (`pageHandlersMoved`). The hint of the early file (`pageEarlyMoved`) has new words and counts the attributes moved; `build` counts one file in its `Prepared` line
+  (`into 1 file`); `check`, `preview` and `dev` take `.early.` as the page's moved file, and `index.handlers.<hash>.js` is a page's own file now. Opened in Chromium,
+  Firefox and WebKit, three rounds each, the same in all three, fourteen pages that each show one of the faults, fitted by `build` before this entry and now: a listener
+  added by a script (`order`) `LHn.`, now `HLp.`; a script that wraps `element.onclick` (`wrap`) `Nw.`, now `fwo.`; `onclick = null` and `removeAttribute` (`null`) `jix.`,
+  now `ij.` (the `i` is the attribute the browser no longer holds, said and not fixed); `window.onload` set by a script of the body (`winload`) `WB`, now `W`, and by a script
+  of the head (`winhead`) `hB`, now `B`; `li:first-child` and the body's first element (`first`) `fq`, now `FQ`; the body of another page put in place (`swap`) `X.`, now
+  `A.`, and a visit that loads the next page's head first (`visit`) `X.`, now `BA.`, where the `X` is a handler of this page run on the other page's button; a copy of a
+  template's content read in the script that puts it in the page (`written`) `Nk.`, now `fk.`; the five pages that read what they should (`shadow`, `scope`, `self`,
+  `clone`, `root`) read it still, and the eleven pages of the proof project read what they read before. The text of the early file of a small page, the sentence of the
+  hint, the markers, the counts of files and the `Prepared` line are frozen again from the code. `docs/site-policy.md`, `docs/cli-site.md`, `docs/site-checking.md` and the
+  skill say it: the table of what is moved, the paragraph of the moved handler, two rows of "What no tool says" (another page's markup; `element.onclick` read in the
+  script that puts markup in), and what was also opened in a development build of Orivon.
 - `build`, `dev` and `check` say what the policy stops in a frame's page wherever that page is written. The policy a registered site is served under holds a frame
   whose page is written in the page that holds it, so a script with its text and an `on...=` attribute do not run in it, and nothing can move them into a file.
   Until now only the `srcdoc` of a frame was read, for a script and a handler in the frame's own page. Now a frame whose `src` is a `data:` address of an HTML page
