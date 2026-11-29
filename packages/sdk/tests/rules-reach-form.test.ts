@@ -9,6 +9,7 @@ import { visitorOptions } from '../src/bundle/visitor.ts'
 import type { Config } from '../src/config.ts'
 import type { Finding } from '../src/findings.ts'
 import { reachRules } from '../src/rules/reach.ts'
+import { pageReferences } from '../src/rules/reach-refs.ts'
 import * as words from '../src/words.ts'
 import { ALL_ROWS, pageOf } from './page-form-rows.ts'
 import type { Row } from './page-form-rows.ts'
@@ -21,7 +22,11 @@ const ROUTE = '/inbox/a/b/c/d'
 const VISITOR_FILES = { 'orivon-gate/core.js': '', 'orivon-gate/gate.js': '', '.well-known/orivon.json': '{}' }
 
 const pathOf = (row: Row): string => row.path ?? 'index.html'
-const isEntryHint = (finding: Finding): boolean => finding.what === words.reachEntryNothingTells || finding.what.startsWith('the entry page loads its own scripts')
+/** How many folders the file at `path` stands below the root. */
+const depthOf = (path: string): number => path.split('/').length - 1
+/** The hint for an entry that names no file of its own, said from the entry's folder. */
+const isNothing = (finding: Finding): boolean => finding.what === words.reachEntryNothingTellsAt(depthOf(finding.file))
+const isEntryHint = (finding: Finding): boolean => isNothing(finding) || finding.what.startsWith('the entry page loads its own scripts')
 
 /** What `build` makes of the row's page, and what `check` says of the folder it makes (the project is the page, its files and the SDK's). */
 function built (row: Row, entry: string = pathOf(row), files: Record<string, string> = {}): { fitted: FittedPage, hints: Finding[] } {
@@ -69,7 +74,7 @@ function named (finding: Finding): { address: string, line: number } {
 describe('what `check` says of the entry page, for each page the table and the review\'s cases hold', () => {
   it.each(ALL_ROWS)('says $hint for $name', (row) => {
     const { hints } = built(row)
-    const said = hints.map((finding) => (finding.what === words.reachEntryNothingTells ? 'nothing' : 'relative'))
+    const said = hints.map((finding) => (isNothing(finding) ? 'nothing' : 'relative'))
     expect(said).toEqual(row.hint === 'none' ? [] : [row.hint])
     expect(hints.map((finding) => finding.file)).toEqual(hints.map(() => pathOf(row)))
     for (const address of row.neverFetched ?? []) for (const finding of hints) expect(finding.what, address).not.toContain(address)
@@ -82,8 +87,8 @@ describe('what `check` says of the entry page, for each page the table and the r
 
   it.each(ALL_ROWS)('says nothing is lost only where something is: $name', (row) => {
     const { fitted, hints } = built(row)
-    if (hints.some((finding) => finding.what === words.reachEntryNothingTells)) expect(lostAtRoute(row, fitted)).not.toEqual([])
-    for (const finding of hints.filter((one) => one.what !== words.reachEntryNothingTells)) {
+    if (hints.some(isNothing)) expect(lostAtRoute(row, fitted)).not.toEqual([])
+    for (const finding of hints.filter((one) => !isNothing(one))) {
       const { address, line } = named(finding)
       const at = [...fitted.text.matchAll(new RegExp(address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))].map((one) => one.index).find((index) => fitted.text.slice(0, index).split('\n').length === line)
       expect(at, `${address} is written on line ${String(line)}`).toBeDefined()
@@ -123,5 +128,61 @@ describe('the entry page the manifest names', () => {
     expect(built(row, 'missing.html').hints).toEqual([])
     const noEntry = reachRules({ manifest: { orivonApiVersion: 0, id: 'com.example.site', name: 'Site', version: '1.0.0' }, site: memorySite({ 'index.html': fitPage(pageOf(row), 'index.html', OPTIONS).text, ...VISITOR_FILES }), config: BUILD, target: REAL, entries: TABLE, definedHere: new Set<string>() })
     expect(noEntry.filter(isEntryHint).map((finding) => finding.file)).toEqual(['index.html'])
+  })
+})
+
+describe('a <base> whose href begins with a character the URL parser drops, which `build` and `check` read as one rule', () => {
+  const pageWith = (href: string): string => pageOf({ name: 'base', head: `<script>before()</script><base href="${href}"><script src="./y.js"></script>`, form: 'root', hint: 'none' })
+  const hintsFor = (href: string): Finding[] => built({ name: 'base', head: `<script>before()</script><base href="${href}"><script src="./y.js"></script>`, form: 'root', hint: 'none' }).hints
+
+  it.each([
+    ['a vertical tab', '\u000b/docs/'],
+    ['a control character', '\u0001/'],
+    ['several control characters and a space', '\u0001\u001f /'],
+    ['a tab', '\t/docs/'],
+    ['a line feed', '\n/docs/'],
+    ['a form feed', '\f/docs/'],
+    ['a carriage return', '\r/docs/'],
+    ['a space', ' /docs/']
+  ])('is rooted for `build`, which writes every address from the root, and for `check`, which does not say the entry hint: %s then a path', (_name, href) => {
+    expect(fitPage(pageWith(href), 'index.html', OPTIONS).text).toContain('<script src="/orivon-gate/core.js">')
+    expect(pageReferences(pageWith(href), { path: 'index.html' }).deciding?.map((one) => one.reached)).toEqual([true])
+    expect(hintsFor(href)).toEqual([])
+  })
+
+  it.each([
+    ['a vertical tab then a relative path', '\u000b./docs/'],
+    ['a control character then a name', '\u0001docs/']
+  ])('is not rooted for either reader, which both say as the page is written: %s', (_name, href) => {
+    expect(fitPage(pageWith(href), 'index.html', OPTIONS).text).toContain('<script src="orivon-gate/core.js">')
+    expect(pageReferences(pageWith(href), { path: 'index.html' }).deciding?.map((one) => one.reached)).toEqual([false])
+    expect(hintsFor(href).map((finding) => named(finding).address)).toEqual(['./y.js'])
+  })
+
+  it('reads a scheme with a tab inside it as the parser does, a base that leaves the page, so a relative address after it is not told as lost', () => {
+    const href = 'ht\ttps://other.example/'
+    expect(fitPage(pageWith(href), 'index.html', OPTIONS).text, '`build` writes nothing under a base that leaves the site').not.toContain('orivon-gate/core.js')
+    expect(pageReferences(pageWith(href), { path: 'index.html' }).deciding?.map((one) => one.reached)).toEqual([true])
+    expect(hintsFor(href)).toEqual([])
+  })
+})
+
+describe('the hint for an entry with no file of its own, said from the entry\'s folder', () => {
+  const INLINE: Omit<Row, 'path'> = { name: 'inline', head: '<script>go()</script>', form: 'relative', hint: 'nothing' }
+  const pathAt = (depth: number): string => `${Array.from({ length: depth }, (_, at) => `d${String(at)}/`).join('')}index.html`
+
+  it.each([0, 1, 2, 3])('gives an example that is lost and a count that finds it one part fewer, for an entry %i folders down', (depth) => {
+    const path = pathAt(depth)
+    const { fitted, hints } = built({ ...INLINE, path })
+    expect(hints.map((finding) => finding.what)).toEqual([words.reachEntryNothingTellsAt(depth)])
+    const said = (hints[0] as Finding).what
+    const example = /such as (\S+),/.exec(said)?.[1] ?? 'missing'
+    const asked = /below that address \((\S+)\)/.exec(said)?.[1] ?? 'missing'
+    const tag = /<script src="([^"]*orivon-gate\/core\.js)">/.exec(fitted.text)?.[1] ?? 'missing'
+    expect(said).toContain(`an address of more than ${depth === 0 ? 'one part' : `${String(depth + 1)} parts`} with no file`)
+    expect(example.split('/').length - 1, 'the example has one part more than the count').toBe(depth + 2)
+    expect(lead(tag, 0, undefined, example), 'asked at the example').toBe(asked)
+    expect(Object.keys(VISITOR_FILES)).not.toContain(asked.slice(1))
+    expect(lead(tag, 0, undefined, example.slice(0, example.lastIndexOf('/'))), 'asked one part fewer').toBe('/orivon-gate/core.js')
   })
 })

@@ -51,7 +51,7 @@ failing.
 | `check:pure` | A copied file imports anything but a sibling in its package or `@orivon/contracts` |
 | `check:ambient` | The globals of `@orivon/contracts` disagree with what the contracts say |
 | `check:docs-links` | A link of a page names no file, or a link into Orivon's repository names another commit or a path not synced or allowlisted |
-| `check:lock` | An entry of `package-lock.json` lists a dependency, optional dependency or peer that no entry holds, so `npm ci` would refuse the lock |
+| `check:lock` | An entry of `package-lock.json` lists a dependency, optional dependency or peer that no entry holds, so `npm ci` would refuse the lock; it reads the lock's own entries, not `package.json` or the versions in range, so a pass is not `npm ci` taking the lock |
 
 Two guards need more than the tree:
 

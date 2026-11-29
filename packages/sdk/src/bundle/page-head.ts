@@ -71,8 +71,11 @@ export const manifestHref = (folder: string, form: AddressForm = 'relative'): st
  */
 export type AddressKind = 'root' | 'relative' | 'other'
 
+/** An address as a browser's URL parser takes it up: the control characters and spaces before it dropped, and every tab and line end. The one rule `build` and `check` read an address's start by. */
+export const addressText = (address: string): string => address.replace(/^[\0-\x20]+/, '').replace(/[\t\n\r]/g, '')
+
 export function kindOfAddress (address: string): AddressKind {
-  const text = address.replace(/^[\0-\x20]+/, '').replace(/[\t\n\r]/g, '')
+  const text = addressText(address)
   if (text === '') return 'other'
   if (text.startsWith('/') || text.startsWith('\\')) return text[1] === '/' || text[1] === '\\' ? 'other' : 'root'
   return /^[a-z][a-z0-9+.-]*:/i.test(text) ? 'other' : 'relative'
