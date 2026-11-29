@@ -39,6 +39,7 @@ Each of these stays as written and will not run. `build`, `dev` and `check` say 
 |---|---|---|
 | An import map written in the page (`check`: a problem) | Refused | write the addresses of the modules in full |
 | A `javascript:` address in an `href`, an `action` or a `formaction` | Refused when followed | use an event listener |
+| An `on...=` attribute whose code does not compile, such as `onclick="go("` | Never runs: no engine makes a handler of it, with the policy or without | fix its code, or remove the attribute |
 | Speculation rules written in the page | Refused | only that the policy of a registered site refuses them |
 | An `on...=` attribute inside a `<template>` | Refused in a copy a script makes; a handler set on the copy with `addEventListener` runs | set the handler from the script that copies the template, with addEventListener |
 | A `<script>` with its code inside a `<template>` | Refused in a copy; one that names a file of the site runs | write the script in a file of the site and name it in the script's src |

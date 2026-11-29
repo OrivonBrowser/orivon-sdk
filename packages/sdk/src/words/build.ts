@@ -15,6 +15,9 @@ export const pageJavascriptAddress = (line: number, element: string, attribute: 
 /** An `on...=` attribute inside a `<template>`: nothing moves it, and a script that copies the template makes a copy that holds it. */
 export const pageTemplateHandler = (line: number, element: string, attribute: string): string =>
   `${at(line)}: the ${attribute} of <${element}> is inside a <template>, so it stays where it is written, and in a copy of the template it ${NOT_IN_ORIVON}: the policy of a registered site refuses it, so set the handler from the script that copies the template, with addEventListener`
+/** An `on...=` attribute whose code does not compile as the body of a function: a browser fails it alone, when its event comes, and a file that held it would stop the handlers of the page that are code. */
+export const pageHandlerNotCode = (line: number, element: string, attribute: string): string =>
+  `${at(line)}: the ${attribute} of <${element}> is not code a browser can compile, so no browser runs it as it is written, and it was left where it is: fix its code, or remove the attribute`
 /** The code of a `<script>` of an inline `<svg>`: `build` moves the scripts of HTML only, and nothing else puts the text in a file. */
 export const pageSvgScript = (line: number): string =>
   `${at(line)}: this <script> of an <svg> holds its code in the page, and build moves the scripts of HTML only, so it ${NOT_IN_ORIVON}: the policy of a registered site refuses it, so write the script in a file of the site and name it in the script's href`

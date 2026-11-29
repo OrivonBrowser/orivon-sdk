@@ -8,7 +8,7 @@ import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
 import { earlyFile } from './page-early.ts'
-import { MARKER, eventOf, isEarly, isWindowEvent, listenerFile } from './page-handlers.ts'
+import { MARKER, compiles, eventOf, isEarly, isWindowEvent, listenerFile } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leadsTo, leadsToManifest, loadsCode, manifestHref, placeTag, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
 import type { AddressForm } from './page-head.ts'
@@ -47,6 +47,8 @@ export interface PageFile {
   /** From the site's root. */
   path: string
   text: string
+  /** Set on a file that holds the rows of `on...=` attributes: the early file, and a handlers file that has a row. The handlers file that only tells the early file the body has been read holds none. */
+  rows?: true
 }
 
 export interface FittedPage {
@@ -92,6 +94,8 @@ interface State {
   form: AddressForm
   tags: Map<PageElement, TagEdit>
   files: Map<string, string>
+  /** The paths in `files` that hold the rows of `on...=` attributes, as the code that wrote them says. */
+  rowFiles: Set<string>
   found: { at: number, finding: Finding }[]
 }
 
@@ -159,12 +163,24 @@ function tagSplices (source: string, element: PageElement, open: Span, edit: Tag
   return splices
 }
 
-/** A file beside the page, named from the page, its kind and the digest of its text, in the folder that the page's relative addresses resolve against at `offset`. */
-function addFile (state: State, kind: 'early' | 'handlers', text: string, offset: number): { name: string, path: string } {
+/** A file beside the page, named from the page, its kind and the digest of its text, in the folder that the page's relative addresses resolve against at `offset`; `rows` when it holds the rows of attributes. */
+function addFile (state: State, kind: 'early' | 'handlers', text: string, offset: number, rows: boolean): { name: string, path: string } {
   const name = `${state.stem}.${kind}.${digest(text)}.js`
   const path = `${folderAt(state, offset)}${name}`
   state.files.set(path, text)
+  if (rows) state.rowFiles.add(path)
   return { name, path }
+}
+
+/**
+ * Whether the code of an attribute can be moved into a file. A value a browser cannot compile as the body of a function (`compiles`) is no handler of any browser, and in a file
+ * it would stop every other row of the page, or run when the file loads if it is written to close the function it stands in: it stays where it is written and is said, at its line.
+ */
+function movable (state: State, element: PageElement, name: string, event: string, value: string): boolean {
+  if (compiles({ event, window: isWindowEvent(element.name, event), code: value })) return true
+  const at = element.spans.get(name)?.start ?? element.open?.start ?? 0
+  note(state, at, warning(state.path, words.pageHandlerNotCode(state.page.lineAt(at), element.name, name)))
+  return false
 }
 
 /**
@@ -175,6 +191,7 @@ function takeHandlers (state: State, element: PageElement, rows: HandlerRow[], e
   for (const [name, value] of element.attrs) {
     const event = eventOf(name)
     if (event === undefined || value.trim() === '') continue
+    if (!movable(state, element, name, event, value)) continue
     const edit = tagOf(state, element)
     edit.remove.add(name)
     let id = owners.get(element)
@@ -263,7 +280,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   const base = page.elements.find((element) => element.html && element.name === 'base' && element.attrs.has('href'))
   const baseDir = base === undefined ? folder : baseFolder(base.attrs.get('href') ?? '', folder)
   const form = options.form ?? addressFormOf(page.elements, source, base, baseDir)
-  const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, form, tags: new Map(), files: new Map(), found: [] }
+  const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, form, tags: new Map(), files: new Map(), rowFiles: new Set(), found: [] }
   if (base?.open !== undefined && baseDir === undefined) note(state, base.open.start, warning(path, words.pageBaseOutside(page.lineAt(base.open.start), base.attrs.get('href') ?? '')))
 
   /** The rows for the handlers file, and those for the early file. */
@@ -314,7 +331,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     const earlyAt = firstEarly?.anchor
     if (earlyAt !== undefined) {
       const file = earlyFile(name, early)
-      const written = addFile(state, 'early', file, earlyAt)
+      const written = addFile(state, 'early', file, earlyAt, true)
       place(earlyAt, `<script src="${fileAddress(written.name, folderAt(state, earlyAt), form)}"></script>`, 3)
       note(state, source.length + 1, hint(path, words.pageEarlyMoved(early.length, written.path)))
     }
@@ -325,7 +342,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
       const file = listenerFile(name, others, earlyAt !== undefined)
       const last = [...owners.keys()].some((owner) => (owner.open?.start ?? 0) >= page.bodyEnd)
       const at = last ? source.length : page.bodyEnd
-      const written = addFile(state, 'handlers', file, at)
+      const written = addFile(state, 'handlers', file, at, others.length > 0)
       place(at, `<script src="${fileAddress(written.name, folderAt(state, at), form)}"></script>`, 3)
       if (others.length > 0) note(state, source.length + 1, hint(path, words.pageHandlersMoved(others.length, written.path)))
     }
@@ -368,7 +385,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   }
   return {
     text: bom + applySplices(source, splices),
-    files: [...state.files].map(([filePath, fileText]) => ({ path: filePath, text: fileText })),
+    files: [...state.files].map(([filePath, fileText]) => ({ path: filePath, text: fileText, ...(state.rowFiles.has(filePath) ? { rows: true as const } : {}) })),
     findings: state.found.sort((left, right) => left.at - right.at).map((one) => one.finding),
     ...(loadsPlacedAt === undefined ? {} : { holdsPlaced: true as const })
   }

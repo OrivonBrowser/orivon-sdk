@@ -6,6 +6,7 @@
 //   - once an event has been dispatched, a `load` event's `target` reads null; an `error` event's does not;
 //   - an event goes from its target up through the elements that hold it unless it is one of those that stay at their target (the load and the error of an
 //     element, the media events, a focus), and an element that is not in the page passes no event to the document.
+import { Script, createContext } from 'node:vm'
 import { MARKER, listenerFile } from '../src/bundle/page-handlers.ts'
 import type { HandlerRow } from '../src/bundle/page-handlers.ts'
 import { earlyFile } from '../src/bundle/page-early.ts'
@@ -62,9 +63,9 @@ interface Slot {
   removed: boolean
 }
 
-/** The types that an element of the stand has an event handler property for, unless a case takes one away (a browser has `onfocusin` on none of its elements). */
+/** The types that an element of the stand has an event handler property for, unless a case takes one away. `focusin` is not one: Chromium and Firefox have no `onfocusin` property. */
 const PROPERTIES: readonly string[] = [
-  'click', 'dblclick', 'input', 'change', 'submit', 'keydown', 'keyup', 'mouseover', 'mouseenter', 'focus', 'focusin', 'blur', 'toggle', 'scroll', 'load', 'error', 'abort',
+  'click', 'dblclick', 'input', 'change', 'submit', 'keydown', 'keyup', 'mouseover', 'mouseenter', 'focus', 'blur', 'toggle', 'scroll', 'load', 'error', 'abort',
   'loadstart', 'suspend', 'emptied', 'stalled', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'play', 'playing', 'waiting', 'ended'
 ]
 
@@ -242,8 +243,27 @@ export class StandPage {
   readonly errors: unknown[] = []
   /** Every `WeakMap` a file run in this page made: a file's own `new WeakMap()` is one of these. */
   readonly weak: WeakMap<object, unknown>[] = []
+  private scope: Record<string, unknown> | undefined
   constructor () {
     Object.assign(this.window, { reportError: (error: unknown) => { this.errors.push(error) } })
+  }
+  /**
+   * The global scope of the page as a classic script sees it, which `runScript` runs a file in: a name that a script of the page defines goes here (`page.globals.done =
+   * ...`), and a bare name in a file or in a row's code reaches it when nothing nearer holds the name.
+   */
+  get globals (): Record<string, unknown> {
+    this.scope ??= createContext({ document: this.document, window: this.window, seen: this.seen, ErrorEvent: StandErrorEvent, WeakMap: this.spied(), Event })
+    return this.scope
+  }
+  /** `WeakMap`, with each one made kept in `weak`. */
+  private spied (): new () => WeakMap<object, unknown> {
+    const weak = this.weak
+    return class Spied extends WeakMap<object, unknown> {
+      constructor () {
+        super()
+        weak.push(this)
+      }
+    }
   }
   /** An element of this page: `marker` ties it to the rows with that id, and none leaves it with no `data-orivon-on`. */
   element (marker?: number, options: ElementOptions = {}): Stand {
@@ -263,16 +283,16 @@ export class StandPage {
   runHandlers (rows: readonly HandlerRow[]): void { this.runText(listenerFile('index.html', rows)) }
   /** The handlers file of a page that has an early file and no other row, which is the one line that tells the early file the body has been read. */
   runTell (): void { this.runText(listenerFile('index.html', [], true)) }
-  /** A file as `build` wrote it, run as the browser runs its script tag; nothing for a page that has no such file. */
+  /** A file as `build` wrote it, run as the body of a function whose parameters are the stand's names; nothing for a page that has no such file. */
   runText (text: string | undefined): void {
-    const weak = this.weak
-    class Spied extends WeakMap<object, unknown> {
-      constructor () {
-        super()
-        weak.push(this)
-      }
-    }
-    if (text !== undefined) new Function('document', 'window', 'seen', 'ErrorEvent', 'WeakMap', text)(this.document, this.window, this.seen, StandErrorEvent, Spied)
+    if (text !== undefined) new Function('document', 'window', 'seen', 'ErrorEvent', 'WeakMap', text)(this.document, this.window, this.seen, StandErrorEvent, this.spied())
+  }
+  /**
+   * A file as `build` wrote it, run as a browser runs its script tag: at the top level of the page's global scope (`globals`), as a classic script, so that a name the
+   * file declares outside its own function would be a name of the page, and what a bare name in the code of a row reaches is what the page's scope holds.
+   */
+  runScript (text: string | undefined): void {
+    if (text !== undefined) new Script(text).runInContext(this.globals)
   }
   /** The browser having read the page to its end: `DOMContentLoaded` at the document. */
   readParsed (): void { this.document.fire('DOMContentLoaded') }

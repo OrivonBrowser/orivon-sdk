@@ -223,7 +223,7 @@ describe('the handlers file that tells the early file', () => {
     const text = listenerFile('index.html', [{ id: 1, event: 'load', window: true, code: 'ready()' }], true)
     expect(text).toContain('[1, "load", true, function (event) {\nready()\n    }]')
     expect(text.indexOf('set(row, targets[i])')).toBeLessThan(text.indexOf('dispatchEvent'))
-    expect(text.trimEnd().endsWith(`document.dispatchEvent(new Event('${READ_EVENT}'));\n})();`)).toBe(true)
+    expect(text).toContain(`  document.dispatchEvent(new Event('${READ_EVENT}'));\n})([\n    [1, "load", true, function (event) {\nready()\n    }]\n]);\n`)
   })
 
   it('is the file it was, and tells nothing, when the page has no early file', () => {

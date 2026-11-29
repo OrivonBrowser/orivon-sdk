@@ -78,6 +78,16 @@ describe('the committed trees as written', () => {
     expect(findings({ 'index.html': page('<script>run()</script>\n', '<base href="https://elsewhere.example/">\n') }, TARGET, BUILT).filter((one) => one.level === 'problem')).toEqual([inline(9, 'run()')])
   })
 
+  it('says attach the handler, not run the build again, for a built page\'s attribute that is not code, which a build leaves where it is written, and says the build run again for the one beside it', () => {
+    const text = page('<script>run()</script>\n<button onclick="go()">go</button>\n<button onclick="go(">bad</button>\n')
+    const fits = fitPage(text, 'index.html')
+    expect(fits.files).not.toEqual([])
+    const said = fits.findings.filter((one) => one.level === 'warning').map((one) => warning('index.html', one.what))
+    expect(said).toEqual([warning('index.html', words.pageHandlerNotCode(10, 'button', 'onclick'))])
+    expect(findings({ 'index.html': text }, TARGET, BUILT)).toEqual([inline(8, 'run()', true), handler(9, 'button', 'onclick', true), handler(10, 'button', 'onclick'), ...said])
+    expect(findings({ 'index.html': text })).toEqual([inline(8, 'run()'), handler(9, 'button', 'onclick'), handler(10, 'button', 'onclick'), ...said])
+  })
+
   it('names an on... attribute with its element, its event and its line, on a stylesheet link as well as a button', () => {
     expect(pageRules(over(tree('handlers')))).toEqual([handler(5, 'link', 'onload'), handler(8, 'button', 'onclick'), noLink('index.html')])
     expect(pageRules(over(tree('handlers'), TARGET, BUILT))).toEqual([handler(5, 'link', 'onload', true), handler(8, 'button', 'onclick', true)])

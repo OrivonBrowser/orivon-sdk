@@ -6,8 +6,7 @@ import { problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
 import { fitPage } from './page.ts'
-import { holdsRows } from './page-handlers.ts'
-import type { PageOptions } from './page.ts'
+import type { PageFile, PageOptions } from './page.ts'
 import { walkSite } from './walk.ts'
 
 export interface FittedTree {
@@ -45,7 +44,7 @@ export function fitTree (root: string, options: PageOptions = {}): FittedTree {
   if (walked.problems.length > 0) return { findings: walked.problems, pages: [], files: [], attributeFiles: 0 }
   const findings: Finding[] = []
   const rewritten: { path: string, text: string }[] = []
-  const planned = new Map<string, string>()
+  const planned = new Map<string, PageFile>()
   for (const file of walked.files) {
     if (!PAGE.test(file.relative)) continue
     let text: string
@@ -58,12 +57,12 @@ export function fitTree (root: string, options: PageOptions = {}): FittedTree {
     const fitted = fitPage(text, file.relative, options)
     findings.push(...fitted.findings)
     if (fitted.text !== text) rewritten.push({ path: file.relative, text: fitted.text })
-    for (const made of fitted.files) if (!planned.has(made.path)) planned.set(made.path, made.text)
+    for (const made of fitted.files) if (!planned.has(made.path)) planned.set(made.path, made)
   }
-  const fresh: { path: string, text: string }[] = []
-  for (const [path, text] of planned) {
-    const claimed = claim(join(root, path), text)
-    if (claimed === 'free') fresh.push({ path, text })
+  const fresh: PageFile[] = []
+  for (const [path, made] of planned) {
+    const claimed = claim(join(root, path), made.text)
+    if (claimed === 'free') fresh.push(made)
     else if (claimed === 'taken') findings.push(problem(path, words.pageFileTaken))
   }
   if (findings.some((finding) => finding.level === 'problem')) return { findings, pages: [], files: [], attributeFiles: 0 }
@@ -75,5 +74,5 @@ export function fitTree (root: string, options: PageOptions = {}): FittedTree {
   } catch (error) {
     return { findings: [...findings, problem('.', words.cannotWrite(root, (error as Error).message))], pages: [], files: [], attributeFiles: 0 }
   }
-  return { findings, pages: rewritten.map((page) => page.path), files: fresh.map((file) => file.path), attributeFiles: fresh.filter((file) => /\.(?:handlers|early)\.[0-9a-f]{12}\.js$/.test(file.path) && holdsRows(file.text)).length }
+  return { findings, pages: rewritten.map((page) => page.path), files: fresh.map((file) => file.path), attributeFiles: fresh.filter((file) => file.rows === true).length }
 }

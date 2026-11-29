@@ -24,14 +24,30 @@ describe('what the proxy logs about a request', () => {
     const got = await ask(proxy.port, '/%1b]52;c;QUJD%07%0d%0afake/', { headers: DOCUMENT })
     expect(got.status).toBe(200)
     printable(lines)
-    expect(lines).toEqual([words.findingLine(warning('/%1b]52;c;QUJD%07%0d%0afake/', words.pageImportMap(1)))])
+    expect(lines).toEqual([words.findingLine(warning('/%1b]52;c;QUJD%07%0d%0afake/', words.devProxyNotAPage))])
+  })
+
+  it('names the path of a fitted page the same way for the controls above U+009F that no file is named without either: a C1 control stays escaped in the line of a finding', async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(IMPORT_MAP) })
+    const got = await ask(proxy.port, '/%C2%9B]52;c;QUJD%C2%85fake/', { headers: DOCUMENT })
+    expect(got.status).toBe(200)
+    expect(got.text()).toContain('rel="orivon-manifest"')
+    printable(lines)
+    expect(lines).toEqual([words.findingLine(warning('/%C2%9B]52;c;QUJD%C2%85fake/', words.pageImportMap(1)))])
   })
 
   it('names the path of a page that is sent as it came the same way', async () => {
     const { proxy, lines } = await front((req, res) => { res.writeHead(200, { ...HTML, 'content-encoding': 'gzip' }).end('not gzip at all') })
     await ask(proxy.port, '/%1b%5b2J%0aX', { headers: DOCUMENT })
     printable(lines)
-    expect(lines).toEqual([words.findingLine(warning('/%1b%5b2J%0aX', words.devProxyDecodeFailed('gzip')))])
+    expect(lines).toEqual([words.findingLine(warning('/%1b%5b2J%0aX', words.devProxyNotAPage))])
+  })
+
+  it('names the path of a page whose compression cannot be decoded the same way, for a path a page can have', async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, { ...HTML, 'content-encoding': 'gzip' }).end('not gzip at all') })
+    await ask(proxy.port, '/%C2%9B2J%C2%85X', { headers: DOCUMENT })
+    printable(lines)
+    expect(lines).toEqual([words.findingLine(warning('/%C2%9B2J%C2%85X', words.devProxyDecodeFailed('gzip')))])
   })
 
   it('shows what a page quotes of itself the same way: the address of its <base>', async () => {

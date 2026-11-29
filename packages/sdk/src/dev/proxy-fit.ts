@@ -43,8 +43,15 @@ export type Fitted =
   | { kind: 'fitted', body: Buffer, files: PageFile[], findings: Finding[] }
   | { kind: 'as-received', finding: Finding }
 
+/**
+ * The characters no file of a site is named with: a control character (U+0000 to U+001F, U+007F), U+2028 and U+2029. The address a page is asked at is chosen by whoever opens it,
+ * a page of another site included, so an answer at an address that holds one is no page of the site and is not fitted: the files made beside it would be named for it.
+ */
+const NOT_IN_A_FILE_NAME = /[\u0000-\u001f\u007f\u2028\u2029]/
+
 /** The page that came as `received`, compressed as `encoding` says, fitted as the page at `path` from the site's root: the address it was asked at, so the link it gets is relative, which holds at any depth. */
 export async function fitReceived (received: Buffer, encoding: string, path: string): Promise<Fitted> {
+  if (NOT_IN_A_FILE_NAME.test(path)) return { kind: 'as-received', finding: warning(path, words.devProxyNotAPage) }
   let bytes = received
   const decode = DECODERS.get(encoding)
   if (decode !== undefined) {

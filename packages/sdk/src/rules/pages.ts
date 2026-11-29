@@ -4,7 +4,7 @@
 // page that will not run before the page is opened in Orivon. What counts as a script that runs is what `fitPage` reads, through the
 // same helpers, so `check` and `build` cannot disagree; what `fitPage` says of a page it cannot fit is passed on in its own words.
 import { fitPage } from '../bundle/page.ts'
-import { eventOf } from '../bundle/page-handlers.ts'
+import { compiles, eventOf, isWindowEvent } from '../bundle/page-handlers.ts'
 import { folderOf, isManifestLink, manifestHref } from '../bundle/page-head.ts'
 import { readPage } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
@@ -121,7 +121,11 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
       }
     }
     for (const [name, value] of element.attrs) {
-      if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, buildMoves)))
+      const event = eventOf(name)
+      if (event === undefined || value.trim() === '') continue
+      // A build leaves a value that is not code where it is written, so a folder that holds one was not changed after it.
+      const moved = buildMoves && compiles({ event, window: isWindowEvent(element.name, event), code: value })
+      add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, moved)))
     }
   }
   // fitPage's hints describe the move it makes, which check does not; its import map warning is said above as a problem.

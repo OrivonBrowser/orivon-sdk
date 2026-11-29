@@ -43,6 +43,8 @@ export const devProxyManifestFailed = (reason: string): string => `the manifest 
 export const devProxyFailed = (reason: string): string => `the proxy failed on this request: ${reason}`
 export const devProxyEncodingUnknown = (encoding: string): string => `has a ${shown(encoding)} compression the proxy does not decode, ${AS_IT_CAME}`
 export const devProxyDecodeFailed = (encoding: string): string => `could not be decoded from its ${shown(encoding)} compression, ${AS_IT_CAME}`
+/** A page asked for at an address that holds a control character, U+2028 or U+2029: no file of a site is named so, and a page of another site chooses the address. */
+export const devProxyNotAPage = `has a control character, U+2028 or U+2029 in its address, which no page of a site has, ${AS_IT_CAME}`
 export const devProxyFitFailed = (reason: string): string => `could not be fitted (${reason}), ${AS_IT_CAME}`
 
 const ANSWERS_ONLY = `the proxy to the dev server answers only requests addressed to ${LOOPBACK_NAMES}`
