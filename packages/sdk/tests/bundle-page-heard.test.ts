@@ -1,7 +1,7 @@
 // The early file holds every row of an element, whatever its event, so that a handler moved out of an `on...=` attribute is in place when a script of the page fires
-// its event while the page is still being read, and on a copy of the element that a script puts in the page. Run against a stand-in browser (`page-stand.ts`) at the
-// places the tags of the files stand: the early file ahead of the first element, the handlers file at the end of the body, where it tells the early file the body has
-// been read. The page is fitted by `fitPage`, so the files are the ones `build` writes. A handler runs once for each event, with the element as `this`.
+// its event while the page is still being read, and on a copy of the element that a script puts in the page. Run against a stand-in browser (`page-stand.ts`) with the
+// file at the place its tag stands, in the head, ahead of the elements the parser makes. The page is fitted by `fitPage`, so the file is the one `build` writes. A handler
+// runs once for each event, with the element as `this`.
 import { describe, expect, it } from 'vitest'
 import { RECORD, StandPage, written } from './page-stand.ts'
 import type { ElementOptions, Stand, StandEvent } from './page-stand.ts'
@@ -33,16 +33,16 @@ function expectEvents (page: StandPage, expected: readonly StandEvent[]): void {
 }
 
 /**
- * A page of one element of the kind, its early file run and its element made, as a browser reads it. `end` is the end of the body: the handlers file runs, and then
- * `DOMContentLoaded` is told, once, however often it is called.
+ * A page of one element of the kind, its early file run and its element made, as a browser reads it. `end` is the end of the page: it has been read, and `DOMContentLoaded`
+ * is told, once, however often it is called.
  */
 function start (kind: Kind, code = RECORD, options: ElementOptions | undefined = kind.options): { page: StandPage, element: Stand, end: () => void } {
   const files = written(`<body>${kind.markup(code)}</body>`)
   const page = new StandPage()
-  page.runText(files.ahead)
-  const element = page.element(1, options)
+  page.runScript(files.early)
+  const element = page.element(files.markers[0], options)
   let ended = false
-  return { page, element, end: () => { if (!ended) { ended = true; page.runText(files.end); page.readParsed() } } }
+  return { page, element, end: () => { if (!ended) { ended = true; page.readParsed() } } }
 }
 
 describe.each(KINDS)('a $event handler on $name', (kind) => {
@@ -73,22 +73,29 @@ describe.each(KINDS)('a $event handler on $name', (kind) => {
     expect(page.seen).toHaveLength(0)
   })
 
-  it('is set when the body has been read, on an element that no event reached, so a property read then is a function; and it runs for the event that comes after', () => {
-    const { page, element, end } = start(kind)
+  it('is set before the next script of the page runs, on an element that no event reached, so a property a script reads is a function; and it runs for the event that comes after', () => {
+    const { page, element } = start(kind)
     expect(held(element)[`on${kind.event}`]).toBeNull()
-    end()
-    expect(typeof held(element)[`on${kind.event}`]).toBe('function')
+    let read: unknown
+    page.script(() => { read = held(element)[`on${kind.event}`] })
+    expect(typeof read).toBe('function')
     expect(page.seen).toHaveLength(0)
     const fired = element.dispatch(kind.event)
     expectEvents(page, [fired])
   })
 
-  it('is set when the body has been read by the one event the handlers file dispatches, before DOMContentLoaded', () => {
-    const files = written(`<body>${kind.markup(RECORD)}</body>`)
-    const page = new StandPage()
-    page.runText(files.ahead)
-    const element = page.element(1, kind.options)
-    page.runText(files.end)
+  it('is set when the page has been read, on an element no script followed', () => {
+    const { page, element, end } = start(kind)
+    expect(held(element)[`on${kind.event}`]).toBeNull()
+    end()
+    expect(typeof held(element)[`on${kind.event}`]).toBe('function')
+    expect(page.seen).toHaveLength(0)
+  })
+
+  it('is set for an element the parser made even when no event ever reaches it', () => {
+    const { page, element } = start(kind)
+    page.readParsed()
+    page.loaded()
     expect(typeof held(element)[`on${kind.event}`]).toBe('function')
   })
 
@@ -210,9 +217,9 @@ describe.each(KINDS)('a $event handler on $name', (kind) => {
     }
   })
 
-  it('is not given what another element fired, whose marker is another number', () => {
+  it('is not given what another element fired, whose marker is another one', () => {
     const { page, element, end } = start(kind)
-    const other = page.element(2)
+    const other = page.element('0123456789abcdef')
     other.dispatch(kind.event)
     element.dispatch(kind.event)
     end()
@@ -236,11 +243,11 @@ describe.each(KINDS.filter((kind) => kind.bubbles))('a $event handler on $name, 
   function nested (code = RECORD): { page: StandPage, element: Stand, child: Stand, deep: Stand, end: () => void } {
     const files = written(`<body>${kind.markup(code)}</body>`)
     const page = new StandPage()
-    page.runText(files.ahead)
-    const element = page.element(1, kind.options)
+    page.runScript(files.early)
+    const element = page.element(files.markers[0], kind.options)
     const child = element.append(page.element())
     const deep = child.append(page.element())
-    return { page, element, child, deep, end: () => { page.runText(files.end); page.readParsed() } }
+    return { page, element, child, deep, end: () => { page.readParsed() } }
   }
 
   it('runs for the event of a child, with this the element and event.target the child, while the page is read, and again at the body\'s end and after it', () => {
@@ -286,11 +293,10 @@ describe.each(KINDS.filter((kind) => !kind.bubbles))('a $event handler on $name,
   it('does not run for it, as a browser does not run the attribute: the event stays at its target', () => {
     const files = written(`<body>${kind.markup(RECORD)}</body>`)
     const page = new StandPage()
-    page.runText(files.ahead)
-    const element = page.element(1, kind.options)
+    page.runScript(files.early)
+    const element = page.element(files.markers[0], kind.options)
     const child = element.append(page.element())
     child.dispatch(kind.event)
-    page.runText(files.end)
     page.readParsed()
     child.dispatch(kind.event)
     expect(page.seen).toHaveLength(0)
@@ -300,26 +306,36 @@ describe.each(KINDS.filter((kind) => !kind.bubbles))('a $event handler on $name,
 describe('the handlers of one element', () => {
   const page = '<body><button type="button" onclick="seen.push({ this: this, event: event, target: event.target })" ondblclick="seen.push({ this: this, event: event, target: event.target })">go</button></body>'
 
-  it('are each set as the first event of their own type passes, and the one whose event has not come yet is set when the body has been read', () => {
+  it('are each set as the first event of their own type passes while the page is read, and the one whose event has not come yet is set when the page has been read', () => {
     const files = written(page)
     const stand = new StandPage()
-    stand.runText(files.ahead)
-    const button = stand.element(1)
+    stand.runScript(files.early)
+    const button = stand.element(files.markers[0])
     button.dispatch('click')
     expect(typeof held(button).onclick).toBe('function')
     expect(held(button).ondblclick).toBeNull()
-    stand.runText(files.end)
+    stand.readParsed()
     expect(typeof held(button).ondblclick).toBe('function')
     const second = button.dispatch('dblclick')
     expect(stand.seen.map((ran) => ran.event.type)).toEqual(['click', 'dblclick'])
     expect(stand.seen[1]?.event).toBe(second)
   })
 
+  it('are both set before the next script of the page runs when no event comes first', () => {
+    const files = written(page)
+    const stand = new StandPage()
+    stand.runScript(files.early)
+    const button = stand.element(files.markers[0])
+    stand.script(() => undefined)
+    expect(typeof held(button).onclick).toBe('function')
+    expect(typeof held(button).ondblclick).toBe('function')
+  })
+
   it('are set once each for an element, however many events of their type pass it and from wherever', () => {
     const files = written(page)
     const stand = new StandPage()
-    stand.runText(files.ahead)
-    const button = stand.element(1)
+    stand.runScript(files.early)
+    const button = stand.element(files.markers[0])
     const child = button.append(stand.element())
     for (let round = 0; round < 3; round += 1) {
       button.dispatch('click')
@@ -329,17 +345,18 @@ describe('the handlers of one element', () => {
   })
 })
 
-describe('a page with a window row and an early row', () => {
-  it('keeps the window\'s row a listener of the handlers file and tells the early file the body has been read from the same file', () => {
+describe('a page with a window row and an element row', () => {
+  it('holds both in the one file: the window\'s row is the window\'s handler once <body> is read, and the element\'s is set as its element is', () => {
     const files = written(`<body onload="${RECORD}"><button type="button" onclick="${RECORD}">go</button></body>`)
-    expect(files.ahead).toBeDefined()
-    expect(files.end).toContain('"load", true')
+    expect(files.early).toContain('"load", true')
     const stand = new StandPage()
-    stand.runText(files.ahead)
-    const button = stand.element(2)
+    stand.runScript(files.early)
+    stand.element(files.markers[0])
+    const button = stand.element(files.markers[1])
     expect(held(button).onclick).toBeNull()
-    stand.runText(files.end)
+    stand.script(() => undefined)
     expect(typeof held(button).onclick).toBe('function')
+    expect(typeof held(stand.window).onload).toBe('function')
     stand.window.dispatch('load')
     button.dispatch('click')
     expect(stand.seen.map((ran) => ran.event.type)).toEqual(['load', 'click'])

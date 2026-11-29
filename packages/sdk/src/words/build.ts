@@ -12,9 +12,6 @@ export const pageSpeculationRules = (line: number): string =>
   `${at(line)}: inline speculation rules ${NOT_IN_ORIVON}: the policy of a registered site refuses them`
 export const pageJavascriptAddress = (line: number, element: string, attribute: string): string =>
   `${at(line)}: the ${attribute} of <${element}> is a javascript: address, which ${NOT_IN_ORIVON}: the policy of a registered site refuses it, so use an event listener`
-/** An `on...=` attribute inside a `<template>` that has no place for a script ahead of it, so nothing moves it: a script that copies the template makes a copy that holds it. */
-export const pageTemplateHandler = (line: number, element: string, attribute: string): string =>
-  `${at(line)}: the ${attribute} of <${element}> is inside a <template>, so it stays where it is written, and in a copy of the template it ${NOT_IN_ORIVON}: the policy of a registered site refuses it, so set the handler from the script that copies the template, with addEventListener`
 /** An `on...=` attribute whose code does not compile as the body of a function: a browser fails it alone, when its event comes, and a file that held it would stop the handlers of the page that are code. */
 export const pageHandlerNotCode = (line: number, element: string, attribute: string): string =>
   `${at(line)}: the ${attribute} of <${element}> is not code a browser can compile, so no browser runs it as it is written, and it was left where it is: fix its code, or remove the attribute`
@@ -48,12 +45,9 @@ export const pageCurrentScript = (line: number): string =>
   `${at(line)}: this script reads document.currentScript: it still names the script element, which now has a src and no text`
 export const pageImportMeta = (line: number): string =>
   `${at(line)}: this script reads import.meta: import.meta.url now names the file the script was moved to, not the page`
-/** The handlers file: what `build` made of the `on...=` attributes that no element's early file holds, those for the window (<body>) and for <html> and <head>. */
-export const pageHandlersMoved = (count: number, file: string): string =>
-  `${String(count)} on... attribute${count === 1 ? '' : 's'} for the window, <html> or <head> ${count === 1 ? 'was' : 'were'} moved into ${file}, which sets ${count === 1 ? 'it as an event handler' : 'them as event handlers'} (the window's: a listener): this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not, and an event fired before the page is read is missed`
-/** The early file: what `build` made of the `on...=` attributes of every other element, which it sets as each one's first event passes, a copy a script puts in the page included. */
+/** The early file: what `build` made of the `on...=` attributes of a page. `count` is the attributes moved. */
 export const pageEarlyMoved = (count: number, file: string): string =>
-  `${String(count)} on... attribute${count === 1 ? ' was' : 's were'} moved into ${file}, which sets ${count === 1 ? "it as the element's event handler" : 'them as the event handlers of their elements'} when the first event of the element, or of one inside it, passes, on a copy that a script puts in the page too: this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not`
+  `${String(count)} on... attribute${count === 1 ? ' was' : 's were'} moved into ${file}, which sets ${count === 1 ? "it as the element's event handler" : 'them as the event handlers of their elements'} as the page is read, before its next script runs, and on a copy a script puts in the page at its first event: this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not, and the attribute is gone (getAttribute and a selector on it find none, removeAttribute takes nothing off)`
 /** How many of the attributes the early file holds were inside a `<template>`: what a copy of the template does with them. */
 export const pageTemplateRows = (count: number): string =>
   `${String(count)} of the moved on... attributes ${count === 1 ? 'is' : 'are'} inside a <template>: a copy that a script puts in the page runs ${count === 1 ? 'it' : 'them'}, and a copy put inside a shadow tree runs ${count === 1 ? 'it' : 'them'} only for an event that leaves an open tree`

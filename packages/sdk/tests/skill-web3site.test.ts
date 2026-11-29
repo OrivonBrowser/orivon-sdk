@@ -243,11 +243,9 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
     ['traps.md', "build.format: 'file'", 'the Astro row, under a path', row('astro').underPath],
     ['traps.md', './_astro/', 'the Astro row, under a path', row('astro').underPath],
     ['traps.md', 'import.meta.url now names the file the script was moved to', 'pageImportMeta', words.pageImportMeta(1)],
-    ['traps.md', 'this, event, the result and this.onload = null work', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
-    ['traps.md', 'the form, the element as bare names', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
-    ['traps.md', 'an event fired before the page is read is missed', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
     ['traps.md', 'this, event, the result and this.onload = null work', 'pageEarlyMoved', words.pageEarlyMoved(1, 'x.js')],
     ['traps.md', 'the form, the element as bare names', 'pageEarlyMoved', words.pageEarlyMoved(1, 'x.js')],
+    ['traps.md', 'removeAttribute takes nothing off', 'pageEarlyMoved', words.pageEarlyMoved(1, 'x.js')],
     ['traps.md', 'this script is loaded from another host', 'pageRemoteScript', words.pageRemoteScript(1, 'https://cdn.acme.dev/lib.js')],
     ['traps.md', NOT_IN_ORIVON, 'pageRemoteScript', words.pageRemoteScript(1, 'https://cdn.acme.dev/lib.js')],
     ['traps.md', "scripts, style sheets and frames from its own files only, whatever capabilities.net declares", 'reachNeverFromServer', words.reachNeverFromServer('fonts.acme.dev:443', 5, 'style sheet')],
@@ -282,9 +280,8 @@ describe('traps.md, the sentences it quotes', () => {
     expect(plain(said), 'the words lack it').toContain(plain(fragment))
   })
 
-  it('names as the ones whose events are missed before the page is read the three owners the handlers file sets, and none of an element, which the early file hears', () => {
-    expect(page('traps.md')).toContain('is missed (window, <html>, <head>)')
-    for (const owner of ['the window', '<html>', '<head>']) expect(plain(words.pageHandlersMoved(1, 'x.js')), owner).toContain(owner)
+  it('has no word of an event missed before the page is read: the one file sets the handlers of the window, <html> and <head> as it reads their elements', () => {
+    expect(page('traps.md')).not.toContain('is missed (window')
     expect(plain(words.pageEarlyMoved(1, 'x.js'))).not.toContain('missed')
   })
 

@@ -1,5 +1,5 @@
 // A page of the dev server that holds a handler for an event an element fires by itself (a load, an error) and another for a click: it is fitted with the early
-// file and the handlers file, and the proxy answers both with a JavaScript type, as it answers the files of every fitted page, and never forwards them.
+// file, and the proxy answers it with a JavaScript type, as it answers the files of every fitted page, and never forwards it.
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
 import { ask, front, page, sources } from './dev-proxy-support.ts'
@@ -8,15 +8,15 @@ const HTML = { 'content-type': 'text/html; charset=utf-8' }
 const PAGE = '<!doctype html><html><head><title>t</title></head><body><img src="a.png" onerror="this.src=\'b.png\'"><button onclick="go()">x</button></body></html>'
 
 describe('a page of the dev server with an image that has a fallback', () => {
-  it('names the early file before the handlers file, as build does, and answers both itself with the files fitPage made', async () => {
+  it('names the early file as build does, and answers it itself with the file fitPage made', async () => {
     const { dev, proxy } = await front((req, res) => { res.writeHead(200, HTML).end(PAGE) })
     const fitted = fitPage(PAGE, 'index.html', { form: 'relative' })
     const got = await page(proxy.port)
     expect(got.text()).toBe(fitted.text)
     const names = sources(got.text())
     expect(names).toEqual(fitted.files.map((file) => file.path))
+    expect(names).toHaveLength(1)
     expect(names[0]).toMatch(/^index\.early\.[0-9a-f]{12}\.js$/)
-    expect(names[1]).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
     for (const [at, name] of names.entries()) {
       const file = await ask(proxy.port, `/${name}`, { headers: { accept: '*/*' } })
       expect(file.status).toBe(200)

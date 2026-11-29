@@ -195,7 +195,7 @@ describe('what is said of a frame, an object and an embed, with the rest of a pa
     const fitted = fitPage(PAGE, 'index.html')
     const inline = fitted.files.find((file) => file.path.includes('.inline.'))
     const early = fitted.files.find((file) => file.path.includes('.early.'))
-    expect(fitted.files).toHaveLength(3)
+    expect(fitted.files).toHaveLength(2)
     expect(inline?.text).toBe('d()')
     expect(early?.text).toContain('e()')
     expect(fitted.text).toContain('<iframe srcdoc="&lt;script&gt;a()&lt;/script&gt;"></iframe>')

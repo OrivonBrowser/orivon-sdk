@@ -6,12 +6,14 @@
 //   - once an event has been dispatched, a `load` event's `target` reads null; an `error` event's does not;
 //   - an event goes from its target up through the elements that hold it unless it is one of those that stay at their target (the load and the error of an
 //     element, the media events, a focus), and an element that is not in the page passes no event to the document;
+//   - the page is read in steps: a script of the page runs only after the browser has told every observer of the document what was added since the last step
+//     (`StandPage.runScript`), and what a script adds is told after it ends, so the next script sees what the observers did and the script itself does not;
 //   - an element can hold a shadow tree, open or closed: an event leaves the tree for its host, and so reaches the document, only when it is composed (a click is, a
 //     load, an error, a change, a submit and a toggle are not), the document reads the outermost host as its target, and the path it reads (`composedPath`) holds
 //     the elements of an open tree and none of a closed one. What it models of shadow trees is the DOM standard's, and `copies/` of the proof project reads it in
 //     three engines.
 import { Script, createContext } from 'node:vm'
-import { MARKER, listenerFile } from '../src/bundle/page-handlers.ts'
+import { MARKER } from '../src/bundle/page-handlers.ts'
 import type { HandlerRow } from '../src/bundle/page-handlers.ts'
 import { earlyFile } from '../src/bundle/page-early.ts'
 import { fitPage } from '../src/bundle/page.ts'
@@ -26,6 +28,16 @@ const FLAT = new Set([
 
 /** The events a browser fires that are not composed: they never leave the shadow tree their target is in. A script's `new Event(type)` is not composed either. */
 const NOT_COMPOSED = new Set([...FLAT].filter((type) => !['focus', 'blur', 'mouseenter', 'mouseleave'].includes(type)).concat(['change', 'submit', 'reset']))
+
+/** What a page's queries cost: the elements a query looked at and the attributes read, which a test of the cost of a file reads and resets (`resetWork`). */
+export const work = { scanned: 0, read: 0 }
+export const resetWork = (): void => { work.scanned = 0; work.read = 0 }
+
+/** The marker a selector names: `[data-orivon-on]` is any marker (true), `[data-orivon-on="x"]` is x. */
+function markerOfSelector (selector: string): string | true | undefined {
+  if (selector === `[${MARKER}]`) return true
+  return new RegExp(`^\\[${MARKER}="([^"]*)"\\]$`).exec(selector)?.[1]
+}
 
 /** What an event goes through: an element, a shadow root, or the document. */
 export type Place = Stand | StandRoot | StandDocument
@@ -133,9 +145,36 @@ const PROPERTIES: readonly string[] = [
   'loadstart', 'suspend', 'emptied', 'stalled', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'play', 'playing', 'waiting', 'ended'
 ]
 
+/**
+ * What a browser does with the result of a handler property of the window, which differs from an element's: the error event calls it with the message, the file, the line,
+ * the column and the error, and true cancels; the beforeunload event (a BeforeUnloadEvent, whose returnValue is a string) is cancelled by a result that is not null or
+ * undefined, which is the text the person is asked with when no other listener gave one; every other event is cancelled by false.
+ */
+function windowResult (call: Listener, window: Stand, event: StandEvent): void {
+  if (event instanceof StandErrorEvent) {
+    if ((call as unknown as (...values: unknown[]) => unknown).call(window, event.message, event.filename, event.lineno, event.colno, event.error) === true) event.preventDefault()
+    return
+  }
+  const value = call.call(window, event)
+  if (event.type === 'beforeunload') {
+    if (event instanceof StandBeforeUnload && value !== null && value !== undefined) {
+      event.preventDefault()
+      if (event.returnValue === '') event.returnValue = String(value)
+    }
+  } else if (value === false) event.preventDefault()
+}
+
+/** The types the window has an event handler property for, as a page's `<body>` hands them to it. */
+const WINDOW_PROPERTIES: readonly string[] = [
+  'load', 'error', 'beforeunload', 'unload', 'resize', 'scroll', 'blur', 'focus', 'hashchange', 'message', 'popstate', 'pagehide', 'pageshow', 'storage', 'online', 'offline'
+]
+
 /** An element, or the window: the listeners it holds by type, the attributes it carries, a `rel` for a link, and an `on...` property for each type it has one. */
 export class Stand {
+  readonly nodeType = 1
   rel = ''
+  /** The elements this one holds, in order: what a query of the document walks. A shadow tree's elements are not here. */
+  readonly children: Stand[] = []
   readonly attributes = new Map<string, string>()
   /** The types a script assigned to an `on...` property that reads another value (see `shadow`): the assignment went nowhere. */
   readonly stray: string[] = []
@@ -147,31 +186,57 @@ export class Stand {
   private readonly properties: readonly string[]
   private readonly listeners = new Map<string, Slot[]>()
   private readonly handlers = new Map<string, { call: Listener, slot: Slot }>()
-  constructor (document?: StandDocument, properties: readonly string[] = []) {
+  /** Whether `joinPage` has put the element in a page: one made for a page is not in it until then. */
+  private inPage = false
+  /** Whether this is the window, whose handler properties a browser calls by rules of their own (`windowResult`). */
+  private readonly isWindow: boolean
+  constructor (document?: StandDocument, properties: readonly string[] = [], isWindow = false) {
     this.document = document
     this.properties = properties
+    this.isWindow = isWindow
     for (const type of properties) {
       Object.defineProperty(this, `on${type}`, { configurable: true, get: () => this.handlers.get(type)?.call ?? null, set: (value: unknown) => { this.assign(type, value) } })
     }
   }
-  /** Puts `child` last inside this element: it is in the page when this element is. */
+  /** The first element this one holds, or null. */
+  get firstElementChild (): Stand | null { return this.children[0] ?? null }
+  /** Puts `child` last inside this element, taking it out of the place it was in: it is in the page when this element is. */
   append (child: Stand): Stand {
+    child.leave()
     child.parentNode = this
+    this.children.push(child)
     if (this.document !== undefined) this.document.connect(child)
     return child
   }
-  /** `cloneNode(true)`: a new element with the attributes of this one and nothing it was given (no listener, no handler property), in no page until it is put in one. */
-  clone (): Stand {
+  /** Takes this element out of the element or the document that holds it. */
+  leave (): void {
+    const parent = this.parentNode
+    if (parent instanceof Stand) parent.children.splice(parent.children.indexOf(this), 1)
+    else if (parent instanceof StandDocument) parent.release(this)
+    this.parentNode = null
+  }
+  /** The elements inside this one that carry a marker, in order, as `querySelectorAll` finds them: a selector of the attribute alone, or of one marker. */
+  querySelectorAll (selector: string): Stand[] {
+    const found: Stand[] = []
+    collect(this.children, markerOfSelector(selector), found)
+    return found
+  }
+  /** `cloneNode(true)`: a new element with the attributes of this one and nothing it was given (no listener, no handler property), in no page until it is put in one; `deep` copies what it holds too. */
+  clone (deep = false): Stand {
     const copy = new Stand(undefined, this.properties)
     copy.rel = this.rel
     for (const [name, value] of this.attributes) copy.attributes.set(name, value)
+    if (deep) for (const child of this.children) copy.append(child.clone(true))
     return copy
   }
   /** What `StandDocument.connect` does to the element: its events pass the document from now on. */
   joinPage (document: StandDocument): void {
     this.document = document
     this.parentNode ??= document
+    this.inPage = true
   }
+  /** Whether the element is in the page: a script reads it as `isConnected`. */
+  get isConnected (): boolean { return this.inPage }
   /** The document this element has been put in, if any. */
   pageOf (): StandDocument | undefined { return this.document }
   /** Whether the element is in a shadow tree, which no query of the document reaches. */
@@ -183,7 +248,10 @@ export class Stand {
     return root
   }
   hasAttribute (name: string): boolean { return this.attributes.has(name) }
-  getAttribute (name: string): string | null { return this.attributes.get(name) ?? null }
+  getAttribute (name: string): string | null {
+    work.read += 1
+    return this.attributes.get(name) ?? null
+  }
   /** A property `on<type>` that reads `value`, as a form's does when it holds a control of that name: it is no handler and an assignment to it holds nothing. */
   shadow (type: string, value: unknown): void {
     Object.defineProperty(this, `on${type}`, { configurable: true, get: () => value, set: () => { this.stray.push(type) } })
@@ -209,7 +277,10 @@ export class Stand {
     }
     const slot: Slot = { removed: false, call: () => undefined }
     const entry = { call: value as Listener, slot }
-    slot.call = function (this: Stand, event: StandEvent) { if (entry.call.call(this, event) === false) event.preventDefault() }
+    slot.call = function (this: Stand, event: StandEvent) {
+      if (this.isWindow) windowResult(entry.call, this, event)
+      else if (entry.call.call(this, event) === false) event.preventDefault()
+    }
     this.handlers.set(type, entry)
     this.add(type, slot)
   }
@@ -241,6 +312,7 @@ export class Stand {
 
 /** A shadow tree: the elements an element holds apart from its children. Its parent is nothing, and an event reaches the host from it only when it is composed. */
 export class StandRoot {
+  readonly nodeType = 11
   readonly parentNode = null
   readonly host: Stand
   readonly mode: 'open' | 'closed'
@@ -248,8 +320,9 @@ export class StandRoot {
     this.host = host
     this.mode = mode
   }
-  /** Puts `child` last in the tree: it is in the page when the host is, and no query of the document finds it. */
+  /** Puts `child` last in the tree, taking it out of the place it was in: it is in the page when the host is, and no query of the document finds it. */
   append (child: Stand): Stand {
+    child.leave()
     child.parentNode = this
     this.host.pageOf()?.connect(child)
     return child
@@ -267,9 +340,30 @@ interface Held {
 /** The options a listener is added with: the capture flag, or an object that holds it and says whether the listener is passive. */
 type Options = boolean | { capture?: boolean, passive?: boolean }
 
+/** What an observer of the document is told: the elements added since the last time, which is all the files ask of a record. */
+export interface StandRecord {
+  addedNodes: Stand[]
+}
+
+/** The elements of `roots` and of all they hold, in document order, that carry the marker `id` (any marker for `true`; none for undefined). */
+function collect (roots: readonly Stand[], id: string | true | undefined, found: Stand[]): void {
+  for (const element of roots) {
+    work.scanned += 1
+    if (id !== undefined && element.hasAttribute(MARKER) && (id === true || element.attributes.get(MARKER) === id)) found.push(element)
+    collect(element.children, id, found)
+  }
+}
+
 export class StandDocument {
+  readonly nodeType = 9
+  /** `loading` while the page is read, `interactive` when it has been and `DOMContentLoaded` is told, then `complete`. */
+  readyState: 'loading' | 'interactive' | 'complete' = 'loading'
   private listeners: Held[] = []
-  private readonly marked: Stand[] = []
+  /** The elements that stand at the top of the page, in order. */
+  private readonly top: Stand[] = []
+  /** The observers that watch the document, and the elements added since they were last told. */
+  private readonly observers: { callback: (records: StandRecord[], observer: unknown) => void }[] = []
+  private pending: StandRecord[] = []
   /** `options` is the flag a listener is added with, or an object that holds it: a listener added without it never hears an event at its target's descendants. */
   addEventListener (type: string, listener: Listener, options?: Options): void {
     this.listeners.push({ type, call: listener, capture: captureOf(options), passive: typeof options === 'object' && options.passive === true })
@@ -298,20 +392,53 @@ export class StandDocument {
     }
   }
   /** An element that carries the marker `id`, as the page's `data-orivon-on` attribute makes it; several may share one (a clone keeps its attributes). */
-  mark (id: number, element: Stand): Stand {
+  mark (id: number | string, element: Stand): Stand {
     element.attributes.set(MARKER, String(id))
     return this.connect(element)
   }
-  /** Puts an element in the page: its events pass the document from now on, and a query finds it when it carries a marker and is in no shadow tree. Putting it in twice changes nothing. */
+  /** Puts an element, and what it holds, in the page: its events pass the document from now on, and the observers are told of it, unless it stands in a shadow tree. Putting it in twice changes nothing. */
   connect (element: Stand): Stand {
-    element.joinPage(this)
-    if (element.hasAttribute(MARKER) && !element.inShadow() && !this.marked.includes(element)) this.marked.push(element)
+    if (element.isConnected) return element
+    this.join(element)
+    if (element.inShadow()) return element
+    if (element.parentNode === this) this.top.push(element)
+    if (this.observers.length > 0) this.pending.push({ addedNodes: [element] })
     return element
   }
-  /** The marked elements of the page in the order they were put in: those of one marker for a selector that names it, every marked one for a selector that does not. */
+  private join (element: Stand): void {
+    element.joinPage(this)
+    for (const child of element.children) this.join(child)
+  }
+  /** An element that moved from the top of the page into another element. */
+  release (element: Stand): void {
+    const at = this.top.indexOf(element)
+    if (at >= 0) this.top.splice(at, 1)
+  }
+  /** The marked elements of the page in document order, the ones in a shadow tree left out: those of one marker for a selector that names it, every marked one for a selector that does not. */
   querySelectorAll (selector: string): Stand[] {
-    const id = /"(\d+)"/.exec(selector)?.[1]
-    return this.marked.filter((element) => id === undefined || element.getAttribute(MARKER) === id)
+    const found: Stand[] = []
+    collect(this.top, markerOfSelector(selector), found)
+    return found
+  }
+  /** A `MutationObserver` of this document, as a page's global scope holds it: `observe` and `disconnect`, a callback told of the added elements before the next script runs. */
+  get MutationObserver (): new (callback: (records: StandRecord[], observer: unknown) => void) => { observe: (target: unknown, options?: unknown) => void, disconnect: () => void } {
+    const owner = this
+    return class {
+      private readonly entry: { callback: (records: StandRecord[], observer: unknown) => void }
+      constructor (callback: (records: StandRecord[], observer: unknown) => void) { this.entry = { callback: (records) => { callback(records, this) } } }
+      observe (): void { owner.observers.push(this.entry) }
+      disconnect (): void {
+        const at = owner.observers.indexOf(this.entry)
+        if (at >= 0) owner.observers.splice(at, 1)
+      }
+    }
+  }
+  /** What the browser does at the end of a script and before the next one: each observer is told of what was added since it was last told. */
+  checkpoint (): void {
+    const records = this.pending
+    this.pending = []
+    if (records.length === 0) return
+    for (const observer of [...this.observers]) if (this.observers.includes(observer)) observer.callback(records, observer)
   }
 }
 
@@ -339,8 +466,8 @@ export interface ElementOptions {
 /** One page: its document, its window, what each handler recorded in `seen`, and the errors the window was told of. */
 export class StandPage {
   readonly document = new StandDocument()
-  /** A window that processes nothing by itself: a page's window handlers are listeners the handlers file adds. */
-  readonly window = new Stand()
+  /** The window: it holds the event handler properties of `<body>` and `<frameset>` (`onload`, `onerror`, `onbeforeunload`), and calls them as a browser does (`windowResult`). */
+  readonly window = new Stand(undefined, WINDOW_PROPERTIES, true)
   readonly seen: Ran[] = []
   readonly errors: unknown[] = []
   /** Every `WeakMap` a file run in this page made: a file's own `new WeakMap()` is one of these. */
@@ -354,7 +481,7 @@ export class StandPage {
    * ...`), and a bare name in a file or in a row's code reaches it when nothing nearer holds the name.
    */
   get globals (): Record<string, unknown> {
-    this.scope ??= createContext({ document: this.document, window: this.window, seen: this.seen, ErrorEvent: StandErrorEvent, WeakMap: this.spied(), Event })
+    this.scope ??= createContext({ document: this.document, window: this.window, seen: this.seen, ErrorEvent: StandErrorEvent, WeakMap: this.spied(), Event, MutationObserver: this.document.MutationObserver })
     return this.scope
   }
   /** `WeakMap`, with each one made kept in `weak`. */
@@ -367,8 +494,8 @@ export class StandPage {
       }
     }
   }
-  /** An element of this page: `marker` ties it to the rows with that id, and none leaves it with no `data-orivon-on`. */
-  element (marker?: number, options: ElementOptions = {}): Stand {
+  /** An element of this page: `marker` ties it to the rows with that marker, and none leaves it with no `data-orivon-on`. */
+  element (marker?: number | string, options: ElementOptions = {}): Stand {
     const element = new Stand(options.detached === true ? undefined : this.document, PROPERTIES.filter((type) => options.without?.includes(type) !== true))
     element.rel = options.rel ?? ''
     for (const [type, value] of Object.entries(options.shadowed ?? {})) element.shadow(type, value)
@@ -381,39 +508,62 @@ export class StandPage {
   }
   /** The early file for `rows`, run as the browser runs its script tag. */
   runEarly (rows: readonly HandlerRow[]): void { this.runText(earlyFile('index.html', rows)) }
-  /** The handlers file for `rows`, run as the browser runs its script tag. */
-  runHandlers (rows: readonly HandlerRow[]): void { this.runText(listenerFile('index.html', rows)) }
-  /** The handlers file of a page that has an early file and no other row, which is the one line that tells the early file the body has been read. */
-  runTell (): void { this.runText(listenerFile('index.html', [], true)) }
   /** A file as `build` wrote it, run as the body of a function whose parameters are the stand's names; nothing for a page that has no such file. */
   runText (text: string | undefined): void {
-    if (text !== undefined) new Function('document', 'window', 'seen', 'ErrorEvent', 'WeakMap', text)(this.document, this.window, this.seen, StandErrorEvent, this.spied())
+    if (text === undefined) return
+    this.document.checkpoint()
+    new Function('document', 'window', 'seen', 'ErrorEvent', 'WeakMap', 'MutationObserver', text)(this.document, this.window, this.seen, StandErrorEvent, this.spied(), this.document.MutationObserver)
+    this.document.checkpoint()
   }
   /**
    * A file as `build` wrote it, run as a browser runs its script tag: at the top level of the page's global scope (`globals`), as a classic script, so that a name the
    * file declares outside its own function would be a name of the page, and what a bare name in the code of a row reaches is what the page's scope holds.
    */
   runScript (text: string | undefined): void {
-    if (text !== undefined) new Script(text).runInContext(this.globals)
+    if (text === undefined) return
+    this.document.checkpoint()
+    new Script(text).runInContext(this.globals)
+    this.document.checkpoint()
   }
-  /** The browser having read the page to its end: `DOMContentLoaded` at the document. */
-  readParsed (): void { this.document.fire('DOMContentLoaded') }
+  /** A script of the page, which a case writes as a function: what was added before it is told first, and what it adds is told after it ends, as for a file. */
+  script (run: () => void): void {
+    this.document.checkpoint()
+    run()
+    this.document.checkpoint()
+  }
+  /** The browser having read the page to its end: what was added is told, then `DOMContentLoaded` at the document. */
+  readParsed (): void {
+    this.document.checkpoint()
+    this.document.readyState = 'interactive'
+    this.document.fire('DOMContentLoaded')
+    this.document.checkpoint()
+  }
+  /** The page loaded, with its images and files: `readyState` reads `complete`. */
+  loaded (): void { this.document.readyState = 'complete' }
 }
 
-/** The two files `fitPage` makes of a page's handlers: the one placed ahead of its first early element, and the one at the end of the body. */
+/** What `fitPage` makes of a page's handlers: the text of the early file, the marker each element ended with in the order of the page, and the fitted page. */
 export interface Written {
-  ahead: string | undefined
-  end: string | undefined
+  /** The early file, run in a stand at the place its tag stands. */
+  early: string | undefined
+  markers: string[]
+  text: string
 }
 
-/** `html` fitted as `build` fits it, the text of each file it wrote for its handlers, to be run in a stand at the places their tags stand. */
-export function written (html: string): Written {
-  const files = fitPage(html, 'index.html').files
-  return { ahead: files.find((file) => /\.early\./.test(file.path))?.text, end: files.find((file) => file.path.includes('.handlers.'))?.text }
+/** `html` fitted as `build` fits it. */
+export function written (html: string, path = 'index.html'): Written {
+  const fitted = fitPage(html, path)
+  const files = fitted.files
+  return {
+    early: files.find((file) => /\.early\./.test(file.path))?.text,
+    markers: [...fitted.text.matchAll(new RegExp(`${MARKER}="([^"]*)"`, 'g'))].map((found) => found[1] as string),
+    text: fitted.text
+  }
 }
 
 export const RECORD = 'seen.push({ this: this, event: event, target: event.target })'
 /** Records what the function was called with, and the values of the five parameters a window's error handler names. */
 export const RECORD_ARGS = 'seen.push({ this: this, event: event, args: Array.prototype.slice.call(arguments), named: [event, source, lineno, colno, error] })'
-export const rowOf = (event: string, code = RECORD, id = 1): HandlerRow => ({ id, event, window: false, code })
-export const windowRow = (event: string, code = RECORD, id = 1): HandlerRow => ({ id, event, window: true, code })
+/** A row of an element, for the marker `marker` (a number a case counts by, written as text). */
+export const rowOf = (event: string, code = RECORD, marker: number | string = 1): HandlerRow => ({ marker: String(marker), event, window: false, code })
+export const windowRow = (event: string, code = RECORD, marker: number | string = 1): HandlerRow => ({ marker: String(marker), event, window: true, code })

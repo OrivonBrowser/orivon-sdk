@@ -102,15 +102,14 @@ describe('the files of the pages the developer opened', () => {
 
   it('are answered after 520 navigations that another site\'s page started, which are more pages than the proxy keeps files for', async () => {
     const { proxy } = await front((req, res) => { res.writeHead(200, HTML).end(PAGE) })
-    const [early, handlers, ...rest] = sources((await ask(proxy.port, '/app', { headers: OWN_PAGE })).text())
+    const [early, ...rest] = sources((await ask(proxy.port, '/app', { headers: OWN_PAGE })).text())
     expect(early).toMatch(/^app\.early\.[0-9a-f]{12}\.js$/)
-    expect(handlers).toMatch(/^app\.handlers\.[0-9a-f]{12}\.js$/)
     expect(rest).toEqual([])
-    for (const file of [early, handlers] as string[]) expect(await typeOf(proxy.port, file)).toMatch(/^text\/javascript/)
+    expect(await typeOf(proxy.port, early as string)).toMatch(/^text\/javascript/)
     for (let first = 0; first < 520; first += 20) {
       await Promise.all(Array.from({ length: 20 }, (_, at) => ask(proxy.port, `/evict-${String(first + at)}`, { headers: FROM_ANOTHER_SITE })))
     }
-    for (const file of [early, handlers] as string[]) expect(await typeOf(proxy.port, file)).toMatch(/^text\/javascript/)
+    expect(await typeOf(proxy.port, early as string)).toMatch(/^text\/javascript/)
   })
 
   it('are not the only ones kept: the file of a page another site\'s page opened is answered while it is kept, the newest ones, and past its own small bound the oldest is the dev server\'s again', async () => {

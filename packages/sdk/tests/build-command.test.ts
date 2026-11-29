@@ -316,9 +316,9 @@ describe('build, the lines it prints about the pages', () => {
       bundleLine
     ])
     const page = readFileSync(join(root, 'out/site/index.html'), 'utf8')
-    expect(page).toContain('<template><button data-orivon-on="1">x</button></template>')
+    expect(page).toMatch(/<template><button data-orivon-on="[0-9a-f]{16}">x<\/button><\/template>/)
     expect(page).not.toContain('onclick')
-    expect(treeOf(join(root, 'out/site')).filter((file) => /\.(early|handlers)\./.test(file))).toHaveLength(2)
+    expect(treeOf(join(root, 'out/site')).filter((file) => /\.(early|handlers)\./.test(file))).toHaveLength(1)
   })
 
   it('says the scripts nothing moves in the same place, and moves nothing for them', async () => {

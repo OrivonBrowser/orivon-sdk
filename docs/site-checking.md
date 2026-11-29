@@ -83,7 +83,7 @@ A project with a `build` is read through the record `build` wrote, and `check` s
 
 ## What `build` fixes by itself
 
-`build` moves each inline script and each `on...` attribute of every page into a file beside the page, writes the link to the manifest, places the visitor page, and adds `'self'` to a `<meta>` policy's `script-src` that lacks it. It says so in one line (`Prepared 1 page: inline scripts moved into 2 files`) and `check` of the result says nothing about them.
+`build` moves, in every page, the inline scripts and `on...` attributes it can (what it leaves is below) into files beside the page, writes the link to the manifest, places the visitor page, and adds `'self'` to a `<meta>` policy's `script-src` that lacks it. It says so in one line (`Prepared 1 page: inline scripts moved into 2 files`) and `check` of the result says nothing about them.
 
 It hints, with the line, when a script it moved reads `document.currentScript` for what the move changed (its `src` or its text), keeps the element in a variable or passes it on; a script that asks only for the element's place in the page (`parentElement`, `dataset`, `remove`) gets no hint.
 

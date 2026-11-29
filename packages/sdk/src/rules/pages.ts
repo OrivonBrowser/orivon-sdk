@@ -6,7 +6,7 @@
 import { fitPage } from '../bundle/page.ts'
 import { compiles, eventOf, isWindowEvent } from '../bundle/page-handlers.ts'
 import { folderOf, isManifestLink, manifestHref } from '../bundle/page-head.ts'
-import { earlyPlaceOf, readPage } from '../bundle/page-read.ts'
+import { readPage } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
 import { PAGE, UTF8 } from '../bundle/tree.ts'
 import { isVisitorFile } from '../bundle/visitor.ts'
@@ -134,7 +134,7 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
   // What a template holds is no script of the page, but a handler there is moved as any, since a copy carries it.
   for (const element of page.templated) {
     const open = element.open
-    if (open === undefined || earlyPlaceOf(element) === undefined) continue
+    if (open === undefined || element.declared) continue
     for (const [name, value] of element.attrs) {
       if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(page.lineAt(open.start), element.name, name, movedBy(element.name, name, value))), open.start)
     }
