@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkLock, checkLockText, missingFromLock } from './check-lock.ts'
 import { cleanFiles, makeTree, removeTrees } from './fixture.ts'
@@ -142,5 +143,24 @@ describe('checkLock', () => {
   it('fails on a lock that lists a package it does not hold', async () => {
     const root = await makeTree({ ...cleanFiles(), 'package-lock.json': lockOf({ 'node_modules/a': { version: '1.0.0', dependencies: { b: '^1' } } }) })
     expect(await checkLock(root)).toEqual([{ file: 'package-lock.json', line: expect.any(Number), what: expect.stringContaining('"b"') }])
+  })
+})
+
+describe('what a pass of check:lock is, and is not', () => {
+  const root = (): Entries => ({ '': { name: 'x', devDependencies: { vitest: '^4.1.11' } } })
+
+  it('passes a lock that npm ci refuses because a version left the range its dependent asks for: it reads entries, not versions', () => {
+    expect(checkLockText(lockOf({ ...root(), 'node_modules/vitest': { version: '0.0.1' } }))).toEqual([])
+  })
+
+  it('passes a lock that npm ci refuses because package.json moved: it never reads package.json', async () => {
+    const files = { ...cleanFiles(), 'package.json': JSON.stringify({ name: 'x', devDependencies: { 'a-package-the-lock-lacks': '^1.0.0' } }) }
+    expect(await checkLock(await makeTree(files))).toEqual([])
+  })
+
+  it('says so in the row of CONTRIBUTING.md that lists it, so a pass is not read as npm ci taking the lock', async () => {
+    const row = (await readFile(new URL('../CONTRIBUTING.md', import.meta.url), 'utf8')).split('\n').find((line) => line.startsWith('| `check:lock` |')) ?? ''
+    expect(row).toContain('so `npm ci` would refuse the lock')
+    expect(row).toContain("reads the lock's own entries, not `package.json` or the versions in range, so a pass is not `npm ci` taking the lock")
   })
 })

@@ -130,10 +130,14 @@ describe('site-publishing.md, the address of the visitor page', () => {
 })
 
 describe('site-publishing.md, what it does not claim', () => {
-  it('says which part of the path from the file to a visit a spec holds, marks the rest provisional and says what would settle it', async () => {
+  it('says that a first visit by the address was made by hand and no test holds it, marks the rest provisional and says what would settle it', async () => {
     const text = await page()
     expect(text).toContain('**Provisional.**')
-    expect(text).toContain('gives the CAR file `pack` wrote to a test gateway on its own computer, opens `ipfs://<CID>` in Orivon, answers the install question')
+    expect(text).toContain('the CAR file `pack` wrote was given to a test gateway on one computer, `ipfs://<CID>` was opened in a development build of Orivon (not the commit this SDK is synced to), the install question was answered')
+    expect(text).toContain('was made by hand at SDK commit bfd7dc9, no test of this repository holds it, and nothing runs it again when `pack` changes')
+    expect(text).not.toContain('a spec of Orivon')
+    expect(text).not.toContain('are held by tests, and so is a first visit')
+    expect(text.split('\n').find((line) => line.startsWith('**Provisional.**')), 'names no branch, checkout or machine').not.toMatch(/branch|checkout|worktree|feat\/|\/home\/|~\//)
     expect(text).toContain('the bundle hash `build` printed and the CID `pack` printed in what Orivon recorded')
     expect(text).toContain('no test and no measurement has opened that file from a pinning service or a node of your own, or by a name')
     expect(text).not.toContain('no test and no measurement has opened in Orivon the CAR file `pack` wrote')
@@ -143,7 +147,10 @@ describe('site-publishing.md, what it does not claim', () => {
 
   it('says the same of the proof in the skill page that follows it', async () => {
     const skill = await read('skills/orivon-web3site/publishing.md')
-    expect(skill).toContain('opens in Orivon at `ipfs://<CID>` with the install question, each page, and the bundle hash and the CID in what Orivon recorded')
+    expect(skill).toContain('opened in a development build of Orivon (not the commit this SDK is synced to) at `ipfs://<CID>` with the install question, each page, and the bundle hash and the CID in what Orivon recorded')
+    expect(skill).toContain('was made by hand at SDK commit bfd7dc9, no test of this repository holds it, and nothing runs it again when `pack` changes')
+    expect(skill).not.toContain('a spec of Orivon')
+    expect(skill).not.toContain('Held by a spec')
     expect(skill).toContain('no test and no measurement has opened that file from a pinning service or a node of your own, or by a name')
   })
 })
