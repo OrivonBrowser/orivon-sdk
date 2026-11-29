@@ -288,6 +288,20 @@ All notable changes to this repository are recorded here. The format follows
   template with a script with text and one with a script that names a file, a template with an `<svg>` script that names a file, all copied into the page by its
   script, and a `data:` script, runs all six scripts and reaches the end of its own, which its marker reads as `dfgswxz`; under the policy of an installed site the same
   page reads `dfgs`: the three said are the three that stopped, and the three remedies named are the three that run. `readPage` gives a `<script>`'s text beside its attributes.
+- `build`, `dev` and `check` say two more things that nothing moves and the policy a registered site is served under refuses. A frame whose page is written in its `srcdoc`
+  is under the policy of the page that holds it, so an inline script or an `on...=` attribute in that page does not run, and `build` read the attribute's value as text and
+  moved neither; and `object-src 'none'` refuses every `<object>` and `<embed>`, the site's own files included, so each shows nothing. Each is now one warning. For a
+  `srcdoc` it is at the line of the attribute, names what the page holds (a script with its text in it, an `on...=` attribute, or both) and says to write the frame's page in
+  a file of the site and name it in `src`, so that `build` fits it as any page. For an `<object>` with a `data` and an `<embed>` with a `src` it is at the line of the tag and
+  says to show the file in an `<iframe>` or an `<img>`; for an `<object>` it adds that what is written between its tags is shown in its place. Nothing is moved, so the page
+  is the same bytes and no file is written. The page in a `srcdoc` is read as a page (an `<svg>` script counts, an HTML script that is never closed does not): a script that
+  names a file of the site, a block of data, an empty script, a blank handler, text, a `<template>`, an import map and a `javascript:` address in it are not said, nor is an
+  `<object>` with no `data` or an `<embed>` with no `src`; a frame, an `<object>` and an `<embed>` inside a `<template>` are said, since a copy holds each. A page whose
+  `<base>` points outside the site is left as written and says only that. Opened in Chromium, Firefox and WebKit as written, three rounds each, a page with a frame whose
+  `srcdoc` holds an inline script, a frame whose `srcdoc` holds a script that names a file of the folder, a frame whose `src` is a page of the folder with an inline script, an
+  `<object>` of an `<svg>` file of the folder with a text written inside it and an `<iframe>` of the same file, reads `dfmosy` (the `<object>` shows the file); under the policy
+  of an installed site it reads `bdfms`: the inline script of the `srcdoc` frame and the `<object>`, the two said, stopped (the text written inside the `<object>` is laid
+  out instead), and the frame that names a file, the page with an inline script once `build` has moved its script, and the `<iframe>` of the file all run.
 - `docs/site-folder-pages.md`, Pages in folders: what Orivon answers, in `preview` and in an installed site, for a second page built as `about/index.html` (no
   framework, Astro, Nuxt, Next.js with `trailingSlash: true`, SvelteKit with `trailingSlash = 'always'`) and as `about.html` (Next.js and SvelteKit by default),
   measured by opening seven builds. A folder page shows at `/about/` and `/about` moves to it; a file page answers `/about` and `/about/` with the first page,

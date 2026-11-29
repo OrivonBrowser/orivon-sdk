@@ -24,6 +24,16 @@ export const pageTemplateScript = (line: number, address: string): string =>
 /** A script whose address is a `data:` address; `attribute` is the one that holds it: `src`, `href` or `xlink:href`. */
 export const pageDataScript = (line: number, attribute: string): string =>
   `${at(line)}: the ${attribute} of this <script> is a data: address, which ${NOT_IN_ORIVON}: the policy of a registered site lets in the files of the site only, so write the script in a file of the site and name that file in the ${attribute}`
+/** An `<iframe>` whose page is written in its `srcdoc`: that page is under the policy of the page that holds it. `holds` is what it holds that the policy refuses. */
+export const pageSrcdoc = (line: number, holds: 'script' | 'handler' | 'both'): string => {
+  const what = holds === 'both' ? 'a script with its text in it and an on... attribute' : holds === 'script' ? 'a script with its text in it' : 'an on... attribute'
+  return `${at(line)}: the page written in the srcdoc of this <iframe> holds ${what}, which ${NOT_IN_ORIVON}, since it is under the policy of the page that holds it: write the frame's page in a file of the site and name it in the src, so that build fits it as any page`
+}
+/** An `<object>` with a `data` or an `<embed>` with a `src`: the policy refuses every one, the site's own files included. */
+export const pageObject = (line: number): string =>
+  `${at(line)}: this <object> shows nothing in Orivon, and what is written between its tags is shown in its place: the policy of a registered site refuses every <object> and <embed>, the site's own files too, so show the file in an <iframe> or an <img>`
+export const pageEmbed = (line: number): string =>
+  `${at(line)}: this <embed> shows nothing in Orivon: the policy of a registered site refuses every <object> and <embed>, the site's own files too, so show the file in an <iframe> or an <img>`
 export const pageUnclosedScript = (line: number): string =>
   `${at(line)}: this <script> is never closed, so no browser runs it and it was left as written: close it with </script>`
 export const pageManifestLinkElsewhere = (line: number, href: string): string =>

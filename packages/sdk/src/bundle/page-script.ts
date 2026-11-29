@@ -1,4 +1,5 @@
 // What a `<script>` is, by the rules the HTML standard gives its `type`, and what its text reads that a file answers otherwise.
+import type { PageElement } from './page-read.ts'
 
 export type ScriptKind = 'classic' | 'module' | 'importmap' | 'speculationrules' | 'data'
 
@@ -23,6 +24,18 @@ export function scriptKind (attrs: ReadonlyMap<string, string>): ScriptKind {
   if (lower === 'importmap') return 'importmap'
   if (lower === 'speculationrules') return 'speculationrules'
   return 'data'
+}
+
+/** The attribute that names a script's file and the address it holds, when it has one: `src` for a script of HTML; for one of an `<svg>` the `href`, else the `xlink:href`, as in SVG 2. */
+export function scriptAddress (element: PageElement): { attribute: string, address: string | undefined } {
+  const attribute = element.html ? 'src' : element.attrs.has('href') ? 'href' : 'xlink:href'
+  return { attribute, address: element.attrs.get(attribute) }
+}
+
+/** Whether a `<script>` is code a browser runs that is written in the page: of a type that is JavaScript, with no address and with text that is not blank. */
+export function holdsCode (element: PageElement): boolean {
+  const kind = scriptKind(element.attrs)
+  return element.name === 'script' && (kind === 'classic' || kind === 'module') && scriptAddress(element).address === undefined && (element.text ?? '').trim() !== ''
 }
 
 const CURRENT_SCRIPT = /\bdocument\s*\.\s*currentScript\b/g

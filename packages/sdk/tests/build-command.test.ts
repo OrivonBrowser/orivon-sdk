@@ -321,6 +321,23 @@ describe('build, the lines it prints about the pages', () => {
     for (const kept of ['<svg><script>a()</script></svg>', '<template><script>b()</script></template>', '<script src="data:text/javascript,c()"></script>']) expect(written).toContain(kept)
     expect(treeOf(join(root, 'out/site'))).toEqual(['.well-known/orivon-ddoc.json', '.well-known/orivon.json', 'index.html'])
   })
+
+  it('says a frame written in a srcdoc that holds a script, an <object> and an <embed> in the same place, and moves nothing for them', async () => {
+    const markup = '\n<iframe srcdoc="&lt;script&gt;a()&lt;/script&gt;"></iframe>\n<object data="pic.svg"></object>\n<embed src="pic.svg">\n'
+    const root = handBuilt({ 'index.html': PAGE('<title>x</title>', markup), 'pic.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>' })
+    const ran = await run(root, ENV, 'build', '--no-run')
+    expect(ran.out).toEqual([
+      words.buildCopied('dist', 'out/site', 2),
+      words.buildPrepared(1, 0, 0),
+      `warning index.html: ${words.pageSrcdoc(7, 'script')}`,
+      `warning index.html: ${words.pageObject(8)}`,
+      `warning index.html: ${words.pageEmbed(9)}`,
+      bundleLine
+    ])
+    const written = readFileSync(join(root, 'out/site/index.html'), 'utf8')
+    for (const kept of ['<iframe srcdoc="&lt;script&gt;a()&lt;/script&gt;"></iframe>', '<object data="pic.svg"></object>', '<embed src="pic.svg">']) expect(written).toContain(kept)
+    expect(treeOf(join(root, 'out/site'))).toEqual(['.well-known/orivon-ddoc.json', '.well-known/orivon.json', 'index.html', 'pic.svg'])
+  })
 })
 
 describe('build, the command it runs', () => {
