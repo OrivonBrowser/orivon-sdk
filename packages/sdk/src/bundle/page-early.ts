@@ -5,7 +5,7 @@
 // that element, by the rule of the handlers file (`SET`), and the browser runs them for that very event. The path is the event's own, so it holds the elements of an
 // open shadow tree for an event that leaves the tree, and none for one that stays in it or for an element of a closed tree. The handlers file tells it, with one event on
 // the document, when the body has been read, and it then sets every row of every marked element that is in the page; DOMContentLoaded does the same for what is left.
-import { CALL, MARKER, READ_EVENT, SET, rowList } from './page-handlers.ts'
+import { CALL, MARKER, READ_EVENT, SET, nameInComment, rowList } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 
 /**
@@ -16,11 +16,8 @@ import type { HandlerRow } from './page-handlers.ts'
  */
 export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
   const types = [...new Set(rows.map((row) => row.event))]
-  return `// The on... attributes of ${page}, set on the elements marked ${MARKER} as the first event of each passes, for as long as the page lives, and on every one of them when the body has been read.
-(function () {
-  var rows = [
-${rowList(rows)}
-  ];
+  return `// The on... attributes of ${nameInComment(page)}, set on the elements marked ${MARKER} as the first event of each passes, for as long as the page lives, and on every one of them when the body has been read.
+(function (rows) {
   var types = ${JSON.stringify(types)};
   // The rows of each element, by the number of its marker.
   var byId = new Map();
@@ -74,6 +71,8 @@ ${CALL}${SET}  // What was set or left alone, by element and row. A WeakMap lets
   }
   document.addEventListener('${READ_EVENT}', read);
   document.addEventListener('DOMContentLoaded', read);
-})();
+})([
+${rowList(rows)}
+]);
 `
 }

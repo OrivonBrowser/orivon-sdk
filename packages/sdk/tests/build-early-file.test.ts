@@ -26,7 +26,7 @@ describe('build, a page with an image that has a fallback', () => {
     expect(handlers).not.toBe('')
     const line = readFileSync(join(root, 'out/site', handlers), 'utf8')
     expect(line).toContain("document.dispatchEvent(new Event('orivon-body-read'))")
-    expect(line).not.toContain('var rows')
+    expect(line).not.toContain('(function (rows)')
     expect(readFileSync(join(root, 'out/site', early), 'utf8')).toContain("this.src='fallback.png'")
     expect(ran.out[1]).toBe('Prepared 1 page: on... attributes moved into 1 file')
     const text = readFileSync(join(root, 'out/site/index.html'), 'utf8')

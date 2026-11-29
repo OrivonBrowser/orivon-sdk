@@ -134,6 +134,7 @@ describe('the sentences the command line prints', () => {
     expect(words.pageSpeculationRules(4)).toBe('line 4: inline speculation rules will not run in Orivon: the policy of a registered site refuses them')
     expect(words.pageJavascriptAddress(5, 'a', 'href')).toBe('line 5: the href of <a> is a javascript: address, which will not run in Orivon: the policy of a registered site refuses it, so use an event listener')
     expect(words.pageTemplateHandler(4, 'button', 'onclick')).toBe('line 4: the onclick of <button> is inside a <template>, so it stays where it is written, and in a copy of the template it will not run in Orivon: the policy of a registered site refuses it, so set the handler from the script that copies the template, with addEventListener')
+    expect(words.pageHandlerNotCode(5, 'button', 'onclick')).toBe('line 5: the onclick of <button> is not code a browser can compile, so no browser runs it as it is written, and it was left where it is: fix its code, or remove the attribute')
     expect(words.pageShadowHandler(4, 'button', 'onclick')).toBe('line 4: the onclick of <button> is inside a <template> that declares a shadow root, so it stays where it is written and will not run in Orivon: no script copies that template, the browser makes its content the shadow tree of the element that holds it while the page is read, and the policy of a registered site refuses the attribute there, so set the handler from a script, with addEventListener')
     expect(words.pageSvgScript(4)).toBe('line 4: this <script> of an <svg> holds its code in the page, and build moves the scripts of HTML only, so it will not run in Orivon: the policy of a registered site refuses it, so write the script in a file of the site and name it in the script\'s href')
     expect(words.pageTemplateScript(4, 'src')).toBe('line 4: this <script> is inside a <template>, so it stays where it is written, and in a copy of the template it will not run in Orivon: the policy of a registered site refuses it, so write the script in a file of the site and name it in the script\'s src')
@@ -171,6 +172,7 @@ describe('the sentences the command line prints', () => {
     expect(words.devProxyFailed('boom')).toBe('the proxy failed on this request: boom')
     expect(words.devProxyEncodingUnknown('zstd')).toBe(`has a "zstd" compression the proxy does not decode, ${AS_IT_CAME}`)
     expect(words.devProxyDecodeFailed('gzip')).toBe(`could not be decoded from its "gzip" compression, ${AS_IT_CAME}`)
+    expect(words.devProxyNotAPage).toBe(`has a control character, U+2028 or U+2029 in its address, which no page of a site has, ${AS_IT_CAME}`)
     expect(words.devProxyFitFailed('boom')).toBe(`could not be fitted (boom), ${AS_IT_CAME}`)
     const ANSWERS_ONLY = 'the proxy to the dev server answers only requests addressed to 127.0.0.1 or localhost'
     expect(words.devProxyForeignHost('evil.example:4780')).toBe(`refused a request addressed to "evil.example:4780": ${ANSWERS_ONLY}, so a page of another site whose name has been pointed at this computer cannot reach the dev server through it`)

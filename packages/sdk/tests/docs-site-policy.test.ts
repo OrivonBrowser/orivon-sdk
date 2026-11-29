@@ -186,6 +186,17 @@ describe('site-policy.md, what `build` leaves, and says', () => {
     for (const kept of ['type="importmap"', 'type="speculationrules"', 'href="javascript:void(0)"', '<template><button data-orivon-on="3">t</button><script>window.c = 3</script></template>', '<div><template shadowrootmode="open"><button onclick="go()">s</button></template></div>', '<svg><script>window.d = 4</script></svg>', 'src="data:text/javascript,1"', 'srcdoc="<script>1</script>"', '<object data="a.svg">', '<embed src="a.svg">']) expect(fitted.text, kept).toContain(kept)
   })
 
+  it('leaves an on...= attribute whose code does not compile where it is written, says it once as a warning with its line, and moves the attributes beside it', async () => {
+    const text = '<!doctype html>\n<html>\n<head></head>\n<body>\n<button id="a" onclick="go(">x</button>\n<button id="b" onclick="go()">y</button>\n</body>\n</html>\n'
+    const fits = fitPage(text, 'index.html')
+    expect(fits.text).toContain('onclick="go("')
+    expect(fits.text).not.toContain('onclick="go()"')
+    expect(fits.files.find((file) => file.path.includes('.early.'))?.text).not.toContain('go(\n')
+    expect(fits.findings.filter((finding) => finding.level === 'warning').map((finding) => finding.what)).toEqual([words.pageHandlerNotCode(5, 'button', 'onclick')])
+    const { out } = await runCheck({ 'index.html': sitePage('', '<button id="a" onclick="go(">x</button>') })
+    expect(out.find((line) => line.includes(tail(words.pageHandlerNotCode(0, 'button', 'onclick'))))?.split(' ')[0]).toBe('warning')
+  })
+
   it('leaves a page whose <base> points outside the site, and a script never closed, as written, and says so', () => {
     const base = fitPage('<!doctype html>\n<html>\n<head>\n<base href="https://elsewhere.example/">\n<script>window.a = 1</script>\n</head>\n<body><button onclick="go()">x</button></body>\n</html>\n', 'index.html')
     expect(base.files).toEqual([])
@@ -210,6 +221,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
   const QUOTED: ReadonlyArray<readonly [string, string, string]> = [
     ['write the addresses of the modules in full', 'pageImportMap', words.pageImportMap(1)],
     ['use an event listener', 'pageJavascriptAddress', words.pageJavascriptAddress(1, 'a', 'href')],
+    ['fix its code, or remove the attribute', 'pageHandlerNotCode', words.pageHandlerNotCode(1, 'button', 'onclick')],
     ['the policy of a registered site refuses them', 'pageSpeculationRules', words.pageSpeculationRules(1)],
     ['set the handler from a script, with addEventListener', 'pageShadowHandler', words.pageShadowHandler(1, 'button', 'onclick')],
     ['the browser makes its content the shadow tree of the element that holds it', 'pageShadowHandler', words.pageShadowHandler(1, 'button', 'onclick')],
@@ -251,6 +263,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
     for (const part of [
       '| An import map written in the page (`check`: a problem) | Refused |',
       '| A `javascript:` address in an `href`, an `action` or a `formaction` | Refused when followed |',
+      '| An `on...=` attribute whose code does not compile, such as `onclick="go("` | Never runs: no engine makes a handler of it, with the policy or without |',
       '| Speculation rules written in the page | Refused |',
       '| An `on...=` attribute inside a `<template>` that declares a shadow root (`shadowrootmode` `open` or `closed`, on the template or on one that holds it) | Refused: no script copies the template, the browser makes its content the shadow tree of the element that holds it; a handler set on it with `addEventListener` runs |',
       '| A `<script>` with its code inside a `<template>` | Refused in a copy; one that names a file of the site runs |',
