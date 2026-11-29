@@ -226,10 +226,9 @@ describe('the pages that point at site-folder-pages.md', () => {
     ]) expect(traps, part).toContain(part)
   })
 
-  it('has the skill list the page among the long form, and the README list it and count it', async () => {
+  it('has the skill list the page among the long form, and the README list it', async () => {
     expect(await read('skills/orivon-web3site/SKILL.md')).toContain('`docs/site-repeatable-builds.md`, `docs/site-folder-pages.md`,')
     const readme = await read('README.md')
     expect(readme).toContain('| | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for an address of an installed site |')
-    expect(readme).toContain('the twenty-four developer pages')
   })
 })

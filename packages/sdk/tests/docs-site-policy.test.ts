@@ -1,0 +1,320 @@
+// What docs/site-policy.md promises, held to the code it describes. The policy is read from the compatibility table (its script
+// sources) and from the header's source the sync recorded; what `build` moves and what it leaves is asked of `fitPage` over one page
+// that holds each thing, and the levels of `check` of the command; every finding the page names is quoted from the words that
+// print it, so a changed word fails the page; and every warning of `build` is either named or left out with its reason. What the
+// browsers did with each thing is not decided by this repository: the page says so, and this file holds that it says it as measured.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { fitPage } from '../src/bundle/page.ts'
+import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
+import { loadCompat } from '../src/compat.ts'
+import type { CompatEntry } from '../src/compat.ts'
+import * as buildWords from '../src/words/build.ts'
+import * as words from '../src/words.ts'
+import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { shortSha } from '../../../scripts/sync/source-file.ts'
+import { anchorsOf, cleanUp, page, read, runCheck, section, sitePage } from '../../../scripts/docs-site-support.ts'
+
+vi.setConfig({ testTimeout: 60_000 })
+afterAll(cleanUp)
+
+const PAGE = 'docs/site-policy.md'
+const NEWEST = loadCompat().at(-1) as CompatEntry
+/** The source of the header Orivon serves a registered site's pages with, as the sync recorded it for the Orivon this SDK is synced to. */
+const HEADER = readFileSync(join(REPO_ROOT, 'scripts/sync/compat-inputs', shortSha(NEWEST.commit), 'csp.ts'), 'utf8')
+const LEAVES = '(site-policy.md#what-build-leaves-and-says)'
+/** Text as a page and the words that say the same thing compare it: no code marks, one space between words, no case. */
+const plain = (text: string): string => text.replaceAll('`', '').replace(/\s+/g, ' ').toLowerCase()
+/** A sentence about a place, without the place. */
+const tail = (what: string): string => what.replace(/^line \d+: /, '')
+
+describe('site-policy.md, which Orivon it holds for', () => {
+  it('opens with who it is for, and says which Orivon it holds for, what was measured and where, and that Orivon itself was run for the service worker only', async () => {
+    const text = await read(PAGE)
+    expect(text.startsWith('# What Orivon runs in a page of a site\n\nFor a developer whose Web3site is built by a framework or written by hand, and who wants to know what a page of the installed site may run, what `orivon-sdk build` does about the rest, and what no tool says.\n')).toBe(true)
+    expect(text).toContain('Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)); no release of Orivon was run.')
+    expect(text).toContain("each row below was opened in headless Chromium, Firefox and WebKit on Linux, a page as written and then under the policy a registered site's pages are served with, a site with no grant, and the three answered alike. Orivon itself was run for the service worker only.")
+    expect(anchorsOf(await page('versioning'))).toContain('the-orivon-it-is-synced-to')
+  })
+
+  it('says no release was run only while the Orivon this SDK is synced to is no release', () => {
+    expect(loadCompat().at(-1)?.orivonVersion, `the synced Orivon is a release: the words that say "no release" of this page (${PAGE} among them) need a rewrite`).toBeNull()
+  })
+
+  it('has the sections it promises, in order', async () => {
+    const text = await read(PAGE)
+    expect([...text.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual(['The policy', 'What `build` moves', 'What `build` leaves, and says', 'What no tool says', 'What runs', 'A service worker', 'What was not measured'])
+  })
+})
+
+describe('site-policy.md, the policy', () => {
+  it('lists the script sources the compatibility table records, and none that admits an inline script, a blob: or a data: script', async () => {
+    const sources = NEWEST.pagePolicy?.scriptSources ?? []
+    expect(sources).toEqual(["'self'", "'unsafe-eval'", "'wasm-unsafe-eval'"])
+    for (const refused of ["'unsafe-inline'", 'blob:', 'data:']) expect(sources, refused).not.toContain(refused)
+    expect(await read(PAGE)).toContain(`| \`script-src\` | \`${sources.join(' ')}\`: the site's own files, \`eval\` and WebAssembly, and no inline script, \`blob:\` or \`data:\` |`)
+  })
+
+  it('lists the other directives as the recorded source of the header writes them, and the four a grant adds servers to', async () => {
+    const text = section(await read(PAGE), 'The policy')
+    for (const [row, line] of [
+      ["| `style-src` | `'self' 'unsafe-inline'` |", `"style-src 'self' 'unsafe-inline'"`],
+      ["| `worker-src` | `'self' blob:` |", `"worker-src 'self' blob:"`],
+      ["| `frame-src` | `'self' data: blob:` |", "directive('frame-src', withLocal)"],
+      ["| `object-src` | `'none'` |", `"object-src 'none'"`],
+      ["`default-src` is `'self'`", `"default-src 'self'"`]
+    ] as const) {
+      expect(text, row).toContain(row)
+      expect(HEADER, line).toContain(line)
+    }
+    expect(HEADER).toContain(`const withLocal = ["'self'", ...LOCAL_SCHEMES]`)
+    expect(HEADER).toContain("const LOCAL_SCHEMES = ['data:', 'blob:']")
+    expect([...HEADER.matchAll(/directive\('([a-z-]+)', \[[^\]]*\.\.\.reach\]\)/g)].map((match) => match[1])).toEqual(['connect-src', 'img-src', 'font-src', 'media-src'])
+    expect(text).toContain('The grants a person gives add servers to `connect-src`, `img-src`, `font-src` and `media-src` and to no other directive')
+  })
+
+  it('says a script, a style sheet and a frame of another host are never loaded, in the words of `check`, and `check` says the script as a problem and the other two as warnings', async () => {
+    const text = plain(await read(PAGE))
+    const said = words.reachNeverFromServer('fonts.acme.dev:443', 5, 'style sheet')
+    expect(plain(said)).toContain('from its own files only, whatever capabilities.net declares')
+    expect(text).toContain('from its own files only, whatever capabilities.net declares')
+    expect(plain(words.pageRemoteScript(1, 'https://cdn.acme.dev/lib.js'))).toContain('loaded from another host')
+    expect(text).toContain('loaded from another host')
+    expect(await read(PAGE)).toContain('(site-checking.md#a-server-the-manifest-does-not-declare)')
+  })
+})
+
+/** One page that holds everything `build` moves and everything it leaves and says, and a second whose `<base>` points outside the site. */
+const SAMPLE = [
+  '<!doctype html>', '<html>', '<head>',
+  '<script type="importmap">{"imports":{}}</script>',
+  '<script type="speculationrules">{}</script>',
+  '<script>window.a = 1</script>',
+  '<script type="module">window.b = 2</script>',
+  '</head>', '<body>',
+  '<button onclick="go()">x</button>',
+  '<img src="x.png" onload="seen()">',
+  '<a href="javascript:void(0)">x</a>',
+  '<template><button onclick="go()">t</button><script>window.c = 3</script></template>',
+  '<svg><script>window.d = 4</script></svg>',
+  '<script src="data:text/javascript,1"></script>',
+  '<iframe srcdoc="<script>1</script>"></iframe>',
+  '<object data="a.svg"></object>',
+  '<embed src="a.svg">',
+  '</body>', '</html>', ''
+].join('\n')
+
+/** What `fitPage` says of `SAMPLE` for a thing it leaves, each as the words write it, with no line. */
+const LEFT = [
+  words.pageImportMap(0), words.pageSpeculationRules(0), words.pageJavascriptAddress(0, 'a', 'href'), words.pageTemplateHandler(0, 'button', 'onclick'),
+  words.pageTemplateScript(0, 'src'), words.pageSvgScript(0), words.pageDataScript(0, 'src'), words.pageSrcdoc(0, 'script'), words.pageObject(0), words.pageEmbed(0)
+].map(tail)
+
+describe('site-policy.md, what `build` moves', () => {
+  const fitted = fitPage(SAMPLE, 'index.html')
+
+  it('moves a classic and a module script of HTML into files, and an on...= attribute into a handlers file, or into an early file when its event is a load, an error or one a media element fires by itself', () => {
+    const names = fitted.files.map((file) => file.path)
+    expect(names.filter((name) => name.includes('.inline.'))).toHaveLength(2)
+    expect(names.filter((name) => name.includes('.handlers.'))).toHaveLength(1)
+    expect(names.filter((name) => name.includes('.early.'))).toHaveLength(1)
+    for (const gone of ['window.a = 1', 'window.b = 2', '<button onclick="go()">x</button>', 'onload="seen()"']) expect(fitted.text, gone).not.toContain(gone)
+    expect(EARLY_EVENTS.slice(0, 2)).toEqual(['load', 'error'])
+    for (const media of ['loadeddata', 'canplay', 'play', 'ended']) expect(EARLY_EVENTS, media).toContain(media)
+  })
+
+  it('says what a move changes in the words of the hints, and names the two reads of a moved script it hints at', async () => {
+    const text = plain(await read(PAGE))
+    for (const [fragment, said] of [
+      ["this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not, and an event fired before the page is read is missed", words.pageHandlersMoved(1, 'x.js')],
+      ["this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not, and an event fired before the page is read is missed", words.pageEarlyMoved(1, 'x.js', ['load'])],
+      ['it still names the script element, which now has a src and no text', words.pageCurrentScript(1)],
+      ['import.meta.url now names the file the script was moved to', words.pageImportMeta(1)]
+    ] as const) {
+      expect(text, fragment).toContain(plain(fragment))
+      expect(plain(said), fragment).toContain(plain(fragment))
+    }
+    expect(await read(PAGE)).toContain('(site-checking.md#what-build-fixes-by-itself)')
+  })
+
+  it('has a folder with no build say each inline script and each on...= attribute as a problem, since nothing fits it', async () => {
+    const { out } = await runCheck({ 'index.html': sitePage('<script>window.a = 1</script>', '<button onclick="go()">x</button>') })
+    expect(out.find((line) => line.includes(tail(words.pageInlineScript(0, 'window.a = 1', false))))?.split(' ')[0]).toBe('problem')
+    expect(out.find((line) => line.includes(tail(words.pageHandlerAttribute(0, 'button', 'onclick', false))))?.split(' ')[0]).toBe('problem')
+    expect(await read(PAGE)).toContain('A project with no `build` is fitted by nothing: `check` says each inline script and each `on...=` attribute as a problem ([site-checking.md](site-checking.md#a-script-that-will-not-run)).')
+  })
+
+  it('names the two rows as the page reads them, for `build` and for the proxy of `dev`', async () => {
+    const text = section(await read(PAGE), 'What `build` moves')
+    for (const part of [
+      '`build` fits every HTML page, and `dev` fits each page its proxy passes on, so that these two run:',
+      '| A `<script>` of HTML with its code in the page, classic or module | Moved into a file beside the page |',
+      "| An `on...=` attribute of an element | Moved into a file that sets it as the element's event handler; one for a `load`, an `error` or an event a media element fires by itself goes into an early file ahead of the first such element |"
+    ]) expect(text, part).toContain(part)
+    expect(await read('docs/site-dev.md')).toContain('fits each HTML page as `build` does')
+  })
+})
+
+describe('site-policy.md, what `build` leaves, and says', () => {
+  const fitted = fitPage(SAMPLE, 'index.html')
+
+  it('leaves each of the ten as written and says each once, with its line, as a warning', () => {
+    const warned = fitted.findings.filter((finding) => finding.level === 'warning').map((finding) => tail(finding.what))
+    expect([...warned].sort()).toEqual([...LEFT].sort())
+    for (const kept of ['type="importmap"', 'type="speculationrules"', 'href="javascript:void(0)"', '<template><button onclick="go()">t</button><script>window.c = 3</script></template>', '<svg><script>window.d = 4</script></svg>', 'src="data:text/javascript,1"', 'srcdoc="<script>1</script>"', '<object data="a.svg">', '<embed src="a.svg">']) expect(fitted.text, kept).toContain(kept)
+  })
+
+  it('leaves a page whose <base> points outside the site, and a script never closed, as written, and says so', () => {
+    const base = fitPage('<!doctype html>\n<html>\n<head>\n<base href="https://elsewhere.example/">\n<script>window.a = 1</script>\n</head>\n<body><button onclick="go()">x</button></body>\n</html>\n', 'index.html')
+    expect(base.files).toEqual([])
+    expect(base.text).toContain('<script>window.a = 1</script>')
+    expect(base.findings.map((finding) => tail(finding.what))).toEqual([tail(words.pageBaseOutside(0, 'https://elsewhere.example/'))])
+    const open = fitPage('<!doctype html>\n<html>\n<head></head>\n<body><script>window.a = 1\n', 'index.html')
+    expect(open.files).toEqual([])
+    expect(open.findings.map((finding) => tail(finding.what))).toContain(tail(words.pageUnclosedScript(0)))
+  })
+
+  it('has `check` say the import map and the script of another host as problems, and the other eight and the style sheet and the frame of another host as warnings', async () => {
+    const head = '<script type="importmap">{"imports":{}}</script>\n<script type="speculationrules">{}</script>\n<script src="https://cdn.acme.dev/lib.js"></script>\n<link rel="stylesheet" href="https://fonts.acme.dev/css">'
+    const body = SAMPLE.slice(SAMPLE.indexOf('<a href')).replace('</body>\n</html>\n', '') + '<iframe src="https://frames.acme.dev/"></iframe>'
+    const { out } = await runCheck({ 'index.html': sitePage(head, body) })
+    const levelOf = (said: string): string | undefined => out.find((line) => line.includes(tail(said)))?.split(' ')[0]
+    expect(levelOf(words.pageImportMap(0))).toBe('problem')
+    expect(levelOf(words.pageRemoteScript(0, 'https://cdn.acme.dev/lib.js'))).toBe('problem')
+    for (const said of [...LEFT.slice(1), words.reachNeverFromServer('fonts.acme.dev:443', 0, 'style sheet'), words.reachNeverFromServer('frames.acme.dev:443', 0, 'frame')]) expect(levelOf(said), tail(said)).toBe('warning')
+  })
+
+  /** [what the page quotes, the warning it quotes it from, the words]: the fragment is in both, said alike. */
+  const QUOTED: ReadonlyArray<readonly [string, string, string]> = [
+    ['write the addresses of the modules in full', 'pageImportMap', words.pageImportMap(1)],
+    ['use an event listener', 'pageJavascriptAddress', words.pageJavascriptAddress(1, 'a', 'href')],
+    ['the policy of a registered site refuses them', 'pageSpeculationRules', words.pageSpeculationRules(1)],
+    ['set the handler from the script that copies the template, with addEventListener', 'pageTemplateHandler', words.pageTemplateHandler(1, 'button', 'onclick')],
+    ["write the script in a file of the site and name it in the script's src", 'pageTemplateScript', words.pageTemplateScript(1, 'src')],
+    ["write the script in a file of the site and name it in the script's href", 'pageSvgScript', words.pageSvgScript(1)],
+    ['write the script in a file of the site and name that file in the src', 'pageDataScript', words.pageDataScript(1, 'src')],
+    ["write the frame's page in a file of the site and name it in the src, so that build fits it as any page", 'pageSrcdoc', words.pageSrcdoc(1, 'script')],
+    ['show the file in an <iframe> or an <img>', 'pageObject', words.pageObject(1)],
+    ['show the file in an <iframe> or an <img>', 'pageEmbed', words.pageEmbed(1)],
+    ['the page was left as written', 'pageBaseOutside', words.pageBaseOutside(1, 'https://elsewhere.example/')],
+    ['close it with </script>', 'pageUnclosedScript', words.pageUnclosedScript(1)],
+    ['is not valid UTF-8 text, so it was left as written', 'pageNotUtf8', words.pageNotUtf8]
+  ]
+  const MOVED = ['pageHandlersMoved', 'pageEarlyMoved', 'pageCurrentScript', 'pageImportMeta']
+
+  it.each(QUOTED)('says "%s" as %s does', async (fragment, _name, said) => {
+    expect(plain(section(await read(PAGE), 'What `build` leaves, and says')), 'the page lacks it').toContain(plain(fragment))
+    expect(plain(said), 'the words lack it').toContain(plain(fragment))
+  })
+
+  it('names each warning of build the page names, and leaves out the rest with a reason, so that a new one is read before it is left out', () => {
+    const LEFT_OUT: Readonly<Record<string, string>> = {
+      pageManifestLinkElsewhere: 'about the link to the manifest, not about what the policy refuses',
+      pageMetaPolicyPatched: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
+      pageMetaPolicyStrictDynamic: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
+      pageMetaPolicyUnpatched: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
+      pageMetaPolicyVisitor: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
+      pageVisitorTwice: 'about the visitor page, which visitor-page.md says',
+      pageFileTaken: 'about a file of the visitor page, which visitor-page.md says'
+    }
+    const named = [...new Set([...QUOTED.map(([, name]) => name), ...MOVED])]
+    expect(Object.keys(buildWords).filter((name) => name.startsWith('page')).sort()).toEqual([...named, ...Object.keys(LEFT_OUT)].sort())
+    for (const reason of Object.values(LEFT_OUT)) expect(reason.length).toBeGreaterThan(30)
+  })
+
+  it('says each row of the table as it was measured, and where the table ends', async () => {
+    const text = section(await read(PAGE), 'What `build` leaves, and says')
+    for (const part of [
+      '| An import map written in the page (`check`: a problem) | Refused |',
+      '| A `javascript:` address in an `href`, an `action` or a `formaction` | Refused when followed |',
+      '| Speculation rules written in the page | Refused |',
+      '| An `on...=` attribute inside a `<template>` | Refused in a copy a script makes; a handler set on the copy with `addEventListener` runs |',
+      '| A `<script>` with its code inside a `<template>` | Refused in a copy; one that names a file of the site runs |',
+      '| The code of a `<script>` of an inline `<svg>` | Refused; one that names a file of the site in `href` runs |',
+      '| A `<script>` whose address is a `data:` address | Refused |',
+      '| An `<iframe srcdoc>` whose page holds a script with its code or an `on...=` attribute | Refused; a `srcdoc` whose script names a file of the site runs, and so does a frame whose `src` is a page of the site |',
+      '| An `<object data>` or an `<embed src>`, the site\'s own file included | Shows nothing; what is written inside the `<object>` is shown in its place; an `<iframe>` or an `<img>` of the same file shows it |'
+    ]) expect(text, part).toContain(part)
+  })
+})
+
+describe('site-policy.md, what no tool says, what runs, and the service worker', () => {
+  it('says the two things a script makes while the page runs, and that neither `build` nor `check` says them', async () => {
+    const text = section(await read(PAGE), 'What no tool says')
+    for (const part of [
+      '| An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |',
+      '| A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |',
+      'Nothing in the built folder shows these, so `build` and `check` say neither.'
+    ]) expect(text, part).toContain(part)
+  })
+
+  it('says what ran under the policy, each held to a directive of the header', async () => {
+    const text = section(await read(PAGE), 'What runs')
+    for (const part of [
+      '`eval`, `new Function` and a string given to `setTimeout`',
+      'WebAssembly',
+      'a worker from a file of the site, a module worker and a worker from a `blob:` address',
+      'a `<style>` in the page and a `style` attribute',
+      'an image from a `data:` address',
+      'a `fetch` of a `data:` and of a `blob:` address',
+      'a dynamic `import()` of a file of the site',
+      'a frame from a `data:` address',
+      'A script that names a file of the site runs wherever the tables above put it, in a copy of a `<template>`, in an `<svg>` or in a `srcdoc` frame, and so does a frame whose `src` is a page of the site.'
+    ]) expect(text, part).toContain(part)
+    for (const line of ["directive('img-src', [...withLocal", "directive('connect-src', [...withLocal", "directive('frame-src', withLocal)", `"worker-src 'self' blob:"`, `"style-src 'self' 'unsafe-inline'"`]) expect(HEADER, line).toContain(line)
+  })
+
+  it('says what a service worker of the site\'s own file did, where it was opened, and what was not', async () => {
+    const text = section(await read(PAGE), 'A service worker')
+    for (const part of [
+      "A page that registers a worker written in a file beside it (`navigator.serviceWorker.register('sw.js')`) works as in any browser, for the folder its file is in:",
+      'the registration resolves, the worker becomes active and takes the page, a `fetch` of an address in that folder that no file holds is answered by the worker, and a reloaded page is controlled by it from the start.',
+      'It was opened in Orivon on Chrome 152, through `preview` and as an installed site, and in headless Chromium, Firefox and WebKit with and without the policy.',
+      "The `worker-src 'self' blob:` of the policy admits a worker from a file of the site."
+    ]) expect(text, part).toContain(part)
+  })
+})
+
+describe('site-policy.md, what was not measured', () => {
+  it('lists what the measurement did not reach, and says nothing it did not show', async () => {
+    const text = section(await read(PAGE), 'What was not measured')
+    for (const part of [
+      '- Orivon itself, for every row above but the service worker: they were opened in three engines under the header, not in Orivon.',
+      '- A release of Orivon: none was run. The service worker was opened in a build of Orivon other than the one this SDK is synced to.',
+      '- Windows and macOS: every run was on Linux, with one version of each browser.',
+      '- A PDF shown in a frame.',
+      '- A `javascript:` address in the `src` of a frame or an `<embed>` or in the `data` of an `<object>`: `build` says it as any, and none was opened.',
+      '- A frame with `sandbox`: `build` says its `srcdoc` as any, and none was opened.',
+      "- A page's own `<meta>` policy together with the header.",
+      "- A worker asked for a wider scope than its folder (Orivon sends no `Service-Worker-Allowed` header), and what a worker's cache answers after the site is updated to a new version.",
+      "- A request to another host: a worker's own `fetch` is not routed through the site's grants, and none was made."
+    ]) expect(text, part).toContain(part)
+  })
+})
+
+describe('the pages that point at site-policy.md', () => {
+  it('has links that lead to headings that exist', async () => {
+    const text = await read(PAGE)
+    const links = [...text.matchAll(/\]\((?:([a-z-]+)\.md)?#([a-z0-9_-]+)\)/g)]
+    expect(links.length).toBeGreaterThanOrEqual(5)
+    for (const match of links) expect(match[1] === undefined ? anchorsOf(text) : anchorsOf(await page(match[1])), match[0]).toContain(match[2])
+    for (const match of text.matchAll(/\]\(([a-z-]+)\.md\)/g)) expect(await read(`docs/${match[1] as string}.md`), match[0]).toContain('# ')
+  })
+
+  it('has site-checking.md say what `build` leaves in one sentence that links here, and cli-site.md link here from its bullet about a template', async () => {
+    const checking = await read('docs/site-checking.md')
+    expect(section(checking, 'What `build` fixes by itself')).toContain(`What it leaves as written, and what \`check\` makes of each, is in [what Orivon runs in a page]${LEAVES}.`)
+    expect(checking).not.toContain('speculation rules written in the page')
+    const bullet = (await read('docs/cli-site.md')).split('\n').find((line) => line.startsWith('- **An `on...=` attribute inside a `<template>` stays where it is written.**')) ?? ''
+    expect(bullet).toContain(LEAVES)
+  })
+
+  it('has the skill list the page among the long form and point at it from the bullet about inline scripts, and the README list it', async () => {
+    const skill = await read('skills/orivon-web3site/SKILL.md')
+    expect(skill).toContain('`docs/site-checking.md`, `docs/site-policy.md`,')
+    const bullet = skill.split('\n').find((line) => line.startsWith('- **No inline script once installed.**')) ?? ''
+    expect(bullet).toContain('`docs/site-policy.md`')
+    expect(await read('README.md')).toContain('[Checking a site](docs/site-checking.md), [what a page runs](docs/site-policy.md)')
+  })
+})

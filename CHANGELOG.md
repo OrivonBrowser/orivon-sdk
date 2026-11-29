@@ -309,6 +309,16 @@ All notable changes to this repository are recorded here. The format follows
   page says to ask for `/about/`, which reads 200 in both. Nuxt's router rewrites a typed `/about/index.html` to `/about`. It says what was not measured: a
   release, Windows and macOS, `ssr: false`, `hashMode`, a folder page with a path setting and a route with a dot. The README lists it and counts twenty-four
   developer pages, and `docs/site-routing.md` and `docs/site-frameworks.md` point at it.
+- `docs/site-policy.md`, What Orivon runs in a page of a site: the policy a registered site's pages are served with (the script sources `check` reads, and the other
+  directives as the sync recorded their source), what `build` and `dev` move (an inline script, an `on...=` attribute), what they leave as written and say (an import map,
+  a `javascript:` address, speculation rules, an `on...=` attribute or a script inside a `<template>`, the text of an `<svg>` script, a `data:` script, a `srcdoc` frame that
+  holds a script, an `<object>` and an `<embed>`, a `<base>` outside the site) with what each warning says to do, what no tool says (an `on...=` attribute in markup a script
+  writes, a dynamic `import()` of a `blob:` or a `data:` address), what runs, and that a service worker of the site's own file works. Each row is as it was opened in
+  headless Chromium, Firefox and WebKit, as written and under the policy of a registered site with no grant; the service worker was also opened in Orivon. The page says what
+  was not measured: Orivon itself for the refusals, a release, Windows and macOS, a PDF in a frame, a wider service worker scope. A test holds it against the code: every
+  warning of `build` that starts `page` is named or left out with a reason, the ten things `fitPage` leaves and the two it moves are asked of `fitPage`, the levels of `check`
+  of the command, and the policy's lines of the source the sync recorded. The README lists it and counts twenty-five developer pages; `docs/site-checking.md` points at it
+  in place of its paragraph on what `build` leaves, and `docs/cli-site.md` and the `orivon-web3site` skill link it. No command and no word it prints changed.
 
 ### Changed
 
