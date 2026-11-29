@@ -38,6 +38,13 @@ export function holdsCode (element: PageElement): boolean {
   return element.name === 'script' && (kind === 'classic' || kind === 'module') && scriptAddress(element).address === undefined && (element.text ?? '').trim() !== ''
 }
 
+/** Whether a `<script>` is code a browser would run from a `data:` address: of a type that is JavaScript, and an address that is one. */
+export function namesDataAddress (element: PageElement): boolean {
+  const kind = scriptKind(element.attrs)
+  const { address } = scriptAddress(element)
+  return element.name === 'script' && (kind === 'classic' || kind === 'module') && address !== undefined && isDataAddress(address)
+}
+
 const CURRENT_SCRIPT = /\bdocument\s*\.\s*currentScript\b/g
 /** What a script reads of its own element that moving it into a file leaves as it was: where it stands in the page, its `id`, `nonce` and `data-` attributes, and removing it. */
 const SAME_AFTER_MOVE = new Set(['parentElement', 'parentNode', 'dataset', 'closest', 'remove', 'nextSibling', 'previousSibling', 'nextElementSibling', 'previousElementSibling', 'ownerDocument', 'id', 'nonce'])
@@ -65,7 +72,7 @@ export function readsCurrentScript (text: string): boolean {
 export const readsImportMeta = (text: string): boolean => /\bimport\s*\.\s*meta\b/.test(text)
 
 /** An address as a URL parser reads its start: leading control characters and spaces go, and so do tabs and line breaks anywhere. */
-const asParsed = (value: string): string => value.replace(/^[\u0000- ]+/, '').replace(/[\t\n\r]/g, '')
+export const asParsed = (value: string): string => value.replace(/^[\u0000- ]+/, '').replace(/[\t\n\r]/g, '')
 
 /** Whether an address is a `javascript:` one, as a URL parser reads it. */
 export const isJavascriptAddress = (value: string): boolean => /^javascript:/i.test(asParsed(value))

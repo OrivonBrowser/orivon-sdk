@@ -345,7 +345,7 @@ describe('build, the lines it prints about the pages', () => {
     expect(ran.out).toEqual([
       words.buildCopied('dist', 'out/site', 2),
       words.buildPrepared(1, 0, 0),
-      `warning index.html: ${words.pageSrcdoc(7, 'script')}`,
+      `warning index.html: ${words.pageFrame(7, 'srcdoc', ['script'], false)}`,
       `warning index.html: ${words.pageObject(8)}`,
       `warning index.html: ${words.pageEmbed(9)}`,
       bundleLine

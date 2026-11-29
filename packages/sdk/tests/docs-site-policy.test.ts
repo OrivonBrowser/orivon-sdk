@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { markerOf } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
+import { FRAME_DEPTH } from '../src/bundle/page-frame.ts'
 import { loadCompat } from '../src/compat.ts'
 import type { CompatEntry } from '../src/compat.ts'
 import * as buildWords from '../src/words/build.ts'
@@ -112,7 +113,7 @@ const SAMPLE = [
  */
 const LEFT = [
   words.pageImportMap(0), words.pageSpeculationRules(0), words.pageJavascriptAddress(0, 'a', 'href'), words.pageShadowHandler(0, 'button', 'onclick'),
-  words.pageTemplateScript(0, 'src'), words.pageSvgScript(0), words.pageDataScript(0, 'src'), words.pageSrcdoc(0, 'script'), words.pageObject(0), words.pageEmbed(0)
+  words.pageTemplateScript(0, 'src'), words.pageSvgScript(0), words.pageDataScript(0, 'src'), words.pageFrame(0, 'srcdoc', ['script'], false), words.pageObject(0), words.pageEmbed(0)
 ].map(tail)
 
 describe('site-policy.md, what `build` moves', () => {
@@ -183,6 +184,21 @@ describe('site-policy.md, what `build` leaves, and says', () => {
     for (const kept of ['type="importmap"', 'type="speculationrules"', 'href="javascript:void(0)"', `<template><button data-orivon-on="${markerOf([{ event: 'click', window: false, code: 'go()' }])}">t</button><script>window.c = 3</script></template>`, '<div><template shadowrootmode="open"><button onclick="go()">s</button></template></div>', '<svg><script>window.d = 4</script></svg>', 'src="data:text/javascript,1"', 'srcdoc="<script>1</script>"', '<object data="a.svg">', '<embed src="a.svg">']) expect(fitted.text, kept).toContain(kept)
   })
 
+  it('leaves the frames of its row as written and says each: a page in a srcdoc, in a data: address or in a frame inside it as deep as the page says, and what a sandbox without allow-scripts leaves', () => {
+    const warnings = (markup: string): string[] => fitPage(`<!doctype html><html><head></head><body>${markup}</body></html>`, 'index.html').findings.filter((finding) => finding.level === 'warning').map((finding) => tail(finding.what))
+    const escape = (html: string): string => html.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+    const inSrcdoc = (html: string, attributes = ''): string => `<iframe${attributes} srcdoc="${escape(html)}"></iframe>`
+    const inData = (html: string, attributes = ''): string => `<iframe${attributes} src="data:text/html,${encodeURIComponent(html)}"></iframe>`
+    expect(warnings(inSrcdoc('<script>a()</script>'))).toEqual([tail(words.pageFrame(0, 'srcdoc', ['script'], false))])
+    expect(warnings(inData('<p onclick="a()">x</p>'))).toEqual([tail(words.pageFrame(0, 'data', ['handler'], false))])
+    expect(warnings(inSrcdoc('<script src="data:text/javascript,a()"></script><embed src="a.svg">'))).toEqual([tail(words.pageFrame(0, 'srcdoc', ['data script', 'object'], false))])
+    const nested = (frames: number): string => Array.from({ length: frames }).reduce<string>((html) => inSrcdoc(html), '<script>a()</script>')
+    expect(warnings(nested(FRAME_DEPTH))).toEqual([tail(words.pageFrame(0, 'srcdoc', ['script'], true))])
+    expect(warnings(nested(FRAME_DEPTH + 1))).toEqual([])
+    expect(warnings(inSrcdoc('<script>a()</script><p onclick="a()">x</p><script src="data:text/javascript,a()"></script>', ' sandbox'))).toEqual([])
+    expect(warnings(inData('<object data="a.svg"></object>', ' sandbox="allow-same-origin"'))).toEqual([tail(words.pageFrame(0, 'data', ['object'], false))])
+  })
+
   it('leaves an on...= attribute whose code does not compile where it is written, says it once as a warning with its line, and moves the attributes beside it', async () => {
     const text = '<!doctype html>\n<html>\n<head></head>\n<body>\n<button id="a" onclick="go(">x</button>\n<button id="b" onclick="go()">y</button>\n</body>\n</html>\n'
     const fits = fitPage(text, 'index.html')
@@ -225,7 +241,8 @@ describe('site-policy.md, what `build` leaves, and says', () => {
     ["write the script in a file of the site and name it in the script's src", 'pageTemplateScript', words.pageTemplateScript(1, 'src')],
     ["write the script in a file of the site and name it in the script's href", 'pageSvgScript', words.pageSvgScript(1)],
     ['write the script in a file of the site and name that file in the src', 'pageDataScript', words.pageDataScript(1, 'src')],
-    ["write the frame's page in a file of the site and name it in the src, so that build fits it as any page", 'pageSrcdoc', words.pageSrcdoc(1, 'script')],
+    ["write the frame's page in a file of the site and name it in the src, so that build fits it as any page", 'pageFrame', words.pageFrame(1, 'srcdoc', ['script'], false)],
+    ['show the file in an <iframe> or an <img>', 'pageFrame', words.pageFrame(1, 'srcdoc', ['object'], false)],
     ['show the file in an <iframe> or an <img>', 'pageObject', words.pageObject(1)],
     ['show the file in an <iframe> or an <img>', 'pageEmbed', words.pageEmbed(1)],
     ['the page was left as written', 'pageBaseOutside', words.pageBaseOutside(1, 'https://elsewhere.example/')],
@@ -265,7 +282,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       '| A `<script>` with its code inside a `<template>` | Refused in a copy; one that names a file of the site runs |',
       '| The code of a `<script>` of an inline `<svg>` | Refused; one that names a file of the site in `href` runs |',
       '| A `<script>` whose address is a `data:` address | Refused |',
-      '| An `<iframe srcdoc>` whose page holds a script with its code or an `on...=` attribute | Refused; a `srcdoc` whose script names a file of the site runs, and so does a frame whose `src` is a page of the site |',
+      `| An \`<iframe>\` whose page is in its \`srcdoc\`, in a \`data:\` address of its \`src\` or in a frame inside it (up to ${String(FRAME_DEPTH)} deep), and holds a script with its code, an \`on...=\` attribute, a script whose \`src\` is a \`data:\` address, an \`<object>\` or an \`<embed>\` | Refused; under a \`sandbox\` without \`allow-scripts\` no script or handler runs as written and an \`<object>\` or an \`<embed>\` shows; a script that names a file of the site runs, and so does a frame whose \`src\` is a page of the site |`,
       '| An `<object data>` or an `<embed src>`, the site\'s own file included | Shows nothing; what is written inside the `<object>` is shown in its place; an `<iframe>` or an `<img>` of the same file shows it |'
     ]) expect(text, part).toContain(part)
   })
@@ -296,7 +313,8 @@ describe('site-policy.md, what no tool says, what runs, and the service worker',
       'a `fetch` of a `data:` and of a `blob:` address',
       'a dynamic `import()` of a file of the site',
       'a frame from a `data:` address',
-      'A script that names a file of the site runs wherever the tables above put it, in a copy of a `<template>`, in an `<svg>` or in a `srcdoc` frame, and so does a frame whose `src` is a page of the site.'
+      'a frame from a `data:` address, but not a script or handler written in its page.',
+      'A script that names a file of the site runs wherever the tables above put it, in a copy of a `<template>`, in an `<svg>`, in a `srcdoc` frame or, by its whole address, in a `data:` frame, and so does a frame whose `src` is a page of the site.'
     ]) expect(text, part).toContain(part)
     for (const line of ["directive('img-src', [...withLocal", "directive('connect-src', [...withLocal", "directive('frame-src', withLocal)", `"worker-src 'self' blob:"`, `"style-src 'self' 'unsafe-inline'"`]) expect(HEADER, line).toContain(line)
   })
@@ -320,7 +338,7 @@ describe('site-policy.md, what was not measured', () => {
       '- Windows and macOS: every run was on Linux, with one version of each browser.',
       '- A PDF shown in a frame.',
       '- A `javascript:` address in the `src` of a frame or an `<embed>` or in the `data` of an `<object>`: `build` says it as any, and none was opened.',
-      '- A frame with `sandbox`: `build` says its `srcdoc` as any, and none was opened.',
+      '- An `<object>` or an `<embed>` in a `sandbox` frame without `allow-same-origin`: none was opened.',
       "- A page's own `<meta>` policy together with the header.",
       '- An event other than a click in a closed shadow tree: the early file reads the path the event reports, which a closed tree hides, so none is expected to be heard.',
       '- A `<template>` that declares a shadow root where its host cannot hold one, which a browser reads as a plain template: `build` takes it as declaring one wherever it stands.',

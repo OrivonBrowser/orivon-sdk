@@ -45,7 +45,7 @@ Each of these stays as written and will not run. `build`, `dev` and `check` say 
 | A `<script>` with its code inside a `<template>` | Refused in a copy; one that names a file of the site runs | write the script in a file of the site and name it in the script's src |
 | The code of a `<script>` of an inline `<svg>` | Refused; one that names a file of the site in `href` runs | write the script in a file of the site and name it in the script's href |
 | A `<script>` whose address is a `data:` address | Refused | write the script in a file of the site and name that file in the src |
-| An `<iframe srcdoc>` whose page holds a script with its code or an `on...=` attribute | Refused; a `srcdoc` whose script names a file of the site runs, and so does a frame whose `src` is a page of the site | write the frame's page in a file of the site and name it in the src, so that build fits it as any page |
+| An `<iframe>` whose page is in its `srcdoc`, in a `data:` address of its `src` or in a frame inside it (up to 8 deep), and holds a script with its code, an `on...=` attribute, a script whose `src` is a `data:` address, an `<object>` or an `<embed>` | Refused; under a `sandbox` without `allow-scripts` no script or handler runs as written and an `<object>` or an `<embed>` shows; a script that names a file of the site runs, and so does a frame whose `src` is a page of the site | write the frame's page in a file of the site and name it in the src, so that build fits it as any page, and show the file in an `<iframe>` or an `<img>` |
 | An `<object data>` or an `<embed src>`, the site's own file included | Shows nothing; what is written inside the `<object>` is shown in its place; an `<iframe>` or an `<img>` of the same file shows it | show the file in an `<iframe>` or an `<img>` |
 
 Three more are left as written, and said:
@@ -73,7 +73,7 @@ Nothing in the built folder shows these, so `build` and `check` say neither.
 
 ## What runs
 
-Each of these ran under the policy: `eval`, `new Function` and a string given to `setTimeout`; WebAssembly; a worker from a file of the site, a module worker and a worker from a `blob:` address; a `<style>` in the page and a `style` attribute; an image from a `data:` address; a `fetch` of a `data:` and of a `blob:` address; a dynamic `import()` of a file of the site; a frame from a `data:` address. A script that names a file of the site runs wherever the tables above put it, in a copy of a `<template>`, in an `<svg>` or in a `srcdoc` frame, and so does a frame whose `src` is a page of the site.
+Each of these ran under the policy: `eval`, `new Function` and a string given to `setTimeout`; WebAssembly; a worker from a file of the site, a module worker and a worker from a `blob:` address; a `<style>` in the page and a `style` attribute; an image from a `data:` address; a `fetch` of a `data:` and of a `blob:` address; a dynamic `import()` of a file of the site; a frame from a `data:` address, but not a script or handler written in its page. A script that names a file of the site runs wherever the tables above put it, in a copy of a `<template>`, in an `<svg>`, in a `srcdoc` frame or, by its whole address, in a `data:` frame, and so does a frame whose `src` is a page of the site.
 
 ## A service worker
 
@@ -85,7 +85,7 @@ A page that registers a worker written in a file beside it (`navigator.serviceWo
 - Windows and macOS: every run was on Linux, with one version of each browser.
 - A PDF shown in a frame.
 - A `javascript:` address in the `src` of a frame or an `<embed>` or in the `data` of an `<object>`: `build` says it as any, and none was opened.
-- A frame with `sandbox`: `build` says its `srcdoc` as any, and none was opened.
+- An `<object>` or an `<embed>` in a `sandbox` frame without `allow-same-origin`: none was opened.
 - A page's own `<meta>` policy together with the header.
 - An event other than a click in a closed shadow tree: the early file reads the path the event reports, which a closed tree hides, so none is expected to be heard.
 - A `<template>` that declares a shadow root where its host cannot hold one, which a browser reads as a plain template: `build` takes it as declaring one wherever it stands.
