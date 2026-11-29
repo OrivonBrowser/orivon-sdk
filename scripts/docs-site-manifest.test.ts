@@ -215,8 +215,9 @@ describe('site-manifest.md, @orivon/site', () => {
     const start = text.indexOf('| `siteState()` | The page is |')
     const table = rows(text.slice(start)).map((row) => code(row[0]))
     expect(table).toEqual(['absent', 'registered', 'unregistered', 'refused'])
-    expect(contracts).toContain("A broker fault. Should never be observed by an app, and is always logged.")
-    expect(text).toContain('`unregistered` is read from a rejection with the code `internal`, which the contracts say an app should never see')
+    expect(contracts).toContain("An app is not meant to meet it, except in one case that is PROVISIONAL: `orivon.app.manifest()` from a page whose origin has no registered manifest (an ordinary tab) rejects `'internal'`.")
+    expect(contracts).toContain("until then an app must not switch on `'internal'` for it.")
+    expect(text).toContain('`unregistered` is read from a rejection with the code `internal`, the one case the contracts name as provisional and tell an app not to switch on')
     expect(text).toContain('*provisional*')
   })
 

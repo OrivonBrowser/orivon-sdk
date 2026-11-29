@@ -62,7 +62,6 @@ const ROWS: readonly Row[] = [
   { kind: 'The root, when the entry is `app/index.html`', path: '/', site: IN_FOLDER },
   { kind: 'A hash route', path: '/#/about' },
   { kind: 'A file the site holds', path: '/assets/app.js' },
-  { kind: 'The same, with a query', path: '/assets/app.js?v=3' },
   { kind: 'A page that is a file in a folder', path: '/about/index.html' },
   { kind: 'A file whose name needs an escape', path: '/docs/a%20b.css' },
   { kind: 'The manifest', path: '/.well-known/orivon.json' },
@@ -70,11 +69,15 @@ const ROWS: readonly Row[] = [
   { kind: 'A route with a dot in its query', path: '/people?name=jane.doe' },
   { kind: 'A route whose last part has a dot', path: '/people/jane.doe' },
   { kind: 'A page file, without its extension', path: '/contact' },
-  { kind: 'A folder', path: '/about/' },
-  { kind: 'A folder, without its slash', path: '/about' },
+  { kind: 'A folder with an `index.html`', path: '/about/' },
+  { kind: 'That folder, without its slash', path: '/about' },
+  { kind: 'A folder with no `index.html`', path: '/docs/' },
   { kind: 'A file the site does not hold', path: '/missing.js' },
   { kind: 'A name the bundle leaves out', path: '/.env' }
 ]
+
+/** The row of the table for an address, the root of the site whose entry is in the root folder when the address is `/`. */
+const row = (path: string): Row => ROWS.find((one) => one.path === path && one.site === undefined) as Row
 
 /** An answer as the table words it: the status, and the file when it is not the one the address names. */
 function said (answer: Answer, path: string, entry: string): string {
@@ -124,31 +127,42 @@ describe('site-routing.md, the table', () => {
   })
 
   it('has a page load answered for the root and a route, and a script answered 404 for the route', () => {
-    expect(answers(ROWS[0] as Row)).toEqual(['200, the entry', '200, the entry'])
-    expect(answers(ROWS[8] as Row)).toEqual(['200, the entry', '404'])
-    expect(answers(ROWS[11] as Row)).toEqual(['200, the entry', '404'])
+    expect(answers(row('/'))).toEqual(['200, the entry', '200, the entry'])
+    expect(answers(row('/inbox/42'))).toEqual(['200, the entry', '404'])
+    expect(answers(row('/contact'))).toEqual(['200, the entry', '404'])
   })
 
   it('answers a route with a dot in its last part 404 to a page load, and the same value in the query as a route', () => {
-    expect(answers(ROWS[10] as Row)).toEqual(['404', '404'])
-    expect(answers(ROWS[9] as Row)).toEqual(['200, the entry', '404'])
+    expect(answers(row('/people/jane.doe'))).toEqual(['404', '404'])
+    expect(answers(row('/people?name=jane.doe'))).toEqual(['200, the entry', '404'])
   })
 
   it('answers a file by its own name with that file, to a page load and to a script, with a query or an escape in it', () => {
-    for (const row of [ROWS[3], ROWS[4], ROWS[5], ROWS[6], ROWS[7]] as Row[]) expect(answers(row), row.path).toEqual(['200, that file', '200, that file'])
+    for (const path of ['/assets/app.js', '/assets/app.js?v=3', '/about/index.html', '/docs/a%20b.css', '/.well-known/orivon.json']) expect(answers({ kind: path, path }), path).toEqual(['200, that file', '200, that file'])
   })
 
   it('answers the address of a hash route as the root, since a browser never sends what follows the #', () => {
-    expect(answers(ROWS[2] as Row)).toEqual(answers(ROWS[0] as Row))
+    expect(answers(row('/#/about'))).toEqual(answers(row('/')))
   })
 
   it('answers the root of a site whose entry is in a folder with a move to the entry, to a page load and to a script', () => {
     expect(answers(ROWS[1] as Row)).toEqual(['302 to `/app/index.html`', '302 to `/app/index.html`'])
   })
 
+  it('answers a folder with its own index.html to a page load and to anything else, sends its address without the slash there with the query kept, and treats a folder with no index.html as a route', () => {
+    expect(answers(row('/about/'))).toEqual(['200, `about/index.html`', '200, `about/index.html`'])
+    expect(answers(row('/about'))).toEqual(['302 to `/about/`', '302 to `/about/`'])
+    expect(answers({ kind: 'a folder, without its slash, with a query', path: '/about?tab=2' })).toEqual(['302 to `/about/?tab=2`', '302 to `/about/?tab=2`'])
+    expect(answers(row('/docs/'))).toEqual(['200, the entry', '404'])
+  })
+
+  it('says no release of Orivon answers a folder with its own index.html only while the Orivon this SDK is synced to is no release', () => {
+    expect(loadCompat().at(-1)?.orivonVersion, 'the synced Orivon is a release: the words that say "no release" of the folder rule (MULTI_PAGE, fwPlainRouting, docs/site-routing.md, site-folder-pages.md, cli-site.md, site-checking.md, traps.md) need a rewrite').toBeNull()
+  })
+
   it('answers a name the bundle leaves out, and a file the site does not hold, 404 to both', () => {
-    expect(answers(ROWS[14] as Row)).toEqual(['404', '404'])
-    expect(answers(ROWS[15] as Row)).toEqual(['404', '404'])
+    expect(answers(row('/missing.js'))).toEqual(['404', '404'])
+    expect(answers(row('/.env'))).toEqual(['404', '404'])
     expect(ask(MAIN, '/.well-known/orivon-ddoc.json', PAGE_LOAD).status).toBe(404)
     expect(ask(MAIN, '/.git/config')).toMatchObject({ status: 404 })
     expect(ask(MAIN, '/.git/config', PAGE_LOAD)).toMatchObject({ status: 200, file: { relative: 'index.html' } })
@@ -287,7 +301,7 @@ describe('site-routing.md, addresses from the root and relative addresses', () =
     ['next', 'underPath', 'a page in a folder (about/index.html, which trailingSlash: true writes) is blank', 'A page in a folder is blank'],
     ['next', 'underPath', 'leave trailingSlash at its default, false, and Next writes about.html beside _next/', 'leave `trailingSlash` at its default, `false`'],
     ['astro', 'underPath', 'and a page in a folder (about/index.html) is blank', 'A page in a folder is blank'],
-    ['astro', 'underPath', "about.html, which build.format: 'file' writes where the default, 'directory', writes about/index.html", "`build.format: 'file'`, which writes `about.html`"],
+    ['astro', 'underPath', "about.html, which build.format: 'file' writes where the default, 'directory', writes about/index.html", "give Astro `build.format: 'file'`"],
     ['next', 'underPath', 'addresses of public/ files written in components (/next.svg) and the icon stay root-absolute', '`public/` file named in a component'],
     ['astro', 'underPath', 'addresses a page writes itself (/favicon.svg) stay root-absolute', '`public/` file named in a component']
   ]

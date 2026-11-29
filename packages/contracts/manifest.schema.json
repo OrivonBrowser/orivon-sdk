@@ -477,6 +477,9 @@
           "items": {
             "$ref": "#/$defs/HidDeviceFilter"
           }
+        },
+        "camera": {
+          "const": true
         }
       },
       "required": [

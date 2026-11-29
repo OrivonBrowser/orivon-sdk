@@ -191,6 +191,7 @@ describe('site-checking.md, levels and exit codes', () => {
     const text = section(await page('site-checking'), 'The other findings')
     expect(text).toContain("a page's own links (`<a href=\"/about\">`) are not counted")
     expect(text).toContain('a project with no `build` is not asked')
+    expect(text).toContain('A page in a folder is warned of because no release of Orivon answers a folder with its own `index.html` yet, as the Orivon this SDK is synced to does')
     expect(text).toContain('answered with the entry, which then asks for its own files below that address and gets none')
     expect(text).toContain('The hint for an entry page with no file of its own says that `<base href="/">` first in `<head>` makes `build` write its addresses from the root; a `<base href="/">` after the page\'s first code does not reach what stands before it, and the page gets the hint. Both entry hints read the page the manifest\'s `entry` names, `index.html` where it names none.')
     expect(words.reachEntryNothingTells).toContain('<base href="/"> as the first thing in <head> says the site stands at the root of its address, and build then writes them from the root')

@@ -40,6 +40,8 @@ describe('preview: a line for each request', () => {
     await ask(port, '/app.js')
     await ask(port, '/docs/a%20b.css')
     await ask(port, '/about/', { headers: NAVIGATION })
+    await ask(port, '/about')
+    await ask(port, '/docs/', { headers: NAVIGATION })
     await ask(port, '/inbox/42', { headers: NAVIGATION })
     await ask(port, '/missing.js')
     await ask(port, '/.hidden/note.txt')
@@ -47,7 +49,9 @@ describe('preview: a line for each request', () => {
       words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot),
       words.previewRequest('GET', '/app.js', 200, 'app.js'),
       words.previewRequest('GET', '/docs/a%20b.css', 200, 'docs/a b.css'),
-      words.previewRequest('GET', '/about/', 200, 'index.html', words.previewWhyRoute),
+      words.previewRequest('GET', '/about/', 200, 'about/index.html', words.previewWhyFolder),
+      words.previewRequest('GET', '/about', 302, 'about/index.html', words.previewWhyFolderMoved),
+      words.previewRequest('GET', '/docs/', 200, 'index.html', words.previewWhyRoute),
       words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute),
       words.previewRequest('GET', '/missing.js', 404),
       words.previewRequest('GET', '/.hidden/note.txt', 404)
@@ -106,10 +110,10 @@ describe('preview: what it answers', () => {
     const entry = bytesOf(root, 'site', 'index.html')
     expect((await ask(port, '/')).body.equals(entry)).toBe(true)
     expect((await ask(port, '/inbox/42', { headers: NAVIGATION })).body.equals(entry)).toBe(true)
-    expect((await ask(port, '/about/', { headers: NAVIGATION })).body.equals(entry)).toBe(true)
+    expect((await ask(port, '/docs/', { headers: NAVIGATION })).body.equals(entry)).toBe(true)
     expect((await ask(port, '/inbox/42')).status).toBe(404)
     expect((await ask(port, '/missing.js', { headers: NAVIGATION })).status).toBe(404)
-    expect((await ask(port, '/about/')).status).toBe(404)
+    expect((await ask(port, '/docs/')).status).toBe(404)
   })
 
   it('leaves out what the bundle leaves out: a file under a dot folder and the ddoc, and answers a denied path with the reason in its body', async () => {
