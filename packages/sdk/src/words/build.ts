@@ -30,10 +30,25 @@ export const pageTemplateScript = (line: number, address: string): string =>
 /** A script whose address is a `data:` address; `attribute` is the one that holds it: `src`, `href` or `xlink:href`. */
 export const pageDataScript = (line: number, attribute: string): string =>
   `${at(line)}: the ${attribute} of this <script> is a data: address, which ${NOT_IN_ORIVON}: the policy of a registered site lets in the files of the site only, so write the script in a file of the site and name that file in the ${attribute}`
-/** An `<iframe>` whose page is written in its `srcdoc`: that page is under the policy of the page that holds it. `holds` is what it holds that the policy refuses. */
-export const pageSrcdoc = (line: number, holds: 'script' | 'handler' | 'both'): string => {
-  const what = holds === 'both' ? 'a script with its text in it and an on... attribute' : holds === 'script' ? 'a script with its text in it' : 'an on... attribute'
-  return `${at(line)}: the page written in the srcdoc of this <iframe> holds ${what}, which ${NOT_IN_ORIVON}, since it is under the policy of the page that holds it: write the frame's page in a file of the site and name it in the src, so that build fits it as any page`
+/** What the page of a frame can hold that the policy of the page that holds the frame refuses, as `pageFrame` names each, and the order it names them in. */
+export type FrameThing = 'script' | 'handler' | 'data script' | 'object'
+const FRAME_RUNS = { script: 'a script with its text in it', handler: 'an on... attribute', 'data script': 'a script whose src is a data: address' } as const
+const FRAME_RUN_ORDER = ['script', 'handler', 'data script'] as const
+const FRAME_FILE = "write the frame's page in a file of the site and name it in the src, so that build fits it as any page"
+const FRAME_SHOW = 'show the file in an <iframe> or an <img>'
+/** `a`, `a and b`, `a, b and c`. */
+const listed = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`)
+/**
+ * An `<iframe>` whose page is written in the page that holds it, in its `srcdoc` or in a `data:` address of its `src`: that page is under the policy of the page that holds
+ * it. `things` is what it holds that the policy refuses, and `inside` whether some of it is in a frame inside it. What runs is told apart from an `<object>` or an `<embed>`,
+ * which shows nothing, and each has its own remedy.
+ */
+export const pageFrame = (line: number, where: 'srcdoc' | 'data', things: readonly FrameThing[], inside: boolean): string => {
+  const runs = FRAME_RUN_ORDER.filter((thing) => things.includes(thing)).map((thing) => FRAME_RUNS[thing])
+  const shows = things.includes('object')
+  const holds = [...(runs.length === 0 ? [] : [`${listed(runs)}, which ${NOT_IN_ORIVON}`]), ...(shows ? ['an <object> or an <embed>, which shows nothing in Orivon, even for a file of the site'] : [])].join(', and ')
+  const remedy = [...(runs.length === 0 ? [] : [FRAME_FILE]), ...(shows ? [FRAME_SHOW] : [])].join(', and ')
+  return `${at(line)}: the page written in ${where === 'srcdoc' ? 'the srcdoc' : 'the data: address'} of this <iframe>${inside ? ', or of a frame inside it,' : ''} holds ${holds}, since it is under the policy of the page that holds it: ${remedy}`
 }
 /** An `<object>` with a `data` or an `<embed>` with a `src`: the policy refuses every one, the site's own files included. */
 export const pageObject = (line: number): string =>

@@ -3,7 +3,6 @@
 // exactly as it was.
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
-import { readSrcdoc } from '../src/bundle/page-srcdoc.ts'
 import { hint, warning } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -11,7 +10,8 @@ import * as words from '../src/words.ts'
 const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
 /** The head of a page that has the link already, so that `fitPage` writes nothing into it and the first line of what follows is line 4. */
 const HEAD = `<!doctype html>\n<html><head><title>t</title>${LINK}</head>\n<body>\n`
-const frame = (line: number, holds: 'script' | 'handler' | 'both'): Finding => warning('index.html', words.pageSrcdoc(line, holds))
+const HOLDS = { script: ['script'], handler: ['handler'], both: ['script', 'handler'] } as const
+const frame = (line: number, holds: keyof typeof HOLDS): Finding => warning('index.html', words.pageFrame(line, 'srcdoc', [...HOLDS[holds]], false))
 const object = (line: number): Finding => warning('index.html', words.pageObject(line))
 const embed = (line: number): Finding => warning('index.html', words.pageEmbed(line))
 const pageOf = (body: string): string => `${HEAD}${body}\n</body></html>\n`
@@ -104,8 +104,7 @@ describe('an <iframe> whose page is written in its srcdoc', () => {
     ['a handler in a template', '<template><p onclick="a()">x</p></template>'],
     ['an import map', '<script type="importmap">{"imports":{}}</script>'],
     ['speculation rules', '<script type="speculationrules">{}</script>'],
-    ['a javascript: address', '<a href="javascript:a()">x</a><iframe src="javascript:b()"></iframe>'],
-    ['a frame of its own that holds a script', '<iframe srcdoc="&lt;script&gt;a()&lt;/script&gt;"></iframe>']
+    ['a javascript: address', '<a href="javascript:a()">x</a><iframe src="javascript:b()"></iframe>']
   ])('is not said for a srcdoc that holds %s', (_name, srcdoc) => {
     expect(saidOf(`<iframe srcdoc="${quoted(srcdoc)}"></iframe>`)).toEqual([])
   })
@@ -218,15 +217,5 @@ describe('what is said of a frame, an object and an embed, with the rest of a pa
     expect(fitted.text).toBe(page)
     expect(fitted.files).toEqual([])
     expect(fitted.findings).toEqual([warning('index.html', words.pageBaseOutside(2, 'https://cdn.example.com/app/'))])
-  })
-})
-
-describe('what readSrcdoc gives for the page written in a srcdoc', () => {
-  it('is whether it holds a script with text and whether it holds an on...= attribute', () => {
-    expect(readSrcdoc('<p>x</p>')).toEqual({ script: false, handler: false })
-    expect(readSrcdoc('<script>a()</script>')).toEqual({ script: true, handler: false })
-    expect(readSrcdoc('<p onclick="a()">x</p>')).toEqual({ script: false, handler: true })
-    expect(readSrcdoc('<body onload="a()"><script type="module">b()</script>')).toEqual({ script: true, handler: true })
-    expect(readSrcdoc('')).toEqual({ script: false, handler: false })
   })
 })
