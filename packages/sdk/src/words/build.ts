@@ -42,12 +42,12 @@ export const pageCurrentScript = (line: number): string =>
   `${at(line)}: this script reads document.currentScript: it still names the script element, which now has a src and no text`
 export const pageImportMeta = (line: number): string =>
   `${at(line)}: this script reads import.meta: import.meta.url now names the file the script was moved to, not the page`
-/** The handlers file: what `build` made of the `on...=` attributes that are not for an event an element fires by itself. */
+/** The handlers file: what `build` made of the `on...=` attributes that no element's early file holds, those for the window (<body>) and for <html> and <head>. */
 export const pageHandlersMoved = (count: number, file: string): string =>
-  `${String(count)} on... attribute${count === 1 ? ' was' : 's were'} moved into ${file}, which sets ${count === 1 ? "it as the element's event handler" : 'them as the event handlers of their elements'} (<body>: a listener): this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not, and an event fired before the page is read is missed`
-/** The early file: the attributes for the events an element fires by itself while the page is read. `early` is the types of event it serves: the one list (`EARLY_EVENTS`), passed in, never written again here. */
-export const pageEarlyMoved = (count: number, file: string, early: readonly string[]): string =>
-  `${String(count)} on... attribute${count === 1 ? ' was' : 's were'} moved into ${file}, which sets ${count === 1 ? "it as the element's event handler" : 'them as the event handlers of their elements'}: this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not, and an event fired before the page is read is missed, except ${early.join(', ')}`
+  `${String(count)} on... attribute${count === 1 ? '' : 's'} for the window, <html> or <head> ${count === 1 ? 'was' : 'were'} moved into ${file}, which sets ${count === 1 ? 'it as an event handler' : 'them as event handlers'} (the window's: a listener): this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not, and an event fired before the page is read is missed`
+/** The early file: what `build` made of the `on...=` attributes of every other element, which it sets as each one's first event passes, a copy a script puts in the page included. */
+export const pageEarlyMoved = (count: number, file: string): string =>
+  `${String(count)} on... attribute${count === 1 ? ' was' : 's were'} moved into ${file}, which sets ${count === 1 ? "it as the element's event handler" : 'them as the event handlers of their elements'} as the first event of the element, or of one inside it, passes, a copy that a script puts in the page too: this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not, and a copy that is never put in the page has none`
 export const pageMetaPolicyPatched = (line: number): string =>
   `${at(line)}: the script-src of this meta policy had no 'self', which would refuse the files the scripts were moved to, so 'self' was added`
 export const pageMetaPolicyStrictDynamic = (line: number): string =>

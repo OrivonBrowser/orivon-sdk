@@ -1,53 +1,67 @@
-// The early file: the file a page loads ahead of the first element that fires a load, an error or a media event by itself, and which holds the rows for those
-// events (`isEarly`). An element's first event of its type is dispatched before the handlers file at the end of the body runs, and nothing above the element
-// hears a load or an error, so this file listens on the document in the capture phase, where every element's event passes before the element's own listeners.
-// When the event is one of a row of the element that carries the marker, the row is set on the element then, by the rule of the handlers file (`SET`), and the
-// browser runs it for that very event. A row whose event does not come before the page is read is set when it has been.
-import { CALL, MARKER, SET, rowList } from './page-handlers.ts'
+// The early file: the file a page loads ahead of the first element that holds an `on...=` attribute, and which holds the rows of every element (`isEarly`). An
+// event that an element fires, or that a script fires at it, while the page is still being read comes before the handlers file at the end of the body runs, and a
+// copy of an element that a script puts in the page has no handler of its own, so this file listens on the document in the capture phase, where every event passes
+// before its target's own listeners, for as long as the page lives. When an event passes, the rows of each element of its path that carries the marker are set on
+// that element, by the rule of the handlers file (`SET`), and the browser runs them for that very event. The handlers file tells it, with one event on the document,
+// when the body has been read, and it then sets every row of every marked element that is in the page; DOMContentLoaded does the same for what is left.
+import { CALL, MARKER, READ_EVENT, SET, rowList } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 
 /**
- * The text of the file for the early `rows` of `page`. Each row is set on its element once, as the first event of its type passes or, failing that, when the
- * page has been read (`DOMContentLoaded`); the file keeps a list of what it set or left alone, so a handler that took itself off (`this.onload = null`) is
- * never set again. When the page has been read it takes its listeners off the document, and it leaves no name on the window.
+ * The text of the file for the early `rows` of `page`. Each row is set on its element once, as the first event of its type passes the element or one inside it or,
+ * failing that, when the body has been read; the file keeps what it set or left alone by element in a `WeakMap`, so that an element that leaves the page is
+ * collected, a copy of an element is set at its first event, and a handler that took itself off (`this.onclick = null`) is never set again. It never takes its
+ * listeners off the document, and it leaves no name on the window.
  */
 export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
   const types = [...new Set(rows.map((row) => row.event))]
-  return `// The on... attributes of ${page} for the events an element fires while the page is read, set on the elements marked ${MARKER} as the first event of each passes.
+  return `// The on... attributes of ${page}, set on the elements marked ${MARKER} as the first event of each passes, for as long as the page lives, and on every one of them when the body has been read.
 (function () {
   var rows = [
 ${rowList(rows)}
   ];
   var types = ${JSON.stringify(types)};
-${CALL}${SET}  // What was set or left alone, by element and row: a handler that took itself off is not set again.
-  var done = [];
+  // The rows of each element, by the number of its marker.
+  var byId = new Map();
+  rows.forEach(function (row) {
+    var key = String(row[0]);
+    if (!byId.has(key)) byId.set(key, []);
+    byId.get(key).push(row);
+  });
+${CALL}${SET}  // What was set or left alone, by element and row. A WeakMap lets an element that leaves the page be collected; a copy of an element is another element, so its
+  // rows are set at its first event; a handler that took itself off (this.onclick = null) is never set again.
+  var done = new WeakMap();
   function once (row, target) {
-    for (var i = 0; i < done.length; i++) {
-      if (done[i][0] === target && done[i][1] === row) return;
+    var kept = done.get(target);
+    if (kept === undefined) {
+      kept = [];
+      done.set(target, kept);
     }
-    done.push([target, row]);
+    if (kept.indexOf(row) >= 0) return;
+    kept.push(row);
     set(row, target);
   }
-  // A load or an error does not bubble, so only a listener on the document in the capture phase hears an element's before the element's own listeners do: a
-  // function set now is run for this event.
+  // The rows of one element that carries the marker: for the events of one type, or for every type when none is given.
+  function rowsOf (target, type) {
+    var id = typeof target.getAttribute === 'function' ? target.getAttribute('${MARKER}') : null;
+    var list = id === null ? undefined : byId.get(id);
+    if (list === undefined) return;
+    list.forEach(function (row) {
+      if (type === undefined || row[1] === type) once(row, target);
+    });
+  }
+  // An event passes the document in the capture phase before the listeners of its target, whether or not it bubbles, so the rows of its target and of each element that
+  // holds it are set in time for the browser to run them for this very event.
   function hear (event) {
-    var target = event.target;
-    var id = target && typeof target.getAttribute === 'function' ? target.getAttribute('${MARKER}') : null;
-    if (id === null) return;
-    rows.forEach(function (row) {
-      if (String(row[0]) === id && row[1] === event.type) once(row, target);
-    });
+    for (var node = event.target; node; node = node.parentNode) rowsOf(node, event.type);
   }
-  types.forEach(function (type) { document.addEventListener(type, hear, true); });
-  // The rows whose event did not come before the page was read.
+  types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
+  // Every row of every marked element that is in the page.
   function read () {
-    document.removeEventListener('DOMContentLoaded', read);
-    types.forEach(function (type) { document.removeEventListener(type, hear, true); });
-    rows.forEach(function (row) {
-      var targets = document.querySelectorAll('[${MARKER}="' + row[0] + '"]');
-      for (var i = 0; i < targets.length; i++) once(row, targets[i]);
-    });
+    var all = document.querySelectorAll('[${MARKER}]');
+    for (var i = 0; i < all.length; i++) rowsOf(all[i]);
   }
+  document.addEventListener('${READ_EVENT}', read);
   document.addEventListener('DOMContentLoaded', read);
 })();
 `

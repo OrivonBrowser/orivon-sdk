@@ -1,5 +1,5 @@
-// The `on...=` attributes of a page: which names are event handlers, which of them are for the early file (`page-early.ts`), and the file that sets the others
-// again once the page is read.
+// The `on...=` attributes of a page: which names are event handlers, which of them are for the early file (`page-early.ts`), and the handlers file, which sets the
+// others once the body is read and tells the early file when it has been.
 
 /** The event handler content attributes of HTML, SVG animation and the touch, pointer and clipboard events a page may name. */
 const EVENTS = new Set((
@@ -43,31 +43,23 @@ export interface HandlerRow {
 /** The marker attribute that ties a listener to the element that held the attribute. */
 export const MARKER = 'data-orivon-on'
 
+/** The event the handlers file dispatches on the document when the body has been read, which the early file listens for: a name no page uses, written here and nowhere else. */
+export const READ_EVENT = 'orivon-body-read'
+
 /**
- * The events the early file sets a handler for while the first one passes: the ones a resource or a media element fires by itself while the page is read, so
- * before the file at the end of the body can set anything. A load or an error does not bubble, so a listener on the document in the capture phase is the one
- * place that hears every element's, whatever it is, and none of these bubbles, so the target of the event is always the element that holds the row. By the
- * HTML standard, an element fires on its own:
- *
- *   - `load` and `error`: the resource of an image, a script, a style sheet or a preload link, an iframe, an object, an embed, a track or an SVG image.
- *   - for a media element, as its resource is selected and loaded: `loadstart`, `suspend`, `abort`, `emptied`, `stalled`, `loadedmetadata`, `loadeddata`,
- *     `canplay`, `canplaythrough` and `durationchange`; and, as an element that plays by itself starts and ends: `play`, `playing`, `waiting` and `ended`.
- *
- * Left out: an event a person starts (`click`, `input`, `submit`, `keydown`: a person cannot be quicker than the page); `progress` and `timeupdate`, which
- * repeat for as long as a resource loads or plays, so the next one says what a missed one would have; `seeking`, `seeked`, `pause`, `ratechange`,
- * `volumechange` and `resize`, which a script or a person asks for; and what no resource fires (`toggle` of an open `<details>`, the `focus` of an autofocus
- * control, the events of animations).
+ * Whether nothing can stand ahead of an element of this name. The early file's tag stands ahead of the first element that holds a row, and a script ahead of `<html>`
+ * is ahead of the document, while one ahead of `<head>` makes the parser put the page's own `<head>` tag away, with its attributes: a row of either is the handlers
+ * file's, set once the body is read.
  */
-export const EARLY_EVENTS: readonly string[] = [
-  'load', 'error', 'abort', 'loadstart', 'suspend', 'emptied', 'stalled', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange',
-  'play', 'playing', 'waiting', 'ended'
-]
+export const noPlaceAhead = (tag: string): boolean => tag === 'html' || tag === 'head'
 
-/** Whether an element of this name fires none of the events of `EARLY_EVENTS` by itself: `<html>` and `<head>` are neither a resource nor a media element. */
-export const firesNothing = (tag: string): boolean => tag === 'html' || tag === 'head'
-
-/** Whether a row of an element named `tag` is for the early file: one of an element that fires its event by itself, never of the window (`<body onload>` is the window's). */
-export const isEarly = (row: HandlerRow, tag: string): boolean => !row.window && EARLY_EVENTS.includes(row.event) && !firesNothing(tag)
+/**
+ * Whether a row is for the early file: one of an element, whatever its event, that something can stand ahead of. A click or an input is as quick as a script that
+ * fires it while the page is read, and the file at the end of the body is not, so every such row is the early file's, which listens on the document in the capture
+ * phase for as long as the page lives and sets a row as the first event of its type passes the element or one inside it. A row of the window (`<body onload>`) is a
+ * listener of the handlers file, with the standard's result rules.
+ */
+export const isEarly = (row: HandlerRow, tag: string): boolean => !row.window && !noPlaceAhead(tag)
 
 /** What a browser does with the result of an event handler: the event is cancelled when it is false, and nothing else is done with it. */
 export const CALL = `  // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event.
@@ -115,25 +107,29 @@ const parametersOf = (row: HandlerRow): string => (row.window && row.event === '
 export const rowList = (rows: readonly HandlerRow[]): string =>
   rows.map((row) => `    [${String(row.id)}, ${JSON.stringify(row.event)}, ${String(row.window)}, function (${parametersOf(row)}) {\n${row.code}\n    }]`).join(',\n')
 
+/** What the handlers file does for the early file: one event on the document, which the early file listens for. */
+const TELL = `document.dispatchEvent(new Event('${READ_EVENT}'));`
+
 /**
  * The file that sets the rows of a page that are not for the early file once the page is read, as a browser had set its attribute: `this`, `event`, the result
  * a handler returns and a later assignment to the property work as they did; the attribute's scope chain (`document`, the form and the element as bare names)
- * is not kept.
+ * is not kept. With `tellsEarlyFile` it also tells the early file the body has been read, with one event on the document, which is all it holds when it has no row.
  *
- *   - A row of an element becomes the element's own event handler (`element.onclick = function`), with no wrapper, so a browser applies its rules to it:
- *     `this.onerror = null` inside it detaches it, and a function a script assigns later replaces it. When a script of the page assigned a function before
- *     this file ran (which, by a browser's rules, replaced the attribute's handler), the row is left alone; when the element has no property of that name, or
- *     it reads neither null nor a function (a form's control of that name), the row is attached as a listener. What the file cannot tell: a null a script set
- *     on purpose before it ran is a property no script touched, so that row is attached.
+ *   - A row of an element (of `<html>` or `<head>`) becomes the element's own event handler (`element.onclick = function`), with no wrapper, so a browser applies
+ *     its rules to it: `this.onerror = null` inside it detaches it, and a function a script assigns later replaces it. When a script of the page assigned a
+ *     function before this file ran (which, by a browser's rules, replaced the attribute's handler), the row is left alone; when the element has no property of that
+ *     name, or it reads neither null nor a function (a form's control of that name), the row is attached as a listener. What the file cannot tell: a null a script
+ *     set on purpose before it ran is a property no script touched, so that row is attached.
  *   - A row of the window (`<body onload>`) stays a listener: the head may have assigned `window.onload` before the body was read and the body may assign it
  *     after, which a file at the end of the body cannot tell, and a listener loses neither. It cannot tell either which of the window's handlers a browser would
  *     have kept. What a listener returns is treated as a browser treats the window's: see `CALL_WINDOW`.
  *
- * An event that an element fired before this file ran is missed, which is why a row for one of `EARLY_EVENTS` is the early file's (`earlyFile`).
+ * An event that fired at an element of one of these rows before this file ran is missed: the rows of every other element are the early file's (`earlyFile`).
  */
-export function listenerFile (page: string, rows: readonly HandlerRow[]): string {
+export function listenerFile (page: string, rows: readonly HandlerRow[], tellsEarlyFile = false): string {
+  if (rows.length === 0 && tellsEarlyFile) return `// The body of ${page} has been read: the early file sets its rows on every element that is in the page.\n${TELL}\n`
   const special = rows.some((row) => row.window && (row.event === 'error' || row.event === 'beforeunload'))
-  return `// The on... attributes of ${page}, set on the elements marked ${MARKER}.
+  return `// The on... attributes of ${page}, set on the elements marked ${MARKER}${tellsEarlyFile ? ', and the event that tells the early file the body has been read' : ''}.
 (function () {
   var rows = [
 ${rowList(rows)}
@@ -142,6 +138,6 @@ ${special ? CALL_WINDOW : CALL}${SET}  rows.forEach(function (row) {
     var targets = row[2] ? [window] : document.querySelectorAll('[${MARKER}="' + row[0] + '"]');
     for (var i = 0; i < targets.length; i++) set(row, targets[i]);
   });
-})();
+${tellsEarlyFile ? `  ${TELL}\n` : ''}})();
 `
 }

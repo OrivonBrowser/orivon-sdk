@@ -1,7 +1,8 @@
 // The files `build` writes for the handlers of an element that fires an event by itself while the page is read (a load, an error, a media event), run against a
-// stand-in browser (`page-stand.ts`) at the places their tags stand: the early file, ahead of the first such element, sets each row as its element's event
-// handler while the first event of its type passes, and the handlers file at the end of the body holds the rows of the other events. The page is fitted by
-// `fitPage`, so the files are the ones `build` writes. A handler runs once for each event, with the element as `this` and as `event.target`.
+// stand-in browser (`page-stand.ts`) at the places their tags stand: the early file, ahead of the first element that holds a row, sets each row as its element's event
+// handler while the first event of its type passes, and the handlers file at the end of the body tells it the body has been read. The page is fitted by
+// `fitPage`, so the files are the ones `build` writes. A handler runs once for each event, with the element as `this` and as `event.target`. The handlers of the
+// events a person or a script starts are in `bundle-page-heard.test.ts`.
 import { describe, expect, it } from 'vitest'
 import { RECORD, StandPage, written } from './page-stand.ts'
 import type { ElementOptions, Stand, StandEvent } from './page-stand.ts'
@@ -145,12 +146,13 @@ describe.each(KINDS)('a $event handler on $name', (kind) => {
     expectEvents(page, [fired])
   })
 
-  it('leaves the document with none of the early file\'s listeners, and the window with no name of it, once the page has been read', () => {
+  it('leaves the document with the early file\'s listeners for as long as the page lives, and the window with no name of it', () => {
     const { page, element, end } = start(kind)
-    expect(page.document.held()).toBeGreaterThan(0)
+    const before = page.document.held()
+    expect(before).toBeGreaterThan(0)
     element.dispatch(kind.event)
     end()
-    expect(page.document.held()).toBe(0)
+    expect(page.document.held()).toBe(before)
     expect(Object.keys(page.window)).toEqual(Object.keys(new StandPage().window))
   })
 
@@ -261,21 +263,21 @@ describe('the early file, as a browser reads the page', () => {
   })
 })
 
-describe('a handler of the page that is not for an event an element fires by itself', () => {
-  it('is for the handlers file alone: a click is heard once the file has run, and a page that holds only it has no early file', () => {
+describe('a handler of the page for an event a person or a script starts', () => {
+  it('is the early file\'s too: a click is heard from the first one, and a page that holds only it has the early file and the handlers file that tells it', () => {
     const files = written(`<body><button onclick="${RECORD}">Go</button></body>`)
-    expect(files.ahead).toBeUndefined()
+    expect(files.ahead).toBeDefined()
+    expect(files.end).toContain('dispatchEvent')
     const page = new StandPage()
+    page.runText(files.ahead)
     const button = page.element(1)
-    button.dispatch('click')
+    const first = button.dispatch('click')
     page.runText(files.end)
-    expect(page.seen).toHaveLength(0)
-    button.dispatch('click')
-    button.dispatch('click')
-    expect(page.seen.map((ran) => ran.event.type)).toEqual(['click', 'click'])
+    const second = button.dispatch('click')
+    expect(page.seen.map((ran) => ran.event)).toEqual([first, second])
   })
 
-  it('is not hurt by an early row on the same element: both are set, each from its own file', () => {
+  it('is set, with an early row on the same element, by the early file: each when its event passes', () => {
     const files = written(`<body><img src="a.png" onerror="${RECORD}" onclick="${RECORD}"></body>`)
     const page = new StandPage()
     page.runText(files.ahead)
