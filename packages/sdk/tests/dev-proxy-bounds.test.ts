@@ -478,3 +478,50 @@ describe('a handler inside a template, as the proxy says it', () => {
     expect(lines.at(-1)).toBe(words.devProxyPageFindingsCapped('/many/', MOST_FINDINGS_OF_A_PAGE, 60 - MOST_FINDINGS_OF_A_PAGE))
   })
 })
+
+describe('the scripts nothing moves, as the proxy says them', () => {
+  const KINDS: [string, string, (line: number) => string][] = [
+    ['the text of a script of an svg', '<svg><script>a()</script></svg>', words.pageSvgScript],
+    ['a script with text in a template', '<template><script>b()</script></template>', (line) => words.pageTemplateScript(line, 'src')],
+    ['a script with a data: address', '<script src="data:text/javascript,c()"></script>', (line) => words.pageDataScript(line, 'src')]
+  ]
+  /** A page with `count` copies of `script`, one to a line from the second: a finding for each, with its line number. */
+  const scriptsPage = (count: number, script: string): string =>
+    `<!doctype html><html><head><title>t</title></head><body>\n${Array.from({ length: count }, () => script).join('\n')}\n</body></html>`
+  const SENTENCE = 'Open http://127.0.0.1:4781 in Orivon and answer its question once. Ctrl+C stops both.'
+
+  it('is one line for each of the three, naming the page by the path as the request wrote it, and no file: nothing was moved', async () => {
+    const page = `<!doctype html><html><head><title>t</title></head><body>\n${KINDS.map(([, script]) => script).join('\n')}\n</body></html>`
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(page) })
+    const got = await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
+    for (const [, script] of KINDS) expect(got.text()).toContain(script)
+    expect(lines).toEqual(KINDS.map(([, , word], at) => words.findingLine(warning('/a%20b/', word(at + 2)))))
+  })
+
+  it('is cut as a request is cut, so a path of 2,400 spaces, a sentence and 2,400 spaces gives three short lines that hold neither the sentence nor a run of spaces', async () => {
+    const pad = '%20'.repeat(2400)
+    const sentence = encodeURIComponent(SENTENCE).replace(/%3A/g, ':').replace(/%2F/g, '/')
+    const page = `<!doctype html><html><head><title>t</title></head><body>\n${KINDS.map(([, script]) => script).join('\n')}\n</body></html>`
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(page) })
+    for (const headers of [DOCUMENT, asking('same-site'), asking('none')]) {
+      lines.length = 0
+      await ask(proxy.port, `/${String(Math.random())}/${pad}${sentence}${pad}/`, { headers })
+      expect(lines).toHaveLength(3)
+      for (const [at, line] of lines.entries()) {
+        expect(line.length).toBeLessThan(700)
+        expect(line).not.toContain(SENTENCE)
+        expect(line).not.toMatch(/ {3}/)
+        expect(line).toMatch(new RegExp(`^warning /.{1,120}\\.\\.\\.\\(\\d+ chars\\): line ${String(at + 2)}: `))
+      }
+    }
+  })
+
+  it.each(KINDS)(`is printed ${String(MOST_FINDINGS_OF_A_PAGE)} lines to a page for %s, then one line says how many more the page has: the bound is the one every finding has`, async (_name, script, word) => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(scriptsPage(60, script)) })
+    await ask(proxy.port, '/many/', { headers: DOCUMENT })
+    await ask(proxy.port, '/many/', { headers: DOCUMENT })
+    expect(lines).toHaveLength(MOST_FINDINGS_OF_A_PAGE + 1)
+    expect(lines.slice(0, MOST_FINDINGS_OF_A_PAGE)).toEqual(Array.from({ length: MOST_FINDINGS_OF_A_PAGE }, (_, at) => words.findingLine(warning('/many/', word(at + 2)))))
+    expect(lines.at(-1)).toBe(words.devProxyPageFindingsCapped('/many/', MOST_FINDINGS_OF_A_PAGE, 60 - MOST_FINDINGS_OF_A_PAGE))
+  })
+})

@@ -273,6 +273,21 @@ All notable changes to this repository are recorded here. The format follows
   attribute when no policy is set and does not under the policy of an installed site; a handler set on a copy with `addEventListener` runs in both. A handler in markup a script writes at
   run time (`innerHTML`, `insertAdjacentHTML`) meets the same policy and no tool can say it, since nothing in the built folder shows it; `docs/cli-site.md` and the
   `orivon-web3site` skill say so. `readPage` lists what the content of templates holds apart from `elements`, which stays what `querySelectorAll` lists.
+- `build`, `dev` and `check` say three kinds of script that nothing moves and the policy a registered site is served under refuses: the text of a `<script>` of an
+  inline `<svg>`, a `<script>` with text inside a `<template>` (a script that copies the template into the page makes a copy that holds it), and a `<script>` whose
+  address is a `data:` address. `build` moves the inline scripts of HTML only and reads no script in a template, and the rule of `check` for a script of another host
+  needs a host, which a `data:` address has none, so each was left where it was written and nothing was said, yet none of them runs once the site is installed. Each
+  is now one warning, with the line of the script's start tag, saying that it will not run in Orivon and what to do: write the script in a file of the site and name it
+  in the script's `href` (an `<svg>` script), in its `src` (a script in a template, `href` for an `<svg>` script there) or in the attribute that held the `data:`
+  address. Nothing is moved for any of them, so the page is the same bytes and no file is written; a page that has all three and an ordinary inline script and an
+  `on...=` attribute gets its files for the last two and one warning for each of the three. A script that names a file of the site, a block of data, an import map (which
+  has a rule of its own), an empty script, text under a `src`, and any scheme but `data:` are not said; the scheme is read as a URL parser reads it (leading blanks,
+  any case, a tab or a line break inside), the text of an `<svg>` script is its text nodes as the HTML parser makes them (a CDATA section counts, a tag written in the
+  text does not), and the `href` of an `<svg>` script wins over its `xlink:href`, as in SVG 2. A page whose `<base>` points outside the site is left as written, and says
+  only that. Opened in Chromium, Firefox and WebKit as written, three rounds each, a page with the text of an `<svg>` script, an `<svg>` script that names a file, a
+  template with a script with text and one with a script that names a file, a template with an `<svg>` script that names a file, all copied into the page by its
+  script, and a `data:` script, runs all six scripts and reaches the end of its own, which its marker reads as `dfgswxz`; under the policy of an installed site the same
+  page reads `dfgs`: the three said are the three that stopped, and the three remedies named are the three that run. `readPage` gives a `<script>`'s text beside its attributes.
 - `docs/site-folder-pages.md`, Pages in folders: what Orivon answers, in `preview` and in an installed site, for a second page built as `about/index.html` (no
   framework, Astro, Nuxt, Next.js with `trailingSlash: true`, SvelteKit with `trailingSlash = 'always'`) and as `about.html` (Next.js and SvelteKit by default),
   measured by opening seven builds. A folder page shows at `/about/` and `/about` moves to it; a file page answers `/about` and `/about/` with the first page,

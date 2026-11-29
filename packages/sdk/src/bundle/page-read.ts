@@ -7,6 +7,7 @@ import type { DefaultTreeAdapterMap } from 'parse5'
 type ParsedNode = DefaultTreeAdapterMap['node']
 type ParsedElement = DefaultTreeAdapterMap['element']
 type ParsedTemplate = DefaultTreeAdapterMap['template']
+type ParsedText = DefaultTreeAdapterMap['textNode']
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
 
@@ -35,6 +36,11 @@ export interface PageElement {
    * with the start tag.
    */
   anchor: number | undefined
+  /**
+   * For a `<script>`, whatever its namespace: the data of its text nodes joined, which is the code a browser runs, a CDATA section of an `<svg>` included. The parser
+   * makes an element of a tag written in the text of a script of an `<svg>`, and such an element is no text. Undefined for any other element.
+   */
+  text: string | undefined
 }
 
 export interface ReadPage {
@@ -87,7 +93,8 @@ function readElement (node: ParsedElement): PageElement {
     spans,
     open: open === undefined ? undefined : { start: open.startOffset, end: open.endOffset },
     close: close === undefined ? undefined : { start: close.startOffset, end: close.endOffset },
-    anchor: open === undefined ? undefined : anchorOf(node)
+    anchor: open === undefined ? undefined : anchorOf(node),
+    text: node.tagName === 'script' ? node.childNodes.map((child) => (child.nodeName === '#text' ? (child as ParsedText).value : '')).join('') : undefined
   }
 }
 

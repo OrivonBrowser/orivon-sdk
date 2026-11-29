@@ -173,8 +173,12 @@ describe('a script of another host', () => {
 
   it('leaves a file of the site, in any way it is written, and a script that is no code, alone', () => {
     const body = ['./a.js', 'a.js', '/a.js', '../a.js', 'sub/a.js', '?v=1', '#x', ''].map((src) => `<script src="${src}"></script>\n`).join('') +
-      '<script type="text/plain" src="https://cdn.example/a.js"></script>\n<script type="application/json" src="https://cdn.example/a.json"></script>\n<script src="data:text/javascript,1"></script>\n'
+      '<script type="text/plain" src="https://cdn.example/a.js"></script>\n<script type="application/json" src="https://cdn.example/a.json"></script>\n'
     expect(findings({ 'index.html': page(body) })).toEqual([])
+  })
+
+  it('leaves a data: address to its own warning, which is no problem of another host: it names none', () => {
+    expect(findings({ 'index.html': page('<script src="data:text/javascript,1"></script>\n') })).toEqual([warning('index.html', words.pageDataScript(8, 'src'))])
   })
 
   it('leaves a script of an svg, which is no <script> of the page, and a link that only preloads one', () => {

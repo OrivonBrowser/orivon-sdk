@@ -51,7 +51,11 @@ export function readsCurrentScript (text: string): boolean {
 /** A script that asks where it was loaded from, which is now the file it was moved to. */
 export const readsImportMeta = (text: string): boolean => /\bimport\s*\.\s*meta\b/.test(text)
 
-/** Whether an address is a `javascript:` one, as a URL parser reads it: leading control characters and spaces go, and so do tabs and line breaks anywhere. */
-export function isJavascriptAddress (value: string): boolean {
-  return /^javascript:/i.test(value.replace(/^[\u0000- ]+/, '').replace(/[\t\n\r]/g, ''))
-}
+/** An address as a URL parser reads its start: leading control characters and spaces go, and so do tabs and line breaks anywhere. */
+const asParsed = (value: string): string => value.replace(/^[\u0000- ]+/, '').replace(/[\t\n\r]/g, '')
+
+/** Whether an address is a `javascript:` one, as a URL parser reads it. */
+export const isJavascriptAddress = (value: string): boolean => /^javascript:/i.test(asParsed(value))
+
+/** Whether an address is a `data:` one, as a URL parser reads it. */
+export const isDataAddress = (value: string): boolean => /^data:/i.test(asParsed(value))
