@@ -5,6 +5,7 @@
 import { createServer as createNet } from 'node:net'
 import type { Socket } from 'node:net'
 import { describe, expect, it } from 'vitest'
+import { markerOf } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { startDevProxy } from '../src/dev/proxy.ts'
 import { MOST_FINDINGS_OF_A_PAGE, MOST_LINES_OF_A_KIND, MOST_NEAR_PAGES, MOST_PAGES, MOST_UNREACHED, boundedLines, fileNamesShown, pageFindings } from '../src/dev/proxy-log.ts'
@@ -16,9 +17,9 @@ import type { Answer } from './dev-proxy-support.ts'
 
 const HTML = { 'content-type': 'text/html; charset=utf-8' }
 const IMPORT_MAP = '<!doctype html><html><head><script type="importmap">{"imports":{}}</script></head><body></body></html>'
-/** A page whose handler is the window's: the handlers file's alone, one file and one line. */
+/** A page whose handler is the window's: the early file, one file and one line. */
 const HANDLER = '<!doctype html><html><head><title>t</title></head><body onload="go()">x</body></html>'
-/** A page whose handler is an element's, and one that has the window's too: the first has the early file and the handlers file that only tells it the body was read, and says one line; the second says two. */
+/** A page whose handler is an element's, and one that has the window's too: each has the one early file and says one line, which counts the attributes moved. */
 const EARLY = '<!doctype html><html><head><title>t</title></head><body><img src="a.png" onerror="go()"></body></html>'
 const BOTH = '<!doctype html><html><head><title>t</title></head><body onload="go()"><img src="a.png" onerror="go()"></body></html>'
 const FINDING = words.pageImportMap(1)
@@ -39,25 +40,24 @@ describe('the file a page\'s handlers were moved into, as a line names it', () =
     const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(HANDLER) })
     await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
     const file = fitPage(HANDLER, 'a b/index.html', { form: 'relative' }).files[0]?.path as string
-    expect(file).toMatch(/^a b\/index\.handlers\.[0-9a-f]{12}\.js$/)
-    expect(lines).toEqual([words.findingLine(hint('/a%20b/', words.pageHandlersMoved(1, written(file))))])
+    expect(file).toMatch(/^a b\/index\.early\.[0-9a-f]{12}\.js$/)
+    expect(lines).toEqual([words.findingLine(hint('/a%20b/', words.pageEarlyMoved(1, written(file))))])
   })
 
-  it('is shown the same for the early file, which has its line though the handlers file that tells it is written beside it, and for a page whose handlers file holds the window\'s too, one line for each', async () => {
-    for (const [html, kinds] of [[EARLY, ['early']], [BOTH, ['early', 'handlers']]] as const) {
+  it('is shown the same for a page that holds an element\'s handler, and for one that holds the window\'s too: one file and one line, which counts the attributes', async () => {
+    for (const [html, count] of [[EARLY, 1], [BOTH, 2]] as const) {
       const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(html) })
       await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
       const files = fitPage(html, 'a b/index.html', { form: 'relative' }).files.map((one) => one.path)
-      expect(files).toHaveLength(2)
-      const of = (kind: string): string => written(files.find((path) => path.includes(`.${kind}.`)) as string)
-      expect(lines).toEqual(kinds.map((kind) => words.findingLine(hint('/a%20b/', kind === 'early' ? words.pageEarlyMoved(1, of('early')) : words.pageHandlersMoved(1, of('handlers'))))))
+      expect(files).toHaveLength(1)
+      expect(lines).toEqual([words.findingLine(hint('/a%20b/', words.pageEarlyMoved(count, written(files[0] as string))))])
     }
   })
 
-  it('is cut as a request is cut, so a path of 2,400 spaces, a sentence and 2,400 spaces gives one short line for each file the sentence is not in', async () => {
+  it('is cut as a request is cut, so a path of 2,400 spaces, a sentence and 2,400 spaces gives one short line, and the sentence is not in it', async () => {
     const pad = '%20'.repeat(2400)
     const sentence = encodeURIComponent(SENTENCE).replace(/%3A/g, ':').replace(/%2F/g, '/')
-    for (const [html, count] of [[HANDLER, 1], [EARLY, 1], [BOTH, 2]] as const) {
+    for (const [html, count] of [[HANDLER, 1], [EARLY, 1], [BOTH, 1]] as const) {
       const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(html) })
       for (const headers of [DOCUMENT, asking('same-site'), asking('none')]) {
         lines.length = 0
@@ -526,7 +526,7 @@ describe('a handler inside a template that a script copies, as the proxy says it
   it('is the line of the early file and the one of the templates, the first naming the file as the request wrote the path, and the page without the attribute', async () => {
     const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(templatesPage(2)) })
     const got = await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
-    expect(got.text()).toContain('<template><button data-orivon-on="1">x</button></template>')
+    expect(got.text()).toContain(`<template><button data-orivon-on="${markerOf([{ event: 'click', window: false, code: 'go()' }])}">x</button></template>`)
     expect(got.text()).not.toContain('onclick')
     const early = fitPage(templatesPage(2), 'a b/index.html', { form: 'relative' }).files.find((one) => /\.early\./.test(one.path))?.path as string
     expect(lines).toEqual([

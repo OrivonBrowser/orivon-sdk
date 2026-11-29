@@ -23,7 +23,7 @@ describe('what a page\'s reading leaves out as the SDK\'s own', () => {
   ])('the two scripts, the link and the moved files in the form and place build writes them, %s', (_name, path, up) => {
     const folder = path.slice(0, path.lastIndexOf('/') + 1)
     const stem = path.slice(path.lastIndexOf('/') + 1).replace(/\.html$/, '')
-    const moved = up === '/' ? `/${folder}${stem}.inline.${HASH}.js` : `./${stem}.handlers.${HASH}.js`
+    const moved = up === '/' ? `/${folder}${stem}.inline.${HASH}.js` : `./${stem}.early.${HASH}.js`
     const text = `<head><script src="${up}orivon-gate/core.js"></script><script src="${up}orivon-gate/gate.js"></script><link rel="orivon-manifest" href="${up}.well-known/orivon.json"><script src="${moved}"></script><script src="${up}app.js"></script></head>`
     expect(addresses(text, path)).toEqual([`${up}app.js`])
     expect(pageReferences(text, { path, own: true }).references).toHaveLength(5)
@@ -32,7 +32,8 @@ describe('what a page\'s reading leaves out as the SDK\'s own', () => {
   it.each([
     ['a script of another host named like a moved file', '<script src="https://cdn.example/app.inline.0123456789ab.js"></script>', 'https://cdn.example/app.inline.0123456789ab.js'],
     ['a script of any host named like a moved file, written without a scheme', '<script src="//cdn.example/index.inline.0123456789ab.js"></script>', '//cdn.example/index.inline.0123456789ab.js'],
-    ['a module preload of another host named like a handlers file', '<link rel="modulepreload" href="https://cdn.example/x.handlers.0123456789ab.js">', 'https://cdn.example/x.handlers.0123456789ab.js'],
+    ['a module preload of another host named like an early file', '<link rel="modulepreload" href="https://cdn.example/x.early.0123456789ab.js">', 'https://cdn.example/x.early.0123456789ab.js'],
+    ['a script named like a moved file of a kind build writes none of', '<script src="./index.handlers.0123456789ab.js"></script>', './index.handlers.0123456789ab.js'],
     ['a script of another host named like the visitor page\'s', '<script src="https://cdn.example/orivon-gate/gate.js"></script>', 'https://cdn.example/orivon-gate/gate.js'],
     ['the page\'s own relative orivon-gate/gate.js, when build writes ../ before it', '<script src="orivon-gate/gate.js"></script>', 'orivon-gate/gate.js'],
     ['a ./ before the visitor page\'s script, which build does not write', '<script src="./orivon-gate/core.js"></script>', './orivon-gate/core.js'],

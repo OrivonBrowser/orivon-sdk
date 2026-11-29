@@ -45,21 +45,12 @@ export interface PageElement {
 
 /** An element inside a `<template>`: what the page's `templated` list holds. */
 export interface TemplatedElement extends PageElement {
-  /** The outermost `<template>` of HTML that holds it, which is an element of the page (`ReadPage.elements`): a tag placed ahead of it is ahead of every copy of the content. */
-  outer: PageElement
   /**
    * Whether a template that holds it declares a shadow root (`shadowrootmode` `open` or `closed`, as the standard reads the keyword): the browser makes the content of
    * such a template the shadow tree of the element that holds it while the page is read, so no script copies it.
    */
   declared: boolean
 }
-
-/**
- * Where the early file stands for the `on...=` attributes of an element inside a template, which is ahead of the outermost template that holds it, or undefined
- * when they stay where they are written: a template that declares a shadow root is copied by no script, and a template with no place for a script ahead of it
- * has none for the file either.
- */
-export const earlyPlaceOf = (element: TemplatedElement): number | undefined => (element.declared ? undefined : element.outer.anchor)
 
 export interface ReadPage {
   /** Document order, as `querySelectorAll` lists them, each start tag the page writes once (not the copy the parser makes of a formatting element). The content of a `<template>` is not in it: it is inert. */
@@ -147,9 +138,8 @@ const declaresShadow = (node: ParsedTemplate): boolean => node.attrs.some((attri
 /** What a node holds: its children, or for a template the children of its content. */
 const childrenOf = (node: ParsedNode): ParsedNode[] => (isTemplate(node) ? node.content.childNodes : 'childNodes' in node ? node.childNodes : [])
 
-/** What the elements of a template's content are held by: the outermost template of the chain, and whether any template of it declares a shadow root. */
+/** What the elements of a template's content are held by: whether any template of the chain declares a shadow root. */
 interface Holder {
-  outer: PageElement
   declared: boolean
 }
 
@@ -167,7 +157,7 @@ export function readPage (text: string): ReadPage {
     const element = 'tagName' in node ? readElement(node) : undefined
     const children = childrenOf(node)
     const inside: Holder | undefined = isTemplate(node) && element !== undefined
-      ? { outer: holder?.outer ?? element, declared: (holder?.declared ?? false) || declaresShadow(node) }
+      ? { declared: (holder?.declared ?? false) || declaresShadow(node) }
       : holder
     for (let at = children.length - 1; at >= 0; at -= 1) stack.push({ node: children[at] as ParsedNode, holder: inside })
     if (element === undefined || !('tagName' in node)) continue
@@ -178,7 +168,7 @@ export function readPage (text: string): ReadPage {
       written.add(start)
     }
     if (holder !== undefined) {
-      templated.push({ ...element, outer: holder.outer, declared: holder.declared })
+      templated.push({ ...element, declared: holder.declared })
       continue
     }
     elements.push(element)

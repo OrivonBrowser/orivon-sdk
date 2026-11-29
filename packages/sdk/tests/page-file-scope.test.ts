@@ -1,9 +1,10 @@
 // What a bare name in the code of a moved `on...=` attribute reaches. A browser compiles an attribute in the scopes of its element, its form and the document, over the
 // page's global scope, so `done()`, `read()`, `set('dark')` and `call()` are the page's own functions when the page defines them. The functions of the rows are made at the
 // top level of the file and handed to the file's own function, so no name the file declares stands between a row's code and the page's globals, and the code can read or
-// change nothing of the file's state.
+// change nothing of the file's state. The file is one for the elements and the window of the page, so the same names are tried on an element, on `<html>` and on the window.
 import { describe, expect, it } from 'vitest'
-import { StandErrorEvent, StandPage, written } from './page-stand.ts'
+import { StandErrorEvent } from './page-stand.ts'
+import { StandPage, written } from './page-stand-page.ts'
 import type { Stand } from './page-stand.ts'
 
 /** What the function of a row takes: its own parameters (the window's error handler has five), which are the row's and not the file's. */
@@ -25,50 +26,46 @@ function declared (text: string): string[] {
   return [...names].sort()
 }
 
-/** A kind of file, as the page that makes it, the file's text in `written`, and the two events the page's two rows are for, in the order they are fired. */
+/** A kind of page, the page that makes it, and the two events the page's two rows are for, in the order they are fired. */
 interface Kind {
   /** A page whose first row holds `first` and whose second holds `second`. */
   page: (first: string, second: string) => string
-  /** Where the file with the rows is: the early file stands ahead, the handlers file at the end. */
-  file: 'ahead' | 'end'
+  /** How many elements of the page carry a marker, which the stand makes. */
+  elements: number
   /** Fires the event of the first or of the second row; the elements are the marked ones of the page, in order. */
   fire: (page: StandPage, elements: Stand[], step: 0 | 1) => void
 }
 
-/** The early file (two buttons), the handlers file for `<html>` (two events of one element), and the handlers file of a page that holds the window's error handler, which has a `call` of its own. */
-const KINDS: Record<'early' | 'handlers' | 'window', Kind> = {
-  early: {
+/** Two buttons, `<html>` (two events of one element), and a page that holds the window's error handler, which has a `call` of its own. */
+const KINDS: Record<'buttons' | 'html' | 'window', Kind> = {
+  buttons: {
     page: (first, second) => `<body><button onclick="${first}">a</button><button onclick="${second}">b</button></body>`,
-    file: 'ahead',
+    elements: 2,
     fire: (_page, elements, step) => { elements[step]?.dispatch('click') }
   },
-  handlers: {
+  html: {
     page: (first, second) => `<html onclick="${first}" ondblclick="${second}"><head></head><body><p>x</p></body></html>`,
-    file: 'end',
+    elements: 1,
     fire: (_page, elements, step) => { elements[0]?.dispatch(step === 0 ? 'click' : 'dblclick') }
   },
   window: {
     page: (first, second) => `<html><head></head><body onerror="${first}" onload="${second}"><p>x</p></body></html>`,
-    file: 'end',
+    elements: 1,
     fire: (page, _elements, step) => { page.window.dispatch(step === 0 ? 'error' : 'load', step === 0 ? new StandErrorEvent() : undefined) }
   }
 }
 
 const NOTHING = 'void 0'
-const SAMPLES = Object.fromEntries(Object.entries(KINDS).map(([name, kind]) => {
-  const files = written(kind.page(NOTHING, NOTHING))
-  return [name, (kind.file === 'ahead' ? files.ahead : files.end) ?? '']
-})) as Record<keyof typeof KINDS, string>
+const SAMPLES = Object.fromEntries(Object.entries(KINDS).map(([name, kind]) => [name, written(kind.page(NOTHING, NOTHING)).early ?? ''])) as Record<keyof typeof KINDS, string>
 
-/** The page of `kind` with the two rows' code, its files run as script tags once its globals are set by `globals`, and then the events of the rows fired as far as `steps` says; the page, and its elements. */
+/** The page of `kind` with the two rows' code, its file run as a script tag once its globals are set by `globals`, and then the events of the rows fired as far as `steps` says; the page. */
 function run (kind: keyof typeof KINDS, first: string, second: string, steps: 1 | 2, globals: (page: StandPage) => void = () => undefined): StandPage {
   const how = KINDS[kind]
   const files = written(how.page(first, second))
   const page = new StandPage()
   globals(page)
-  const elements = kind === 'early' ? [page.element(1), page.element(2)] : [page.element(1)]
-  page.runScript(files.ahead)
-  page.runScript(files.end)
+  const elements = files.markers.slice(0, how.elements).map((marker) => page.element(marker))
+  page.runScript(files.early)
   page.readParsed()
   for (const step of [0, 1] as const) if (step < steps) how.fire(page, elements, step)
   return page
@@ -76,13 +73,13 @@ function run (kind: keyof typeof KINDS, first: string, second: string, steps: 1 
 
 describe('the names the files declare, as they are read from the files', () => {
   it('are the ones the files hold, so that a list that reads none is no list', () => {
-    expect(declared(SAMPLES.early)).toEqual(expect.arrayContaining(['rows', 'types', 'byId', 'call', 'set', 'done', 'once', 'rowsOf', 'hear', 'read']))
-    expect(declared(SAMPLES.handlers)).toEqual(expect.arrayContaining(['rows', 'call', 'set']))
-    expect(declared(SAMPLES.window)).toEqual(expect.arrayContaining(['rows', 'call', 'set', 'value']))
+    expect(declared(SAMPLES.buttons)).toEqual(expect.arrayContaining(['rows', 'types', 'byMarker', 'call', 'set', 'key', 'done', 'once', 'rowsOf', 'hear', 'sweep', 'take', 'look', 'observer']))
+    expect(declared(SAMPLES.html)).toEqual(declared(SAMPLES.buttons))
+    expect(declared(SAMPLES.window)).toEqual(declared(SAMPLES.buttons))
   })
 })
 
-describe.each(['early', 'handlers', 'window'] as const)('a bare name in the code of a row, in the %s file', (kind) => {
+describe.each(['buttons', 'html', 'window'] as const)('a bare name in the code of a row, on %s', (kind) => {
   const names = declared(SAMPLES[kind])
 
   it.each(names)('reaches the page\'s own %s, which the page defines as a global, and not the file\'s', (name) => {
@@ -107,8 +104,7 @@ describe.each(['early', 'handlers', 'window'] as const)('a bare name in the code
     const files = written(KINDS[kind].page(NOTHING, NOTHING))
     const page = new StandPage()
     const before = Object.keys(page.globals).sort()
-    page.runScript(files.ahead)
-    page.runScript(files.end)
+    page.runScript(files.early)
     expect(Object.keys(page.globals).sort()).toEqual(before)
   })
 })

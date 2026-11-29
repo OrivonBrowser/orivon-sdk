@@ -81,7 +81,7 @@ describe('a page at an address that holds a control character, U+2028 or U+2029'
     for (const path of ['/a%20b/', '/caf%C3%A9/page', '/deep/er/index.html', '/x%7Ey']) {
       const { proxy } = await front((_req, res) => { res.writeHead(200, HTML).end(PAGE) })
       const got = await ask(proxy.port, path, { headers: DOCUMENT })
-      expect(got.text(), path).toContain('data-orivon-on="1"')
+      expect(got.text(), path).toMatch(/data-orivon-on="[0-9a-f]{16}"/)
     }
   })
 })

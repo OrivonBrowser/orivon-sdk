@@ -1,10 +1,10 @@
 // fitPage and an `on...=` attribute inside a `<template>`: the content of a template is inert, and a script that copies it into the page makes a copy that carries the
-// marker, so the attribute is taken as any element's is, and the early file, which stands ahead of the outermost template that holds it, sets its row as the first
-// event of the copy passes (`page-early.test.ts` holds that). One in a template that declares a shadow root is the exception: no script copies that template, so it is
-// said, one warning for each attribute, and left where it is written.
+// marker, so the attribute is taken as any element's is, and the early file, which stands in the head like any page's, sets its row for the copy (`page-early.test.ts` holds
+// that). One in a template that declares a shadow root is the exception: no script copies that template, so it is said, one warning for each attribute, and left where it is
+// written.
 import { describe, expect, it } from 'vitest'
 import { earlyFile } from '../src/bundle/page-early.ts'
-import { listenerFile } from '../src/bundle/page-handlers.ts'
+import { markerOf } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { readPage } from '../src/bundle/page-read.ts'
 import { hint, warning } from '../src/findings.ts'
@@ -16,54 +16,54 @@ const HEAD = `<!doctype html>\n<html><head><title>t</title>${LINK}</head>\n<body
 /** What a declared shadow root is said in: one warning for each attribute. */
 const said = (line: number, element: string, attribute: string): ReturnType<typeof warning> => warning('index.html', words.pageShadowHandler(line, element, attribute))
 const tag = (name: string): string => `<script src="./${name}"></script>`
-const MARKED = (id: number): string => `data-orivon-on="${String(id)}"`
+/** The marker attribute an element gets that held this one row. */
+const MARKED = (event: string, code: string): string => `data-orivon-on="${markerOf([{ event, window: false, code }])}"`
+/** A row as the file holds it. */
+const held = (event: string, code: string): { marker: string, event: string, window: false, code: string } => ({ marker: markerOf([{ event, window: false, code }]), event, window: false, code })
 type Fitted = ReturnType<typeof fitPage>
-const fileOf = (fitted: Fitted, kind: 'early' | 'handlers'): string => fitted.files.find((file) => file.path.includes(`.${kind}.`))?.path ?? ''
-const textOf = (fitted: Fitted, kind: 'early' | 'handlers'): string => fitted.files.find((file) => file.path.includes(`.${kind}.`))?.text ?? ''
-const nameOf = (fitted: Fitted, kind: 'early' | 'handlers'): string => fileOf(fitted, kind).split('/').at(-1) ?? ''
+const fileOf = (fitted: Fitted): string => fitted.files.find((file) => file.path.includes('.early.'))?.path ?? ''
+const textOf = (fitted: Fitted): string => fitted.files.find((file) => file.path.includes('.early.'))?.text ?? ''
+const nameOf = (fitted: Fitted): string => fileOf(fitted).split('/').at(-1) ?? ''
 /** The two hints a page whose rows are `inside` of its `all` in templates is given: the early file, and how many of the rows are in a template. */
-const hints = (fitted: Fitted, all: number, inside: number): ReturnType<typeof hint>[] => [hint('index.html', words.pageEarlyMoved(all, fileOf(fitted, 'early'))), hint('index.html', words.pageTemplateRows(inside))]
-const TELL = listenerFile('index.html', [], true)
+const hints = (fitted: Fitted, all: number, inside: number): ReturnType<typeof hint>[] => [hint('index.html', words.pageEarlyMoved(all, fileOf(fitted))), hint('index.html', words.pageTemplateRows(inside))]
+
+/** The text of one row of the early file: the line the file holds for a marker's row. */
+const rowLine = (event: string, code: string): string => `[${JSON.stringify(markerOf([{ event, window: false, code }]))}, "${event}", false, function (event) {\n${code}\n    }]`
 
 describe('an on... attribute inside a <template>', () => {
-  it('is taken as any element\'s is: out of its tag, the marker in, its row in the early file that stands ahead of the template, and the hint says how many of the rows are in a template', () => {
+  it('is taken as any element\'s is: out of its tag, the marker in, its row in the early file that stands at the end of the head, and the hint says how many of the rows are in a template', () => {
     const page = `${HEAD}<template id="row">\n  <li>\n    <button onclick="pick(this)">pick</button>\n    <img src="a.png"\n         onerror="this.src='b.png'">\n  </li>\n</template>\n<ul id="list"></ul>\n<script src="app.js"></script>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
     expect(fitted.text).toBe(page
-      .replace('<template id="row">', `${tag(nameOf(fitted, 'early'))}\n<template id="row">`)
-      .replace('<button onclick="pick(this)">', `<button ${MARKED(1)}>`)
-      .replace('<img src="a.png"\n         onerror="this.src=\'b.png\'">', `<img src="a.png" ${MARKED(2)}>`)
-      .replace('</body>', `${tag(nameOf(fitted, 'handlers'))}\n</body>`))
-    expect(fitted.files.map((file) => file.path)).toEqual([fileOf(fitted, 'early'), fileOf(fitted, 'handlers')])
-    expect(textOf(fitted, 'early')).toBe(earlyFile('index.html', [
-      { id: 1, event: 'click', window: false, code: 'pick(this)' },
-      { id: 2, event: 'error', window: false, code: "this.src='b.png'" }
-    ]))
-    expect(textOf(fitted, 'handlers')).toBe(TELL)
+      .replace('</head>', `${tag(nameOf(fitted))}</head>`)
+      .replace('<button onclick="pick(this)">', `<button ${MARKED('click', 'pick(this)')}>`)
+      .replace('<img src="a.png"\n         onerror="this.src=\'b.png\'">', `<img src="a.png" ${MARKED('error', "this.src='b.png'")}>`))
+    expect(fitted.files.map((file) => file.path)).toEqual([fileOf(fitted)])
+    expect(textOf(fitted)).toBe(earlyFile('index.html', [held('click', 'pick(this)'), held('error', "this.src='b.png'")]))
     expect(fitted.findings).toEqual(hints(fitted, 2, 2))
   })
 
-  it('is taken for the page that has no head and no link, which gets the early file ahead of the template, the link, and the file that tells it at the end', () => {
+  it('is taken for the page that has no head and no link, which gets the link and the early file where its head ends, and nothing at the end of the body', () => {
     const page = '<template id="row"><li><button onclick="pick(this)">pick</button><img src="a.png" onerror="this.src=\'b.png\'"></li></template>\n<ul id="list"></ul><script src="app.js"></script>'
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.text).toBe(`${tag(nameOf(fitted, 'early'))}${page}`
-      .replace('<button onclick="pick(this)">', `<button ${MARKED(1)}>`)
-      .replace(' onerror="this.src=\'b.png\'"', ` ${MARKED(2)}`)
-      .replace('<ul id="list">', `${LINK}\n<ul id="list">`) + tag(nameOf(fitted, 'handlers')))
+    expect(fitted.text).toBe(page
+      .replace('<button onclick="pick(this)">', `<button ${MARKED('click', 'pick(this)')}>`)
+      .replace(' onerror="this.src=\'b.png\'"', ` ${MARKED('error', "this.src='b.png'")}`)
+      .replace('<ul id="list">', `${LINK}\n${tag(nameOf(fitted))}\n<ul id="list">`))
+    expect(fitted.files).toHaveLength(1)
     expect(fitted.findings).toEqual(hints(fitted, 2, 2))
     const again = fitPage(fitted.text, 'index.html')
     expect(again.text).toBe(fitted.text)
     expect(again.findings).toEqual([])
   })
 
-  it('has the early file stand ahead of the first template that holds a row, not ahead of one before it that holds none, nor one after it', () => {
+  it('has the early file stand at the end of the head whichever template holds the rows: nothing is written beside a template, or inside it', () => {
     const page = `${HEAD}<template id="none"><i>x</i></template>\n<template id="first"><b onclick="x()">b</b></template>\n<template id="second"><u onclick="y()">c</u></template>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
     expect(fitted.text).toBe(page
-      .replace('<template id="first">', `${tag(nameOf(fitted, 'early'))}\n<template id="first">`)
-      .replace('<b onclick="x()">', `<b ${MARKED(1)}>`)
-      .replace('<u onclick="y()">', `<u ${MARKED(2)}>`)
-      .replace('</body>', `${tag(nameOf(fitted, 'handlers'))}\n</body>`))
+      .replace('</head>', `${tag(nameOf(fitted))}</head>`)
+      .replace('<b onclick="x()">', `<b ${MARKED('click', 'x()')}>`)
+      .replace('<u onclick="y()">', `<u ${MARKED('click', 'y()')}>`))
     expect(fitted.findings).toEqual(hints(fitted, 2, 2))
   })
 
@@ -77,71 +77,69 @@ describe('an on... attribute inside a <template>', () => {
     expect(second.files).toEqual([])
   })
 
-  it('is numbered after the elements of the page, in the order the templates hold them, a nested template\'s after the element that holds it, and stands ahead of the first row', () => {
+  it('has the rows of the elements of the page first and the templates\' after, in the order the templates hold them, a nested template\'s after the element that holds it', () => {
     const page = `${HEAD}<button onclick="first()">f</button>\n<template><div>\n<template><b onclick="a()"></b></template>\n<i onkeydown="b()"></i></div></template>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
     expect(fitted.text).toBe(page
-      .replace('<button onclick="first()">', `${tag(nameOf(fitted, 'early'))}\n<button ${MARKED(1)}>`)
-      .replace('<b onclick="a()">', `<b ${MARKED(2)}>`)
-      .replace('<i onkeydown="b()">', `<i ${MARKED(3)}>`)
-      .replace('</body>', `${tag(nameOf(fitted, 'handlers'))}\n</body>`))
-    expect(textOf(fitted, 'early')).toContain('[2, "click", false, function (event) {\na()\n    }]')
-    expect(textOf(fitted, 'early')).toContain('[3, "keydown", false, function (event) {\nb()\n    }]')
+      .replace('</head>', `${tag(nameOf(fitted))}</head>`)
+      .replace('<button onclick="first()">', `<button ${MARKED('click', 'first()')}>`)
+      .replace('<b onclick="a()">', `<b ${MARKED('click', 'a()')}>`)
+      .replace('<i onkeydown="b()">', `<i ${MARKED('keydown', 'b()')}>`))
+    expect(textOf(fitted)).toBe(earlyFile('index.html', [held('click', 'first()'), held('click', 'a()'), held('keydown', 'b()')]))
     expect(fitted.findings).toEqual(hints(fitted, 3, 2))
   })
 
-  it('has the early file ahead of the outermost template when the first row is in a nested one, and ahead of the first element that holds a row when that comes first', () => {
+  it('has one file, ahead of the page\'s body, when the first row is in a nested template, before the first element of the page that holds one, or after it', () => {
     const nested = `${HEAD}<template><div>\n<template><b onclick="a()"></b></template>\n<i onkeydown="b()"></i></div></template>\n</body></html>\n`
     const inside = fitPage(nested, 'index.html')
     expect(inside.text).toBe(nested
-      .replace('<template><div>', `${tag(nameOf(inside, 'early'))}\n<template><div>`)
-      .replace('<b onclick="a()">', `<b ${MARKED(1)}>`)
-      .replace('<i onkeydown="b()">', `<i ${MARKED(2)}>`)
-      .replace('</body>', `${tag(nameOf(inside, 'handlers'))}\n</body>`))
+      .replace('</head>', `${tag(nameOf(inside))}</head>`)
+      .replace('<b onclick="a()">', `<b ${MARKED('click', 'a()')}>`)
+      .replace('<i onkeydown="b()">', `<i ${MARKED('keydown', 'b()')}>`))
     const before = `${HEAD}<p onclick="p()">p</p>\n<template><b onclick="a()"></b></template>\n</body></html>\n`
     const first = fitPage(before, 'index.html')
-    expect(first.text.indexOf(nameOf(first, 'early'))).toBeLessThan(first.text.indexOf('<p '))
+    expect(first.text.indexOf(nameOf(first))).toBeLessThan(first.text.indexOf('<p '))
     expect(first.text.match(/\.early\./g)).toHaveLength(1)
     const after = `${HEAD}<template><b onclick="a()"></b></template>\n<p onclick="p()">p</p>\n</body></html>\n`
     const second = fitPage(after, 'index.html')
-    expect(second.text.indexOf(nameOf(second, 'early'))).toBeLessThan(second.text.indexOf('<template>'))
+    expect(second.text.indexOf(nameOf(second))).toBeLessThan(second.text.indexOf('<template>'))
     expect(second.text.match(/\.early\./g)).toHaveLength(1)
-    expect(textOf(second, 'early')).toContain('[1, "click", false, function (event) {\np()\n    }]')
-    expect(textOf(second, 'early')).toContain('[2, "click", false, function (event) {\na()\n    }]')
+    expect(textOf(second)).toContain(rowLine('click', 'p()'))
+    expect(textOf(second)).toContain(rowLine('click', 'a()'))
   })
 
-  it('keeps the file that tells the early file at the end of the body when the template is written after </body>: a template is no element in the page for the end of the body', () => {
+  it('keeps the early file in the head when the template is written after </body>, and writes nothing beside that template', () => {
     const page = `${HEAD}<p>x</p>\n</body>\n</html>\n<template><p onclick="late()">y</p></template>\n`
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.text.indexOf(nameOf(fitted, 'handlers'))).toBeLessThan(fitted.text.indexOf('</body>'))
-    expect(fitted.text.indexOf(nameOf(fitted, 'early'))).toBeGreaterThan(fitted.text.indexOf('</html>'))
-    expect(fitted.text).toContain(`${tag(nameOf(fitted, 'early'))}\n<template><p ${MARKED(1)}>y</p></template>`)
+    expect(fitted.text).toBe(page
+      .replace('</head>', `${tag(nameOf(fitted))}</head>`)
+      .replace('<p onclick="late()">', `<p ${MARKED('click', 'late()')}>`))
     expect(fitted.findings).toEqual(hints(fitted, 1, 1))
   })
 
   it('is taken once for an element the parser makes a copy of (a <b> that is still open when a <p> starts), which carries the marker the same: no second warning, nowhere', () => {
     const page = `${HEAD}<template><b onclick="x()"><p>text</b>more</template>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.text).toContain(`<template><b ${MARKED(1)}><p>text</b>more</template>`)
-    expect(textOf(fitted, 'early').match(/\n {4}\[\d+, "/g)).toHaveLength(1)
+    expect(fitted.text).toContain(`<template><b ${MARKED('click', 'x()')}><p>text</b>more</template>`)
+    expect(textOf(fitted).match(/\n {4}\["/g)).toHaveLength(1)
     expect(fitted.findings).toEqual(hints(fitted, 1, 1))
   })
 
   it('is taken on an element of foreign content in a template, an <svg onload> among them', () => {
     const page = `${HEAD}<template><svg onload="init()"><circle onclick="c()"/></svg></template>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.text).toContain(`<template><svg ${MARKED(1)}><circle ${MARKED(2)}/></svg></template>`)
-    expect(textOf(fitted, 'early')).toContain('[1, "load", false, function (event) {\ninit()\n    }]')
-    expect(textOf(fitted, 'early')).toContain('[2, "click", false, function (event) {\nc()\n    }]')
+    expect(fitted.text).toContain(`<template><svg ${MARKED('load', 'init()')}><circle ${MARKED('click', 'c()')}/></svg></template>`)
+    expect(textOf(fitted)).toContain(rowLine('load', 'init()'))
+    expect(textOf(fitted)).toContain(rowLine('click', 'c()'))
     expect(fitted.findings).toEqual(hints(fitted, 2, 2))
   })
 
   it('is taken for each name of an event the page knows, in any case it is written, and for none that is blank or no event', () => {
     const page = `${HEAD}<template><b ONCLICK="a()" onclick="b()" onfoo="c()" onclick2="d()" data-onclick="e()" onkeyup=" " onblur=""></b></template>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.text).toContain(`<template><b onclick="b()" onfoo="c()" onclick2="d()" data-onclick="e()" onkeyup=" " onblur="" ${MARKED(1)}></b></template>`)
-    expect(textOf(fitted, 'early')).toContain('[1, "click", false, function (event) {\na()\n    }]')
-    expect(textOf(fitted, 'early').match(/\n {4}\[\d+, "/g)).toHaveLength(1)
+    expect(fitted.text).toContain(`<template><b onclick="b()" onfoo="c()" onclick2="d()" data-onclick="e()" onkeyup=" " onblur="" ${MARKED('click', 'a()')}></b></template>`)
+    expect(textOf(fitted)).toContain(rowLine('click', 'a()'))
+    expect(textOf(fitted).match(/\n {4}\["/g)).toHaveLength(1)
     const none = `${HEAD}<template><b onfoo="c()" onkeyup="  \n " onblur=""></b></template>\n</body></html>\n`
     const left = fitPage(none, 'index.html')
     expect(left.findings).toEqual([])
@@ -152,16 +150,20 @@ describe('an on... attribute inside a <template>', () => {
   it('is moved with the rest of the page, whose handlers get the same early file, and the template\'s come last in it', () => {
     const page = `${HEAD}<img src="a.png" onerror="e()"><button onclick="c()">c</button>\n<template><button onclick="inTemplate()">t</button></template>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.files).toHaveLength(2)
-    expect(textOf(fitted, 'early')).toBe(earlyFile('index.html', [
-      { id: 1, event: 'error', window: false, code: 'e()' },
-      { id: 2, event: 'click', window: false, code: 'c()' },
-      { id: 3, event: 'click', window: false, code: 'inTemplate()' }
-    ]))
-    expect(textOf(fitted, 'handlers')).toBe(TELL)
-    expect(fitted.text).toContain(`<template><button ${MARKED(3)}>t</button></template>`)
+    expect(fitted.files).toHaveLength(1)
+    expect(textOf(fitted)).toBe(earlyFile('index.html', [held('error', 'e()'), held('click', 'c()'), held('click', 'inTemplate()')]))
+    expect(fitted.text).toContain(`<template><button ${MARKED('click', 'inTemplate()')}>t</button></template>`)
     expect(fitted.text).not.toContain('onclick')
     expect(fitted.findings).toEqual(hints(fitted, 3, 1))
+  })
+
+  it('gives an element of the page and one in a template that hold the same row the same marker, and the file holds that row once: a copy is told by what it carries', () => {
+    const page = `${HEAD}<button onclick="same()">a</button>\n<template><button onclick="same()">b</button></template>\n</body></html>\n`
+    const fitted = fitPage(page, 'index.html')
+    expect(fitted.text.match(/data-orivon-on="([0-9a-f]{16})"/g)).toHaveLength(2)
+    expect(new Set(fitted.text.match(/data-orivon-on="[0-9a-f]{16}"/g)).size).toBe(1)
+    expect(textOf(fitted)).toBe(earlyFile('index.html', [held('click', 'same()')]))
+    expect(fitted.findings).toEqual(hints(fitted, 2, 1))
   })
 
   it('is left alone, with the rest of the page, when the page\'s <base> points outside the site, which says so in its own words', () => {
@@ -172,10 +174,10 @@ describe('an on... attribute inside a <template>', () => {
   })
 })
 
-describe('where the early file can stand ahead of a template, as the parser reads the page', () => {
+describe('where the early file stands, whatever holds a template, as the parser reads the page', () => {
   /**
-   * Each place a template can be written that was tried: the markup around it. The template holds a button with a handler; the tag of the early file goes right
-   * ahead of it, and a parser reads that tag as a script of HTML that is in the page (not inside a template, not foreign) and runs before the template is parsed.
+   * Each place a template can be written that was tried: the markup around it. The template holds a button with a handler. The tag stands where the head ends, never beside
+   * the template, so what holds the template (a table, a select, a foreign element) is no place the tag could be misread in.
    */
   const PLACES: ReadonlyArray<readonly [string, (template: string) => string]> = [
     ['the body', (t) => `<!doctype html>\n<html><head></head><body>\n${t}\n</body></html>\n`],
@@ -205,29 +207,26 @@ describe('where the early file can stand ahead of a template, as the parser read
     ['the html of a <math><annotation-xml>', (t) => `<math><annotation-xml encoding="text/html">\n${t}\n</annotation-xml></math>`],
     ['a <math><mi>', (t) => `<math><mi>\n${t}\n</mi></math>`]
   ]
+  /** The scripts of the early file the parser reads in the page's own HTML (not in a template, not in foreign content). */
+  const earlyScripts = (text: string): string[] => readPage(text).elements
+    .filter((element) => element.html && element.name === 'script' && (element.attrs.get('src') ?? '').includes('.early.'))
+    .map((element) => element.attrs.get('src') ?? '')
 
-  it.each(PLACES)('has the tag of the early file ahead of a template in %s, a script of HTML that is in the page', (_place, around) => {
+  it.each(PLACES)('has one tag of the early file, a script the parser reads in the own HTML of the page, when the template is in %s', (_place, around) => {
     const fitted = fitPage(around('<template id="t"><b onclick="x()">t</b></template>'), 'index.html')
     expect(fitted.findings.filter((finding) => finding.level === 'warning')).toEqual([])
+    expect(earlyScripts(fitted.text)).toHaveLength(1)
     const read = readPage(fitted.text)
-    const early = read.elements.find((element) => element.html && element.name === 'script' && (element.attrs.get('src') ?? '').includes('.early.'))
-    const template = read.elements.find((element) => element.html && element.name === 'template')
-    expect(early?.open).toBeDefined()
-    expect(template?.open).toBeDefined()
-    expect(fitted.text.slice(early?.close?.end ?? 0, template?.open?.start ?? 0).trim()).toBe('')
     const bold = read.templated.find((element) => element.name === 'b')
-    expect(bold?.attrs.get('data-orivon-on')).toBe('1')
+    expect(bold?.attrs.get('data-orivon-on')).toBe(markerOf([{ event: 'click', window: false, code: 'x()' }]))
     expect(bold?.attrs.has('onclick')).toBe(false)
-    expect(fitted.files.some((file) => file.path.includes('.early.'))).toBe(true)
+    expect(fitted.files.filter((file) => file.path.includes('.early.'))).toHaveLength(1)
   })
 
-  it('has the tag of the early file ahead of the outermost template, whatever holds it, when the handler is in a template in a template', () => {
+  it('has one tag, read in the own HTML of the page, when the handler is in a template in a template, whatever holds the outer one', () => {
     const fitted = fitPage('<table><tbody>\n<template><tr><td><template><b onclick="x()">t</b></template></td></tr></template>\n</tbody></table>', 'index.html')
-    const read = readPage(fitted.text)
-    const early = read.elements.find((element) => element.html && element.name === 'script' && (element.attrs.get('src') ?? '').includes('.early.'))
-    const outer = read.elements.find((element) => element.html && element.name === 'template')
-    expect(early?.open?.start).toBeLessThan(outer?.open?.start ?? 0)
-    expect(fitted.text.slice(early?.close?.end ?? 0, outer?.open?.start ?? 0).trim()).toBe('')
+    expect(earlyScripts(fitted.text)).toHaveLength(1)
+    expect(fitted.files).toHaveLength(1)
   })
 })
 
@@ -251,7 +250,7 @@ describe('an on... attribute inside a <template> that declares a shadow root', (
     const page = `${HEAD}<div><template shadowrootmode="${mode}"><b onclick="a()">x</b></template></div>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
     expect(fitted.findings).toEqual(hints(fitted, 1, 1))
-    expect(fitted.text).toContain(`<b ${MARKED(1)}>x</b>`)
+    expect(fitted.text).toContain(`<b ${MARKED('click', 'a()')}>x</b>`)
   })
 
   it('is the case of a template that holds the element, however deep: a plain template in a declared one is declared too, and a declared template in a plain one declares its own content only', () => {
@@ -259,7 +258,7 @@ describe('an on... attribute inside a <template> that declares a shadow root', (
     const fitted = fitPage(inner, 'index.html')
     expect(fitted.findings.filter((finding) => finding.level === 'warning')).toEqual([said(5, 'b', 'onclick')])
     expect(fitted.text).toContain('<template shadowrootmode="open"><b onclick="a()"></b></template>')
-    expect(fitted.text).toContain(`<i ${MARKED(1)}></i>`)
+    expect(fitted.text).toContain(`<i ${MARKED('keydown', 'b()')}></i>`)
     const outer = `${HEAD}<template shadowrootmode="closed"><div>\n<template><b onclick="a()"></b></template>\n<i onkeydown="b()"></i></div></template>\n</body></html>\n`
     const all = fitPage(outer, 'index.html')
     expect(all.findings).toEqual([said(5, 'b', 'onclick'), said(6, 'i', 'onkeydown')])
@@ -288,7 +287,7 @@ describe('an on... attribute inside a <template> that declares a shadow root', (
     expect(second.findings).toEqual([said(8, 'b', 'onclick')])
   })
 
-  it('leaves a page whose only handlers are in such templates with no early file, no handlers file and no marker', () => {
+  it('leaves a page whose only handlers are in such templates with no early file and no marker', () => {
     const page = `${HEAD}<div><template shadowrootmode="open"><img src="a.png" onerror="e()"><button onclick="c()">c</button></template></div>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
     expect(fitted.files).toEqual([])
@@ -299,17 +298,17 @@ describe('an on... attribute inside a <template> that declares a shadow root', (
   it('moves the handlers of the rest of the page, and says the declared ones apart, before the hints of the files', () => {
     const page = `${HEAD}<img src="a.png" onerror="e()"><button onclick="c()">c</button>\n<div><template shadowrootmode="open"><button onclick="inTree()">t</button></template></div>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
-    expect(textOf(fitted, 'early')).not.toContain('inTree')
-    expect(textOf(fitted, 'early')).toContain('c()')
+    expect(textOf(fitted)).not.toContain('inTree')
+    expect(textOf(fitted)).toContain('c()')
     expect(fitted.text).toContain('<template shadowrootmode="open"><button onclick="inTree()">t</button></template>')
-    expect(fitted.findings).toEqual([said(5, 'button', 'onclick'), hint('index.html', words.pageEarlyMoved(2, fileOf(fitted, 'early')))])
+    expect(fitted.findings).toEqual([said(5, 'button', 'onclick'), hint('index.html', words.pageEarlyMoved(2, fileOf(fitted)))])
   })
 
   it('has an attribute on the template tag itself that belongs to the element the browser makes, moved as any element\'s is, and no warning for it', () => {
     const page = `${HEAD}<div><template shadowrootmode="open" onclick="own()"><b>x</b></template></div>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
     expect(fitted.findings.filter((finding) => finding.level === 'warning')).toEqual([])
-    expect(fitted.text).toContain(`<template shadowrootmode="open" ${MARKED(1)}>`)
+    expect(fitted.text).toContain(`<template shadowrootmode="open" ${MARKED('click', 'own()')}>`)
   })
 })
 
@@ -318,9 +317,9 @@ describe('an on... attribute on the <template> tag itself', () => {
     const page = `${HEAD}<template id="t" onclick="own()"><b>x</b></template>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
     const early = fitted.files.find((file) => file.path.includes('.early.'))
-    expect(fitted.files).toHaveLength(2)
+    expect(fitted.files).toHaveLength(1)
     expect(early?.text).toContain('own()')
-    expect(fitted.text).toContain('<template id="t" data-orivon-on="1"><b>x</b></template>')
+    expect(fitted.text).toContain(`<template id="t" ${MARKED('click', 'own()')}><b>x</b></template>`)
     expect(fitted.text).not.toContain('onclick')
     expect(fitted.findings).toEqual([hint('index.html', words.pageEarlyMoved(1, early?.path ?? ''))])
   })
@@ -342,21 +341,15 @@ describe('what readPage gives for the content of templates', () => {
     expect(readPage('<p onclick="a()">x</p>').templated).toEqual([])
   })
 
-  it('names the outermost template that holds each element, the very element of the page, and whether it, or a template that holds it, declares a shadow root', () => {
+  it('says of each element a template holds whether it, or a template that holds it, declares a shadow root', () => {
     const text = '<template id="a"><li><template id="b"><i></i></template></li></template><div><template shadowrootmode="open" id="c"><p></p><template id="d"><u></u></template></template></div><template id="e"><s></s></template>'
     const read = readPage(text)
-    const named = (id: string): ReturnType<typeof readPage>['elements'][number] | undefined => read.elements.find((element) => element.attrs.get('id') === id)
     const byName = (name: string): ReturnType<typeof readPage>['templated'][number] | undefined => read.templated.find((element) => element.name === name)
-    expect(byName('li')?.outer).toBe(named('a'))
-    expect(byName('i')?.outer).toBe(named('a'))
+    expect(byName('li')?.declared).toBe(false)
     expect(byName('i')?.declared).toBe(false)
-    expect(byName('s')?.outer).toBe(named('e'))
     expect(byName('s')?.declared).toBe(false)
-    expect(byName('p')?.outer).toBe(named('c'))
     expect(byName('p')?.declared).toBe(true)
-    expect(byName('u')?.outer).toBe(named('c'))
     expect(byName('u')?.declared).toBe(true)
-    expect(named('a')?.anchor).toBe(0)
   })
 
   it('reads the keyword of shadowrootmode as a browser does: open and closed in any case, and no other value', () => {

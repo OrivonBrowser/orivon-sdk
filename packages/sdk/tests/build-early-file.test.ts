@@ -1,6 +1,5 @@
-// `orivon-sdk build` of a page that holds a handler of an element: the early file is written into the site folder beside the page, with the handlers file, which holds
-// the handlers of the window when the page has any and is otherwise the one line that tells the early file the body has been read; the manifest lists them as
-// assets, and `hash`, `check` and `pack` take the folder as the build left it.
+// `orivon-sdk build` of a page that holds a handler of an element: the early file is written into the site folder beside the page, holding the handlers of the elements
+// and of the window; the manifest lists it as an asset, and `hash`, `check` and `pack` take the folder as the build left it.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -15,46 +14,45 @@ const FALLBACK = `<img src="${IMAGE}" onerror="this.src='fallback.png'">`
 const BOTH = page(`${FALLBACK}<button onclick="go()">Go</button>`, ' onload="ready()"')
 
 describe('build, a page with an image that has a fallback', () => {
-  it('writes the early file and the one line that tells it the body was read, and counts the files that hold attributes: the early file alone', async () => {
+  it('writes the early file, and counts the files that hold attributes: the early file alone', async () => {
     const root = handBuilt({ 'index.html': page(FALLBACK) })
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(0)
     const files = treeOf(join(root, 'out/site'))
     const early = files.find((path) => /^index\.early\.[0-9a-f]{12}\.js$/.test(path)) ?? ''
     expect(early).not.toBe('')
-    const handlers = files.find((path) => /^index\.handlers\.[0-9a-f]{12}\.js$/.test(path)) ?? ''
-    expect(handlers).not.toBe('')
-    const line = readFileSync(join(root, 'out/site', handlers), 'utf8')
-    expect(line).toContain("document.dispatchEvent(new Event('orivon-body-read'))")
-    expect(line).not.toContain('(function (rows)')
-    expect(readFileSync(join(root, 'out/site', early), 'utf8')).toContain("this.src='fallback.png'")
+    expect(files.filter((path) => /\.handlers\./.test(path))).toEqual([])
+    const file = readFileSync(join(root, 'out/site', early), 'utf8')
+    expect(file).toContain("this.src='fallback.png'")
+    expect(file).not.toContain('orivon-body-read')
     expect(ran.out[1]).toBe('Prepared 1 page: on... attributes moved into 1 file')
     const text = readFileSync(join(root, 'out/site/index.html'), 'utf8')
     expect(text.indexOf(`src="./${early}"`)).toBeGreaterThan(-1)
     expect(text.indexOf(`src="./${early}"`)).toBeLessThan(text.indexOf('<img'))
   })
 
-  it('writes the handlers file with the window\'s handler for a page that holds one, and counts both files', async () => {
+  it('writes the window\'s handler of a page that holds one into the same file, and counts one file', async () => {
     const root = handBuilt({ 'index.html': BOTH })
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(0)
     const files = treeOf(join(root, 'out/site'))
     const early = files.find((path) => /^index\.early\.[0-9a-f]{12}\.js$/.test(path)) ?? ''
-    const handlers = files.find((path) => /^index\.handlers\.[0-9a-f]{12}\.js$/.test(path)) ?? ''
     expect(early).not.toBe('')
-    expect(handlers).not.toBe('')
-    expect(readFileSync(join(root, 'out/site', handlers), 'utf8')).toContain('ready()')
-    expect(ran.out[1]).toBe('Prepared 1 page: on... attributes moved into 2 files')
+    expect(files.filter((path) => /\.handlers\./.test(path))).toEqual([])
+    const file = readFileSync(join(root, 'out/site', early), 'utf8')
+    expect(file).toContain('ready()')
+    expect(file).toContain("this.src='fallback.png'")
+    expect(ran.out[1]).toBe('Prepared 1 page: on... attributes moved into 1 file')
     const text = readFileSync(join(root, 'out/site/index.html'), 'utf8')
     expect(text.indexOf(`src="./${early}"`)).toBeLessThan(text.indexOf('<img'))
-    expect(text.indexOf(`src="./${handlers}"`)).toBeGreaterThan(text.indexOf('<button'))
+    expect(text.indexOf(`src="./${early}"`)).toBeLessThan(text.indexOf('<body'))
   })
 
-  it('lists the files in the manifest it writes, so the bundle hash covers them, and leaves a folder hash --check, check and pack accept', async () => {
+  it('lists the file in the manifest it writes, so the bundle hash covers them, and leaves a folder hash --check, check and pack accept', async () => {
     const root = handBuilt({ 'index.html': BOTH })
     const ran = await run(root, ENV, 'build', '--no-run')
     const manifest = JSON.parse(readFileSync(join(root, 'out/site/.well-known/orivon.json'), 'utf8')) as { assets: string[] }
-    expect(manifest.assets.filter((path) => /\.(?:early|handlers)\.[0-9a-f]{12}\.js$/.test(path))).toHaveLength(2)
+    expect(manifest.assets.filter((path) => /\.early\.[0-9a-f]{12}\.js$/.test(path))).toHaveLength(1)
     expect(await run(root, ENV, 'hash', '--check')).toMatchObject({ code: 0, out: [ran.out.at(-1)] })
     expect(await run(root, ENV, 'check')).toMatchObject({ code: 0 })
     expect((await run(root, ENV, 'pack')).code).toBe(0)

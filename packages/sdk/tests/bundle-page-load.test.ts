@@ -1,11 +1,11 @@
-// The files `build` writes for the handlers of an element that fires an event by itself while the page is read (a load, an error, a media event), run against a
-// stand-in browser (`page-stand.ts`) at the places their tags stand: the early file, ahead of the first element that holds a row, sets each row as its element's event
-// handler while the first event of its type passes, and the handlers file at the end of the body tells it the body has been read. The page is fitted by
-// `fitPage`, so the files are the ones `build` writes. A handler runs once for each event, with the element as `this` and as `event.target`. The handlers of the
-// events a person or a script starts are in `bundle-page-heard.test.ts`.
+// The early file `build` writes for the handlers of an element that fires an event by itself while the page is read (a load, an error, a media event), run against a
+// stand-in browser (`page-stand.ts`) at the place its tag stands, in the head: it sets each row as its element's event handler when the parser has made the element or
+// while the first event of its type passes, whichever comes first. The page is fitted by `fitPage`, so the file is the one `build` writes. A handler runs once for each event,
+// with the element as `this` and as `event.target`. The handlers of the events a person or a script starts are in `bundle-page-heard.test.ts`.
 import { describe, expect, it } from 'vitest'
-import { RECORD, StandPage, written } from './page-stand.ts'
-import type { ElementOptions, Stand, StandEvent } from './page-stand.ts'
+import { RECORD, StandPage, written } from './page-stand-page.ts'
+import type { Stand, StandEvent } from './page-stand.ts'
+import type { ElementOptions } from './page-stand-page.ts'
 
 /** An element's event handler properties, as a page script reads and assigns them. */
 const held = (element: Stand): Record<string, unknown> => element as unknown as Record<string, unknown>
@@ -32,16 +32,16 @@ const IMAGE_LOAD = KINDS[4] as Kind
 const IMAGE_ERROR = KINDS[5] as Kind
 
 /**
- * A page of one element of the kind, its early file run and its element made, as a browser reads it. `end` is the end of the page: the handlers file runs and
- * `DOMContentLoaded` is told, once, however often it is called.
+ * A page of one element of the kind, its early file run and its element made, as a browser reads it. `end` is the end of the page: it has been read and
+ * `DOMContentLoaded` is told, once, however often it is called. `marker` is the one the element carries.
  */
-function start (kind: Kind, code = RECORD, options: ElementOptions | undefined = kind.options): { page: StandPage, element: Stand, end: () => void } {
+function start (kind: Kind, code = RECORD, options: ElementOptions | undefined = kind.options): { page: StandPage, element: Stand, end: () => void, marker: string | undefined } {
   const files = written(`<body>${kind.markup(code)}</body>`)
   const page = new StandPage()
-  page.runText(files.ahead)
-  const element = page.element(1, options)
+  page.runScript(files.early)
+  const element = page.element(files.markers[0], options)
   let ended = false
-  return { page, element, end: () => { if (!ended) { ended = true; page.runText(files.end); page.readParsed() } } }
+  return { page, element, marker: files.markers[0], end: () => { if (!ended) { ended = true; page.readParsed() } } }
 }
 
 /** The events each handler was given, in order: the very objects, not equal ones. */
@@ -166,9 +166,9 @@ describe.each(KINDS)('a $event handler on $name', (kind) => {
     }
   })
 
-  it('is not given what another element fired, whose marker is another number', () => {
+  it('is not given what another element fired, whose marker is another one', () => {
     const { page, element, end } = start(kind)
-    const other = page.element(2)
+    const other = page.element('0123456789abcdef')
     other.dispatch(kind.event)
     element.dispatch(kind.event)
     end()
@@ -179,8 +179,8 @@ describe.each(KINDS)('a $event handler on $name', (kind) => {
   })
 
   it('is set on each element that carries its marker, as the clones of an element do, and runs for each one\'s events', () => {
-    const { page, element, end } = start(kind)
-    const clone = page.element(1, kind.options)
+    const { page, element, end, marker } = start(kind)
+    const clone = page.element(marker, kind.options)
     const fromElement = element.dispatch(kind.event)
     end()
     const fromClone = clone.dispatch(kind.event)
@@ -191,13 +191,12 @@ describe.each(KINDS)('a $event handler on $name', (kind) => {
   it('runs for two elements of the kind, whatever order their events come in, each handler once for each event', () => {
     const files = written(`<body>${kind.markup(RECORD)}${kind.markup(RECORD)}</body>`)
     const page = new StandPage()
-    page.runText(files.ahead)
-    const first = page.element(1, kind.options)
-    const second = page.element(2, kind.options)
+    page.runScript(files.early)
+    const first = page.element(files.markers[0], kind.options)
+    const second = page.element(files.markers[1], kind.options)
     const one = second.dispatch(kind.event)
     const two = first.dispatch(kind.event)
     const three = second.dispatch(kind.event)
-    page.runText(files.end)
     page.readParsed()
     const four = first.dispatch(kind.event)
     expect(page.seen.map((ran) => [ran.this, ran.event])).toEqual([[second, one], [first, two], [second, three], [first, four]])
@@ -208,11 +207,11 @@ describe('the early file, as a browser reads the page', () => {
   it('sets nothing for an element that carries no marker, and goes on after an event whose target cannot say what it carries', () => {
     const files = written(`<body><img src="a.png" onerror="${RECORD}"></body>`)
     const page = new StandPage()
-    page.runText(files.ahead)
+    page.runScript(files.early)
     const bare = page.element()
-    const odd = page.element(1)
+    const odd = page.element(files.markers[0])
     Object.assign(odd, { getAttribute: undefined })
-    const marked = page.element(1)
+    const marked = page.element(files.markers[0])
     expect(() => odd.dispatch('error')).not.toThrow()
     bare.dispatch('error')
     expect(page.seen).toHaveLength(0)
@@ -264,15 +263,16 @@ describe('the early file, as a browser reads the page', () => {
 })
 
 describe('a handler of the page for an event a person or a script starts', () => {
-  it('is the early file\'s too: a click is heard from the first one, and a page that holds only it has the early file and the handlers file that tells it', () => {
-    const files = written(`<body><button onclick="${RECORD}">Go</button></body>`)
-    expect(files.ahead).toBeDefined()
-    expect(files.end).toContain('dispatchEvent')
+  it('is the early file\'s too: a click is heard from the first one, and the page has no other file', () => {
+    const html = `<body><button onclick="${RECORD}">Go</button></body>`
+    const files = written(html)
+    expect(files.early).toBeDefined()
+    expect(files.text.match(/<script src/g)).toHaveLength(1)
     const page = new StandPage()
-    page.runText(files.ahead)
-    const button = page.element(1)
+    page.runScript(files.early)
+    const button = page.element(files.markers[0])
     const first = button.dispatch('click')
-    page.runText(files.end)
+    page.readParsed()
     const second = button.dispatch('click')
     expect(page.seen.map((ran) => ran.event)).toEqual([first, second])
   })
@@ -280,22 +280,23 @@ describe('a handler of the page for an event a person or a script starts', () =>
   it('is set, with an early row on the same element, by the early file: each when its event passes', () => {
     const files = written(`<body><img src="a.png" onerror="${RECORD}" onclick="${RECORD}"></body>`)
     const page = new StandPage()
-    page.runText(files.ahead)
-    const image = page.element(1)
+    page.runScript(files.early)
+    const image = page.element(files.markers[0])
     image.dispatch('error')
     expect(page.seen.map((ran) => ran.event.type)).toEqual(['error'])
-    page.runText(files.end)
     page.readParsed()
     image.dispatch('click')
     image.dispatch('error')
     expect(page.seen.map((ran) => ran.event.type)).toEqual(['error', 'click', 'error'])
   })
 
-  it('is, for the window (<body onload>), a listener the handlers file adds, and the early file is not for it', () => {
+  it('is, for the window (<body onload>), the window\'s handler once <body> is read, in the same file', () => {
     const files = written(`<body onload="${RECORD}"><p>x</p></body>`)
-    expect(files.ahead).toBeUndefined()
+    expect(files.early).toBeDefined()
     const page = new StandPage()
-    page.runText(files.end)
+    page.runScript(files.early)
+    page.element(files.markers[0])
+    page.script(() => undefined)
     page.window.dispatch('load')
     page.window.dispatch('load')
     expect(page.seen).toHaveLength(2)

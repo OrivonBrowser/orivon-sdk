@@ -1,9 +1,11 @@
-// The early file: the file that listens on the document in the capture phase, for as long as the page lives, and sets a row of an element that carries its marker as
-// that element's event handler while the first event of its type passes the element or one inside it. And the handlers file's one line that tells it the body has been read.
+// The early file: the one file of a page's `on...=` attributes. While the page is read, an observer of the document sets the rows of each element the parser makes before the next
+// script of the page runs; its listener on the document in the capture phase stays for the page's life and sets a row on an element that carries its marker as the first event of
+// its type passes the element or one inside it; what was set is kept by the document, so every early file the document loads sets a row once.
 import { describe, expect, it } from 'vitest'
 import { earlyFile } from '../src/bundle/page-early.ts'
-import { MARKER, READ_EVENT, eventOf, isEarly, isWindowEvent, listenerFile, noPlaceAhead } from '../src/bundle/page-handlers.ts'
-import { RECORD, StandEvent, StandPage, rowOf } from './page-stand.ts'
+import { MARKER, eventOf, isWindowEvent } from '../src/bundle/page-handlers.ts'
+import { StandEvent } from './page-stand.ts'
+import { RECORD, StandPage, rowOf, windowRow } from './page-stand-page.ts'
 import type { Stand } from './page-stand.ts'
 
 const held = (element: Stand): Record<string, unknown> => element as unknown as Record<string, unknown>
@@ -13,64 +15,44 @@ describe('the events a row may be written for', () => {
     'include %s, which an element fires by itself while the page is read',
     (event) => { expect(eventOf(`on${event}`), event).toBe(event) }
   )
-})
 
-describe('a row for the early file', () => {
-  it.each(['load', 'error', 'canplay', 'click', 'input', 'change', 'submit', 'keydown', 'mouseover', 'progress', 'timeupdate', 'toggle', 'focus', 'scroll', 'animationstart'])(
-    'is one of an element, whatever its event: %s',
-    (event) => { expect(isEarly({ id: 1, event, window: false, code: 'x()' }, 'img'), event).toBe(true) }
-  )
-
-  it('is never one of the window, which is the handlers file\'s: a listener with the standard\'s result rules', () => {
-    expect(isEarly({ id: 1, event: 'load', window: true, code: 'x()' }, 'body')).toBe(false)
+  it('are the window\'s for <body> and <frameset> when the event is one the window holds, and no element\'s otherwise', () => {
     expect(isWindowEvent('body', 'load')).toBe(true)
+    expect(isWindowEvent('frameset', 'resize')).toBe(true)
     expect(isWindowEvent('body', 'click')).toBe(false)
-  })
-
-  it.each(['html', 'head'])('is never one of <%s>, which nothing can stand ahead of', (tag) => {
-    expect(noPlaceAhead(tag)).toBe(true)
-    expect(isEarly({ id: 1, event: 'load', window: false, code: 'x()' }, tag)).toBe(false)
-    expect(isEarly({ id: 1, event: 'click', window: false, code: 'x()' }, tag)).toBe(false)
-  })
-
-  it('is one of <body> for an event that is not the window\'s, as of any other element', () => {
-    expect(noPlaceAhead('body')).toBe(false)
-    expect(isEarly({ id: 1, event: 'canplay', window: false, code: 'x()' }, 'body')).toBe(true)
-    expect(isEarly({ id: 1, event: 'click', window: false, code: 'x()' }, 'body')).toBe(true)
+    expect(isWindowEvent('img', 'load')).toBe(false)
   })
 })
 
 describe('the early file', () => {
   const rows = [rowOf('load'), rowOf('error', RECORD, 2)]
 
-  it('is plain ASCII, names the marker, the rows\' code, its events and the event the handlers file tells it with, and leaves no name on the window', () => {
+  it('is plain ASCII, names the marker, the rows\' code and the page, and holds the rows as the argument of its own function', () => {
     const text = earlyFile('index.html', rows)
     expect(text).toMatch(/^[\n -~]*$/)
     expect(text).toContain(MARKER)
     expect(text).toContain(RECORD)
-    expect(text).toContain('var types = ["load","error"];')
-    expect(text).toContain(`'${READ_EVENT}'`)
     expect(text).toContain('index.html')
-    expect(text).not.toMatch(/window[.\[]/)
+    expect(text).toContain(`})([\n    ["1", "load", false, function (event) {\n${RECORD}\n    }],\n    ["2", "error", false, function (event) {\n${RECORD}\n    }]\n]);\n`)
   })
 
-  it('is the same bytes for the same rows, and other bytes for other rows', () => {
+  it('is the same bytes for the same rows, and other bytes for other rows or another page', () => {
     expect(earlyFile('index.html', rows)).toBe(earlyFile('index.html', rows))
     expect(earlyFile('index.html', rows)).not.toBe(earlyFile('index.html', [rowOf('load')]))
     expect(earlyFile('index.html', rows)).not.toBe(earlyFile('about.html', rows))
   })
 
-  it('listens on the document in the capture phase, and passively, for each type of its rows once, however many rows name it, and for no other type', () => {
+  it('listens on the document in the capture phase, and passively, for each type of the rows of an element once, however many rows name it, and for no other type', () => {
     const page = new StandPage()
-    page.runEarly([rowOf('load', RECORD, 1), rowOf('load', RECORD, 2), rowOf('click', RECORD, 3)])
-    expect(page.document.held()).toBe(2 + 2)
+    page.runEarly([rowOf('load', RECORD, 1), rowOf('load', RECORD, 2), rowOf('click', RECORD, 3), windowRow('resize', RECORD, 4)])
+    expect(page.document.held()).toBe(2 + 1)
     expect(page.document.passive('load')).toEqual([true])
     expect(page.document.passive('click')).toEqual([true])
-    for (const type of ['input', 'progress', 'timeupdate', 'toggle', 'loadeddata']) page.element(1).dispatch(type)
+    for (const type of ['input', 'progress', 'timeupdate', 'toggle', 'loadeddata', 'resize']) page.element(1).dispatch(type)
     expect(page.seen).toHaveLength(0)
   })
 
-  it('sets a row on the element that carries its number as the first event of its type passes, and the browser runs it for that event, once', () => {
+  it('sets a row on the element that carries its marker as the first event of its type passes, and the browser runs it for that event, once', () => {
     const page = new StandPage()
     page.runEarly(rows)
     const first = page.element(1)
@@ -84,14 +66,14 @@ describe('the early file', () => {
     expect(typeof held(first).onload).toBe('function')
   })
 
-  it('sets a row of an element for its own type only: the other row of the element waits for its event or for the body to be read', () => {
+  it('sets a row of an element for its own type only while the page is read by events: the other row of the element waits for its event or for the page to be read', () => {
     const page = new StandPage()
     page.runEarly([rowOf('load'), rowOf('error')])
     const element = page.element(1)
     element.dispatch('load')
     expect(typeof held(element).onload).toBe('function')
     expect(held(element).onerror).toBeNull()
-    page.runTell()
+    page.readParsed()
     expect(typeof held(element).onerror).toBe('function')
   })
 
@@ -118,53 +100,37 @@ describe('the early file', () => {
     expect(held(outer).oninput).toBeNull()
   })
 
-  it('sets every row on every element that carries a number when the handlers file tells it the body has been read, once for each, and again for what was made since at the end of the page', () => {
+  it('sets no row for a marker it does not hold: an element of another page that carries one is left as it is', () => {
     const page = new StandPage()
     page.runEarly(rows)
-    const one = page.element(1)
-    const clone = page.element(1)
-    const two = page.element(2)
-    page.runTell()
-    for (const element of [one, clone]) expect(typeof held(element).onload).toBe('function')
-    expect(typeof held(two).onerror).toBe('function')
-    const late = page.element(1)
+    const other = page.element('ffffffffffffffff')
+    page.script(() => undefined)
+    other.dispatch('load')
     page.readParsed()
-    expect(typeof held(late).onload).toBe('function')
-    clone.dispatch('load')
-    two.dispatch('error')
-    late.dispatch('load')
-    expect(page.seen.map((ran) => ran.this)).toEqual([clone, two, late])
+    expect(page.seen).toHaveLength(0)
+    expect(held(other).onload).toBeNull()
   })
 
-  it('sets every row when the page has been read even if nothing told it before: the one event is the handlers file\'s, and DOMContentLoaded is the same for a page that has no such file', () => {
+  it('keeps listening for as long as the page lives: a copy made after the page was read is set as its first event passes, and runs for it and for each later one', () => {
     const page = new StandPage()
     page.runEarly(rows)
-    const one = page.element(1)
     page.readParsed()
-    expect(typeof held(one).onload).toBe('function')
-  })
-
-  it('keeps listening for as long as the page lives: an element made after the page was read is set as its first event passes, and runs for it', () => {
-    const page = new StandPage()
-    page.runEarly(rows)
-    const held0 = page.document.held()
-    page.runTell()
-    page.readParsed()
-    expect(page.document.held()).toBe(held0)
+    page.loaded()
+    const listeners = page.document.held()
     const late = page.element(1)
     expect(held(late).onload).toBeNull()
     const fired = late.dispatch('load')
     expect(page.seen.map((ran) => ran.event)).toEqual([fired])
     late.dispatch('load')
     expect(page.seen).toHaveLength(2)
+    expect(page.document.held()).toBe(listeners)
   })
 
-  it('never sets a handler again that took itself off, not at the end of the body, not at DOMContentLoaded and not for a later event; a copy is another element and is set', () => {
+  it('never sets a handler again that took itself off, not for the page being read, not at DOMContentLoaded and not for a later event; a copy is another element and is set', () => {
     const page = new StandPage()
     page.runEarly([rowOf('click', `this.onclick = null; ${RECORD}`)])
     const element = page.element(1)
     element.dispatch('click')
-    page.runTell()
     page.readParsed()
     element.dispatch('click')
     expect(held(element).onclick).toBeNull()
@@ -176,26 +142,13 @@ describe('the early file', () => {
     expect(page.seen.map((ran) => ran.this)).toEqual([element, copy])
   })
 
-  it('keeps what it set or left alone by element in a WeakMap, so that an element that leaves the page can be collected, and in nothing else it makes', () => {
-    const page = new StandPage()
-    page.runEarly(rows)
-    expect(page.weak).toHaveLength(1)
-    const element = page.element(1)
-    expect(page.weak[0]?.has(element)).toBe(false)
-    element.dispatch('load')
-    expect(page.weak[0]?.has(element)).toBe(true)
-    const other = page.element(1)
-    expect(page.weak[0]?.has(other)).toBe(false)
-    expect(earlyFile('index.html', rows)).not.toMatch(/var done = \[\]/)
-  })
-
-  it('leaves alone, for good, a function a script assigned before the first event, whichever event or tell reaches the element first', () => {
+  it('leaves alone, for good, a function a script assigned before the row was set, whichever event or step reaches the element first', () => {
     const page = new StandPage()
     page.runEarly([rowOf('click', RECORD, 1), rowOf('input', RECORD, 1)])
     const element = page.element(1)
     const mine = (): void => undefined
     held(element).onclick = mine
-    page.runTell()
+    page.readParsed()
     element.dispatch('click')
     expect(held(element).onclick).toBe(mine)
     expect(page.seen).toHaveLength(0)
@@ -209,6 +162,126 @@ describe('the early file', () => {
     Object.assign(odd, { getAttribute: undefined })
     expect(() => odd.dispatch('load')).not.toThrow()
     expect(page.seen).toHaveLength(0)
+  })
+
+  it('leaves no name on the window, and keeps what it set in one WeakMap kept by the document, which every early file of the page uses', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    expect(Object.keys(page.window)).toEqual(Object.keys(new StandPage().window))
+    expect(page.weak).toHaveLength(1)
+    page.runEarly([rowOf('load', RECORD, 9)])
+    expect(page.weak).toHaveLength(1)
+  })
+})
+
+describe('the early file while the page is read', () => {
+  const rows = [rowOf('click', RECORD, 1), rowOf('input', RECORD, 1), rowOf('load', RECORD, 2)]
+
+  it('sets the rows of an element the parser made before the next script of the page runs, so a script reads the handler and what it adds runs after it', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    const element = page.element(1)
+    expect(held(element).onclick).toBeNull()
+    const order: string[] = []
+    let read: unknown
+    page.script(() => {
+      read = held(element).onclick
+      element.addEventListener('click', () => { order.push(`listener after ${String(page.seen.length)} runs of the row`) })
+    })
+    expect(typeof read).toBe('function')
+    element.dispatch('click')
+    expect(order).toEqual(['listener after 1 runs of the row'])
+    expect(typeof held(element).oninput).toBe('function')
+  })
+
+  it('does not set a row for the script that put the element in the page: it is told after the script ends', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    const box = page.element()
+    let inside: unknown
+    page.script(() => {
+      const copy = box.append(page.element(1, { detached: true }))
+      inside = held(copy).onclick
+    })
+    expect(inside).toBeNull()
+    page.script(() => undefined)
+  })
+
+  it('sets what the document holds when it runs: an element of the head, or <html>, made before it', () => {
+    const page = new StandPage()
+    const html = page.element(1)
+    const link = html.append(page.element(2))
+    page.runEarly(rows)
+    expect(typeof held(html).onclick).toBe('function')
+    expect(typeof held(link).onload).toBe('function')
+  })
+
+  it('sets the marked elements inside a tree that was added at once, and each marked element once, whatever depth it is at', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    const box = page.element()
+    const tree = page.element(undefined, { detached: true })
+    const inner = tree.append(page.element(undefined, { detached: true })).append(page.element(1, { detached: true }))
+    const sibling = tree.append(page.element(2, { detached: true }))
+    box.append(tree)
+    expect(held(inner).onclick).toBeNull()
+    page.script(() => undefined)
+    expect(typeof held(inner).onclick).toBe('function')
+    expect(typeof held(sibling).onload).toBe('function')
+    inner.dispatch('click')
+    expect(page.seen).toHaveLength(1)
+  })
+
+  it('sets what is left when the page has been read, then stops: an element added after it is set by its first event only', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    const element = page.element(1)
+    page.readParsed()
+    expect(typeof held(element).onclick).toBe('function')
+    page.loaded()
+    const later = page.element(1)
+    page.script(() => undefined)
+    expect(held(later).onclick).toBeNull()
+    later.dispatch('click')
+    expect(page.seen).toHaveLength(1)
+  })
+
+  it('starts no observer when it is loaded after the page was read, and sets what the document holds once', () => {
+    const page = new StandPage()
+    page.readParsed()
+    page.loaded()
+    const element = page.element(1)
+    page.runEarly(rows)
+    expect(typeof held(element).onclick).toBe('function')
+    const added = page.element(1)
+    page.script(() => undefined)
+    expect(held(added).onclick).toBeNull()
+  })
+
+  it('sets a row of the window when its element is read, as the attribute set it: it replaces what a script set before and is replaced by what a script sets after', () => {
+    const page = new StandPage()
+    held(page.window).onload = () => { page.seen.push({ this: 'head', event: new StandEvent('load') }) }
+    page.runEarly([windowRow('load', RECORD, 5)])
+    page.element(5)
+    page.script(() => undefined)
+    page.window.dispatch('load')
+    expect(page.seen.map((ran) => ran.this)).toEqual([page.window])
+    held(page.window).onload = () => { page.seen.push({ this: 'later', event: new StandEvent('load') }) }
+    page.window.dispatch('load')
+    expect(page.seen.map((ran) => ran.this)).toEqual([page.window, 'later'])
+  })
+
+  it('shares what it set with every other early file the document loads: a row two files hold is set once, whichever file hears the event', () => {
+    for (const order of [[1, 2], [2, 1]]) {
+      const page = new StandPage()
+      page.readParsed()
+      page.loaded()
+      for (const file of order) page.runEarly(file === 1 ? [rowOf('click', RECORD, 7)] : [rowOf('click', RECORD, 7), rowOf('load', RECORD, 8)])
+      const element = page.element(7)
+      element.dispatch('click')
+      element.dispatch('click')
+      expect(page.seen, order.join()).toHaveLength(2)
+    }
   })
 })
 
@@ -242,13 +315,13 @@ describe('the early file and an element of a shadow tree', () => {
     expect(page.seen.map((ran) => ran.target)).toEqual([copy, host, host])
   })
 
-  it('hears nothing of an event that stays in the tree: the row is not set, nothing runs, and neither the end of the body nor DOMContentLoaded reaches into the tree', () => {
+  it('hears nothing of an event that stays in the tree: the row is not set, nothing runs, and neither the observer nor DOMContentLoaded reaches into the tree', () => {
     const page = new StandPage()
     page.runEarly([rowOf('click'), rowOf('change', RECORD, 1)])
     const { copy } = treeOf(page, 'open')
     copy.dispatch('click', new StandEvent('click', false))
     copy.dispatch('change')
-    page.runTell()
+    page.script(() => undefined)
     page.readParsed()
     expect(page.seen).toHaveLength(0)
     expect(held(copy).onclick).toBeNull()
@@ -298,37 +371,6 @@ describe('the early file and an element of a shadow tree', () => {
     const event = new StandEvent('click')
     Object.defineProperty(event, 'composedPath', { value: undefined })
     copy.dispatch('click', event)
-    expect(page.seen).toHaveLength(0)
-  })
-})
-
-describe('the handlers file that tells the early file', () => {
-  it('is one line when the page has no other row: the event the early file listens for, dispatched at the document', () => {
-    const text = listenerFile('index.html', [], true)
-    expect(text).toBe(`// The body of index.html has been read: the early file sets its rows on every element that is in the page.\ndocument.dispatchEvent(new Event('${READ_EVENT}'));\n`)
-    expect(text).toMatch(/^[\n -~]*$/)
-  })
-
-  it('sets its own rows first and tells the early file last, so the page is read in both files when the event reaches it', () => {
-    const text = listenerFile('index.html', [{ id: 1, event: 'load', window: true, code: 'ready()' }], true)
-    expect(text).toContain('[1, "load", true, function (event) {\nready()\n    }]')
-    expect(text.indexOf('set(row, targets[i])')).toBeLessThan(text.indexOf('dispatchEvent'))
-    expect(text).toContain(`  document.dispatchEvent(new Event('${READ_EVENT}'));\n})([\n    [1, "load", true, function (event) {\nready()\n    }]\n]);\n`)
-  })
-
-  it('is the file it was, and tells nothing, when the page has no early file', () => {
-    const text = listenerFile('index.html', [rowOf('click')])
-    expect(text).not.toContain('dispatchEvent')
-    expect(text).not.toContain(READ_EVENT)
-  })
-
-  it('tells the early file the body has been read, when it runs: a row of an element not yet set is set', () => {
-    const page = new StandPage()
-    page.runEarly([rowOf('click')])
-    const element = page.element(1)
-    expect(held(element).onclick).toBeNull()
-    page.runText(listenerFile('index.html', [], true))
-    expect(typeof held(element).onclick).toBe('function')
     expect(page.seen).toHaveLength(0)
   })
 })

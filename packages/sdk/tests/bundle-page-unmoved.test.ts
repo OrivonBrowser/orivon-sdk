@@ -184,7 +184,7 @@ describe('the three kinds together, and an ordinary script and handler beside th
     const fitted = fitPage(PAGE, 'index.html')
     const inline = fitted.files.find((file) => file.path.includes('.inline.'))
     const early = fitted.files.find((file) => file.path.includes('.early.'))
-    expect(fitted.files).toHaveLength(3)
+    expect(fitted.files).toHaveLength(2)
     expect(inline?.text).toBe('d()')
     expect(early?.text).toContain('e()')
     expect(fitted.text).toContain('<svg><script>a()</script></svg>')

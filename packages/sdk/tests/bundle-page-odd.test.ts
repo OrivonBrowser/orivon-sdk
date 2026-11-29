@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { markerOf } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { readPage } from '../src/bundle/page-read.ts'
 import { hint, warning } from '../src/findings.ts'
@@ -11,20 +12,19 @@ import { FIXTURES } from './support.ts'
 
 const scriptName = (text: string): string => `index.inline.${createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)}.js`
 const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
+/** The marker an element gets that held this one row. */
+const marked = (event: string, code: string): string => `data-orivon-on="${markerOf([{ event, window: false, code }])}"`
 
 describe('text that only looks like a script', () => {
   it('is left alone inside a comment, a template, a textarea, a title, a style and a noscript', () => {
     const page = '<head><title><script>t()</script></title><style>/* <script>s()</script> */</style></head><body><!-- <script>c()</script> --><template><script>tpl()</script><p onclick="x()"></p></template><textarea><script>ta()</script></textarea><noscript><script>ns()</script></noscript></body>'
     const fitted = fitPage(page, 'index.html')
     const early = fitted.files.find((file) => file.path.includes('.early.'))?.path ?? ''
-    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))?.path ?? ''
-    expect(fitted.files.map((file) => file.path)).toEqual([early, handlers])
-    // The handler of the <p> in the template is the one thing taken: the early file stands right ahead of the template, and the scripts and their text are untouched.
+    expect(fitted.files.map((file) => file.path)).toEqual([early])
+    // The handler of the <p> in the template is the one thing taken: the early file stands where the head ends, and the scripts and their text are untouched.
     expect(fitted.text).toBe(page
-      .replace('</head>', `${LINK}</head>`)
-      .replace('<template>', `<script src="./${early}"></script><template>`)
-      .replace('<p onclick="x()">', '<p data-orivon-on="1">')
-      .replace('</body>', `<script src="./${handlers}"></script></body>`))
+      .replace('</head>', `${LINK}<script src="./${early}"></script></head>`)
+      .replace('<p onclick="x()">', `<p ${marked('click', 'x()')}>`))
     expect(fitted.findings).toEqual([warning('index.html', words.pageTemplateScript(1, 'src')), hint('index.html', words.pageEarlyMoved(1, early)), hint('index.html', words.pageTemplateRows(1))])
   })
 
@@ -46,9 +46,8 @@ describe('the shape of the file', () => {
   it('reads upper-case tags and attribute names, and writes the tag it found as it found it', () => {
     const fitted = fitPage('<HTML><HEAD></HEAD><BODY><SCRIPT TYPE="MODULE" ASYNC>a()</SCRIPT><IMG SRC=x ONERROR="e()"></BODY></HTML>', 'index.html')
     const early = fitted.files.find((file) => file.path.includes('.early.'))
-    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))
-    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'early', 'handlers'])
-    expect(fitted.text).toBe(`<HTML><HEAD>${LINK}</HEAD><BODY><SCRIPT TYPE="MODULE" ASYNC src="./${scriptName('a()')}"></SCRIPT><script src="./${early?.path ?? ''}"></script><IMG SRC=x data-orivon-on="1"><script src="./${handlers?.path ?? ''}"></script></BODY></HTML>`)
+    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'early'])
+    expect(fitted.text).toBe(`<HTML><HEAD>${LINK}<script src="./${early?.path ?? ''}"></script></HEAD><BODY><SCRIPT TYPE="MODULE" ASYNC src="./${scriptName('a()')}"></SCRIPT><IMG SRC=x ${marked('error', 'e()')}></BODY></HTML>`)
   })
 
   it('keeps a byte order mark first and does not count it as part of the page', () => {
@@ -68,9 +67,9 @@ describe('the shape of the file', () => {
   })
 
   it('takes an attribute out of a tag without gluing what stood beside it, whatever the blanks were', () => {
-    expect(fitPage('<img onerror="e()"src=x>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=x data-orivon-on="1"><script src="[^"]*"><\/script>$/)
-    expect(fitPage('<img src=a\n  onerror="e()"\n  alt=b\n>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=a\n  alt=b data-orivon-on="1"\n><script src="[^"]*"><\/script>$/)
-    expect(fitPage('<p\nonclick="a()"\n>x</p>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><p data-orivon-on="1"\n>x<\/p>/)
+    expect(fitPage('<img onerror="e()"src=x>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=x data-orivon-on="[0-9a-f]{16}">$/)
+    expect(fitPage('<img src=a\n  onerror="e()"\n  alt=b\n>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=a\n  alt=b data-orivon-on="[0-9a-f]{16}"\n>$/)
+    expect(fitPage('<p\nonclick="a()"\n>x</p>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><p data-orivon-on="[0-9a-f]{16}"\n>x<\/p>/)
     expect(fitPage('<script\n  async\n  nonce="x"\n>run()</script>', 'index.html').text).toMatch(/^<script src="\.\/index\.inline\.[0-9a-f]{12}\.js"\n><\/script><link/)
   })
 
@@ -131,9 +130,10 @@ describe('an element the parser copies', () => {
     const page = `${HEAD}<p><b onclick="a()">x<p>y</p>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
     const early = fitted.files.find((file) => file.path.includes('.early.'))
-    expect(fitted.text).toContain(`<p><script src="./${early?.path ?? ''}"></script><b data-orivon-on="1">x<p>y</p>`)
+    expect(fitted.text).toContain(`${LINK}<script src="./${early?.path ?? ''}"></script></head>`)
+    expect(fitted.text).toContain(`<p><b ${marked('click', 'a()')}>x<p>y</p>`)
     expect(fitted.text).not.toContain('onclick')
-    expect(early?.text.match(/\[\d+, "click"/g)).toEqual(['[1, "click"'])
+    expect(early?.text.match(/\["[0-9a-f]{16}", "click"/g)).toEqual([`["${markerOf([{ event: 'click', window: false, code: 'a()' }])}", "click"`])
     expect(fitted.findings).toEqual([hint('index.html', words.pageEarlyMoved(1, early?.path ?? ''))])
     expect(fitPage(fitted.text, 'index.html').findings).toEqual([])
   })
@@ -141,7 +141,7 @@ describe('an element the parser copies', () => {
   it('has its attribute in a template moved once as well, and said once when the template declares a shadow root', () => {
     const inside = (open: string, close: string): string => `${HEAD}${open}<p><b onclick="a()">x<p>y${close}\n</body></html>\n`
     const moved = fitPage(inside('<template>', '</template>'), 'index.html')
-    expect(moved.text).toContain('<template><p><b data-orivon-on="1">x<p>y</template>')
+    expect(moved.text).toContain(`<template><p><b ${marked('click', 'a()')}>x<p>y</template>`)
     expect(moved.findings.map((finding) => finding.level)).toEqual(['hint', 'hint'])
     const declared = fitPage(inside('<div><template shadowrootmode="open">', '</template></div>'), 'index.html')
     expect(declared.files).toEqual([])

@@ -2,7 +2,7 @@
 
 For a developer whose Web3site is built by a framework or written by hand, and who wants to know what a page of the installed site may run, what `orivon-sdk build` does about the rest, and what no tool says.
 
-Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)); no release of Orivon was run. It holds for what was measured: each row below was opened in headless Chromium, Firefox and WebKit on Linux, a page as written and then under the policy a registered site's pages are served with, a site with no grant, and the three answered alike. Orivon itself was run for the service worker only. [What was not measured](#what-was-not-measured) lists the rest.
+Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)); no release of Orivon was run. It holds for what was measured: each row below was opened in headless Chromium, Firefox and WebKit on Linux, a page as written and then under the policy a registered site's pages are served with, a site with no grant, and the three answered alike. The rows of what is refused and of what runs were also opened in a development build of Orivon. [What was not measured](#what-was-not-measured) lists the rest.
 
 ## The policy
 
@@ -25,9 +25,9 @@ Orivon serves each page of a registered site with a header that says where each 
 | In the page | What is done |
 |---|---|
 | A `<script>` of HTML with its code in the page, classic or module | Moved into a file beside the page |
-| An `on...=` attribute of an element, one inside a `<template>` too | Moved into an early file ahead of the first such element or of the `<template>` that holds it, which sets it as the element's event handler when the first event of the element, or of one inside it, passes, and on every element when the page has been read; one of the window, `<html>` or `<head>` goes into a file at the end of the body |
+| An `on...=` attribute of an element, of the window, `<html>` or `<head>`, one inside a `<template>` too | Moved into one early file, in the head, which sets it as the event handler of its element (`window.onload` for `<body onload>`) as the page reads the element, before its next script runs |
 
-A moved handler is its element's event handler: `this`, `event`, the result and `this.onload = null` work; the attribute's scope (`document`, the form, the element as bare names) does not. A script that fires an event at the element while the page is read (`document.getElementById('open').click()` at the end of a page of tabs), or at a copy that a script puts in the page (`cloneNode(true)`, then `append`), runs the handler for that event and for each later one; the attributes of the window, `<html>` and `<head>` are set at the end of the body, so an event fired before the page is read is missed. A copy of the content of a `<template>` is a copy like any: each one a script puts in the page runs its own handlers, an image's `load` and `error` included. A copy put in an open shadow tree runs them for an event that leaves the tree, as a click does; `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` do not leave it, and a click in a closed tree is not heard, so those run nothing there. `build` also hints at a moved script that reads `document.currentScript` (it still names the script element, which now has a `src` and no text) or `import.meta` (`import.meta.url` now names the file the script was moved to, not the page); [site-checking.md](site-checking.md#what-build-fixes-by-itself) says when.
+A moved handler is its element's event handler: `this`, `event`, the result and `this.onload = null` work; the attribute's scope (`document`, the form, the element as bare names) does not, and the attribute is gone: `getAttribute` and a selector on it find none, `removeAttribute('onclick')` takes nothing off. A script of the page reads `element.onclick` as the handler, a listener it adds runs after the handler, `onclick = null` stays, and `window.onload = f` replaces `<body onload>` as the attribute did. A script that fires an event at the element while the page is read (`document.getElementById('open').click()` at the end of a page of tabs), or at a copy a script puts in the page (`cloneNode(true)`, then `append`), runs the handler for that event and for each later one. A copy of the content of a `<template>` is a copy like any: each one a script puts in the page runs its own handlers, an image's `load` and `error` included. A copy put in an open shadow tree runs them for an event that leaves the tree, as a click does; `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` do not leave it, and a click in a closed tree is not heard, so those run nothing there. `build` also hints at a moved script that reads `document.currentScript` (it still names the script element, which now has a `src` and no text) or `import.meta` (`import.meta.url` now names the file the script was moved to, not the page); [site-checking.md](site-checking.md#what-build-fixes-by-itself) says when.
 
 A project with no `build` is fitted by nothing: `check` says each inline script and each `on...=` attribute as a problem ([site-checking.md](site-checking.md#a-script-that-will-not-run)).
 
@@ -64,6 +64,8 @@ A script makes these while the page runs:
 |---|---|
 | An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |
 | An event fired at a copy of an element (`cloneNode(true)`) that a script never puts in the page | Its `on...=` handler does not run: put the copy in the page first, or set the handler with `addEventListener` |
+| Markup of another page of the site put in this one (an include, a swap of the body) | Its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it) |
+| `element.onclick` read, in the very script that puts markup in the page (`innerHTML`, a copy of a `<template>`'s content) | `null`: the handler is set before the next script of the page runs, or at the element's first event |
 | An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |
 | A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |
 
@@ -79,8 +81,7 @@ A page that registers a worker written in a file beside it (`navigator.serviceWo
 
 ## What was not measured
 
-- Orivon itself, for every row above but the service worker: they were opened in three engines under the header, not in Orivon.
-- A release of Orivon: none was run. The service worker was opened in a build of Orivon other than the one this SDK is synced to.
+- A release of Orivon: none was run. The rows of what is refused and of what runs were also opened in a development build of Orivon, not a release and not the commit this SDK is synced to, each read as in the three engines.
 - Windows and macOS: every run was on Linux, with one version of each browser.
 - A PDF shown in a frame.
 - A `javascript:` address in the `src` of a frame or an `<embed>` or in the `data` of an `<object>`: `build` says it as any, and none was opened.

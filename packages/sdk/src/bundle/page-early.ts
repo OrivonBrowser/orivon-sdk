@@ -1,76 +1,119 @@
-// The early file: the file a page loads ahead of the first element that holds an `on...=` attribute, and which holds the rows of every element (`isEarly`). An
-// event that an element fires, or that a script fires at it, while the page is still being read comes before the handlers file at the end of the body runs, and a
-// copy of an element that a script puts in the page has no handler of its own, so this file listens on the document in the capture phase, where every event passes
-// before its target's own listeners, for as long as the page lives. When an event passes, the rows of each element of its path that carries the marker are set on
-// that element, by the rule of the handlers file (`SET`), and the browser runs them for that very event. The path is the event's own, so it holds the elements of an
-// open shadow tree for an event that leaves the tree, and none for one that stays in it or for an element of a closed tree. The handlers file tells it, with one event on
-// the document, when the body has been read, and it then sets every row of every marked element that is in the page; DOMContentLoaded does the same for what is left.
-import { CALL, MARKER, READ_EVENT, SET, nameInComment, rowList } from './page-handlers.ts'
+// The early file: the one file a page loads for its `on...=` attributes, in the head, which holds the rows of every element of the page, the window's, <html>'s and <head>'s
+// included. While the page is read, an observer of the document is told each element the parser made and sets its rows before the next script of the page runs, so the
+// property a script reads is the handler and a listener it adds comes after it. Its listener on the document in the capture phase stays for the page's life, for what the
+// observer never sees: a copy of an element a script puts in the page later, markup written after the page was read. What was set is kept by the document, under a key
+// every early file of the page shares, so a library that merges the head of the next page (which loads that page's early file) sets a row once.
+import { MARKER, nameInComment, rowList } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 
 /**
- * The text of the file for the early `rows` of `page`. Each row is set on its element once, as the first event of its type passes the element or one inside it or,
- * failing that, when the body has been read; the file keeps what it set or left alone by element in a `WeakMap`, so that an element that leaves the page is
- * collected, a copy of an element is set at its first event, and a handler that took itself off (`this.onclick = null`) is never set again. It never takes its
- * listeners off the document, and it leaves no name on the window.
+ * The text of the file for the `rows` of the elements of `page`, each marker's rows once however many elements carry it. A row is set on an element that carries its
+ * marker and on no other, so markup of another page that enters this one gets a handler only where this page holds the very same row. A row of an element becomes its
+ * event handler property, as its attribute made it, and is left alone when a script of the page set a function there first; a row of the window becomes the window's handler,
+ * replacing one a script of the head set, and is replaced by one a script sets later. A row is set once on an element: a handler that took itself off, or that a script
+ * set to null, is never set again. The file leaves no name on the window.
  */
 export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
-  const types = [...new Set(rows.map((row) => row.event))]
-  return `// The on... attributes of ${nameInComment(page)}, set on the elements marked ${MARKER} as the first event of each passes, for as long as the page lives, and on every one of them when the body has been read.
+  return `// The on... attributes of ${nameInComment(page)}, set on the elements marked ${MARKER} as each is read, and on a copy a script puts in the page when its first event passes.
 (function (rows) {
-  var types = ${JSON.stringify(types)};
-  // The rows of each element, by the number of its marker.
-  var byId = new Map();
+  // The rows of each marker, and the events the rows of an element are for.
+  var byMarker = new Map();
+  var types = [];
   rows.forEach(function (row) {
-    var key = String(row[0]);
-    if (!byId.has(key)) byId.set(key, []);
-    byId.get(key).push(row);
+    if (!byMarker.has(row[0])) byMarker.set(row[0], []);
+    byMarker.get(row[0]).push(row);
+    if (!row[2] && types.indexOf(row[1]) < 0) types.push(row[1]);
   });
-${CALL}${SET}  // What was set or left alone, by element and row. A WeakMap lets an element that leaves the page be collected; a copy of an element is another element, so its
-  // rows are set at its first event; a handler that took itself off (this.onclick = null) is never set again.
-  var done = new WeakMap();
+  // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event.
+  function call (row, target, event) {
+    if (row[3].call(target, event) === false) event.preventDefault();
+  }
+  // A row of the window (<body onload>) becomes the window's handler when its element is read, as its attribute made it. A row of an element becomes its own event handler,
+  // unless a script of the page set a function already; it is a listener for an element whose property of that name is missing or reads neither null nor a function
+  // (a form's control of that name).
+  function set (row, target) {
+    var name = 'on' + row[1];
+    if (row[2]) {
+      window[name] = row[3];
+      return;
+    }
+    var current = name in target ? target[name] : undefined;
+    if (typeof current === 'function') return;
+    if (current === null) target[name] = row[3];
+    else target.addEventListener(row[1], function (event) { call(row, this, event); });
+  }
+  // What was set, by element and row: kept by the document, so that every early file the page has loaded sets a row once, and a handler that took itself off, or that a
+  // script set to null, is never set again. A WeakMap lets an element that leaves the page be collected; a copy of an element is another element.
+  var key = Symbol.for('orivon.on');
+  var done = document[key] || (document[key] = new WeakMap());
   function once (row, target) {
     var kept = done.get(target);
     if (kept === undefined) {
-      kept = [];
+      kept = new Set();
       done.set(target, kept);
     }
-    if (kept.indexOf(row) >= 0) return;
-    kept.push(row);
+    var id = row[0] + ' ' + row[1];
+    if (kept.has(id)) return;
+    kept.add(id);
     set(row, target);
   }
-  // The rows of one element that carries the marker: for the events of one type, or for every type when none is given.
+  // The rows of one element that carries a marker this file holds: for the events of one type, or every row when none is given.
   function rowsOf (target, type) {
-    var id = typeof target.getAttribute === 'function' ? target.getAttribute('${MARKER}') : null;
-    var list = id === null ? undefined : byId.get(id);
+    var marker = typeof target.getAttribute === 'function' ? target.getAttribute('${MARKER}') : null;
+    var list = marker === null ? undefined : byMarker.get(marker);
     if (list === undefined) return;
     list.forEach(function (row) {
-      if (type === undefined || row[1] === type) once(row, target);
+      if (type === undefined || (row[1] === type && !row[2])) once(row, target);
     });
   }
-  // The nodes an event goes through, its target first: the path the event reports, which holds the elements of an open shadow tree (the document reads their host as
-  // the target), or, for an event that reports none, the target and the nodes that hold it. A closed tree shows the document its host only.
-  function pathOf (event) {
-    if (typeof event.composedPath === 'function') return event.composedPath();
-    var path = [];
-    for (var node = event.target; node; node = node.parentNode) path.push(node);
-    return path;
-  }
   // An event passes the document in the capture phase before the listeners of its target, whether or not it bubbles, so the rows of its target and of each element that
-  // holds it are set in time for the browser to run them for this very event. The listener is passive, so it never holds up a scroll or a touch. An event that does not
-  // leave a shadow tree never passes the document.
+  // holds it are set in time for the browser to run them for this very event. The path is the event's own: it holds the elements of an open shadow tree for an event
+  // that leaves the tree, and none for one that stays in it or for an element of a closed tree. The listener is passive, so it never holds up a scroll or a touch.
   function hear (event) {
-    var path = pathOf(event);
-    for (var i = 0; i < path.length; i++) rowsOf(path[i], event.type);
+    var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+    if (path.length > 0) {
+      for (var i = 0; i < path.length; i++) rowsOf(path[i], event.type);
+    } else {
+      for (var node = event.target; node; node = node.parentNode) rowsOf(node, event.type);
+    }
   }
   types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
   // Every row of every marked element that is in the page.
-  function read () {
-    var all = document.querySelectorAll('[${MARKER}]');
-    for (var i = 0; i < all.length; i++) rowsOf(all[i]);
+  function sweep () {
+    var marked = document.querySelectorAll('[${MARKER}]');
+    for (var i = 0; i < marked.length; i++) rowsOf(marked[i]);
   }
-  document.addEventListener('${READ_EVENT}', read);
-  document.addEventListener('DOMContentLoaded', read);
+  // The rows of an element a record names as added, and of the marked elements inside it: only what was added is looked at, so the cost of a page read in many steps is
+  // that of its elements and not of its elements once for each step.
+  function take (node) {
+    rowsOf(node);
+    if (node.firstElementChild === null) return;
+    var marked = node.querySelectorAll('[${MARKER}]');
+    for (var i = 0; i < marked.length; i++) rowsOf(marked[i]);
+  }
+  // The elements a batch of records names as added, each once, and none that another element of the batch holds, since that one's search reaches it.
+  function look (records) {
+    var added = new Set();
+    records.forEach(function (record) {
+      for (var i = 0; i < record.addedNodes.length; i++) {
+        if (record.addedNodes[i].nodeType === 1) added.add(record.addedNodes[i]);
+      }
+    });
+    added.forEach(function (node) {
+      if (!added.has(node.parentNode)) take(node);
+    });
+  }
+  sweep();
+  // While the page is read, the browser tells the observer what the parser made, and what a script added, before the next script runs. A file loaded after the page was
+  // read has set what the document holds and starts no observer.
+  if (document.readyState === 'loading') {
+    var observer = new MutationObserver(look);
+    observer.observe(document, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', function () {
+      sweep();
+      observer.disconnect();
+    });
+  }
 })([
 ${rowList(rows)}
 ]);

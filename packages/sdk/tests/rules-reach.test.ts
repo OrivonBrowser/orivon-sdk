@@ -179,9 +179,9 @@ describe('an entry page whose own files are named by relative addresses', () => 
     expect(built({ 'index.html': entry(tags), 'orivon-gate/core.js': '', 'orivon-gate/gate.js': '' })).toEqual([hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
   })
 
-  it('does not take for the page\'s own the files build wrote to hold its inline scripts and its handlers, which it names beside the page', () => {
-    const moved = '<script src="./index.inline.0123456789ab.js"></script><script src="./index.handlers.0123456789ab.js"></script>'
-    const files = { 'index.inline.0123456789ab.js': '', 'index.handlers.0123456789ab.js': '' }
+  it('does not take for the page\'s own the file build wrote to hold its inline scripts, which it names beside the page', () => {
+    const moved = '<script src="./index.inline.0123456789ab.js"></script>'
+    const files = { 'index.inline.0123456789ab.js': '' }
     expect(built({ 'index.html': page(moved), ...files })).toEqual([hint('index.html', words.reachEntryNothingTells)])
     expect(built({ 'index.html': entry(moved), ...files })).toEqual([hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
     const named = '<script src="./inline.js"></script><script src="./a.inline.js"></script>'

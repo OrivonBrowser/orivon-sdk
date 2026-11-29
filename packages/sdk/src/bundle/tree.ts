@@ -15,7 +15,7 @@ export interface FittedTree {
   pages: string[]
   /** The files written beside them, from the site's root; a file already there with these bytes is not written again. */
   files: string[]
-  /** How many of those hold the rows of `on...=` attributes (the early file and a handlers file with a row, not the handlers file that only tells the early file the body has been read). */
+  /** How many of those hold the rows of `on...=` attributes: the early files, one for each page that had any. */
   attributeFiles: number
 }
 
