@@ -2,7 +2,6 @@
 // attribute, which Orivon refuses. Nothing moves it, so it is said, one warning for each attribute, and the page is left as it was.
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
-import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
 import { readPage } from '../src/bundle/page-read.ts'
 import { hint, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -86,13 +85,13 @@ describe('an on... attribute inside a <template>', () => {
     expect(fitted.files).toHaveLength(2)
     expect(early?.text).not.toContain('inTemplate')
     expect(handlers?.text).not.toContain('inTemplate')
-    expect(handlers?.text).toContain('c()')
+    expect(early?.text).toContain('e()')
+    expect(early?.text).toContain('c()')
     expect(fitted.text).toContain('<template><button onclick="inTemplate()">t</button></template>')
     expect(fitted.text).not.toContain('onclick="c()"')
     expect(fitted.findings).toEqual([
       said(5, 'button', 'onclick'),
-      hint('index.html', words.pageEarlyMoved(1, early?.path ?? '', EARLY_EVENTS)),
-      hint('index.html', words.pageHandlersMoved(1, handlers?.path ?? ''))
+      hint('index.html', words.pageEarlyMoved(2, early?.path ?? ''))
     ])
   })
 
@@ -116,12 +115,12 @@ describe('an on... attribute on the <template> tag itself', () => {
   it('belongs to an element of the page, not to its content: it is moved as any element\'s is, and no template warning is said', () => {
     const page = `${HEAD}<template id="t" onclick="own()"><b>x</b></template>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
-    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))
-    expect(fitted.files).toHaveLength(1)
-    expect(handlers?.text).toContain('own()')
+    const early = fitted.files.find((file) => file.path.includes('.early.'))
+    expect(fitted.files).toHaveLength(2)
+    expect(early?.text).toContain('own()')
     expect(fitted.text).toContain('<template id="t" data-orivon-on="1"><b>x</b></template>')
     expect(fitted.text).not.toContain('onclick')
-    expect(fitted.findings).toEqual([hint('index.html', words.pageHandlersMoved(1, handlers?.path ?? ''))])
+    expect(fitted.findings).toEqual([hint('index.html', words.pageEarlyMoved(1, early?.path ?? ''))])
   })
 })
 

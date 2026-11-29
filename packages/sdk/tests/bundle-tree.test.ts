@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
 import { fitTree } from '../src/bundle/tree.ts'
 import { hint, problem, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -39,7 +38,7 @@ describe('a build that already fits', () => {
     const root = copyOf('vite')
     const before = snapshot(root)
     const fitted = fitTree(root)
-    expect(fitted).toEqual({ findings: [], pages: ['index.html'], files: [] })
+    expect(fitted).toEqual({ findings: [], pages: ['index.html'], files: [], attributeFiles: 0 })
     const after = snapshot(root)
     expect(Object.keys(after)).toEqual(Object.keys(before))
     expect(after['index.html']).toBe((before['index.html'] ?? '').replace('  </head>', '    <link rel="orivon-manifest" href=".well-known/orivon.json">\n  </head>'))
@@ -50,7 +49,7 @@ describe('a build that already fits', () => {
     const root = copyOf('vite')
     fitTree(root)
     const once = snapshot(root)
-    expect(fitTree(root)).toEqual({ findings: [], pages: [], files: [] })
+    expect(fitTree(root)).toEqual({ findings: [], pages: [], files: [], attributeFiles: 0 })
     expect(snapshot(root)).toEqual(once)
     const other = copyOf('vite')
     fitTree(other)
@@ -98,7 +97,7 @@ describe('nested pages with inline scripts, as a Next export writes them', () =>
     const root = copyOf('next-export')
     fitTree(root)
     const once = snapshot(root)
-    expect(fitTree(root)).toEqual({ findings: [], pages: [], files: [] })
+    expect(fitTree(root)).toEqual({ findings: [], pages: [], files: [], attributeFiles: 0 })
     expect(snapshot(root)).toEqual(once)
     const other = copyOf('next-export')
     expect(fitTree(other).files).toHaveLength(9)
@@ -133,23 +132,23 @@ describe('an inline module that imports a sibling', () => {
 })
 
 describe('what a page carries that needs more than a move', () => {
-  it('turns an on... attribute into a file that sets the handler of its element and says what is not kept', () => {
+  it('turns an on... attribute into a file that sets the handler of its element, a handlers file that tells it the body has been read, and says what is not kept', () => {
     const root = copyOf('handlers')
     const fitted = fitTree(root)
     const [early, file] = fitted.files
     expect(fitted.files).toHaveLength(2)
+    expect(fitted.attributeFiles, 'the handlers file holds no row, only the event that tells the early file').toBe(1)
     expect(early).toMatch(/^index\.early\.[0-9a-f]{12}\.js$/)
     expect(file).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
-    expect(fitted.findings).toEqual([
-      hint('index.html', words.pageEarlyMoved(1, early ?? '', EARLY_EVENTS)),
-      hint('index.html', words.pageHandlersMoved(1, file ?? ''))
-    ])
+    expect(fitted.findings).toEqual([hint('index.html', words.pageEarlyMoved(2, early ?? ''))])
     const page = read(root, 'index.html')
     expect(page).toContain(`<script src="./${early ?? ''}"></script>\n<link rel="stylesheet" href="late.css" media="print" data-orivon-on="1">`)
     expect(page).toContain('<button id="go" data-orivon-on="2">Go</button>')
     expect(page).toContain(`<script src="./${file ?? ''}"></script>\n</body>`)
     expect(read(root, early ?? '')).toContain("this.media='all'")
+    expect(read(root, early ?? '')).toContain('count()')
     expect(read(root, file ?? '')).not.toContain("this.media='all'")
+    expect(read(root, file ?? '')).toContain('dispatchEvent')
   })
 
   it("adds 'self' to a meta policy that would refuse the files, and says so", () => {
@@ -163,7 +162,7 @@ describe('what a page carries that needs more than a move', () => {
     const root = copyOf('import-map')
     const before = snapshot(root)
     const fitted = fitTree(root)
-    expect(fitted).toEqual({ findings: [warning('index.html', words.pageImportMap(5))], pages: ['index.html'], files: [] })
+    expect(fitted).toEqual({ findings: [warning('index.html', words.pageImportMap(5))], pages: ['index.html'], files: [], attributeFiles: 0 })
     expect(read(root, 'index.html')).toBe((before['index.html'] ?? '').replace('</head>', '<link rel="orivon-manifest" href=".well-known/orivon.json">\n</head>'))
   })
 
@@ -208,7 +207,7 @@ describe('a name that a file with other content holds', () => {
     writeFileSync(join(root, taken), 'other content')
     const before = snapshot(root)
     const fitted = fitTree(root)
-    expect(fitted).toEqual({ findings: [problem(taken, words.pageFileTaken)], pages: [], files: [] })
+    expect(fitted).toEqual({ findings: [problem(taken, words.pageFileTaken)], pages: [], files: [], attributeFiles: 0 })
     expect(snapshot(root)).toEqual(before)
   })
 
@@ -235,7 +234,7 @@ describe('a folder the walk refuses', () => {
     const root = copyOf('vite')
     mkdirSync(join(root, 'node_modules'))
     const before = snapshot(root)
-    expect(fitTree(root)).toEqual({ findings: [problem('node_modules', words.walkFolder('node_modules'))], pages: [], files: [] })
+    expect(fitTree(root)).toEqual({ findings: [problem('node_modules', words.walkFolder('node_modules'))], pages: [], files: [], attributeFiles: 0 })
     expect(snapshot(root)).toEqual(before)
   })
 
@@ -268,7 +267,8 @@ describe('text placed in every page, and a second pass over the result', () => {
     expect(again).toEqual({
       findings: [problem('about/index.html', words.pageVisitorTwice(1, 'orivon-gate/gate.js')), problem('docs/guide/index.html', words.pageVisitorTwice(1, 'orivon-gate/gate.js')), problem('index.html', words.pageVisitorTwice(1, 'orivon-gate/gate.js'))],
       pages: [],
-      files: []
+      files: [],
+      attributeFiles: 0
     })
     expect(snapshot(root)).toEqual(placed)
     expect((read(root, 'index.html').match(/orivon-gate\/gate\.js/g) ?? []).length).toBe(1)
@@ -278,7 +278,7 @@ describe('text placed in every page, and a second pass over the result', () => {
     const root = copyOf('next-export')
     fitTree(root)
     const fitted = snapshot(root)
-    expect(fitTree(root)).toEqual({ findings: [], pages: [], files: [] })
+    expect(fitTree(root)).toEqual({ findings: [], pages: [], files: [], attributeFiles: 0 })
     expect(snapshot(root)).toEqual(fitted)
   })
 })

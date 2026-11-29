@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
-import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
 import { loadCompat } from '../src/compat.ts'
 import type { CompatEntry } from '../src/compat.ts'
 import * as buildWords from '../src/words/build.ts'
@@ -114,21 +113,36 @@ const LEFT = [
 describe('site-policy.md, what `build` moves', () => {
   const fitted = fitPage(SAMPLE, 'index.html')
 
-  it('moves a classic and a module script of HTML into files, and an on...= attribute into a handlers file, or into an early file when its event is a load, an error or one a media element fires by itself', () => {
+  it('moves a classic and a module script of HTML into files, and every on...= attribute of an element into an early file, whatever its event, with a handlers file that only tells it the page was read', () => {
     const names = fitted.files.map((file) => file.path)
     expect(names.filter((name) => name.includes('.inline.'))).toHaveLength(2)
     expect(names.filter((name) => name.includes('.handlers.'))).toHaveLength(1)
     expect(names.filter((name) => name.includes('.early.'))).toHaveLength(1)
     for (const gone of ['window.a = 1', 'window.b = 2', '<button onclick="go()">x</button>', 'onload="seen()"']) expect(fitted.text, gone).not.toContain(gone)
-    expect(EARLY_EVENTS.slice(0, 2)).toEqual(['load', 'error'])
-    for (const media of ['loadeddata', 'canplay', 'play', 'ended']) expect(EARLY_EVENTS, media).toContain(media)
+    const early = fitted.files.find((file) => file.path.includes('.early.'))?.text ?? ''
+    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))?.text ?? ''
+    for (const code of ['go()', 'seen()']) expect(early, code).toContain(code)
+    expect(handlers).not.toContain('go()')
+    expect(handlers).toContain("document.dispatchEvent(new Event('orivon-body-read'))")
+  })
+
+  it('moves an on...= attribute of the window, <html> or <head> into the file at the end of the body', () => {
+    const window = fitPage('<!doctype html>\n<html onclick="a()">\n<head></head>\n<body onload="b()"><button onclick="c()">x</button></body>\n</html>\n', 'index.html')
+    const handlers = window.files.find((file) => file.path.includes('.handlers.'))?.text ?? ''
+    const early = window.files.find((file) => file.path.includes('.early.'))?.text ?? ''
+    for (const code of ['a()', 'b()']) expect(handlers, code).toContain(code)
+    expect(early).toContain('c()')
+    expect(early).not.toContain('b()')
   })
 
   it('says what a move changes in the words of the hints, and names the two reads of a moved script it hints at', async () => {
     const text = plain(await read(PAGE))
     for (const [fragment, said] of [
-      ["this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not, and an event fired before the page is read is missed", words.pageHandlersMoved(1, 'x.js')],
-      ["this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not, and an event fired before the page is read is missed", words.pageEarlyMoved(1, 'x.js', ['load'])],
+      ["this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not", words.pageHandlersMoved(1, 'x.js')],
+      ["this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not", words.pageEarlyMoved(1, 'x.js')],
+      ['an event fired before the page is read is missed', words.pageHandlersMoved(1, 'x.js')],
+      ['when the first event of the element, or of one inside it, passes', words.pageEarlyMoved(1, 'x.js')],
+      ['a copy that a script puts in the page', words.pageEarlyMoved(1, 'x.js')],
       ['it still names the script element, which now has a src and no text', words.pageCurrentScript(1)],
       ['import.meta.url now names the file the script was moved to', words.pageImportMeta(1)]
     ] as const) {
@@ -150,7 +164,7 @@ describe('site-policy.md, what `build` moves', () => {
     for (const part of [
       '`build` fits every HTML page, and `dev` fits each page its proxy passes on, so that these two run:',
       '| A `<script>` of HTML with its code in the page, classic or module | Moved into a file beside the page |',
-      "| An `on...=` attribute of an element | Moved into a file that sets it as the element's event handler; one for a `load`, an `error` or an event a media element fires by itself goes into an early file ahead of the first such element |"
+      "| An `on...=` attribute of an element | Moved into an early file ahead of the first such element, which sets it as the element's event handler when the first event of the element, or of one inside it, passes, and on every element when the page has been read; one of the window, `<html>` or `<head>` goes into a file at the end of the body |"
     ]) expect(text, part).toContain(part)
     expect(await read('docs/site-dev.md')).toContain('fits each HTML page as `build` does')
   })
@@ -240,10 +254,11 @@ describe('site-policy.md, what `build` leaves, and says', () => {
 })
 
 describe('site-policy.md, what no tool says, what runs, and the service worker', () => {
-  it('says the two things a script makes while the page runs, and that neither `build` nor `check` says them', async () => {
+  it('says the three things a script makes while the page runs, and that neither `build` nor `check` says them', async () => {
     const text = section(await read(PAGE), 'What no tool says')
     for (const part of [
       '| An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |',
+      '| An event fired at a copy of an element (`cloneNode(true)`) that a script never puts in the page | Its `on...=` handler does not run: put the copy in the page first, or set the handler with `addEventListener` |',
       '| A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |',
       'Nothing in the built folder shows these, so `build` and `check` say neither.'
     ]) expect(text, part).toContain(part)

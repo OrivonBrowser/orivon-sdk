@@ -6,6 +6,7 @@ import { problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
 import { fitPage } from './page.ts'
+import { holdsRows } from './page-handlers.ts'
 import type { PageOptions } from './page.ts'
 import { walkSite } from './walk.ts'
 
@@ -15,6 +16,8 @@ export interface FittedTree {
   pages: string[]
   /** The files written beside them, from the site's root; a file already there with these bytes is not written again. */
   files: string[]
+  /** How many of those hold the rows of `on...=` attributes (the early file and a handlers file with a row, not the handlers file that only tells the early file the body has been read). */
+  attributeFiles: number
 }
 
 /** The files of a site that are pages, and the reading of one as text, which `check` and `build` share. */
@@ -39,7 +42,7 @@ function claim (path: string, text: string): 'free' | 'same' | 'taken' {
  */
 export function fitTree (root: string, options: PageOptions = {}): FittedTree {
   const walked = walkSite(root)
-  if (walked.problems.length > 0) return { findings: walked.problems, pages: [], files: [] }
+  if (walked.problems.length > 0) return { findings: walked.problems, pages: [], files: [], attributeFiles: 0 }
   const findings: Finding[] = []
   const rewritten: { path: string, text: string }[] = []
   const planned = new Map<string, string>()
@@ -63,14 +66,14 @@ export function fitTree (root: string, options: PageOptions = {}): FittedTree {
     if (claimed === 'free') fresh.push({ path, text })
     else if (claimed === 'taken') findings.push(problem(path, words.pageFileTaken))
   }
-  if (findings.some((finding) => finding.level === 'problem')) return { findings, pages: [], files: [] }
+  if (findings.some((finding) => finding.level === 'problem')) return { findings, pages: [], files: [], attributeFiles: 0 }
   try {
     for (const file of [...fresh, ...rewritten]) {
       mkdirSync(dirname(join(root, file.path)), { recursive: true })
       writeFileSync(join(root, file.path), file.text)
     }
   } catch (error) {
-    return { findings: [...findings, problem('.', words.cannotWrite(root, (error as Error).message))], pages: [], files: [] }
+    return { findings: [...findings, problem('.', words.cannotWrite(root, (error as Error).message))], pages: [], files: [], attributeFiles: 0 }
   }
-  return { findings, pages: rewritten.map((page) => page.path), files: fresh.map((file) => file.path) }
+  return { findings, pages: rewritten.map((page) => page.path), files: fresh.map((file) => file.path), attributeFiles: fresh.filter((file) => /\.(?:handlers|early)\.[0-9a-f]{12}\.js$/.test(file.path) && holdsRows(file.text)).length }
 }

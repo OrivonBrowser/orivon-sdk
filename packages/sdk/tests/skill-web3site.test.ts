@@ -246,9 +246,8 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
     ['traps.md', 'this, event, the result and this.onload = null work', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
     ['traps.md', 'the form, the element as bare names', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
     ['traps.md', 'an event fired before the page is read is missed', 'pageHandlersMoved', words.pageHandlersMoved(1, 'x.js')],
-    ['traps.md', 'this, event, the result and this.onload = null work', 'pageEarlyMoved', words.pageEarlyMoved(1, 'x.js', ['load'])],
-    ['traps.md', 'the form, the element as bare names', 'pageEarlyMoved', words.pageEarlyMoved(1, 'x.js', ['load'])],
-    ['traps.md', 'an event fired before the page is read is missed, except', 'pageEarlyMoved', words.pageEarlyMoved(1, 'x.js', ['load'])],
+    ['traps.md', 'this, event, the result and this.onload = null work', 'pageEarlyMoved', words.pageEarlyMoved(1, 'x.js')],
+    ['traps.md', 'the form, the element as bare names', 'pageEarlyMoved', words.pageEarlyMoved(1, 'x.js')],
     ['traps.md', 'this script is loaded from another host', 'pageRemoteScript', words.pageRemoteScript(1, 'https://cdn.acme.dev/lib.js')],
     ['traps.md', NOT_IN_ORIVON, 'pageRemoteScript', words.pageRemoteScript(1, 'https://cdn.acme.dev/lib.js')],
     ['traps.md', "scripts, style sheets and frames from its own files only, whatever capabilities.net declares", 'reachNeverFromServer', words.reachNeverFromServer('fonts.acme.dev:443', 5, 'style sheet')],
@@ -281,6 +280,12 @@ describe('traps.md, the sentences it quotes', () => {
   it.each(QUOTED)('%s says "%s" as %s does', (name, fragment, _source, said) => {
     expect(page(name), `${name} lacks it`).toContain(plain(fragment))
     expect(plain(said), 'the words lack it').toContain(plain(fragment))
+  })
+
+  it('names as the ones whose events are missed before the page is read the three owners the handlers file sets, and none of an element, which the early file hears', () => {
+    expect(page('traps.md')).toContain('is missed (window, <html>, <head>)')
+    for (const owner of ['the window', '<html>', '<head>']) expect(plain(words.pageHandlersMoved(1, 'x.js')), owner).toContain(owner)
+    expect(plain(words.pageEarlyMoved(1, 'x.js'))).not.toContain('missed')
   })
 
   it('holds the frameworks it names by exact row: next, nuxt and astro are rows, and the two it names a setting for are confirmed', () => {

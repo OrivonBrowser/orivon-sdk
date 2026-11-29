@@ -1,6 +1,7 @@
 // The stand-in browser (`page-stand.ts`) itself. Every test of a file `build` writes for a page's handlers rests on it, so each thing it models is held here,
 // and each was measured in a real Chromium (a headless one, a page read from a file): a change to a handler file that only passes in a stand that is not a
-// browser is no change.
+// browser is no change. What the stand models of the tree (an event that goes up from its target, a copy of an element, an element outside the page) is the DOM
+// standard's, and `heard/` of the proof project reads it in three engines.
 import { describe, expect, it } from 'vitest'
 import { StandEvent, StandPage } from './page-stand.ts'
 import type { Stand } from './page-stand.ts'
@@ -147,5 +148,134 @@ describe('the document and the marker', () => {
     page.document.addEventListener('load', () => undefined, true)
     page.document.addEventListener('DOMContentLoaded', () => undefined)
     expect(page.document.held()).toBe(2)
+  })
+})
+
+describe('an event that goes up from its target', () => {
+  it('reaches the elements that hold its target, after the target\'s own listeners, with each element as this and the target unchanged', () => {
+    const page = new StandPage()
+    const outer = page.element(1)
+    const middle = outer.append(page.element())
+    const inner = middle.append(page.element())
+    const order: unknown[] = []
+    for (const element of [outer, middle, inner]) element.addEventListener('click', function (this: Stand, event) { order.push([this, event.target]) })
+    inner.dispatch('click')
+    expect(order).toEqual([[inner, inner], [middle, inner], [outer, inner]])
+  })
+
+  it('runs a handler property of an ancestor that a capture listener of the document set while the event passed', () => {
+    const page = new StandPage()
+    const outer = page.element(1)
+    const inner = outer.append(page.element())
+    const ran: unknown[] = []
+    page.document.addEventListener('click', () => { held(outer).onclick = function (this: unknown) { ran.push(this) } }, true)
+    inner.dispatch('click')
+    expect(ran).toEqual([outer])
+  })
+
+  it.each(['load', 'error', 'loadeddata', 'play', 'ended', 'focus'])('stays at its target when it is a %s: no element that holds it hears it', (type) => {
+    const page = new StandPage()
+    const outer = page.element(1)
+    const inner = outer.append(page.element())
+    const heard: string[] = []
+    outer.addEventListener(type, () => { heard.push('outer') })
+    inner.addEventListener(type, () => { heard.push('inner') })
+    inner.dispatch(type)
+    expect(heard).toEqual(['inner'])
+  })
+
+  it('reaches a document listener of the bubble phase last, when it bubbles, and never when it does not', () => {
+    const page = new StandPage()
+    const element = page.element(1)
+    const order: string[] = []
+    page.document.addEventListener('click', () => { order.push('document, bubble') })
+    page.document.addEventListener('load', () => { order.push('document, bubble') })
+    element.addEventListener('click', () => { order.push('element') })
+    element.dispatch('click')
+    element.dispatch('load')
+    expect(order).toEqual(['element', 'document, bubble'])
+  })
+
+  it('goes through the document\'s capture listeners once, before any listener of an element', () => {
+    const page = new StandPage()
+    const outer = page.element(1)
+    const inner = outer.append(page.element())
+    const order: string[] = []
+    outer.addEventListener('click', () => { order.push('outer') })
+    page.document.addEventListener('click', () => { order.push('document') }, true)
+    inner.dispatch('click')
+    expect(order).toEqual(['document', 'outer'])
+  })
+})
+
+describe('an element that is in the page and one that is not', () => {
+  it('passes its events to the document when it is made in the page, and not when it was never put in it', () => {
+    const page = new StandPage()
+    const heard: string[] = []
+    page.document.addEventListener('click', () => { heard.push('document') }, true)
+    page.element(1).dispatch('click')
+    page.element(1, { detached: true }).dispatch('click')
+    expect(heard).toEqual(['document'])
+  })
+
+  it('is heard by the document, and found by a query, once it has been put in the page', () => {
+    const page = new StandPage()
+    const apart = page.element(1, { detached: true })
+    expect(page.document.querySelectorAll('[data-orivon-on="1"]')).toEqual([])
+    const parent = page.element()
+    parent.append(apart)
+    const heard: unknown[] = []
+    page.document.addEventListener('click', (event) => { heard.push(event.target) }, true)
+    apart.dispatch('click')
+    expect(heard).toEqual([apart])
+    expect(page.document.querySelectorAll('[data-orivon-on="1"]')).toEqual([apart])
+  })
+
+  it('has a copy that carries its attributes and nothing it had been given: no listener, no handler property, no place in the page', () => {
+    const page = new StandPage()
+    const original = page.element(1, { rel: 'preload' })
+    const ran: string[] = []
+    held(original).onclick = () => { ran.push('property') }
+    original.addEventListener('click', () => { ran.push('listener') })
+    const copy = original.clone()
+    expect(copy.getAttribute('data-orivon-on')).toBe('1')
+    expect(copy.rel).toBe('preload')
+    expect(held(copy).onclick).toBeNull()
+    expect(copy.parentNode).toBeNull()
+    copy.dispatch('click')
+    expect(ran).toEqual([])
+    expect(page.document.querySelectorAll('[data-orivon-on="1"]')).toEqual([original])
+  })
+})
+
+describe('the document and an event of a page\'s own', () => {
+  it('runs the listeners of a type, of either phase, once each in the order they were added, for an event a script dispatches at it', () => {
+    const page = new StandPage()
+    const order: string[] = []
+    page.document.addEventListener('orivon-test', () => { order.push('first') })
+    page.document.addEventListener('orivon-test', () => { order.push('second') }, true)
+    page.document.addEventListener('other', () => { order.push('other') })
+    page.document.dispatchEvent(new Event('orivon-test'))
+    expect(order).toEqual(['first', 'second'])
+  })
+
+  it('takes a capture listener added with an options object as one for the capture phase, and says whether it is passive', () => {
+    const page = new StandPage()
+    const heard: string[] = []
+    page.document.addEventListener('wheel', () => { heard.push('capture') }, { capture: true, passive: true })
+    page.document.addEventListener('wheel', () => { heard.push('bubble') }, { passive: true })
+    page.element(1).dispatch('wheel')
+    expect(heard).toEqual(['capture', 'bubble'])
+    expect(page.document.passive('wheel')).toEqual([true, true])
+  })
+
+  it('lists every element that carries a marker for a selector that names none, and those of one marker for a selector that names it', () => {
+    const page = new StandPage()
+    const one = page.element(1)
+    const two = page.element(2)
+    const again = page.element(1)
+    page.element()
+    expect(page.document.querySelectorAll('[data-orivon-on]')).toEqual([one, two, again])
+    expect(page.document.querySelectorAll('[data-orivon-on="1"]')).toEqual([one, again])
   })
 })
