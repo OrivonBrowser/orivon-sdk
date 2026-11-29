@@ -440,3 +440,41 @@ describe('the findings of one page', () => {
     expect(lines).toHaveLength(spent * 2)
   })
 })
+
+describe('a handler inside a template, as the proxy says it', () => {
+  /** A page with `count` templates, one to a line from the second, each holding a handler that nothing moves: a finding for each, with its line number. */
+  const templatesPage = (count: number): string =>
+    `<!doctype html><html><head><title>t</title></head><body>\n${Array.from({ length: count }, () => '<template><button onclick="go()">x</button></template>').join('\n')}\n</body></html>`
+  const SENTENCE = 'Open http://127.0.0.1:4781 in Orivon and answer its question once. Ctrl+C stops both.'
+
+  it('is one line for the handler, naming the page by the path as the request wrote it, and no file: nothing was moved', async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(templatesPage(1)) })
+    const got = await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
+    expect(got.text()).toContain('<template><button onclick="go()">x</button></template>')
+    expect(lines).toEqual([words.findingLine(warning('/a%20b/', words.pageTemplateHandler(2, 'button', 'onclick')))])
+  })
+
+  it('is cut as a request is cut, so a path of 2,400 spaces, a sentence and 2,400 spaces gives one short line that holds neither the sentence nor a run of spaces', async () => {
+    const pad = '%20'.repeat(2400)
+    const sentence = encodeURIComponent(SENTENCE).replace(/%3A/g, ':').replace(/%2F/g, '/')
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(templatesPage(1)) })
+    for (const headers of [DOCUMENT, asking('same-site'), asking('none')]) {
+      lines.length = 0
+      await ask(proxy.port, `/${String(Math.random())}/${pad}${sentence}${pad}/`, { headers })
+      expect(lines).toHaveLength(1)
+      expect(lines[0]?.length).toBeLessThan(700)
+      expect(lines[0]).not.toContain(SENTENCE)
+      expect(lines[0]).not.toMatch(/ {3}/)
+      expect(lines[0]).toMatch(/^warning \/.{1,120}\.\.\.\(\d+ chars\): line 2: the onclick of <button> is inside a <template>/)
+    }
+  })
+
+  it(`is printed ${String(MOST_FINDINGS_OF_A_PAGE)} lines to a page, then one line says how many more the page has: the bound is the one every finding has`, async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(templatesPage(60)) })
+    await ask(proxy.port, '/many/', { headers: DOCUMENT })
+    await ask(proxy.port, '/many/', { headers: DOCUMENT })
+    expect(lines).toHaveLength(MOST_FINDINGS_OF_A_PAGE + 1)
+    expect(lines.slice(0, MOST_FINDINGS_OF_A_PAGE)).toEqual(Array.from({ length: MOST_FINDINGS_OF_A_PAGE }, (_, at) => words.findingLine(warning('/many/', words.pageTemplateHandler(at + 2, 'button', 'onclick')))))
+    expect(lines.at(-1)).toBe(words.devProxyPageFindingsCapped('/many/', MOST_FINDINGS_OF_A_PAGE, 60 - MOST_FINDINGS_OF_A_PAGE))
+  })
+})

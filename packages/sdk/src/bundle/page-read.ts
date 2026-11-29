@@ -6,6 +6,7 @@ import type { DefaultTreeAdapterMap } from 'parse5'
 
 type ParsedNode = DefaultTreeAdapterMap['node']
 type ParsedElement = DefaultTreeAdapterMap['element']
+type ParsedTemplate = DefaultTreeAdapterMap['template']
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
 
@@ -39,6 +40,12 @@ export interface PageElement {
 export interface ReadPage {
   /** Document order, as `querySelectorAll` lists them. The content of a `<template>` is not in it: it is inert. */
   elements: PageElement[]
+  /**
+   * The elements the content of the page's `<template>`s holds, in document order, a nested template's after the element that holds it. They are not in `elements`,
+   * which every reader of the page takes for what `querySelectorAll` lists: a `<script>` in a template never runs by itself. They are here for what a copy of the
+   * content carries, which a script makes: an `on...=` attribute.
+   */
+  templated: PageElement[]
   /** Where head content that is still to be written ends: before `</head>`, else where the body begins. */
   headEnd: number
   /** Where the first thing inside `<body>` goes. */
@@ -106,15 +113,28 @@ function startsUpTo (starts: number[], offset: number): number {
   return low
 }
 
+/** A `<template>` of HTML: what it holds is in a fragment of its own, `content`, and its `childNodes` are empty. */
+const isTemplate = (node: ParsedNode): node is ParsedTemplate => 'content' in node
+
+/** What a node holds: its children, or for a template the children of its content. */
+const childrenOf = (node: ParsedNode): ParsedNode[] => (isTemplate(node) ? node.content.childNodes : 'childNodes' in node ? node.childNodes : [])
+
 /** The text read as a page; `text` has no byte order mark, which a browser takes off before it parses. */
 export function readPage (text: string): ReadPage {
   const document = parse(text, { sourceCodeLocationInfo: true })
   const elements: PageElement[] = []
+  const templated: PageElement[] = []
   let firstInBody: number | undefined
-  const stack: ParsedNode[] = [document]
-  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
-    if ('childNodes' in node) for (let at = node.childNodes.length - 1; at >= 0; at -= 1) stack.push(node.childNodes[at] as ParsedNode)
+  const stack: { node: ParsedNode, inert: boolean }[] = [{ node: document, inert: false }]
+  for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
+    const { node, inert } = item
+    const children = childrenOf(node)
+    for (let at = children.length - 1; at >= 0; at -= 1) stack.push({ node: children[at] as ParsedNode, inert: inert || isTemplate(node) })
     if (!('tagName' in node)) continue
+    if (inert) {
+      templated.push(readElement(node))
+      continue
+    }
     elements.push(readElement(node))
     if (node.tagName === 'body' && node.namespaceURI === HTML_NAMESPACE && firstInBody === undefined) {
       firstInBody = node.childNodes.map((child) => child.sourceCodeLocation?.startOffset).find((offset) => offset !== undefined)
@@ -126,6 +146,7 @@ export function readPage (text: string): ReadPage {
   const starts = lineStarts(text)
   return {
     elements,
+    templated,
     headEnd: head?.close?.start ?? body?.open?.start ?? firstInBody ?? text.length,
     bodyStart: body?.open?.end ?? firstInBody ?? text.length,
     bodyEnd: body?.close?.start ?? text.length,

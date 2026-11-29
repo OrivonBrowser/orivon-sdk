@@ -87,7 +87,7 @@ A project with a `build` is read through the record `build` wrote, and `check` s
 
 It hints, with the line, when a script it moved reads `document.currentScript` for what the move changed (its `src` or its text), keeps the element in a variable or passes it on; a script that asks only for the element's place in the page (`parentElement`, `dataset`, `remove`) gets no hint.
 
-It leaves an import map, a `javascript:` address, speculation rules written in the page and a `<base href>` that points outside the site as they are, and warns of each; it leaves a script of another host alone. `check` says the import map and the script of another host as problems, and the rest as warnings.
+It leaves an import map, a `javascript:` address, an `on...=` attribute inside a `<template>`, speculation rules written in the page and a `<base href>` that points outside the site as they are, and warns of each; it leaves a script of another host alone. `check` says the import map and the script of another host as problems, and the rest as warnings.
 
 ## The other findings
 

@@ -12,6 +12,9 @@ export const pageSpeculationRules = (line: number): string =>
   `${at(line)}: inline speculation rules ${NOT_IN_ORIVON}: the policy of a registered site refuses them`
 export const pageJavascriptAddress = (line: number, element: string, attribute: string): string =>
   `${at(line)}: the ${attribute} of <${element}> is a javascript: address, which ${NOT_IN_ORIVON}: the policy of a registered site refuses it, so use an event listener`
+/** An `on...=` attribute inside a `<template>`: nothing moves it, and a script that copies the template makes a copy that holds it. */
+export const pageTemplateHandler = (line: number, element: string, attribute: string): string =>
+  `${at(line)}: the ${attribute} of <${element}> is inside a <template>, so it stays where it is written, and in a copy of the template it ${NOT_IN_ORIVON}: the policy of a registered site refuses it, so set the handler from the script that copies the template, with addEventListener`
 export const pageUnclosedScript = (line: number): string =>
   `${at(line)}: this <script> is never closed, so no browser runs it and it was left as written: close it with </script>`
 export const pageManifestLinkElsewhere = (line: number, href: string): string =>

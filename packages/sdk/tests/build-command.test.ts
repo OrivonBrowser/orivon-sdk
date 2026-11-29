@@ -296,6 +296,14 @@ describe('build, the lines it prints about the pages', () => {
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.out).toEqual([words.buildCopied('dist', 'out/site', 1), words.buildPrepared(1, 1, 0), `warning index.html: ${words.pageImportMap(4)}`, bundleLine])
   })
+
+  it('says an on... attribute inside a <template> in the same place, and moves nothing for it', async () => {
+    const root = handBuilt({ 'index.html': PAGE('<title>x</title>', '\n<template><button onclick="go()">x</button></template>\n') })
+    const ran = await run(root, ENV, 'build', '--no-run')
+    expect(ran.out).toEqual([words.buildCopied('dist', 'out/site', 1), words.buildPrepared(1, 0, 0), `warning index.html: ${words.pageTemplateHandler(7, 'button', 'onclick')}`, bundleLine])
+    expect(readFileSync(join(root, 'out/site/index.html'), 'utf8')).toContain('<template><button onclick="go()">x</button></template>')
+    expect(treeOf(join(root, 'out/site'))).toEqual(['.well-known/orivon-ddoc.json', '.well-known/orivon.json', 'index.html'])
+  })
 })
 
 describe('build, the command it runs', () => {
