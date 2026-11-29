@@ -144,7 +144,7 @@ describe('a page made to carry the tags, in either form', () => {
 })
 
 describe('the files put beside a page, which hold its moved inline scripts and its handlers', () => {
-  const MOVED = /src="([^"]*\.(?:inline|handlers)\.[0-9a-f]{12}\.js)"/g
+  const MOVED = /src="([^"]*\.(?:inline|handlers|early)\.[0-9a-f]{12}\.js)"/g
   const withCode = (head: string): string => `${head}<script>go()</script>`
   const fitted = (head: string, path: string, body = '<div id="app"></div>'): { srcs: string[], files: string[], text: string } => {
     const text = page(withCode(head)).replace('<div id="app"></div>', body)
@@ -168,6 +168,13 @@ describe('the files put beside a page, which hold its moved inline scripts and i
     expect(result.srcs).toHaveLength(2)
     for (const file of result.files) expect(result.srcs, file).toContain(`/${file.replace('my docs/a#b/', 'my%20docs/a%23b/')}`)
     expect(result.files.some((file) => file.includes('.handlers.'))).toBe(true)
+  })
+
+  it('are named from the root for the early file too, with each folder of the page escaped as an address is', () => {
+    const result = fitted('<link rel="stylesheet" href="/a.css">', 'my docs/a#b/page.html', '<img src="a.png" onerror="go()">')
+    expect(result.files.map((file) => file.split('.')[1])).toEqual(['inline', 'early'])
+    expect(result.srcs).toHaveLength(2)
+    for (const file of result.files) expect(result.srcs, file).toContain(`/${file.replace('my docs/a#b/', 'my%20docs/a%23b/')}`)
   })
 
   it('are named beside the folder a <base> leads to, from the root or relative to it', () => {

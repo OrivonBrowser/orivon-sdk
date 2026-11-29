@@ -1,6 +1,6 @@
 // The handlers file against a stand-in browser (`page-stand.ts`): a moved handler of an element is that element's own event handler, as its attribute was, so
-// `this.onerror = null` detaches it and a later assignment replaces it; a handler of the window stays a listener that follows the browser's rule for what it
-// returns; and what the recorder kept is run in the order it fired once every row is on.
+// `this.onclick = null` detaches it and a later assignment replaces it; a handler of the window stays a listener that follows the browser's rule for what it
+// returns. The rule that sets a row is the early file's too, and its cases for the events an element fires by itself are in `bundle-page-load.test.ts`.
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
 import { RECORD, RECORD_ARGS, StandBeforeUnload, StandErrorEvent, StandEvent, StandPage, rowOf, windowRow } from './page-stand.ts'
@@ -13,68 +13,6 @@ function expectEvents (page: StandPage, expected: readonly StandEvent[]): void {
   expect(page.seen).toHaveLength(expected.length)
   expected.forEach((event, at) => { expect(page.seen[at]?.event).toBe(event) })
 }
-const MARKED = (id: number): string => `[data-orivon-on="${String(id)}"]`
-
-describe('an image whose handler detaches itself, the guard of a fallback that may be missing', () => {
-  const GUARD = `this.onerror = null; ${RECORD}`
-
-  it('runs once however many errors follow', () => {
-    const page = new StandPage()
-    const image = page.element(1)
-    page.runHandlers([rowOf('error', GUARD)])
-    for (let count = 0; count < 3; count++) image.dispatch('error')
-    expect(page.seen).toHaveLength(1)
-    expect(held(image).onerror).toBeNull()
-  })
-
-  it('runs once for the errors that came before the file ran, whatever their number, and for none that follow', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const image = page.element(1)
-    const first = image.dispatch('error')
-    image.dispatch('error')
-    page.runHandlers([rowOf('error', GUARD)])
-    expectEvents(page, [first])
-    image.dispatch('error')
-    expect(page.seen).toHaveLength(1)
-  })
-
-  it('runs on for a page that never detaches it: every error, before the file and after', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const image = page.element(1)
-    const first = image.dispatch('error')
-    page.runHandlers([rowOf('error')])
-    const second = image.dispatch('error')
-    expectEvents(page, [first, second])
-  })
-})
-
-describe('a preload link that switches itself on its own load', () => {
-  const PRELOAD = `this.onload = null; this.rel = "stylesheet"; ${RECORD}`
-
-  it('runs once for its load, and not for the load of the style sheet it became', () => {
-    const page = new StandPage()
-    const link = page.element(1, { rel: 'preload' })
-    page.runHandlers([rowOf('load', PRELOAD)])
-    link.dispatch('load')
-    link.dispatch('load')
-    expect(page.seen).toHaveLength(1)
-    expect(link.rel).toBe('stylesheet')
-  })
-
-  it('runs once when its load came before the file ran, and not for the next', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const link = page.element(1, { rel: 'preload' })
-    const fired = link.dispatch('load')
-    page.runHandlers([rowOf('load', PRELOAD)])
-    expectEvents(page, [fired])
-    expect(link.rel).toBe('stylesheet')
-    link.dispatch('load')
-    expect(page.seen).toHaveLength(1)
-  })
-})
 
 describe('the event handler property of an element that a row was moved into', () => {
   it('reads null before the file and the row\'s function after it, which is called with the element as this', () => {
@@ -113,22 +51,6 @@ describe('the event handler property of an element that a row was moved into', (
     expect(held(button).onclick).toBe(own)
     button.dispatch('click')
     expect(mine).toEqual(['mine'])
-    expect(page.seen).toHaveLength(0)
-  })
-
-  it('is not replayed, nor is the script\'s function run, for an event the recorder kept of an element that a script gave its own handler', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const image = page.element(1)
-    const mine: string[] = []
-    const own = (): void => { mine.push('mine') }
-    held(image).onerror = own
-    image.dispatch('error')
-    page.runHandlers([rowOf('error')])
-    expect(page.seen).toHaveLength(0)
-    expect(mine).toEqual(['mine'])
-    image.dispatch('error')
-    expect(mine).toEqual(['mine', 'mine'])
     expect(page.seen).toHaveLength(0)
   })
 
@@ -171,15 +93,14 @@ describe('the event handler property of an element that a row was moved into', (
     expect(button.dispatch('click').defaultPrevented).toBe(false)
   })
 
-  it('is a listener for an element that has no property of the name, which runs for the events kept before the file and after it', () => {
+  it('is a listener for an element that has no property of the name, which runs for each event', () => {
     const page = new StandPage()
-    page.runRecorder()
-    const image = page.element(1, { without: ['load'] })
-    expect('onload' in image).toBe(false)
-    const kept = image.dispatch('load')
-    page.runHandlers([rowOf('load')])
-    const heard = image.dispatch('load')
-    expectEvents(page, [kept, heard])
+    const button = page.element(1, { without: ['click'] })
+    expect('onclick' in button).toBe(false)
+    page.runHandlers([rowOf('click')])
+    const first = button.dispatch('click')
+    const second = button.dispatch('click')
+    expectEvents(page, [first, second])
   })
 })
 
@@ -208,14 +129,13 @@ describe('a form that holds a control named like an event handler, whose propert
     expect(form.dispatch('submit').defaultPrevented).toBe(true)
   })
 
-  it('is replayed for an event the recorder kept, once, and heard once for the next', () => {
+  it('is the same for the early file, which hears the form\'s event while it passes, once, and the next one too', () => {
     const page = new StandPage()
-    page.runRecorder()
     const { form } = formOf(page, 'load')
-    const kept = form.dispatch('load')
-    page.runHandlers([rowOf('load')])
-    const heard = form.dispatch('load')
-    expectEvents(page, [kept, heard])
+    page.runEarly([rowOf('load')])
+    const first = form.dispatch('load')
+    const second = form.dispatch('load')
+    expectEvents(page, [first, second])
     expect(form.stray).toEqual([])
   })
 
@@ -323,170 +243,76 @@ describe('a handler of the window (<body onbeforeunload>, <body onerror>), which
   })
 })
 
-describe('the events the recorder kept, run once every row is on', () => {
-  it('run in the order they fired across the elements, not in the order of the rows', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const first = page.element(1)
-    const second = page.element(2)
-    const one = second.dispatch('load')
-    const two = first.dispatch('load')
-    const three = second.dispatch('error')
-    page.runHandlers([rowOf('load', RECORD, 1), rowOf('load', RECORD, 2), rowOf('error', RECORD, 2)])
-    expectEvents(page, [one, two, three])
-    expect(page.seen.map((ran) => ran.this)).toEqual([second, first, second])
-  })
-
-  it('run after the recorder is stopped and its name is gone, so an event a handler fires then is heard live and never kept', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const element = page.element(1)
-    element.dispatch('load')
-    let seenRecorder: unknown = 'not asked'
-    Object.assign(page.window, { probe: () => { seenRecorder = page.recorded() } })
-    page.runHandlers([rowOf('load', 'window.probe()')])
-    expect(seenRecorder).toBeUndefined()
-    expect(page.document.held()).toBe(0)
-  })
-
-  it('reach the row of an element whose row comes later in the file: an event a replayed handler fires at it is heard, once', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const first = page.element(1)
-    const second = page.element(2)
-    const kept = first.dispatch('load')
-    page.runHandlers([
-      rowOf('load', `${RECORD}; document.querySelectorAll('${MARKED(2)}')[0].dispatch('load')`, 1),
-      rowOf('load', RECORD, 2)
-    ])
-    expect(page.seen).toHaveLength(2)
-    expect(page.seen[0]?.event).toBe(kept)
-    expect(page.seen[1]?.this).toBe(second)
-    expect(page.recorded()).toBeUndefined()
-  })
-
-  it('run an event once when the element fired it before the file and a replayed handler fires another at it: each event once, none twice', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const first = page.element(1)
-    const second = page.element(2)
-    const before = second.dispatch('load')
-    const kept = first.dispatch('load')
-    page.runHandlers([
-      rowOf('load', `${RECORD}; document.querySelectorAll('${MARKED(2)}')[0].dispatch('load')`, 1),
-      rowOf('load', RECORD, 2)
-    ])
-    expect(page.seen).toHaveLength(3)
-    expect(page.seen.filter((ran) => ran.event === before)).toHaveLength(1)
-    expect(page.seen.filter((ran) => ran.event === kept)).toHaveLength(1)
-    expect(page.seen.filter((ran) => ran.event !== before && ran.event !== kept)).toHaveLength(1)
-  })
-
-  it('do not run for a row an earlier replayed handler detached: the property no longer holds the row\'s function', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const first = page.element(1)
-    const second = page.element(2)
-    const one = first.dispatch('load')
-    second.dispatch('load')
-    page.runHandlers([
-      rowOf('load', `${RECORD}; document.querySelectorAll('${MARKED(2)}')[0].onload = null`, 1),
-      rowOf('load', RECORD, 2)
-    ])
-    expectEvents(page, [one])
-  })
-
-  it('run for a row that is a listener, whatever an earlier handler did', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const first = page.element(1)
-    const second = page.element(2, { without: ['load'] })
-    const one = first.dispatch('load')
-    const two = second.dispatch('load')
-    page.runHandlers([
-      rowOf('load', `${RECORD}; document.querySelectorAll('${MARKED(2)}')[0].onload = null`, 1),
-      rowOf('load', RECORD, 2)
-    ])
-    expectEvents(page, [one, two])
-  })
-
-  it('keep going when a handler throws: the error is reported and the events that follow still run', () => {
-    const page = new StandPage()
-    page.runRecorder()
-    const first = page.element(1)
-    const second = page.element(2)
-    first.dispatch('error')
-    const after = second.dispatch('error')
-    page.runHandlers([rowOf('error', 'throw new Error("boom")', 1), rowOf('error', RECORD, 2)])
-    expect(page.errors).toHaveLength(1)
-    expectEvents(page, [after])
-  })
-})
-
-describe('the file `build` writes, run in the stand', () => {
-  const run = (html: string): { page: StandPage, files: Record<string, string> } => {
+describe('the files `build` writes, run in the stand', () => {
+  const run = (html: string): Record<string, string | undefined> => {
     const fitted = fitPage(html, 'index.html')
-    return { page: new StandPage(), files: Object.fromEntries(fitted.files.map((file) => [file.path.split('.')[1] ?? '', file.text])) }
+    return Object.fromEntries(fitted.files.map((file) => [file.path.split('.')[1] ?? '', file.text]))
   }
 
-  it('lets the image guard of a page stop after its first error, whether that came before the file or after it', () => {
-    const { page, files } = run('<body><img src="a.jpg" onerror="this.onerror=null; this.src=\'fallback.png\'"></body>')
-    page.runRecorder()
-    const image = page.element(1)
-    image.dispatch('error')
-    page.runText(files.handlers ?? '')
-    expect((image as unknown as { src: string }).src).toBe('fallback.png')
-    Object.assign(image, { src: 'a.jpg' })
-    image.dispatch('error')
-    image.dispatch('error')
-    expect((image as unknown as { src: string }).src).toBe('a.jpg')
-  })
-
-  it('writes the five parameters of a window error handler, and the one of every other', () => {
-    const { files } = run('<body onerror="a(source)" onload="b()"><img onerror="c()"></body>')
+  it('writes the five parameters of a window error handler, and the one of every other, each row in the file it belongs to', () => {
+    const files = run('<body onerror="a(source)" onload="b()"><img onerror="c()"></body>')
     expect(files.handlers).toContain('[1, "error", true, function (event, source, lineno, colno, error) {\na(source)\n    }]')
     expect(files.handlers).toContain('[1, "load", true, function (event) {\nb()\n    }]')
-    expect(files.handlers).toContain('[2, "error", false, function (event) {\nc()\n    }]')
+    expect(files.early).toContain('[2, "error", false, function (event) {\nc()\n    }]')
+    expect(files.handlers).not.toContain('c()')
+    expect(files.early).not.toContain('b()')
   })
 
-  it('leaves the processing of a window\'s error and beforeunload out of the file of a page that has neither', () => {
-    const plain = run('<body onload="b()"><button onclick="c()"></button></body>').files.handlers ?? ''
+  it('leaves the processing of a window\'s error and beforeunload out of the file of a page that has neither, and out of the early file always', () => {
+    const plain = run('<body onload="b()"><button onclick="c()"></button></body>').handlers ?? ''
     expect(plain).not.toContain('ErrorEvent')
     expect(plain).not.toContain('beforeunload')
-    expect(run('<body onerror="b()"></body>').files.handlers).toContain('ErrorEvent')
-    expect(run('<body onbeforeunload="return 1"></body>').files.handlers).toContain('returnValue')
+    expect(run('<body onerror="b()"></body>').handlers).toContain('ErrorEvent')
+    expect(run('<body onbeforeunload="return 1"></body>').handlers).toContain('returnValue')
+    expect(run('<body onerror="b()"><img onerror="c()"></body>').early).not.toContain('ErrorEvent')
   })
 
-  it('has the recorder and the replay in the file of a page that loads the recorder, and neither in any other', () => {
-    expect(run('<body><img onerror="a()"></body>').files.handlers).toContain('__orivonEarlyEvents')
-    expect(run('<body><button onclick="a()"></button></body>').files.handlers).not.toContain('__orivonEarlyEvents')
+  it('leaves no name on the window in any file', () => {
+    for (const page of ['<body><img onerror="a()"></body>', '<body><button onclick="a()"></button></body>', '<body onload="a()"><img onload="b()"></body>']) {
+      for (const text of Object.values(run(page))) {
+        expect(text, page).not.toMatch(/window\.[A-Za-z_]+ *=/)
+      }
+    }
+  })
+
+  it('writes the set rule once for each file, the same text: a property that reads null is assigned, a function is left alone, anything else is a listener', () => {
+    const files = run('<body><img onerror="a()"><button onclick="b()"></button></body>')
+    const rule = (text: string | undefined): string => /function set \(row, target\) \{[\s\S]*?\n  \}\n/.exec(text ?? '')?.[0] ?? ''
+    expect(rule(files.early)).not.toBe('')
+    expect(rule(files.early)).toBe(rule(files.handlers))
   })
 })
 
-describe('the tag of the recorder and an <html> or <head> that holds a handler for an event the recorder keeps', () => {
+describe('the tag of the early file and an <html> or <head> that holds a handler for an event of its list', () => {
   const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
-  const recorders = (fitted: ReturnType<typeof fitPage>): number => fitted.files.filter((file) => file.path.includes('.recorder.')).length
+  const earlies = (fitted: ReturnType<typeof fitPage>): number => fitted.files.filter((file) => file.path.includes('.early.')).length
 
   it('does not stand before <head>: a script ahead of it would make the parser drop the attributes of the page\'s own <head> tag', () => {
     const fitted = fitPage('<html><head onerror="a()" profile="x"><title>t</title></head><body></body></html>', 'index.html')
-    expect(recorders(fitted)).toBe(0)
+    expect(earlies(fitted)).toBe(0)
     expect(fitted.text).toBe(`<html><head profile="x" data-orivon-on="1"><title>t</title>${LINK}</head><body><script src="./${fitted.files[0]?.path ?? ''}"></script></body></html>`)
-    expect(fitted.files[0]?.text).not.toContain('__orivonEarlyEvents')
+    expect(fitted.files[0]?.text).toContain('[1, "error", false,')
   })
 
   it('does not stand before <html>, which fires none of them', () => {
     const fitted = fitPage('<html onload="a()"><head></head><body></body></html>', 'index.html')
-    expect(recorders(fitted)).toBe(0)
+    expect(earlies(fitted)).toBe(0)
     expect(fitted.text.startsWith('<html data-orivon-on="1">')).toBe(true)
-    expect(fitted.files[0]?.text).not.toContain('__orivonEarlyEvents')
+    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['handlers'])
   })
 
-  it('stands before the first element that can fire one, when <html> and <head> hold such a handler ahead of it', () => {
+  it('stands before the first element that can fire one, when <html> and <head> hold such a handler ahead of it, and those two stay in the handlers file', () => {
     const fitted = fitPage('<html onload="a()"><head onerror="b()"></head><body><img src="a.png" onerror="c()"></body></html>', 'index.html')
-    expect(recorders(fitted)).toBe(1)
+    expect(earlies(fitted)).toBe(1)
     expect(fitted.text.startsWith('<html data-orivon-on="1"><head data-orivon-on="2">')).toBe(true)
-    expect(fitted.text).toContain(`<script src="./${fitted.files[0]?.path ?? ''}"></script><img src="a.png" data-orivon-on="3">`)
-    expect(fitted.files[1]?.text).toContain('__orivonEarlyEvents')
+    const early = fitted.files.find((file) => file.path.includes('.early.'))
+    expect(fitted.text).toContain(`<script src="./${early?.path ?? ''}"></script><img src="a.png" data-orivon-on="3">`)
+    expect(early?.text).toContain('[3, "error", false,')
+    expect(early?.text).not.toContain('[1,')
+    expect(early?.text).not.toContain('[2,')
+    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))
+    expect(handlers?.text).toContain('[1, "load", false,')
+    expect(handlers?.text).toContain('[2, "error", false,')
   })
 
   it('still moves the handler of <html> and <head> as a property, which a browser would leave unheard too', () => {

@@ -121,14 +121,14 @@ describe('preview, when the file asked below a route is one build wrote', () => 
     ])
   })
 
-  it('says it for the file that records a page\'s early events the same way: a file build wrote, never one of the page\'s own', async () => {
+  it('says it for the early file the same way: a file build wrote, never one of the page\'s own', async () => {
     const root = handBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>x</title>\n</head>\n<body><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" onerror="e()"></body>\n</html>\n' })
     expect((await run(root, ENV, 'build', '--no-run')).code).toBe(0)
-    const recorder = treeOf(root, 'out/site').map((file) => file.slice('out/site/'.length)).find((file) => /\.recorder\.[0-9a-f]{12}\.js$/.test(file)) as string
+    const early = treeOf(root, 'out/site').map((file) => file.slice('out/site/'.length)).find((file) => /\.early\.[0-9a-f]{12}\.js$/.test(file)) as string
     const started = await start(root)
     const port = started.at?.port as number
-    await ask(port, `/inbox/${recorder}`)
-    expect(started.out.slice(3)).toEqual([words.previewRequest('GET', `/inbox/${recorder}`, 404), words.previewRelativeBuilt(recorder)])
+    await ask(port, `/inbox/${early}`)
+    expect(started.out.slice(3)).toEqual([words.previewRequest('GET', `/inbox/${early}`, 404), words.previewRelativeBuilt(early)])
   })
 
   it('says it for a file of the visitor page the same way, in a project with a build', async () => {

@@ -2,7 +2,6 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
-import { recorderFile } from '../src/bundle/page-recorder.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { hint, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -11,8 +10,6 @@ const digest = (text: string): string => createHash('sha256').update(text, 'utf8
 /** The name a script file gets: the page's name, `inline`, and twelve hex digits of the script's text. */
 const scriptName = (stem: string, text: string): string => `${stem}.inline.${digest(text)}.js`
 const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
-/** The recorder's file is one constant text, named from the page: the tag that loads it, beside the page. */
-const recorderName = (stem = 'index'): string => `${stem}.recorder.${digest(recorderFile())}.js`
 const tag = (name: string): string => `<script src="./${name}"></script>`
 
 describe('the manifest link', () => {
@@ -210,18 +207,69 @@ describe('what cannot be moved', () => {
 describe('on... attributes', () => {
   const handler = (code: string): string => `<link rel="stylesheet" href="a.css" media="print" onload="${code}">`
 
-  it('are set again in one file per page, found by a marker attribute, and say what is not kept', () => {
+  it('are set again in the files of a page, found by a marker attribute, and say what is not kept: the early file for a load, the handlers file for the rest', () => {
     const page = `<head>${handler("this.media='all'")}</head><body><button id="go" onclick="count(); return false">Go</button></body>`
     const fitted = fitPage(page, 'index.html')
-    const file = fitted.files[1]
+    const [early, handlers] = fitted.files
     expect(fitted.files).toHaveLength(2)
-    expect(file?.path).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
-    expect(file?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on.
+    expect(early?.path).toMatch(/^index\.early\.[0-9a-f]{12}\.js$/)
+    expect(handlers?.path).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
+    expect(early?.text).toBe(`// The on... attributes of index.html for the events an element fires while the page is read, set on the elements marked data-orivon-on as the first event of each passes.
 (function () {
   var rows = [
     [1, "load", false, function (event) {
 this.media='all'
-    }],
+    }]
+  ];
+  var types = ["load"];
+  // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event.
+  function call (row, target, event) {
+    if (row[3].call(target, event) === false) event.preventDefault();
+  }
+  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window and for an element whose property of that name is
+  // missing or reads neither null nor a function (a form's control of that name), and it is left alone when a script of the page set a function already.
+  function set (row, target) {
+    var name = 'on' + row[1];
+    var current = !row[2] && name in target ? target[name] : undefined;
+    if (typeof current === 'function') return;
+    if (current === null) target[name] = row[3];
+    else target.addEventListener(row[1], function (event) { call(row, this, event); });
+  }
+  // What was set or left alone, by element and row: a handler that took itself off is not set again.
+  var done = [];
+  function once (row, target) {
+    for (var i = 0; i < done.length; i++) {
+      if (done[i][0] === target && done[i][1] === row) return;
+    }
+    done.push([target, row]);
+    set(row, target);
+  }
+  // A load or an error does not bubble, so only a listener on the document in the capture phase hears an element's before the element's own listeners do: a
+  // function set now is run for this event.
+  function hear (event) {
+    var target = event.target;
+    var id = target && typeof target.getAttribute === 'function' ? target.getAttribute('data-orivon-on') : null;
+    if (id === null) return;
+    rows.forEach(function (row) {
+      if (String(row[0]) === id && row[1] === event.type) once(row, target);
+    });
+  }
+  types.forEach(function (type) { document.addEventListener(type, hear, true); });
+  // The rows whose event did not come before the page was read.
+  function read () {
+    document.removeEventListener('DOMContentLoaded', read);
+    types.forEach(function (type) { document.removeEventListener(type, hear, true); });
+    rows.forEach(function (row) {
+      var targets = document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
+      for (var i = 0; i < targets.length; i++) once(row, targets[i]);
+    });
+  }
+  document.addEventListener('DOMContentLoaded', read);
+})();
+`)
+    expect(handlers?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on.
+(function () {
+  var rows = [
     [2, "click", false, function (event) {
 count(); return false
     }]
@@ -230,51 +278,29 @@ count(); return false
   function call (row, target, event) {
     if (row[3].call(target, event) === false) event.preventDefault();
   }
-  // The rows that were attached, for the events the recorder kept.
-  var attached = [];
-  // The page's own to hear, as when a browser runs the attribute; it must not stop the rows that follow.
-  function report (error) {
-    if (typeof window.reportError === 'function') window.reportError(error);
-    else setTimeout(function () { throw error; }, 0);
-  }
   // An element's row becomes its own event handler, as its attribute was; it is a listener for the window and for an element whose property of that name is
   // missing or reads neither null nor a function (a form's control of that name), and it is left alone when a script of the page set a function already.
-  rows.forEach(function (row) {
+  function set (row, target) {
     var name = 'on' + row[1];
-    function run (event) { call(row, this, event); }
-    var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
-    for (var i = 0; i < targets.length; i++) {
-      var target = targets[i];
-      var current = !row[2] && name in target ? target[name] : undefined;
-      if (typeof current === 'function') continue;
-      if (current === null) target[name] = row[3];
-      else target.addEventListener(row[1], run);
-      attached.push({ target: target, row: row, property: current === null });
-    }
-  });
-  var recorder = window.__orivonEarlyEvents;
-  if (recorder) {
-    recorder.stop();
-    delete window.__orivonEarlyEvents;
-    recorder.events.forEach(function (event) {
-      for (var i = 0; i < attached.length; i++) {
-        var held = attached[i];
-        if (held.target !== event.target || held.row[1] !== event.type) continue;
-        // A handler that detached itself, or that a script of the page replaced, as the browser would have it, is not run again.
-        if (!held.property || held.target['on' + event.type] === held.row[3]) {
-          try { call(held.row, held.target, event); } catch (error) { report(error); }
-        }
-        return;
-      }
-    });
+    var current = !row[2] && name in target ? target[name] : undefined;
+    if (typeof current === 'function') return;
+    if (current === null) target[name] = row[3];
+    else target.addEventListener(row[1], function (event) { call(row, this, event); });
   }
+  rows.forEach(function (row) {
+    var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
+    for (var i = 0; i < targets.length; i++) set(row, targets[i]);
+  });
 })();
 `)
-    expect(fitted.text).toBe(`<head>${tag(recorderName())}<link rel="stylesheet" href="a.css" media="print" data-orivon-on="1">${LINK}</head><body><button id="go" data-orivon-on="2">Go</button><script src="./${file?.path ?? ''}"></script></body>`)
-    expect(fitted.findings).toEqual([hint('index.html', words.pageHandlersMoved(2, file?.path ?? '', EARLY_EVENTS))])
+    expect(fitted.text).toBe(`<head>${tag(early?.path ?? '')}<link rel="stylesheet" href="a.css" media="print" data-orivon-on="1">${LINK}</head><body><button id="go" data-orivon-on="2">Go</button>${tag(handlers?.path ?? '')}</body>`)
+    expect(fitted.findings).toEqual([
+      hint('index.html', words.pageEarlyMoved(1, early?.path ?? '', EARLY_EVENTS)),
+      hint('index.html', words.pageHandlersMoved(1, handlers?.path ?? ''))
+    ])
   })
 
-  it('are set again with nothing of the recorder in the file, for a page with no handler of an event that a resource fires by itself', () => {
+  it('are set again by the handlers file alone, for a page with no handler of an event that an element fires by itself', () => {
     const fitted = fitPage('<body><button id="go" onclick="count(); return false">Go</button></body>', 'index.html')
     expect(fitted.files).toHaveLength(1)
     expect(fitted.files[0]?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on.
@@ -290,17 +316,16 @@ count(); return false
   }
   // An element's row becomes its own event handler, as its attribute was; it is a listener for the window and for an element whose property of that name is
   // missing or reads neither null nor a function (a form's control of that name), and it is left alone when a script of the page set a function already.
-  rows.forEach(function (row) {
+  function set (row, target) {
     var name = 'on' + row[1];
-    function run (event) { call(row, this, event); }
+    var current = !row[2] && name in target ? target[name] : undefined;
+    if (typeof current === 'function') return;
+    if (current === null) target[name] = row[3];
+    else target.addEventListener(row[1], function (event) { call(row, this, event); });
+  }
+  rows.forEach(function (row) {
     var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
-    for (var i = 0; i < targets.length; i++) {
-      var target = targets[i];
-      var current = !row[2] && name in target ? target[name] : undefined;
-      if (typeof current === 'function') continue;
-      if (current === null) target[name] = row[3];
-      else target.addEventListener(row[1], run);
-    }
+    for (var i = 0; i < targets.length; i++) set(row, targets[i]);
   });
 })();
 `)
@@ -341,8 +366,8 @@ count(); return false
 
   it('keep the handler of a script element beside the move of its text', () => {
     const fitted = fitPage('<script onerror="bad()">run()</script>', 'index.html')
-    expect(fitted.text).toBe(`${tag(recorderName())}<script src="./${scriptName('index', 'run()')}" data-orivon-on="1"></script>${LINK}<script src="./${fitted.files[2]?.path ?? ''}"></script>`)
-    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'recorder', 'handlers'])
+    expect(fitted.text).toBe(`${tag(fitted.files[1]?.path ?? '')}<script src="./${scriptName('index', 'run()')}" data-orivon-on="1"></script>${LINK}`)
+    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'early'])
   })
 
   it('go at the end of the document when the page has no </body>, and where the <base> resolves', () => {

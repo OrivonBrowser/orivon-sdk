@@ -1,19 +1,19 @@
 // One HTML page made to fit the policy Orivon serves a registered site under: no inline script runs and no `on...=`
 // attribute does. Each inline script that runs becomes a file beside the page, each `on...=` attribute is set again by one
-// more file as the event handler of its element (and, when one is for a load or an error, a recorder ahead of its element keeps what fires before that file runs),
-// and the page gets the link a browser follows to the manifest. What cannot move is said, never guessed.
+// more file as the event handler of its element (the ones for a load, an error or a media event in an early file ahead of the first such element, which sets
+// each as its first event passes), and the page gets the link a browser follows to the manifest. What cannot move is said, never guessed.
 // A pure function of the page's text: the same text gives the same bytes, and a second pass over its own result changes nothing.
 import { createHash } from 'node:crypto'
 import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
-import { EARLY_EVENTS, MARKER, eventOf, firesNothing, isEarly, isWindowEvent, listenerFile } from './page-handlers.ts'
+import { earlyFile } from './page-early.ts'
+import { EARLY_EVENTS, MARKER, eventOf, isEarly, isWindowEvent, listenerFile } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leadsTo, leadsToManifest, loadsCode, manifestHref, placeTag, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
 import type { AddressForm } from './page-head.ts'
 import { readPage } from './page-read.ts'
 import type { PageElement, ReadPage, Span } from './page-read.ts'
-import { recorderFile } from './page-recorder.ts'
 import { isJavascriptAddress, readsCurrentScript, readsImportMeta, scriptKind } from './page-script.ts'
 import { applySplices } from './page-splice.ts'
 import type { Splice } from './page-splice.ts'
@@ -71,8 +71,8 @@ interface TagEdit {
 }
 
 const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)
-/** Whether a path is a file this module writes beside a page: the one that holds its moved inline scripts, the one that holds its handlers, or the one that records the events they miss. */
-export const isFittedFile = (path: string): boolean => /\.(?:inline|handlers|recorder)\.[0-9a-f]{12}\.js$/.test(path)
+/** Whether a path is a file this module writes beside a page: the one that holds its moved inline scripts, its handlers, or its handlers for the events an element fires while the page is read (the early file). */
+export const isFittedFile = (path: string): boolean => /\.(?:inline|handlers|early)\.[0-9a-f]{12}\.js$/.test(path)
 const BLANK = /[ \t\n\f\r]/
 
 interface State {
@@ -158,8 +158,19 @@ function tagSplices (source: string, element: PageElement, open: Span, edit: Tag
   return splices
 }
 
-/** The `on...=` attributes of one element taken out of its tag: the rows they become, and the marker that ties them back to it. */
-function takeHandlers (state: State, element: PageElement, rows: HandlerRow[], owners: Map<PageElement, number>): void {
+/** A file beside the page, named from the page, its kind and the digest of its text, in the folder that the page's relative addresses resolve against at `offset`. */
+function addFile (state: State, kind: 'early' | 'handlers', text: string, offset: number): { name: string, path: string } {
+  const name = `${state.stem}.${kind}.${digest(text)}.js`
+  const path = `${folderAt(state, offset)}${name}`
+  state.files.set(path, text)
+  return { name, path }
+}
+
+/**
+ * The `on...=` attributes of one element taken out of its tag: the rows they become, those for the early file in `early` and the others in `rows`, and the
+ * marker that ties them back to it.
+ */
+function takeHandlers (state: State, element: PageElement, rows: HandlerRow[], early: HandlerRow[], owners: Map<PageElement, number>): void {
   for (const [name, value] of element.attrs) {
     const event = eventOf(name)
     if (event === undefined || value.trim() === '') continue
@@ -171,7 +182,9 @@ function takeHandlers (state: State, element: PageElement, rows: HandlerRow[], o
       owners.set(element, id)
       edit.add.push(` ${MARKER}="${String(id)}"`)
     }
-    rows.push({ id, event, window: isWindowEvent(element.name, event), code: value })
+    const row = { id, event, window: isWindowEvent(element.name, event), code: value }
+    if (isEarly(row, element.name)) early.push(row)
+    else rows.push(row)
   }
 }
 
@@ -190,11 +203,13 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, form, tags: new Map(), files: new Map(), found: [] }
   if (base?.open !== undefined && baseDir === undefined) note(state, base.open.start, warning(path, words.pageBaseOutside(page.lineAt(base.open.start), base.attrs.get('href') ?? '')))
 
+  /** The rows for the handlers file, and those for the early file. */
   const rows: HandlerRow[] = []
+  const early: HandlerRow[] = []
   const owners = new Map<PageElement, number>()
   const policies: PageElement[] = []
   let firstCode: PageElement | undefined
-  /** The first element that holds a handler for an event the recorder keeps and can fire one itself: the recorder's tag stands ahead of it. */
+  /** The first element that holds a row for the early file: the file's tag stands ahead of it. */
   let firstEarly: PageElement | undefined
   let existingLink: PageElement | undefined
   /** Where the first script that loads `options.placedScript` starts. */
@@ -214,9 +229,9 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
       if (ADDRESS_ATTRIBUTES.get(name)?.has(element.name) === true && isJavascriptAddress(value)) note(state, open.start, warning(path, words.pageJavascriptAddress(page.lineAt(open.start), element.name, name)))
     }
     if (state.editable) {
-      const taken = rows.length
-      takeHandlers(state, element, rows, owners)
-      if (firstEarly === undefined && !firesNothing(element.name) && rows.slice(taken).some(isEarly)) firstEarly = element
+      const taken = early.length
+      takeHandlers(state, element, rows, early, owners)
+      if (firstEarly === undefined && early.length > taken) firstEarly = element
     }
   }
 
@@ -226,22 +241,24 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     splices.push({ from: placed.at, to: placed.at, text: placed.text, rank })
   }
   if (state.editable) {
-    if (rows.length > 0) {
-      const ahead = firstEarly?.anchor
-      if (ahead !== undefined) {
-        const recorder = recorderFile()
-        const recorderName = `${state.stem}.recorder.${digest(recorder)}.js`
-        state.files.set(`${folderAt(state, ahead)}${recorderName}`, recorder)
-        place(ahead, `<script src="${fileAddress(recorderName, folderAt(state, ahead), form)}"></script>`, 3)
-      }
-      const file = listenerFile(path.slice(path.lastIndexOf('/') + 1), rows, ahead !== undefined)
-      const name = `${state.stem}.handlers.${digest(file)}.js`
-      const late = [...owners.keys()].some((owner) => (owner.open?.start ?? 0) >= page.bodyEnd)
-      const at = late ? source.length : page.bodyEnd
-      const written = `${folderAt(state, at)}${name}`
-      state.files.set(written, file)
-      place(at, `<script src="${fileAddress(name, folderAt(state, at), form)}"></script>`, 3)
-      note(state, source.length + 1, hint(path, words.pageHandlersMoved(rows.length, written, EARLY_EVENTS)))
+    const name = path.slice(path.lastIndexOf('/') + 1)
+    const earlyAt = firstEarly?.anchor
+    if (earlyAt !== undefined) {
+      const file = earlyFile(name, early)
+      const written = addFile(state, 'early', file, earlyAt)
+      place(earlyAt, `<script src="${fileAddress(written.name, folderAt(state, earlyAt), form)}"></script>`, 3)
+      note(state, source.length + 1, hint(path, words.pageEarlyMoved(early.length, written.path, EARLY_EVENTS)))
+    }
+    // A row that has no place ahead of an element for the early file (an element whose tag the parser made up) is set by the handlers file, as any other.
+    const others = earlyAt === undefined ? [...early, ...rows] : rows
+    if (others.length > 0) {
+      const file = listenerFile(name, others)
+      const ids = new Set(others.map((row) => row.id))
+      const last = [...owners].some(([owner, id]) => ids.has(id) && (owner.open?.start ?? 0) >= page.bodyEnd)
+      const at = last ? source.length : page.bodyEnd
+      const written = addFile(state, 'handlers', file, at)
+      place(at, `<script src="${fileAddress(written.name, folderAt(state, at), form)}"></script>`, 3)
+      note(state, source.length + 1, hint(path, words.pageHandlersMoved(others.length, written.path)))
     }
     // The text placed ahead of the code is a script of the site, as a moved script is, and the policy must let the site's own scripts in.
     const holdsAlready = loadsPlacedAt !== undefined && options.aheadOfCode !== undefined

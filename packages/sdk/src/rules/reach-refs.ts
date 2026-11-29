@@ -45,13 +45,12 @@ export interface PageReading {
 }
 
 const FORMS: readonly AddressForm[] = ['root', 'relative']
-const MOVED = /^\.(?:inline|handlers|recorder)\.[0-9a-f]{12}\.js$/
+const MOVED = /^\.(?:inline|handlers|early)\.[0-9a-f]{12}\.js$/
 
 /**
  * The form of an address that is exactly one `build` writes of its own at this place, or undefined: the visitor page's two scripts and the link to
  * the manifest as they lead to the site's root from `folder` (the folder the address resolves against, a `<base>` taken in), and a file that holds a
- * moved inline script, the handlers or the recorder of the events they would miss, named from the page's own name. An address with a scheme or a host, or written in a form or from a folder
- * `build` does not write at that place, is the page's own.
+ * moved inline script, the handlers or the early file (the handlers for the events an element fires while the page is read), named from the page's own name. An address with a scheme or a host, or written in a form or from a folder `build` does not write at that place, is the page's own.
  */
 function builtForm (element: PageElement, value: string, folder: string, stem: string): AddressForm | undefined {
   const written = (made: (form: AddressForm) => string): AddressForm | undefined => FORMS.find((form) => made(form) === value)

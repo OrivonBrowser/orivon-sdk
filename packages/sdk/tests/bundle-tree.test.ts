@@ -136,16 +136,20 @@ describe('what a page carries that needs more than a move', () => {
   it('turns an on... attribute into a file that sets the handler of its element and says what is not kept', () => {
     const root = copyOf('handlers')
     const fitted = fitTree(root)
-    const [recorder, file] = fitted.files
+    const [early, file] = fitted.files
     expect(fitted.files).toHaveLength(2)
-    expect(recorder).toMatch(/^index\.recorder\.[0-9a-f]{12}\.js$/)
+    expect(early).toMatch(/^index\.early\.[0-9a-f]{12}\.js$/)
     expect(file).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
-    expect(fitted.findings).toEqual([hint('index.html', words.pageHandlersMoved(2, file ?? '', EARLY_EVENTS))])
+    expect(fitted.findings).toEqual([
+      hint('index.html', words.pageEarlyMoved(1, early ?? '', EARLY_EVENTS)),
+      hint('index.html', words.pageHandlersMoved(1, file ?? ''))
+    ])
     const page = read(root, 'index.html')
-    expect(page).toContain(`<script src="./${recorder ?? ''}"></script>\n<link rel="stylesheet" href="late.css" media="print" data-orivon-on="1">`)
+    expect(page).toContain(`<script src="./${early ?? ''}"></script>\n<link rel="stylesheet" href="late.css" media="print" data-orivon-on="1">`)
     expect(page).toContain('<button id="go" data-orivon-on="2">Go</button>')
     expect(page).toContain(`<script src="./${file ?? ''}"></script>\n</body>`)
-    expect(read(root, file ?? '')).toContain("this.media='all'")
+    expect(read(root, early ?? '')).toContain("this.media='all'")
+    expect(read(root, file ?? '')).not.toContain("this.media='all'")
   })
 
   it("adds 'self' to a meta policy that would refuse the files, and says so", () => {

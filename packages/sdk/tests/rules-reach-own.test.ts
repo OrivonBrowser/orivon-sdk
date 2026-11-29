@@ -37,8 +37,8 @@ describe('what a page\'s reading leaves out as the SDK\'s own', () => {
     ['the page\'s own relative orivon-gate/gate.js, when build writes ../ before it', '<script src="orivon-gate/gate.js"></script>', 'orivon-gate/gate.js'],
     ['a ./ before the visitor page\'s script, which build does not write', '<script src="./orivon-gate/core.js"></script>', './orivon-gate/core.js'],
     ['too many ../ before it', '<script src="../../orivon-gate/core.js"></script>', '../../orivon-gate/core.js'],
-    ['a recorder file of another host', '<script src="https://cdn.example/app.recorder.0123456789ab.js"></script>', 'https://cdn.example/app.recorder.0123456789ab.js'],
-    ['a recorder file of another page\'s name', '<script src="./app.recorder.0123456789ab.js"></script>', './app.recorder.0123456789ab.js'],
+    ['an early file of another host', '<script src="https://cdn.example/app.early.0123456789ab.js"></script>', 'https://cdn.example/app.early.0123456789ab.js'],
+    ['an early file of another page\'s name', '<script src="./app.early.0123456789ab.js"></script>', './app.early.0123456789ab.js'],
     ['a moved file of another page\'s name', '<script src="./app.inline.0123456789ab.js"></script>', './app.inline.0123456789ab.js'],
     ['a moved file with no ./ before it', '<script src="index.inline.0123456789ab.js"></script>', 'index.inline.0123456789ab.js'],
     ['a moved file from the root of another folder', '<script src="/other/index.inline.0123456789ab.js"></script>', '/other/index.inline.0123456789ab.js'],
@@ -53,10 +53,10 @@ describe('what a page\'s reading leaves out as the SDK\'s own', () => {
     ['from the root', 'index.html', '/'],
     ['relative, one folder down', 'docs/index.html', '../'],
     ['from the root, in a folder', 'docs/guide/index.html', '/']
-  ])('leaves the recorder file out, in the form and place build writes it, %s', (_name, path, up) => {
+  ])('leaves the early file out, in the form and place build writes it, %s', (_name, path, up) => {
     const folder = path.slice(0, path.lastIndexOf('/') + 1)
-    const recorder = up === '/' ? `/${folder}index.recorder.${HASH}.js` : `./index.recorder.${HASH}.js`
-    const text = `<head><script src="${recorder}"></script><script src="${up}app.js"></script></head>`
+    const early = up === '/' ? `/${folder}index.early.${HASH}.js` : `./index.early.${HASH}.js`
+    const text = `<head><script src="${early}"></script><script src="${up}app.js"></script></head>`
     expect(addresses(text, path)).toEqual([`${up}app.js`])
     expect(pageReferences(text, { path, own: true }).builtRelative).toBe(up !== '/')
   })

@@ -111,7 +111,7 @@ function pagesLine (files: readonly BundleFile[], fitted: FittedTree): string {
   if (pages === 0) return words.buildNoPages
   if (fitted.pages.length === 0) return words.buildAllFit(pages)
   const written = (infix: string): number => fitted.files.filter((file) => file.includes(infix)).length
-  return words.buildPrepared(fitted.pages.length, written('.inline.'), written('.handlers.'))
+  return words.buildPrepared(fitted.pages.length, written('.inline.'), written('.handlers.') + written('.early.'))
 }
 
 /** What the visitor page was placed on: with a mode other than off, every page that was rewritten took the tags, and a page left as written did not. Nothing for no page or the gate off. */
