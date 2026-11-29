@@ -16,7 +16,7 @@ Orivon serves each page of a registered site with a header that says where each 
 | `frame-src` | `'self' data: blob:` |
 | `object-src` | `'none'` |
 
-`default-src` is `'self'`. The grants a person gives add servers to `connect-src`, `img-src`, `font-src` and `media-src` and to no other directive, so a script, a style sheet or a frame of another host is never loaded, whatever the manifest declares. `check` reads the first row from the compatibility table, and the others from the source of the header that the sync records.
+`default-src` is `'self'`. The grants a person gives add servers to `connect-src`, `img-src`, `font-src` and `media-src` and to no other directive, so a script, a style sheet or a frame of another host is never loaded, whatever the manifest declares. `check` reads the first row from the compatibility table; the other rows are as the source of the header reads in the copy the sync records, which no command reads.
 
 ## What `build` moves
 
