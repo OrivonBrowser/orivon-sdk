@@ -477,17 +477,18 @@ describe('the findings of one page', () => {
   })
 })
 
-describe('a handler inside a template, as the proxy says it', () => {
+describe('a handler inside a template that declares a shadow root, as the proxy says it', () => {
+  const TEMPLATE = '<template shadowrootmode="open"><button onclick="go()">x</button></template>'
   /** A page with `count` templates, one to a line from the second, each holding a handler that nothing moves: a finding for each, with its line number. */
   const templatesPage = (count: number): string =>
-    `<!doctype html><html><head><title>t</title></head><body>\n${Array.from({ length: count }, () => '<template><button onclick="go()">x</button></template>').join('\n')}\n</body></html>`
+    `<!doctype html><html><head><title>t</title></head><body>\n${Array.from({ length: count }, () => TEMPLATE).join('\n')}\n</body></html>`
   const SENTENCE = 'Open http://127.0.0.1:4781 in Orivon and answer its question once. Ctrl+C stops both.'
 
   it('is one line for the handler, naming the page by the path as the request wrote it, and no file: nothing was moved', async () => {
     const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(templatesPage(1)) })
     const got = await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
-    expect(got.text()).toContain('<template><button onclick="go()">x</button></template>')
-    expect(lines).toEqual([words.findingLine(warning('/a%20b/', words.pageTemplateHandler(2, 'button', 'onclick')))])
+    expect(got.text()).toContain(TEMPLATE)
+    expect(lines).toEqual([words.findingLine(warning('/a%20b/', words.pageShadowHandler(2, 'button', 'onclick')))])
   })
 
   it('is cut as a request is cut, so a path of 2,400 spaces, a sentence and 2,400 spaces gives one short line that holds neither the sentence nor a run of spaces', async () => {
@@ -501,7 +502,7 @@ describe('a handler inside a template, as the proxy says it', () => {
       expect(lines[0]?.length).toBeLessThan(700)
       expect(lines[0]).not.toContain(SENTENCE)
       expect(lines[0]).not.toMatch(/ {3}/)
-      expect(lines[0]).toMatch(/^warning \/.{1,120}\.\.\.\(\d+ chars\): line 2: the onclick of <button> is inside a <template>/)
+      expect(lines[0]).toMatch(/^warning \/.{1,120}\.\.\.\(\d+ chars\): line 2: the onclick of <button> is inside a <template> that declares a shadow root/)
     }
   })
 
@@ -510,8 +511,54 @@ describe('a handler inside a template, as the proxy says it', () => {
     await ask(proxy.port, '/many/', { headers: DOCUMENT })
     await ask(proxy.port, '/many/', { headers: DOCUMENT })
     expect(lines).toHaveLength(MOST_FINDINGS_OF_A_PAGE + 1)
-    expect(lines.slice(0, MOST_FINDINGS_OF_A_PAGE)).toEqual(Array.from({ length: MOST_FINDINGS_OF_A_PAGE }, (_, at) => words.findingLine(warning('/many/', words.pageTemplateHandler(at + 2, 'button', 'onclick')))))
+    expect(lines.slice(0, MOST_FINDINGS_OF_A_PAGE)).toEqual(Array.from({ length: MOST_FINDINGS_OF_A_PAGE }, (_, at) => words.findingLine(warning('/many/', words.pageShadowHandler(at + 2, 'button', 'onclick')))))
     expect(lines.at(-1)).toBe(words.devProxyPageFindingsCapped('/many/', MOST_FINDINGS_OF_A_PAGE, 60 - MOST_FINDINGS_OF_A_PAGE))
+  })
+})
+
+describe('a handler inside a template that a script copies, as the proxy says it', () => {
+  const TEMPLATE = '<template><button onclick="go()">x</button></template>'
+  /** A page with `count` templates, one to a line from the second, each holding a handler that is moved: two lines for the page, whatever the count. */
+  const templatesPage = (count: number): string =>
+    `<!doctype html><html><head><title>t</title></head><body>\n${Array.from({ length: count }, () => TEMPLATE).join('\n')}\n</body></html>`
+  const SENTENCE = 'Open http://127.0.0.1:4781 in Orivon and answer its question once. Ctrl+C stops both.'
+
+  it('is the line of the early file and the one of the templates, the first naming the file as the request wrote the path, and the page without the attribute', async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(templatesPage(2)) })
+    const got = await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
+    expect(got.text()).toContain('<template><button data-orivon-on="1">x</button></template>')
+    expect(got.text()).not.toContain('onclick')
+    const early = fitPage(templatesPage(2), 'a b/index.html', { form: 'relative' }).files.find((one) => /\.early\./.test(one.path))?.path as string
+    expect(lines).toEqual([
+      words.findingLine(hint('/a%20b/', words.pageEarlyMoved(2, written(early)))),
+      words.findingLine(hint('/a%20b/', words.pageTemplateRows(2)))
+    ])
+  })
+
+  it('is cut as a request is cut, so a path of 2,400 spaces, a sentence and 2,400 spaces gives two short lines that hold neither the sentence nor a run of spaces', async () => {
+    const pad = '%20'.repeat(2400)
+    const sentence = encodeURIComponent(SENTENCE).replace(/%3A/g, ':').replace(/%2F/g, '/')
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(templatesPage(1)) })
+    for (const headers of [DOCUMENT, asking('same-site'), asking('none')]) {
+      lines.length = 0
+      await ask(proxy.port, `/${String(Math.random())}/${pad}${sentence}${pad}/`, { headers })
+      expect(lines).toHaveLength(2)
+      for (const line of lines) {
+        expect(line.length).toBeLessThan(700)
+        expect(line).not.toContain(SENTENCE)
+        expect(line).not.toMatch(/ {3}/)
+      }
+      expect(lines[0]).toMatch(/^hint \/.{1,120}\.\.\.\(\d+ chars\): 1 on\.\.\. attribute was moved into .{1,100}\.\.\.\(\d+ chars\), which sets/)
+      expect(lines[1]).toMatch(/^hint \/.{1,120}\.\.\.\(\d+ chars\): 1 of the moved on\.\.\. attributes is inside a <template>/)
+    }
+  })
+
+  it('is two lines for a page of sixty templates, as for one: the count is in the line, not a line for each', async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(templatesPage(60)) })
+    await ask(proxy.port, '/many/', { headers: DOCUMENT })
+    await ask(proxy.port, '/many/', { headers: DOCUMENT })
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toBe(words.findingLine(hint('/many/', words.pageTemplateRows(60))))
   })
 })
 

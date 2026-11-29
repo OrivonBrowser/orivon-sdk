@@ -25,9 +25,9 @@ Orivon serves each page of a registered site with a header that says where each 
 | In the page | What is done |
 |---|---|
 | A `<script>` of HTML with its code in the page, classic or module | Moved into a file beside the page |
-| An `on...=` attribute of an element | Moved into an early file ahead of the first such element, which sets it as the element's event handler when the first event of the element, or of one inside it, passes, and on every element when the page has been read; one of the window, `<html>` or `<head>` goes into a file at the end of the body |
+| An `on...=` attribute of an element, one inside a `<template>` too | Moved into an early file ahead of the first such element or of the `<template>` that holds it, which sets it as the element's event handler when the first event of the element, or of one inside it, passes, and on every element when the page has been read; one of the window, `<html>` or `<head>` goes into a file at the end of the body |
 
-A moved handler is its element's event handler: `this`, `event`, the result and `this.onload = null` work; the attribute's scope (`document`, the form, the element as bare names) does not. A script that fires an event at the element while the page is read (`document.getElementById('open').click()` at the end of a page of tabs), or at a copy that a script puts in the page (`cloneNode(true)`, then `append`), runs the handler for that event and for each later one; the attributes of the window, `<html>` and `<head>` are set at the end of the body, so an event fired before the page is read is missed. `build` also hints at a moved script that reads `document.currentScript` (it still names the script element, which now has a `src` and no text) or `import.meta` (`import.meta.url` now names the file the script was moved to, not the page); [site-checking.md](site-checking.md#what-build-fixes-by-itself) says when.
+A moved handler is its element's event handler: `this`, `event`, the result and `this.onload = null` work; the attribute's scope (`document`, the form, the element as bare names) does not. A script that fires an event at the element while the page is read (`document.getElementById('open').click()` at the end of a page of tabs), or at a copy that a script puts in the page (`cloneNode(true)`, then `append`), runs the handler for that event and for each later one; the attributes of the window, `<html>` and `<head>` are set at the end of the body, so an event fired before the page is read is missed. A copy of the content of a `<template>` is a copy like any: each one a script puts in the page runs its own handlers, an image's `load` and `error` included. A copy put in an open shadow tree runs them for an event that leaves the tree, as a click does; `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` do not leave it, and a click in a closed tree is not heard, so those run nothing there. `build` also hints at a moved script that reads `document.currentScript` (it still names the script element, which now has a `src` and no text) or `import.meta` (`import.meta.url` now names the file the script was moved to, not the page); [site-checking.md](site-checking.md#what-build-fixes-by-itself) says when.
 
 A project with no `build` is fitted by nothing: `check` says each inline script and each `on...=` attribute as a problem ([site-checking.md](site-checking.md#a-script-that-will-not-run)).
 
@@ -40,7 +40,7 @@ Each of these stays as written and will not run. `build`, `dev` and `check` say 
 | An import map written in the page (`check`: a problem) | Refused | write the addresses of the modules in full |
 | A `javascript:` address in an `href`, an `action` or a `formaction` | Refused when followed | use an event listener |
 | Speculation rules written in the page | Refused | only that the policy of a registered site refuses them |
-| An `on...=` attribute inside a `<template>` | Refused in a copy a script makes; a handler set on the copy with `addEventListener` runs | set the handler from the script that copies the template, with addEventListener |
+| An `on...=` attribute inside a `<template>` that declares a shadow root (`shadowrootmode` `open` or `closed`, on the template or on one that holds it) | Refused: no script copies the template, the browser makes its content the shadow tree of the element that holds it; a handler set on it with `addEventListener` runs | set the handler from a script, with addEventListener |
 | A `<script>` with its code inside a `<template>` | Refused in a copy; one that names a file of the site runs | write the script in a file of the site and name it in the script's src |
 | The code of a `<script>` of an inline `<svg>` | Refused; one that names a file of the site in `href` runs | write the script in a file of the site and name it in the script's href |
 | A `<script>` whose address is a `data:` address | Refused | write the script in a file of the site and name that file in the src |
@@ -63,6 +63,7 @@ A script makes these while the page runs:
 |---|---|
 | An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |
 | An event fired at a copy of an element (`cloneNode(true)`) that a script never puts in the page | Its `on...=` handler does not run: put the copy in the page first, or set the handler with `addEventListener` |
+| An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |
 | A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |
 
 Nothing in the built folder shows these, so `build` and `check` say neither.
@@ -84,6 +85,8 @@ A page that registers a worker written in a file beside it (`navigator.serviceWo
 - A `javascript:` address in the `src` of a frame or an `<embed>` or in the `data` of an `<object>`: `build` says it as any, and none was opened.
 - A frame with `sandbox`: `build` says its `srcdoc` as any, and none was opened.
 - A page's own `<meta>` policy together with the header.
+- An event other than a click in a closed shadow tree: the early file reads the path the event reports, which a closed tree hides, so none is expected to be heard.
+- A `<template>` that declares a shadow root where its host cannot hold one, which a browser reads as a plain template: `build` takes it as declaring one wherever it stands.
 - A worker asked for a wider scope than its folder (Orivon sends no `Service-Worker-Allowed` header), and what a worker's cache answers after the site is updated to a new version.
 - A request to another host: a worker's own `fetch` is not routed through the site's grants, and none was made.
 

@@ -247,6 +247,34 @@ All notable changes to this repository are recorded here. The format follows
   would make the parser drop. The hint of `build` is one line for each file, the early file's listing the types, so its words changed; `build` counts both files in
   its `Prepared` line; the handlers file's text and name, and the `Bundle` line of a built site with a moved `on...=` attribute, are others at the next `build`;
   `check` does not take the early file for the page's own, `preview` and `dev` serve it as they serve the others, and `isFittedFile` knows it.
+- A handler in an `on...=` attribute inside a `<template>` is moved as any element's is, and runs in a copy a script puts in the page. `build` left it where it was
+  written and warned, since a script copies the template's content into the page and the copy held the attribute the policy of an installed site refuses; the
+  early file of the entry below is the watcher that needed. The attribute leaves the tag, the element gets the marker `data-orivon-on`, and the row is the early
+  file's: a copy made with `cloneNode` or `importNode` carries the marker, and the file sets its rows as its first event passes. The file's tag stands ahead of
+  the outermost `<template>` that holds the first row when that comes before the first element of the page that holds one, since a `<script>` written inside a
+  template never runs. No place was found where a script cannot stand ahead of a template: tried in 26 places (the body, the head, a page with no `<html>`, after
+  `</body>` and `</html>`, a table and each part of it, a `<select>`, `<p>`, `<button>`, `<a>`, `<form>` and `<details>`, text and an element the parser lifts out of a
+  table, the `<foreignObject>` and `<title>` of an `<svg>`, the `<annotation-xml>` and `<mi>` of `<math>`), a script written right before a template is read as a
+  script of HTML where the template is. A template that would have none keeps the warning and moves nothing (held by a test with a reader that gives none). A
+  template that declares a shadow root (`shadowrootmode` `open` or `closed`, on it or on one that holds it) keeps its attributes where they are written, with a new
+  warning in words that are true of it: no script copies that template, the browser makes its content the shadow tree of the element that holds it while the page
+  is read, and the policy refuses the attribute there, so set the handler from a script, with `addEventListener`. The early file's `hear` now takes the elements
+  of an event's path from `event.composedPath()` (from `parentNode` when an event has none), so an element of an open shadow tree is reached for an event that leaves
+  the tree; for an element of the page itself the two are the same elements in the same order. Not reached, and said in `docs/site-policy.md`: an event that does not
+  leave a shadow tree (`load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` were measured) and a click in a closed tree. A
+  formatting element the parser makes again in a later paragraph (`<p><b onclick="a()">x<p>y`) has the place and the attributes of the tag that was written, and the
+  page is now read with that tag once: `build` stopped with `splices overlap` on such a page when the attribute was outside a
+  template, and a template held two warnings for the same tag. A copy with no place at all (`<b onclick="x()"><p>text</b>`) was warned of at line 1 inside a template. The rows of a template count in the hint of the early file, and a page that holds one has one more hint line, `pageTemplateRows`, which says how many
+  of the moved attributes are inside a `<template>`; the dev proxy prints it once for a page, whatever the count. `check` says a handler a build moves from a
+  template as it says one outside, a problem, and one of a declared shadow root as the warning. Opened in Chromium, Firefox and WebKit, three rounds each, the same
+  in all three: `/template/` of the proof project, where a script copies a template whose button holds `onclick`, puts the copy in the page and clicks it, read
+  `dtv` as written, `dv` under the policy of an installed site with nothing moved, `dv` fitted before this entry, and now reads `dtv`. A new page, `/copies/`,
+  reads `aabbcdefgijlnstvw` as written, `dv` under the policy with nothing moved and `dv` fitted before this entry, and `aabbdelsv` now: a second copy of one
+  template runs its own handler at its first and at its second event (`aabb`), the `load` and the `error` of two images of a copy put in the page (`l`, `e`), a click
+  in an open shadow tree (`s`), and the listener a script set on a button of a declared tree (`v`); not heard are the attribute of a declared tree (`w`), the same
+  copy clicked in a closed tree (`c`), the `load` and the `error` of two images, a toggle, a change and a submit in an open tree (`i`, `j`, `t`, `g`, `f`) and a click
+  made with `new Event('click')` (`n`). Every other page of the proof project reads what it read. `docs/site-policy.md`, `docs/cli-site.md` and the skill say what
+  is moved, what is left and what is not heard.
 - A handler moved out of an `on...=` attribute of an element is in place when a script fires its event while the page is read, and on a copy a script puts in the
   page. Only the events an element fires by itself were heard before the end of the body, so a script that clicked a button the page held, as
   `document.getElementById('defaultOpen').click()` at the end of a page of tabs does to open its first tab, was quicker than the handlers file, and a copy
@@ -269,7 +297,7 @@ All notable changes to this repository are recorded here. The format follows
   both hints changed. Measured the same way, a new page of the proof project, `/heard/` (a click on the child of a marked button, a handler that takes itself off, a
   function a script assigned first, a copy put in the page), reads `dkkmttz` as written, `dmz` under the policy alone and `dkmtz` fitted before this entry, and now
   `dkkmttz`; the pages of the proof project the early file was proven on read what they read. Still not heard: an event fired at a copy a script never puts in the
-  page, which nothing on the document can hear (`docs/site-policy.md` says so under what no tool says), and a handler inside a `<template>`, a warning as it was.
+  page, which nothing on the document can hear (`docs/site-policy.md` says so under what no tool says), and a handler inside a `<template>`, which the entry above moves.
   `docs/site-policy.md`, `docs/cli-site.md` and the traps page of the `orivon-web3site` skill say what is heard and what is not.
 - A handler moved out of an `on...=` attribute is the event handler of its element, as its attribute was. The files `build` and `dev` write for a page's
   `on...=` attributes now assign the row's own function to `element.onclick` (and `onerror`, `onload`, and so on), with no wrapper, where they added a

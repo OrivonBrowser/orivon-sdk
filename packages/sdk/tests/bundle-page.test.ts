@@ -266,10 +266,20 @@ count(); return false
       if (type === undefined || row[1] === type) once(row, target);
     });
   }
+  // The nodes an event goes through, its target first: the path the event reports, which holds the elements of an open shadow tree (the document reads their host as
+  // the target), or, for an event that reports none, the target and the nodes that hold it. A closed tree shows the document its host only.
+  function pathOf (event) {
+    if (typeof event.composedPath === 'function') return event.composedPath();
+    var path = [];
+    for (var node = event.target; node; node = node.parentNode) path.push(node);
+    return path;
+  }
   // An event passes the document in the capture phase before the listeners of its target, whether or not it bubbles, so the rows of its target and of each element that
-  // holds it are set in time for the browser to run them for this very event. The listener is passive, so it never holds up a scroll or a touch.
+  // holds it are set in time for the browser to run them for this very event. The listener is passive, so it never holds up a scroll or a touch. An event that does not
+  // leave a shadow tree never passes the document.
   function hear (event) {
-    for (var node = event.target; node; node = node.parentNode) rowsOf(node, event.type);
+    var path = pathOf(event);
+    for (var i = 0; i < path.length; i++) rowsOf(path[i], event.type);
   }
   types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
   // Every row of every marked element that is in the page.
@@ -350,10 +360,20 @@ count(); return false
       if (type === undefined || row[1] === type) once(row, target);
     });
   }
+  // The nodes an event goes through, its target first: the path the event reports, which holds the elements of an open shadow tree (the document reads their host as
+  // the target), or, for an event that reports none, the target and the nodes that hold it. A closed tree shows the document its host only.
+  function pathOf (event) {
+    if (typeof event.composedPath === 'function') return event.composedPath();
+    var path = [];
+    for (var node = event.target; node; node = node.parentNode) path.push(node);
+    return path;
+  }
   // An event passes the document in the capture phase before the listeners of its target, whether or not it bubbles, so the rows of its target and of each element that
-  // holds it are set in time for the browser to run them for this very event. The listener is passive, so it never holds up a scroll or a touch.
+  // holds it are set in time for the browser to run them for this very event. The listener is passive, so it never holds up a scroll or a touch. An event that does not
+  // leave a shadow tree never passes the document.
   function hear (event) {
-    for (var node = event.target; node; node = node.parentNode) rowsOf(node, event.type);
+    var path = pathOf(event);
+    for (var i = 0; i < path.length; i++) rowsOf(path[i], event.type);
   }
   types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
   // Every row of every marked element that is in the page.
@@ -411,12 +431,14 @@ document.dispatchEvent(new Event('orivon-body-read'));
     expect(fitted.text.startsWith(`${LINK}${tag(fitted.files.find((file) => file.path.includes('.early.'))?.path ?? '')}<body data-orivon-on="1">`)).toBe(true)
   })
 
-  it('decode the attribute as a browser does, and leave an empty one, a name that is no event, and text in a template alone', () => {
-    const page = '<body><b onclick="a(&quot;q&quot;)" ONMOUSEOVER=\'b("&amp;")\' onboarding="yes" onkeyup=" "></b><template><i onclick="t()"></i></template></body>'
+  it('decode the attribute as a browser does, and leave an empty one, a name that is no event, and text in a template that declares a shadow root alone', () => {
+    const page = '<body><b onclick="a(&quot;q&quot;)" ONMOUSEOVER=\'b("&amp;")\' onboarding="yes" onkeyup=" "></b><div><template shadowrootmode="open"><i onclick="t()"></i></template></div></body>'
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.text).toContain('<b onboarding="yes" onkeyup=" " data-orivon-on="1"></b><template><i onclick="t()"></i></template>')
+    expect(fitted.text).toContain('<b onboarding="yes" onkeyup=" " data-orivon-on="1"></b><div><template shadowrootmode="open"><i onclick="t()"></i></template></div>')
     expect(fitted.files[0]?.text).toContain('[1, "click", false, function (event) {\na("q")\n    }]')
     expect(fitted.files[0]?.text).toContain('[1, "mouseover", false, function (event) {\nb("&")\n    }]')
+    const inTemplate = fitPage('<body><template><i onclick="t(&quot;q&quot;)"></i></template></body>', 'index.html')
+    expect(inTemplate.files[0]?.text).toContain('[1, "click", false, function (event) {\nt("q")\n    }]')
   })
 
   it('keep the handler of a script element beside the move of its text', () => {

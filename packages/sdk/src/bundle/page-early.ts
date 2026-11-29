@@ -2,8 +2,9 @@
 // event that an element fires, or that a script fires at it, while the page is still being read comes before the handlers file at the end of the body runs, and a
 // copy of an element that a script puts in the page has no handler of its own, so this file listens on the document in the capture phase, where every event passes
 // before its target's own listeners, for as long as the page lives. When an event passes, the rows of each element of its path that carries the marker are set on
-// that element, by the rule of the handlers file (`SET`), and the browser runs them for that very event. The handlers file tells it, with one event on the document,
-// when the body has been read, and it then sets every row of every marked element that is in the page; DOMContentLoaded does the same for what is left.
+// that element, by the rule of the handlers file (`SET`), and the browser runs them for that very event. The path is the event's own, so it holds the elements of an
+// open shadow tree for an event that leaves the tree, and none for one that stays in it or for an element of a closed tree. The handlers file tells it, with one event on
+// the document, when the body has been read, and it then sets every row of every marked element that is in the page; DOMContentLoaded does the same for what is left.
 import { CALL, MARKER, READ_EVENT, SET, rowList } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 
@@ -50,10 +51,20 @@ ${CALL}${SET}  // What was set or left alone, by element and row. A WeakMap lets
       if (type === undefined || row[1] === type) once(row, target);
     });
   }
+  // The nodes an event goes through, its target first: the path the event reports, which holds the elements of an open shadow tree (the document reads their host as
+  // the target), or, for an event that reports none, the target and the nodes that hold it. A closed tree shows the document its host only.
+  function pathOf (event) {
+    if (typeof event.composedPath === 'function') return event.composedPath();
+    var path = [];
+    for (var node = event.target; node; node = node.parentNode) path.push(node);
+    return path;
+  }
   // An event passes the document in the capture phase before the listeners of its target, whether or not it bubbles, so the rows of its target and of each element that
-  // holds it are set in time for the browser to run them for this very event. The listener is passive, so it never holds up a scroll or a touch.
+  // holds it are set in time for the browser to run them for this very event. The listener is passive, so it never holds up a scroll or a touch. An event that does not
+  // leave a shadow tree never passes the document.
   function hear (event) {
-    for (var node = event.target; node; node = node.parentNode) rowsOf(node, event.type);
+    var path = pathOf(event);
+    for (var i = 0; i < path.length; i++) rowsOf(path[i], event.type);
   }
   types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
   // Every row of every marked element that is in the page.
