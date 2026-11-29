@@ -1,10 +1,10 @@
 // The stand-in browser (`page-stand.ts`) itself. Every test of a file `build` writes for a page's handlers rests on it, so each thing it models is held here,
 // and each was measured in a real Chromium (a headless one, a page read from a file): a change to a handler file that only passes in a stand that is not a
-// browser is no change. What the stand models of the tree (an event that goes up from its target, a copy of an element, an element outside the page) is the DOM
-// standard's, and `heard/` of the proof project reads it in three engines.
+// browser is no change. What the stand models of the tree (an event that goes up from its target, a copy of an element, an element outside the page, a shadow tree
+// that an event leaves only when it is composed) is the DOM standard's, and `heard/` and `copies/` of the proof project read it in three engines.
 import { describe, expect, it } from 'vitest'
 import { StandEvent, StandPage } from './page-stand.ts'
-import type { Stand } from './page-stand.ts'
+import type { Stand, StandRoot } from './page-stand.ts'
 
 /** An element's event handler properties, as a page script reads and assigns them. */
 const held = (element: Stand): Record<string, unknown> => element as unknown as Record<string, unknown>
@@ -277,5 +277,141 @@ describe('the document and an event of a page\'s own', () => {
     page.element()
     expect(page.document.querySelectorAll('[data-orivon-on]')).toEqual([one, two, again])
     expect(page.document.querySelectorAll('[data-orivon-on="1"]')).toEqual([one, again])
+  })
+})
+
+describe('a shadow tree', () => {
+  /** A host in the page with a shadow tree of the mode, and an element in the tree that carries the marker 1 and is in no page of its own. */
+  function treeOf (mode: 'open' | 'closed'): { page: StandPage, host: Stand, root: StandRoot, inner: Stand } {
+    const page = new StandPage()
+    const host = page.element()
+    const root = host.attachShadow(mode)
+    const inner = root.append(page.element(1, { detached: true }))
+    return { page, host, root, inner }
+  }
+  /** The nodes of a path, as the very objects, in order. */
+  const same = (path: unknown[], expected: unknown[]): void => {
+    expect(path).toHaveLength(expected.length)
+    expected.forEach((node, at) => { expect(path[at]).toBe(node) })
+  }
+
+  it('lets an event that is composed leave an open tree: the document hears it with the host as its target, and the path it reads holds the elements of the tree', () => {
+    const { page, host, root, inner } = treeOf('open')
+    const seen: { target: unknown, path: unknown[] }[] = []
+    page.document.addEventListener('click', (event) => { seen.push({ target: event.target, path: event.composedPath() }) }, true)
+    inner.dispatch('click')
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.target).toBe(host)
+    same(seen[0]?.path ?? [], [inner, root, host, page.document])
+  })
+
+  it('keeps an event that is not composed in the tree: the document hears nothing of it, and neither does the host, while the elements of the tree hear it where they stand', () => {
+    const { page, host, inner } = treeOf('open')
+    const heard: string[] = []
+    page.document.addEventListener('click', () => { heard.push('document') }, true)
+    host.addEventListener('click', () => { heard.push('host') })
+    inner.addEventListener('click', () => { heard.push('inner') })
+    inner.dispatch('click', new StandEvent('click', false))
+    expect(heard).toEqual(['inner'])
+  })
+
+  it.each(['click', 'input', 'keydown', 'mouseover', 'focus', 'blur'])('makes a %s composed, as a browser does', (type) => {
+    expect(new StandEvent(type).composed).toBe(true)
+  })
+
+  it.each(['load', 'error', 'abort', 'canplay', 'change', 'submit', 'toggle', 'scroll'])('makes a %s that is not composed, as a browser does, and lets a case say otherwise', (type) => {
+    expect(new StandEvent(type).composed).toBe(false)
+    expect(new StandEvent(type, true).composed).toBe(true)
+  })
+
+  it('shows the document the host and not the elements of a closed tree: its target is the host, and the path it reads has none of the tree', () => {
+    const { page, host, inner } = treeOf('closed')
+    const seen: { target: unknown, path: unknown[] }[] = []
+    page.document.addEventListener('click', (event) => { seen.push({ target: event.target, path: event.composedPath() }) }, true)
+    inner.dispatch('click')
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.target).toBe(host)
+    same(seen[0]?.path ?? [], [host, page.document])
+  })
+
+  it('shows a listener inside a closed tree the whole path, and its own target, as it shows an open one', () => {
+    const { host, root, inner } = treeOf('closed')
+    const seen: { target: unknown, path: unknown[] }[] = []
+    inner.addEventListener('click', (event) => { seen.push({ target: event.target, path: event.composedPath() }) })
+    inner.dispatch('click')
+    expect(seen[0]?.target).toBe(inner)
+    expect(seen[0]?.path.slice(0, 3)).toEqual([inner, root, host])
+  })
+
+  it('reads the host\'s own listeners the host as the event\'s target, whatever element of an open tree it came from', () => {
+    const { host, inner } = treeOf('open')
+    const seen: unknown[] = []
+    host.addEventListener('click', (event) => { seen.push(event.target) })
+    inner.dispatch('click')
+    expect(seen).toEqual([host])
+  })
+
+  it('has no path outside a dispatch, and has the target again after it', () => {
+    const { host, inner } = treeOf('open')
+    const fired = new StandEvent('click')
+    expect(fired.composedPath()).toEqual([])
+    inner.dispatch('click', fired)
+    expect(fired.composedPath()).toEqual([])
+    expect(fired.target).toBe(inner)
+    expect(host.shadowRoot).not.toBeNull()
+  })
+
+  it('gives a path for an element of the page itself that is the target, the elements that hold it, and the document: what walking parentNode from the target gives', () => {
+    const page = new StandPage()
+    const outer = page.element(1)
+    const middle = outer.append(page.element())
+    const inner = middle.append(page.element())
+    const seen: unknown[][] = []
+    page.document.addEventListener('click', (event) => { seen.push(event.composedPath()) }, true)
+    inner.dispatch('click')
+    same(seen[0] ?? [], [inner, middle, outer, page.document])
+  })
+
+  it('passes nothing to the document from a tree whose host is not in the page, composed or not', () => {
+    const page = new StandPage()
+    const apart = page.element(1, { detached: true })
+    const inner = apart.attachShadow('open').append(page.element(1, { detached: true }))
+    const heard: string[] = []
+    page.document.addEventListener('click', () => { heard.push('document') }, true)
+    inner.dispatch('click')
+    inner.dispatch('click', new StandEvent('click', false))
+    expect(heard).toEqual([])
+  })
+
+  it('is put in the page with its host: its elements pass their events to the document, and a query of the document never finds one of them', () => {
+    const page = new StandPage()
+    const apart = page.element(1, { detached: true })
+    const inner = apart.attachShadow('open').append(page.element(1, { detached: true }))
+    const heard: string[] = []
+    page.document.addEventListener('click', () => { heard.push('document') }, true)
+    inner.dispatch('click')
+    expect(heard).toEqual([])
+    page.document.connect(apart)
+    inner.dispatch('click')
+    expect(heard).toEqual(['document'])
+    expect(page.document.querySelectorAll('[data-orivon-on]')).toEqual([apart])
+  })
+
+  it('gives a tree inside a tree the same: the document reads the outermost host as the target, and a closed tree between hides what is under it', () => {
+    const page = new StandPage()
+    const outerHost = page.element()
+    const outerRoot = outerHost.attachShadow('closed')
+    const innerHost = outerRoot.append(page.element(1, { detached: true }))
+    const innerRoot = innerHost.attachShadow('open')
+    const deep = innerRoot.append(page.element(1, { detached: true }))
+    const seen: { target: unknown, path: unknown[] }[] = []
+    page.document.addEventListener('click', (event) => { seen.push({ target: event.target, path: event.composedPath() }) }, true)
+    deep.dispatch('click')
+    expect(seen[0]?.target).toBe(outerHost)
+    same(seen[0]?.path ?? [], [outerHost, page.document])
+    const inside: unknown[] = []
+    innerHost.addEventListener('click', (event) => { inside.push(event.target) })
+    deep.dispatch('click')
+    expect(inside).toEqual([innerHost])
   })
 })

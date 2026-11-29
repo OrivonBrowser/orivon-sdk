@@ -297,12 +297,28 @@ describe('build, the lines it prints about the pages', () => {
     expect(ran.out).toEqual([words.buildCopied('dist', 'out/site', 1), words.buildPrepared(1, 1, 0), `warning index.html: ${words.pageImportMap(4)}`, bundleLine])
   })
 
-  it('says an on... attribute inside a <template> in the same place, and moves nothing for it', async () => {
+  it('says an on... attribute inside a <template> that declares a shadow root in the same place, and moves nothing for it', async () => {
+    const root = handBuilt({ 'index.html': PAGE('<title>x</title>', '\n<div><template shadowrootmode="open"><button onclick="go()">x</button></template></div>\n') })
+    const ran = await run(root, ENV, 'build', '--no-run')
+    expect(ran.out).toEqual([words.buildCopied('dist', 'out/site', 1), words.buildPrepared(1, 0, 0), `warning index.html: ${words.pageShadowHandler(7, 'button', 'onclick')}`, bundleLine])
+    expect(readFileSync(join(root, 'out/site/index.html'), 'utf8')).toContain('<template shadowrootmode="open"><button onclick="go()">x</button></template>')
+    expect(treeOf(join(root, 'out/site'))).toEqual(['.well-known/orivon-ddoc.json', '.well-known/orivon.json', 'index.html'])
+  })
+
+  it('moves an on... attribute inside a <template> as any element\'s is, counts its file, and hints how many of the moved ones are in a template, right after the hint of the file', async () => {
     const root = handBuilt({ 'index.html': PAGE('<title>x</title>', '\n<template><button onclick="go()">x</button></template>\n') })
     const ran = await run(root, ENV, 'build', '--no-run')
-    expect(ran.out).toEqual([words.buildCopied('dist', 'out/site', 1), words.buildPrepared(1, 0, 0), `warning index.html: ${words.pageTemplateHandler(7, 'button', 'onclick')}`, bundleLine])
-    expect(readFileSync(join(root, 'out/site/index.html'), 'utf8')).toContain('<template><button onclick="go()">x</button></template>')
-    expect(treeOf(join(root, 'out/site'))).toEqual(['.well-known/orivon-ddoc.json', '.well-known/orivon.json', 'index.html'])
+    expect(ran.out).toEqual([
+      words.buildCopied('dist', 'out/site', 1),
+      words.buildPrepared(1, 0, 1),
+      expect.stringMatching(/^hint index\.html: 1 on\.\.\. attribute was moved into index\.early\.[0-9a-f]{12}\.js, which sets it/),
+      `hint index.html: ${words.pageTemplateRows(1)}`,
+      bundleLine
+    ])
+    const page = readFileSync(join(root, 'out/site/index.html'), 'utf8')
+    expect(page).toContain('<template><button data-orivon-on="1">x</button></template>')
+    expect(page).not.toContain('onclick')
+    expect(treeOf(join(root, 'out/site')).filter((file) => /\.(early|handlers)\./.test(file))).toHaveLength(2)
   })
 
   it('says the scripts nothing moves in the same place, and moves nothing for them', async () => {

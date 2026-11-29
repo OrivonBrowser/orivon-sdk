@@ -120,7 +120,7 @@ describe('the tag of the early file', () => {
     ['a load of the window, on <body>', '<body onload="start()"><p>x</p></body>'],
     ['a load of the window, on <frameset>', '<frameset onload="start()"><frame src="a.html"></frameset>'],
     ['an empty attribute', '<body><img src="a.png" onerror="  "></body>'],
-    ['text in a template', '<body><template><img src="a.png" onerror="e()"></template></body>'],
+    ['text in a template that declares a shadow root', '<body><div><template shadowrootmode="open"><img src="a.png" onerror="e()"></template></div></body>'],
     ['a name that is no event', '<body><img src="a.png" onerrorx="e()"></body>']
   ])('is not written, and the handlers file does not name its events, for %s', (_name, page) => {
     const fitted = fitPage(page, 'index.html')

@@ -91,27 +91,70 @@ describe('check over a page full of one thing', () => {
 })
 
 describe('check over a page whose handlers are in a template', () => {
-  /** The page `check` reads: it holds the link already, so the lines of the template are the lines the file shows. */
-  const pageOf = (templates: number): string =>
-    `<!doctype html>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n${Array.from({ length: templates }, () => '<template><button onclick="pick(this)">x</button></template>').join('\n')}\n<ul id="list"></ul>\n`
+  /** The page `check` reads: it holds the link already, so the lines of the templates are the lines the file shows. `open` is what each template starts with. */
+  const pageOf = (templates: number, open = '<template>', close = '</template>'): string =>
+    `<!doctype html>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n${Array.from({ length: templates }, () => `${open}<button onclick="pick(this)">x</button>${close}`).join('\n')}\n<ul id="list"></ul>\n`
+  const SHADOW: [string, string] = ['<div><template shadowrootmode="open">', '</template></div>']
   const onThePage = (out: string[]): string[] => out.filter((line) => /^(?:problem|warning|hint) index\.html/.test(line))
 
-  it('says each once, as a warning, and never as the problem that a handler outside a template is', async () => {
+  it('says one a build moves as it says any handler, a problem at its own line, and says nothing of it as of a template', async () => {
     const { root, site } = projectOf('vite', ['favicon.svg'])
     writeFileSync(join(site, 'index.html'), pageOf(1))
     const { code, out } = await run(root, NO_ENV, 'check')
-    expect(onThePage(out)).toEqual([`warning index.html: ${words.pageTemplateHandler(3, 'button', 'onclick')}`])
-    expect(problems(out)).toEqual([])
-    expect(out.filter((line) => line.includes('is inside a <template>'))).toHaveLength(1)
-    expect(code).toBe(0)
+    expect(onThePage(out)).toEqual([`problem index.html: ${words.pageHandlerAttribute(3, 'button', 'onclick', false)}`])
+    expect(out.filter((line) => line.includes('<template>'))).toEqual([])
+    expect(code).toBe(1)
   })
 
-  it('says three of a kind and one line for the rest, as it does for the rest of what a page repeats', async () => {
+  it('says it in the words of a folder a build wrote, once the build is what moves it', async () => {
+    const { root, site } = projectOf('handlers', ['late.css'], true)
+    const page = readFileSync(join(site, 'index.html'), 'utf8')
+    writeFileSync(join(site, 'index.html'), page.replace('</body>', '<template><i onclick="x()">y</i></template>\n</body>'))
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(problems(out)).toEqual([
+      `problem index.html: ${words.pageHandlerAttribute(5, 'link', 'onload', true)}`,
+      `problem index.html: ${words.pageHandlerAttribute(8, 'button', 'onclick', true)}`,
+      `problem index.html: ${words.pageHandlerAttribute(page.slice(0, page.indexOf('</body>')).split('\n').length, 'i', 'onclick', true)}`
+    ])
+  })
+
+  it('says three of a kind and one line for the rest, a handler in a template counted with the others of its kind', async () => {
     const { root, site } = projectOf('vite', ['favicon.svg'])
     writeFileSync(join(site, 'index.html'), pageOf(5))
     const { out } = await run(root, NO_ENV, 'check')
     expect(onThePage(out)).toEqual([
-      ...[3, 4, 5].map((line) => `warning index.html: ${words.pageTemplateHandler(line, 'button', 'onclick')}`),
+      ...[3, 4, 5].map((line) => `problem index.html: ${words.pageHandlerAttribute(line, 'button', 'onclick', false)}`),
+      `problem index.html: ${words.pageMore(2)}`
+    ])
+  })
+
+  it('lists a handler of the page and one in a template in the order the page holds them', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), '<!doctype html>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n<template><b onclick="a()">a</b></template>\n<p onclick="b()">b</p>\n<template><i onclick="c()">c</i></template>\n')
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([
+      `problem index.html: ${words.pageHandlerAttribute(3, 'b', 'onclick', false)}`,
+      `problem index.html: ${words.pageHandlerAttribute(4, 'p', 'onclick', false)}`,
+      `problem index.html: ${words.pageHandlerAttribute(5, 'i', 'onclick', false)}`
+    ])
+  })
+
+  it('says one of a template that declares a shadow root once, as a warning in its own words, and never as the problem that a handler a build moves is', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), pageOf(1, ...SHADOW))
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([`warning index.html: ${words.pageShadowHandler(3, 'button', 'onclick')}`])
+    expect(problems(out)).toEqual([])
+    expect(out.filter((line) => line.includes('declares a shadow root'))).toHaveLength(1)
+    expect(code).toBe(0)
+  })
+
+  it('says three of a kind and one line for the rest for the handlers of a shadow root as well', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), pageOf(5, ...SHADOW))
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([
+      ...[3, 4, 5].map((line) => `warning index.html: ${words.pageShadowHandler(line, 'button', 'onclick')}`),
       `warning index.html: ${words.pageMore(2)}`
     ])
   })
