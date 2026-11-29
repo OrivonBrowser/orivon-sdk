@@ -186,7 +186,7 @@ These are the twenty-four developer pages, each true for the Orivon named at the
 For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
 integration, and [`skills/orivon-web3site/`](skills/orivon-web3site/README.md) does the same for a Web3site built with a
 framework: copy the folder from this clone into your project's `.claude/skills/`. `npm link` (above), the install until the
-packages are on npm, puts no skill in the global modules.
+packages are on npm, puts no skill in global modules.
 
 ## Where the rules come from: the sync
 
