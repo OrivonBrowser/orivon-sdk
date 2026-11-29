@@ -247,6 +247,30 @@ All notable changes to this repository are recorded here. The format follows
   would make the parser drop. The hint of `build` is one line for each file, the early file's listing the types, so its words changed; `build` counts both files in
   its `Prepared` line; the handlers file's text and name, and the `Bundle` line of a built site with a moved `on...=` attribute, are others at the next `build`;
   `check` does not take the early file for the page's own, `preview` and `dev` serve it as they serve the others, and `isFittedFile` knows it.
+- A handler moved out of an `on...=` attribute of an element is in place when a script fires its event while the page is read, and on a copy a script puts in the
+  page. Only the events an element fires by itself were heard before the end of the body, so a script that clicked a button the page held, as
+  `document.getElementById('defaultOpen').click()` at the end of a page of tabs does to open its first tab, was quicker than the handlers file, and a copy
+  (`cloneNode(true)`, then `append`) carried the marker and no handler. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three, a page that
+  clicks its button while it is read, at the window's `load`, on a copy put in the page, on a hidden row copied, shown and added, and on a copy never put in the
+  page read `acdlor` as written, `d` under the policy of an installed site with nothing moved, and `dl` fitted by `build` before this entry: the click while the page
+  was read, on the copy and on the row did nothing. It now reads `adlor`. Every row of an element, whatever its event, is the early file's, where it was the handlers
+  file's for any event but those an element fires by itself, under the rule for its place as it was (right before the first element that holds a row; a row of an
+  element whose tag the parser made up stays the handlers file's, and so do those of `<html>` and `<head>`, which nothing can stand ahead of, and of the window,
+  which stay listeners with the standard's result rules). The early file listens on the document in the capture phase for each type its rows name, for as long as the
+  page lives, where it took its listeners off once the body was read: when an event passes it sets the rows of that type on the target and on each element that
+  holds it, once for each element (a click on a `<span>` inside a marked `<button>` reaches the button, with the button as `this` and the span as the event's
+  target), and the browser runs the handler for that very event. What it set or left alone is kept by element in a `WeakMap`, so a removed element is collected, a copy
+  is another element and is set as its first event passes and again as the second runs it, and a handler that took itself off (`this.onclick = null`) is never set again,
+  not when the body has been read either; a function a script assigned before the first event is left alone, as it was. The handlers file, still at the end of the
+  body, tells the early file the body has been read with one event on the document, `orivon-body-read`, and the early file sets every row of every element in the page
+  then (and at `DOMContentLoaded`, for a page whose handlers file is not there), so that a script that reads `element.onclick` afterwards sees a function exactly when
+  it did; the two files share no name on the window and no property on an element. A page whose rows are all an element's has a handlers file of one line, and the
+  `Prepared` line counts the files that hold rows, so it still says one file for them. `EARLY_EVENTS` is gone, since the types are those of the rows, and the words of
+  both hints changed. Measured the same way, a new page of the proof project, `/heard/` (a click on the child of a marked button, a handler that takes itself off, a
+  function a script assigned first, a copy put in the page), reads `dkkmttz` as written, `dmz` under the policy alone and `dkmtz` fitted before this entry, and now
+  `dkkmttz`; the pages of the proof project the early file was proven on read what they read. Still not heard: an event fired at a copy a script never puts in the
+  page, which nothing on the document can hear (`docs/site-policy.md` says so under what no tool says), and a handler inside a `<template>`, a warning as it was.
+  `docs/site-policy.md`, `docs/cli-site.md` and the traps page of the `orivon-web3site` skill say what is heard and what is not.
 - A handler moved out of an `on...=` attribute is the event handler of its element, as its attribute was. The files `build` and `dev` write for a page's
   `on...=` attributes now assign the row's own function to `element.onclick` (and `onerror`, `onload`, and so on), with no wrapper, where they added a
   listener, so a browser's rules for `this`, the argument, the result and a later assignment apply to it. `this.onerror = null` or `this.onload = null` in the

@@ -25,9 +25,9 @@ Orivon serves each page of a registered site with a header that says where each 
 | In the page | What is done |
 |---|---|
 | A `<script>` of HTML with its code in the page, classic or module | Moved into a file beside the page |
-| An `on...=` attribute of an element | Moved into a file that sets it as the element's event handler; one for a `load`, an `error` or an event a media element fires by itself goes into an early file ahead of the first such element |
+| An `on...=` attribute of an element | Moved into an early file ahead of the first such element, which sets it as the element's event handler when the first event of the element, or of one inside it, passes, and on every element when the page has been read; one of the window, `<html>` or `<head>` goes into a file at the end of the body |
 
-A moved handler is its element's event handler: `this`, `event`, the result and `this.onload = null` work; the attribute's scope (`document`, the form, the element as bare names) does not, and an event fired before the page is read is missed, except those of the early file. `build` also hints at a moved script that reads `document.currentScript` (it still names the script element, which now has a `src` and no text) or `import.meta` (`import.meta.url` now names the file the script was moved to, not the page); [site-checking.md](site-checking.md#what-build-fixes-by-itself) says when.
+A moved handler is its element's event handler: `this`, `event`, the result and `this.onload = null` work; the attribute's scope (`document`, the form, the element as bare names) does not. A script that fires an event at the element while the page is read (`document.getElementById('open').click()` at the end of a page of tabs), or at a copy that a script puts in the page (`cloneNode(true)`, then `append`), runs the handler for that event and for each later one; the attributes of the window, `<html>` and `<head>` are set at the end of the body, so an event fired before the page is read is missed. `build` also hints at a moved script that reads `document.currentScript` (it still names the script element, which now has a `src` and no text) or `import.meta` (`import.meta.url` now names the file the script was moved to, not the page); [site-checking.md](site-checking.md#what-build-fixes-by-itself) says when.
 
 A project with no `build` is fitted by nothing: `check` says each inline script and each `on...=` attribute as a problem ([site-checking.md](site-checking.md#a-script-that-will-not-run)).
 
@@ -62,6 +62,7 @@ A script makes these while the page runs:
 | At run time | Measured under the policy |
 |---|---|
 | An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |
+| An event fired at a copy of an element (`cloneNode(true)`) that a script never puts in the page | Its `on...=` handler does not run: put the copy in the page first, or set the handler with `addEventListener` |
 | A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |
 
 Nothing in the built folder shows these, so `build` and `check` say neither.
