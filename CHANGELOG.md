@@ -629,15 +629,30 @@ All notable changes to this repository are recorded here. The format follows
   twenty such pages gave 2,400 lines again at every pass of a page on another port of this computer, once the 2,000 lines the proxy remembered
   were spent; a page now prints twenty lines and then one that says how many more it has, a run prints 1,472 lines about pages at most, and
   none is forgotten, so none is said twice. An answer the dev server gives before it has read a posted body (a 413 for a body that is too large)
-  reaches the browser as the dev server gave it, for every asker and with no line; it was a 502 and the pair "did not answer" and "answers
-  again" at every round. The body is sent one piece at a time, each after a turn of the event loop, so an answer already on its way is read
-  before a write finds the connection closed and destroys it with the answer unread; a request with a body is still never sent again, and a
-  connection that breaks with no answer on it is still a stop. The dev server's stops are said twenty times for the developer's own requests
+  reaches the browser as the dev server gave it, for every asker and with no line, when the proxy reads it before a write finds the connection
+  closed and destroys it with the answer unread, which is every round with the dev server in the proxy's own process and not every round with
+  it in a process of its own (the entry on early answers below says how often); before, it was a 502 and the pair "did not answer" and
+  "answers again" at every round of the first. The body is sent one piece at a time, each after a turn of the event loop; a request with a body
+  is still never sent again. The dev server's stops are said twenty times for the developer's own requests
   and, counted apart, twenty times for every other request that is not another site's, so a neighbour that spent its twenty leaves the
   developer's. The files of a page that another site's page opened are kept in a store of their own (32 files, 1 MiB): after 520 such
   navigations the developer's handlers file was gone and the dev server's own answer took its place. The sentences of `dev` and `preview` that
   name what the servers answer to say `127.0.0.1 or localhost`, the names a browser reaches them by, since both listen on `127.0.0.1` only (the
   guards still take `[::1]` as a name); `docs/site-dev.md`, `docs/cli-site.md` and the first-run page of the skill say the same.
+- `orivon-sdk dev` says only what holds of an answer the dev server gives early, and says a line about a page once in a run whichever page it is
+  about. A dev server that answers a posted body before it has read it (a 413 for a body that is too large) and closes the connection has its
+  answer lost when the proxy's next write finds the connection closed before the proxy read the answer: the computer holds the answer, Node has
+  read none of it, and Node gives no way to read it after the write fails. With the dev server in a process of its own (the entry above had
+  tested it in the specs' own process only) that was a 502 and the pair "did not answer" and "answers again" in 54 of 500 measured rounds
+  of 0.3 to 32 MiB, on one computer, for several ways of closing, though the dev server had been reached and had answered. The first sixteen
+  pieces of a body are now sent a millisecond apart, so the loop waits for the dev server between two writes: 5 of 760 measured rounds
+  lost the answer (the specs do not hold these numbers). What the specs hold, with the dev server in a process of its own and in the specs'
+  own, is what the proxy says whichever way a round ends: the answer as the dev server gave it, or, when the connection closed while the body
+  of a request was being sent before the answer was read, a 502 whose words say that, with one line for each code under the cap of ten values
+  that every kind of line has, and no stop of the dev server, so nothing says it answers again; a connection that breaks after the whole body
+  was sent, with no answer on it, is still a stop. A line about a page is said once in a run: the text of every line printed is kept, so two pages whose paths differ only
+  after the cut at 100 characters, which are shown by one name, say a line once between them (each still has its twenty, and the cap line is said
+  once); each said the same text, up to twenty times each, before. `docs/site-dev.md` says both.
 
 ### Changed
 

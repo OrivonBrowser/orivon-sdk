@@ -1,8 +1,10 @@
 // The proxy `orivon-sdk dev` puts on loopback in front of a project's own dev server, so the pages the dev server writes run under
 // the policy Orivon serves a registered site with. It answers the manifest, fits each HTML page as `build` does (the same `fitPage`)
 // and keeps the files that gives, and passes everything else through: the request as the browser sent it, the answer as it came,
-// the hot-reload socket included, and an answer the dev server gives before it has read a posted body (a 413) as it gave it. It names no
-// framework: what a dev server writes into its pages is read from the pages. Whatever it logs is shown with every character that is not printable
+// the hot-reload socket included. An answer the dev server gives before it has read a posted body (a 413) is passed on as it gave it, unless the
+// connection closes under the proxy's next write of the body before the answer is read (proxy-body.ts says what was measured): then the browser
+// gets a 502 that says the connection closed, and the dev server is not counted as stopped. It names no framework: what a dev server writes into
+// its pages is read from the pages. Whatever it logs is shown with every character that is not printable
 // ASCII as its code point: a request and an answer are not its words. A finding about a page names it by its path as the request wrote it,
 // is printed once, for a few lines of a page and a few pages, and only for a page that no page of another site started loading. No kind of
 // line is unbounded, the dev server's stops are said and counted apart for the developer's own requests and for the rest, and a request that a page
@@ -56,6 +58,9 @@ export interface DevProxy {
  * connection, when it can be (see `repeatable`).
  */
 const RETRIED = new Set(['ECONNRESET', 'EPIPE', 'ETIMEDOUT'])
+
+/** What an open connection to the dev server ends in when the dev server closes it. */
+const CLOSED = new Set(['ECONNRESET', 'EPIPE'])
 
 /** A GET, HEAD or OPTIONS with no body can be sent again; every other request has a body that is read once, and is never repeated. */
 function repeatable (req: IncomingMessage): boolean {
@@ -163,6 +168,8 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     let current: ClientRequest | undefined
     /** Stops the body of a request that has one from being sent on to the dev server: set once it is being sent. */
     let stopBody: (() => void) | undefined
+    /** Whether the whole body has been written to the dev server: a request with none has nothing to send. */
+    let sent = again
 
     let failed = false
     const fail = (error: unknown): void => {
@@ -183,6 +190,20 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
       if (asker !== 'another') bounded('unwritable', `${String(status)}:${code}`, sentence)
       if (res.headersSent) res.destroy()
       else sendText(res, 502, { 'content-type': 'text/plain; charset=utf-8' }, sentence)
+    }
+
+    /**
+     * The dev server closed the connection while the body was being sent, and no answer of it has been read: a 502 in its place, said as that, and no stop of
+     * the dev server, which was reached. The answer the dev server may have given first is in this computer's buffer for the connection, which a write that
+     * finds the connection closed destroys unread.
+     */
+    const closedWhileSending = (error: unknown): void => {
+      if (gone || failed || res.destroyed) return
+      failed = true
+      const code = codeOf(error)
+      const sentence = words.devProxyClosedWhileSending(target.label, code)
+      if (asker !== 'another') bounded('closed', code, sentence)
+      sendText(res, 502, { 'content-type': 'text/plain; charset=utf-8' }, sentence)
     }
 
     /** The head of the answer, written to the browser; false, with the answer ended, when the status line or a header is one that cannot be written. */
@@ -274,12 +295,17 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
         // A request with a body, whose dev server has answered: it answered before it read the body and closed the connection, which the write of
         // the rest of the body found. That is no stop of the dev server, and the answer is the browser's: what ends it early is `up`'s to say.
         if (!again && answered) return
+        if (!sent && CLOSED.has(error.code ?? '')) {
+          closedWhileSending(error)
+          return
+        }
         fail(error)
       })
       if (again) {
         req.resume()
         out.end()
       } else {
+        out.once('finish', () => { sent = true })
         stopBody = sendBody(req, out)
       }
     }

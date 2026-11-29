@@ -346,3 +346,30 @@ export function exchange (port: number, bytes: string): Promise<string> {
     socket.once('close', () => { done(Buffer.concat(chunks).toString('latin1')) })
   })
 }
+
+/** A posted body so large that a dev server which answers on the request's head has not read it when it answers. */
+export const BODY_SIZE = 32 * 1024 * 1024
+
+export interface Reply {
+  status: number
+  text: string
+}
+
+/**
+ * A POST of `size` bytes, sent as a client does that goes on sending while it reads: the answer read to the end, a connection closed under it taken
+ * for no error. The client never closes its own side: a server that sees that closes the connection before it answers.
+ */
+export function postBody (port: number, site: string, size = BODY_SIZE): Promise<Reply> {
+  return new Promise((done) => {
+    const socket = connect(port, '127.0.0.1')
+    const got: Buffer[] = []
+    socket.on('data', (chunk) => got.push(chunk))
+    socket.on('error', () => undefined)
+    socket.on('close', () => {
+      const text = Buffer.concat(got).toString('latin1')
+      done({ status: Number(/^HTTP\/1\.1 (\d+)/.exec(text)?.[1] ?? 0), text: text.split('\r\n\r\n').slice(1).join('\r\n\r\n') })
+    })
+    socket.write(`POST /api/upload HTTP/1.1\r\nHost: 127.0.0.1:${String(port)}\r\n${site}Content-Type: application/x-www-form-urlencoded\r\nContent-Length: ${String(size)}\r\nConnection: close\r\n\r\n`)
+    socket.write(Buffer.alloc(size, 0x61))
+  })
+}
