@@ -156,6 +156,49 @@ describe('check over a page whose scripts nothing moves', () => {
   })
 })
 
+describe('check over a page whose frames and objects the policy refuses', () => {
+  /** The page `check` reads: it holds the link already, so the lines below are the lines the file shows. */
+  const pageOf = (...lines: string[]): string => `<!doctype html>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n${lines.join('\n')}\n<ul id="list"></ul>\n`
+  const onThePage = (out: string[]): string[] => out.filter((line) => /^(?:problem|warning|hint) index\.html/.test(line))
+  /** The number the line that counts the findings gives for warnings. */
+  const warningsOf = (out: string[]): number => Number(/ (\d+) warnings?$/.exec(out.at(-2) ?? '')?.[1])
+  const FRAME = '<iframe srcdoc="&lt;script&gt;a()&lt;/script&gt;"></iframe>'
+  const HANDLER_FRAME = '<iframe srcdoc="&lt;p onclick=&quot;b()&quot;&gt;"></iframe>'
+  const OBJECT = '<object data="pic.svg"></object>'
+  const EMBED = '<embed src="pic.svg">'
+
+  it('says each once, as a warning in its own words, never as the problem that an inline script of HTML is, and counts them', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), pageOf())
+    const before = await run(root, NO_ENV, 'check')
+    writeFileSync(join(site, 'index.html'), pageOf(FRAME, HANDLER_FRAME, OBJECT, EMBED))
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([
+      `warning index.html: ${words.pageSrcdoc(3, 'script')}`,
+      `warning index.html: ${words.pageSrcdoc(4, 'handler')}`,
+      `warning index.html: ${words.pageObject(5)}`,
+      `warning index.html: ${words.pageEmbed(6)}`
+    ])
+    expect(problems(out)).toEqual([])
+    expect(warningsOf(out)).toBe(warningsOf(before.out) + 4)
+    expect(out.at(-2)).toMatch(/ · 0 problems, \d+ warnings$/)
+    expect(code).toBe(0)
+  })
+
+  it('says three of a kind and one line for the rest, each kind counted apart from the others', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), pageOf(OBJECT, OBJECT, OBJECT, OBJECT, OBJECT, EMBED, FRAME, FRAME, FRAME, FRAME))
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([
+      ...[3, 4, 5].map((line) => `warning index.html: ${words.pageObject(line)}`),
+      `warning index.html: ${words.pageEmbed(8)}`,
+      ...[9, 10, 11].map((line) => `warning index.html: ${words.pageSrcdoc(line, 'script')}`),
+      `warning index.html: ${words.pageMore(2)}`,
+      `warning index.html: ${words.pageMore(1)}`
+    ])
+  })
+})
+
 describe('check against an Orivon that records no script policy', () => {
   it('says so once and reads no page', async () => {
     const older = loadCompat().find((entry) => entry.pagePolicy === undefined)
