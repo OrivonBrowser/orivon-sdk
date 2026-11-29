@@ -223,6 +223,13 @@ All notable changes to this repository are recorded here. The format follows
   what it printed. `docs/site-frameworks.md` no longer calls the SvelteKit setting provisional, `docs/cli-site.md` says the same file holds for what `build`
   writes and not for a framework's own output, `docs/site-publishing.md` says a rebuild is the same folder only where the framework's build repeats, and the
   traps page of the `orivon-web3site` skill has a row for each of the three.
+- `docs/site-folder-pages.md`, Pages in folders: what Orivon answers, in `preview` and in an installed site, for a second page built as `about/index.html` (no
+  framework, Astro, Nuxt, Next.js with `trailingSlash: true`, SvelteKit with `trailingSlash = 'always'`) and as `about.html` (Next.js and SvelteKit by default),
+  measured by opening seven builds. A folder page shows at `/about/` and `/about` moves to it; a file page answers `/about` and `/about/` with the first page,
+  and SvelteKit's entry at `/about/` shows no script and no style. A `fetch` of `/about` follows the move and reads 200 in `preview` and 302 installed, so the
+  page says to ask for `/about/`, which reads 200 in both. Nuxt's router rewrites a typed `/about/index.html` to `/about`. It says what was not measured: a
+  release, Windows and macOS, `ssr: false`, `hashMode`, a folder page with a path setting and a route with a dot. The README lists it and counts twenty-four
+  developer pages, and `docs/site-routing.md` and `docs/site-frameworks.md` point at it.
 
 ### Changed
 
@@ -238,6 +245,12 @@ All notable changes to this repository are recorded here. The format follows
   carries what Orivon changed for Accounts since e45fe72ce (`camera`, a function with no deadline, `accountOperateMany`) and its new words for the `internal` error,
   which `docs/site-manifest.md` quotes for the reading of `unregistered`. The frozen values that move are the
   folder sentence of `MULTI_PAGE` and of `fwPlainRouting`.
+- Two sentences and a row of the traps page no longer give an example that does not happen at the Orivon the SDK is synced to. The routing line `init` prints
+  for Nuxt (`fwNuxtRouting`) and the Nuxt section of `docs/site-frameworks.md` gave "a reload of `/about` in `preview`, which answers the entry" as where Nuxt's
+  router puts the first page at `/`: that holds for a second page built as a file (`about.html`), and Nuxt's default build (`about/index.html`) ends that
+  reload on the about page at `/about/`; both say so now. The traps row of a history router said Orivon answers the entry and `fetch('/about')` answers 404: it says
+  so for an address that names no file or built folder, and points at the new page for a folder. `docs/site-routing.md` says in a line what a framework writes and
+  points at the new page for the rest. The frozen value that moves is the Nuxt routing line of `framework-rows-frozen.test.ts`.
 - `npm ci` installs the repository again under every npm tried, 10.5 to 12.2: `package-lock.json` held no entry for `@emnapi/core` and `@emnapi/runtime`, which
   `@rolldown/binding-wasm32-wasi` (an optional package of `rolldown`, which `vite` and so `vitest` depend on) and `@napi-rs/wasm-runtime` list, and
   stopped with `Missing: @emnapi/core@2.0.0-beta.2 from lock file`. npm 11.6.1 and 11.6.2 write a lock without what an optional package of another

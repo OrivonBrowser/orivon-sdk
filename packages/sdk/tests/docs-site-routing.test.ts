@@ -157,7 +157,7 @@ describe('site-routing.md, the table', () => {
   })
 
   it('says no release of Orivon answers a folder with its own index.html only while the Orivon this SDK is synced to is no release', () => {
-    expect(loadCompat().at(-1)?.orivonVersion, 'the synced Orivon is a release: the words that say "no release" of the folder rule (MULTI_PAGE, fwPlainRouting, docs/site-routing.md, cli-site.md, site-checking.md, traps.md) need a rewrite').toBeNull()
+    expect(loadCompat().at(-1)?.orivonVersion, 'the synced Orivon is a release: the words that say "no release" of the folder rule (MULTI_PAGE, fwPlainRouting, docs/site-routing.md, site-folder-pages.md, cli-site.md, site-checking.md, traps.md) need a rewrite').toBeNull()
   })
 
   it('answers a name the bundle leaves out, and a file the site does not hold, 404 to both', () => {
@@ -301,7 +301,7 @@ describe('site-routing.md, addresses from the root and relative addresses', () =
     ['next', 'underPath', 'a page in a folder (about/index.html, which trailingSlash: true writes) is blank', 'A page in a folder is blank'],
     ['next', 'underPath', 'leave trailingSlash at its default, false, and Next writes about.html beside _next/', 'leave `trailingSlash` at its default, `false`'],
     ['astro', 'underPath', 'and a page in a folder (about/index.html) is blank', 'A page in a folder is blank'],
-    ['astro', 'underPath', "about.html, which build.format: 'file' writes where the default, 'directory', writes about/index.html", "`build.format: 'file'`, which writes `about.html`"],
+    ['astro', 'underPath', "about.html, which build.format: 'file' writes where the default, 'directory', writes about/index.html", "give Astro `build.format: 'file'`"],
     ['next', 'underPath', 'addresses of public/ files written in components (/next.svg) and the icon stay root-absolute', '`public/` file named in a component'],
     ['astro', 'underPath', 'addresses a page writes itself (/favicon.svg) stay root-absolute', '`public/` file named in a component']
   ]

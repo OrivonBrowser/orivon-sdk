@@ -133,7 +133,7 @@ flowchart LR
 
 ## Documentation
 
-These are the twenty-three developer pages, each true for the Orivon named at the top.
+These are the twenty-four developer pages, each true for the Orivon named at the top.
 
 | | Page | Read it to |
 |---|---|---|
@@ -146,7 +146,7 @@ These are the twenty-three developer pages, each true for the Orivon named at th
 | | [Name resolvers](docs/name-resolvers.md) | Know what the browser keeps of a resolver's answer |
 | | [Own codes](docs/own-codes.md) | Define a code of your own, end to end |
 | | [Hosting](docs/hosting.md) | Choose page, component or data, and what each cannot do |
-| | [Pages and routes of a site](docs/site-routing.md) | Know which file Orivon answers for an address of an installed site |
+| | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for an address of an installed site |
 | **Test** | [Testing](docs/testing.md) | Run the official test vectors in Node |
 | | [Debugging](docs/debugging.md) | Read the browser's log lines and `orivon://report` |
 | | [Checking a site](docs/site-checking.md) | Read what `check` says of a site and fix it |
@@ -184,7 +184,9 @@ These are the twenty-three developer pages, each true for the Orivon named at th
 [o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/src/contracts/capability-api.ts
 
 For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
-integration: copy the folder from this clone into your project's `.claude/skills/`. Until the packages are on npm, `npm link` (above) is the install, and the skill stays in the clone: the link puts none in the global modules. [`skills/orivon-web3site/`](skills/orivon-web3site/README.md) does the same for a Web3site built with a framework.
+integration, and [`skills/orivon-web3site/`](skills/orivon-web3site/README.md) does the same for a Web3site built with a
+framework: copy the folder from this clone into your project's `.claude/skills/`. `npm link` (above), the install until the
+packages are on npm, puts no skill in the global modules.
 
 ## Where the rules come from: the sync
 

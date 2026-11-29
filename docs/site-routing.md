@@ -56,7 +56,7 @@ Each page is a file of the bundle and is answered at the name it has: `contact.h
 
 - **`/contact` is not `contact.html`.** It is a route, so a page load gets the entry. Link with the extension, or let a client-side router take the click.
 - **`/about/` follows the folder row,** in no release yet: link to `about/index.html`.
-- **What a framework writes.** Next.js writes `about.html`, or `about/index.html` with `trailingSlash: true`. Astro writes `about/index.html` unless `build.format: 'file'`, which writes `about.html`. The next section says why that matters.
+- **What a framework writes,** `about.html` or `about/index.html` by its settings, is in [site-folder-pages.md](site-folder-pages.md), with what Orivon answers for each. The next section says why that matters.
 
 ## Addresses of scripts and style sheets
 

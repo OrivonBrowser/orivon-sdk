@@ -303,7 +303,7 @@ describe('traps.md, the sentences it quotes', () => {
     expect(ask('/inbox/42'), 'a route asked by a script').toBe('404')
     expect(ask('/people/jane.doe', navigation), 'a route whose last part has a dot').toBe('404')
     const page = plain(skill('traps.md'))
-    for (const part of ['a link to a folder (/about/)', 'the orivon this sdk is synced to answers it with about/index.html, and /about moves to /about/; no release of orivon does yet, and one answers it with the entry', 'link to the file, which every orivon answers: /about/index.html', '/contact is a route and never contact.html: link /contact.html', 'a history router (/about)', 'your own fetch(\'/about\') answers 404', 'a route whose last part has a dot (/people/jane.doe)']) expect(page, part).toContain(part)
+    for (const part of ['a link to a folder (/about/)', 'the orivon this sdk is synced to answers it with about/index.html, and /about moves to /about/; no release of orivon does yet, and one answers it with the entry', 'link to the file, which every orivon answers: /about/index.html', '/contact is a route and never contact.html: link /contact.html', 'a history router (/about)', 'reload and a followed link work: orivon answers the entry for an address that names no file or built folder, and your own fetch of it answers 404', 'a route whose last part has a dot (/people/jane.doe)', 'docs/site-folder-pages.md']) expect(page, part).toContain(part)
   })
 
   it('says a file added after preview started is not answered, since the folder is walked once', () => {

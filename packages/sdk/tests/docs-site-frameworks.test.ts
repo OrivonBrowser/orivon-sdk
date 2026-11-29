@@ -278,9 +278,10 @@ describe('site-frameworks.md, Nuxt', () => {
     const text = await heading('Nuxt')
     const path = await under('Nuxt')
     expect(text).toContain('with none, a project of two pages built four, the second as `about/index.html`, and a click to it, back and a click again worked in `preview` and installed')
-    expect(row('nuxt').routing).toContain("Nuxt's router sets the address to the route of the page it was given, so where the entry page answers for another address (a reload of /about in orivon-sdk preview) the visitor ends on the first page at /")
-    expect(text).toContain("Nuxt's router sets the address to the route of the page it was given, so where the entry page answers for another address (a reload at `/about` in `preview`, which answers the entry) the visitor ends on the first page at `/`; the cause is Nuxt's, since Orivon answered the entry.")
-    for (const part of ['It does not open Nuxt under a path (section Nuxt), and it costs the second page', '`nuxt generate` stopped on `/./about (404)`', "Nuxt's router replaced the address, with no new document", 'A reload at `/about` showed the home page, in `preview` and installed']) expect(path, part).toContain(part)
+    expect(row('nuxt').routing).toContain("Nuxt's router sets the address to the route of the page it was given, so where the entry page answers for another address (a reload of /about in orivon-sdk preview, for a second page built as the file about.html) the visitor ends on the first page at /; the default build, which writes about/index.html, ends a reload at /about on the about page at /about/")
+    expect(text).toContain('and a click to it, back and a click again worked in `preview` and installed, and a reload at `/about` ended on that page at `/about/` ([site-folder-pages.md](site-folder-pages.md)).')
+    expect(text).toContain("Nuxt's router sets the address to the route of the page it was given, so where the entry answers for another address (a reload at `/about` of a second page built as the file `about.html`, in `preview` and installed) the visitor ends on the first page at `/`; the cause is Nuxt's, since Orivon answered the entry.")
+    for (const part of ['It does not open Nuxt under a path (section Nuxt), and it costs the second page', '`nuxt generate` stopped on `/./about (404)`', "Nuxt's router replaced the address, with no new document"]) expect(path, part).toContain(part)
     expect(`${text}${path}`).not.toContain('being measured')
   })
 
