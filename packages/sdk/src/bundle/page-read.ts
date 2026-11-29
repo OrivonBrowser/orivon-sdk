@@ -28,6 +28,12 @@ export interface PageElement {
   open: Span | undefined
   /** The end tag; absent when the page does not write one. */
   close: Span | undefined
+  /**
+   * Where a tag of HTML may be written to stand before this element: the start of its own tag, or, for an element of foreign content (an `<svg>` or a
+   * `<math>` and what they hold), the start of the outermost such element, since a `<script>` written inside one is not a script of HTML. Absent
+   * with the start tag.
+   */
+  anchor: number | undefined
 }
 
 export interface ReadPage {
@@ -41,6 +47,17 @@ export interface ReadPage {
   bodyEnd: number
   /** The line of an offset, from 1; CR LF, LF and a lone CR each end one line. */
   lineAt: (offset: number) => number
+}
+
+/** The start of the start tag of `node`, or of the outermost element of foreign content that holds it: see `PageElement.anchor`. */
+function anchorOf (node: ParsedElement): number | undefined {
+  let top = node
+  while (top.namespaceURI !== HTML_NAMESPACE) {
+    const parent = top.parentNode
+    if (parent === null || !('tagName' in parent) || parent.namespaceURI === HTML_NAMESPACE) break
+    top = parent
+  }
+  return top.sourceCodeLocation?.startTag?.startOffset
 }
 
 function readElement (node: ParsedElement): PageElement {
@@ -62,7 +79,8 @@ function readElement (node: ParsedElement): PageElement {
     attrs,
     spans,
     open: open === undefined ? undefined : { start: open.startOffset, end: open.endOffset },
-    close: close === undefined ? undefined : { start: close.startOffset, end: close.endOffset }
+    close: close === undefined ? undefined : { start: close.startOffset, end: close.endOffset },
+    anchor: open === undefined ? undefined : anchorOf(node)
   }
 }
 

@@ -34,8 +34,9 @@ describe('text that only looks like a script', () => {
 describe('the shape of the file', () => {
   it('reads upper-case tags and attribute names, and writes the tag it found as it found it', () => {
     const fitted = fitPage('<HTML><HEAD></HEAD><BODY><SCRIPT TYPE="MODULE" ASYNC>a()</SCRIPT><IMG SRC=x ONERROR="e()"></BODY></HTML>', 'index.html')
-    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))
-    expect(fitted.text).toBe(`<HTML><HEAD>${LINK}</HEAD><BODY><SCRIPT TYPE="MODULE" ASYNC src="./${scriptName('a()')}"></SCRIPT><IMG SRC=x data-orivon-on="1"><script src="./${handlers?.path ?? ''}"></script></BODY></HTML>`)
+    const early = fitted.files.find((file) => file.path.includes('.early.'))
+    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'early'])
+    expect(fitted.text).toBe(`<HTML><HEAD>${LINK}</HEAD><BODY><SCRIPT TYPE="MODULE" ASYNC src="./${scriptName('a()')}"></SCRIPT><script src="./${early?.path ?? ''}"></script><IMG SRC=x data-orivon-on="1"></BODY></HTML>`)
   })
 
   it('keeps a byte order mark first and does not count it as part of the page', () => {
@@ -55,8 +56,8 @@ describe('the shape of the file', () => {
   })
 
   it('takes an attribute out of a tag without gluing what stood beside it, whatever the blanks were', () => {
-    expect(fitPage('<img onerror="e()"src=x>', 'index.html').text).toMatch(/^<link[^>]*><img src=x data-orivon-on="1"><script src="[^"]*"><\/script>$/)
-    expect(fitPage('<img src=a\n  onerror="e()"\n  alt=b\n>', 'index.html').text).toMatch(/^<link[^>]*><img src=a\n  alt=b data-orivon-on="1"\n><script/)
+    expect(fitPage('<img onerror="e()"src=x>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=x data-orivon-on="1">$/)
+    expect(fitPage('<img src=a\n  onerror="e()"\n  alt=b\n>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=a\n  alt=b data-orivon-on="1"\n>$/)
     expect(fitPage('<p\nonclick="a()"\n>x</p>', 'index.html').text).toMatch(/^<link[^>]*><p data-orivon-on="1"\n>x<\/p>/)
     expect(fitPage('<script\n  async\n  nonce="x"\n>run()</script>', 'index.html').text).toMatch(/^<script src="\.\/index\.inline\.[0-9a-f]{12}\.js"\n><\/script><link/)
   })

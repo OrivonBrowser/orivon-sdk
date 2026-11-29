@@ -52,7 +52,7 @@ All notable changes to this repository are recorded here. The format follows
   twenty-sixth recorded source, `src/loader/serve/csp.ts`, read into `pagePolicy` of each compat entry, and the sync stops when the list or the
   statement that writes it into the header changes); an Orivon synced before it checks no page and says so once.
 - `@orivon/sdk` fits an HTML page to the policy a registered site is served under (`src/bundle/page.ts`, `tree.ts`): each inline script that
-  runs becomes a file beside the page, each `on...=` attribute a listener, the page gets the link that points a browser at the manifest, and what
+  runs becomes a file beside the page, each `on...=` attribute the event handler of its element, the page gets the link that points a browser at the manifest, and what
   cannot move (an inline import map, a `javascript:` address, a `<base>` outside the site) is a warning. It adds `parse5` as a seventh
   dependency; `orivon-sdk build` calls it.
 - `orivon-sdk build` places the visitor page on every page of the site it builds, unless `gate` is `off`: the five files of `@orivon/site`'s
@@ -223,15 +223,45 @@ All notable changes to this repository are recorded here. The format follows
   what it printed. `docs/site-frameworks.md` no longer calls the SvelteKit setting provisional, `docs/cli-site.md` says the same file holds for what `build`
   writes and not for a framework's own output, `docs/site-publishing.md` says a rebuild is the same folder only where the framework's build repeats, and the
   traps page of the `orivon-web3site` skill has a row for each of the three.
-- The file `build` writes for a page's `on...=` attributes runs a `load` handler on a style sheet link or an image once for each load of the element. The
-  file runs when the page is read, so it calls the handler at once for a load the element already holds and listens for the next. An element loaded while its
-  `load` event was still waiting to be dispatched ran the handler twice, once at once and once when the event arrived (a counter, a class toggle or a
-  one-shot start in the handler went wrong; seen on an installed site after the browser's back, never through `preview`). The file now keeps what the element
-  held for the load it called (a style sheet is another object at every load, an image has the address it loaded) and skips the event of that same load,
-  once; a later load holds another sheet or address, so its event runs the handler. An image reloaded from the very address of its first load is told from it
-  only while the first load's event had not been dispatched before the file ran. The handlers file has other text, so its name and the `Bundle` line of a built
-  site with a moved `on...=` attribute are others at the next `build`. A `<link rel="preload" as="style" onload="...">` whose `load` came before the file ran
-  has no style sheet to read and is still not heard, as any event that fires before the page is read.
+- The file `build` writes for a page's `on...=` attributes runs a `load` handler on a style sheet link or an image once for each load of the element. An
+  element loaded while its `load` event was still waiting to be dispatched ran the handler twice, once at once and once when the event arrived (a counter, a
+  class toggle or a one-shot start in the handler went wrong; seen on an installed site after the browser's back, never through `preview`). The next entry says
+  how an event that fired before the page was read is heard.
+- A handler for a `load`, an `error` or another event that a resource or a media element fires by itself hears the event it fired before the page was read. The
+  file `build` and `dev` write for a page's `on...=` attributes is loaded at the end of the body, so a `<link rel="preload" as="style" onload="this.rel='stylesheet'">`
+  (the page stayed unstyled), an `<img onerror="this.src='fallback.png'">`, a `<script src onload>` and an `<iframe onload>` whose event came first were never
+  heard, and in an installed site, where files answer at once, that is the usual order. A page with such a handler now has a second file, the early file
+  (`<page>.early.<hash>.js`, written for each page, since it holds the functions), by a script tag right before the first element that holds one (before the
+  outermost `<svg>` for an element of an svg); the handlers file keeps the page's other handlers, so a page that holds only such handlers has no handlers file and
+  a page that holds none has no early file. The early file listens on the document in the capture phase, where an event that does not bubble passes before the
+  element's own listeners, and when the first event of a handler's type reaches the element that carries its marker it sets the handler on that element as its
+  event handler, which the browser runs for that very event, with the element as `this` and as the event's target. It does so once for each element and handler,
+  so a handler that sets `this.onload = null` is never set again, and it leaves a function that a script of the page assigned before the event alone. A handler
+  whose event does not come before the page has been read is set then, and the file takes its listeners off the document; it leaves no name on the window. The
+  types are `load`, `error`, `abort`, `loadstart`, `suspend`, `emptied`, `stalled`, `loadedmetadata`, `loadeddata`, `canplay`, `canplaythrough`, `durationchange`,
+  `play`, `playing`, `waiting` and `ended` (`EARLY_EVENTS` in `bundle/page-handlers.ts`, with the reason for each). The call made at once from a style sheet's or an
+  image's state is gone, so a link that preloads a style sheet is switched by its load, and an image reloaded from the address of its first load runs the handler
+  for both loads. Still missed: an event of another type that fires before the page is read (`toggle` of an open `<details>`, the `focus` of an autofocus control,
+  the events of animations and transitions, `progress` and `timeupdate`) and an event of the window (a script's `error` before the end of the body). `<html>` and `<head>` fire none of the early events, so a
+  handler of either stays in the handlers file and never puts the early file's tag ahead of the page's own `<head>` tag, whose attributes a script ahead of it
+  would make the parser drop. The hint of `build` is one line for each file, the early file's listing the types, so its words changed; `build` counts both files in
+  its `Prepared` line; the handlers file's text and name, and the `Bundle` line of a built site with a moved `on...=` attribute, are others at the next `build`;
+  `check` does not take the early file for the page's own, `preview` and `dev` serve it as they serve the others, and `isFittedFile` knows it.
+- A handler moved out of an `on...=` attribute is the event handler of its element, as its attribute was. The files `build` and `dev` write for a page's
+  `on...=` attributes now assign the row's own function to `element.onclick` (and `onerror`, `onload`, and so on), with no wrapper, where they added a
+  listener, so a browser's rules for `this`, the argument, the result and a later assignment apply to it. `this.onerror = null` or `this.onload = null` in the
+  handler now detaches it: the guard of `<img onerror="this.onerror=null; this.src='fallback.png'">` with a fallback that is missing asked for the fallback at
+  every error with no end, and `<link rel="preload" onload="this.onload=null; this.rel='stylesheet'">` ran at both loads. A function a page script assigns later
+  replaces the row's, and `element.onclick` reads it. An element with no property of that name (`onfocusin` in Chromium), or whose property reads neither null nor a
+  function (a `<form>` that holds a control of that name), gets a listener; one whose property a script of the page assigned before the file ran keeps that function,
+  and the row is not set (a null a script set on purpose is not told from one it never touched, so that row is set). A handler of the window (`<body onload>`,
+  `onerror`, `onbeforeunload`) stays a listener, since a file at the end of the body cannot tell what the head assigned to `window.onload` and what the body will;
+  it follows a browser's rule for its result: a `beforeunload` that returns a value that is not null cancels the event and, when no other listener gave one, the
+  value is the text the person is asked with, and an `error` event is called with the message, the file, the line, the column and the error, and `true` cancels
+  it. Still different from the attribute: its scope chain (`document`, the form and the element as bare names); the order against a listener the page added by
+  `addEventListener` before the file ran, which now runs first, since a property joins the list when it is first set; and, for the window, what is said above.
+  The words of the hint of `build` changed, and the handlers file's text and name, so the `Bundle` line of a built site with a moved `on...=` attribute, change
+  at the next `build`.
 - `docs/site-folder-pages.md`, Pages in folders: what Orivon answers, in `preview` and in an installed site, for a second page built as `about/index.html` (no
   framework, Astro, Nuxt, Next.js with `trailingSlash: true`, SvelteKit with `trailingSlash = 'always'`) and as `about.html` (Next.js and SvelteKit by default),
   measured by opening seven builds. A folder page shows at `/about/` and `/about` moves to it; a file page answers `/about` and `/about/` with the first page,

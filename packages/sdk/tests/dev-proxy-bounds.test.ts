@@ -5,6 +5,7 @@
 import { createServer as createNet } from 'node:net'
 import type { Socket } from 'node:net'
 import { describe, expect, it } from 'vitest'
+import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { startDevProxy } from '../src/dev/proxy.ts'
 import { MOST_FINDINGS_OF_A_PAGE, MOST_LINES_OF_A_KIND, MOST_NEAR_PAGES, MOST_PAGES, MOST_UNREACHED, fileNamesShown, pageFindings } from '../src/dev/proxy-log.ts'
@@ -17,6 +18,9 @@ import type { Answer } from './dev-proxy-support.ts'
 const HTML = { 'content-type': 'text/html; charset=utf-8' }
 const IMPORT_MAP = '<!doctype html><html><head><script type="importmap">{"imports":{}}</script></head><body></body></html>'
 const HANDLER = '<!doctype html><html><head><title>t</title></head><body><button onclick="go()">x</button></body></html>'
+/** A page whose handler is for an event an element fires by itself, and one that has both kinds: the first is the early file's alone, the second has two files and two lines. */
+const EARLY = '<!doctype html><html><head><title>t</title></head><body><img src="a.png" onerror="go()"></body></html>'
+const BOTH = '<!doctype html><html><head><title>t</title></head><body><img src="a.png" onerror="go()"><button onclick="go()">x</button></body></html>'
 const FINDING = words.pageImportMap(1)
 /** A page with `count` `javascript:` links, one to a line: a finding for each, with its line number. */
 const linksPage = (count: number): string =>
@@ -39,18 +43,35 @@ describe('the file a page\'s handlers were moved into, as a line names it', () =
     expect(lines).toEqual([words.findingLine(hint('/a%20b/', words.pageHandlersMoved(1, written(file))))])
   })
 
-  it('is cut as a request is cut, so a path of 2,400 spaces, a sentence and 2,400 spaces gives one short line the sentence is not in', async () => {
-    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(HANDLER) })
+  it('is shown the same for the early file, and for a page that has both files, one line for each', async () => {
+    for (const [html, kinds] of [[EARLY, ['early']], [BOTH, ['early', 'handlers']]] as const) {
+      const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(html) })
+      await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
+      const files = fitPage(html, 'a b/index.html', { form: 'relative' }).files.map((one) => one.path)
+      expect(files).toHaveLength(kinds.length)
+      expect(lines).toEqual([
+        words.findingLine(hint('/a%20b/', words.pageEarlyMoved(1, written(files[0] as string), EARLY_EVENTS))),
+        ...kinds.slice(1).map(() => words.findingLine(hint('/a%20b/', words.pageHandlersMoved(1, written(files[1] as string)))))
+      ])
+    }
+  })
+
+  it('is cut as a request is cut, so a path of 2,400 spaces, a sentence and 2,400 spaces gives one short line for each file the sentence is not in', async () => {
     const pad = '%20'.repeat(2400)
     const sentence = encodeURIComponent(SENTENCE).replace(/%3A/g, ':').replace(/%2F/g, '/')
-    for (const headers of [DOCUMENT, asking('same-site'), asking('none')]) {
-      lines.length = 0
-      await ask(proxy.port, `/${String(Math.random())}/${pad}${sentence}${pad}/`, { headers })
-      expect(lines).toHaveLength(1)
-      expect(lines[0]?.length).toBeLessThan(700)
-      expect(lines[0]).not.toContain(SENTENCE)
-      expect(lines[0]).not.toMatch(/ {3}/)
-      expect(lines[0]).toMatch(/moved into .{1,100}\.\.\.\(\d+ chars\), which attaches/)
+    for (const [html, count] of [[HANDLER, 1], [EARLY, 1], [BOTH, 2]] as const) {
+      const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(html) })
+      for (const headers of [DOCUMENT, asking('same-site'), asking('none')]) {
+        lines.length = 0
+        await ask(proxy.port, `/${String(Math.random())}/${pad}${sentence}${pad}/`, { headers })
+        expect(lines).toHaveLength(count)
+        for (const line of lines) {
+          expect(line.length).toBeLessThan(700)
+          expect(line).not.toContain(SENTENCE)
+          expect(line).not.toMatch(/ {3}/)
+          expect(line).toMatch(/moved into .{1,100}\.\.\.\(\d+ chars\), which sets/)
+        }
+      }
     }
   })
 

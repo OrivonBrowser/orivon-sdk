@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
 import { fitTree } from '../src/bundle/tree.ts'
 import { hint, problem, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -132,18 +133,23 @@ describe('an inline module that imports a sibling', () => {
 })
 
 describe('what a page carries that needs more than a move', () => {
-  it('turns an on... attribute into a listener file and says what is not kept', () => {
+  it('turns an on... attribute into a file that sets the handler of its element and says what is not kept', () => {
     const root = copyOf('handlers')
     const fitted = fitTree(root)
-    const [file] = fitted.files
-    expect(fitted.files).toHaveLength(1)
+    const [early, file] = fitted.files
+    expect(fitted.files).toHaveLength(2)
+    expect(early).toMatch(/^index\.early\.[0-9a-f]{12}\.js$/)
     expect(file).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
-    expect(fitted.findings).toEqual([hint('index.html', words.pageHandlersMoved(2, file ?? ''))])
+    expect(fitted.findings).toEqual([
+      hint('index.html', words.pageEarlyMoved(1, early ?? '', EARLY_EVENTS)),
+      hint('index.html', words.pageHandlersMoved(1, file ?? ''))
+    ])
     const page = read(root, 'index.html')
-    expect(page).toContain('<link rel="stylesheet" href="late.css" media="print" data-orivon-on="1">')
+    expect(page).toContain(`<script src="./${early ?? ''}"></script>\n<link rel="stylesheet" href="late.css" media="print" data-orivon-on="1">`)
     expect(page).toContain('<button id="go" data-orivon-on="2">Go</button>')
     expect(page).toContain(`<script src="./${file ?? ''}"></script>\n</body>`)
-    expect(read(root, file ?? '')).toContain("this.media='all'")
+    expect(read(root, early ?? '')).toContain("this.media='all'")
+    expect(read(root, file ?? '')).not.toContain("this.media='all'")
   })
 
   it("adds 'self' to a meta policy that would refuse the files, and says so", () => {

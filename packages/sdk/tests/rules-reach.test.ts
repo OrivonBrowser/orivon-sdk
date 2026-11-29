@@ -188,6 +188,13 @@ describe('an entry page whose own files are named by relative addresses', () => 
     expect(built({ 'index.html': page(named), 'inline.js': '', 'a.inline.js': '' })).toEqual([hint('index.html', words.reachEntryRelative('./inline.js', 7))])
   })
 
+  it('does not take for the page\'s own the early file build wrote for the handlers of the events a page\'s elements fire while it is read', () => {
+    const early = '<script src="./index.early.0123456789ab.js"></script>'
+    const files = { 'index.early.0123456789ab.js': '' }
+    expect(built({ 'index.html': page(early), ...files })).toEqual([hint('index.html', words.reachEntryNothingTells)])
+    expect(built({ 'index.html': entry(early), ...files })).toEqual([hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
+  })
+
   it('does not say it for a page whose <base href> starts at the root before its own files, which reads every relative address after it from there, and says the root hint instead', () => {
     expect(built({ 'index.html': entry().replace('<head>\n', '<head>\n<base href="/">\n') })).toEqual([hint('index.html', words.reachFromRootBase('/', 4))])
     expect(built({ 'index.html': entry('<base href="/">') })).toEqual([hint('index.html', words.reachFromRootBase('/', 6)), hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
