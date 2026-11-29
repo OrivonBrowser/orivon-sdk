@@ -237,19 +237,19 @@ count(); return false
     if (typeof window.reportError === 'function') window.reportError(error);
     else setTimeout(function () { throw error; }, 0);
   }
-  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window, for an element with no handler of that name, and
-  // it is left alone when a script of the page set one already.
+  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window and for an element whose property of that name is
+  // missing or reads neither null nor a function (a form's control of that name), and it is left alone when a script of the page set a function already.
   rows.forEach(function (row) {
     var name = 'on' + row[1];
     function run (event) { call(row, this, event); }
     var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
     for (var i = 0; i < targets.length; i++) {
       var target = targets[i];
-      var property = !row[2] && name in target;
-      if (property && target[name] !== null) continue;
-      if (property) target[name] = row[3];
+      var current = !row[2] && name in target ? target[name] : undefined;
+      if (typeof current === 'function') continue;
+      if (current === null) target[name] = row[3];
       else target.addEventListener(row[1], run);
-      attached.push({ target: target, row: row, property: property });
+      attached.push({ target: target, row: row, property: current === null });
     }
   });
   var recorder = window.__orivonEarlyEvents;
@@ -288,17 +288,17 @@ count(); return false
   function call (row, target, event) {
     if (row[3].call(target, event) === false) event.preventDefault();
   }
-  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window, for an element with no handler of that name, and
-  // it is left alone when a script of the page set one already.
+  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window and for an element whose property of that name is
+  // missing or reads neither null nor a function (a form's control of that name), and it is left alone when a script of the page set a function already.
   rows.forEach(function (row) {
     var name = 'on' + row[1];
     function run (event) { call(row, this, event); }
     var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
     for (var i = 0; i < targets.length; i++) {
       var target = targets[i];
-      var property = !row[2] && name in target;
-      if (property && target[name] !== null) continue;
-      if (property) target[name] = row[3];
+      var current = !row[2] && name in target ? target[name] : undefined;
+      if (typeof current === 'function') continue;
+      if (current === null) target[name] = row[3];
       else target.addEventListener(row[1], run);
     }
   });

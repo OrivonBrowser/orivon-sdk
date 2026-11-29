@@ -249,7 +249,7 @@ All notable changes to this repository are recorded here. The format follows
   listener, so a browser's rules for `this`, the argument, the result and a later assignment apply to it. `this.onerror = null` or `this.onload = null` in the
   handler now detaches it: the guard of `<img onerror="this.onerror=null; this.src='fallback.png'">` with a fallback that is missing asked for the fallback at
   every error with no end, and `<link rel="preload" onload="this.onload=null; this.rel='stylesheet'">` ran at both loads. A function a page script assigns later
-  replaces the row's, and `element.onclick` reads it. An element with no property of that name (`onfocusin` in Chromium) gets a listener, as before; one whose
+  replaces the row's, and `element.onclick` reads it. An element with no property of that name (`onfocusin` in Chromium), or whose property reads neither null nor a function (a `<form>` that holds a control of that name), gets a listener; one whose
   property a script of the page assigned before the file ran keeps that function, and the row is neither attached nor replayed (a null a script set on purpose
   is not told from one it never touched, so that row is attached). A handler of the window (`<body onload>`, `onerror`, `onbeforeunload`) stays a listener, since
   a file at the end of the body cannot tell what the head assigned to `window.onload` and what the body will; it follows a browser's rule for its result: a

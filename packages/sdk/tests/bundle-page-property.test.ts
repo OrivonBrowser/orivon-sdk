@@ -183,6 +183,56 @@ describe('the event handler property of an element that a row was moved into', (
   })
 })
 
+describe('a form that holds a control named like an event handler, whose property of that name reads the control and not null', () => {
+  const formOf = (page: StandPage, type: string): { form: Stand, control: Stand } => {
+    const control = page.element()
+    return { form: page.element(1, { shadowed: { [type]: control } }), control }
+  }
+
+  it('gets its row as a listener: it runs on the event, with the form as this, and nothing is assigned to the property', () => {
+    const page = new StandPage()
+    const { form, control } = formOf(page, 'submit')
+    expect('onsubmit' in form).toBe(true)
+    page.runHandlers([rowOf('submit')])
+    const event = form.dispatch('submit')
+    expectEvents(page, [event])
+    expect(page.seen[0]?.this).toBe(form)
+    expect(held(form).onsubmit).toBe(control)
+    expect(form.stray).toEqual([])
+  })
+
+  it('cancels a submit on return false, as the attribute did', () => {
+    const page = new StandPage()
+    const { form } = formOf(page, 'submit')
+    page.runHandlers([rowOf('submit', 'return false')])
+    expect(form.dispatch('submit').defaultPrevented).toBe(true)
+  })
+
+  it('is replayed for an event the recorder kept, once, and heard once for the next', () => {
+    const page = new StandPage()
+    page.runRecorder()
+    const { form } = formOf(page, 'load')
+    const kept = form.dispatch('load')
+    page.runHandlers([rowOf('load')])
+    const heard = form.dispatch('load')
+    expectEvents(page, [kept, heard])
+    expect(form.stray).toEqual([])
+  })
+
+  it('is told from an element whose property reads a function, which is left alone, and one that reads null, which is assigned', () => {
+    const page = new StandPage()
+    const own = page.element(1)
+    held(own).onclick = () => undefined
+    const plain = page.element(1)
+    page.runHandlers([rowOf('click')])
+    own.dispatch('click')
+    expect(page.seen).toHaveLength(0)
+    plain.dispatch('click')
+    expect(page.seen).toHaveLength(1)
+    expect(typeof held(plain).onclick).toBe('function')
+  })
+})
+
 describe('a handler of the window (<body onbeforeunload>, <body onerror>), which stays a listener of the file\'s', () => {
   it('cancels a beforeunload that returns a string and gives it as the return value that asks the person', () => {
     const page = new StandPage()

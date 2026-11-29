@@ -137,9 +137,10 @@ const parametersOf = (row: HandlerRow): string => (row.window && row.event === '
  * assignment to the property work as they did; the attribute's scope chain (`document`, the form and the element as bare names) is not kept.
  *
  *   - A row of an element becomes the element's own event handler (`element.onclick = function`), with no wrapper, so a browser applies its rules to it:
- *     `this.onerror = null` inside it detaches it, and a function a script assigns later replaces it. When the element has no property of that name, or when a
- *     script of the page assigned one before this file ran (which, by a browser's rules, replaced the attribute's handler), the row is attached as a listener or
- *     left alone. What the file cannot tell: a null a script set on purpose before it ran is a property no script touched, so that row is attached.
+ *     `this.onerror = null` inside it detaches it, and a function a script assigns later replaces it. When a script of the page assigned a function before
+ *     this file ran (which, by a browser's rules, replaced the attribute's handler), the row is left alone; when the element has no property of that name, or
+ *     it reads neither null nor a function (a form's control of that name), the row is attached as a listener. What the file cannot tell: a null a script set
+ *     on purpose before it ran is a property no script touched, so that row is attached.
  *   - A row of the window (`<body onload>`) stays a listener: the head may have assigned `window.onload` before the body was read and the body may assign it
  *     after, which a file at the end of the body cannot tell, and a listener loses neither. It cannot tell either which of the window's handlers a browser would
  *     have kept. What a listener returns is treated as a browser treats the window's: see `CALL_WINDOW`.
@@ -158,18 +159,18 @@ export function listenerFile (page: string, rows: readonly HandlerRow[], recorde
   var rows = [
 ${list}
   ];
-${special ? CALL_WINDOW : CALL}${recorded ? KEEP : ''}  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window, for an element with no handler of that name, and
-  // it is left alone when a script of the page set one already.
+${special ? CALL_WINDOW : CALL}${recorded ? KEEP : ''}  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window and for an element whose property of that name is
+  // missing or reads neither null nor a function (a form's control of that name), and it is left alone when a script of the page set a function already.
   rows.forEach(function (row) {
     var name = 'on' + row[1];
     function run (event) { call(row, this, event); }
     var targets = row[2] ? [window] : document.querySelectorAll('[${MARKER}="' + row[0] + '"]');
     for (var i = 0; i < targets.length; i++) {
       var target = targets[i];
-      var property = !row[2] && name in target;
-      if (property && target[name] !== null) continue;
-      if (property) target[name] = row[3];
-      else target.addEventListener(row[1], run);${recorded ? '\n      attached.push({ target: target, row: row, property: property });' : ''}
+      var current = !row[2] && name in target ? target[name] : undefined;
+      if (typeof current === 'function') continue;
+      if (current === null) target[name] = row[3];
+      else target.addEventListener(row[1], run);${recorded ? '\n      attached.push({ target: target, row: row, property: current === null });' : ''}
     }
   });
 ${recorded ? REPLAY : ''}})();

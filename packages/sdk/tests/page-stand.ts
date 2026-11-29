@@ -52,6 +52,8 @@ const PROPERTIES: readonly string[] = [...new Set(['click', 'input', 'focus', 'f
 export class Stand {
   rel = ''
   readonly attributes = new Set<string>()
+  /** The types a script assigned to an `on...` property that reads another value (see `shadow`): the assignment went nowhere. */
+  readonly stray: string[] = []
   private readonly document: StandDocument | undefined
   private readonly listeners = new Map<string, Slot[]>()
   private readonly handlers = new Map<string, { call: Listener, slot: Slot }>()
@@ -62,6 +64,10 @@ export class Stand {
     }
   }
   hasAttribute (name: string): boolean { return this.attributes.has(name) }
+  /** A property `on<type>` that reads `value`, as a form's does when it holds a control of that name: it is no handler and an assignment to it holds nothing. */
+  shadow (type: string, value: unknown): void {
+    Object.defineProperty(this, `on${type}`, { configurable: true, get: () => value, set: () => { this.stray.push(type) } })
+  }
   addEventListener (type: string, listener: Listener): void { this.add(type, { call: listener, removed: false }) }
   private add (type: string, slot: Slot): void { this.listeners.set(type, [...this.listeners.get(type) ?? [], slot]) }
   /**
@@ -134,10 +140,11 @@ export interface Ran {
   named?: unknown[]
 }
 
-/** What a case may say of an element: its `rel`, and the types it has no event handler property for. */
+/** What a case may say of an element: its `rel`, the types it has no event handler property for, and the types whose property reads another value, by type. */
 export interface ElementOptions {
   rel?: string
   without?: readonly string[]
+  shadowed?: Readonly<Record<string, unknown>>
 }
 
 /** One page: its document, its window, what each handler recorded in `seen`, and the errors the window was told of. */
@@ -154,6 +161,7 @@ export class StandPage {
   element (marker?: number, options: ElementOptions = {}): Stand {
     const element = new Stand(this.document, PROPERTIES.filter((type) => options.without?.includes(type) !== true))
     element.rel = options.rel ?? ''
+    for (const [type, value] of Object.entries(options.shadowed ?? {})) element.shadow(type, value)
     return marker === undefined ? element : this.document.mark(marker, element)
   }
   /** The recorder file, run as the browser runs its script tag. */
