@@ -9,6 +9,7 @@ import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
 import { earlyFile } from './page-early.ts'
+import { readFrame, refusedObject } from './page-frame.ts'
 import { MARKER, eventOf, isEarly, isWindowEvent, listenerFile } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leadsTo, leadsToManifest, loadsCode, manifestHref, placeTag, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
@@ -16,7 +17,6 @@ import type { AddressForm } from './page-head.ts'
 import { earlyPlaceOf, readPage } from './page-read.ts'
 import type { PageElement, ReadPage, Span, TemplatedElement } from './page-read.ts'
 import { isDataAddress, isJavascriptAddress, readsCurrentScript, readsImportMeta, scriptAddress, scriptKind } from './page-script.ts'
-import { readSrcdoc } from './page-srcdoc.ts'
 import { applySplices } from './page-splice.ts'
 import type { Splice } from './page-splice.ts'
 
@@ -254,25 +254,24 @@ function saySkippedScripts (state: State): void {
 }
 
 /**
- * What the policy refuses in a frame or an object, one warning each, left where it is written: an `<iframe>` whose page is written in its `srcdoc` and holds a script with
- * its text in it or an `on...=` attribute (that page is under the policy of the page that holds it, and nothing moves what it holds), said at the line of the `srcdoc`; and
- * every `<object>` with a `data` and `<embed>` with a `src` (the policy refuses them all, the site's own files too), said at the line of the tag. The content of a `<template>`
- * is read too: a copy of it holds each as it is written.
+ * What the policy refuses in a frame or an object, one warning each, left where it is written: an `<iframe>` whose page is written in the page that holds it, in its `srcdoc` or in a
+ * `data:` address of its `src`, and holds something the policy refuses (that page is under the policy of the page that holds it, and nothing moves what it holds), said at the line of
+ * that attribute; and every `<object>` with a `data` and `<embed>` with a `src` (the policy refuses them all, the site's own files too), said at the line of the tag. The content of
+ * a `<template>` is read too: a copy of it holds each as it is written.
  */
 function sayFramesAndObjects (state: State): void {
-  const blank = (value: string | undefined): boolean => (value ?? '').trim() === ''
   for (const element of [...state.page.elements, ...state.page.templated]) {
     const open = element.open
     if (open === undefined || !element.html) continue
     if (element.name === 'iframe') {
-      const srcdoc = element.attrs.get('srcdoc')
-      if (srcdoc === undefined) continue
-      const holds = readSrcdoc(srcdoc)
-      if (!holds.script && !holds.handler) continue
-      const at = element.spans.get('srcdoc')?.start ?? open.start
-      note(state, at, warning(state.path, words.pageSrcdoc(state.page.lineAt(at), holds.script ? (holds.handler ? 'both' : 'script') : 'handler')))
-    } else if (element.name === 'object' && !blank(element.attrs.get('data'))) note(state, open.start, warning(state.path, words.pageObject(state.page.lineAt(open.start))))
-    else if (element.name === 'embed' && !blank(element.attrs.get('src'))) note(state, open.start, warning(state.path, words.pageEmbed(state.page.lineAt(open.start))))
+      const read = readFrame(element)
+      if (read === undefined) continue
+      const at = element.spans.get(read.where === 'srcdoc' ? 'srcdoc' : 'src')?.start ?? open.start
+      note(state, at, warning(state.path, words.pageFrame(state.page.lineAt(at), read.where, read.things, read.inside)))
+    } else {
+      const refused = refusedObject(element)
+      if (refused !== undefined) note(state, open.start, warning(state.path, (refused === 'object' ? words.pageObject : words.pageEmbed)(state.page.lineAt(open.start))))
+    }
   }
 }
 

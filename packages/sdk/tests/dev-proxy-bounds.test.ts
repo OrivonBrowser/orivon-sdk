@@ -611,7 +611,7 @@ describe('the scripts nothing moves, as the proxy says them', () => {
 
 describe('the frames and objects the policy refuses, as the proxy says them', () => {
   const KINDS: [string, string, (line: number) => string][] = [
-    ['a frame written in a srcdoc that holds a script', '<iframe srcdoc="&lt;script&gt;a()&lt;/script&gt;"></iframe>', (line) => words.pageSrcdoc(line, 'script')],
+    ['a frame written in a srcdoc that holds a script', '<iframe srcdoc="&lt;script&gt;a()&lt;/script&gt;"></iframe>', (line) => words.pageFrame(line, 'srcdoc', ['script'], false)],
     ['an object', '<object data="pic.svg"></object>', words.pageObject],
     ['an embed', '<embed src="pic.svg">', words.pageEmbed]
   ]

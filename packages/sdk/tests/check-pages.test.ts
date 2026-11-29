@@ -187,6 +187,23 @@ describe('check over a page whose scripts nothing moves', () => {
     expect(code).toBe(0)
   })
 
+  it('says a frame whose page is a data: address, a frame inside a srcdoc and an <object> in a srcdoc, in the words build uses, and nothing for a sandbox that runs no script', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    const DATA_FRAME = '<iframe src="data:text/html,%3Cscript%3Ea()%3C/script%3E"></iframe>'
+    const NESTED_FRAME = '<iframe srcdoc="&lt;iframe srcdoc=&quot;&amp;lt;p onclick=&amp;quot;b()&amp;quot;&amp;gt;&quot;&gt;&lt;/iframe&gt;"></iframe>'
+    const SANDBOXED_FRAME = '<iframe sandbox srcdoc="&lt;script&gt;a()&lt;/script&gt;"></iframe>'
+    const OBJECT_FRAME = '<iframe srcdoc="&lt;object data=&quot;pic.svg&quot;&gt;&lt;/object&gt;"></iframe>'
+    writeFileSync(join(site, 'index.html'), pageOf(DATA_FRAME, NESTED_FRAME, SANDBOXED_FRAME, OBJECT_FRAME))
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([
+      `warning index.html: ${words.pageFrame(3, 'data', ['script'], false)}`,
+      `warning index.html: ${words.pageFrame(4, 'srcdoc', ['handler'], true)}`,
+      `warning index.html: ${words.pageFrame(6, 'srcdoc', ['object'], false)}`
+    ])
+    expect(problems(out)).toEqual([])
+    expect(code).toBe(0)
+  })
+
   it('says three of a kind and one line for the rest, each kind counted apart from the others', async () => {
     const { root, site } = projectOf('vite', ['favicon.svg'])
     writeFileSync(join(site, 'index.html'), pageOf(SVG, SVG, SVG, SVG, SVG, TEMPLATE))
@@ -217,8 +234,8 @@ describe('check over a page whose frames and objects the policy refuses', () => 
     writeFileSync(join(site, 'index.html'), pageOf(FRAME, HANDLER_FRAME, OBJECT, EMBED))
     const { code, out } = await run(root, NO_ENV, 'check')
     expect(onThePage(out)).toEqual([
-      `warning index.html: ${words.pageSrcdoc(3, 'script')}`,
-      `warning index.html: ${words.pageSrcdoc(4, 'handler')}`,
+      `warning index.html: ${words.pageFrame(3, 'srcdoc', ['script'], false)}`,
+      `warning index.html: ${words.pageFrame(4, 'srcdoc', ['handler'], false)}`,
       `warning index.html: ${words.pageObject(5)}`,
       `warning index.html: ${words.pageEmbed(6)}`
     ])
@@ -235,7 +252,7 @@ describe('check over a page whose frames and objects the policy refuses', () => 
     expect(onThePage(out)).toEqual([
       ...[3, 4, 5].map((line) => `warning index.html: ${words.pageObject(line)}`),
       `warning index.html: ${words.pageEmbed(8)}`,
-      ...[9, 10, 11].map((line) => `warning index.html: ${words.pageSrcdoc(line, 'script')}`),
+      ...[9, 10, 11].map((line) => `warning index.html: ${words.pageFrame(line, 'srcdoc', ['script'], false)}`),
       `warning index.html: ${words.pageMore(2)}`,
       `warning index.html: ${words.pageMore(1)}`
     ])

@@ -374,6 +374,25 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build`, `dev` and `check` say what the policy stops in a frame's page wherever that page is written. The policy a registered site is served under holds a frame
+  whose page is written in the page that holds it, so a script with its text and an `on...=` attribute do not run in it, and nothing can move them into a file.
+  Until now only the `srcdoc` of a frame was read, for a script and a handler in the frame's own page. Now a frame whose `src` is a `data:` address of an HTML page
+  (percent-encoded or base64, with or without a charset; another type, or a body that does not decode, is no page and says nothing) is read as a `srcdoc` is, and each
+  frame in a frame's page is read in turn, down to `FRAME_DEPTH` (8) frames; a page nested deeper is not read. A page is said for a script with its text, an `on...=`
+  attribute, a script whose `src` is a `data:` address, and an `<object data>` or an `<embed src>`, which the policy refuses there as in the page. A frame with
+  `sandbox` and no `allow-scripts` runs no script as written, so nothing is said for a script, a handler or a `data:` script in it or in a frame inside it (the
+  `srcdoc` of such a frame was said before), and an `<object>` or an `<embed>` there is said. One warning for a frame, at the line of its `srcdoc` or `src`, says where
+  the page is written, what it holds in the order a warning names them, whether some of it is in a frame inside, and what to do (write the frame's page in a file of
+  the site and name it in `src`, and show the file of an object or an embed in an `<iframe>` or an `<img>`); `check` says it in the same words. The words are
+  `pageFrame` in place of `pageSrcdoc`, and the three sentences that were frozen for a `srcdoc` that holds a script, a handler or both are the same bytes; five
+  frozen sentences are new. Opened in Chromium, Firefox and WebKit as written, two rounds each, a `data:` frame with a script, with a handler, a `srcdoc` in a `srcdoc`,
+  a `srcdoc` that holds a `data:` frame, a `data:` frame that holds a `srcdoc`, a `srcdoc` with an `<object>` of a file of the site and one with an `<embed>`, a `srcdoc`
+  with a `data:` script, and a frame with `sandbox="allow-scripts"` (in a `srcdoc` and in a `data:` address) all ran what they hold; under the policy of an installed site none
+  ran, and a `data:` frame whose script names a file of the site by its whole address did. A `srcdoc` or a `data:` frame with `sandbox` and no `allow-scripts` ran no script and no
+  handler either way, and an `<object>` and an `<embed>` in a `sandbox` frame that shares its page's origin showed as written and were refused under the policy.
+  `docs/site-policy.md` says each of this: "a frame from a `data:` address" in What runs no longer lists the script and the handlers written in its page, the row of
+  frames names the places, the depth and the sandbox, and "A frame with `sandbox`" leaves What was not measured.
+
 - An installed site answers a folder with that folder's own `index.html`, and the SDK says and does so. The sync at Orivon 7b536ff42 brings the rule in
   `src/synced/path.ts`: `/about/` answers `about/index.html` and `/about` is sent to `/about/` (302, query kept), to a page load and to any other request alike,
   after the exact file and before the entry for a page load; a folder that pins no `index.html` is a route as before, and the root moves to an entry in a folder
