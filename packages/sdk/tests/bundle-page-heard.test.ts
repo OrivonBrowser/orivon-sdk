@@ -3,8 +3,9 @@
 // file at the place its tag stands, in the head, ahead of the elements the parser makes. The page is fitted by `fitPage`, so the file is the one `build` writes. A handler
 // runs once for each event, with the element as `this`.
 import { describe, expect, it } from 'vitest'
-import { RECORD, StandPage, written } from './page-stand.ts'
-import type { ElementOptions, Stand, StandEvent } from './page-stand.ts'
+import { RECORD, StandPage, written } from './page-stand-page.ts'
+import type { Stand, StandEvent } from './page-stand.ts'
+import type { ElementOptions } from './page-stand-page.ts'
 
 /** An element's event handler properties, as a page script reads and assigns them. */
 const held = (element: Stand): Record<string, unknown> => element as unknown as Record<string, unknown>

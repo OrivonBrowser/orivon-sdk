@@ -9,7 +9,7 @@ import { fitPage } from '../src/bundle/page.ts'
 import type { FittedPage } from '../src/bundle/page.ts'
 import { hint, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
-import { StandPage } from './page-stand.ts'
+import { StandPage } from './page-stand-page.ts'
 
 /** `value` as the text of an attribute written in double quotes, as a hand-written page holds it. */
 const attr = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')

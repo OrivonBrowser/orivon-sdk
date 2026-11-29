@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import { earlyFile } from '../src/bundle/page-early.ts'
 import { MARKER, eventOf, isWindowEvent } from '../src/bundle/page-handlers.ts'
-import { RECORD, StandEvent, StandPage, rowOf, windowRow } from './page-stand.ts'
+import { StandEvent } from './page-stand.ts'
+import { RECORD, StandPage, rowOf, windowRow } from './page-stand-page.ts'
 import type { Stand } from './page-stand.ts'
 
 const held = (element: Stand): Record<string, unknown> => element as unknown as Record<string, unknown>

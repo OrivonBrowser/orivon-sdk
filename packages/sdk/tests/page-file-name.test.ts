@@ -9,7 +9,7 @@ import { fitPage } from '../src/bundle/page.ts'
 import type { FittedPage } from '../src/bundle/page.ts'
 import { fitTree } from '../src/bundle/tree.ts'
 import { temporary } from './bundle-support.ts'
-import { StandPage } from './page-stand.ts'
+import { StandPage } from './page-stand-page.ts'
 
 /** A page with a handler of the window and one of an element. */
 const BOTH = '<!doctype html><html><head></head><body onload="go()"><button id="b" onclick="go(event)">x</button></body></html>'

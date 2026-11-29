@@ -6,7 +6,7 @@ import { markerOf } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { hint, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
-import { StandPage, written } from './page-stand.ts'
+import { StandPage, written } from './page-stand-page.ts'
 
 const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)
 /** The name a script file gets: the page's name, `inline`, and twelve hex digits of the script's text. */

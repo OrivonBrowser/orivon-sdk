@@ -3,7 +3,8 @@
 // browser is no change. What the stand models of the tree (an event that goes up from its target, a copy of an element, an element outside the page, a shadow tree
 // that an event leaves only when it is composed) is the DOM standard's, and `heard/` and `copies/` of the proof project read it in three engines.
 import { describe, expect, it } from 'vitest'
-import { StandEvent, StandPage } from './page-stand.ts'
+import { StandEvent } from './page-stand.ts'
+import { StandPage } from './page-stand-page.ts'
 import type { Stand, StandRoot } from './page-stand.ts'
 
 /** An element's event handler properties, as a page script reads and assigns them. */

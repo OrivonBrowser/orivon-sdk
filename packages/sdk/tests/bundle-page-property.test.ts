@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import { markerOf } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
-import { RECORD, RECORD_ARGS, StandBeforeUnload, StandErrorEvent, StandEvent, StandPage, rowOf, windowRow } from './page-stand.ts'
+import { StandBeforeUnload, StandErrorEvent, StandEvent } from './page-stand.ts'
+import { RECORD, RECORD_ARGS, StandPage, rowOf, windowRow } from './page-stand-page.ts'
 import type { Stand } from './page-stand.ts'
 
 /** An element's event handler properties, as a page script reads and assigns them. */

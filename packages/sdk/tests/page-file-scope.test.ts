@@ -3,7 +3,8 @@
 // top level of the file and handed to the file's own function, so no name the file declares stands between a row's code and the page's globals, and the code can read or
 // change nothing of the file's state. The file is one for the elements and the window of the page, so the same names are tried on an element, on `<html>` and on the window.
 import { describe, expect, it } from 'vitest'
-import { StandErrorEvent, StandPage, written } from './page-stand.ts'
+import { StandErrorEvent } from './page-stand.ts'
+import { StandPage, written } from './page-stand-page.ts'
 import type { Stand } from './page-stand.ts'
 
 /** What the function of a row takes: its own parameters (the window's error handler has five), which are the row's and not the file's. */

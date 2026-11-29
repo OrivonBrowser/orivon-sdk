@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { parse } from 'parse5'
 import { MARKER, markerOf } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
-import { StandErrorEvent, StandPage, written } from './page-stand.ts'
+import { StandErrorEvent } from './page-stand.ts'
+import { StandPage, written } from './page-stand-page.ts'
 import type { Stand } from './page-stand.ts'
 
 /** An element's event handler properties, as a page script reads and assigns them. */

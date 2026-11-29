@@ -3,8 +3,9 @@
 // while the first event of its type passes, whichever comes first. The page is fitted by `fitPage`, so the file is the one `build` writes. A handler runs once for each event,
 // with the element as `this` and as `event.target`. The handlers of the events a person or a script starts are in `bundle-page-heard.test.ts`.
 import { describe, expect, it } from 'vitest'
-import { RECORD, StandPage, written } from './page-stand.ts'
-import type { ElementOptions, Stand, StandEvent } from './page-stand.ts'
+import { RECORD, StandPage, written } from './page-stand-page.ts'
+import type { Stand, StandEvent } from './page-stand.ts'
+import type { ElementOptions } from './page-stand-page.ts'
 
 /** An element's event handler properties, as a page script reads and assigns them. */
 const held = (element: Stand): Record<string, unknown> => element as unknown as Record<string, unknown>
