@@ -133,7 +133,7 @@ describe('an inline module that imports a sibling', () => {
 })
 
 describe('what a page carries that needs more than a move', () => {
-  it('turns an on... attribute into a listener file and says what is not kept', () => {
+  it('turns an on... attribute into a file that sets the handler of its element and says what is not kept', () => {
     const root = copyOf('handlers')
     const fitted = fitTree(root)
     const [recorder, file] = fitted.files

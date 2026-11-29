@@ -52,7 +52,7 @@ All notable changes to this repository are recorded here. The format follows
   twenty-sixth recorded source, `src/loader/serve/csp.ts`, read into `pagePolicy` of each compat entry, and the sync stops when the list or the
   statement that writes it into the header changes); an Orivon synced before it checks no page and says so once.
 - `@orivon/sdk` fits an HTML page to the policy a registered site is served under (`src/bundle/page.ts`, `tree.ts`): each inline script that
-  runs becomes a file beside the page, each `on...=` attribute a listener, the page gets the link that points a browser at the manifest, and what
+  runs becomes a file beside the page, each `on...=` attribute the event handler of its element, the page gets the link that points a browser at the manifest, and what
   cannot move (an inline import map, a `javascript:` address, a `<base>` outside the site) is a warning. It adds `parse5` as a seventh
   dependency; `orivon-sdk build` calls it.
 - `orivon-sdk build` places the visitor page on every page of the site it builds, unless `gate` is `off`: the five files of `@orivon/site`'s
@@ -233,9 +233,8 @@ All notable changes to this repository are recorded here. The format follows
   heard, and in an installed site, where files answer at once, that is the usual order. A page with such a handler now loads a second file, the recorder
   (`<page>.recorder.<hash>.js`, one constant text), by a script tag right before the first element that holds one (before the outermost `<svg>` for an element
   of an svg). The recorder listens on the document in the capture phase, where an event that does not bubble passes, and keeps the events of the elements
-  that carry the marker. As the handlers file attaches the listener of a row to an element it runs the handler once for each event of that type the element
-  fired before, in the order they fired and with the event itself, then, when every row is attached, stops the recorder and takes its name off the window:
-  an event is replayed or heard, never both and never neither. A handler that throws as it is replayed is reported and stops no other row. The types kept are
+  that carry the marker. When every row is attached the handlers file stops the recorder, takes its name off the window and runs each event it kept, in the
+  order they fired and with the event itself, for the row attached for its element and type: an event is replayed or heard, never both and never neither. A handler that throws as it is replayed is reported and stops no other row. The types kept are
   `load`, `error`, `abort`, `loadstart`, `suspend`, `emptied`, `stalled`, `loadedmetadata`, `loadeddata`, `canplay`, `canplaythrough`, `durationchange`, `play`,
   `playing`, `waiting` and `ended` (`EARLY_EVENTS` in `bundle/page-handlers.ts`, with the reason for each); a page with no handler for one of them gets no
   recorder, and its handlers file holds none of this. The call made at once from a style sheet's or an image's state is gone, so a link that preloads a style
@@ -245,6 +244,24 @@ All notable changes to this repository are recorded here. The format follows
   hint of `build` lists the types, so its words changed; the handlers file's text and name, and the `Bundle` line of a built site with a moved `on...=`
   attribute, are others at the next `build`; `check` does not take the recorder file for the page's own, `preview` and `dev` serve it as they serve the
   others, and `isFittedFile` knows it.
+- A handler moved out of an `on...=` attribute is the event handler of its element, as its attribute was. The file `build` and `dev` write for a page's
+  `on...=` attributes now assigns the row's own function to `element.onclick` (and `onerror`, `onload`, and so on), with no wrapper, where it added a
+  listener, so a browser's rules for `this`, the argument, the result and a later assignment apply to it. `this.onerror = null` or `this.onload = null` in the
+  handler now detaches it: the guard of `<img onerror="this.onerror=null; this.src='fallback.png'">` with a fallback that is missing asked for the fallback at
+  every error with no end, and `<link rel="preload" onload="this.onload=null; this.rel='stylesheet'">` ran at both loads. A function a page script assigns later
+  replaces the row's, and `element.onclick` reads it. An element with no property of that name (`onfocusin` in Chromium) gets a listener, as before; one whose
+  property a script of the page assigned before the file ran keeps that function, and the row is neither attached nor replayed (a null a script set on purpose
+  is not told from one it never touched, so that row is attached). A handler of the window (`<body onload>`, `onerror`, `onbeforeunload`) stays a listener, since
+  a file at the end of the body cannot tell what the head assigned to `window.onload` and what the body will; it follows a browser's rule for its result: a
+  `beforeunload` that returns a value that is not null cancels the event and, when no other listener gave one, the value is the text the person is asked with,
+  and an `error` event is called with the message, the file, the line, the column and the error, and `true` cancels it. The events the recorder kept run after
+  every row is attached and the recorder is stopped, in the order they fired across all elements, each for the row attached for its element and type, and a row
+  attached as a property only while the property still holds its function, so a handler that detached itself is not run again for the next kept event. `<html>`
+  and `<head>` fire none of these events, so a handler of either never puts the recorder's tag ahead of the page's own `<head>` tag, whose attributes a script
+  ahead of it would make the parser drop. Still different from the attribute: its scope chain (`document`, the form and the element as bare names); the order
+  against a listener the page added by `addEventListener` before the file ran, which now runs first, since a property joins the list when it is first set;
+  and, for the window, what is said above. The words of the hint of `build` changed, and the handlers file's text and name, so the `Bundle` line of a built
+  site with a moved `on...=` attribute, change at the next `build`.
 - `docs/site-folder-pages.md`, Pages in folders: what Orivon answers, in `preview` and in an installed site, for a second page built as `about/index.html` (no
   framework, Astro, Nuxt, Next.js with `trailingSlash: true`, SvelteKit with `trailingSlash = 'always'`) and as `about.html` (Next.js and SvelteKit by default),
   measured by opening seven builds. A folder page shows at `/about/` and `/about` moves to it; a file page answers `/about` and `/about/` with the first page,

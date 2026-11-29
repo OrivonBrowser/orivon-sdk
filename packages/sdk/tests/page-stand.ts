@@ -1,10 +1,11 @@
 // A stand-in for the part of a browser that the files `build` writes for a page's handlers look at: a document that hears events in the capture phase, elements
-// and a window that hear them where they stand, and the order a browser dispatches in (the document's capture listeners first, then the element's own).
-import { MARKER, RECORDER_NAME, listenerFile } from '../src/bundle/page-handlers.ts'
+// and a window that hear them where they stand, the order a browser dispatches in (the document's capture listeners first, then the element's own, in the order
+// they were added), and the event handler property an element has for an event (`onclick`), which a browser treats as one listener of its own.
+import { EARLY_EVENTS, MARKER, RECORDER_NAME, listenerFile } from '../src/bundle/page-handlers.ts'
 import type { HandlerRow } from '../src/bundle/page-handlers.ts'
 import { recorderFile } from '../src/bundle/page-recorder.ts'
 
-export type Listener = (this: Stand, event: StandEvent) => void
+export type Listener = (this: Stand, event: StandEvent) => unknown
 
 /** An event as a browser makes it, as far as the files look at it. */
 export class StandEvent {
@@ -15,21 +16,82 @@ export class StandEvent {
   preventDefault (): void { this.defaultPrevented = true }
 }
 
-/** An element, or the window: the listeners it holds by type, the attributes it carries, and a `rel` for a link. */
+/** The event a script's error is: a window's `error` handler is called with these five values, and cancels by returning true. */
+export class StandErrorEvent extends StandEvent {
+  readonly message: string
+  readonly filename: string
+  readonly lineno: number
+  readonly colno: number
+  readonly error: unknown
+  constructor (message = 'it broke', filename = 'app.js', lineno = 3, colno = 7, error: unknown = new Error('it broke')) {
+    super('error')
+    this.message = message
+    this.filename = filename
+    this.lineno = lineno
+    this.colno = colno
+    this.error = error
+  }
+}
+
+/** The event before a page is left: its returnValue is a string, as a plain event's is not, and a string that is not empty asks the person. */
+export class StandBeforeUnload extends StandEvent {
+  returnValue = ''
+  constructor () { super('beforeunload') }
+}
+
+/** What a browser keeps of one listener: the function it runs, and whether the element still holds it. */
+interface Slot {
+  call: Listener
+  removed: boolean
+}
+
+/** The types that an element of the stand has an event handler property for, unless a case takes one away (a browser has `onfocusin` on none of its elements). */
+const PROPERTIES: readonly string[] = [...new Set(['click', 'input', 'focus', 'focusin', 'load', 'error', ...EARLY_EVENTS])]
+
+/** An element, or the window: the listeners it holds by type, the attributes it carries, a `rel` for a link, and an `on...` property for each type it has one. */
 export class Stand {
   rel = ''
   readonly attributes = new Set<string>()
   private readonly document: StandDocument | undefined
-  private readonly listeners = new Map<string, Listener[]>()
-  constructor (document?: StandDocument) { this.document = document }
+  private readonly listeners = new Map<string, Slot[]>()
+  private readonly handlers = new Map<string, { call: Listener, slot: Slot }>()
+  constructor (document?: StandDocument, properties: readonly string[] = []) {
+    this.document = document
+    for (const type of properties) {
+      Object.defineProperty(this, `on${type}`, { configurable: true, get: () => this.handlers.get(type)?.call ?? null, set: (value: unknown) => { this.assign(type, value) } })
+    }
+  }
   hasAttribute (name: string): boolean { return this.attributes.has(name) }
-  addEventListener (type: string, listener: Listener): void { this.listeners.set(type, [...this.listeners.get(type) ?? [], listener]) }
+  addEventListener (type: string, listener: Listener): void { this.add(type, { call: listener, removed: false }) }
+  private add (type: string, slot: Slot): void { this.listeners.set(type, [...this.listeners.get(type) ?? [], slot]) }
+  /**
+   * The event handler property as a browser keeps it: the first function that is set adds a listener at the end of the list, a later function replaces the first
+   * where it stands, and a value that is no function removes the listener. The function is called with the element as `this`; returning false cancels.
+   */
+  private assign (type: string, value: unknown): void {
+    const held = this.handlers.get(type)
+    if (typeof value !== 'function') {
+      if (held === undefined) return
+      held.slot.removed = true
+      this.listeners.set(type, (this.listeners.get(type) ?? []).filter((slot) => slot !== held.slot))
+      this.handlers.delete(type)
+      return
+    }
+    if (held !== undefined) {
+      held.call = value as Listener
+      return
+    }
+    const slot: Slot = { removed: false, call: () => undefined }
+    const entry = { call: value as Listener, slot }
+    slot.call = function (this: Stand, event: StandEvent) { if (entry.call.call(this, event) === false) event.preventDefault() }
+    this.handlers.set(type, entry)
+    this.add(type, slot)
+  }
   /** The browser dispatching an event of `type` at this element: the document's capture listeners first, then the element's own. */
-  dispatch (type: string): StandEvent {
-    const event = new StandEvent(type)
+  dispatch (type: string, event: StandEvent = new StandEvent(type)): StandEvent {
     event.target = this
     this.document?.capture(event)
-    for (const listener of this.listeners.get(type) ?? []) listener.call(this, event)
+    for (const slot of [...this.listeners.get(type) ?? []]) if (!slot.removed) slot.call.call(this, event)
     return event
   }
 }
@@ -67,11 +129,21 @@ export interface Recorded {
 export interface Ran {
   this: unknown
   event: StandEvent
+  /** What the function was called with, and the values its parameters held by name, when a case asks to see them (`RECORD_ARGS`). */
+  args?: unknown[]
+  named?: unknown[]
+}
+
+/** What a case may say of an element: its `rel`, and the types it has no event handler property for. */
+export interface ElementOptions {
+  rel?: string
+  without?: readonly string[]
 }
 
 /** One page: its document, its window, what each handler recorded in `seen`, and the errors the window was told of. */
 export class StandPage {
   readonly document = new StandDocument()
+  /** A window that processes nothing by itself: a page's window handlers are listeners the handlers file adds. */
   readonly window = new Stand()
   readonly seen: Ran[] = []
   readonly errors: unknown[] = []
@@ -79,17 +151,23 @@ export class StandPage {
     Object.assign(this.window, { reportError: (error: unknown) => { this.errors.push(error) } })
   }
   /** An element of this page: `marker` ties it to the rows with that id, and none leaves it with no `data-orivon-on`. */
-  element (marker?: number, properties: Partial<Pick<Stand, 'rel'>> = {}): Stand {
-    const element = Object.assign(new Stand(this.document), properties)
+  element (marker?: number, options: ElementOptions = {}): Stand {
+    const element = new Stand(this.document, PROPERTIES.filter((type) => options.without?.includes(type) !== true))
+    element.rel = options.rel ?? ''
     return marker === undefined ? element : this.document.mark(marker, element)
   }
   /** The recorder file, run as the browser runs its script tag. */
   runRecorder (): void { new Function('document', 'window', recorderFile())(this.document, this.window) }
-  /** The handlers file for `rows`, run as the browser runs its script tag. */
-  runHandlers (rows: readonly HandlerRow[]): void { new Function('document', 'window', 'seen', listenerFile('index.html', rows))(this.document, this.window, this.seen) }
+  /** The handlers file for `rows`, run as the browser runs its script tag; `recorded` is whether the page loads the recorder (by default, whether a row needs it). */
+  runHandlers (rows: readonly HandlerRow[], recorded?: boolean): void { this.runText(listenerFile('index.html', rows, recorded)) }
+  /** A handlers file as `build` wrote it, run as the browser runs its script tag. */
+  runText (text: string): void { new Function('document', 'window', 'seen', 'ErrorEvent', text)(this.document, this.window, this.seen, StandErrorEvent) }
   /** What the recorder keeps for the handlers file: undefined when it never ran or was taken. */
   recorded (): Recorded | undefined { return (this.window as unknown as Record<string, Recorded | undefined>)[RECORDER_NAME] }
 }
 
 export const RECORD = 'seen.push({ this: this, event: event })'
+/** Records what the function was called with, and the values of the five parameters a window's error handler names. */
+export const RECORD_ARGS = 'seen.push({ this: this, event: event, args: Array.prototype.slice.call(arguments), named: [event, source, lineno, colno, error] })'
 export const rowOf = (event: string, code = RECORD, id = 1): HandlerRow => ({ id, event, window: false, code })
+export const windowRow = (event: string, code = RECORD, id = 1): HandlerRow => ({ id, event, window: true, code })

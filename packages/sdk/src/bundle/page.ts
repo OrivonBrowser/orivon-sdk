@@ -1,13 +1,13 @@
 // One HTML page made to fit the policy Orivon serves a registered site under: no inline script runs and no `on...=`
-// attribute does. Each inline script that runs becomes a file beside the page, each `on...=` attribute a listener in
-// one more file (and, when one is for a load or an error, a recorder ahead of its element that keeps what fires before that file runs), and the page gets the
-// link a browser follows to the manifest. What cannot move is said, never guessed.
+// attribute does. Each inline script that runs becomes a file beside the page, each `on...=` attribute is set again by one
+// more file as the event handler of its element (and, when one is for a load or an error, a recorder ahead of its element keeps what fires before that file runs),
+// and the page gets the link a browser follows to the manifest. What cannot move is said, never guessed.
 // A pure function of the page's text: the same text gives the same bytes, and a second pass over its own result changes nothing.
 import { createHash } from 'node:crypto'
 import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
-import { EARLY_EVENTS, MARKER, eventOf, isEarly, isWindowEvent, listenerFile } from './page-handlers.ts'
+import { EARLY_EVENTS, MARKER, eventOf, firesNothing, isEarly, isWindowEvent, listenerFile } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leadsTo, leadsToManifest, loadsCode, manifestHref, placeTag, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
 import type { AddressForm } from './page-head.ts'
@@ -194,7 +194,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   const owners = new Map<PageElement, number>()
   const policies: PageElement[] = []
   let firstCode: PageElement | undefined
-  /** The first element that holds a handler for an event the recorder keeps: the recorder's tag stands ahead of it. */
+  /** The first element that holds a handler for an event the recorder keeps and can fire one itself: the recorder's tag stands ahead of it. */
   let firstEarly: PageElement | undefined
   let existingLink: PageElement | undefined
   /** Where the first script that loads `options.placedScript` starts. */
@@ -216,7 +216,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     if (state.editable) {
       const taken = rows.length
       takeHandlers(state, element, rows, owners)
-      if (firstEarly === undefined && rows.slice(taken).some(isEarly)) firstEarly = element
+      if (firstEarly === undefined && !firesNothing(element.name) && rows.slice(taken).some(isEarly)) firstEarly = element
     }
   }
 
@@ -234,7 +234,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
         state.files.set(`${folderAt(state, ahead)}${recorderName}`, recorder)
         place(ahead, `<script src="${fileAddress(recorderName, folderAt(state, ahead), form)}"></script>`, 3)
       }
-      const file = listenerFile(path.slice(path.lastIndexOf('/') + 1), rows)
+      const file = listenerFile(path.slice(path.lastIndexOf('/') + 1), rows, ahead !== undefined)
       const name = `${state.stem}.handlers.${digest(file)}.js`
       const late = [...owners.keys()].some((owner) => (owner.open?.start ?? 0) >= page.bodyEnd)
       const at = late ? source.length : page.bodyEnd

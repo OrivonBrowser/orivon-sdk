@@ -51,7 +51,7 @@ describe('the file a page\'s handlers were moved into, as a line names it', () =
       expect(lines[0]?.length).toBeLessThan(700)
       expect(lines[0]).not.toContain(SENTENCE)
       expect(lines[0]).not.toMatch(/ {3}/)
-      expect(lines[0]).toMatch(/moved into .{1,100}\.\.\.\(\d+ chars\), which attaches/)
+      expect(lines[0]).toMatch(/moved into .{1,100}\.\.\.\(\d+ chars\), which sets/)
     }
   })
 

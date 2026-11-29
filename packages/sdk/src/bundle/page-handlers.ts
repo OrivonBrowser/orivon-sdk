@@ -1,4 +1,4 @@
-// The `on...=` attributes of a page: which names are event handlers, and the one file per page that attaches them as listeners.
+// The `on...=` attributes of a page: which names are event handlers, and the one file per page that sets them again once the page is read.
 
 /** The event handler content attributes of HTML, SVG animation and the touch, pointer and clipboard events a page may name. */
 const EVENTS = new Set((
@@ -67,64 +67,111 @@ export const EARLY_EVENTS: readonly string[] = [
 /** Whether a row stands for an event that the recorder keeps for it: one of an element, never of the window, whose handler a window event of `<body>` is. */
 export const isEarly = (row: HandlerRow): boolean => !row.window && EARLY_EVENTS.includes(row.event)
 
-/** What the file does with the events the recorder kept: each is run once, as its element's row is attached, before any later event is heard. */
-const REPLAY = `  // What the recorder kept of the events that fired before this file ran; nothing when it did not run.
-  var recorder = window.${RECORDER_NAME};
-  var kept = recorder ? recorder.events : [];
-  // The events kept for this element of this type, in the order they fired, taken out of the list.
-  function taken (target, type) {
-    var mine = [];
-    for (var i = 0; i < kept.length;) {
-      if (kept[i].target === target && kept[i].type === type) mine.push(kept.splice(i, 1)[0]);
-      else i++;
-    }
-    return mine;
+/** Whether an element of this name fires none of the events the recorder keeps by itself: `<html>` and `<head>` are neither a resource nor a media element. */
+export const firesNothing = (tag: string): boolean => tag === 'html' || tag === 'head'
+
+/** What a browser does with the result of an event handler: the event is cancelled when it is false, and nothing else is done with it. */
+const CALL = `  // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event.
+  function call (row, target, event) {
+    if (row[3].call(target, event) === false) event.preventDefault();
   }
+`
+
+/** The same, for a page that holds a handler of the window's error or beforeunload, which a browser treats by rules of their own. */
+const CALL_WINDOW = `  // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event. For the window's error event the
+  // function is called with the message, the file, the line, the column and the error, and true cancels; for the window's beforeunload event (a BeforeUnloadEvent,
+  // whose returnValue is a string) a result that is not null or undefined cancels it and, when no other listener gave one, is the text the person is asked with,
+  // and a result is never false there, since a browser makes it a string or null.
+  function call (row, target, event) {
+    if (row[2] && row[1] === 'error' && typeof ErrorEvent === 'function' && event instanceof ErrorEvent) {
+      if (row[3].call(target, event.message, event.filename, event.lineno, event.colno, event.error) === true) event.preventDefault();
+      return;
+    }
+    var value = row[3].call(target, event);
+    if (row[2] && row[1] === 'beforeunload') {
+      if (typeof event.returnValue === 'string' && value !== null && value !== undefined) {
+        event.preventDefault();
+        if (event.returnValue === '') event.returnValue = String(value);
+      }
+    } else if (value === false) event.preventDefault();
+  }
+`
+
+/** What the file keeps for the replay: the rows it attached, as a list, and how it tells the page of an error a handler threw. */
+const KEEP = `  // The rows that were attached, for the events the recorder kept.
+  var attached = [];
   // The page's own to hear, as when a browser runs the attribute; it must not stop the rows that follow.
   function report (error) {
     if (typeof window.reportError === 'function') window.reportError(error);
     else setTimeout(function () { throw error; }, 0);
   }
-  // The listener goes on first, so an event a replayed handler fires at its own element is heard once and never kept for a replay.
-  function attach (target, type, run) {
-    var early = taken(target, type);
-    target.addEventListener(type, run);
-    early.forEach(function (event) {
-      try { run.call(target, event); } catch (error) { report(error); }
+`
+
+/**
+ * What the file does with the events the recorder kept, once every row is attached: the recorder stops first, so an event a handler fires from here on is heard
+ * by the row it is for and is never kept, and each kept event runs the row attached for its element and type, in the order they fired.
+ */
+const REPLAY = `  var recorder = window.${RECORDER_NAME};
+  if (recorder) {
+    recorder.stop();
+    delete window.${RECORDER_NAME};
+    recorder.events.forEach(function (event) {
+      for (var i = 0; i < attached.length; i++) {
+        var held = attached[i];
+        if (held.target !== event.target || held.row[1] !== event.type) continue;
+        // A handler that detached itself, or that a script of the page replaced, as the browser would have it, is not run again.
+        if (!held.property || held.target['on' + event.type] === held.row[3]) {
+          try { call(held.row, held.target, event); } catch (error) { report(error); }
+        }
+        return;
+      }
     });
   }
 `
 
-/** Once every row is attached the recorder has nothing more to keep: it stops, and its name goes from the window. */
-const STOP = `  if (recorder) {
-    recorder.stop();
-    delete window.${RECORDER_NAME};
-  }
-`
+/** The parameters of the function a browser makes of an attribute: the window's error handler has five, every other has the event. */
+const parametersOf = (row: HandlerRow): string => (row.window && row.event === 'error' ? 'event, source, lineno, colno, error' : 'event')
 
 /**
- * The file that attaches every row as a listener once the page is read: `this`, `event` and `return false` are kept, the attribute's scope chain is not.
+ * The file that sets every row of a page once the page is read, as a browser had set its attribute: `this`, `event`, the result a handler returns and a later
+ * assignment to the property work as they did; the attribute's scope chain (`document`, the form and the element as bare names) is not kept.
  *
- * A page that holds a row for an event of `EARLY_EVENTS` has the recorder's script tag ahead of the first such element, and the file replays what the
- * recorder kept: as it attaches the listener of a row to an element it runs the handler once for each event of that type the element fired before, in the order
- * they fired and with the event itself, then, when every row is attached, stops the recorder and takes its name off the window. An event is then either kept and
- * replayed or heard by the listener, never both and never neither. A page with no such row has none of this in its file.
+ *   - A row of an element becomes the element's own event handler (`element.onclick = function`), with no wrapper, so a browser applies its rules to it:
+ *     `this.onerror = null` inside it detaches it, and a function a script assigns later replaces it. When the element has no property of that name, or when a
+ *     script of the page assigned one before this file ran (which, by a browser's rules, replaced the attribute's handler), the row is attached as a listener or
+ *     left alone. What the file cannot tell: a null a script set on purpose before it ran is a property no script touched, so that row is attached.
+ *   - A row of the window (`<body onload>`) stays a listener: the head may have assigned `window.onload` before the body was read and the body may assign it
+ *     after, which a file at the end of the body cannot tell, and a listener loses neither. It cannot tell either which of the window's handlers a browser would
+ *     have kept. What a listener returns is treated as a browser treats the window's: see `CALL_WINDOW`.
+ *
+ * A page that loads the recorder (`recorded`: it holds a row for an event of `EARLY_EVENTS` on an element that can fire one) has the replay too: when every row
+ * is on, the recorder stops and its name goes from the window, then each event it kept runs the function of the row attached for its element and type, in the
+ * order the events fired. An event is then either kept and replayed or heard, never both and never neither: every listener and property is on before the first
+ * replay, so an event a replayed handler fires is heard, and the recorder is stopped before it, so that event is not kept; an event that fired before the file
+ * was kept and runs once. A row that was not attached is never replayed, and one attached as a property runs only while the property still holds its function.
  */
-export function listenerFile (page: string, rows: readonly HandlerRow[]): string {
-  const list = rows.map((row) => `    [${String(row.id)}, ${JSON.stringify(row.event)}, ${String(row.window)}, function (event) {\n${row.code}\n    }]`).join(',\n')
-  const early = rows.some(isEarly)
-  return `// The on... attributes of ${page}, attached to the elements marked ${MARKER}.
+export function listenerFile (page: string, rows: readonly HandlerRow[], recorded: boolean = rows.some(isEarly)): string {
+  const list = rows.map((row) => `    [${String(row.id)}, ${JSON.stringify(row.event)}, ${String(row.window)}, function (${parametersOf(row)}) {\n${row.code}\n    }]`).join(',\n')
+  const special = rows.some((row) => row.window && (row.event === 'error' || row.event === 'beforeunload'))
+  return `// The on... attributes of ${page}, set on the elements marked ${MARKER}.
 (function () {
   var rows = [
 ${list}
   ];
-${early ? REPLAY : ''}  rows.forEach(function (row) {
-    function run (event) {
-      if (row[3].call(this, event) === false) event.preventDefault();
-    }
+${special ? CALL_WINDOW : CALL}${recorded ? KEEP : ''}  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window, for an element with no handler of that name, and
+  // it is left alone when a script of the page set one already.
+  rows.forEach(function (row) {
+    var name = 'on' + row[1];
+    function run (event) { call(row, this, event); }
     var targets = row[2] ? [window] : document.querySelectorAll('[${MARKER}="' + row[0] + '"]');
-    for (var i = 0; i < targets.length; i++) ${early ? 'attach(targets[i], row[1], run)' : 'targets[i].addEventListener(row[1], run)'};
+    for (var i = 0; i < targets.length; i++) {
+      var target = targets[i];
+      var property = !row[2] && name in target;
+      if (property && target[name] !== null) continue;
+      if (property) target[name] = row[3];
+      else target.addEventListener(row[1], run);${recorded ? '\n      attached.push({ target: target, row: row, property: property });' : ''}
+    }
   });
-${early ? STOP : ''}})();
+${recorded ? REPLAY : ''}})();
 `
 }

@@ -210,13 +210,13 @@ describe('what cannot be moved', () => {
 describe('on... attributes', () => {
   const handler = (code: string): string => `<link rel="stylesheet" href="a.css" media="print" onload="${code}">`
 
-  it('become listeners in one file per page, attached by a marker attribute, and say what is not kept', () => {
+  it('are set again in one file per page, found by a marker attribute, and say what is not kept', () => {
     const page = `<head>${handler("this.media='all'")}</head><body><button id="go" onclick="count(); return false">Go</button></body>`
     const fitted = fitPage(page, 'index.html')
     const file = fitted.files[1]
     expect(fitted.files).toHaveLength(2)
     expect(file?.path).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
-    expect(file?.text).toBe(`// The on... attributes of index.html, attached to the elements marked data-orivon-on.
+    expect(file?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on.
 (function () {
   var rows = [
     [1, "load", false, function (event) {
@@ -226,41 +226,47 @@ this.media='all'
 count(); return false
     }]
   ];
-  // What the recorder kept of the events that fired before this file ran; nothing when it did not run.
-  var recorder = window.__orivonEarlyEvents;
-  var kept = recorder ? recorder.events : [];
-  // The events kept for this element of this type, in the order they fired, taken out of the list.
-  function taken (target, type) {
-    var mine = [];
-    for (var i = 0; i < kept.length;) {
-      if (kept[i].target === target && kept[i].type === type) mine.push(kept.splice(i, 1)[0]);
-      else i++;
-    }
-    return mine;
+  // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event.
+  function call (row, target, event) {
+    if (row[3].call(target, event) === false) event.preventDefault();
   }
+  // The rows that were attached, for the events the recorder kept.
+  var attached = [];
   // The page's own to hear, as when a browser runs the attribute; it must not stop the rows that follow.
   function report (error) {
     if (typeof window.reportError === 'function') window.reportError(error);
     else setTimeout(function () { throw error; }, 0);
   }
-  // The listener goes on first, so an event a replayed handler fires at its own element is heard once and never kept for a replay.
-  function attach (target, type, run) {
-    var early = taken(target, type);
-    target.addEventListener(type, run);
-    early.forEach(function (event) {
-      try { run.call(target, event); } catch (error) { report(error); }
-    });
-  }
+  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window, for an element with no handler of that name, and
+  // it is left alone when a script of the page set one already.
   rows.forEach(function (row) {
-    function run (event) {
-      if (row[3].call(this, event) === false) event.preventDefault();
-    }
+    var name = 'on' + row[1];
+    function run (event) { call(row, this, event); }
     var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
-    for (var i = 0; i < targets.length; i++) attach(targets[i], row[1], run);
+    for (var i = 0; i < targets.length; i++) {
+      var target = targets[i];
+      var property = !row[2] && name in target;
+      if (property && target[name] !== null) continue;
+      if (property) target[name] = row[3];
+      else target.addEventListener(row[1], run);
+      attached.push({ target: target, row: row, property: property });
+    }
   });
+  var recorder = window.__orivonEarlyEvents;
   if (recorder) {
     recorder.stop();
     delete window.__orivonEarlyEvents;
+    recorder.events.forEach(function (event) {
+      for (var i = 0; i < attached.length; i++) {
+        var held = attached[i];
+        if (held.target !== event.target || held.row[1] !== event.type) continue;
+        // A handler that detached itself, or that a script of the page replaced, as the browser would have it, is not run again.
+        if (!held.property || held.target['on' + event.type] === held.row[3]) {
+          try { call(held.row, held.target, event); } catch (error) { report(error); }
+        }
+        return;
+      }
+    });
   }
 })();
 `)
@@ -268,22 +274,33 @@ count(); return false
     expect(fitted.findings).toEqual([hint('index.html', words.pageHandlersMoved(2, file?.path ?? '', EARLY_EVENTS))])
   })
 
-  it('become listeners with nothing of the recorder in the file, for a page with no handler of an event that a resource fires by itself', () => {
+  it('are set again with nothing of the recorder in the file, for a page with no handler of an event that a resource fires by itself', () => {
     const fitted = fitPage('<body><button id="go" onclick="count(); return false">Go</button></body>', 'index.html')
     expect(fitted.files).toHaveLength(1)
-    expect(fitted.files[0]?.text).toBe(`// The on... attributes of index.html, attached to the elements marked data-orivon-on.
+    expect(fitted.files[0]?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on.
 (function () {
   var rows = [
     [1, "click", false, function (event) {
 count(); return false
     }]
   ];
+  // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event.
+  function call (row, target, event) {
+    if (row[3].call(target, event) === false) event.preventDefault();
+  }
+  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window, for an element with no handler of that name, and
+  // it is left alone when a script of the page set one already.
   rows.forEach(function (row) {
-    function run (event) {
-      if (row[3].call(this, event) === false) event.preventDefault();
-    }
+    var name = 'on' + row[1];
+    function run (event) { call(row, this, event); }
     var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
-    for (var i = 0; i < targets.length; i++) targets[i].addEventListener(row[1], run);
+    for (var i = 0; i < targets.length; i++) {
+      var target = targets[i];
+      var property = !row[2] && name in target;
+      if (property && target[name] !== null) continue;
+      if (property) target[name] = row[3];
+      else target.addEventListener(row[1], run);
+    }
   });
 })();
 `)
