@@ -107,6 +107,9 @@ const parametersOf = (row: HandlerRow): string => (row.window && row.event === '
 export const rowList = (rows: readonly HandlerRow[]): string =>
   rows.map((row) => `    [${String(row.id)}, ${JSON.stringify(row.event)}, ${String(row.window)}, function (${parametersOf(row)}) {\n${row.code}\n    }]`).join(',\n')
 
+/** Whether the text of a file `listenerFile` or `earlyFile` wrote holds the rows of attributes: the handlers file that only tells the early file the body has been read holds none. */
+export const holdsRows = (text: string): boolean => text.includes('var rows = [')
+
 /** What the handlers file does for the early file: one event on the document, which the early file listens for. */
 const TELL = `document.dispatchEvent(new Event('${READ_EVENT}'));`
 

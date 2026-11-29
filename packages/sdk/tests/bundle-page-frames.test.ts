@@ -194,14 +194,14 @@ describe('what is said of a frame, an object and an embed, with the rest of a pa
   it('moves the script and the handler into their files as it always did, and says each once, in the order the page writes them', () => {
     const fitted = fitPage(PAGE, 'index.html')
     const inline = fitted.files.find((file) => file.path.includes('.inline.'))
-    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))
-    expect(fitted.files).toHaveLength(2)
+    const early = fitted.files.find((file) => file.path.includes('.early.'))
+    expect(fitted.files).toHaveLength(3)
     expect(inline?.text).toBe('d()')
-    expect(handlers?.text).toContain('e()')
+    expect(early?.text).toContain('e()')
     expect(fitted.text).toContain('<iframe srcdoc="&lt;script&gt;a()&lt;/script&gt;"></iframe>')
     expect(fitted.text).toContain('<template><iframe srcdoc="&lt;p onclick=&quot;b()&quot;&gt;"></iframe></template>')
     expect(fitted.text).toContain('<object data="pic.svg"></object>')
-    expect(fitted.findings).toEqual([frame(4, 'script'), object(5), embed(6), frame(7, 'handler'), warning('index.html', words.pageSvgScript(8)), hint('index.html', words.pageHandlersMoved(1, handlers?.path ?? ''))])
+    expect(fitted.findings).toEqual([frame(4, 'script'), object(5), embed(6), frame(7, 'handler'), warning('index.html', words.pageSvgScript(8)), hint('index.html', words.pageEarlyMoved(1, early?.path ?? ''))])
   })
 
   it('gives a second pass over its result the same bytes and the same warnings', () => {

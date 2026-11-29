@@ -164,16 +164,16 @@ describe('the files put beside a page, which hold its moved inline scripts and i
 
   it('are named from the root for the handlers file too, with each folder of the page escaped as an address is', () => {
     const result = fitted('<link rel="stylesheet" href="/a.css">', 'my docs/a#b/page.html', '<button onclick="go()">x</button>')
-    expect(result.files).toHaveLength(2)
-    expect(result.srcs).toHaveLength(2)
+    expect(result.files).toHaveLength(3)
+    expect(result.srcs).toHaveLength(3)
     for (const file of result.files) expect(result.srcs, file).toContain(`/${file.replace('my docs/a#b/', 'my%20docs/a%23b/')}`)
     expect(result.files.some((file) => file.includes('.handlers.'))).toBe(true)
   })
 
   it('are named from the root for the early file too, with each folder of the page escaped as an address is', () => {
     const result = fitted('<link rel="stylesheet" href="/a.css">', 'my docs/a#b/page.html', '<img src="a.png" onerror="go()">')
-    expect(result.files.map((file) => file.split('.')[1])).toEqual(['inline', 'early'])
-    expect(result.srcs).toHaveLength(2)
+    expect(result.files.map((file) => file.split('.')[1])).toEqual(['inline', 'early', 'handlers'])
+    expect(result.srcs).toHaveLength(3)
     for (const file of result.files) expect(result.srcs, file).toContain(`/${file.replace('my docs/a#b/', 'my%20docs/a%23b/')}`)
   })
 

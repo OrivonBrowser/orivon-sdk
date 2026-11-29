@@ -5,7 +5,6 @@
 import { createServer as createNet } from 'node:net'
 import type { Socket } from 'node:net'
 import { describe, expect, it } from 'vitest'
-import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { startDevProxy } from '../src/dev/proxy.ts'
 import { MOST_FINDINGS_OF_A_PAGE, MOST_LINES_OF_A_KIND, MOST_NEAR_PAGES, MOST_PAGES, MOST_UNREACHED, fileNamesShown, pageFindings } from '../src/dev/proxy-log.ts'
@@ -17,10 +16,11 @@ import type { Answer } from './dev-proxy-support.ts'
 
 const HTML = { 'content-type': 'text/html; charset=utf-8' }
 const IMPORT_MAP = '<!doctype html><html><head><script type="importmap">{"imports":{}}</script></head><body></body></html>'
-const HANDLER = '<!doctype html><html><head><title>t</title></head><body><button onclick="go()">x</button></body></html>'
-/** A page whose handler is for an event an element fires by itself, and one that has both kinds: the first is the early file's alone, the second has two files and two lines. */
+/** A page whose handler is the window's: the handlers file's alone, one file and one line. */
+const HANDLER = '<!doctype html><html><head><title>t</title></head><body onload="go()">x</body></html>'
+/** A page whose handler is an element's, and one that has the window's too: the first has the early file and the handlers file that only tells it the body was read, and says one line; the second says two. */
 const EARLY = '<!doctype html><html><head><title>t</title></head><body><img src="a.png" onerror="go()"></body></html>'
-const BOTH = '<!doctype html><html><head><title>t</title></head><body><img src="a.png" onerror="go()"><button onclick="go()">x</button></body></html>'
+const BOTH = '<!doctype html><html><head><title>t</title></head><body onload="go()"><img src="a.png" onerror="go()"></body></html>'
 const FINDING = words.pageImportMap(1)
 /** A page with `count` `javascript:` links, one to a line: a finding for each, with its line number. */
 const linksPage = (count: number): string =>
@@ -43,16 +43,14 @@ describe('the file a page\'s handlers were moved into, as a line names it', () =
     expect(lines).toEqual([words.findingLine(hint('/a%20b/', words.pageHandlersMoved(1, written(file))))])
   })
 
-  it('is shown the same for the early file, and for a page that has both files, one line for each', async () => {
+  it('is shown the same for the early file, which has its line though the handlers file that tells it is written beside it, and for a page whose handlers file holds the window\'s too, one line for each', async () => {
     for (const [html, kinds] of [[EARLY, ['early']], [BOTH, ['early', 'handlers']]] as const) {
       const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(html) })
       await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
       const files = fitPage(html, 'a b/index.html', { form: 'relative' }).files.map((one) => one.path)
-      expect(files).toHaveLength(kinds.length)
-      expect(lines).toEqual([
-        words.findingLine(hint('/a%20b/', words.pageEarlyMoved(1, written(files[0] as string), EARLY_EVENTS))),
-        ...kinds.slice(1).map(() => words.findingLine(hint('/a%20b/', words.pageHandlersMoved(1, written(files[1] as string)))))
-      ])
+      expect(files).toHaveLength(2)
+      const of = (kind: string): string => written(files.find((path) => path.includes(`.${kind}.`)) as string)
+      expect(lines).toEqual(kinds.map((kind) => words.findingLine(hint('/a%20b/', kind === 'early' ? words.pageEarlyMoved(1, of('early')) : words.pageHandlersMoved(1, of('handlers'))))))
     }
   })
 
@@ -96,8 +94,8 @@ describe('the file a page\'s handlers were moved into, as a line names it', () =
       if (!(before?.what ?? '').includes(' moved into ')) expect(finding).toEqual(before)
     }
     const moved = seen.find((finding) => finding.what.includes(' moved into '))
-    const file = fitted.files.find((one) => /\.handlers\./.test(one.path))?.path as string
-    expect(moved?.what).toBe(words.pageHandlersMoved(2, words.requestTarget(written(file))))
+    const file = fitted.files.find((one) => /\.early\./.test(one.path))?.path as string
+    expect(moved?.what).toBe(words.pageEarlyMoved(2, words.requestTarget(written(file))))
   })
 })
 

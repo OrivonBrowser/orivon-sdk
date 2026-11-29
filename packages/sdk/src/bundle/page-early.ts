@@ -51,7 +51,7 @@ ${CALL}${SET}  // What was set or left alone, by element and row. A WeakMap lets
     });
   }
   // An event passes the document in the capture phase before the listeners of its target, whether or not it bubbles, so the rows of its target and of each element that
-  // holds it are set in time for the browser to run them for this very event.
+  // holds it are set in time for the browser to run them for this very event. The listener is passive, so it never holds up a scroll or a touch.
   function hear (event) {
     for (var node = event.target; node; node = node.parentNode) rowsOf(node, event.type);
   }

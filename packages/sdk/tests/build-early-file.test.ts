@@ -1,6 +1,6 @@
-// `orivon-sdk build` of a page that holds a handler for an event an element fires by itself while the page is read: the early file is written into the site
-// folder beside the page, with the handlers file when the page has handlers of other events; the manifest lists them as assets, and `hash`, `check` and `pack`
-// take the folder as the build left it.
+// `orivon-sdk build` of a page that holds a handler of an element: the early file is written into the site folder beside the page, with the handlers file, which holds
+// the handlers of the window when the page has any and is otherwise the one line that tells the early file the body has been read; the manifest lists them as
+// assets, and `hash`, `check` and `pack` take the folder as the build left it.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -10,19 +10,23 @@ import { run } from './bundle-support.ts'
 vi.setConfig({ testTimeout: 60_000 })
 
 const IMAGE = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
-const page = (body: string): string => `<!doctype html>\n<html>\n<head>\n<title>x</title>\n</head>\n<body>${body}</body>\n</html>\n`
+const page = (body: string, onBody = ''): string => `<!doctype html>\n<html>\n<head>\n<title>x</title>\n</head>\n<body${onBody}>${body}</body>\n</html>\n`
 const FALLBACK = `<img src="${IMAGE}" onerror="this.src='fallback.png'">`
-const BOTH = page(`${FALLBACK}<button onclick="go()">Go</button>`)
+const BOTH = page(`${FALLBACK}<button onclick="go()">Go</button>`, ' onload="ready()"')
 
 describe('build, a page with an image that has a fallback', () => {
-  it('writes the early file and nothing else for it, tells it by its name, and counts the files that hold attributes', async () => {
+  it('writes the early file and the one line that tells it the body was read, and counts the files that hold attributes: the early file alone', async () => {
     const root = handBuilt({ 'index.html': page(FALLBACK) })
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(0)
     const files = treeOf(join(root, 'out/site'))
     const early = files.find((path) => /^index\.early\.[0-9a-f]{12}\.js$/.test(path)) ?? ''
     expect(early).not.toBe('')
-    expect(files.some((path) => /\.handlers\./.test(path))).toBe(false)
+    const handlers = files.find((path) => /^index\.handlers\.[0-9a-f]{12}\.js$/.test(path)) ?? ''
+    expect(handlers).not.toBe('')
+    const line = readFileSync(join(root, 'out/site', handlers), 'utf8')
+    expect(line).toContain("document.dispatchEvent(new Event('orivon-body-read'))")
+    expect(line).not.toContain('var rows')
     expect(readFileSync(join(root, 'out/site', early), 'utf8')).toContain("this.src='fallback.png'")
     expect(ran.out[1]).toBe('Prepared 1 page: on... attributes moved into 1 file')
     const text = readFileSync(join(root, 'out/site/index.html'), 'utf8')
@@ -30,7 +34,7 @@ describe('build, a page with an image that has a fallback', () => {
     expect(text.indexOf(`src="./${early}"`)).toBeLessThan(text.indexOf('<img'))
   })
 
-  it('writes the handlers file too for a page that holds a click handler, and counts both files', async () => {
+  it('writes the handlers file with the window\'s handler for a page that holds one, and counts both files', async () => {
     const root = handBuilt({ 'index.html': BOTH })
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(0)
@@ -39,6 +43,7 @@ describe('build, a page with an image that has a fallback', () => {
     const handlers = files.find((path) => /^index\.handlers\.[0-9a-f]{12}\.js$/.test(path)) ?? ''
     expect(early).not.toBe('')
     expect(handlers).not.toBe('')
+    expect(readFileSync(join(root, 'out/site', handlers), 'utf8')).toContain('ready()')
     expect(ran.out[1]).toBe('Prepared 1 page: on... attributes moved into 2 files')
     const text = readFileSync(join(root, 'out/site/index.html'), 'utf8')
     expect(text.indexOf(`src="./${early}"`)).toBeLessThan(text.indexOf('<img'))

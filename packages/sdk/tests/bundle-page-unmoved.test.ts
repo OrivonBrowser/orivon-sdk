@@ -183,15 +183,15 @@ describe('the three kinds together, and an ordinary script and handler beside th
   it('moves the script and the handler into their files as it always did, and says each of the three once, in the order the page writes them', () => {
     const fitted = fitPage(PAGE, 'index.html')
     const inline = fitted.files.find((file) => file.path.includes('.inline.'))
-    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))
-    expect(fitted.files).toHaveLength(2)
+    const early = fitted.files.find((file) => file.path.includes('.early.'))
+    expect(fitted.files).toHaveLength(3)
     expect(inline?.text).toBe('d()')
-    expect(handlers?.text).toContain('e()')
+    expect(early?.text).toContain('e()')
     expect(fitted.text).toContain('<svg><script>a()</script></svg>')
     expect(fitted.text).toContain('<template><script>b()</script></template>')
     expect(fitted.text).toContain('<script src="data:text/javascript,c()"></script>')
     expect(fitted.text).not.toContain('d()')
-    expect(fitted.findings).toEqual([inSvg(4), inTemplate(5), data(6), hint('index.html', words.pageHandlersMoved(1, handlers?.path ?? ''))])
+    expect(fitted.findings).toEqual([inSvg(4), inTemplate(5), data(6), hint('index.html', words.pageEarlyMoved(1, early?.path ?? ''))])
   })
 
   it('gives a second pass over its result the same bytes and the same findings', () => {

@@ -276,7 +276,7 @@ describe('the files `build` writes, run in the stand', () => {
   })
 
   it('writes the set rule once for each file, the same text: a property that reads null is assigned, a function is left alone, anything else is a listener', () => {
-    const files = run('<body><img onerror="a()"><button onclick="b()"></button></body>')
+    const files = run('<body onresize="r()"><img onerror="a()"><button onclick="b()"></button></body>')
     const rule = (text: string | undefined): string => /function set \(row, target\) \{[\s\S]*?\n  \}\n/.exec(text ?? '')?.[0] ?? ''
     expect(rule(files.early)).not.toBe('')
     expect(rule(files.early)).toBe(rule(files.handlers))

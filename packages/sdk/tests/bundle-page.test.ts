@@ -1,7 +1,6 @@
 // fitPage: one page made to fit the policy a registered site is served under. Every expectation is the exact text.
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { hint, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -207,73 +206,31 @@ describe('what cannot be moved', () => {
 describe('on... attributes', () => {
   const handler = (code: string): string => `<link rel="stylesheet" href="a.css" media="print" onload="${code}">`
 
-  it('are set again in the files of a page, found by a marker attribute, and say what is not kept: the early file for a load, the handlers file for the rest', () => {
+  it('are set again in the files of a page, found by a marker attribute, and say what is not kept: the early file holds the rows of every element, the handlers file tells it the body has been read', () => {
     const page = `<head>${handler("this.media='all'")}</head><body><button id="go" onclick="count(); return false">Go</button></body>`
     const fitted = fitPage(page, 'index.html')
     const [early, handlers] = fitted.files
     expect(fitted.files).toHaveLength(2)
     expect(early?.path).toMatch(/^index\.early\.[0-9a-f]{12}\.js$/)
     expect(handlers?.path).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
-    expect(early?.text).toBe(`// The on... attributes of index.html for the events an element fires while the page is read, set on the elements marked data-orivon-on as the first event of each passes.
+    expect(early?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on as the first event of each passes, for as long as the page lives, and on every one of them when the body has been read.
 (function () {
   var rows = [
     [1, "load", false, function (event) {
 this.media='all'
-    }]
-  ];
-  var types = ["load"];
-  // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event.
-  function call (row, target, event) {
-    if (row[3].call(target, event) === false) event.preventDefault();
-  }
-  // An element's row becomes its own event handler, as its attribute was; it is a listener for the window and for an element whose property of that name is
-  // missing or reads neither null nor a function (a form's control of that name), and it is left alone when a script of the page set a function already.
-  function set (row, target) {
-    var name = 'on' + row[1];
-    var current = !row[2] && name in target ? target[name] : undefined;
-    if (typeof current === 'function') return;
-    if (current === null) target[name] = row[3];
-    else target.addEventListener(row[1], function (event) { call(row, this, event); });
-  }
-  // What was set or left alone, by element and row: a handler that took itself off is not set again.
-  var done = [];
-  function once (row, target) {
-    for (var i = 0; i < done.length; i++) {
-      if (done[i][0] === target && done[i][1] === row) return;
-    }
-    done.push([target, row]);
-    set(row, target);
-  }
-  // A load or an error does not bubble, so only a listener on the document in the capture phase hears an element's before the element's own listeners do: a
-  // function set now is run for this event.
-  function hear (event) {
-    var target = event.target;
-    var id = target && typeof target.getAttribute === 'function' ? target.getAttribute('data-orivon-on') : null;
-    if (id === null) return;
-    rows.forEach(function (row) {
-      if (String(row[0]) === id && row[1] === event.type) once(row, target);
-    });
-  }
-  types.forEach(function (type) { document.addEventListener(type, hear, true); });
-  // The rows whose event did not come before the page was read.
-  function read () {
-    document.removeEventListener('DOMContentLoaded', read);
-    types.forEach(function (type) { document.removeEventListener(type, hear, true); });
-    rows.forEach(function (row) {
-      var targets = document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
-      for (var i = 0; i < targets.length; i++) once(row, targets[i]);
-    });
-  }
-  document.addEventListener('DOMContentLoaded', read);
-})();
-`)
-    expect(handlers?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on.
-(function () {
-  var rows = [
+    }],
     [2, "click", false, function (event) {
 count(); return false
     }]
   ];
+  var types = ["load","click"];
+  // The rows of each element, by the number of its marker.
+  var byId = new Map();
+  rows.forEach(function (row) {
+    var key = String(row[0]);
+    if (!byId.has(key)) byId.set(key, []);
+    byId.get(key).push(row);
+  });
   // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event.
   function call (row, target, event) {
     if (row[3].call(target, event) === false) event.preventDefault();
@@ -287,29 +244,77 @@ count(); return false
     if (current === null) target[name] = row[3];
     else target.addEventListener(row[1], function (event) { call(row, this, event); });
   }
-  rows.forEach(function (row) {
-    var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
-    for (var i = 0; i < targets.length; i++) set(row, targets[i]);
-  });
+  // What was set or left alone, by element and row. A WeakMap lets an element that leaves the page be collected; a copy of an element is another element, so its
+  // rows are set at its first event; a handler that took itself off (this.onclick = null) is never set again.
+  var done = new WeakMap();
+  function once (row, target) {
+    var kept = done.get(target);
+    if (kept === undefined) {
+      kept = [];
+      done.set(target, kept);
+    }
+    if (kept.indexOf(row) >= 0) return;
+    kept.push(row);
+    set(row, target);
+  }
+  // The rows of one element that carries the marker: for the events of one type, or for every type when none is given.
+  function rowsOf (target, type) {
+    var id = typeof target.getAttribute === 'function' ? target.getAttribute('data-orivon-on') : null;
+    var list = id === null ? undefined : byId.get(id);
+    if (list === undefined) return;
+    list.forEach(function (row) {
+      if (type === undefined || row[1] === type) once(row, target);
+    });
+  }
+  // An event passes the document in the capture phase before the listeners of its target, whether or not it bubbles, so the rows of its target and of each element that
+  // holds it are set in time for the browser to run them for this very event.
+  function hear (event) {
+    for (var node = event.target; node; node = node.parentNode) rowsOf(node, event.type);
+  }
+  types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
+  // Every row of every marked element that is in the page.
+  function read () {
+    var all = document.querySelectorAll('[data-orivon-on]');
+    for (var i = 0; i < all.length; i++) rowsOf(all[i]);
+  }
+  document.addEventListener('orivon-body-read', read);
+  document.addEventListener('DOMContentLoaded', read);
 })();
 `)
+    expect(handlers?.text).toBe(`// The body of index.html has been read: the early file sets its rows on every element that is in the page.
+document.dispatchEvent(new Event('orivon-body-read'));
+`)
     expect(fitted.text).toBe(`<head>${tag(early?.path ?? '')}<link rel="stylesheet" href="a.css" media="print" data-orivon-on="1">${LINK}</head><body><button id="go" data-orivon-on="2">Go</button>${tag(handlers?.path ?? '')}</body>`)
-    expect(fitted.findings).toEqual([
-      hint('index.html', words.pageEarlyMoved(1, early?.path ?? '', EARLY_EVENTS)),
-      hint('index.html', words.pageHandlersMoved(1, handlers?.path ?? ''))
-    ])
+    expect(fitted.findings).toEqual([hint('index.html', words.pageEarlyMoved(2, early?.path ?? ''))])
   })
 
-  it('are set again by the handlers file alone, for a page with no handler of an event that an element fires by itself', () => {
+  it('are set again by the early file alone for a page with only a click handler, and the handlers file is the one line that tells it the body has been read', () => {
     const fitted = fitPage('<body><button id="go" onclick="count(); return false">Go</button></body>', 'index.html')
-    expect(fitted.files).toHaveLength(1)
-    expect(fitted.files[0]?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on.
+    expect(fitted.files).toHaveLength(2)
+    expect(fitted.files[0]?.text.startsWith(`// The on... attributes of index.html, set on the elements marked data-orivon-on as the first event of each passes, for as long as the page lives, and on every one of them when the body has been read.
 (function () {
   var rows = [
     [1, "click", false, function (event) {
 count(); return false
     }]
   ];
+  var types = ["click"];
+`)).toBe(true)
+    expect(fitted.files[0]?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on as the first event of each passes, for as long as the page lives, and on every one of them when the body has been read.
+(function () {
+  var rows = [
+    [1, "click", false, function (event) {
+count(); return false
+    }]
+  ];
+  var types = ["click"];
+  // The rows of each element, by the number of its marker.
+  var byId = new Map();
+  rows.forEach(function (row) {
+    var key = String(row[0]);
+    if (!byId.has(key)) byId.set(key, []);
+    byId.get(key).push(row);
+  });
   // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event.
   function call (row, target, event) {
     if (row[3].call(target, event) === false) event.preventDefault();
@@ -323,24 +328,70 @@ count(); return false
     if (current === null) target[name] = row[3];
     else target.addEventListener(row[1], function (event) { call(row, this, event); });
   }
-  rows.forEach(function (row) {
-    var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
-    for (var i = 0; i < targets.length; i++) set(row, targets[i]);
-  });
+  // What was set or left alone, by element and row. A WeakMap lets an element that leaves the page be collected; a copy of an element is another element, so its
+  // rows are set at its first event; a handler that took itself off (this.onclick = null) is never set again.
+  var done = new WeakMap();
+  function once (row, target) {
+    var kept = done.get(target);
+    if (kept === undefined) {
+      kept = [];
+      done.set(target, kept);
+    }
+    if (kept.indexOf(row) >= 0) return;
+    kept.push(row);
+    set(row, target);
+  }
+  // The rows of one element that carries the marker: for the events of one type, or for every type when none is given.
+  function rowsOf (target, type) {
+    var id = typeof target.getAttribute === 'function' ? target.getAttribute('data-orivon-on') : null;
+    var list = id === null ? undefined : byId.get(id);
+    if (list === undefined) return;
+    list.forEach(function (row) {
+      if (type === undefined || row[1] === type) once(row, target);
+    });
+  }
+  // An event passes the document in the capture phase before the listeners of its target, whether or not it bubbles, so the rows of its target and of each element that
+  // holds it are set in time for the browser to run them for this very event.
+  function hear (event) {
+    for (var node = event.target; node; node = node.parentNode) rowsOf(node, event.type);
+  }
+  types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
+  // Every row of every marked element that is in the page.
+  function read () {
+    var all = document.querySelectorAll('[data-orivon-on]');
+    for (var i = 0; i < all.length; i++) rowsOf(all[i]);
+  }
+  document.addEventListener('orivon-body-read', read);
+  document.addEventListener('DOMContentLoaded', read);
 })();
+`)
+    expect(fitted.files[1]?.text).toBe(`// The body of index.html has been read: the early file sets its rows on every element that is in the page.
+document.dispatchEvent(new Event('orivon-body-read'));
 `)
   })
 
   it('run as the attributes ran: this is the element, event is the event, and return false cancels it', () => {
     const fitted = fitPage('<body><a id="a" href="#x" onclick="seen.push(this.id, event.type); return false" onfocus="seen.push(\'focus\')"></a></body>', 'index.html')
-    const source = fitted.files[0]?.text ?? ''
+    const early = fitted.files.find((file) => file.path.includes('.early.'))?.text ?? ''
+    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))?.text ?? ''
     const seen: unknown[] = []
     const listeners = new Map<string, (this: unknown, event: unknown) => void>()
-    const element = { id: 'a', addEventListener: (type: string, listener: (this: unknown, event: unknown) => void) => listeners.set(type, listener) }
+    let added = 0
+    const element = { id: 'a', parentNode: null, getAttribute: () => '1', addEventListener: (type: string, listener: (this: unknown, event: unknown) => void) => { added += 1; listeners.set(type, listener) } }
     const queried: string[] = []
-    const fakeDocument = { querySelectorAll: (selector: string) => { queried.push(selector); return [element] } }
-    new Function('document', 'window', 'Event', 'seen', source)(fakeDocument, {}, class {}, seen)
-    expect(queried).toEqual(['[data-orivon-on="1"]', '[data-orivon-on="1"]'])
+    const heard = new Map<string, ((event: unknown) => void)[]>()
+    const fakeDocument = {
+      addEventListener: (type: string, listener: (event: unknown) => void) => { heard.set(type, [...heard.get(type) ?? [], listener]) },
+      dispatchEvent: (event: { type: string }) => { for (const listener of heard.get(event.type) ?? []) listener(event) },
+      querySelectorAll: (selector: string) => { queried.push(selector); return [element] }
+    }
+    class FakeEvent { readonly type: string; constructor (type: string) { this.type = type } }
+    new Function('document', 'window', 'Event', 'seen', early)(fakeDocument, {}, FakeEvent, seen)
+    expect(queried).toEqual([])
+    new Function('document', 'window', 'Event', 'seen', handlers)(fakeDocument, {}, FakeEvent, seen)
+    fakeDocument.dispatchEvent({ type: 'DOMContentLoaded' })
+    expect(queried).toEqual(['[data-orivon-on]', '[data-orivon-on]'])
+    expect(added).toBe(2)
     let cancelled = 0
     listeners.get('click')?.call(element, { type: 'click', preventDefault: () => { cancelled += 1 } })
     listeners.get('focus')?.call(element, { type: 'focus', preventDefault: () => { cancelled += 10 } })
@@ -348,12 +399,16 @@ count(); return false
     expect(cancelled).toBe(1)
   })
 
-  it('go to the window for the events a <body> attribute stands for there', () => {
+  it('go to the window for the events a <body> attribute stands for there, and to the early file for the others', () => {
     const fitted = fitPage('<body onload="ready()" onclick="c()" onresize="r()">', 'index.html')
-    expect(fitted.files[0]?.text).toContain('[1, "load", true, function (event) {\nready()\n    }]')
-    expect(fitted.files[0]?.text).toContain('[1, "click", false, function (event) {\nc()\n    }]')
-    expect(fitted.files[0]?.text).toContain('[1, "resize", true, function (event) {\nr()\n    }]')
-    expect(fitted.text.startsWith(`${LINK}<body data-orivon-on="1">`)).toBe(true)
+    const early = fitted.files.find((file) => file.path.includes('.early.'))?.text ?? ''
+    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))?.text ?? ''
+    expect(handlers).toContain('[1, "load", true, function (event) {\nready()\n    }]')
+    expect(handlers).toContain('[1, "resize", true, function (event) {\nr()\n    }]')
+    expect(handlers).not.toContain('"click"')
+    expect(early).toContain('[1, "click", false, function (event) {\nc()\n    }]')
+    expect(early).not.toContain('"load"')
+    expect(fitted.text.startsWith(`${LINK}${tag(fitted.files.find((file) => file.path.includes('.early.'))?.path ?? '')}<body data-orivon-on="1">`)).toBe(true)
   })
 
   it('decode the attribute as a browser does, and leave an empty one, a name that is no event, and text in a template alone', () => {
@@ -366,13 +421,13 @@ count(); return false
 
   it('keep the handler of a script element beside the move of its text', () => {
     const fitted = fitPage('<script onerror="bad()">run()</script>', 'index.html')
-    expect(fitted.text).toBe(`${tag(fitted.files[1]?.path ?? '')}<script src="./${scriptName('index', 'run()')}" data-orivon-on="1"></script>${LINK}`)
-    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'early'])
+    expect(fitted.text).toBe(`${tag(fitted.files[1]?.path ?? '')}<script src="./${scriptName('index', 'run()')}" data-orivon-on="1"></script>${LINK}${tag(fitted.files[2]?.path ?? '')}`)
+    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'early', 'handlers'])
   })
 
   it('go at the end of the document when the page has no </body>, and where the <base> resolves', () => {
-    expect(fitPage('<p onclick="a()">x</p>\n', 'a/p.html').text).toMatch(/^<link rel="orivon-manifest" href="..\/\.well-known\/orivon\.json"><p data-orivon-on="1">x<\/p>\n<script src="\.\/p\.handlers\.[0-9a-f]{12}\.js"><\/script>\n$/)
-    expect(fitPage('<base href="/"><p onclick="a()">x</p></body>', 'a/p.html').files[0]?.path).toMatch(/^p\.handlers\./)
+    expect(fitPage('<p onclick="a()">x</p>\n', 'a/p.html').text).toMatch(/^<link rel="orivon-manifest" href="..\/\.well-known\/orivon\.json"><script src="\.\/p\.early\.[0-9a-f]{12}\.js"><\/script><p data-orivon-on="1">x<\/p>\n<script src="\.\/p\.handlers\.[0-9a-f]{12}\.js"><\/script>\n$/)
+    expect(fitPage('<base href="/"><p onclick="a()">x</p></body>', 'a/p.html').files.map((file) => file.path)).toEqual([expect.stringMatching(/^p\.early\./), expect.stringMatching(/^p\.handlers\./)])
   })
 })
 
