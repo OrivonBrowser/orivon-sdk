@@ -16,10 +16,13 @@ export interface Held {
   entry: string | null
 }
 
-/** What a request came to: the file that answers it and, when that is not the file the path names, why; a move; or a refusal. */
+/**
+ * What a request came to: the file that answers it and, when that is not the file the path names, why; a move, to the address it names and with the file that
+ * address answers with (the entry, or a folder's own index.html), and why; or a refusal.
+ */
 export type Answer =
-  | { status: 200, file: BundleFile, type: string, why: 'file' | 'root' | 'route' }
-  | { status: 302, location: string, type: string, file: BundleFile }
+  | { status: 200, file: BundleFile, type: string, why: 'file' | 'root' | 'folder' | 'route' }
+  | { status: 302, location: string, type: string, file: BundleFile, why: 'entry' | 'folder' }
   | { status: 404, reason: string }
 
 /** Any origin does: the decision reads the path of an address, and an address is the one thing a loopback server has no say in. */
@@ -52,15 +55,22 @@ export function holdSite (files: readonly BundleFile[], entry: unknown): Held {
 export function answerRequest (held: Held, url: string, headers: Headers): Answer {
   const resolved = resolveRequestPath(held.entry, held.pin, url, isNavigationRequest(new Request(BASE, { headers })))
   if (!resolved.ok) return { status: 404, reason: resolved.reason }
+  const requested = new URL(url).pathname
   if ('redirectTo' in resolved) {
-    const entry = held.files.get(resolved.redirectTo)
-    return entry === undefined ? { status: 404, reason: words.previewGone } : { status: 302, location: resolved.redirectTo, type: contentTypeFor(resolved.redirectTo), file: entry }
+    const target = resolved.destinationFile ?? resolved.redirectTo
+    const file = held.files.get(target)
+    return file === undefined ? { status: 404, reason: words.previewGone } : { status: 302, location: resolved.redirectTo, type: contentTypeFor(target), file, why: requested === '/' ? 'entry' : 'folder' }
   }
   const file = held.files.get(resolved.canonicalPath)
   if (file === undefined) return { status: 404, reason: words.previewGone }
-  const requested = new URL(url).pathname
-  const why = requested === resolved.canonicalPath ? 'file' : requested === '/' ? 'root' : 'route'
-  return { status: 200, file, type: contentTypeFor(resolved.canonicalPath), why }
+  return { status: 200, file, type: contentTypeFor(resolved.canonicalPath), why: whyOf(requested, resolved.canonicalPath) }
+}
+
+/** Why `canonical` answers `requested`: its own name, the root, the folder whose index.html it is, or no file at that address (a route, which the entry answers). */
+function whyOf (requested: string, canonical: string): 'file' | 'root' | 'folder' | 'route' {
+  if (requested === canonical) return 'file'
+  if (requested === '/') return 'root'
+  return requested.endsWith('/') && canonical === `${requested}index.html` ? 'folder' : 'route'
 }
 
 /**

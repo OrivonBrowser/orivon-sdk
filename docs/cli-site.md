@@ -50,11 +50,13 @@ orivon-sdk preview [--port <n>] [--quiet] [--config <path>]
 Serves the folder you will publish (`<out>/site` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. What it prints:
 
 ```
-Serving out/site at http://127.0.0.1:4781 the way Orivon at e45fe72ce (no release) answers an installed site
+Serving out/site at http://127.0.0.1:4781 the way Orivon at 7b536ff42 (no release) answers an installed site
 Open that address in Orivon. Ctrl+C stops it.
 It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.
 GET /  200  index.html (the entry)
 GET /inbox/42  200  index.html (the entry: no file at this path)
+GET /about/  200  about/index.html (the folder's own index.html)
+GET /about  302  about/index.html (a folder: the address moves to the one with a closing slash)
 GET /missing.js  404
 ```
 
@@ -66,13 +68,14 @@ GET /missing.js  404
 | A file the bundle holds, by its escaped path (`/app.js`, `/docs/a%20b.css`, `/.well-known/orivon.json`) | 200 with the folder's own file, byte for byte |
 | A route no file names (the last part has no `.`), when a page is loading | 200 with the entry |
 | The same route, asked by a script, a style sheet or `fetch()` | 404 |
-| A folder such as `/about/` | The same as a route: the entry, never `about/index.html` |
+| A folder that holds an `index.html`, such as `/about/` | 200 with that file, for a page load and for anything else; `/about` is sent to `/about/` (302, query kept) |
+| A folder that holds none | The same as a route: the entry for a page load, 404 for anything else |
 | A name with an extension that the folder does not hold | 404, a page load or not |
 | What the bundle leaves out: a name under a dot folder other than `.well-known/`, and the ddoc | 404 |
-| A path with a `.` or `..` part, plain or as `%2e`, or one no bundle can hold | 404 |
+| A path with a `.` or `..` part, plain or as `%2e`, or one no bundle can hold | 404, unless its last part has no `.`: a page load is then answered as a route |
 | Any method but GET and HEAD | 405 |
 
-- **A later Orivon** may answer a folder with its own `index.html`; the SDK follows when it is synced there.
+- **A folder's own `index.html`** is answered by the Orivon this SDK is synced to and by no release of Orivon yet; a release answers the folder as a route.
 - **What it reads once:** the files are walked when it starts and a file added after is not answered, so start it again after a build. A path only picks among the files it walked: `..`, a backslash, a null byte, or a file that became a link cannot reach a file outside the folder, and a folder that holds a link is refused as `hash` refuses it.
 - **Headers:** a content type by extension, `Cache-Control: no-store`, and none of the policy header an installed site is served under.
 - **Who may ask:** a request addressed to `127.0.0.1` or `localhost`; any other name gets a 403 with a sentence and no byte of a file. From another site's page, anything that is not the opening of a page (a script, an image, a `fetch`) gets the same 403, so it cannot read or probe the folder through `preview`; a page it opens, by a link, a posted form or a frame, is answered like any request (a posted form gets the 405 every method but GET and HEAD gets). A browser that sends no fetch metadata is answered whatever it asks, and other ports of this computer are not `preview`'s to guard.

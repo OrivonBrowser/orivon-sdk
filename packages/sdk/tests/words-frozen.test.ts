@@ -74,7 +74,7 @@ describe('the sentences the command line prints', () => {
 
   it('words what check says of a site that works in some places only, as it always will', () => {
     const fromRoot = 'the site opens at the root of an address, as it does in Orivon, under a name and at a subdomain gateway, and not under a path such as a gateway\'s /ipfs/<cid>/ (section Opening under a path of docs/site-frameworks.md of the SDK says what opening it there takes)'
-    const multiPage = 'each page is its own HTML file; once the site is installed in Orivon an address with no file extension is answered with the entry page, never with about/index.html, so reach the other pages by client-side navigation, or open the site by ipfs:// or a name, which serve a folder\'s index.html'
+    const multiPage = 'each page is its own HTML file; the Orivon this SDK is synced to answers a folder of an installed site with its own index.html (/about/ answers about/index.html, and /about moves to /about/), which no release of Orivon does yet: a release answers an address with no file extension with the entry page, so until one has the rule reach the other pages by client-side navigation, or open the site by ipfs:// or a name, which serve a folder\'s index.html'
     expect(words.reachFromRoot('/a.png', 7)).toBe(`this site writes its addresses from the root, the first, "/a.png", on line 7: ${fromRoot}`)
     expect(words.reachFromRootBase('/', 5)).toBe(`this site writes its addresses from the root, the first, <base href="/">, on line 5: ${fromRoot}`)
     expect(words.reachEntryRelative('./assets/app.js', 9)).toBe('the entry page loads its own scripts or style sheets by relative addresses, the first, "./assets/app.js", on line 9: an address of more than one part with no file of its own, such as /inbox/42, is answered with this page, which then asks for those files below that address (/inbox/assets/app.js) and gets none, so they do not load there; written from the root (/assets/app.js) they load at every depth (section Addresses of scripts and style sheets of docs/site-routing.md of the SDK)')
@@ -274,6 +274,8 @@ describe('the sentences preview prints', () => {
     expect(words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute)).toBe('GET /inbox/42  200  index.html (the entry: no file at this path)')
     expect(words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot)).toBe('GET /  200  index.html (the entry)')
     expect(words.previewRequest('GET', '/', 302, 'app/index.html', words.previewWhyMoved)).toBe('GET /  302  app/index.html (the entry is in a folder: the address moves there)')
+    expect(words.previewRequest('GET', '/about/', 200, 'about/index.html', words.previewWhyFolder)).toBe('GET /about/  200  about/index.html (the folder\'s own index.html)')
+    expect(words.previewRequest('GET', '/about', 302, 'about/index.html', words.previewWhyFolderMoved)).toBe('GET /about  302  about/index.html (a folder: the address moves to the one with a closing slash)')
     expect(words.previewRequest('GET', '/missing.js', 404)).toBe('GET /missing.js  404')
     expect(words.previewRequest('POST', '/', 405)).toBe('POST /  405')
     expect(words.previewRequest('GET', '/a\u0000\u00e9b', 404)).toBe('GET /a<U+0000><U+00E9>b  404')

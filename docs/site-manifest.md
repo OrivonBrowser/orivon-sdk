@@ -103,7 +103,7 @@ Scripts, style sheets and frames from another server are refused whatever the ma
 | `unregistered` | Orivon has no manifest for it: an ordinary website, or a site not added yet |
 | `refused` | A page Orivon will not speak for |
 
-`unregistered` is read from a rejection with the code `internal`, which the contracts say an app should never see: it holds for the synced Orivon and is *provisional* until Orivon gives that case a code of its own.
+`unregistered` is read from a rejection with the code `internal`, the one case the contracts name as provisional and tell an app not to switch on: it holds for the synced Orivon and is *provisional* until Orivon gives that case a code of its own.
 
 One store, three frameworks. Each re-renders when a grant changes in Settings:
 

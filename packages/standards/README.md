@@ -13,7 +13,7 @@ Everything in `src/` is copied from Orivon's own sources by the sync tool and is
 `index.ts` is written by hand; `generated/` is written by the sync's two generators. This page describes
 this repository's package today: it is not published yet.
 
-Synced from Orivon at e45fe72ce (no release)
+Synced from Orivon at 7b536ff42 (no release)
 
 The commit, and a hash of every copied and generated file, are in [`SOURCE.json`](../../SOURCE.json) at
 the repository root. If a module is wrong, the fix belongs to Orivon; the next sync brings it.

@@ -32,10 +32,26 @@ export interface Codes {
         payloadType: string
         payload: Uint8Array
         context: { chain?: string, network?: string }
+        ownIndexes?: readonly number[]
       }]
       result: {
         ok: boolean
         signature?: Uint8Array
+        reason?: 'unknown-account' | 'locked' | 'needs-setup' | 'unsupported' | 'path-not-served' | 'payload-too-large' | 'rejected' | 'not-removable' | 'failed'
+      }
+    }
+    accountOperateMany: {
+      args: [accountId: string, requests: readonly {
+        scheme: string
+        path: string
+        payloadType: string
+        payload: Uint8Array
+        context: { chain?: string, network?: string }
+        ownIndexes?: readonly number[]
+      }[]]
+      result: {
+        ok: boolean
+        signatures?: readonly Uint8Array[]
         reason?: 'unknown-account' | 'locked' | 'needs-setup' | 'unsupported' | 'path-not-served' | 'payload-too-large' | 'rejected' | 'not-removable' | 'failed'
       }
     }
@@ -1444,9 +1460,10 @@ export const CODE_META = {
     functions: {
       accountTypes: { group: 'identity', deadlineMs: 10000, coreAnswered: false, browserOnly: true, stream: false },
       accountList: { group: 'identity', deadlineMs: 10000, coreAnswered: false, browserOnly: true, stream: false },
-      accountGetKey: { group: 'identity', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
-      accountOperate: { group: 'operate', deadlineMs: 60000, coreAnswered: false, browserOnly: true, stream: false },
-      accountCipher: { group: 'cipher', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false }
+      accountGetKey: { group: 'identity', deadlineMs: undefined, coreAnswered: false, browserOnly: true, stream: false },
+      accountOperate: { group: 'operate', deadlineMs: undefined, coreAnswered: false, browserOnly: true, stream: false },
+      accountOperateMany: { group: 'operate', deadlineMs: undefined, coreAnswered: false, browserOnly: true, stream: false },
+      accountCipher: { group: 'cipher', deadlineMs: undefined, coreAnswered: false, browserOnly: true, stream: false }
     }
   },
   ADDRESS_LIST_0_1: {
@@ -1470,10 +1487,10 @@ export const CODE_META = {
       getAddresses: { group: 'addresses', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false },
       getAddressLists: { group: 'addresses', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false },
       buildTransaction: { group: 'addresses', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
-      signTransaction: { group: 'sign', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
-      signMessage: { group: 'sign', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      signTransaction: { group: 'sign', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false },
+      signMessage: { group: 'sign', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false },
       swapRefundKey: { group: 'swap-key', deadlineMs: 10000, coreAnswered: false, browserOnly: true, stream: false },
-      signSwapRefund: { group: 'swap', deadlineMs: 60000, coreAnswered: false, browserOnly: true, stream: false }
+      signSwapRefund: { group: 'swap', deadlineMs: undefined, coreAnswered: false, browserOnly: true, stream: false }
     }
   },
   BTC_NET_0_1: {
@@ -1535,11 +1552,11 @@ export const CODE_META = {
     functions: {
       getAddresses: { group: 'addresses', deadlineMs: 5000, coreAnswered: false, browserOnly: false, stream: false },
       chainId: { group: 'addresses', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
-      signMessage: { group: 'sign', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
-      signTypedData: { group: 'sign', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
-      signTransaction: { group: 'sign', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
-      signTransactions: { group: 'plan', deadlineMs: 60000, coreAnswered: false, browserOnly: true, stream: false },
-      sendSeries: { group: 'series', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
+      signMessage: { group: 'sign', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false },
+      signTypedData: { group: 'sign', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false },
+      signTransaction: { group: 'sign', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false },
+      signTransactions: { group: 'plan', deadlineMs: undefined, coreAnswered: false, browserOnly: true, stream: false },
+      sendSeries: { group: 'series', deadlineMs: undefined, coreAnswered: true, browserOnly: false, stream: false },
       seriesStatus: { group: 'series', deadlineMs: 10000, coreAnswered: true, browserOnly: false, stream: false },
       seriesCancel: { group: 'series', deadlineMs: 10000, coreAnswered: true, browserOnly: false, stream: false }
     }
@@ -1682,7 +1699,7 @@ export const CODE_META = {
     kind: 'name-resolution',
     functions: {
       resolve: { group: 'resolve', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
-      setRecord: { group: 'manage', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false }
+      setRecord: { group: 'manage', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false }
     }
   },
   NAMES_0_3: {
@@ -1701,9 +1718,9 @@ export const CODE_META = {
     kind: 'crypto',
     functions: {
       getPublicKey: { group: 'public-key', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false },
-      signEvent: { group: 'sign', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
-      nip44Encrypt: { group: 'encrypt', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
-      nip44Decrypt: { group: 'encrypt', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false }
+      signEvent: { group: 'sign', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false },
+      nip44Encrypt: { group: 'encrypt', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false },
+      nip44Decrypt: { group: 'encrypt', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false }
     }
   },
   PASSWORD_0_1: {

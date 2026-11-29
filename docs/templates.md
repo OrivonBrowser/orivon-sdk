@@ -75,7 +75,7 @@ In a folder that holds a `package.json`, `init` with no `<dir>` and no `--templa
 | [Types and codes](types-and-codes.md) | Your integration is none of the eight |
 | [The command line](cli.md) | You want every flag and exit code |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/e45fe72cedcd72a1b0931894be29e065b4084aae/docs/architecture/integrations.md), what each integration type is and supplies.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/integrations.md), what each integration type is and supplies.
 
 ---
 
