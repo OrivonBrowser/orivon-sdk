@@ -90,6 +90,33 @@ describe('check over a page full of one thing', () => {
   })
 })
 
+describe('check over a page whose handlers are in a template', () => {
+  /** The page `check` reads: it holds the link already, so the lines of the template are the lines the file shows. */
+  const pageOf = (templates: number): string =>
+    `<!doctype html>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n${Array.from({ length: templates }, () => '<template><button onclick="pick(this)">x</button></template>').join('\n')}\n<ul id="list"></ul>\n`
+  const onThePage = (out: string[]): string[] => out.filter((line) => /^(?:problem|warning|hint) index\.html/.test(line))
+
+  it('says each once, as a warning, and never as the problem that a handler outside a template is', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), pageOf(1))
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([`warning index.html: ${words.pageTemplateHandler(3, 'button', 'onclick')}`])
+    expect(problems(out)).toEqual([])
+    expect(out.filter((line) => line.includes('is inside a <template>'))).toHaveLength(1)
+    expect(code).toBe(0)
+  })
+
+  it('says three of a kind and one line for the rest, as it does for the rest of what a page repeats', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), pageOf(5))
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([
+      ...[3, 4, 5].map((line) => `warning index.html: ${words.pageTemplateHandler(line, 'button', 'onclick')}`),
+      `warning index.html: ${words.pageMore(2)}`
+    ])
+  })
+})
+
 describe('check against an Orivon that records no script policy', () => {
   it('says so once and reads no page', async () => {
     const older = loadCompat().find((entry) => entry.pagePolicy === undefined)

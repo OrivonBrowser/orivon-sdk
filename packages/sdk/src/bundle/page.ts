@@ -189,6 +189,20 @@ function takeHandlers (state: State, element: PageElement, rows: HandlerRow[], e
 }
 
 /**
+ * The `on...=` attributes inside a `<template>` are said, one warning each, and left where they are: the content of a template is inert, a script copies it into the
+ * page, and the copy holds the attribute, which the policy refuses. Moving one would take a watcher on every copy a script makes for as long as the page lives.
+ */
+function sayTemplateHandlers (state: State): void {
+  for (const element of state.page.templated) {
+    for (const [name, value] of element.attrs) {
+      if (eventOf(name) === undefined || value.trim() === '') continue
+      const at = element.spans.get(name)?.start ?? element.open?.start ?? 0
+      note(state, at, warning(state.path, words.pageTemplateHandler(state.page.lineAt(at), element.name, name)))
+    }
+  }
+}
+
+/**
  * `text`, the page at `path` from the site's root, made to fit; the files that go beside it, each with its path from the
  * site's root; and what could not be made to fit. Every change is a splice where the parser said the thing is written.
  */
@@ -234,6 +248,8 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
       if (firstEarly === undefined && early.length > taken) firstEarly = element
     }
   }
+
+  if (state.editable) sayTemplateHandlers(state)
 
   const splices: Splice[] = []
   const place = (offset: number, tag: string, rank: number): void => {

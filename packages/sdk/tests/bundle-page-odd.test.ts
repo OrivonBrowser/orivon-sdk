@@ -14,7 +14,7 @@ const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
 describe('text that only looks like a script', () => {
   it('is left alone inside a comment, a template, a textarea, a title, a style and a noscript', () => {
     const page = '<head><title><script>t()</script></title><style>/* <script>s()</script> */</style></head><body><!-- <script>c()</script> --><template><script>tpl()</script><p onclick="x()"></p></template><textarea><script>ta()</script></textarea><noscript><script>ns()</script></noscript></body>'
-    expect(fitPage(page, 'index.html')).toEqual({ text: page.replace('</head>', `${LINK}</head>`), files: [], findings: [] })
+    expect(fitPage(page, 'index.html')).toEqual({ text: page.replace('</head>', `${LINK}</head>`), files: [], findings: [warning('index.html', words.pageTemplateHandler(1, 'p', 'onclick'))] })
   })
 
   it('moves a script whose text mentions another script, and the whole text goes', () => {

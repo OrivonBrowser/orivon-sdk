@@ -262,6 +262,17 @@ All notable changes to this repository are recorded here. The format follows
   `addEventListener` before the file ran, which now runs first, since a property joins the list when it is first set; and, for the window, what is said above.
   The words of the hint of `build` changed, and the handlers file's text and name, so the `Bundle` line of a built site with a moved `on...=` attribute, change
   at the next `build`.
+- `build`, `dev` and `check` say an `on...=` attribute inside a `<template>`. The content of a template is inert, so the attribute was left where it was written
+  and nothing was said, yet a script that copies the template into the page (`template.content.cloneNode(true)`, `importNode`) makes a copy that holds it, and the
+  policy a registered site is served under refuses it: the button did nothing. Each such attribute is now one warning, with the line it is written on, the element
+  and the attribute named, saying that it stays where it is written and what to do: set the handler from the script that copies the template, with
+  `addEventListener`. Nothing is moved for it, so the page is the same bytes and no file is written; a page whose only handlers are in templates has no handlers
+  file and no early file, and one with handlers in and out of templates gets its files for the ones outside and the warnings for the ones inside. A blank value and
+  a name that is no event are not said, and an attribute on the `<template>` tag itself, which is an element of the page and not its content, is moved as any
+  element's is. Opened in Chromium, Firefox and WebKit, a page whose script copies a template that holds `onclick` and clicks the copy runs the
+  attribute when no policy is set and does not under the policy of an installed site; a handler set on a copy with `addEventListener` runs in both. A handler in markup a script writes at
+  run time (`innerHTML`, `insertAdjacentHTML`) meets the same policy and no tool can say it, since nothing in the built folder shows it; `docs/cli-site.md` and the
+  `orivon-web3site` skill say so. `readPage` lists what the content of templates holds apart from `elements`, which stays what `querySelectorAll` lists.
 - `docs/site-folder-pages.md`, Pages in folders: what Orivon answers, in `preview` and in an installed site, for a second page built as `about/index.html` (no
   framework, Astro, Nuxt, Next.js with `trailingSlash: true`, SvelteKit with `trailingSlash = 'always'`) and as `about.html` (Next.js and SvelteKit by default),
   measured by opening seven builds. A folder page shows at `/about/` and `/about` moves to it; a file page answers `/about` and `/about/` with the first page,
