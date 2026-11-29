@@ -1,10 +1,12 @@
-// What the proxy says in the log is bounded, whatever a request chooses, and a line of it is said once: a finding about a page is printed the first
-// time its line is seen and never again in a run, for twenty lines of a page at most and then once more to count the rest; the pages are the first
-// fifty the developer's own browser opens and, apart, the first twenty that anything else that is not another site's asks for, so a run prints 1,472
-// lines about pages at most and forgets none. A kind of line (a refused host, origin or fetch mode, an answer that cannot be written) is said for a
-// few different values and then once more to say that no more are; the dev server's stops are said for a few and counted apart for the developer's
-// own requests and for the rest; and a request another site's page started says nothing. The names a request chose (the path of a page, the file a
-// page's handlers were moved into) are shown as `requestTarget` shows a request, never decoded and never uncut.
+// What the proxy says in the log is bounded, whatever a request chooses, and a line about a page is said once: a finding about a page is printed the
+// first time its text is seen and never again in a run, whichever page it is about, for twenty lines of a page at most and then once more to count the
+// rest; the pages are the first fifty the developer's own browser opens and, apart, the first twenty that anything else that is not another site's asks
+// for, so a run prints 1,472 lines about pages at most and forgets none. A kind of line (a refused host, origin or fetch mode, an answer that cannot be
+// written, a connection closed while a body was sent) is said for a few different values and then once more to say that no more are; the dev server's
+// stops are said for a few and counted apart for the developer's own requests and for the rest; and a request another site's page started says
+// nothing. The names a request chose (the path of a page, the file a page's handlers were moved into) are shown as `requestTarget` shows a request,
+// never decoded and never uncut: two pages whose paths differ only after the cut are shown by the same name, and a line about one of them is not
+// said again about the other.
 import type { PageFile } from '../bundle/page.ts'
 import type { Finding } from '../findings.ts'
 import type { Asker } from '../host-guard.ts'
@@ -63,11 +65,12 @@ export function fileNamesShown (finding: Finding, files: readonly PageFile[]): F
 
 /**
  * What a run says about its pages. The findings of a page are given together, as one read of it gave them: each is said the first time its line is
- * seen, named by `shown`, the path as the request wrote it, never by the page's path (which a request writes, uncut). A page says at most `most`
- * lines and, when a read has more, one line that counts them, said once for the page; a line is said once whoever asked for the page, so what is
- * kept is at most `most` lines for each page that has a place. The first `limits.own` pages the developer's own browser opens and the first
- * `limits.near` pages anything else asks for have places, each class with one line when its places are spent, and the pages after them are counted,
- * not said. A finding for a page another site's page started loading is said nowhere and counts for nothing.
+ * seen, named by `shown`, the path as the request wrote it, never by the page's path (which a request writes, uncut). A page has at most `most`
+ * different lines and, when a read has more, one line that counts them, said once for the page; a line is said once whoever asked for the page, and
+ * once whichever page has it: the text is what is kept (`printed`), so two pages shown by the same name say it once between them, and each still has its
+ * own `most`. What is kept is at most `most` lines for each page that has a place. The first `limits.own` pages the developer's own browser opens and
+ * the first `limits.near` pages anything else asks for have places, each class with one line when its places are spent, and the pages after them are
+ * counted, not said. A finding for a page another site's page started loading is said nowhere and counts for nothing.
  */
 export function pageFindings (
   log: (line: string) => void,
@@ -76,8 +79,16 @@ export function pageFindings (
 ): (findings: readonly Finding[], shown: string, asker: Asker) => void {
   const pages = { own: new Set<string>(), near: new Set<string>() }
   const capped = { own: false, near: false }
+  /** The lines each page has, said by it or by another page that is shown by the same name; at most `most` for a page. */
   const said = new Map<string, Set<string>>()
+  /** The text of every line a run has printed about a page. */
+  const printed = new Set<string>()
   const counted = new Set<string>()
+  const print = (line: string): void => {
+    if (printed.has(line)) return
+    printed.add(line)
+    log(line)
+  }
   return (findings, shown, asker) => {
     if (asker === 'another') return
     const places = pages[asker]
@@ -98,7 +109,7 @@ export function pageFindings (
       if (lines.has(line)) continue
       if (lines.size < most) {
         lines.add(line)
-        log(line)
+        print(line)
       } else {
         const more = rest.get(finding.file) ?? new Set<string>()
         rest.set(finding.file, more.add(line))
@@ -106,7 +117,7 @@ export function pageFindings (
     }
     for (const [file, more] of rest) {
       counted.add(file)
-      log(words.devProxyPageFindingsCapped(shown, most, more.size))
+      print(words.devProxyPageFindingsCapped(shown, most, more.size))
     }
   }
 }

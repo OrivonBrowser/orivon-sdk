@@ -7,7 +7,7 @@ import type { Socket } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
 import { startDevProxy } from '../src/dev/proxy.ts'
-import { MOST_FINDINGS_OF_A_PAGE, MOST_LINES_OF_A_KIND, MOST_NEAR_PAGES, MOST_PAGES, MOST_UNREACHED, fileNamesShown, pageFindings } from '../src/dev/proxy-log.ts'
+import { MOST_FINDINGS_OF_A_PAGE, MOST_LINES_OF_A_KIND, MOST_NEAR_PAGES, MOST_PAGES, MOST_UNREACHED, boundedLines, fileNamesShown, pageFindings } from '../src/dev/proxy-log.ts'
 import type { Finding } from '../src/findings.ts'
 import { hint, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -255,6 +255,17 @@ describe('the lines that say whether the dev server answers', () => {
   })
 })
 
+describe('the connections to the dev server that closed while a body was sent', () => {
+  it('are a kind of line like the others: ten different codes are said, then one line says that no more are, and a code said already is not said again', () => {
+    const lines: string[] = []
+    const say = boundedLines((line) => lines.push(line))
+    for (let at = 0; at < MOST_LINES_OF_A_KIND * 2; at += 1) say('closed', `E${String(at)}`, words.devProxyClosedWhileSending('127.0.0.1:1', `E${String(at)}`))
+    say('closed', 'E0', words.devProxyClosedWhileSending('127.0.0.1:1', 'E0'))
+    expect(lines).toHaveLength(MOST_LINES_OF_A_KIND + 1)
+    expect(lines.at(-1)).toBe(words.devProxyKindCapped('closed', MOST_LINES_OF_A_KIND))
+  })
+})
+
 describe('the answers the proxy cannot write', () => {
   it('are said for each status and code, ten different ones at most, and then one line says that no more are', async () => {
     const sockets: Socket[] = []
@@ -366,6 +377,33 @@ describe('the findings of one page', () => {
     say(findingsOf('/p', 130), '/p', 'near')
     say(findingsOf('/p', 120), '/p', 'near')
     expect(lines).toHaveLength(first)
+    expect(new Set(lines).size).toBe(lines.length)
+  })
+
+  it('are said once in a run for pages whose paths differ only after the cut a line shows: three such pages of 21 findings print the same 20 lines and the same cap line once between them', async () => {
+    const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(linksPage(MOST_FINDINGS_OF_A_PAGE + 1)) })
+    const path = (tail: string): string => `/page-${'a'.repeat(300)}${tail}`
+    expect(words.requestTarget(path('1'))).toBe(words.requestTarget(path('2')))
+    for (const tail of ['1', '2', '3']) await ask(proxy.port, path(tail), { headers: DOCUMENT })
+    expect(new Set(lines).size).toBe(lines.length)
+    expect(lines).toHaveLength(MOST_FINDINGS_OF_A_PAGE + 1)
+    expect(lines.at(-1)).toBe(words.devProxyPageFindingsCapped(words.requestTarget(path('1')), MOST_FINDINGS_OF_A_PAGE, 1))
+    expect(lines.slice(0, MOST_FINDINGS_OF_A_PAGE).every((line) => line.startsWith(`warning ${words.requestTarget(path('1'))}: line `))).toBe(true)
+  })
+
+  it('are kept by the text of the line when two pages are shown by one name: a line the first page said is not said for the second, which has its own twenty and says the lines the first did not', () => {
+    const lines: string[] = []
+    const say = pageFindings((line) => lines.push(line))
+    const shown = '/page-...(307 chars)'
+    const range = (file: string, from: number, to: number): Finding[] => Array.from({ length: to - from + 1 }, (_, at) => warning(file, `line ${String(from + at)}: a finding`))
+    const lineAt = (at: number): string => words.findingLine(warning(shown, `line ${String(at)}: a finding`))
+    say(range('/page-1', 1, 12), shown, 'own')
+    say(range('/page-2', 7, 18), shown, 'own')
+    expect(lines).toEqual(Array.from({ length: 18 }, (_, at) => lineAt(at + 1)))
+    say(range('/page-2', 7, 40), shown, 'near')
+    expect(lines).toEqual([...Array.from({ length: 26 }, (_, at) => lineAt(at + 1)), words.devProxyPageFindingsCapped(shown, MOST_FINDINGS_OF_A_PAGE, 14)])
+    say(range('/page-1', 1, 40), shown, 'own')
+    expect(lines.slice(27)).toEqual([words.devProxyPageFindingsCapped(shown, MOST_FINDINGS_OF_A_PAGE, 20)])
     expect(new Set(lines).size).toBe(lines.length)
   })
 
