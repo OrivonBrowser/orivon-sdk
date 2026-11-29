@@ -11,6 +11,13 @@ export const devProxyAnswers = (address: string): string => `the dev server at $
 /** The dev server answered, and what it answered is one the proxy cannot write to the browser (a status line or a header that Node refuses): said in place of a dev server that did not answer. */
 export const devProxyUnwritable = (address: string, status: number, code: string): string =>
   `the dev server at ${address} answered ${String(status)}, but the proxy could not write that answer to the browser (${code}), so a 502 is sent in its place`
+/**
+ * The connection to the dev server closed while the body of a request was being sent, and no answer of the dev server had been read: a 502 in its place, said as
+ * that. A dev server that answers a body that is too large before it has read it (a 413) and closes the connection can have its answer lost with the connection,
+ * when the proxy's next write finds the connection closed before the answer is read. It is not said that the dev server did not answer: it was reached.
+ */
+export const devProxyClosedWhileSending = (address: string, code: string): string =>
+  `the dev server at ${address} closed the connection while the body of a request was being sent (${code}), so a 502 is sent in its place: if the dev server answered before it read the body (a 413 for a body that is too large), that answer was lost with the connection`
 /** Said once, in place of the findings of the pages after the first `pages`: a run prints those of the pages a developer opened first, and no more. */
 export const devProxyFindingsCapped = (pages: number): string => `the proxy has printed findings for ${counted(pages, 'page')}, so it prints no more for other pages in this run`
 /** What a kind of line the proxy prints for each different value is about, in the sentence that says the proxy prints no more of that kind. */
@@ -18,7 +25,8 @@ const KINDS = {
   host: 'requests addressed to a name that is not a loopback one, or to none',
   origin: 'WebSockets opened from another origin',
   mode: 'requests of another site\'s page that did not open a page',
-  unwritable: 'answers of the dev server that it could not write to the browser'
+  unwritable: 'answers of the dev server that it could not write to the browser',
+  closed: 'connections of the dev server that closed while the body of a request was being sent'
 } as const
 
 export type LineKind = keyof typeof KINDS

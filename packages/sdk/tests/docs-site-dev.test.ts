@@ -3,6 +3,7 @@
 // form, a frame, an object), and two limits stand (a browser that sends no fetch metadata, and the other ports of this computer).
 import { connect } from 'node:net'
 import { describe, expect, it } from 'vitest'
+import { PACED_PIECES } from '../src/dev/proxy-body.ts'
 import { MOST_FINDINGS_OF_A_PAGE, MOST_LINES_OF_A_KIND, MOST_NEAR_PAGES, MOST_PAGES, MOST_UNREACHED } from '../src/dev/proxy-log.ts'
 import { MAX_FILES, MAX_FOREIGN_FILES } from '../src/dev/proxy-store.ts'
 import { requestRefusal } from '../src/host-guard.ts'
@@ -21,8 +22,8 @@ const REFUSED = 'gets a 403 for anything it asks that is not the opening of a pa
 const ANSWERED = 'A page it opens is still answered, whatever its method: by a link, a posted form, a frame, an `<object>` or an `<embed>`, so a sign-in that returns by a posted form works during `dev`. The proxy adds no reach by this: the same request can be sent to your dev server\'s own port. It can still learn whether an address answers: a frame or an `<object>` it opens says whether it loaded.'
 const LIMITS = 'Two limits: a browser that sends no fetch metadata (`Sec-Fetch-Site`) is answered whatever it asks, and a page on another port of this computer counts as your own site\'s neighbour (`same-site`): it is answered for everything, and what the proxy finds in the pages it asks for is printed apart from yours, for twenty pages at most.'
 const OPEN = '**Open** `http://127.0.0.1:<port>`: the proxy listens on `127.0.0.1` only, so the same port under `localhost` works where `localhost` names `127.0.0.1`, and `[::1]` does not reach it. A request addressed to any other name gets a 403 with a sentence.'
-const PRINTS = '**What the proxy prints** about a page is printed once: a line is never printed twice in a run, and a page has twenty lines at most, then one line that says how many more it has (each line is named by the page\'s path as your browser asked for it: escaped, never decoded, cut at 100 characters, as is the file a moved `on...` attribute went into). That holds for the first fifty pages your own browser opens: a request that says `Sec-Fetch-Site: same-origin` or `none`. A page that a page of another site opens prints nothing. A request that says `same-site`, or nothing, has twenty pages of its own, which cannot spend yours, so a run prints 1,472 lines about pages at most. No other line is unbounded: after ten different values of one kind (a host, an origin, a fetch mode, an answer the proxy cannot write) one line says that no more are printed, and the dev server\'s stops are said twenty times for your own browser\'s requests and, counted apart, twenty times for every other request that is not another site\'s. A request that another site\'s page started and that fails on its way to the dev server prints nothing and changes nothing the proxy knows of the dev server.'
-const THE_PROXY = '**The proxy** answers `/.well-known/orivon.json` from the manifest source, read again at every request, fits each HTML page as `build` does, and passes the rest through, the hot-reload socket included. An answer your dev server gives before it has read a posted body (a 413 for one that is too large) reaches the browser as the dev server gave it, and is no stop of the dev server. The files of the pages it fitted are kept in memory (512 files, the oldest dropped first); those of a page that another site opens are kept apart, thirty-two at most, so another site\'s pages cannot push out the files of yours. A page opened at the dev server\'s own address is not fitted, so it works in Orivon only when it carries no inline script.'
+const PRINTS = '**What the proxy prints** about a page is printed once: a line is never printed twice in a run, and a page has twenty lines at most, then one line that says how many more it has (each line is named by the page\'s path as your browser asked for it: escaped, never decoded, cut at 100 characters, as is the file a moved `on...` attribute went into; two pages whose paths differ only after the cut have the same name, so a line one of them has is not printed again for the other). That holds for the first fifty pages your own browser opens: a request that says `Sec-Fetch-Site: same-origin` or `none`. A page that a page of another site opens prints nothing. A request that says `same-site`, or nothing, has twenty pages of its own, which cannot spend yours, so a run prints 1,472 lines about pages at most. No other line is unbounded: after ten different values of one kind (a host, an origin, a fetch mode, an answer the proxy cannot write, a connection that closed while a body was sent) one line says that no more are printed, and the dev server\'s stops are said twenty times for your own browser\'s requests and, counted apart, twenty times for every other request that is not another site\'s. A request that another site\'s page started and that fails on its way to the dev server prints nothing and changes nothing the proxy knows of the dev server.'
+const THE_PROXY = '**The proxy** answers `/.well-known/orivon.json` from the manifest source, read again at every request, fits each HTML page as `build` does, and passes the rest through, the hot-reload socket included. An answer your dev server gives before it has read a posted body (a 413 for one that is too large) reaches the browser as the dev server gave it when the proxy reads it before a write of the body finds the connection closed. When the write finds it closed first, the answer is lost with the connection and the browser gets a 502 that says the connection closed while the body was being sent; the log says that once for each code. Neither is a stop of your dev server. With the dev server in a process of its own, measured on one computer, under one answer in a hundred was lost (provisional: no spec holds that rate, they hold what is said of either case). The files of the pages it fitted are kept in memory (512 files, the oldest dropped first); those of a page that another site opens are kept apart, thirty-two at most, so another site\'s pages cannot push out the files of yours. A page opened at the dev server\'s own address is not fitted, so it works in Orivon only when it carries no inline script.'
 
 describe('site-dev.md on who may ask', () => {
   it('says what another site\'s page is refused and what it is still answered, and the two limits', async () => {
@@ -177,12 +178,32 @@ describe('the CHANGELOG on what `dev` prints and sends again', () => {
     expect(MOST_FINDINGS_OF_A_PAGE).toBe(20)
     expect(entry).toContain('a run prints 1,472 lines about pages at most')
     expect((MOST_PAGES + MOST_NEAR_PAGES) * (MOST_FINDINGS_OF_A_PAGE + 1) + 2).toBe(1472)
-    expect(entry).toContain('a 413 for a body that is too large) reaches the browser as the dev server gave it, for every asker and with no line')
-    expect(entry).toContain('a request with a body is still never sent again, and a connection that breaks with no answer on it is still a stop')
+    expect(entry).toContain('a 413 for a body that is too large) reaches the browser as the dev server gave it, for every asker and with no line, when the proxy reads it before a write finds the connection closed')
+    expect(entry).toContain('which is every round with the dev server in the proxy\'s own process and not every round with it in a process of its own')
+    expect(entry).toContain('a request with a body is still never sent again.')
+    expect(entry).not.toContain('is still a stop')
     expect(entry).toContain('twenty times for every other request that is not another site\'s')
     expect(entry).toContain(`kept in a store of their own (${String(MAX_FOREIGN_FILES)} files, 1 MiB)`)
     expect(entry).toContain('`127.0.0.1 or localhost`')
     expect(text.match(/- `orivon-sdk dev` says a page's findings once/g)).toHaveLength(1)
+  })
+})
+
+describe('the changelog on an answer the dev server gives early', () => {
+  const changelog = async (): Promise<string> => (await read('CHANGELOG.md')).replace(/\s+/g, ' ')
+
+  it('has one entry that says what the specs hold of it, which are not the rates, and that a line about a page is said once whichever page it is about', async () => {
+    const text = await changelog()
+    const entry = /- `orivon-sdk dev` says only what holds of an answer the dev server gives early[^]*?(?= - `|### Changed)/.exec(text)?.[0] ?? ''
+    expect(entry).not.toBe('')
+    expect(entry).toContain('the specs do not hold these numbers')
+    expect(entry).toContain('a 502 whose words say that, with one line for each code under the cap of ten values that every kind of line has, and no stop of the dev server')
+    expect(entry).toContain('a connection that breaks after the whole body was sent, with no answer on it, is still a stop')
+    expect(entry).toContain('the text of every line printed is kept')
+    expect(PACED_PIECES).toBe(16)
+    expect(entry).toContain(`The first sixteen pieces of a body are now sent a millisecond apart`)
+    expect(MOST_LINES_OF_A_KIND).toBe(10)
+    expect(text.match(/- `orivon-sdk dev` says only what holds of an answer/g)).toHaveLength(1)
   })
 })
 

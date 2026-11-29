@@ -37,6 +37,9 @@ function entryOf (manifest: Context['manifest']): string {
   return typeof entry === 'string' ? fileName(entry) ?? entry : ENTRY_PAGE
 }
 
+/** How many folders below the root the file at `path` stands: `a/b/page.html` is two. */
+const depthOf = (path: string): number => path.split('/').length - 1
+
 /** Where a server is first named, as something Orivon serves from the site's own files only, and as something the page shows. */
 interface ServerUse {
   server: Server
@@ -75,7 +78,7 @@ function entryFinding (readings: readonly FileReading[], config: Config, entry: 
   const deciding = reading.deciding ?? []
   const lost = deciding.find(({ kind, reached }) => kind === 'relative' && !reached)
   if (lost !== undefined) return [hint(entry, words.reachEntryRelative(lost.address, lost.line))]
-  return reading.builtRelative === true && deciding.length === 0 ? [hint(entry, words.reachEntryNothingTells)] : []
+  return reading.builtRelative === true && deciding.length === 0 ? [hint(entry, words.reachEntryNothingTellsAt(depthOf(entry)))] : []
 }
 
 /** `sayScripts` is false when the pages rule already says each `<script src>` of another server as a problem, so this one stays quiet about it. */
@@ -100,10 +103,10 @@ function serverFindings (servers: ReadonlyMap<string, ServerUse>, declared: read
   return found.length > MAX_SERVERS ? [...found.slice(0, MAX_SERVERS), warning(MANIFEST_PATH, words.reachMoreServers(found.length - MAX_SERVERS))] : found
 }
 
-/** The pages below the root, the files another host reads, the compressed twins and the source maps: what the file names alone say. */
-function folderFindings (all: readonly string[], files: readonly string[], sizes: { total: number, maps: number }): Finding[] {
+/** The pages below the root (not the entry page, which Orivon answers at the root), the files another host reads, the compressed twins and the source maps: what the file names alone say. */
+function folderFindings (all: readonly string[], files: readonly string[], sizes: { total: number, maps: number }, entry: string): Finding[] {
   const found: Finding[] = []
-  const pages = files.filter((file) => file.endsWith('/index.html'))
+  const pages = files.filter((file) => file.endsWith('/index.html') && file !== entry)
   if (pages[0] !== undefined) found.push(warning(pages[0], words.reachPages(pages.length, pages.slice(0, MAX_EXAMPLES))))
   const named = new Set(all)
   if (named.has(REDIRECTS)) found.push(hint(REDIRECTS, words.reachRedirects))
@@ -142,8 +145,9 @@ export function reachRules (ctx: Context): Finding[] {
       for (const name of scriptServers(decoder.decode(bytes))) if (!scriptNames.has(name)) scriptNames.set(name, file)
     }
   }
-  const found = [...rootFinding(readings), ...entryFinding(readings, ctx.config, entryOf(manifest))]
-  found.push(...folderFindings(all, files, sizes), ...serverFindings(servers, declaredServers(manifest)))
+  const entry = entryOf(manifest)
+  const found = [...rootFinding(readings), ...entryFinding(readings, ctx.config, entry)]
+  found.push(...folderFindings(all, files, sizes, entry), ...serverFindings(servers, declaredServers(manifest)))
   const names = [...scriptNames.keys()]
   const firstFile = scriptNames.get(names[0] ?? '')
   if (firstFile !== undefined) found.push(hint(firstFile, words.reachScriptHosts(names.slice(0, MAX_SCRIPT_SERVERS), Math.max(0, names.length - MAX_SCRIPT_SERVERS))))

@@ -88,6 +88,13 @@ describe('the committed trees as written', () => {
     expect(findings({ 'index.html': text })).toEqual([inline(8, 'run()'), handler(9, 'button', 'onclick'), handler(10, 'button', 'onclick'), ...said])
   })
 
+  it('says the same of an attribute inside a <template>: run the build again for one that is code, attach the handler for one that is not', () => {
+    const text = page('<script>run()</script>\n<template><button onclick="go()">go</button><button onclick="go(">bad</button></template>\n')
+    const said = fitPage(text, 'index.html').findings.filter((one) => one.level === 'warning').map((one) => warning('index.html', one.what))
+    expect(said).toEqual([warning('index.html', words.pageHandlerNotCode(9, 'button', 'onclick'))])
+    expect(findings({ 'index.html': text }, TARGET, BUILT)).toEqual([inline(8, 'run()', true), handler(9, 'button', 'onclick', true), handler(9, 'button', 'onclick'), ...said])
+  })
+
   it('names an on... attribute with its element, its event and its line, on a stylesheet link as well as a button', () => {
     expect(pageRules(over(tree('handlers')))).toEqual([handler(5, 'link', 'onload'), handler(8, 'button', 'onclick'), noLink('index.html')])
     expect(pageRules(over(tree('handlers'), TARGET, BUILT))).toEqual([handler(5, 'link', 'onload', true), handler(8, 'button', 'onclick', true)])
@@ -136,6 +143,8 @@ describe('what the rule and fitPage call a script that runs', () => {
     handler: page('<a href="#" onclick="a()">x</a>\n'),
     emptyHandler: page('<a href="#" onclick="">x</a>\n<a href="#" onmystery="a()">y</a>\n'),
     template: page('<template><script>a()</script><a onclick="a()">x</a></template>\n'),
+    declared: page('<div><template shadowrootmode="open"><a onclick="a()">x</a></template></div>\n'),
+    copied: page('<p><a onclick="a()">x<p>y\n'),
     comment: page('<!-- <script>a()</script> -->\n<textarea><script>a()</script></textarea>\n'),
     svg: page('<svg><script>a()</script><a onclick="a()"></a></svg>\n'),
     unclosed: '<!doctype html><link rel="orivon-manifest" href=".well-known/orivon.json"><script>a()'
@@ -145,6 +154,19 @@ describe('what the rule and fitPage call a script that runs', () => {
     const moved = fitPage(text, 'index.html').files.length > 0
     const said = findings({ 'index.html': text }).some((one) => one.level === 'problem')
     expect(said).toBe(moved)
+  })
+
+  it('says a handler of a template a build moves as it says any, in the order the page holds them, and one of a declared shadow root as the warning of fitPage', () => {
+    const body = '<template><b onclick="a()">a</b></template>\n<p onclick="b()">b</p>\n<div><template shadowrootmode="open"><i onclick="c()">c</i></template></div>\n'
+    expect(findings({ 'index.html': page(body) })).toEqual([
+      handler(8, 'b', 'onclick'),
+      handler(9, 'p', 'onclick'),
+      warning('index.html', words.pageShadowHandler(10, 'i', 'onclick'))
+    ])
+  })
+
+  it('says a handler of an element the parser copies once, whether it is in the page or in a template', () => {
+    expect(findings({ 'index.html': page('<p><a onclick="a()">x<p>y\n<template><p><b onclick="b()">x<p>y</template>\n') })).toEqual([handler(8, 'a', 'onclick'), handler(9, 'b', 'onclick')])
   })
 
   it('agrees on every committed page', () => {

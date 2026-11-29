@@ -5,7 +5,11 @@
 //     property, or a listener added to it, inside a capture listener is run for that same event;
 //   - once an event has been dispatched, a `load` event's `target` reads null; an `error` event's does not;
 //   - an event goes from its target up through the elements that hold it unless it is one of those that stay at their target (the load and the error of an
-//     element, the media events, a focus), and an element that is not in the page passes no event to the document.
+//     element, the media events, a focus), and an element that is not in the page passes no event to the document;
+//   - an element can hold a shadow tree, open or closed: an event leaves the tree for its host, and so reaches the document, only when it is composed (a click is, a
+//     load, an error, a change, a submit and a toggle are not), the document reads the outermost host as its target, and the path it reads (`composedPath`) holds
+//     the elements of an open tree and none of a closed one. What it models of shadow trees is the DOM standard's, and `copies/` of the proof project reads it in
+//     three engines.
 import { Script, createContext } from 'node:vm'
 import { MARKER, listenerFile } from '../src/bundle/page-handlers.ts'
 import type { HandlerRow } from '../src/bundle/page-handlers.ts'
@@ -20,16 +24,76 @@ const FLAT = new Set([
   'playing', 'waiting', 'ended', 'focus', 'blur', 'mouseenter', 'mouseleave', 'scroll', 'toggle'
 ])
 
+/** The events a browser fires that are not composed: they never leave the shadow tree their target is in. A script's `new Event(type)` is not composed either. */
+const NOT_COMPOSED = new Set([...FLAT].filter((type) => !['focus', 'blur', 'mouseenter', 'mouseleave'].includes(type)).concat(['change', 'submit', 'reset']))
+
+/** What an event goes through: an element, a shadow root, or the document. */
+export type Place = Stand | StandRoot | StandDocument
+
+/** The root of the tree a place is in: the shadow root, the document, or the top element of a tree that is in neither. */
+function rootOf (place: Place): Place {
+  let node = place
+  while (node instanceof Stand && node.parentNode !== null) node = node.parentNode
+  return node
+}
+
+/** Whether `place` is in the tree of `root`, or in one nested in it through a host. */
+function within (place: Place, root: StandRoot): boolean {
+  let top = rootOf(place)
+  while (top !== root) {
+    if (!(top instanceof StandRoot)) return false
+    top = rootOf(top.host)
+  }
+  return true
+}
+
+/** The target as a listener on `against` reads it: the host of each tree that `against` is not in, outermost last. */
+function retarget (target: Stand, against: Place): Stand {
+  let node = target
+  for (let root = rootOf(node); root instanceof StandRoot && !within(against, root); root = rootOf(node)) node = root.host
+  return node
+}
+
+/** Whether `place` is inside a closed tree that `against` is not in, so that a path read from `against` does not show it. */
+function hidden (place: Place, against: Place): boolean {
+  for (let root = rootOf(place); root instanceof StandRoot; root = rootOf(root.host)) {
+    if (root.mode === 'closed' && !within(against, root)) return true
+  }
+  return false
+}
+
 /** An event as a browser makes it, as far as the files look at it. */
 export class StandEvent {
   defaultPrevented = false
-  target: Stand | null = null
   readonly type: string
   /** Whether it goes up from its target to the elements that hold it. */
   readonly bubbles: boolean
-  constructor (type: string) {
+  /** Whether it leaves a shadow tree for the host: what a browser fires by itself is composed unless it is one of `NOT_COMPOSED`. */
+  readonly composed: boolean
+  /** The target of the dispatch, as it was dispatched at; a listener reads it retargeted (`target`). */
+  private actual: Stand | null = null
+  /** The places the dispatch goes through, target first, and the one whose listener is running. Empty outside a dispatch. */
+  private route: readonly Place[] = []
+  private at: Place | undefined
+  constructor (type: string, composed: boolean = !NOT_COMPOSED.has(type)) {
     this.type = type
     this.bubbles = !FLAT.has(type)
+    this.composed = composed
+  }
+  get target (): Stand | null { return this.actual === null || this.at === undefined ? this.actual : retarget(this.actual, this.at) }
+  set target (value: Stand | null) {
+    this.actual = value
+    this.at = undefined
+  }
+  /** The places of the path, as `composedPath` reads them while a listener runs: those inside a closed tree the listener is not in are left out. Nothing outside a dispatch. */
+  composedPath (): Place[] {
+    const at = this.at
+    return at === undefined ? [] : this.route.filter((place) => !hidden(place, at))
+  }
+  /** The dispatch says where the event is: the places it goes through and the one that is hearing it, or nothing when it is over. */
+  passing (route: readonly Place[], at: Place | undefined): void {
+    this.route = route
+    this.at = at
   }
   preventDefault (): void { this.defaultPrevented = true }
 }
@@ -75,8 +139,10 @@ export class Stand {
   readonly attributes = new Map<string, string>()
   /** The types a script assigned to an `on...` property that reads another value (see `shadow`): the assignment went nowhere. */
   readonly stray: string[] = []
-  /** The element that holds this one, or the document when it is at the top; none until it is put in a page or inside an element. */
-  parentNode: Stand | StandDocument | null = null
+  /** The element that holds this one, the shadow root it is the child of, or the document when it is at the top; none until it is put in a page or inside an element. */
+  parentNode: Stand | StandRoot | StandDocument | null = null
+  /** The shadow tree this element holds when it is open, as a script reads it; a closed one reads null. */
+  shadowRoot: StandRoot | null = null
   private document: StandDocument | undefined
   private readonly properties: readonly string[]
   private readonly listeners = new Map<string, Slot[]>()
@@ -105,6 +171,16 @@ export class Stand {
   joinPage (document: StandDocument): void {
     this.document = document
     this.parentNode ??= document
+  }
+  /** The document this element has been put in, if any. */
+  pageOf (): StandDocument | undefined { return this.document }
+  /** Whether the element is in a shadow tree, which no query of the document reaches. */
+  inShadow (): boolean { return rootOf(this) instanceof StandRoot }
+  /** A shadow tree of its own for this element: its elements go to the document, through this element, only for an event that is composed. */
+  attachShadow (mode: 'open' | 'closed'): StandRoot {
+    const root = new StandRoot(this, mode)
+    this.shadowRoot = mode === 'open' ? root : null
+    return root
   }
   hasAttribute (name: string): boolean { return this.attributes.has(name) }
   getAttribute (name: string): string | null { return this.attributes.get(name) ?? null }
@@ -139,18 +215,44 @@ export class Stand {
   }
   /**
    * The browser dispatching an event of `type` at this element: the document's capture listeners first, then the listeners of the element and, for an event that
-   * goes up, of each element that holds it, each read when the event gets there, and last the document's listeners of the bubble phase. An element that is not in the
-   * page passes nothing to the document. When the dispatch is done a `load` event has no target any more, as in Chromium; an `error` event keeps it.
+   * goes up, of each element that holds it, each read when the event gets there, and last the document's listeners of the bubble phase. The event goes through the
+   * elements that hold its target and, from a shadow root to its host, only when it is composed; an element that is not in the page, or in a tree the event does
+   * not leave, passes nothing to the document. When the dispatch is done a `load` event has no target any more, as in Chromium; an `error` event keeps it.
    */
   dispatch (type: string, event: StandEvent = new StandEvent(type)): StandEvent {
     event.target = this
-    this.document?.capture(event)
-    const path: Stand[] = [this]
-    if (event.bubbles) for (let up = this.parentNode; up instanceof Stand; up = up.parentNode) path.push(up)
-    for (const node of path) for (const slot of [...node.listeners.get(type) ?? []]) if (!slot.removed) slot.call.call(node, event)
-    if (event.bubbles) this.document?.bubble(event)
+    const route: Place[] = []
+    for (let place: Place | null = this; place !== null; place = place instanceof Stand ? place.parentNode : place instanceof StandRoot && event.composed ? place.host : null) route.push(place)
+    const page = route.find((place): place is StandDocument => place instanceof StandDocument)
+    event.passing(route, page)
+    page?.capture(event)
+    const path = event.bubbles ? route.filter((place): place is Stand => place instanceof Stand) : [this]
+    for (const node of path) {
+      event.passing(route, node)
+      for (const slot of [...node.listeners.get(type) ?? []]) if (!slot.removed) slot.call.call(node, event)
+    }
+    event.passing(route, page)
+    if (event.bubbles) page?.bubble(event)
+    event.passing([], undefined)
     if (type === 'load') event.target = null
     return event
+  }
+}
+
+/** A shadow tree: the elements an element holds apart from its children. Its parent is nothing, and an event reaches the host from it only when it is composed. */
+export class StandRoot {
+  readonly parentNode = null
+  readonly host: Stand
+  readonly mode: 'open' | 'closed'
+  constructor (host: Stand, mode: 'open' | 'closed') {
+    this.host = host
+    this.mode = mode
+  }
+  /** Puts `child` last in the tree: it is in the page when the host is, and no query of the document finds it. */
+  append (child: Stand): Stand {
+    child.parentNode = this
+    this.host.pageOf()?.connect(child)
+    return child
   }
 }
 
@@ -200,10 +302,10 @@ export class StandDocument {
     element.attributes.set(MARKER, String(id))
     return this.connect(element)
   }
-  /** Puts an element in the page: its events pass the document from now on, and a query finds it when it carries a marker. Putting it in twice changes nothing. */
+  /** Puts an element in the page: its events pass the document from now on, and a query finds it when it carries a marker and is in no shadow tree. Putting it in twice changes nothing. */
   connect (element: Stand): Stand {
     element.joinPage(this)
-    if (element.hasAttribute(MARKER) && !this.marked.includes(element)) this.marked.push(element)
+    if (element.hasAttribute(MARKER) && !element.inShadow() && !this.marked.includes(element)) this.marked.push(element)
     return element
   }
   /** The marked elements of the page in the order they were put in: those of one marker for a selector that names it, every marked one for a selector that does not. */

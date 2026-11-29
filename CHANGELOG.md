@@ -247,6 +247,34 @@ All notable changes to this repository are recorded here. The format follows
   would make the parser drop. The hint of `build` is one line for each file, so its words changed; `build` counts both files in
   its `Prepared` line; the handlers file's text and name, and the `Bundle` line of a built site with a moved `on...=` attribute, are others at the next `build`;
   `check` does not take the early file for the page's own, `preview` and `dev` serve it as they serve the others, and `isFittedFile` knows it.
+- A handler in an `on...=` attribute inside a `<template>` is moved as any element's is, and runs in a copy a script puts in the page. `build` left it where it was
+  written and warned, since a script copies the template's content into the page and the copy held the attribute the policy of an installed site refuses; the
+  early file of the entry below is the watcher that needed. The attribute leaves the tag, the element gets the marker `data-orivon-on`, and the row is the early
+  file's: a copy made with `cloneNode` or `importNode` carries the marker, and the file sets its rows as its first event passes. The file's tag stands ahead of
+  the outermost `<template>` that holds the first row when that comes before the first element of the page that holds one, since a `<script>` written inside a
+  template never runs. No place was found where a script cannot stand ahead of a template: tried in 26 places (the body, the head, a page with no `<html>`, after
+  `</body>` and `</html>`, a table and each part of it, a `<select>`, `<p>`, `<button>`, `<a>`, `<form>` and `<details>`, text and an element the parser lifts out of a
+  table, the `<foreignObject>` and `<title>` of an `<svg>`, the `<annotation-xml>` and `<mi>` of `<math>`), a script written right before a template is read as a
+  script of HTML where the template is. A template that would have none keeps the warning and moves nothing (held by a test with a reader that gives none). A
+  template that declares a shadow root (`shadowrootmode` `open` or `closed`, on it or on one that holds it) keeps its attributes where they are written, with a new
+  warning in words that are true of it: no script copies that template, the browser makes its content the shadow tree of the element that holds it while the page
+  is read, and the policy refuses the attribute there, so set the handler from a script, with `addEventListener`. The early file's `hear` now takes the elements
+  of an event's path from `event.composedPath()` (from `parentNode` when an event has none), so an element of an open shadow tree is reached for an event that leaves
+  the tree; for an element of the page itself the two are the same elements in the same order. Not reached, and said in `docs/site-policy.md`: an event that does not
+  leave a shadow tree (`load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` were measured) and a click in a closed tree. A
+  formatting element the parser makes again in a later paragraph (`<p><b onclick="a()">x<p>y`) has the place and the attributes of the tag that was written, and the
+  page is now read with that tag once: `build` stopped with `splices overlap` on such a page when the attribute was outside a
+  template, and a template held two warnings for the same tag. A copy with no place at all (`<b onclick="x()"><p>text</b>`) was warned of at line 1 inside a template. The rows of a template count in the hint of the early file, and a page that holds one has one more hint line, `pageTemplateRows`, which says how many
+  of the moved attributes are inside a `<template>`; the dev proxy prints it once for a page, whatever the count. `check` says a handler a build moves from a
+  template as it says one outside, a problem, and one of a declared shadow root as the warning. Opened in Chromium, Firefox and WebKit, three rounds each, the same
+  in all three: `/template/` of the proof project, where a script copies a template whose button holds `onclick`, puts the copy in the page and clicks it, read
+  `dtv` as written, `dv` under the policy of an installed site with nothing moved, `dv` fitted before this entry, and now reads `dtv`. A new page, `/copies/`,
+  reads `aabbcdefgijlnstvw` as written, `dv` under the policy with nothing moved and `dv` fitted before this entry, and `aabbdelsv` now: a second copy of one
+  template runs its own handler at its first and at its second event (`aabb`), the `load` and the `error` of two images of a copy put in the page (`l`, `e`), a click
+  in an open shadow tree (`s`), and the listener a script set on a button of a declared tree (`v`); not heard are the attribute of a declared tree (`w`), the same
+  copy clicked in a closed tree (`c`), the `load` and the `error` of two images, a toggle, a change and a submit in an open tree (`i`, `j`, `t`, `g`, `f`) and a click
+  made with `new Event('click')` (`n`). Every other page of the proof project reads what it read. `docs/site-policy.md`, `docs/cli-site.md` and the skill say what
+  is moved, what is left and what is not heard.
 - A handler moved out of an `on...=` attribute of an element is in place when a script fires its event while the page is read, and on a copy a script puts in the
   page. Only the events an element fires by itself were heard before the end of the body, so a script that clicked a button the page held, as
   `document.getElementById('defaultOpen').click()` at the end of a page of tabs does to open its first tab, was quicker than the handlers file, and a copy
@@ -269,7 +297,7 @@ All notable changes to this repository are recorded here. The format follows
   both hints changed. Measured the same way, a new page of the proof project, `/heard/` (a click on the child of a marked button, a handler that takes itself off, a
   function a script assigned first, a copy put in the page), reads `dkkmttz` as written, `dmz` under the policy alone and `dkmtz` fitted before this entry, and now
   `dkkmttz`; the pages of the proof project the early file was proven on read what they read. Still not heard: an event fired at a copy a script never puts in the
-  page, which nothing on the document can hear (`docs/site-policy.md` says so under what no tool says), and a handler inside a `<template>`, a warning as it was.
+  page, which nothing on the document can hear (`docs/site-policy.md` says so under what no tool says), and a handler inside a `<template>`, which the entry above moves.
   `docs/site-policy.md`, `docs/cli-site.md` and the traps page of the `orivon-web3site` skill say what is heard and what is not.
 - A handler moved out of an `on...=` attribute is the event handler of its element, as its attribute was. The files `build` and `dev` write for a page's
   `on...=` attributes now assign the row's own function to `element.onclick` (and `onerror`, `onload`, and so on), with no wrapper, where they added a
@@ -354,7 +382,7 @@ All notable changes to this repository are recorded here. The format follows
   were made inside it, so a name an attribute calls that the file also held (`rows`, `types`, `targets`, `set`, `read`, `done` or another) is the page's own, as
   it is for an attribute that stays in the page, and a row cannot read or change what the file keeps; the files' text and names change at the next `build` or `dev`. A
   value that is not code, tried as the body of a function with Node's compile-without-running (the element's handlers take `event`, the window's `onerror` takes five
-  parameters) and never run, stays where it is written, with one warning that has its line ("fix its code, or remove the attribute"), and the other attributes of the
+  parameters) and never run, stays where it is written (inside a `<template>` too), with one warning that has its line ("fix its code, or remove the attribute"), and the other attributes of the
   page are moved as they were: a value such as `go(` made the whole early file a syntax error, so no handler of the page ran, and one that closes the function and opens
   another (`}); other(); (function () {`) ran its middle part when the file ran. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three, a new
   page of the proof project, `/bad/` (a button whose attribute is not code beside one that is, both clicked while the page is read and at the window's `load`), reads
@@ -383,17 +411,19 @@ All notable changes to this repository are recorded here. The format follows
   reload on the about page at `/about/`; both say so now. The traps row of a history router said Orivon answers the entry and `fetch('/about')` answers 404: it says
   so for an address that names no file or built folder, and points at the new page for a folder. `docs/site-routing.md` says in a line what a framework writes and
   points at the new page for the rest. The frozen value that moves is the Nuxt routing line of `framework-rows-frozen.test.ts`.
-- `npm ci` installs the repository again under every npm tried, 10.5 to 12.2: `package-lock.json` held no entry for `@emnapi/core` and `@emnapi/runtime`, which
+- `npm ci` installs the repository again under every npm tried, 10.5 to 11.21 (npm 12.2 writes the same lock): `package-lock.json` held no entry for `@emnapi/core` and `@emnapi/runtime`, which
   `@rolldown/binding-wasm32-wasi` (an optional package of `rolldown`, which `vite` and so `vitest` depend on) and `@napi-rs/wasm-runtime` list, and
   stopped with `Missing: @emnapi/core@2.0.0-beta.2 from lock file`. npm 11.6.1 and 11.6.2 write a lock without what an optional package of another
-  system needs and accept it; the other versions tried, 10.5 to 12.2, refuse it. The lock is written again by npm 11.19.1: two entries added, no version moved, and
+  system needs and accept it; the other versions tried, 10.5 to 11.21, refuse it, and so does npm 12.2. The lock is written again by npm 11.19.1: two entries added, no version moved, and
   three `peer` flags those two npm versions had set on `@types/node`, `picomatch` and `vite` gone. `npm run check:lock`, in `npm run check` and a step of
   both workflows, fails with the line when an entry lists a dependency, an optional dependency or a peer that no entry holds, looked up as Node looks up
   `node_modules`, and says how to write the lock again. `CONTRIBUTING.md` installs with `npm ci` and says what the two npm versions do to the lock.
-- `docs/site-publishing.md` and the publishing page of the `orivon-web3site` skill say which part of the way from the file to a visit is now held: a spec
-  of Orivon's repository gives the CAR file `pack` wrote to a test gateway on its own computer, opens `ipfs://<CID>` in Orivon, answers the install question,
-  and finds each page, the bundle hash `build` printed and the CID `pack` printed in what Orivon recorded. They said no test had opened that file. Still
-  provisional, and said so: the file served by a pinning service or a node of your own, a name that points at the CID, and an update.
+- `docs/site-publishing.md` and the publishing page of the `orivon-web3site` skill say which part of the way from the file to a visit was tried: a first visit
+  by the address was made by hand at SDK commit bfd7dc9, no test of this repository holds it, and nothing runs it again when `pack` changes. The CAR file `pack`
+  wrote was given to a test gateway on one computer, `ipfs://<CID>` was opened in a development build of Orivon (not the commit the SDK is synced to), the
+  install question was answered, and each page, the bundle hash `build` printed and the CID `pack` printed were found in what Orivon recorded. They said no test
+  and no measurement had opened that file. Still provisional, and said so: the file served by a pinning service or a node of your own, a name that points at the
+  CID, and an update.
 - `check` and `build` read the files of a page's own that decide the form of `build`'s addresses with one reading (`decidingFiles` in `bundle/page-head.ts`,
   used by `addressFormOf` and by `check`'s entry hint), so the two cannot disagree. Only what a browser loads as the page's code or style decides: the `src` of
   a classic or module script (not a data block, an import map or speculation rules, and not a classic `nomodule` script, which a browser that reads modules
@@ -409,6 +439,16 @@ All notable changes to this repository are recorded here. The format follows
   other the files are the developer's, and the note is the one for a page's own files. A leading backslash in an address is read as a browser reads it:
   `\app.js` begins at the root, and `\\host`, `/\host` and `\/host` name another host. `docs/visitor-page.md`, `docs/site-routing.md` and `docs/site-checking.md`
   say the scripts a page runs decide, and the older entry below is corrected where this one leaves it false. No frozen value moves.
+- `check` says of an entry page and of pages in folders what Orivon does. The hint for an entry page with no file of its own said the page "loads no script or
+  style sheet of its own" of one whose inline module imports `./app.js`; it says the page loads none through a tag or an `@import`, and an import of an inline
+  module still decides nothing. Its example, an address of two parts that asks for `/inbox/orivon-gate/core.js`, is what happens for an entry at the root; for
+  an entry in a folder (`app/index.html`) the relative addresses climb one `../` more and are found at `/inbox/42`, so the hint counts from the entry's
+  folder (`reachEntryNothingTellsAt`): one folder down, an address of more than two parts, such as `/inbox/a/42`, is where they are lost. The warning "N pages
+  stand in folders" no longer counts or names the entry page, which Orivon answers at the root by a move to it. A `<base href>` that begins with a control
+  character other than a tab, a line end, a form feed or a space (`\v/docs/`, `\x01/`) was rooted for `build` and not for `check`, which then gave the entry hint
+  with nothing lost, and a scheme with a tab inside it (`ht<tab>tps:`) was a base that leaves the site for `build` and not for `check`; both read the start of an
+  address by one rule now, `addressText` in `bundle/page-head.ts`. The frozen value that moves is the entry hint of `words-frozen.test.ts`, with the row of
+  `docs/site-checking.md` that lists it.
 - The visitor page of `@orivon/site` (`gate/`) tells in every browser whether a load is itself a reload, or says it cannot, and a page nobody can see
   reloads nothing where it cannot tell. `reloaded()` reads the navigation entry; where the browser has none, the older `performance.navigation.type`
   (1 is a reload); where neither is there, or reading throws, the answer is "not known", and `release` reloads only when the load is known not to be a
@@ -636,15 +676,30 @@ All notable changes to this repository are recorded here. The format follows
   twenty such pages gave 2,400 lines again at every pass of a page on another port of this computer, once the 2,000 lines the proxy remembered
   were spent; a page now prints twenty lines and then one that says how many more it has, a run prints 1,472 lines about pages at most, and
   none is forgotten, so none is said twice. An answer the dev server gives before it has read a posted body (a 413 for a body that is too large)
-  reaches the browser as the dev server gave it, for every asker and with no line; it was a 502 and the pair "did not answer" and "answers
-  again" at every round. The body is sent one piece at a time, each after a turn of the event loop, so an answer already on its way is read
-  before a write finds the connection closed and destroys it with the answer unread; a request with a body is still never sent again, and a
-  connection that breaks with no answer on it is still a stop. The dev server's stops are said twenty times for the developer's own requests
+  reaches the browser as the dev server gave it, for every asker and with no line, when the proxy reads it before a write finds the connection
+  closed and destroys it with the answer unread, which is every round with the dev server in the proxy's own process and not every round with
+  it in a process of its own (the entry on early answers below says how often); before, it was a 502 and the pair "did not answer" and
+  "answers again" at every round of the first. The body is sent one piece at a time, each after a turn of the event loop; a request with a body
+  is still never sent again. The dev server's stops are said twenty times for the developer's own requests
   and, counted apart, twenty times for every other request that is not another site's, so a neighbour that spent its twenty leaves the
   developer's. The files of a page that another site's page opened are kept in a store of their own (32 files, 1 MiB): after 520 such
   navigations the developer's handlers file was gone and the dev server's own answer took its place. The sentences of `dev` and `preview` that
   name what the servers answer to say `127.0.0.1 or localhost`, the names a browser reaches them by, since both listen on `127.0.0.1` only (the
   guards still take `[::1]` as a name); `docs/site-dev.md`, `docs/cli-site.md` and the first-run page of the skill say the same.
+- `orivon-sdk dev` says only what holds of an answer the dev server gives early, and says a line about a page once in a run whichever page it is
+  about. A dev server that answers a posted body before it has read it (a 413 for a body that is too large) and closes the connection has its
+  answer lost when the proxy's next write finds the connection closed before the proxy read the answer: the computer holds the answer, Node has
+  read none of it, and Node gives no way to read it after the write fails. With the dev server in a process of its own (the entry above had
+  tested it in the specs' own process only) that was a 502 and the pair "did not answer" and "answers again" in 54 of 500 measured rounds
+  of 0.3 to 32 MiB, on one computer, for several ways of closing, though the dev server had been reached and had answered. The first sixteen
+  pieces of a body are now sent a millisecond apart, so the loop waits for the dev server between two writes: 5 of 760 measured rounds
+  lost the answer (the specs do not hold these numbers). What the specs hold, with the dev server in a process of its own and in the specs'
+  own, is what the proxy says whichever way a round ends: the answer as the dev server gave it, or, when the connection closed while the body
+  of a request was being sent before the answer was read, a 502 whose words say that, with one line for each code under the cap of ten values
+  that every kind of line has, and no stop of the dev server, so nothing says it answers again; a connection that breaks after the whole body
+  was sent, with no answer on it, is still a stop. A line about a page is said once in a run: the text of every line printed is kept, so two pages whose paths differ only
+  after the cut at 100 characters, which are shown by one name, say a line once between them (each still has its twenty, and the cap line is said
+  once); each said the same text, up to twenty times each, before. `docs/site-dev.md` says both.
 
 ### Changed
 

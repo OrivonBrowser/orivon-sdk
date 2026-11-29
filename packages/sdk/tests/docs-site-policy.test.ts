@@ -96,6 +96,7 @@ const SAMPLE = [
   '<img src="x.png" onload="seen()">',
   '<a href="javascript:void(0)">x</a>',
   '<template><button onclick="go()">t</button><script>window.c = 3</script></template>',
+  '<div><template shadowrootmode="open"><button onclick="go()">s</button></template></div>',
   '<svg><script>window.d = 4</script></svg>',
   '<script src="data:text/javascript,1"></script>',
   '<iframe srcdoc="<script>1</script>"></iframe>',
@@ -104,9 +105,12 @@ const SAMPLE = [
   '</body>', '</html>', ''
 ].join('\n')
 
-/** What `fitPage` says of `SAMPLE` for a thing it leaves, each as the words write it, with no line. */
+/**
+ * What `fitPage` says of `SAMPLE` for a thing it leaves, each as the words write it, with no line. The handler of a plain `<template>` is not here: it is moved, since a copy
+ * a script puts in the page carries the marker the early file reads.
+ */
 const LEFT = [
-  words.pageImportMap(0), words.pageSpeculationRules(0), words.pageJavascriptAddress(0, 'a', 'href'), words.pageTemplateHandler(0, 'button', 'onclick'),
+  words.pageImportMap(0), words.pageSpeculationRules(0), words.pageJavascriptAddress(0, 'a', 'href'), words.pageShadowHandler(0, 'button', 'onclick'),
   words.pageTemplateScript(0, 'src'), words.pageSvgScript(0), words.pageDataScript(0, 'src'), words.pageSrcdoc(0, 'script'), words.pageObject(0), words.pageEmbed(0)
 ].map(tail)
 
@@ -118,10 +122,12 @@ describe('site-policy.md, what `build` moves', () => {
     expect(names.filter((name) => name.includes('.inline.'))).toHaveLength(2)
     expect(names.filter((name) => name.includes('.handlers.'))).toHaveLength(1)
     expect(names.filter((name) => name.includes('.early.'))).toHaveLength(1)
-    for (const gone of ['window.a = 1', 'window.b = 2', '<button onclick="go()">x</button>', 'onload="seen()"']) expect(fitted.text, gone).not.toContain(gone)
+    for (const gone of ['window.a = 1', 'window.b = 2', '<button onclick="go()">x</button>', 'onload="seen()"', '<button onclick="go()">t</button>']) expect(fitted.text, gone).not.toContain(gone)
+    expect(fitted.text).toContain('<template><button data-orivon-on=')
     const early = fitted.files.find((file) => file.path.includes('.early.'))?.text ?? ''
     const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))?.text ?? ''
     for (const code of ['go()', 'seen()']) expect(early, code).toContain(code)
+    expect(early.match(/go\(\)/g)).toHaveLength(2)
     expect(handlers).not.toContain('go()')
     expect(handlers).toContain("document.dispatchEvent(new Event('orivon-body-read'))")
   })
@@ -143,6 +149,7 @@ describe('site-policy.md, what `build` moves', () => {
       ['an event fired before the page is read is missed', words.pageHandlersMoved(1, 'x.js')],
       ['when the first event of the element, or of one inside it, passes', words.pageEarlyMoved(1, 'x.js')],
       ['a copy that a script puts in the page', words.pageEarlyMoved(1, 'x.js')],
+      ['for an event that leaves', words.pageTemplateRows(1)],
       ['it still names the script element, which now has a src and no text', words.pageCurrentScript(1)],
       ['import.meta.url now names the file the script was moved to', words.pageImportMeta(1)]
     ] as const) {
@@ -164,7 +171,7 @@ describe('site-policy.md, what `build` moves', () => {
     for (const part of [
       '`build` fits every HTML page, and `dev` fits each page its proxy passes on, so that these two run:',
       '| A `<script>` of HTML with its code in the page, classic or module | Moved into a file beside the page |',
-      "| An `on...=` attribute of an element | Moved into an early file ahead of the first such element, which sets it as the element's event handler when the first event of the element, or of one inside it, passes, and on every element when the page has been read; one of the window, `<html>` or `<head>` goes into a file at the end of the body |"
+      "| An `on...=` attribute of an element, one inside a `<template>` too | Moved into an early file ahead of the first such element or of the `<template>` that holds it, which sets it as the element's event handler when the first event of the element, or of one inside it, passes, and on every element when the page has been read; one of the window, `<html>` or `<head>` goes into a file at the end of the body |"
     ]) expect(text, part).toContain(part)
     expect(await read('docs/site-dev.md')).toContain('fits each HTML page as `build` does')
   })
@@ -173,10 +180,10 @@ describe('site-policy.md, what `build` moves', () => {
 describe('site-policy.md, what `build` leaves, and says', () => {
   const fitted = fitPage(SAMPLE, 'index.html')
 
-  it('leaves each of the ten as written and says each once, with its line, as a warning', () => {
+  it('leaves each of the ten as written and says each once, with its line, as a warning, and moves the handler of a template that a script copies', () => {
     const warned = fitted.findings.filter((finding) => finding.level === 'warning').map((finding) => tail(finding.what))
     expect([...warned].sort()).toEqual([...LEFT].sort())
-    for (const kept of ['type="importmap"', 'type="speculationrules"', 'href="javascript:void(0)"', '<template><button onclick="go()">t</button><script>window.c = 3</script></template>', '<svg><script>window.d = 4</script></svg>', 'src="data:text/javascript,1"', 'srcdoc="<script>1</script>"', '<object data="a.svg">', '<embed src="a.svg">']) expect(fitted.text, kept).toContain(kept)
+    for (const kept of ['type="importmap"', 'type="speculationrules"', 'href="javascript:void(0)"', '<template><button data-orivon-on="3">t</button><script>window.c = 3</script></template>', '<div><template shadowrootmode="open"><button onclick="go()">s</button></template></div>', '<svg><script>window.d = 4</script></svg>', 'src="data:text/javascript,1"', 'srcdoc="<script>1</script>"', '<object data="a.svg">', '<embed src="a.svg">']) expect(fitted.text, kept).toContain(kept)
   })
 
   it('leaves an on...= attribute whose code does not compile where it is written, says it once as a warning with its line, and moves the attributes beside it', async () => {
@@ -216,7 +223,8 @@ describe('site-policy.md, what `build` leaves, and says', () => {
     ['use an event listener', 'pageJavascriptAddress', words.pageJavascriptAddress(1, 'a', 'href')],
     ['fix its code, or remove the attribute', 'pageHandlerNotCode', words.pageHandlerNotCode(1, 'button', 'onclick')],
     ['the policy of a registered site refuses them', 'pageSpeculationRules', words.pageSpeculationRules(1)],
-    ['set the handler from the script that copies the template, with addEventListener', 'pageTemplateHandler', words.pageTemplateHandler(1, 'button', 'onclick')],
+    ['set the handler from a script, with addEventListener', 'pageShadowHandler', words.pageShadowHandler(1, 'button', 'onclick')],
+    ['the browser makes its content the shadow tree of the element that holds it', 'pageShadowHandler', words.pageShadowHandler(1, 'button', 'onclick')],
     ["write the script in a file of the site and name it in the script's src", 'pageTemplateScript', words.pageTemplateScript(1, 'src')],
     ["write the script in a file of the site and name it in the script's href", 'pageSvgScript', words.pageSvgScript(1)],
     ['write the script in a file of the site and name that file in the src', 'pageDataScript', words.pageDataScript(1, 'src')],
@@ -227,7 +235,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
     ['close it with </script>', 'pageUnclosedScript', words.pageUnclosedScript(1)],
     ['is not valid UTF-8 text, so it was left as written', 'pageNotUtf8', words.pageNotUtf8]
   ]
-  const MOVED = ['pageHandlersMoved', 'pageEarlyMoved', 'pageCurrentScript', 'pageImportMeta']
+  const MOVED = ['pageHandlersMoved', 'pageEarlyMoved', 'pageTemplateRows', 'pageCurrentScript', 'pageImportMeta']
 
   it.each(QUOTED)('says "%s" as %s does', async (fragment, _name, said) => {
     expect(plain(section(await read(PAGE), 'What `build` leaves, and says')), 'the page lacks it').toContain(plain(fragment))
@@ -241,6 +249,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       pageMetaPolicyStrictDynamic: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyUnpatched: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyVisitor: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
+      pageTemplateHandler: 'about a template with no place for a script ahead of it, which no page was found to have: the attribute stays and this says so, so that it is never lost without a word',
       pageVisitorTwice: 'about the visitor page, which visitor-page.md says',
       pageFileTaken: 'about a file of the visitor page, which visitor-page.md says'
     }
@@ -256,7 +265,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       '| A `javascript:` address in an `href`, an `action` or a `formaction` | Refused when followed |',
       '| An `on...=` attribute whose code does not compile, such as `onclick="go("` | Never runs: no engine makes a handler of it, with the policy or without |',
       '| Speculation rules written in the page | Refused |',
-      '| An `on...=` attribute inside a `<template>` | Refused in a copy a script makes; a handler set on the copy with `addEventListener` runs |',
+      '| An `on...=` attribute inside a `<template>` that declares a shadow root (`shadowrootmode` `open` or `closed`, on the template or on one that holds it) | Refused: no script copies the template, the browser makes its content the shadow tree of the element that holds it; a handler set on it with `addEventListener` runs |',
       '| A `<script>` with its code inside a `<template>` | Refused in a copy; one that names a file of the site runs |',
       '| The code of a `<script>` of an inline `<svg>` | Refused; one that names a file of the site in `href` runs |',
       '| A `<script>` whose address is a `data:` address | Refused |',
@@ -267,11 +276,12 @@ describe('site-policy.md, what `build` leaves, and says', () => {
 })
 
 describe('site-policy.md, what no tool says, what runs, and the service worker', () => {
-  it('says the three things a script makes while the page runs, and that neither `build` nor `check` says them', async () => {
+  it('says the four things a script makes while the page runs, and that neither `build` nor `check` says them', async () => {
     const text = section(await read(PAGE), 'What no tool says')
     for (const part of [
       '| An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |',
       '| An event fired at a copy of an element (`cloneNode(true)`) that a script never puts in the page | Its `on...=` handler does not run: put the copy in the page first, or set the handler with `addEventListener` |',
+      "| An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |",
       '| A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |',
       'Nothing in the built folder shows these, so `build` and `check` say neither.'
     ]) expect(text, part).toContain(part)
@@ -315,6 +325,8 @@ describe('site-policy.md, what was not measured', () => {
       '- A `javascript:` address in the `src` of a frame or an `<embed>` or in the `data` of an `<object>`: `build` says it as any, and none was opened.',
       '- A frame with `sandbox`: `build` says its `srcdoc` as any, and none was opened.',
       "- A page's own `<meta>` policy together with the header.",
+      '- An event other than a click in a closed shadow tree: the early file reads the path the event reports, which a closed tree hides, so none is expected to be heard.',
+      '- A `<template>` that declares a shadow root where its host cannot hold one, which a browser reads as a plain template: `build` takes it as declaring one wherever it stands.',
       "- A worker asked for a wider scope than its folder (Orivon sends no `Service-Worker-Allowed` header), and what a worker's cache answers after the site is updated to a new version.",
       "- A request to another host: a worker's own `fetch` is not routed through the site's grants, and none was made."
     ]) expect(text, part).toContain(part)
@@ -330,11 +342,11 @@ describe('the pages that point at site-policy.md', () => {
     for (const match of text.matchAll(/\]\(([a-z-]+)\.md\)/g)) expect(await read(`docs/${match[1] as string}.md`), match[0]).toContain('# ')
   })
 
-  it('has site-checking.md say what `build` leaves in one sentence that links here, and cli-site.md link here from its bullet about a template', async () => {
+  it('has site-checking.md say what `build` leaves in one sentence that links here, and cli-site.md link here from its bullet about a template that declares a shadow root', async () => {
     const checking = await read('docs/site-checking.md')
     expect(section(checking, 'What `build` fixes by itself')).toContain(`What it leaves as written, and what \`check\` makes of each, is in [what Orivon runs in a page]${LEAVES}.`)
     expect(checking).not.toContain('speculation rules written in the page')
-    const bullet = (await read('docs/cli-site.md')).split('\n').find((line) => line.startsWith('- **An `on...=` attribute inside a `<template>` stays where it is written.**')) ?? ''
+    const bullet = (await read('docs/cli-site.md')).split('\n').find((line) => line.startsWith('- **An `on...=` attribute inside a `<template>` that declares a shadow root stays where it is written.**')) ?? ''
     expect(bullet).toContain(LEAVES)
   })
 

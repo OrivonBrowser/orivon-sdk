@@ -244,6 +244,14 @@ describe('more than one page', () => {
     expect(reach({ 'index.html': page(''), 'about.html': page(''), 'docs/guide.html': page('') })).toEqual([])
   })
 
+  it('leaves the entry page out, in its count and its list: Orivon moves the root to it, and it is no page that waits for a folder to be asked', () => {
+    const entryIn = (entry: string, files: Record<string, string>): Finding[] => reachRules({ manifest: { ...MANIFEST, entry }, site: memorySite(files), config: CONFIG, target: REAL, entries: TABLE, definedHere: new Set<string>() })
+    expect(entryIn('app/index.html', { 'app/index.html': page('') })).toEqual([])
+    const files = { 'app/index.html': page(''), 'about/index.html': page(''), 'docs/index.html': page('') }
+    expect(entryIn('app/index.html', files)).toEqual([warning('about/index.html', words.reachPages(2, ['about/index.html', 'docs/index.html']))])
+    expect(entryIn('index.html', { ...files, 'index.html': page('') })).toEqual([warning('about/index.html', words.reachPages(3, ['about/index.html', 'app/index.html', 'docs/index.html']))])
+  })
+
   it('reuses the sentence init says of it', () => {
     expect(words.reachPages(1, ['about/index.html'])).toBe(`1 page stands in a folder (about/index.html): ${words.MULTI_PAGE}`)
     expect(words.reachPages(5, ['a/index.html', 'b/index.html', 'c/index.html'])).toBe(`5 pages stand in folders (a/index.html, b/index.html, c/index.html, and 2 more): ${words.MULTI_PAGE}`)

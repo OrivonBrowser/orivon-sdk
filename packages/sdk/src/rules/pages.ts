@@ -6,7 +6,7 @@
 import { fitPage } from '../bundle/page.ts'
 import { compiles, eventOf, isWindowEvent } from '../bundle/page-handlers.ts'
 import { folderOf, isManifestLink, manifestHref } from '../bundle/page-head.ts'
-import { readPage } from '../bundle/page-read.ts'
+import { earlyPlaceOf, readPage } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
 import { PAGE, UTF8 } from '../bundle/tree.ts'
 import { isVisitorFile } from '../bundle/visitor.ts'
@@ -35,6 +35,8 @@ interface Found {
   /** What the finding is an instance of, so that a page full of one thing is not listed in full. */
   kind: string
   finding: Finding
+  /** Where in the page it is, so that the findings are listed in the order the page holds them. */
+  at: number
 }
 
 /** The host an address of a script names, or undefined when it is a file of the site (or no address a browser fetches from a host). */
@@ -99,7 +101,12 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
   // A build moves what it can, so a folder it wrote that still holds a script was changed after it; for a page it cannot fit, it moves nothing.
   const buildMoves = built && fit.files.length > 0
   const found: Found[] = []
-  const add = (kind: string, finding: Finding): void => { found.push({ kind, finding }) }
+  /** Whether a build moves this attribute of a page it fits: a value that is not code is left where it is written, so a folder that holds one was not changed after the build. */
+  const movedBy = (tag: string, name: string, value: string): boolean => {
+    const event = eventOf(name)
+    return buildMoves && event !== undefined && compiles({ event, window: isWindowEvent(tag, event), code: value })
+  }
+  const add = (kind: string, finding: Finding, at = Infinity): void => { found.push({ kind, finding, at }) }
   const importMaps = new Set<string>()
   let linked = false
   for (const element of page.elements) {
@@ -111,23 +118,28 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
       const kind = scriptKind(element.attrs)
       const address = element.attrs.get('src')
       if (address !== undefined) {
-        if ((kind === 'classic' || kind === 'module') && otherHostsRefused && hostOf(address) !== undefined) add('remote', problem(path, words.pageRemoteScript(line, address)))
+        if ((kind === 'classic' || kind === 'module') && otherHostsRefused && hostOf(address) !== undefined) add('remote', problem(path, words.pageRemoteScript(line, address)), open.start)
       } else if (kind === 'importmap') {
         importMaps.add(words.pageImportMap(line))
-        add('import map', problem(path, words.pageImportMap(line)))
+        add('import map', problem(path, words.pageImportMap(line)), open.start)
       } else if ((kind === 'classic' || kind === 'module') && element.close !== undefined) {
         const body = source.slice(open.end, element.close.start)
-        if (body.trim() !== '') add('inline script', problem(path, words.pageInlineScript(line, startOf(body), buildMoves)))
+        if (body.trim() !== '') add('inline script', problem(path, words.pageInlineScript(line, startOf(body), buildMoves)), open.start)
       }
     }
     for (const [name, value] of element.attrs) {
-      const event = eventOf(name)
-      if (event === undefined || value.trim() === '') continue
-      // A build leaves a value that is not code where it is written, so a folder that holds one was not changed after it.
-      const moved = buildMoves && compiles({ event, window: isWindowEvent(element.name, event), code: value })
-      add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, moved)))
+      if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, movedBy(element.name, name, value))), open.start)
     }
   }
+  // What a template holds is no script of the page, but a handler there is moved as any, since a copy carries it.
+  for (const element of page.templated) {
+    const open = element.open
+    if (open === undefined || earlyPlaceOf(element) === undefined) continue
+    for (const [name, value] of element.attrs) {
+      if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(page.lineAt(open.start), element.name, name, movedBy(element.name, name, value))), open.start)
+    }
+  }
+  found.sort((one, other) => one.at - other.at)
   // fitPage's hints describe the move it makes, which check does not; its import map warning is said above as a problem.
   for (const finding of fit.findings) {
     if (finding.level === 'warning' && !importMaps.has(finding.what)) add(finding.what.replace(/^line \d+: /, ''), finding)

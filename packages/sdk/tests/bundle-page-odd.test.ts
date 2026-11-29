@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
+import { readPage } from '../src/bundle/page-read.ts'
 import { hint, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
 import { FIXTURES } from './support.ts'
@@ -14,7 +15,17 @@ const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
 describe('text that only looks like a script', () => {
   it('is left alone inside a comment, a template, a textarea, a title, a style and a noscript', () => {
     const page = '<head><title><script>t()</script></title><style>/* <script>s()</script> */</style></head><body><!-- <script>c()</script> --><template><script>tpl()</script><p onclick="x()"></p></template><textarea><script>ta()</script></textarea><noscript><script>ns()</script></noscript></body>'
-    expect(fitPage(page, 'index.html')).toEqual({ text: page.replace('</head>', `${LINK}</head>`), files: [], findings: [warning('index.html', words.pageTemplateScript(1, 'src')), warning('index.html', words.pageTemplateHandler(1, 'p', 'onclick'))] })
+    const fitted = fitPage(page, 'index.html')
+    const early = fitted.files.find((file) => file.path.includes('.early.'))?.path ?? ''
+    const handlers = fitted.files.find((file) => file.path.includes('.handlers.'))?.path ?? ''
+    expect(fitted.files.map((file) => file.path)).toEqual([early, handlers])
+    // The handler of the <p> in the template is the one thing taken: the early file stands right ahead of the template, and the scripts and their text are untouched.
+    expect(fitted.text).toBe(page
+      .replace('</head>', `${LINK}</head>`)
+      .replace('<template>', `<script src="./${early}"></script><template>`)
+      .replace('<p onclick="x()">', '<p data-orivon-on="1">')
+      .replace('</body>', `<script src="./${handlers}"></script></body>`))
+    expect(fitted.findings).toEqual([warning('index.html', words.pageTemplateScript(1, 'src')), hint('index.html', words.pageEarlyMoved(1, early)), hint('index.html', words.pageTemplateRows(1))])
   })
 
   it('moves a script whose text mentions another script, and the whole text goes', () => {
@@ -101,5 +112,39 @@ describe('a second pass', () => {
     const first = fitPage('<script>var s = document.currentScript</script>', 'index.html')
     expect(first.findings).toEqual([hint('index.html', words.pageCurrentScript(1))])
     expect(fitPage(first.text, 'index.html').findings).toEqual([])
+  })
+})
+
+describe('an element the parser copies', () => {
+  // A formatting element still open when a paragraph starts (`<b>` before the second `<p>`) is made again in the new paragraph, from the same tag: the copy has the
+  // place and the attributes of the tag that was written, and the source holds that tag once.
+  const HEAD = `<!doctype html>\n<html><head><title>t</title>${LINK}</head>\n<body>\n`
+
+  it('is read once, whether it is in the page or in the content of a template', () => {
+    const page = readPage(`${HEAD}<p><b onclick="a()">x<p>y</p><template><p><i onclick="b()">x<p>y</template>\n</body></html>\n`)
+    expect(page.elements.filter((element) => element.name === 'b')).toHaveLength(1)
+    expect(page.templated.filter((element) => element.name === 'i')).toHaveLength(1)
+    expect(page.elements.filter((element) => element.name === 'p')).toHaveLength(2)
+  })
+
+  it('has its attribute moved once, from the tag that was written: one marker, one row, and no two edits of the same bytes', () => {
+    const page = `${HEAD}<p><b onclick="a()">x<p>y</p>\n</body></html>\n`
+    const fitted = fitPage(page, 'index.html')
+    const early = fitted.files.find((file) => file.path.includes('.early.'))
+    expect(fitted.text).toContain(`<p><script src="./${early?.path ?? ''}"></script><b data-orivon-on="1">x<p>y</p>`)
+    expect(fitted.text).not.toContain('onclick')
+    expect(early?.text.match(/\[\d+, "click"/g)).toEqual(['[1, "click"'])
+    expect(fitted.findings).toEqual([hint('index.html', words.pageEarlyMoved(1, early?.path ?? ''))])
+    expect(fitPage(fitted.text, 'index.html').findings).toEqual([])
+  })
+
+  it('has its attribute in a template moved once as well, and said once when the template declares a shadow root', () => {
+    const inside = (open: string, close: string): string => `${HEAD}${open}<p><b onclick="a()">x<p>y${close}\n</body></html>\n`
+    const moved = fitPage(inside('<template>', '</template>'), 'index.html')
+    expect(moved.text).toContain('<template><p><b data-orivon-on="1">x<p>y</template>')
+    expect(moved.findings.map((finding) => finding.level)).toEqual(['hint', 'hint'])
+    const declared = fitPage(inside('<div><template shadowrootmode="open">', '</template></div>'), 'index.html')
+    expect(declared.files).toEqual([])
+    expect(declared.findings).toEqual([warning('index.html', words.pageShadowHandler(4, 'b', 'onclick'))])
   })
 })

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { earlyFile } from '../src/bundle/page-early.ts'
 import { MARKER, READ_EVENT, eventOf, isEarly, isWindowEvent, listenerFile, noPlaceAhead } from '../src/bundle/page-handlers.ts'
-import { RECORD, StandPage, rowOf } from './page-stand.ts'
+import { RECORD, StandEvent, StandPage, rowOf } from './page-stand.ts'
 import type { Stand } from './page-stand.ts'
 
 const held = (element: Stand): Record<string, unknown> => element as unknown as Record<string, unknown>
@@ -208,6 +208,96 @@ describe('the early file', () => {
     const odd = page.element(1)
     Object.assign(odd, { getAttribute: undefined })
     expect(() => odd.dispatch('load')).not.toThrow()
+    expect(page.seen).toHaveLength(0)
+  })
+})
+
+describe('the early file and an element of a shadow tree', () => {
+  /** A host in the page with a shadow tree of the mode, and a copy of a marked element put in the tree: an element in no page of its own, which a query of the document never finds. */
+  function treeOf (page: StandPage, mode: 'open' | 'closed', marker = 1): { host: Stand, copy: Stand } {
+    const host = page.element()
+    const copy = host.attachShadow(mode).append(page.element(marker, { detached: true }))
+    return { host, copy }
+  }
+
+  it('sets the row of a copy put in an open tree as the first event that leaves the tree passes, and the browser runs it for that event and for each later one', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click')])
+    const { copy } = treeOf(page, 'open')
+    const first = copy.dispatch('click')
+    const second = copy.dispatch('click')
+    expect(page.seen.map((ran) => ran.event)).toEqual([first, second])
+    expect(page.seen.map((ran) => ran.this)).toEqual([copy, copy])
+    expect(page.seen.map((ran) => ran.target)).toEqual([copy, copy])
+  })
+
+  it('sets the rows of every element of the path that carries a marker, the ones inside the tree, the host and the ones that hold it', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click', RECORD, 1), rowOf('click', RECORD, 2), rowOf('click', RECORD, 3)])
+    const holder = page.element(3)
+    const host = holder.append(page.element(2))
+    const copy = host.attachShadow('open').append(page.element(1, { detached: true }))
+    copy.dispatch('click')
+    expect(page.seen.map((ran) => ran.this)).toEqual([copy, host, holder])
+    expect(page.seen.map((ran) => ran.target)).toEqual([copy, host, host])
+  })
+
+  it('hears nothing of an event that stays in the tree: the row is not set, nothing runs, and neither the end of the body nor DOMContentLoaded reaches into the tree', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click'), rowOf('change', RECORD, 1)])
+    const { copy } = treeOf(page, 'open')
+    copy.dispatch('click', new StandEvent('click', false))
+    copy.dispatch('change')
+    page.runTell()
+    page.readParsed()
+    expect(page.seen).toHaveLength(0)
+    expect(held(copy).onclick).toBeNull()
+    expect(held(copy).onchange).toBeNull()
+  })
+
+  it('runs a row only from the first event that leaves the tree: what came before it was missed, and what comes after it is run', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click')])
+    const { copy } = treeOf(page, 'open')
+    copy.dispatch('click', new StandEvent('click', false))
+    expect(page.seen).toHaveLength(0)
+    const leaving = copy.dispatch('click')
+    const after = copy.dispatch('click', new StandEvent('click', false))
+    expect(page.seen.map((ran) => ran.event)).toEqual([leaving, after])
+  })
+
+  it('does not reach an element of a closed tree, for any event, and the row of its host is set by an event inside the tree with the host as the target', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click', RECORD, 1), rowOf('click', RECORD, 2)])
+    const { host, copy } = treeOf(page, 'closed')
+    host.attributes.set('data-orivon-on', '2')
+    const fired = copy.dispatch('click')
+    expect(held(copy).onclick).toBeNull()
+    expect(page.seen.map((ran) => ran.this)).toEqual([host])
+    expect(page.seen[0]?.target).toBe(host)
+    expect(page.seen[0]?.event).toBe(fired)
+  })
+
+  it('reads the path from the event when it has one, and walks parentNode from its target when it has none: the same elements for an element of the page', () => {
+    for (const path of [true, false]) {
+      const page = new StandPage()
+      page.runEarly([rowOf('click', RECORD, 1), rowOf('click', RECORD, 2)])
+      const outer = page.element(1)
+      const inner = outer.append(page.element(2))
+      const event = new StandEvent('click')
+      if (!path) Object.defineProperty(event, 'composedPath', { value: undefined })
+      inner.dispatch('click', event)
+      expect(page.seen.map((ran) => ran.this), `with a path: ${String(path)}`).toEqual([inner, outer])
+    }
+  })
+
+  it('walks from the target alone for an event that has no path, which is the host for a tree: nothing inside it', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click')])
+    const { copy } = treeOf(page, 'open')
+    const event = new StandEvent('click')
+    Object.defineProperty(event, 'composedPath', { value: undefined })
+    copy.dispatch('click', event)
     expect(page.seen).toHaveLength(0)
   })
 })

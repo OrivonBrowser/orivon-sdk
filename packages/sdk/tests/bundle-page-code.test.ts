@@ -149,3 +149,14 @@ describe('the code of an attribute the check never runs', () => {
     expect(fitted.text).toContain('<button data-orivon-on="1">a</button>')
   })
 })
+
+describe('an on... attribute whose code does not compile, inside a <template>', () => {
+  it('stays where it is written and is said as any other is, and the handler beside it in the template is moved', () => {
+    const fitted = fitPage('<!doctype html>\n<html><head><title>t</title></head>\n<body>\n<template id="row"><button id="a" onclick="go(">a</button><button id="b" onclick="good()">b</button></template>\n</body></html>\n', 'index.html')
+    expect(fitted.text).toContain('<button id="a" onclick="go(">a</button>')
+    expect(fitted.text).not.toContain('onclick="good()"')
+    expect(early(fitted)).toContain('good()')
+    expect(early(fitted)).not.toContain('go(\n')
+    expect(fitted.findings.filter((finding) => finding.level === 'warning')).toEqual([said(4)])
+  })
+})
