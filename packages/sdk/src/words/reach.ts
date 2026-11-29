@@ -18,9 +18,18 @@ export const reachFromRootBase = (href: string, line: number): string => fromRoo
 /** The other side: the entry page names its own scripts or style sheets relatively, which an address of more than one part answered with the entry cannot find. */
 export const reachEntryRelative = (address: string, line: number): string =>
   `the entry page loads its own scripts or style sheets by relative addresses, the first, ${shown(address)}, on line ${String(line)}: an address of more than one part with no file of its own, such as /inbox/42, is answered with this page, which then asks for those files below that address (/inbox/assets/app.js) and gets none, so they do not load there; written from the root (/assets/app.js) they load at every depth (section Addresses of scripts and style sheets of docs/site-routing.md of the SDK)`
-/** The entry page loads no script or style sheet of its own to follow (one a browser runs or applies, and the site's), so the addresses `build` wrote into it are relative, and an address of more than one part answered with it asks for those files below that address. */
-export const reachEntryNothingTells =
-  'the entry page loads no script or style sheet of its own, so the addresses build wrote into it (the two script tags that name orivon-gate/, the link to the manifest, the files its inline scripts moved into) are relative: an address of more than one part with no file of its own, such as /inbox/42, is answered with this page, which then asks for those files below that address (/inbox/orivon-gate/core.js) and gets none, so they do not load there; <base href="/"> as the first thing in <head> says the site stands at the root of its address, and build then writes them from the root (section Addresses of scripts and style sheets of docs/site-routing.md of the SDK)'
+/**
+ * The entry page loads no script or style sheet of its own through a tag or an `@import` (one a browser runs or applies, and the site's), so the addresses `build` wrote
+ * into it are relative; what an inline script imports decides nothing. `depth` is how many folders the entry stands below the root: those addresses climb that
+ * many `../`, so they hold at an address of `depth + 1` parts or fewer and are lost at one with more, which Orivon answers with the entry. The example is the
+ * shortest such address, and the file it asks for is the same at every depth.
+ */
+export const reachEntryNothingTellsAt = (depth: number): string => {
+  const parts = depth + 1
+  return `the entry page loads no script or style sheet of its own through a tag or an @import, so the addresses build wrote into it (the two script tags that name orivon-gate/, the link to the manifest, the files its inline scripts moved into) are relative: an address of more than ${parts === 1 ? 'one part' : `${String(parts)} parts`} with no file of its own, such as /inbox/${'a/'.repeat(depth)}42, is answered with this page, which then asks for those files below that address (/inbox/orivon-gate/core.js) and gets none, so they do not load there; <base href="/"> as the first thing in <head> says the site stands at the root of its address, and build then writes them from the root (section Addresses of scripts and style sheets of docs/site-routing.md of the SDK)`
+}
+/** The same hint for an entry at the root of the site, where the example is `/inbox/42`. */
+export const reachEntryNothingTells = reachEntryNothingTellsAt(0)
 
 /** The pages that stand in folders: how many, the first few, and what Orivon does with their addresses. */
 export const reachPages = (count: number, examples: readonly string[]): string => {

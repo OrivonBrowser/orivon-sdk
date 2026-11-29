@@ -97,6 +97,13 @@ describe('an entry page with no file of its own for what build wrote to follow',
     expect(check({ ...page(`${TAGS}${LINK}<script src="https://cdn.example/a.js"></script>`), ...GATE }).filter((found) => found.what === words.reachEntryNothingTells)).toHaveLength(1)
   })
 
+  it.each(['./app.js', '/app.js'])('says the page loads none through a tag or an @import when an inline module imports "%s", and lets no import decide the form', (specifier) => {
+    const found = check({ ...page(`${TAGS}${LINK}<script type="module">import "${specifier}"</script>`), ...GATE, 'app.js': '' }).filter((one) => one.what === words.reachEntryNothingTells)
+    expect(found).toEqual(HINT)
+    expect(found[0]?.what).toContain('loads no script or style sheet of its own through a tag or an @import, so')
+    expect(found[0]?.what, 'an import of an inline module is a file the page loads').not.toContain('loads no script or style sheet of its own, so')
+  })
+
   it('is said for the entry page only, once for the site, in a project with a build', () => {
     const files = { ...page(`${TAGS}${LINK}`), ...page(`${tagsAt('../')}${linkAt('../')}`, 'docs/guide.html'), ...GATE }
     expect(check(files).filter((found) => found.what === words.reachEntryNothingTells).map((found) => found.file)).toEqual(['index.html'])
