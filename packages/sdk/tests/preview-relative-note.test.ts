@@ -5,7 +5,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as words from '../src/words.ts'
-import { built, pagesBuilt, treeOf } from './build-support.ts'
+import { ENV, built, handBuilt, pagesBuilt, treeOf } from './build-support.ts'
+import { run } from './bundle-support.ts'
 import { NAVIGATION, ask, previewCopy, start, text } from './preview-support.ts'
 
 const NOTE = words.previewRelativeFiles('app.js')
@@ -118,6 +119,16 @@ describe('preview, when the file asked below a route is one build wrote', () => 
       words.previewRequest('GET', '/inbox/assets/app.css', 404),
       words.previewRequest('GET', `/inbox/${moved}`, 404)
     ])
+  })
+
+  it('says it for the file that records a page\'s early events the same way: a file build wrote, never one of the page\'s own', async () => {
+    const root = handBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>x</title>\n</head>\n<body><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" onerror="e()"></body>\n</html>\n' })
+    expect((await run(root, ENV, 'build', '--no-run')).code).toBe(0)
+    const recorder = treeOf(root, 'out/site').map((file) => file.slice('out/site/'.length)).find((file) => /\.recorder\.[0-9a-f]{12}\.js$/.test(file)) as string
+    const started = await start(root)
+    const port = started.at?.port as number
+    await ask(port, `/inbox/${recorder}`)
+    expect(started.out.slice(3)).toEqual([words.previewRequest('GET', `/inbox/${recorder}`, 404), words.previewRelativeBuilt(recorder)])
   })
 
   it('says it for a file of the visitor page the same way, in a project with a build', async () => {

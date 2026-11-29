@@ -124,7 +124,7 @@ describe('check, for a tree whose tags are in either form', () => {
 
   // What a framework's default output looks like without an icon, so the visitor page's tags, which `build` puts ahead of the first script, are the first address the page holds.
   const bare = (code: string, prefix: string): string => page(`${code}${own(prefix)}`).replace(/ *<link rel="icon"[^\n]*\n/, '')
-  const SDKS = /(?:^|[^\w.])\/(?:orivon-gate|\.well-known)\/|\.(?:inline|handlers)\.[0-9a-f]{12}\.js/
+  const SDKS = /(?:^|[^\w.])\/(?:orivon-gate|\.well-known)\/|\.(?:inline|handlers|recorder)\.[0-9a-f]{12}\.js/
 
   /** A hint as `checked` reads it, with the line number, which the visitor page's lines move, left out. */
   const said = (sentence: string): string => `hint index.html: ${sentence.replace(/on line \d+/, 'on line N')}`

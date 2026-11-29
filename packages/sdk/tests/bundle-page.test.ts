@@ -1,6 +1,8 @@
 // fitPage: one page made to fit the policy a registered site is served under. Every expectation is the exact text.
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
+import { recorderFile } from '../src/bundle/page-recorder.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { hint, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -9,6 +11,9 @@ const digest = (text: string): string => createHash('sha256').update(text, 'utf8
 /** The name a script file gets: the page's name, `inline`, and twelve hex digits of the script's text. */
 const scriptName = (stem: string, text: string): string => `${stem}.inline.${digest(text)}.js`
 const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
+/** The recorder's file is one constant text, named from the page: the tag that loads it, beside the page. */
+const recorderName = (stem = 'index'): string => `${stem}.recorder.${digest(recorderFile())}.js`
+const tag = (name: string): string => `<script src="./${name}"></script>`
 
 describe('the manifest link', () => {
   it('is written before </head>, as the line above it is indented, and nothing else of the page changes', () => {
@@ -208,8 +213,8 @@ describe('on... attributes', () => {
   it('become listeners in one file per page, attached by a marker attribute, and say what is not kept', () => {
     const page = `<head>${handler("this.media='all'")}</head><body><button id="go" onclick="count(); return false">Go</button></body>`
     const fitted = fitPage(page, 'index.html')
-    const file = fitted.files[0]
-    expect(fitted.files).toHaveLength(1)
+    const file = fitted.files[1]
+    expect(fitted.files).toHaveLength(2)
     expect(file?.path).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
     expect(file?.text).toBe(`// The on... attributes of index.html, attached to the elements marked data-orivon-on.
 (function () {
@@ -221,36 +226,67 @@ this.media='all'
 count(); return false
     }]
   ];
-  // What an element holds for the load it has finished: its style sheet (another object at every load), or its image's address; null while it holds none.
-  function loadOf (target) {
-    if (target.sheet != null) return target.sheet;
-    if (target.complete === true && target.naturalWidth > 0) return target.currentSrc;
-    return null;
+  // What the recorder kept of the events that fired before this file ran; nothing when it did not run.
+  var recorder = window.__orivonEarlyEvents;
+  var kept = recorder ? recorder.events : [];
+  // The events kept for this element of this type, in the order they fired, taken out of the list.
+  function taken (target, type) {
+    var mine = [];
+    for (var i = 0; i < kept.length;) {
+      if (kept[i].target === target && kept[i].type === type) mine.push(kept.splice(i, 1)[0]);
+      else i++;
+    }
+    return mine;
   }
-  // The file may run after a load: the load held now is called at once, and its event, if it is still to come, is skipped. A later load runs the handler.
-  function listenToLoad (target, run) {
-    var called = loadOf(target);
-    target.addEventListener('load', function (event) {
-      var sameLoad = called !== null && loadOf(target) === called;
-      called = null;
-      if (!sameLoad) run.call(target, event);
+  // The page's own to hear, as when a browser runs the attribute; it must not stop the rows that follow.
+  function report (error) {
+    if (typeof window.reportError === 'function') window.reportError(error);
+    else setTimeout(function () { throw error; }, 0);
+  }
+  // The listener goes on first, so an event a replayed handler fires at its own element is heard once and never kept for a replay.
+  function attach (target, type, run) {
+    var early = taken(target, type);
+    target.addEventListener(type, run);
+    early.forEach(function (event) {
+      try { run.call(target, event); } catch (error) { report(error); }
     });
-    if (called !== null) run.call(target, new Event('load'));
   }
   rows.forEach(function (row) {
     function run (event) {
       if (row[3].call(this, event) === false) event.preventDefault();
     }
     var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
-    for (var i = 0; i < targets.length; i++) {
-      if (row[1] === 'load' && !row[2]) listenToLoad(targets[i], run);
-      else targets[i].addEventListener(row[1], run);
+    for (var i = 0; i < targets.length; i++) attach(targets[i], row[1], run);
+  });
+  if (recorder) {
+    recorder.stop();
+    delete window.__orivonEarlyEvents;
+  }
+})();
+`)
+    expect(fitted.text).toBe(`<head>${tag(recorderName())}<link rel="stylesheet" href="a.css" media="print" data-orivon-on="1">${LINK}</head><body><button id="go" data-orivon-on="2">Go</button><script src="./${file?.path ?? ''}"></script></body>`)
+    expect(fitted.findings).toEqual([hint('index.html', words.pageHandlersMoved(2, file?.path ?? '', EARLY_EVENTS))])
+  })
+
+  it('become listeners with nothing of the recorder in the file, for a page with no handler of an event that a resource fires by itself', () => {
+    const fitted = fitPage('<body><button id="go" onclick="count(); return false">Go</button></body>', 'index.html')
+    expect(fitted.files).toHaveLength(1)
+    expect(fitted.files[0]?.text).toBe(`// The on... attributes of index.html, attached to the elements marked data-orivon-on.
+(function () {
+  var rows = [
+    [1, "click", false, function (event) {
+count(); return false
+    }]
+  ];
+  rows.forEach(function (row) {
+    function run (event) {
+      if (row[3].call(this, event) === false) event.preventDefault();
     }
+    var targets = row[2] ? [window] : document.querySelectorAll('[data-orivon-on="' + row[0] + '"]');
+    for (var i = 0; i < targets.length; i++) targets[i].addEventListener(row[1], run);
   });
 })();
 `)
-    expect(fitted.text).toBe(`<head><link rel="stylesheet" href="a.css" media="print" data-orivon-on="1">${LINK}</head><body><button id="go" data-orivon-on="2">Go</button><script src="./${file?.path ?? ''}"></script></body>`)
-    expect(fitted.findings).toEqual([hint('index.html', words.pageHandlersMoved(2, file?.path ?? ''))])
   })
 
   it('run as the attributes ran: this is the element, event is the event, and return false cancels it', () => {
@@ -288,8 +324,8 @@ count(); return false
 
   it('keep the handler of a script element beside the move of its text', () => {
     const fitted = fitPage('<script onerror="bad()">run()</script>', 'index.html')
-    expect(fitted.text).toBe(`<script src="./${scriptName('index', 'run()')}" data-orivon-on="1"></script>${LINK}<script src="./${fitted.files[1]?.path ?? ''}"></script>`)
-    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'handlers'])
+    expect(fitted.text).toBe(`${tag(recorderName())}<script src="./${scriptName('index', 'run()')}" data-orivon-on="1"></script>${LINK}<script src="./${fitted.files[2]?.path ?? ''}"></script>`)
+    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'recorder', 'handlers'])
   })
 
   it('go at the end of the document when the page has no </body>, and where the <base> resolves', () => {

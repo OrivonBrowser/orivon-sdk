@@ -5,6 +5,7 @@
 import { createServer as createNet } from 'node:net'
 import type { Socket } from 'node:net'
 import { describe, expect, it } from 'vitest'
+import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { startDevProxy } from '../src/dev/proxy.ts'
 import { MOST_FINDINGS_OF_A_PAGE, MOST_LINES_OF_A_KIND, MOST_NEAR_PAGES, MOST_PAGES, MOST_UNREACHED, fileNamesShown, pageFindings } from '../src/dev/proxy-log.ts'
@@ -36,7 +37,7 @@ describe('the file a page\'s handlers were moved into, as a line names it', () =
     await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
     const file = fitPage(HANDLER, 'a b/index.html', { form: 'relative' }).files[0]?.path as string
     expect(file).toMatch(/^a b\/index\.handlers\.[0-9a-f]{12}\.js$/)
-    expect(lines).toEqual([words.findingLine(hint('/a%20b/', words.pageHandlersMoved(1, written(file))))])
+    expect(lines).toEqual([words.findingLine(hint('/a%20b/', words.pageHandlersMoved(1, written(file), EARLY_EVENTS)))])
   })
 
   it('is cut as a request is cut, so a path of 2,400 spaces, a sentence and 2,400 spaces gives one short line the sentence is not in', async () => {
@@ -76,7 +77,7 @@ describe('the file a page\'s handlers were moved into, as a line names it', () =
     }
     const moved = seen.find((finding) => finding.what.includes(' moved into '))
     const file = fitted.files.find((one) => /\.handlers\./.test(one.path))?.path as string
-    expect(moved?.what).toBe(words.pageHandlersMoved(2, words.requestTarget(written(file))))
+    expect(moved?.what).toBe(words.pageHandlersMoved(2, words.requestTarget(written(file)), EARLY_EVENTS))
   })
 })
 

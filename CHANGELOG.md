@@ -223,15 +223,28 @@ All notable changes to this repository are recorded here. The format follows
   what it printed. `docs/site-frameworks.md` no longer calls the SvelteKit setting provisional, `docs/cli-site.md` says the same file holds for what `build`
   writes and not for a framework's own output, `docs/site-publishing.md` says a rebuild is the same folder only where the framework's build repeats, and the
   traps page of the `orivon-web3site` skill has a row for each of the three.
-- The file `build` writes for a page's `on...=` attributes runs a `load` handler on a style sheet link or an image once for each load of the element. The
-  file runs when the page is read, so it calls the handler at once for a load the element already holds and listens for the next. An element loaded while its
-  `load` event was still waiting to be dispatched ran the handler twice, once at once and once when the event arrived (a counter, a class toggle or a
-  one-shot start in the handler went wrong; seen on an installed site after the browser's back, never through `preview`). The file now keeps what the element
-  held for the load it called (a style sheet is another object at every load, an image has the address it loaded) and skips the event of that same load,
-  once; a later load holds another sheet or address, so its event runs the handler. An image reloaded from the very address of its first load is told from it
-  only while the first load's event had not been dispatched before the file ran. The handlers file has other text, so its name and the `Bundle` line of a built
-  site with a moved `on...=` attribute are others at the next `build`. A `<link rel="preload" as="style" onload="...">` whose `load` came before the file ran
-  has no style sheet to read and is still not heard, as any event that fires before the page is read.
+- The file `build` writes for a page's `on...=` attributes runs a `load` handler on a style sheet link or an image once for each load of the element. An
+  element loaded while its `load` event was still waiting to be dispatched ran the handler twice, once at once and once when the event arrived (a counter, a
+  class toggle or a one-shot start in the handler went wrong; seen on an installed site after the browser's back, never through `preview`). The next entry says
+  how the file hears an event that fired before it ran.
+- A handler for a `load`, an `error` or another event that a resource or a media element fires by itself hears the event it fired before the page was read. The
+  file `build` and `dev` write for a page's `on...=` attributes is loaded at the end of the body, so a `<link rel="preload" as="style" onload="this.rel='stylesheet'">`
+  (the page stayed unstyled), an `<img onerror="this.src='fallback.png'">`, a `<script src onload>` and an `<iframe onload>` whose event came first were never
+  heard, and in an installed site, where files answer at once, that is the usual order. A page with such a handler now loads a second file, the recorder
+  (`<page>.recorder.<hash>.js`, one constant text), by a script tag right before the first element that holds one (before the outermost `<svg>` for an element
+  of an svg). The recorder listens on the document in the capture phase, where an event that does not bubble passes, and keeps the events of the elements
+  that carry the marker. As the handlers file attaches the listener of a row to an element it runs the handler once for each event of that type the element
+  fired before, in the order they fired and with the event itself, then, when every row is attached, stops the recorder and takes its name off the window:
+  an event is replayed or heard, never both and never neither. A handler that throws as it is replayed is reported and stops no other row. The types kept are
+  `load`, `error`, `abort`, `loadstart`, `suspend`, `emptied`, `stalled`, `loadedmetadata`, `loadeddata`, `canplay`, `canplaythrough`, `durationchange`, `play`,
+  `playing`, `waiting` and `ended` (`EARLY_EVENTS` in `bundle/page-handlers.ts`, with the reason for each); a page with no handler for one of them gets no
+  recorder, and its handlers file holds none of this. The call made at once from a style sheet's or an image's state is gone, so a link that preloads a style
+  sheet is switched by its load, and an image reloaded from the address of its first load runs the handler for both loads. Still missed: an event of another
+  type that fires before the page is read (`toggle` of an open `<details>`, the `focus` of an autofocus control, the events of animations and transitions,
+  `progress` and `timeupdate`), and the handler of a recorded event runs when the handlers file does, at the end of the body, not when the event fired. The
+  hint of `build` lists the types, so its words changed; the handlers file's text and name, and the `Bundle` line of a built site with a moved `on...=`
+  attribute, are others at the next `build`; `check` does not take the recorder file for the page's own, `preview` and `dev` serve it as they serve the
+  others, and `isFittedFile` knows it.
 - `docs/site-folder-pages.md`, Pages in folders: what Orivon answers, in `preview` and in an installed site, for a second page built as `about/index.html` (no
   framework, Astro, Nuxt, Next.js with `trailingSlash: true`, SvelteKit with `trailingSlash = 'always'`) and as `about.html` (Next.js and SvelteKit by default),
   measured by opening seven builds. A folder page shows at `/about/` and `/about` moves to it; a file page answers `/about` and `/about/` with the first page,

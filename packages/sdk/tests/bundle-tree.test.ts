@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { EARLY_EVENTS } from '../src/bundle/page-handlers.ts'
 import { fitTree } from '../src/bundle/tree.ts'
 import { hint, problem, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -135,12 +136,13 @@ describe('what a page carries that needs more than a move', () => {
   it('turns an on... attribute into a listener file and says what is not kept', () => {
     const root = copyOf('handlers')
     const fitted = fitTree(root)
-    const [file] = fitted.files
-    expect(fitted.files).toHaveLength(1)
+    const [recorder, file] = fitted.files
+    expect(fitted.files).toHaveLength(2)
+    expect(recorder).toMatch(/^index\.recorder\.[0-9a-f]{12}\.js$/)
     expect(file).toMatch(/^index\.handlers\.[0-9a-f]{12}\.js$/)
-    expect(fitted.findings).toEqual([hint('index.html', words.pageHandlersMoved(2, file ?? ''))])
+    expect(fitted.findings).toEqual([hint('index.html', words.pageHandlersMoved(2, file ?? '', EARLY_EVENTS))])
     const page = read(root, 'index.html')
-    expect(page).toContain('<link rel="stylesheet" href="late.css" media="print" data-orivon-on="1">')
+    expect(page).toContain(`<script src="./${recorder ?? ''}"></script>\n<link rel="stylesheet" href="late.css" media="print" data-orivon-on="1">`)
     expect(page).toContain('<button id="go" data-orivon-on="2">Go</button>')
     expect(page).toContain(`<script src="./${file ?? ''}"></script>\n</body>`)
     expect(read(root, file ?? '')).toContain("this.media='all'")

@@ -48,7 +48,7 @@ function builtAddresses (text: string): { address: string, at: number }[] {
   const found: { address: string, at: number }[] = []
   for (const tag of text.matchAll(/<(script|link)\b([^>]*)>/g)) {
     const address = /\b(?:src|href)="([^"]*)"/.exec(tag[2] ?? '')?.[1]
-    if (address !== undefined && (/orivon-gate\//.test(address) || /orivon-manifest/.test(tag[2] ?? '') || /\.(?:inline|handlers)\.[0-9a-f]{12}\.js$/.test(address))) found.push({ address, at: tag.index })
+    if (address !== undefined && (/orivon-gate\//.test(address) || /orivon-manifest/.test(tag[2] ?? '') || /\.(?:inline|handlers|recorder)\.[0-9a-f]{12}\.js$/.test(address))) found.push({ address, at: tag.index })
   }
   return found
 }
