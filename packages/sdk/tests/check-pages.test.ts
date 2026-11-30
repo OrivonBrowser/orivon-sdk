@@ -343,3 +343,39 @@ describe('check over a page that loads a file the site folder does not hold', ()
     expect(gone.out.find((line) => MISSING.test(line))).toContain(moved.slice(1))
   })
 })
+
+describe('check over a page whose <body> or <html> holds an attribute from a later tag', () => {
+  /** The page `check` reads: it holds the link already, so its body tag is line 7. */
+  const HEAD = '<!doctype html>\n<html lang="en">\n<head>\n<title>t</title>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n</head>\n'
+  const onThePage = (out: string[]): string[] => out.filter((line) => /^(?:problem|warning|hint) index\.html/.test(line))
+  const said = (...late: (readonly [element: string, attribute: string])[]): string => `warning index.html: ${words.pageLateHandlers(late.map(([element, attribute]) => ({ element, attribute })))}`
+
+  it.each([
+    ['a second <body> tag', `${HEAD}<body>\n<p>x</p>\n<body onload="init()">\n</body>\n</html>\n`, [['body', 'onload']]],
+    ['a <body> tag behind content', `${HEAD}<p>x</p>\n<body onload="init()">\n</body>\n</html>\n`, [['body', 'onload']]],
+    ['a second <html> tag', `${HEAD}<body>\n<p>x</p>\n<html onclick="init()">\n</body>\n</html>\n`, [['html', 'onclick']]]
+  ] as const)('says the one warning build gives for %s, and no problem for the attribute', async (_name, page, late) => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), page)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([said(...late)])
+    expect(problems(out)).toEqual([])
+    expect(code).toBe(0)
+  })
+
+  it('says it in a folder a build wrote as that warning, and never asks for a build the attribute would not be moved by', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'], true)
+    writeFileSync(join(site, 'index.html'), `${HEAD}<body>\n<p>x</p>\n<body onload="init()">\n</body>\n</html>\n`)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out).filter((line) => !line.startsWith('hint '))).toEqual([said(['body', 'onload'])])
+    expect(out.filter((line) => line.includes('run orivon-sdk build again'))).toEqual([])
+    expect(code).toBe(0)
+  })
+
+  it('says the attribute of the first <body> tag as the handler it is and the one of a later tag as the warning', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), `${HEAD}<body onclick="a()">\n<p>x</p>\n<body onresize="b()">\n</body>\n</html>\n`)
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([`problem index.html: ${words.pageHandlerAttribute(7, 'body', 'onclick', false)}`, said(['body', 'onresize'])])
+  })
+})

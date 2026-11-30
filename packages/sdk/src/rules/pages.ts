@@ -4,7 +4,7 @@
 // page that will not run before the page is opened in Orivon. What counts as a script that runs is what `fitPage` reads, through the
 // same helpers, so `check` and `build` cannot disagree; what `fitPage` says of a page it cannot fit is passed on in its own words.
 import { fitPage } from '../bundle/page.ts'
-import { compiles, eventOf, isWindowEvent } from '../bundle/page-handlers.ts'
+import { compiles, eventOf, isWindowEvent, lateHandlers } from '../bundle/page-handlers.ts'
 import { folderOf, isManifestLink, manifestHref } from '../bundle/page-head.ts'
 import { readPage } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
@@ -127,8 +127,10 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
         if (body.trim() !== '') add('inline script', problem(path, words.pageInlineScript(line, startOf(body), buildMoves)), open.start)
       }
     }
+    // An attribute the page's text gives no place is said by `fitPage`, once, below; no build moves it, so it is no handler to move.
+    const late = lateHandlers(element)
     for (const [name, value] of element.attrs) {
-      if (eventOf(name) !== undefined && value.trim() !== '') add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, movedBy(element.name, name, value))), open.start)
+      if (eventOf(name) !== undefined && value.trim() !== '' && !late.includes(name)) add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, movedBy(element.name, name, value))), open.start)
     }
   }
   // What a template holds is no script of the page, but a handler there is moved as any, since a copy carries it.
