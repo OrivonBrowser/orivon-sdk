@@ -1,6 +1,6 @@
 # Publishing a site
 
-For a developer with a built site folder who wants an address another person can open: what `pack` writes, what you do with it outside the SDK, the address the visitor page hands to Orivon, and what an update is.
+For a developer with a built site folder who wants an address another person can open: what `pack` writes, what you do with it outside the SDK, the address the visitor page hands to Orivon, what an update is, and what a service worker of the site does.
 
 This page is for a Web3site, a site that carries a manifest (`.well-known/orivon.json`) and that Orivon runs from its folder. The Store lists integrations, not sites: [publishing.md](publishing.md) is the page for listing one, and `orivon-sdk listing` has nothing to draft for a site. Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)).
 
@@ -70,6 +70,15 @@ Two costs seen with the rule: the file joins the bundle, so the bundle hash and 
 3. Pin the new file, then move the name: set the ENS record again (a transaction you sign), or publish the IPNS key to the new CID.
 
 A `gate.address` that is a name stays the same in every build, so an update changes no address you gave out. A CID opens the build it names, and no other, for as long as someone pins it. What a person who installed the old build is shown when the name moves is not described here: no test and no measurement of this SDK shows it.
+
+## A service worker
+
+A page that registers a worker written in a file beside it (`navigator.serviceWorker.register('sw.js')`) works as in any browser, for the folder its file is in: the registration resolves, the worker becomes active and takes the page, a `fetch` of an address in that folder that no file holds is answered by the worker, and a reloaded page is controlled by it from the start. It was opened in Orivon on Chrome 152, through `preview` and as an installed site, and in headless Chromium, Firefox and WebKit with and without the policy. The `worker-src 'self' blob:` of the policy admits a worker from a file of the site. [site-policy.md](site-policy.md#the-policy) lists the policy, and [what was not measured](site-policy.md#what-was-not-measured) there says that no release of Orivon was run.
+
+Not measured:
+
+- A worker asked for a wider scope than its folder (Orivon sends no `Service-Worker-Allowed` header), and what a worker's cache answers after the site is updated to a new version.
+- A request to another host: a worker's own `fetch` is not routed through the site's grants, and none was made.
 
 ---
 
