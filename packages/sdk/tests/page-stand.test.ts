@@ -250,14 +250,14 @@ describe('an element that is in the page and one that is not', () => {
 })
 
 describe('the document and an event of a page\'s own', () => {
-  it('runs the listeners of a type, of either phase, once each in the order they were added, for an event a script dispatches at it', () => {
+  it('runs the listeners of a type, once each, for an event a script dispatches at it: the capture listeners first, as at the target in a browser, then the others in the order they were added', () => {
     const page = new StandPage()
     const order: string[] = []
     page.document.addEventListener('orivon-test', () => { order.push('first') })
     page.document.addEventListener('orivon-test', () => { order.push('second') }, true)
     page.document.addEventListener('other', () => { order.push('other') })
     page.document.dispatchEvent(new Event('orivon-test'))
-    expect(order).toEqual(['first', 'second'])
+    expect(order).toEqual(['second', 'first'])
   })
 
   it('takes a capture listener added with an options object as one for the capture phase, and says whether it is passive', () => {
@@ -414,5 +414,147 @@ describe('a shadow tree', () => {
     innerHost.addEventListener('click', (event) => { inside.push(event.target) })
     deep.dispatch('click')
     expect(inside).toEqual([innerHost])
+  })
+})
+
+describe('the window in the path of an event fired at the document', () => {
+  /** The order a page's listeners ran in at one document event: a letter for each, added in the order the case says. */
+  function order (type: string, adds: readonly (readonly ['document' | 'window', boolean, string])[]): string[] {
+    const page = new StandPage()
+    const ran: string[] = []
+    for (const [place, capture, letter] of adds) {
+      const holder = place === 'window' ? page.window : page.document
+      holder.addEventListener(type, () => { ran.push(letter) }, capture)
+    }
+    page.document.fire(type)
+    return ran
+  }
+
+  it.each(['readystatechange', 'DOMContentLoaded'])('runs the window\'s capture listeners, then the document\'s capture listeners, then its others, at %s, whichever was added first', (type) => {
+    expect(order(type, [['document', false, 'd'], ['document', true, 'C'], ['window', true, 'W']])).toEqual(['W', 'C', 'd'])
+    expect(order(type, [['window', true, 'W'], ['document', true, 'C'], ['document', false, 'd']])).toEqual(['W', 'C', 'd'])
+  })
+
+  it('runs the window\'s listeners of the bubble phase last for an event that bubbles (DOMContentLoaded), and not at all for one that does not (readystatechange)', () => {
+    expect(order('DOMContentLoaded', [['window', false, 'w'], ['document', false, 'd']])).toEqual(['d', 'w'])
+    expect(order('readystatechange', [['window', false, 'w'], ['document', false, 'd']])).toEqual(['d'])
+  })
+
+  it('does not pass a load fired at the document to the window, which is where a page\'s own load is fired', () => {
+    expect(order('load', [['window', true, 'W'], ['document', true, 'C']])).toEqual(['C'])
+  })
+
+  it('runs the capture listeners of the document before the others for an event a script dispatches at it, as at the target in a browser', () => {
+    const page = new StandPage()
+    const ran: string[] = []
+    page.document.addEventListener('orivon-test', () => { ran.push('bubble') })
+    page.window.addEventListener('orivon-test', () => { ran.push('window') }, true)
+    page.document.addEventListener('orivon-test', () => { ran.push('capture') }, true)
+    page.document.dispatchEvent(new Event('orivon-test'))
+    expect(ran).toEqual(['window', 'capture', 'bubble'])
+  })
+
+  it('adds a listener once for one function and flag, takes it off again, and counts the listeners it holds apart from the handler properties', () => {
+    const page = new StandPage()
+    const listener = (): void => undefined
+    page.window.addEventListener('DOMContentLoaded', listener, true)
+    page.window.addEventListener('DOMContentLoaded', listener, true)
+    page.window.addEventListener('DOMContentLoaded', listener)
+    held(page.window).onload = () => undefined
+    expect(page.window.listening()).toBe(2)
+    page.window.removeEventListener('DOMContentLoaded', listener, true)
+    expect(page.window.listening()).toBe(1)
+  })
+
+  it('has document.open() erase the listeners of the window with the document\'s, and not a handler property of the window', () => {
+    const page = new StandPage()
+    page.window.addEventListener('DOMContentLoaded', () => undefined, true)
+    held(page.window).onload = () => undefined
+    page.document.open()
+    expect(page.window.listening()).toBe(0)
+    expect(typeof held(page.window).onload).toBe('function')
+  })
+})
+
+describe('an observer told of an attribute', () => {
+  const MARK = 'onorivon'
+  /** A page with one observer that observes the document with `options`, and the records it was told of, a batch at a time. */
+  function watched (options: Record<string, unknown>): { page: StandPage, batches: { type: string, target: unknown, oldValue: unknown, name: unknown }[][], observer: { takeRecords: () => unknown[] } } {
+    const page = new StandPage()
+    const batches: { type: string, target: unknown, oldValue: unknown, name: unknown }[][] = []
+    const observer = new page.document.MutationObserver((records) => {
+      batches.push(records.map((record) => ({ type: record.type, target: record.target, oldValue: record.oldValue, name: record.attributeName })))
+    })
+    observer.observe(page.document, options)
+    return { page, batches, observer }
+  }
+  const FILTERED = { childList: true, subtree: true, attributes: true, attributeFilter: [MARK], attributeOldValue: true }
+
+  it('is told, for an element in the page, of each change of the attribute it filters for, in order, with the value it had before each', () => {
+    const { page, batches } = watched(FILTERED)
+    const element = page.element(1)
+    page.script(() => undefined)
+    batches.length = 0
+    page.script(() => {
+      element.setAttribute(MARK, '2')
+      element.setAttribute(MARK, '3')
+      element.removeAttribute(MARK)
+      element.setAttribute(MARK, '4')
+    })
+    expect(batches).toEqual([[
+      { type: 'attributes', target: element, oldValue: '1', name: MARK },
+      { type: 'attributes', target: element, oldValue: '2', name: MARK },
+      { type: 'attributes', target: element, oldValue: '3', name: MARK },
+      { type: 'attributes', target: element, oldValue: null, name: MARK }
+    ]])
+    expect(element.getAttribute(MARK)).toBe('4')
+  })
+
+  it('makes no record of another attribute, of one outside the page, of one in a shadow tree, or for an observer that did not ask for attributes, and no old value for one that did not ask for it', () => {
+    const { page, batches } = watched(FILTERED)
+    const element = page.element(1)
+    const apart = page.element(1, { detached: true })
+    const shadowed = element.attachShadow('open').append(page.element(1, { detached: true }))
+    page.script(() => undefined)
+    batches.length = 0
+    page.script(() => {
+      element.setAttribute('class', 'x')
+      apart.setAttribute(MARK, '2')
+      shadowed.setAttribute(MARK, '2')
+    })
+    expect(batches).toEqual([])
+    const plain = watched({ childList: true, subtree: true })
+    const other = plain.page.element(1)
+    plain.page.script(() => undefined)
+    plain.batches.length = 0
+    plain.page.script(() => { other.setAttribute(MARK, '2') })
+    expect(plain.batches).toEqual([])
+    const noOld = watched({ attributes: true, attributeFilter: [MARK] })
+    const third = noOld.page.element(1)
+    noOld.page.script(() => { third.setAttribute(MARK, '2') })
+    expect(noOld.batches).toEqual([[{ type: 'attributes', target: third, oldValue: null, name: MARK }]])
+  })
+
+  it('holds the records it has not told in takeRecords, which hands them back once and leaves the observer with nothing to be told', () => {
+    const { page, batches, observer } = watched(FILTERED)
+    const element = page.element(1)
+    page.script(() => undefined)
+    batches.length = 0
+    page.document.checkpoint()
+    element.setAttribute(MARK, '2')
+    const taken = observer.takeRecords() as { type: string, oldValue: unknown }[]
+    expect(taken.map((record) => [record.type, record.oldValue])).toEqual([['attributes', '1']])
+    expect(observer.takeRecords()).toEqual([])
+    page.document.drain()
+    expect(batches).toEqual([])
+  })
+
+  it('tells the observers of an element added, and then changed, both records and in the order they happened', () => {
+    const { page, batches } = watched(FILTERED)
+    page.script(() => {
+      const element = page.element(1)
+      element.setAttribute(MARK, '2')
+    })
+    expect(batches.map((batch) => batch.map((record) => record.type))).toEqual([['childList', 'attributes']])
   })
 })

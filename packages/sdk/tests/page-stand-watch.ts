@@ -1,12 +1,30 @@
 // The part of a browser that tells a page's observers what changed, as the DOM standard has it (the stand holds it as the standard says; an engine call shows what
 // an engine does with it): each `MutationObserver` has a queue of its own that fills while it observes, the observers are told in the order they were made, the first
 // change queues one microtask that tells them, a microtask the page queued before that change runs ahead of it and one queued after runs behind, and `takeRecords` hands
-// an observer its queue and empties it.
+// an observer its queue and empties it. An observer is told of the elements added (`childList`) and, when it asks (`attributes`), of each change of the attributes it
+// filters for (`attributeFilter`), with the value the attribute had (`attributeOldValue`), for an element in the page and not for one that is outside it or in a shadow tree.
+// What only an engine shows, and the engine calls of the step read: that a record of each change is made, as many as there were, in the order they happened, and that an
+// observer made with an attribute filter makes no record for another attribute.
 import type { Stand } from './page-stand.ts'
 
-/** What an observer is told: the elements added since the last time, which is all the files ask of a record. */
+/** What an observer is told: an element added (`childList`) or an attribute that changed (`attributes`), which are the two the files ask of a record. */
 export interface StandRecord {
+  type: 'childList' | 'attributes'
   addedNodes: Stand[]
+  /** The element whose attribute changed, or what holds an element that was added. */
+  target: unknown
+  attributeName: string | null
+  /** The value an attribute had before it changed, when the observer asked for it (`attributeOldValue`), and null for an attribute that was not there. */
+  oldValue: string | null
+}
+
+/** What an observer asks for: the elements added, and which attribute changes. With nothing said it asks for `childList`, as the files of the stand's first cases did. */
+export interface StandOptions {
+  childList?: boolean
+  subtree?: boolean
+  attributes?: boolean
+  attributeFilter?: readonly string[]
+  attributeOldValue?: boolean
 }
 
 type Callback = (records: StandRecord[], observer: unknown) => void
@@ -17,6 +35,7 @@ interface Watcher {
   /** The `MutationObserver` the page holds, which its function is called with. */
   object: unknown
   observing: boolean
+  options: StandOptions
   queue: StandRecord[]
 }
 
@@ -30,14 +49,33 @@ export class StandWatch {
   /** How many observers observe the document now. */
   observing (): number { return this.made.filter((one) => one.observing).length }
 
-  /** An element was added to the page: each observer that observes has a record of it, and the microtask that tells them is queued when none is. */
+  /** An element was added to the page: each observer that observes it has a record of it, and the microtask that tells them is queued when none is. */
   added (element: Stand): void {
-    let queued = false
-    for (const one of this.made) {
-      if (!one.observing) continue
-      one.queue.push({ addedNodes: [element] })
-      queued = true
+    this.record(this.made.filter((one) => one.observing && one.options.childList === true), { type: 'childList', addedNodes: [element], target: element.parentNode, attributeName: null, oldValue: null })
+  }
+
+  /** The records that name `element` as added are dropped, as if the browser never made them: what the observer is not told of, as it is not of an element in a shadow tree. */
+  forget (element: Stand): void {
+    for (const one of this.made) one.queue = one.queue.filter((record) => !record.addedNodes.includes(element))
+  }
+
+  /** An attribute of an element in the page changed from `old` (null when it was not there): each observer that asks for that attribute has a record of it. */
+  changed (element: Stand, name: string, old: string | null): void {
+    const asking = this.made.filter((one) => one.observing && (one.options.attributes === true || one.options.attributeFilter !== undefined || one.options.attributeOldValue === true) &&
+      (one.options.attributeFilter === undefined || one.options.attributeFilter.includes(name)))
+    for (const one of asking) {
+      one.queue.push({ type: 'attributes', addedNodes: [], target: element, attributeName: name, oldValue: one.options.attributeOldValue === true ? old : null })
     }
+    this.announce(asking.length > 0)
+  }
+
+  private record (observers: readonly Watcher[], record: StandRecord): void {
+    for (const one of observers) one.queue.push(record)
+    this.announce(observers.length > 0)
+  }
+
+  /** The microtask that tells the observers, queued when a record was made and none is queued already. */
+  private announce (queued: boolean): void {
     if (!queued || this.notice !== undefined) return
     const notice = (): void => {
       if (this.notice !== notice) return
@@ -67,16 +105,19 @@ export class StandWatch {
     for (let task = this.tasks.shift(); task !== undefined; task = this.tasks.shift()) task()
   }
 
-  /** A `MutationObserver` of the document, as a page's global scope holds it. It observes from `observe` on, and `observe` again changes nothing. */
-  get MutationObserver (): new (callback: Callback) => { observe: (target: unknown, options?: unknown) => void, disconnect: () => void, takeRecords: () => StandRecord[] } {
+  /** A `MutationObserver` of the document, as a page's global scope holds it. It observes from `observe` on, and `observe` again replaces what it asked for. */
+  get MutationObserver (): new (callback: Callback) => { observe: (target: unknown, options?: StandOptions) => void, disconnect: () => void, takeRecords: () => StandRecord[] } {
     const watch = this
     return class {
       private readonly watcher: Watcher
       constructor (callback: Callback) {
-        this.watcher = { callback, object: this, observing: false, queue: [] }
+        this.watcher = { callback, object: this, observing: false, options: {}, queue: [] }
         watch.made.push(this.watcher)
       }
-      observe (): void { this.watcher.observing = true }
+      observe (_target: unknown, options: StandOptions = { childList: true }): void {
+        this.watcher.observing = true
+        this.watcher.options = options
+      }
       disconnect (): void {
         this.watcher.observing = false
         this.watcher.queue = []

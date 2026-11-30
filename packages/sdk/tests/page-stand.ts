@@ -9,6 +9,10 @@
 //   - the page is read in steps: a script of the page runs only after the browser has told every observer of the document what was added since the last step
 //     (`StandPage.runScript`), and what a script adds is told when the script ends, by a microtask the first change queues, so the next script sees what the observers did,
 //     the script itself does not, and a microtask the script queued after its first change runs after the observers (`page-stand-watch.ts`);
+//   - an event fired at the document (`readystatechange`, `DOMContentLoaded`, a script's own) has the window in its path, except a `load`: the window's capture listeners run first,
+//     then the document's, those added for the capture phase before the others whatever the order they were added in, since at the target a browser runs the capture listeners
+//     first, and then, for an event that bubbles (`DOMContentLoaded`, not `readystatechange`), the window's listeners of the bubble phase;
+//   - an observer is told of an attribute that changes as of an element added (`page-stand-watch.ts`): what the stand models is the DOM standard's, and an engine call reads it;
 //   - an element can hold a shadow tree, open or closed: an event leaves the tree for its host, and so reaches the document, only when it is composed (a click is, a
 //     load, an error, a change, a submit and a toggle are not), the document reads the outermost host as its target, and the path it reads (`composedPath`) holds
 //     the elements of an open tree and none of a closed one. What it models of shadow trees is the DOM standard's, and `copies/` of the proof project reads it in
@@ -24,7 +28,7 @@ export type Listener = (this: Stand, event: StandEvent) => unknown
 
 /** The events that stay at their target: no element that holds it hears it, and no listener of the document in the bubble phase. A browser sends every other up. */
 const FLAT = new Set([
-  'load', 'error', 'abort', 'loadstart', 'suspend', 'emptied', 'stalled', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'play',
+  'readystatechange', 'load', 'error', 'abort', 'loadstart', 'suspend', 'emptied', 'stalled', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'play',
   'playing', 'waiting', 'ended', 'focus', 'blur', 'mouseenter', 'mouseleave', 'scroll', 'toggle'
 ])
 
@@ -135,10 +139,12 @@ export class StandBeforeUnload extends StandEvent {
   constructor () { super('beforeunload') }
 }
 
-/** What a browser keeps of one listener: the function it runs, and whether the element still holds it. */
+/** What a browser keeps of one listener: the function it runs, whether the element still holds it, whether it is for the capture phase, and whether it is the element's handler property. */
 interface Slot {
   call: Listener
   removed: boolean
+  capture: boolean
+  property: boolean
 }
 
 /** The types that an element of the stand has an event handler property for, unless a case takes one away. `focusin` is not one: Chromium and Firefox have no `onfocusin` property. */
@@ -250,6 +256,21 @@ export class Stand {
     return root
   }
   hasAttribute (name: string): boolean { return this.attributes.has(name) }
+  /** Sets an attribute, as a script does: an observer of the document that asks for it is told when the element is in the page. */
+  setAttribute (name: string, value: string): void {
+    const old = this.attributes.get(name) ?? null
+    this.attributes.set(name, value)
+    this.changed(name, old)
+  }
+  removeAttribute (name: string): void {
+    const old = this.attributes.get(name)
+    if (old === undefined) return
+    this.attributes.delete(name)
+    this.changed(name, old)
+  }
+  private changed (name: string, old: string | null): void {
+    if (this.inPage && !this.inShadow()) this.document?.watch.changed(this, name, old)
+  }
   getAttribute (name: string): string | null {
     work.read += 1
     return this.attributes.get(name) ?? null
@@ -258,7 +279,36 @@ export class Stand {
   shadow (type: string, value: unknown): void {
     Object.defineProperty(this, `on${type}`, { configurable: true, get: () => value, set: () => { this.stray.push(type) } })
   }
-  addEventListener (type: string, listener: Listener): void { this.add(type, { call: listener, removed: false }) }
+  /**
+   * A listener is added once for one function and flag, and the flag is kept for the window's own listeners at an event fired at the document (`heard`): an element's listeners
+   * run in the order they were added whatever their flag, which no file of the stand adds for the capture phase.
+   */
+  addEventListener (type: string, listener: Listener, options?: Options): void {
+    const capture = captureOf(options)
+    if (this.listeners.get(type)?.some((slot) => !slot.property && slot.call === listener && slot.capture === capture) === true) return
+    this.add(type, { call: listener, removed: false, capture, property: false })
+  }
+  removeEventListener (type: string, listener: Listener, options?: Options): void {
+    const gone = this.listeners.get(type)?.find((slot) => !slot.property && slot.call === listener && slot.capture === captureOf(options))
+    if (gone === undefined) return
+    gone.removed = true
+    this.listeners.set(type, (this.listeners.get(type) ?? []).filter((slot) => slot !== gone))
+  }
+  /** How many listeners were added (`addEventListener`), of every type or of one: the handler properties are not counted. */
+  listening (type?: string): number {
+    return [...this.listeners].filter(([held]) => type === undefined || held === type).reduce((count, [, slots]) => count + slots.filter((slot) => !slot.property).length, 0)
+  }
+  /** What `document.open()` does to the window: the listeners that were added are erased, and the handler properties stay. */
+  erase (): void {
+    for (const [type, slots] of this.listeners) {
+      for (const slot of slots) if (!slot.property) slot.removed = true
+      this.listeners.set(type, slots.filter((slot) => slot.property))
+    }
+  }
+  /** The window's own listeners of one phase for an event fired at the document: the capture listeners, or the others and the handler property. */
+  heard (event: StandEvent, capture: boolean): void {
+    for (const slot of [...this.listeners.get(event.type) ?? []]) if (!slot.removed && (capture ? slot.capture : !slot.capture)) slot.call.call(this, event)
+  }
   private add (type: string, slot: Slot): void { this.listeners.set(type, [...this.listeners.get(type) ?? [], slot]) }
   /**
    * The event handler property as a browser keeps it: the first function that is set adds a listener at the end of the list, a later function replaces the first
@@ -277,7 +327,7 @@ export class Stand {
       held.call = value as Listener
       return
     }
-    const slot: Slot = { removed: false, call: () => undefined }
+    const slot: Slot = { removed: false, call: () => undefined, capture: false, property: true }
     const entry = { call: value as Listener, slot }
     slot.call = function (this: Stand, event: StandEvent) {
       if (this.isWindow) windowResult(entry.call, this, event)
@@ -362,6 +412,8 @@ export class StandDocument {
   private readonly top: Stand[] = []
   /** The observers of the document and the microtasks of the page (`page-stand-watch.ts`). */
   readonly watch = new StandWatch()
+  /** The window, which is in the path of an event fired at the document: the page that holds both says which it is (`StandPage`). */
+  window: Stand | undefined
   /** `options` is the flag a listener is added with, or an object that holds it: a listener added without it never hears an event at its target's descendants. */
   addEventListener (type: string, listener: Listener, options?: Options): void {
     const capture = captureOf(options)
@@ -371,9 +423,10 @@ export class StandDocument {
   removeEventListener (type: string, listener: Listener, options?: Options): void {
     this.listeners = this.listeners.filter((one) => !(one.type === type && one.call === listener && one.capture === captureOf(options)))
   }
-  /** `document.open()`: every listener of the document is erased, and the page is being read again. The observers of the document stay. */
+  /** `document.open()`: every listener of the document and of the window is erased, and the page is being read again. The observers of the document stay. */
   open (): void {
     this.listeners = []
+    this.window?.erase()
     this.readyState = 'loading'
   }
   /** How many listeners the document holds, of either phase. */
@@ -384,15 +437,26 @@ export class StandDocument {
   capture (event: StandEvent): void { this.run(event, true) }
   /** The listeners of the bubble phase of an event that has gone up through the elements. */
   bubble (event: StandEvent): void { this.run(event, false) }
-  /** An event at the document itself, as `DOMContentLoaded` is: its listeners of either phase, in the order they were added. */
-  fire (type: string): void { this.run(new StandEvent(type), undefined) }
-  /** An event a script makes and dispatches at the document: its listeners of either phase, in the order they were added. */
+  /** An event at the document itself, as `readystatechange` and `DOMContentLoaded` are (`deliver`). */
+  fire (type: string): void { this.deliver(new StandEvent(type)) }
+  /** An event a script makes and dispatches at the document (`deliver`). */
   dispatchEvent (event: { type: string }): boolean {
-    this.run(event as StandEvent, undefined)
+    this.deliver(event as StandEvent)
     return true
   }
-  private run (event: StandEvent, capture: boolean | undefined): void {
-    for (const one of this.listeners.filter((held) => held.type === event.type && (capture === undefined || held.capture === capture))) {
+  /**
+   * An event fired at the document, as a browser runs it: the window is in its path unless it is a `load`, so the window's capture listeners run first, then the document's own,
+   * those of the capture phase before the others (at its target a browser runs the capture listeners first), and last, for an event that bubbles, the window's others.
+   */
+  private deliver (event: StandEvent): void {
+    const view = event.type === 'load' ? undefined : this.window
+    view?.heard(event, true)
+    this.run(event, true)
+    this.run(event, false)
+    if (event.bubbles) view?.heard(event, false)
+  }
+  private run (event: StandEvent, capture: boolean): void {
+    for (const one of this.listeners.filter((held) => held.type === event.type && held.capture === capture)) {
       if (this.listeners.includes(one)) one.call.call(this as unknown as Stand, event)
     }
   }

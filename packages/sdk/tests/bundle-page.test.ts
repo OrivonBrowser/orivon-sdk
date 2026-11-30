@@ -243,32 +243,45 @@ describe('on... attributes', () => {
   // true again, and the one the search made when the page has just been read finds (reading), for a page whose last elements the observer is told of after readystatechange.
   // A body that enters between interactive and DOMContentLoaded is left alone when the observer was told of it, and set at the search made at DOMContentLoaded when it was
   // not told yet. A row of an element becomes its own event handler, unless a script of the page set a function already; it is a listener for an element whose property of
-  // that name is missing or reads neither null nor a function (a form's control of that name).
+  // that name is missing or reads neither null nor a function (a form's control of that name). forced is for a change of an element's marker: the row is the handler
+  // whatever holds the property, and the window's row is set at any time, since the element is in the page.
   var reading = false;
-  function set (row, target) {
+  function set (row, target, forced) {
     var name = 'on' + row[1];
     if (row[2]) {
-      if (target === document.body && (reading || document.readyState === 'loading')) window[name] = row[3];
+      if (target === document.body && (forced || reading || document.readyState === 'loading')) window[name] = row[3];
       return;
     }
     var current = name in target ? target[name] : undefined;
-    if (typeof current === 'function') return;
-    if (current === null) target[name] = row[3];
-    else target.addEventListener(row[1], function (event) { call(row, this, event); });
+    if (typeof current === 'function' && !forced) return;
+    if (current === null || typeof current === 'function') {
+      target[name] = row[3];
+      return;
+    }
+    var kept = done.get(target);
+    var id = row[0] + ' ' + row[1];
+    var listener = typeof kept.get(id) === 'function' ? kept.get(id) : function (event) { call(row, this, event); };
+    kept.set(id, listener);
+    target.addEventListener(row[1], listener);
   }
-  // What was set, by element and row, so that a row is set once on an element, and a handler that took itself off, or that a script set to null, is never set again. A
-  // WeakMap lets an element that leaves the page be collected; a copy of an element is another element.
+  // What was set, by element and row, so that a row is set once on an element, and a handler that took itself off, or that a script set to null, is never set again: the
+  // listener this file added for the row, or null when the row became the element's property or the window's. A WeakMap lets an element that leaves the page be collected;
+  // a copy of an element is another element.
   var done = new WeakMap();
-  function once (row, target) {
+  function keep (target) {
     var kept = done.get(target);
     if (kept === undefined) {
-      kept = new Set();
+      kept = new Map();
       done.set(target, kept);
     }
+    return kept;
+  }
+  function once (row, target) {
+    var kept = keep(target);
     var id = row[0] + ' ' + row[1];
     if (kept.has(id)) return;
-    kept.add(id);
-    set(row, target);
+    kept.set(id, null);
+    set(row, target, false);
   }
   // The rows of one element that carries a marker the document holds: for the events of one type, or every row when none is given.
   function rowsOf (target, type) {
@@ -280,9 +293,11 @@ describe('on... attributes', () => {
     });
   }
   // An event passes the document in the capture phase before the listeners of its target, whether or not it bubbles, so the rows of its target and of each element that
-  // holds it are set in time for the browser to run them for this very event. The path is the event's own: it holds the elements of an open shadow tree for an event
-  // that leaves the tree, and none for one that stays in it or for an element of a closed tree. The listener is passive, so it never holds up a scroll or a touch.
+  // holds it are set in time for the browser to run them for this very event. The records not yet told come first, so a change a script made just before it fired the event
+  // is applied before the rows are looked at. The path is the event's own: it holds the elements of an open shadow tree for an event that leaves the tree, and none for
+  // one that stays in it or for an element of a closed tree. The listener is passive, so it never holds up a scroll or a touch.
   function hear (event) {
+    look(observer.takeRecords());
     var path = typeof event.composedPath === 'function' ? event.composedPath() : [];
     if (path.length > 0) {
       for (var i = 0; i < path.length; i++) rowsOf(path[i], event.type);
@@ -303,10 +318,88 @@ describe('on... attributes', () => {
     var marked = node.querySelectorAll('[onorivon]');
     for (var i = 0; i < marked.length; i++) rowsOf(marked[i]);
   }
-  // The elements a batch of records names as added, each once, and none that another element of the batch holds, since that one's search reaches it.
+  // The rows of a marker by event, the window's apart from an element's, for the table of a change.
+  function byEvent (marker) {
+    var list = marker === null ? undefined : byMarker.get(marker);
+    var map = new Map();
+    if (list !== undefined) list.forEach(function (row) { map.set((row[2] ? 'window ' : 'element ') + row[1], row); });
+    return map;
+  }
+  // A row as the element's own, whatever holds the property, and whatever listener this file added for it kept: the row is the handler.
+  function put (row, target) {
+    var kept = keep(target);
+    var id = row[0] + ' ' + row[1];
+    if (!kept.has(id)) kept.set(id, null);
+    set(row, target, true);
+  }
+  // A row's listener, when this file added one, taken off the element and forgotten. Whether there was one is the result.
+  function release (row, target) {
+    var kept = done.get(target);
+    var id = row[0] + ' ' + row[1];
+    var listener = kept === undefined ? undefined : kept.get(id);
+    if (kept !== undefined) kept.delete(id);
+    if (typeof listener !== 'function') return false;
+    target.removeEventListener(row[1], listener);
+    return true;
+  }
+  // A row taken off, as removing its attribute takes the handler off: the window's property for a row of the window on the body, else the listener this file added for it, else
+  // the element's property set to null, whatever holds it, a function a script of the page set there included.
+  function off (row, target) {
+    if (release(row, target)) return;
+    var name = 'on' + row[1];
+    if (row[2]) {
+      if (target === document.body) window[name] = null;
+    } else if (name in target) {
+      target[name] = null;
+    }
+  }
+  // A script changed the marker of target from before to after, either null or one the document holds no rows for (which names no event). For each event: one only
+  // the old marker names is taken off; one only the new names, or both name with other code (the two functions read as different text), has the later code as its handler; one both
+  // name with the same code is left as it is, and what was recorded of it is carried to the new marker, so a handler that took itself off or that a script replaced stays so.
+  function change (target, before, after) {
+    if (before === after) return;
+    var was = byEvent(before);
+    var now = byEvent(after);
+    was.forEach(function (row, key) {
+      var next = now.get(key);
+      if (next === undefined) {
+        off(row, target);
+      } else if (String(next[3]) !== String(row[3])) {
+        release(row, target);
+        put(next, target);
+      } else {
+        var kept = done.get(target);
+        var id = row[0] + ' ' + row[1];
+        if (kept !== undefined && kept.has(id)) {
+          kept.set(next[0] + ' ' + next[1], kept.get(id));
+          kept.delete(id);
+        }
+      }
+    });
+    now.forEach(function (row, key) {
+      if (!was.has(key)) put(row, target);
+    });
+  }
+  // The changes of a marker a batch of records names, in order: a record's change is from the value it holds (the attribute before it) to the value the next record of the same
+  // element holds, or the attribute now for the last one, so changes made one after another in one script (A, B, then A again) are each applied.
+  function follow (records) {
+    var later = new Map();
+    var steps = [];
+    for (var i = records.length - 1; i >= 0; i--) {
+      if (records[i].type !== 'attributes') continue;
+      var target = records[i].target;
+      steps[i] = [target, records[i].oldValue, later.has(target) ? later.get(target) : target.getAttribute('onorivon')];
+      later.set(target, records[i].oldValue);
+    }
+    steps.forEach(function (step) { change(step[0], step[1], step[2]); });
+  }
+  // The elements a batch of records names as added, each once, and none that another element of the batch holds, since that one's search reaches it, and then the changes
+  // of a marker, which find an element added and changed in one script with the rows of the marker it has now.
   function look (records) {
     var added = new Set();
+    var changed = false;
     records.forEach(function (record) {
+      if (record.type === 'attributes') changed = true;
       for (var i = 0; i < record.addedNodes.length; i++) {
         if (record.addedNodes[i].nodeType === 1) added.add(record.addedNodes[i]);
       }
@@ -314,21 +407,23 @@ describe('on... attributes', () => {
     added.forEach(function (node) {
       if (!added.has(node.parentNode)) take(node);
     });
+    if (changed) follow(records);
   }
-  // The one observer of the document, for its life: the browser tells it what the parser made, and what a script added, before the next script runs and ahead of any observer
-  // the page makes after this file.
+  // The one observer of the document, for its life: the browser tells it what the parser made, what a script added and each change of a marker, before the next script runs and
+  // ahead of any observer the page makes after this file.
   var observer = new MutationObserver(look);
-  // Firefox and WebKit fire readystatechange at interactive before they tell the observer of the last elements, and what the records not yet told name is all in the document,
-  // so one search of the document stands for reading them.
+  // Firefox and WebKit fire readystatechange at interactive before they tell the observer of the last elements, and what the records not yet told name as added is all in the
+  // document, so one search of the document stands for reading them. The changes of a marker they hold are not in the document's state yet and are made first.
   function settle () {
-    observer.takeRecords();
     reading = document.readyState === 'interactive';
+    follow(observer.takeRecords());
     sweep();
     reading = false;
   }
-  // The rows a file hands over: those of a marker the document does not hold are added. Each event of the rows, and the two events of the page's reading, get their listener
-  // (adding one again does nothing, and puts back what document.open() erased), observing again does nothing new for a document already observed, and one search of the
-  // document sets every row held.
+  // The rows a file hands over: those of a marker the document does not hold are added. Each event of the rows gets its listener on the document, and the two events of the page's
+  // reading theirs on the window in the capture phase, where they run ahead of every listener of the document in either phase (both events are fired at the document, whose
+  // path holds the window): adding one again does nothing, and puts back what document.open() erased, observing again does nothing new for a document already observed, and
+  // one search of the document sets every row held.
   function hand (more) {
     var fresh = new Map();
     more.forEach(function (row) {
@@ -343,9 +438,9 @@ describe('on... attributes', () => {
       });
     });
     types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
-    document.addEventListener('readystatechange', settle);
-    document.addEventListener('DOMContentLoaded', settle);
-    observer.observe(document, { childList: true, subtree: true });
+    window.addEventListener('readystatechange', settle, true);
+    window.addEventListener('DOMContentLoaded', settle, true);
+    observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['onorivon'], attributeOldValue: true });
     sweep();
   }
   document[key] = hand;

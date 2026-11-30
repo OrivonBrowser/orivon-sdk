@@ -272,7 +272,7 @@ describe('the file `build` writes, run in the stand', () => {
 
   it('writes the set rule once: a property that reads null is assigned, a function is left alone, anything else is a listener', () => {
     const file = run('<body onresize="r()"><img onerror="a()"><button onclick="b()"></button></body>')
-    expect(file.match(/function set \(row, target\)/g)).toHaveLength(1)
+    expect(file.match(/function set \(row, target, forced\)/g)).toHaveLength(1)
   })
 })
 

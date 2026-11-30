@@ -45,7 +45,8 @@ describe('the early file', () => {
   it('listens on the document in the capture phase, and passively, for each type of the rows of an element once, however many rows name it, and for no other type', () => {
     const page = new StandPage()
     page.runEarly([rowOf('load', RECORD, 1), rowOf('load', RECORD, 2), rowOf('click', RECORD, 3), windowRow('resize', RECORD, 4)])
-    expect(page.document.held()).toBe(2 + 2)
+    expect(page.document.held()).toBe(2)
+    expect(page.window.listening()).toBe(2)
     expect(page.document.passive('load')).toEqual([true])
     expect(page.document.passive('click')).toEqual([true])
     for (const type of ['input', 'progress', 'timeupdate', 'toggle', 'loadeddata', 'resize']) page.element(1).dispatch(type)
@@ -55,8 +56,8 @@ describe('the early file', () => {
   it('sets a row on the element that carries its marker as the first event of its type passes, and the browser runs it for that event, once', () => {
     const page = new StandPage()
     page.runEarly(rows)
-    const first = page.element(1)
-    const second = page.element(2)
+    const first = page.element(1, { unseen: true })
+    const second = page.element(2, { unseen: true })
     expect(held(first).onload).toBeNull()
     const fired = first.dispatch('load')
     expect(page.seen).toHaveLength(1)
@@ -69,7 +70,7 @@ describe('the early file', () => {
   it('sets a row of an element for its own type only while the page is read by events: the other row of the element waits for its event or for the page to be read', () => {
     const page = new StandPage()
     page.runEarly([rowOf('load'), rowOf('error')])
-    const element = page.element(1)
+    const element = page.element(1, { unseen: true })
     element.dispatch('load')
     expect(typeof held(element).onload).toBe('function')
     expect(held(element).onerror).toBeNull()
@@ -80,10 +81,10 @@ describe('the early file', () => {
   it('sets the rows of each element of the event\'s path that carries a marker, the target and the elements that hold it: a click on a span inside a marked button reaches the button', () => {
     const page = new StandPage()
     page.runEarly([rowOf('click', RECORD, 1), rowOf('click', RECORD, 2), rowOf('click', RECORD, 3)])
-    const outer = page.element(1)
-    const middle = outer.append(page.element())
-    const inner = middle.append(page.element(2))
-    const aside = page.element(3)
+    const outer = page.element(1, { unseen: true })
+    const middle = outer.append(page.element(undefined, { unseen: true }))
+    const inner = middle.append(page.element(2, { unseen: true }))
+    const aside = page.element(3, { unseen: true })
     const fired = inner.dispatch('click')
     expect(page.seen.map((ran) => [ran.this, ran.target])).toEqual([[inner, inner], [outer, inner]])
     expect(page.seen.map((ran) => ran.event)).toEqual([fired, fired])
@@ -93,11 +94,22 @@ describe('the early file', () => {
   it('does not set the row of an element that holds the target for an event of another type', () => {
     const page = new StandPage()
     page.runEarly([rowOf('click', RECORD, 1), rowOf('input', RECORD, 1)])
-    const outer = page.element(1)
-    const inner = outer.append(page.element())
+    const outer = page.element(1, { unseen: true })
+    const inner = outer.append(page.element(undefined, { unseen: true }))
     inner.dispatch('click')
     expect(typeof held(outer).onclick).toBe('function')
     expect(held(outer).oninput).toBeNull()
+  })
+
+  it('takes the records the observer has not told before it looks at the path: an event a script fires right after it added an element finds every row of the element set', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click', RECORD, 1), rowOf('input', RECORD, 1)])
+    page.script(() => {
+      const added = page.element(1)
+      added.dispatch('click')
+      expect(typeof held(added).oninput).toBe('function')
+      expect(page.seen).toHaveLength(1)
+    })
   })
 
   it('sets no row for a marker it does not hold: an element of another page that carries one is left as it is', () => {
