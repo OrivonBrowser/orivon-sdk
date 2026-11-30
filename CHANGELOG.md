@@ -384,6 +384,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The early file of a page holds one comment, its first line, and none of the SDK's own. `build` writes one early file for each page that has `on...=` attributes, a site
+  publishes it and keeps it pinned, and every one carried the same 51 comment lines, about half of its bytes: they are for whoever maintains the SDK. They now stand in
+  `packages/sdk/src/bundle/page-early.ts` as comments of the source, each above the part it explains, and the text the file is made from holds none. The statements are those of
+  before, in the same order and with the same indentation, with nothing minified or renamed; the rows are the site's own code, put in as they were written and never read for
+  comments, so a `//` inside a string of a row and a comment line of a row stay. For a page with one row the file is 7119 bytes where it was 14564. What is frozen moved: the
+  text of the early file, so its name (`<page>.early.<12 hex>.js`) and the `Bundle` line of every built site that has an `on...=` attribute change at the next `build`; the markers
+  do not move, and no template of `init` holds such an attribute, so no frozen CID of a template moved.
 - The page on what Orivon runs in a page of a site says what the early file does now, the page on publishing holds the service worker, and the hint of the early file says one thing more.
   `docs/site-policy.md`: the file runs ahead of the page's own scripts (the visitor page's two run ahead of it), where it said the first script of the page to run; the three engines
   answered alike unless a row says; the row of another page's markup names a morph (an element a library morphs loses its own handlers and takes the next page's the same way); the
