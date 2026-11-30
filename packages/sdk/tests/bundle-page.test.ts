@@ -386,6 +386,10 @@ describe('on... attributes', () => {
       steps[i] = [target, records[i].oldValue, later.has(target) ? later.get(target) : target.getAttribute('onorivon')];
       later.set(target, records[i].oldValue);
     }
+    later.forEach(function (old, element) {
+      var held = setFor.get(element);
+      if (held !== undefined && held !== old) change(element, held, old);
+    });
     steps.forEach(function (step) { change(step[0], step[1], step[2]); });
   }
   function look (records) {
@@ -426,6 +430,7 @@ describe('on... attributes', () => {
     window.addEventListener('readystatechange', settle, true);
     window.addEventListener('DOMContentLoaded', settle, true);
     observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['onorivon'], attributeOldValue: true });
+    follow(observer.takeRecords());
     sweep();
   }
   document[key] = hand;

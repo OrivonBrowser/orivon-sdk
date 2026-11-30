@@ -617,4 +617,20 @@ describe('an observer told of an attribute', () => {
     page.script(() => { inner.setAttribute(MARK, '3') })
     expect(batches).toEqual([['attributes +0 -0']])
   })
+
+  it('runs a file a script appended where it is appended: the observers are not told of what the script changed before it, only when the script ends', () => {
+    const page = new StandPage()
+    const live = page.element(1)
+    page.script(() => undefined)
+    const batches = told(page)
+    const toldBefore: number[] = []
+    page.globals.probe = (): void => { toldBefore.push(batches.length) }
+    page.script(() => {
+      live.setAttribute(MARK, '2')
+      page.nested('probe()')
+      toldBefore.push(batches.length)
+    })
+    expect(toldBefore).toEqual([0, 0])
+    expect(batches).toEqual([['attributes +0 -0']])
+  })
 })

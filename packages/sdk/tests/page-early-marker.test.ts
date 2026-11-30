@@ -7,39 +7,11 @@
 // the attribute, that the browser makes a record of it, and that a capture listener of the page at `readystatechange` runs ahead of a listener of the document in Firefox and WebKit.
 import { describe, expect, it } from 'vitest'
 import { MARKER } from '../src/bundle/page-handlers.ts'
-import { StandPage, written } from './page-stand-page.ts'
+import { buttons, finish, held, morph, say, started } from './page-early-support.ts'
+import { written } from './page-stand-page.ts'
+import type { StandPage } from './page-stand-page.ts'
 import { resetWork, work } from './page-stand.ts'
 import type { Stand } from './page-stand.ts'
-
-const held = (element: Stand): Record<string, unknown> => element as unknown as Record<string, unknown>
-const say = (letter: string): string => `siteMark('${letter}')`
-
-/** A page as `build` writes it, its early file run in a stand whose handlers write the letters they are given. */
-function started (html: string): { page: StandPage, letters: string[], markers: string[] } {
-  const files = written(html)
-  const page = new StandPage()
-  const letters: string[] = []
-  page.globals.siteMark = (letter: string): void => { letters.push(letter) }
-  page.runScript(files.early)
-  return { page, letters, markers: files.markers }
-}
-
-/** The page read to its end and loaded: what is added after this is a script's. */
-function finish (page: StandPage): void {
-  page.script(() => undefined)
-  page.readParsed()
-  page.loaded()
-}
-
-/** What idiomorph's `syncNodeFrom` and morphdom's `morphAttrs` do to an element kept in place: every attribute of the next one set where it differs, those it lacks removed. */
-function morph (live: Stand, next: Stand): void {
-  for (const [name, value] of next.attributes) if (live.getAttribute(name) !== value) live.setAttribute(name, value)
-  for (const name of [...live.attributes.keys()]) if (!next.attributes.has(name)) live.removeAttribute(name)
-}
-
-/** The first page of the review's morph: a button with a handler and, in a template, the next page's button. */
-const buttons = (live: string, next: string): string =>
-  `<body><button${live === '' ? '' : ` onclick="${live}"`}>live</button><template><button${next === '' ? '' : ` onclick="${next}"`}>next</button></template></body>`
 
 describe('a script changes the attributes of an element that stays, as a morph does', () => {
   /** The live button and the next page's, the page read; `act` is the script that morphs; the click that follows writes its letter, and `.` ends. */
@@ -544,6 +516,7 @@ describe('an element moved, or changed out of the page, as a library does it', (
     page.script(() => { page.remove(inner.parentNode as Stand) })
     page.script(() => { inner.removeAttribute(MARKER) })
     page.script(() => { box.append(inner.parentNode as Stand) })
+    expect(typeof held(inner).onclick).toBe('function')
     inner.dispatch('click')
     letters.push('.')
     expect(letters.join('')).toBe('..')

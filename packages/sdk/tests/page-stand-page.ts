@@ -111,6 +111,14 @@ export class StandPage {
     this.document.drain()
   }
   /**
+   * A file a running script put in the page as an inline script, which a browser runs where it is appended, before the script that appended it ends: no observer is told of
+   * what the running script changed before it, and no microtask runs behind it.
+   */
+  nested (text: string | undefined): void {
+    if (text === undefined) return
+    new Script(text).runInContext(this.globals)
+  }
+  /**
    * A script of the page, which a case writes as a function: what was added before it is told first, and what it adds is told when it ends, as for a file: by the microtask
    * its first change queued, behind a microtask the script queued before that change (`microtask`) and ahead of one it queued after.
    */

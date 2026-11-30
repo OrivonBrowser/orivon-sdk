@@ -6,7 +6,8 @@
 // every listener of the document in either phase, and so ahead of every listener of the page. Its listener on the document in the capture phase stays too, for what the
 // observer never sees: an element of a shadow tree. A library that morphs the page appends the next page's head scripts, that page's file among them, and morphs an element, the
 // body among them, before the file has loaded: the file keeps what the element held, and sets its rows of the new marker when the file that holds them is handed over. A change
-// the observer is never told of (an element out of the page, one in a shadow tree) is applied when the file next meets the element.
+// the observer is never told of (an element out of the page, one in a shadow tree) is applied when the file next meets the element, or ahead of the first record the observer is told
+// of for that element. Every way into the file applies the records not yet told, in order, before it looks at an element.
 import { MARKER, nameInComment, rowList } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 
@@ -217,7 +218,9 @@ const FIXED_TEXT = [
     if (after !== null && !byMarker.has(after)) snaps.set(target, { marker: after, own: handlersOf(target), win: target === document.body ? handlersOf(window) : new Map() });
   }`,
   // The changes of a marker a batch of records names, in order: a record's change is from the value it holds (the attribute before it) to the value the next record of the same
-  // element holds, or the attribute now for the last one, so changes made one after another in one script (A, B, then A again) are each applied.
+  // element holds, or the attribute now for the last one, so changes made one after another in one script (A, B, then A again) are each applied. Before them, for an element
+  // set for another marker than its first record holds as the old value, the step from the marker it was set for to that value: a change no record names (made while the
+  // element was out of the page, or in a shadow tree) came before the first record, so the element goes from the marker it was set for to each marker in turn.
   `  function follow (records) {
     var later = new Map();
     var steps = [];
@@ -227,6 +230,10 @@ const FIXED_TEXT = [
       steps[i] = [target, records[i].oldValue, later.has(target) ? later.get(target) : target.getAttribute('${MARKER}')];
       later.set(target, records[i].oldValue);
     }
+    later.forEach(function (old, element) {
+      var held = setFor.get(element);
+      if (held !== undefined && held !== old) change(element, held, old);
+    });
     steps.forEach(function (step) { change(step[0], step[1], step[2]); });
   }`,
   // The changes of a marker a batch of records names, first, so an element moved, or added and changed, in one script is as its attributes as written leave it before its rows are
@@ -258,8 +265,10 @@ const FIXED_TEXT = [
   }`,
   // The rows a file hands over: those of a marker the document does not hold are added. Each event of the rows gets its listener on the document, and the two events of the page's
   // reading theirs on the window in the capture phase, where they run ahead of every listener of the document in either phase (both events are fired at the document, whose
-  // path holds the window): adding one again does nothing, and puts back what document.open() erased, observing again does nothing new for a document already observed, and
-  // one search of the document sets every row held, those of an element a script gave a marker of this file included.
+  // path holds the window): adding one again does nothing, and puts back what document.open() erased, observing again does nothing new for a document already observed. The
+  // changes of a marker the observer has not told yet are applied first, as at settle, since a script that appended this file may have made them just before and the search
+  // would apply them from the elements: applied twice, the second time would take off what the script set between. Then one search of the document sets every row held, those
+  // of an element a script gave a marker of this file included.
   `  function hand (more) {
     var fresh = new Map();
     more.forEach(function (row) {
@@ -277,6 +286,7 @@ const FIXED_TEXT = [
     window.addEventListener('readystatechange', settle, true);
     window.addEventListener('DOMContentLoaded', settle, true);
     observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['${MARKER}'], attributeOldValue: true });
+    follow(observer.takeRecords());
     sweep();
   }
   document[key] = hand;
@@ -295,7 +305,9 @@ const FIXED_TEXT = [
  * the handler when only it names the event or when it names it with other code, whatever held the property; and an event both name with the same code is left as it is, a
  * handler that took itself off or that a script replaced included. The changes a batch of records holds are applied before the elements it names as added are set, so an element
  * moved and changed in one script is as the attributes leave it. An element set for a marker is found carrying another when the file next meets it (it was put back in the
- * page, or an event passed it in a shadow tree), and the change is applied then. A marker the document holds no rows for names none. On `document.body` the rows of the window
+ * page, or an event passed it in a shadow tree), and the change is applied then, or ahead of the first record the observer is told of for the element, when that comes first: the
+ * records are applied from the marker the element was set for. A file handed over applies the records not yet told before it looks at an element, so none is applied twice. A
+ * marker the document holds no rows for names none. On `document.body` the rows of the window
  * follow the same rule on the window; the rules of an element that is added are as above. An element whose marker a script changed to one the document holds no rows for keeps
  * that marker and the functions its `on...` properties hold at the change (the window's too, for the body; the latest such change, a later change of its marker replaces or clears
  * it), and when a file that holds the marker's rows is handed over while the element still carries it, each row is put where the property is as it was at the change, as the
