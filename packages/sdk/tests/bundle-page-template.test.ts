@@ -135,9 +135,9 @@ describe('an on... attribute inside a <template>', () => {
   })
 
   it('is taken for each name of an event the page knows, in any case it is written, and for none that is blank or no event', () => {
-    const page = `${HEAD}<template><b ONCLICK="a()" onclick="b()" onfoo="c()" onclick2="d()" data-onclick="e()" onkeyup=" " onblur=""></b></template>\n</body></html>\n`
+    const page = `${HEAD}<template><b ONCLICK="a()" onfoo="c()" onclick2="d()" data-onclick="e()" onkeyup=" " onblur=""></b></template>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.text).toContain(`<template><b onclick="b()" onfoo="c()" onclick2="d()" data-onclick="e()" onkeyup=" " onblur="" ${MARKED('click', 'a()')}></b></template>`)
+    expect(fitted.text).toContain(`<template><b onfoo="c()" onclick2="d()" data-onclick="e()" onkeyup=" " onblur="" ${MARKED('click', 'a()')}></b></template>`)
     expect(textOf(fitted)).toContain(rowLine('click', 'a()'))
     expect(textOf(fitted).match(/\n {4}\["/g)).toHaveLength(1)
     const none = `${HEAD}<template><b onfoo="c()" onkeyup="  \n " onblur=""></b></template>\n</body></html>\n`

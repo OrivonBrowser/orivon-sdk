@@ -236,7 +236,7 @@ All notable changes to this repository are recorded here. The format follows
   element's own listeners, and when the first event of a handler's type reaches the element that carries its marker it sets the handler on that element as its
   event handler, which the browser runs for that very event, with the element as `this` and as the event's target. It does so once for each element and handler,
   so a handler that sets `this.onload = null` is never set again, and it leaves a function that a script of the page assigned before the event alone. A handler
-  whose event does not come before the page has been read is set as its element is read (the Changed entry on the early file, below, says how) and at the latest when the page has been read; the file keeps its listeners on the document for as long as the page lives, as the entry after this one says, and leaves no name on the window. It
+  whose event does not come before the page has been read is set as its element is read (the Changed entry on the early file, below, says how) and at the latest when the page has been read; the file keeps its listeners for as long as the page lives, as the entry after this one says (one for each event type on the document and two on the window, `readystatechange` and `DOMContentLoaded`; `document.open()` erases them until a file is handed over), and leaves no name on the window. It
   was first made for `load`, `error`, `abort`, `loadstart`, `suspend`, `emptied`, `stalled`, `loadedmetadata`, `loadeddata`, `canplay`, `canplaythrough`, `durationchange`,
   `play`, `playing`, `waiting` and `ended`, the events an element fires by itself while the page is read; the entry after this one gives it every event of an element. The call made at once from a style sheet's or an
   image's state is gone, so a link that preloads a style sheet is switched by its load, and an image reloaded from the address of its first load runs the handler
@@ -384,6 +384,31 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- An `on...=` attribute written more than once for one element is said and never half moved, and the warning for a later tag is given only where a later tag gave the attribute. A browser
+  keeps the first of an attribute written twice for an element and drops the rest: on one tag (`<button onclick="A()" onclick="B()">`), and, for the two elements a page has only one
+  of, on a second `<body>` or `<html>` tag, which gives the element only the attributes it lacks. `build` moved the first into the early file, took its text out of its tag and left the
+  text of the next, so the built page read the next as the element's attribute: under Orivon's policy that attribute is refused and, with a script between two `<body>` tags, the handler
+  the file had set was replaced by it (`/twobodyscript/` read `.` in Chromium, Firefox and WebKit where the page as written reads `A.`), and in a browser with no policy, which a visitor of
+  the built site may use, the code that never ran as written ran (`/twobodyclick/` and `/dupattr/` read `B.` in the three, as written `A.`). No tool said so. Now the first stays in its
+  tag as written, so the built page reads as the page as written does in every browser; the element's other attributes are moved as before; and `fitPage`, so `build` and `dev`, gives
+  one warning for the page (`pageRepeatedHandlers`) that names each such attribute with its element and the line of the first, says that a browser keeps the first and drops the rest,
+  that it was not moved because the next one would then be the one a browser reads, that the policy refuses it where it stands, and to remove the others, after which `build` moves it.
+  `check` says that warning in place of the problem of a handler a build moves, in a folder with no build and, since the first still stands in its tag, in a folder a build wrote, with
+  no problem for it: `check` and `build` give one page the same warning. A first with no code is left as it was, and so is a name that is no event. A first with code is left whatever the
+  later copies hold, an empty one included, since an `onclick=""` left in a tag replaced the moved handler (`/dupempty-old/`, no policy: `.` in the three, where `/dupempty/` reads `A.`).
+  The text of the dropped copies stays in the page, read by nothing; finding it to remove it is not done. The reader (`page-read.ts`) learns of a repeated name from the parser: for one
+  tag, `duplicate-attribute` through `onParseError` with the place where the second name ends, from which it finds the element whose start tag holds the place and the event that ends
+  there; for a later tag, a tree adapter that is the parser's own with `adoptAttributes` wrapped, which is offered every attribute of a later `<body>` or `<html>` tag before the
+  element keeps those it lacks, and notes each name the element held already. The warning for an attribute a later tag gave (`pageLateHandlers`) is given for `<body>` and `<html>` only,
+  where it is true: it was given for every attribute the reader reports with a value and no place, which includes an element the parser makes again (the second `<b>` of
+  `<b onclick="A()">1<p>2</b>3</p>`, made from the first with its attributes and no tag of its own), and for that element it named a later tag that was never written and told the
+  developer to move a button's handler onto `<body>`, where both copies run (`/misnest/` reads `2A.` in the three, as written and built). Such an element now gets nothing said and its
+  handlers by the marker the browser copies from the first. A page with none of these attributes reads byte for byte as before. Opened in Chromium, Firefox and WebKit, three rounds
+  each, the same in all three: the pages as written read `A.` for `/twobody/`, `/twobodyscript/`, `/twobodyclick/` and `/dupattr/`, `2A.` for `/misnest/` and `AB.` for `/twoother/` (a
+  first `<body onload>`, a later `<body onresize>`, the window's resize fired by a script); fitted by this entry, under the policy, the first four read `.` (the first stays in its tag
+  and the policy refuses it, as the warning says), `/misnest/` `2A.` and `/twoother/` `A.` (`onload` moved and run, `onresize` said and refused where it stands); and the same fitted pages
+  opened with no policy read exactly what the pages as written read. `docs/site-policy.md` and `skills/orivon-web3site/traps.md` are at the size a page may have and do not list the
+  warning yet.
 - The early file of a page holds one comment, its first line, and none of the SDK's own. `build` writes one early file for each page that has `on...=` attributes, a site
   publishes it and keeps it pinned, and every one carried the same 51 comment lines, about half of its bytes: they are for whoever maintains the SDK. They now stand in
   `packages/sdk/src/bundle/page-early.ts` as comments of the source, each above the part it explains, and the text the file is made from holds none. The statements are those of
@@ -432,18 +457,20 @@ All notable changes to this repository are recorded here. The format follows
   the earlier steps (the moments of the early file, the observer's and the marker's pages, the fourteen pages of the prototype, the eleven of the proof project) read what they
   read before. The file's observer of the marker costs a page the changes of its other attributes little: setting `className` on 1,000 elements 50 times took 1.03 to 1.41 times as
   long with an `on...=` attribute in the page as without in Chromium, 1.09 to 1.18 in Firefox and 1.15 to 1.18 in WebKit (the median of 5 and of 9 runs of that page in two
-  calls on a server where the same page with no handler varies by about a quarter from call to call), against 0.69 to 1.06 for the build before this entry. Not closed: an element whose marker the document holds no rows for keeps nothing of
+  calls on a server where the same page with no handler varies by about a quarter from call to call), against 0.66 to 1.06 for the build before this entry. Not closed: an element whose marker the document holds no rows for keeps nothing of
   its old rows and gets none of the new ones until a file that holds them is handed over; when that file comes after the change, a function a script had set on the element or
   on the window before the change stays, where the page as written replaces it with the attribute's handler at the change (the file cannot tell it from a function set since the
   change, which stays as written too); and a body that enters the page after it was read (the next page's, swapped in by a library that visits pages) gets no row of the window. What is frozen moved: the text of the early file, so the name of the file and the `Bundle` line of a built site with a
   moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-policy.md` names a morph in its row of another page's markup (the entry above).
-- An `on...=` attribute that the HTML parser gave `<body>` or `<html>` from a later tag is said, never half moved. A browser makes one `<body>` and one `<html>`: a second
+- An `on...=` attribute that the HTML parser gave `<body>` or `<html>` from a later tag is said, never moved (the same attribute written on both tags was half moved until the entry
+  at the top of this list, which says how it is held now). A browser makes one `<body>` and one `<html>`: a second
   `<body>` or `<html>` tag, or a `<body>` tag written behind content that had already opened the body (a `<p>` or an `<img>` after `</head>`), gives its attributes to the element
-  it made first, and the reader reports such an attribute with its value and no place in the text. `build` took the attribute of a second `<body>` tag into the early file and left
+  it made first, and the reader reports such an attribute with its value and no place in the text. Only `<body>` and `<html>` are given attributes by a later tag; an element the parser
+  makes again has no tag of its own, and the warning below was given for it too, falsely, until the entry at the top of this list. `build` took the attribute of a second `<body>` tag into the early file and left
   its text in the later tag, so in Orivon's engine the parser's merge replaced the handler the file had set with the attribute the policy refuses (Chromium ran nothing; Firefox and
   WebKit ran it, by the order in which each engine tells the file's observer of the body and merges the tag), and for a `<body>` tag written behind content it skipped the element, moved nothing and said nothing, in `build` and in `check`. Now such
   an attribute (an event `build` moves, with code) is never moved: no row, no marker for it, the early file as it would be without it. `fitPage`, so `build` and `dev`, gives one
-  warning for the page (`pageLateHandlers`) that names each attribute and its element, says the browser took it from a later tag, so it cannot be moved and the policy refuses it
+  warning for the page (`pageLateHandlers`) that names each such attribute of `<body>` or `<html>` and its element, says the browser took it from a later tag, so it cannot be moved and the policy refuses it
   where it stands, and says to write it on the page's first `<body>` tag, or `<html>` tag, ahead of any content; `check` says that warning in place of the problem of a handler a
   build moves. The other attributes of the element, those with a place, are moved as before, and a page with no such attribute reads byte for byte as before: no `Bundle` line, no
   frozen CID of a template and no early file moved. The later tag is not found in the source to move the attribute there: the parser gives it no place, and a scan for `<body` meets

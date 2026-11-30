@@ -8,10 +8,10 @@ import { createHash } from 'node:crypto'
 import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
-import type { LateHandler } from '../words.ts'
+import type { LateHandler, RepeatedHandler } from '../words.ts'
 import { earlyFile } from './page-early.ts'
 import { readFrame, refusedObject } from './page-frame.ts'
-import { MARKER, compiles, eventOf, isWindowEvent, lateHandlers, markerOf } from './page-handlers.ts'
+import { MARKER, compiles, eventOf, isWindowEvent, lateHandlers, markerOf, repeatedHandlers } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leadsTo, leadsToManifest, loadsCode, manifestHref, placeTag, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
 import type { AddressForm } from './page-head.ts'
@@ -191,14 +191,15 @@ function movable (state: State, element: PageElement, name: string, event: strin
  * The `on...=` attributes of one element taken out of its tag: the rows they become, held once under the element's marker (`markerOf`), which replaces an `onorivon` the
  * element carried already, and how many attributes were taken. Elements that held the very same attributes carry the same marker and share their rows. The marker is no event
  * (`eventOf`), so one an element carries and no row stands beside is left as written, and a page fitted again has nothing to take. An attribute the page's text gives no place
- * (`lateHandlers`) is never taken: nothing could remove it from its tag.
+ * (`lateHandlers`) is never taken: nothing could remove it from its tag, and neither is one the page writes more than once for the element (`repeatedHandlers`): a browser keeps the
+ * first and drops the rest, so taking the first out of its tag would leave the text of the next to be read as the attribute.
  */
 function takeHandlers (state: State, element: PageElement, rows: Map<string, HandlerRow[]>): number {
   const taken: { name: string, event: string, window: boolean, code: string }[] = []
-  const late = lateHandlers(element)
+  const left = [...lateHandlers(element), ...repeatedHandlers(element)]
   for (const [name, value] of element.attrs) {
     const event = eventOf(name)
-    if (event === undefined || value.trim() === '' || late.includes(name)) continue
+    if (event === undefined || value.trim() === '' || left.includes(name)) continue
     if (movable(state, element, name, event, value)) taken.push({ name, event, window: isWindowEvent(element.name, event), code: value })
   }
   if (taken.length === 0) return 0
@@ -314,10 +315,19 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   let existingLink: PageElement | undefined
   /** Where the first script that loads `options.placedScript` starts. */
   let loadsPlacedAt: number | undefined
-  /** The `on...=` attributes the page's text gives no place, in document order: said once, never moved. The element the parser made of no tag of its own holds them too. */
+  /** The `on...=` attributes the page's text gives no place, in document order: said once, never moved. The `<body>` or `<html>` the parser made of no tag of its own holds them too. */
   const late: LateHandler[] = []
+  /** The `on...=` attributes the page writes more than once for an element, with where the first is written: said once, never moved. */
+  const again: (RepeatedHandler & { at: number })[] = []
+  const noteRepeated = (element: PageElement): void => {
+    for (const attribute of repeatedHandlers(element)) {
+      const at = element.spans.get(attribute)?.start ?? 0
+      again.push({ element: element.name, attribute, line: page.lineAt(at), at })
+    }
+  }
   for (const element of page.elements) {
     if (state.editable) for (const attribute of lateHandlers(element)) late.push({ element: element.name, attribute })
+    if (state.editable) noteRepeated(element)
     const open = element.open
     if (open === undefined) continue
     if (element.html && element.name === 'script') {
@@ -344,6 +354,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   if (state.editable) {
     inTemplates = takeTemplateHandlers(state, rows)
     moved += inTemplates
+    for (const element of page.templated) if (!element.declared) noteRepeated(element)
     saySkippedScripts(state)
     sayFramesAndObjects(state)
   }
@@ -355,6 +366,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   }
   if (state.editable) {
     if (late.length > 0) note(state, source.length, warning(path, words.pageLateHandlers(late)))
+    if (again.length > 0) note(state, source.length, warning(path, words.pageRepeatedHandlers(again.sort((one, other) => one.at - other.at))))
     if (moved > 0) {
       const earlyAt = Math.min(firstScriptInHead?.anchor ?? page.headEnd, firstInHead?.anchor ?? page.headEnd, page.headEnd)
       const written = addEarly(state, earlyFile(path.slice(path.lastIndexOf('/') + 1), [...rows.values()].flat()), earlyAt)
