@@ -409,7 +409,7 @@ All notable changes to this repository are recorded here. The format follows
   `notes.inline.html` among the files of inline scripts, since it took any file whose path holds `.inline.`; it now counts the files that `isInlineFile` knows, the name `build` writes.
 - A page's `on...=` attributes go into one file in the head, which sets each handler as its element is read and never one that belongs to another page's markup. `build` and
   `dev` wrote two files for a page, the early file (set when the first event of an element passed, and on every element when the body had been read) and a handlers file
-  at the end of the body, and marked an element with a count of the page (`onorivon="1"`). Now the page has the one file `<page>.early.<12 hex>.js`, by a script tag
+  at the end of the body, and marked an element with a count of the page (`data-orivon-on="1"`). Now the page has the one file `<page>.early.<12 hex>.js`, by a script tag
   in the head right ahead of the first element of the head that holds a handler, else at the end of the head, and nothing is written into the body, so `li:first-child`,
   the first line of a `<pre>` and every other selector of the body read as written. The marker is the first 16 hexadecimal digits of the SHA-256 of the element's rows
   (each as its event, whether it is the window's, and its code, in the order of the attributes), so markup of another page of the site put into this one (an include, a
