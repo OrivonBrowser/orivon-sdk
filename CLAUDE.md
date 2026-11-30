@@ -61,9 +61,9 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
 5. **No secrets, ever.** `npm run check:no-secrets`.
 6. **One version.** The four packages carry the root's version. `npm run check:version`.
 7. **No native modules, ever, and no dependency without a written reason.** The root holds development
-   dependencies only (`typescript`, `vitest` and `@types/node`); `packages/sdk` has six third-party
-   runtime dependencies, five for `pack` and `tldts` for `check`'s namespace warning, each pure JavaScript with its reason
-   in `packages/sdk/README.md`.
+   dependencies only (`typescript`, `vitest` and `@types/node`); `packages/sdk` has seven third-party
+   runtime dependencies, five for `pack`, `tldts` for `check`'s namespace warning and `parse5` for fitting pages, each
+   pure JavaScript with its reason in `packages/sdk/README.md`.
 8. **A template is a project a developer edits: plain JavaScript, no build, MIT, nothing hardcoded that `init` fills.**
    Every value `init` asks for is a `{{placeholder}}` in a file `template.json` lists, with a default that meets its own
    pattern; `npm run smoke` and `packages/sdk/tests/scaffold.test.ts` fail on a placeholder no prompt answers or a file
