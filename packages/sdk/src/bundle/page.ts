@@ -1,7 +1,8 @@
 // One HTML page made to fit the policy Orivon serves a registered site under: no inline script runs and no `on...=`
 // attribute does. Each inline script that runs becomes a file beside the page, each `on...=` attribute is set again as the event handler of its element by one early file
-// in the head (`page-early.ts`), ahead of the first element of the head that holds one and else at the end of the head, and nothing is written into the body; and
-// the page gets the link a browser follows to the manifest. What cannot move is said, never guessed.
+// in the head (`page-early.ts`), ahead of the first script of the page's own in the head or of the first element of the head that holds a row, whichever stands first, and
+// else at the end of the head, behind the tags placed for the visitor page, and nothing is written into the body; and the page gets the link a browser follows to the
+// manifest. What cannot move is said, never guessed.
 // A pure function of the page's text: the same text gives the same bytes, and a second pass over its own result changes nothing.
 import { createHash } from 'node:crypto'
 import { hint, problem, warning } from '../findings.ts'
@@ -301,6 +302,11 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   let firstCode: PageElement | undefined
   /** The first element of the head that holds a row: the file's tag stands ahead of it, since an element of the head can fire an event (a preload link's `load`) before a tag behind it has run. */
   let firstInHead: PageElement | undefined
+  /**
+   * The first script of the page's own in the head that a browser runs: the file's tag stands ahead of it, so that the file's observer is made before any observer of the page
+   * (observers are told in the order they were made) and its listener of `readystatechange` runs before the page's. The tags placed for the visitor page are not the page's own.
+   */
+  let firstScriptInHead: PageElement | undefined
   const inHead = (element: PageElement): boolean => element.name !== 'html' && element.name !== 'head' && (element.open?.start ?? Infinity) < page.headEnd
   let existingLink: PageElement | undefined
   /** Where the first script that loads `options.placedScript` starts. */
@@ -310,6 +316,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     if (open === undefined) continue
     if (element.html && element.name === 'script') {
       moveScript(state, element, open)
+      if (firstScriptInHead === undefined && inHead(element) && ['classic', 'module'].includes(scriptKind(element.attrs))) firstScriptInHead = element
       const source = element.attrs.get('src')
       if (source !== undefined && options.placedScript !== undefined && leadsTo(source, folderAt(state, open.start), options.placedScript)) loadsPlacedAt ??= open.start
     }
@@ -342,7 +349,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   }
   if (state.editable) {
     if (moved > 0) {
-      const earlyAt = Math.min(firstInHead?.anchor ?? page.headEnd, page.headEnd)
+      const earlyAt = Math.min(firstScriptInHead?.anchor ?? page.headEnd, firstInHead?.anchor ?? page.headEnd, page.headEnd)
       const written = addEarly(state, earlyFile(path.slice(path.lastIndexOf('/') + 1), [...rows.values()].flat()), earlyAt)
       place(earlyAt, `<script src="${fileAddress(written.name, folderAt(state, earlyAt), form)}"></script>`, 3)
       note(state, source.length + 1, hint(path, words.pageEarlyMoved(moved, written.path)))

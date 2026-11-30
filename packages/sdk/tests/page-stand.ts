@@ -7,7 +7,8 @@
 //   - an event goes from its target up through the elements that hold it unless it is one of those that stay at their target (the load and the error of an
 //     element, the media events, a focus), and an element that is not in the page passes no event to the document;
 //   - the page is read in steps: a script of the page runs only after the browser has told every observer of the document what was added since the last step
-//     (`StandPage.runScript`), and what a script adds is told after it ends, so the next script sees what the observers did and the script itself does not;
+//     (`StandPage.runScript`), and what a script adds is told when the script ends, by a microtask the first change queues, so the next script sees what the observers did,
+//     the script itself does not, and a microtask the script queued after its first change runs after the observers (`page-stand-watch.ts`);
 //   - an element can hold a shadow tree, open or closed: an event leaves the tree for its host, and so reaches the document, only when it is composed (a click is, a
 //     load, an error, a change, a submit and a toggle are not), the document reads the outermost host as its target, and the path it reads (`composedPath`) holds
 //     the elements of an open tree and none of a closed one. What it models of shadow trees is the DOM standard's, and `copies/` of the proof project reads it in
@@ -17,6 +18,7 @@ import { MARKER } from '../src/bundle/page-handlers.ts'
 import type { HandlerRow } from '../src/bundle/page-handlers.ts'
 import { earlyFile } from '../src/bundle/page-early.ts'
 import { fitPage } from '../src/bundle/page.ts'
+import { StandWatch } from './page-stand-watch.ts'
 
 export type Listener = (this: Stand, event: StandEvent) => unknown
 
@@ -340,11 +342,6 @@ interface Held {
 /** The options a listener is added with: the capture flag, or an object that holds it and says whether the listener is passive. */
 type Options = boolean | { capture?: boolean, passive?: boolean }
 
-/** What an observer of the document is told: the elements added since the last time, which is all the files ask of a record. */
-export interface StandRecord {
-  addedNodes: Stand[]
-}
-
 /** The elements of `roots` and of all they hold, in document order, that carry the marker `id` (any marker for `true`; none for undefined). */
 function collect (roots: readonly Stand[], id: string | true | undefined, found: Stand[]): void {
   for (const element of roots) {
@@ -363,15 +360,21 @@ export class StandDocument {
   private listeners: Held[] = []
   /** The elements that stand at the top of the page, in order. */
   private readonly top: Stand[] = []
-  /** The observers that watch the document, and the elements added since they were last told. */
-  private readonly observers: { callback: (records: StandRecord[], observer: unknown) => void }[] = []
-  private pending: StandRecord[] = []
+  /** The observers of the document and the microtasks of the page (`page-stand-watch.ts`). */
+  readonly watch = new StandWatch()
   /** `options` is the flag a listener is added with, or an object that holds it: a listener added without it never hears an event at its target's descendants. */
   addEventListener (type: string, listener: Listener, options?: Options): void {
-    this.listeners.push({ type, call: listener, capture: captureOf(options), passive: typeof options === 'object' && options.passive === true })
+    const capture = captureOf(options)
+    if (this.listeners.some((one) => one.type === type && one.call === listener && one.capture === capture)) return
+    this.listeners.push({ type, call: listener, capture, passive: typeof options === 'object' && options.passive === true })
   }
   removeEventListener (type: string, listener: Listener, options?: Options): void {
     this.listeners = this.listeners.filter((one) => !(one.type === type && one.call === listener && one.capture === captureOf(options)))
+  }
+  /** `document.open()`: every listener of the document is erased, and the page is being read again. The observers of the document stay. */
+  open (): void {
+    this.listeners = []
+    this.readyState = 'loading'
   }
   /** How many listeners the document holds, of either phase. */
   held (): number { return this.listeners.length }
@@ -404,7 +407,7 @@ export class StandDocument {
     this.join(element)
     if (element.inShadow()) return element
     if (element.parentNode === this) this.top.push(element)
-    if (this.observers.length > 0) this.pending.push({ addedNodes: [element] })
+    this.watch.added(element)
     return element
   }
   private join (element: Stand): void {
@@ -422,26 +425,12 @@ export class StandDocument {
     collect(this.top, markerOfSelector(selector), found)
     return found
   }
-  /** A `MutationObserver` of this document, as a page's global scope holds it: `observe` and `disconnect`, a callback told of the added elements before the next script runs. */
-  get MutationObserver (): new (callback: (records: StandRecord[], observer: unknown) => void) => { observe: (target: unknown, options?: unknown) => void, disconnect: () => void } {
-    const owner = this
-    return class {
-      private readonly entry: { callback: (records: StandRecord[], observer: unknown) => void }
-      constructor (callback: (records: StandRecord[], observer: unknown) => void) { this.entry = { callback: (records) => { callback(records, this) } } }
-      observe (): void { owner.observers.push(this.entry) }
-      disconnect (): void {
-        const at = owner.observers.indexOf(this.entry)
-        if (at >= 0) owner.observers.splice(at, 1)
-      }
-    }
-  }
-  /** What the browser does at the end of a script and before the next one: each observer is told of what was added since it was last told. */
-  checkpoint (): void {
-    const records = this.pending
-    this.pending = []
-    if (records.length === 0) return
-    for (const observer of [...this.observers]) if (this.observers.includes(observer)) observer.callback(records, observer)
-  }
+  /** A `MutationObserver` of this document, as a page's global scope holds it. */
+  get MutationObserver (): StandWatch['MutationObserver'] { return this.watch.MutationObserver }
+  /** What the browser does before a script of the page runs: each observer is told of what was added since it was last told. */
+  checkpoint (): void { this.watch.checkpoint() }
+  /** What the browser does when a script ends: the microtasks run, the observers' among them when the script added anything. */
+  drain (): void { this.watch.drain() }
 }
 
 const captureOf = (options: Options | undefined): boolean => (typeof options === 'object' ? options.capture === true : options === true)

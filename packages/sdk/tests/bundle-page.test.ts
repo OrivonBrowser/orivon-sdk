@@ -219,16 +219,19 @@ describe('on... attributes', () => {
     const M2 = markerFor(['click', 'count(); return false'])
     expect(fitted.files).toHaveLength(1)
     expect(early?.path).toMatch(/^index\.early\.[0-9a-f]{12}\.js$/)
-    expect(early?.text).toBe(`// The on... attributes of index.html, set on the elements marked onorivon as each is read, and on a copy a script puts in the page when its first event passes.
+    expect(early?.text).toBe(`// The on... attributes of index.html, set on each element marked onorivon as it is read or put in the page.
 (function (rows) {
+  // The document's state is made by the first early file it loads and kept for its life. A later file (a library that merges the next page's head loads the next page's)
+  // hands its rows to the function the first put on the document under this key, and does nothing else. A later version of this file whose function takes anything else
+  // must use another key.
+  var key = Symbol.for('orivon.on');
+  if (typeof document[key] === 'function') {
+    document[key](rows);
+    return;
+  }
   // The rows of each marker, and the events the rows of an element are for.
   var byMarker = new Map();
   var types = [];
-  rows.forEach(function (row) {
-    if (!byMarker.has(row[0])) byMarker.set(row[0], []);
-    byMarker.get(row[0]).push(row);
-    if (!row[2] && types.indexOf(row[1]) < 0) types.push(row[1]);
-  });
   // Runs a row's function as a browser runs an event handler: this is the element, and a result of false cancels the event.
   function call (row, target, event) {
     if (row[3].call(target, event) === false) event.preventDefault();
@@ -248,10 +251,9 @@ describe('on... attributes', () => {
     if (current === null) target[name] = row[3];
     else target.addEventListener(row[1], function (event) { call(row, this, event); });
   }
-  // What was set, by element and row: kept by the document, so that every early file the page has loaded sets a row once, and a handler that took itself off, or that a
-  // script set to null, is never set again. A WeakMap lets an element that leaves the page be collected; a copy of an element is another element.
-  var key = Symbol.for('orivon.on');
-  var done = document[key] || (document[key] = new WeakMap());
+  // What was set, by element and row, so that a row is set once on an element, and a handler that took itself off, or that a script set to null, is never set again. A
+  // WeakMap lets an element that leaves the page be collected; a copy of an element is another element.
+  var done = new WeakMap();
   function once (row, target) {
     var kept = done.get(target);
     if (kept === undefined) {
@@ -263,7 +265,7 @@ describe('on... attributes', () => {
     kept.add(id);
     set(row, target);
   }
-  // The rows of one element that carries a marker this file holds: for the events of one type, or every row when none is given.
+  // The rows of one element that carries a marker the document holds: for the events of one type, or every row when none is given.
   function rowsOf (target, type) {
     var marker = typeof target.getAttribute === 'function' ? target.getAttribute('onorivon') : null;
     var list = marker === null ? undefined : byMarker.get(marker);
@@ -283,14 +285,13 @@ describe('on... attributes', () => {
       for (var node = event.target; node; node = node.parentNode) rowsOf(node, event.type);
     }
   }
-  types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
   // Every row of every marked element that is in the page.
   function sweep () {
     var marked = document.querySelectorAll('[onorivon]');
     for (var i = 0; i < marked.length; i++) rowsOf(marked[i]);
   }
-  // The rows of an element a record names as added, and of the marked elements inside it: only what was added is looked at, so the cost of a page read in many steps is
-  // that of its elements and not of its elements once for each step.
+  // The rows of an element a record names as added, and of the marked elements inside it: only what was added is looked at, so the cost of a page read or changed in many
+  // steps is that of its elements and not of its elements once for each step.
   function take (node) {
     rowsOf(node);
     if (node.firstElementChild === null) return;
@@ -309,17 +310,39 @@ describe('on... attributes', () => {
       if (!added.has(node.parentNode)) take(node);
     });
   }
-  sweep();
-  // While the page is read, the browser tells the observer what the parser made, and what a script added, before the next script runs. A file loaded after the page was
-  // read has set what the document holds and starts no observer.
-  if (document.readyState === 'loading') {
-    var observer = new MutationObserver(look);
-    observer.observe(document, { childList: true, subtree: true });
-    document.addEventListener('DOMContentLoaded', function () {
-      sweep();
-      observer.disconnect();
-    });
+  // The one observer of the document, for its life: the browser tells it what the parser made, and what a script added, before the next script runs and ahead of any observer
+  // the page makes after this file.
+  var observer = new MutationObserver(look);
+  // Firefox and WebKit fire readystatechange at interactive before they tell the observer of the last elements, and what the records not yet told name is all in the document,
+  // so one search of the document stands for reading them.
+  function settle () {
+    observer.takeRecords();
+    sweep();
   }
+  // The rows a file hands over: those of a marker the document does not hold are added. Each event of the rows, and the two events of the page's reading, get their listener
+  // (adding one again does nothing, and puts back what document.open() erased), observing again does nothing new for a document already observed, and one search of the
+  // document sets every row held.
+  function hand (more) {
+    var fresh = new Map();
+    more.forEach(function (row) {
+      if (byMarker.has(row[0])) return;
+      if (!fresh.has(row[0])) fresh.set(row[0], []);
+      fresh.get(row[0]).push(row);
+    });
+    fresh.forEach(function (list, marker) {
+      byMarker.set(marker, list);
+      list.forEach(function (row) {
+        if (!row[2] && types.indexOf(row[1]) < 0) types.push(row[1]);
+      });
+    });
+    types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
+    document.addEventListener('readystatechange', settle);
+    document.addEventListener('DOMContentLoaded', settle);
+    observer.observe(document, { childList: true, subtree: true });
+    sweep();
+  }
+  document[key] = hand;
+  hand(rows);
 })([
     ["${M1}", "load", false, function (event) {
 this.media='all'
@@ -337,7 +360,7 @@ count(); return false
     const fitted = fitPage('<body><button id="go" onclick="count(); return false">Go</button></body>', 'index.html')
     expect(fitted.files).toHaveLength(1)
     expect(fitted.files[0]?.text).toBe(earlyFile('index.html', [{ marker: markerFor(['click', 'count(); return false']), event: 'click', window: false, code: 'count(); return false' }]))
-    expect(fitted.files[0]?.text.startsWith('// The on... attributes of index.html, set on the elements marked onorivon as each is read, and on a copy a script puts in the page when its first event passes.\n(function (rows) {\n')).toBe(true)
+    expect(fitted.files[0]?.text.startsWith('// The on... attributes of index.html, set on each element marked onorivon as it is read or put in the page.\n(function (rows) {\n')).toBe(true)
     expect(fitted.text).toBe(`${LINK}${tag(fitted.files[0]?.path ?? '')}<body><button id="go" onorivon="${markerFor(['click', 'count(); return false'])}">Go</button></body>`)
   })
 
