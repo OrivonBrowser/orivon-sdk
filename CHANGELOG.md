@@ -231,8 +231,8 @@ All notable changes to this repository are recorded here. The format follows
   file `build` and `dev` write for a page's `on...=` attributes was loaded at the end of the body, so a `<link rel="preload" as="style" onload="this.rel='stylesheet'">`
   (the page stayed unstyled), an `<img onerror="this.src='fallback.png'">`, a `<script src onload>` and an `<iframe onload>` whose event came first were never
   heard, and in an installed site, where files answer at once, that is the usual order. A page with such a handler has the early file
-  (`<page>.early.<hash>.js`, the one file of the page's `on...=` attributes), by a script tag in the head right ahead of the first element of the head that holds a handler,
-  else at the end of the head, and nothing is written into the body. The early file listens on the document in the capture phase, where an event that does not bubble passes before the
+  (`<page>.early.<hash>.js`, the one file of the page's `on...=` attributes), by a script tag in the head (the Changed entry on the early file's observer says where it stands),
+  and nothing is written into the body. The early file listens on the document in the capture phase, where an event that does not bubble passes before the
   element's own listeners, and when the first event of a handler's type reaches the element that carries its marker it sets the handler on that element as its
   event handler, which the browser runs for that very event, with the element as `this` and as the event's target. It does so once for each element and handler,
   so a handler that sets `this.onload = null` is never set again, and it leaves a function that a script of the page assigned before the event alone. A handler
@@ -300,10 +300,10 @@ All notable changes to this repository are recorded here. The format follows
   `onerror`, `onbeforeunload`) was a listener, since a file at the end of the body could not tell what the head assigned to `window.onload` and what the body will;
   it follows a browser's rule for its result: a `beforeunload` that returns a value that is not null cancels the event and, when no other listener gave one, the
   value is the text the person is asked with, and an `error` event is called with the message, the file, the line, the column and the error, and `true` cancels
-  it. Still different from the attribute: its scope chain (`document`, the form and the element as bare names); and, for a copy a script puts in the page after the page
-  was read, the order against a listener the page added by `addEventListener` before the copy's first event, which runs first, since the handler is set as that event
-  passes and a property joins the list when it is first set. For an element of the page's source the handler is set as the element is read (the Changed entry on the
-  early file, below), so a listener a script adds runs after it, as it did after the attribute. The words of the hint of `build` changed, and
+  it. Still different from the attribute: its scope chain (`document`, the form and the element as bare names); and, in the script that puts a copy in the page, the order
+  against a listener that script adds to the copy, which runs first, since the handler is set when that script ends (the Changed entries on the early file say when) and a
+  property joins the list when it is first set. For an element of the page's source the handler is set as the element is read, so a listener a script adds runs after it,
+  as it did after the attribute. The words of the hint of `build` changed, and
   the file's text and name, so the `Bundle` line of a built site with a moved `on...=` attribute, change at the next `build`.
 - `build`, `dev` and `check` say an `on...=` attribute inside a `<template>`. The content of a template is inert, so the attribute was left where it was written
   and nothing was said, yet a script that copies the template into the page (`template.content.cloneNode(true)`, `importNode`) makes a copy that holds it, and the
@@ -384,6 +384,45 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The early file's observer stays for the life of the document, every early file the document loads hands its rows to it, and the file's tag is the first script of the page to
+  run. The observer was told of the page while it was read, stopped at `DOMContentLoaded`, and after that a copy had its handler only when its first event passed; and the tag
+  stood behind the page's own scripts in the head, so an observer of the page made in one of them was told before the file's (observers are told in the order they were made),
+  and a `readystatechange` listener of the page ran before the file's. Now the first early file of a document makes one `MutationObserver` on the document (`childList`,
+  `subtree`) and puts on the document, under `Symbol.for('orivon.on')`, the function by which a later file hands over its rows (a later version whose function takes anything
+  else must use another key). Each hand-over, the first file's own included, adds the rows of the markers not yet held, adds the document's listener for each event type (the
+  same listener added again does nothing, and `document.open()`, which erases a document's listeners and leaves its observers, has them put back), calls `observe` again
+  and sets every row the document holds. The observer is never disconnected, and its callback looks only at what the records name, as before. At `readystatechange` and at
+  `DOMContentLoaded` the file takes the records not yet told, since Firefox and WebKit fire `readystatechange` at `interactive` before they tell the observer of the last
+  elements, and sets every row the document holds. A copy a script puts in the page has its handlers when that script ends. The tag stands right ahead of the first classic or
+  module `<script>` of the page's own in the head (an inline script `build` moved to a file counts; an import map, speculation rules, a data block and a script in a
+  `<template>` or in the body do not), or right ahead of the first element of the head that holds a handler, whichever comes first, else at the end of the head. A
+  `<meta charset>`, a meta policy, a `<noscript>`, a `<template>` and the tags of the visitor page stand ahead of it where a script comes first, and a `<base>` ahead of the
+  first script is ahead of the tag with the file's address following it as before; a `<base>` behind the first script is now behind the tag, so the file is the page's own
+  address and no longer the base's. Where a handler comes before the first script, as a `<link rel="preload" onload>` does, the tag stands ahead of it and so ahead of the
+  visitor page's tags, as it did. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three, the pages of the review of the early file, which as written
+  read `fHL.` (`/ins/`: `HL.`): `/rsc/` (a `readystatechange` listener of the page, for an element no script follows) read `fHL.` `NLH.` `NLH.` before this entry and now reads
+  `fHL.`; `/mo/` (an observer of the page made ahead of the file) `NLH.` and now `fHL.`; `/after/` (copies of a template put in the page after it was read, the second given
+  `onclick = null` by the script that put it there) `NLHH.` and now `fHLH.`; `/ins/`, `/ce/`, `/blank/` and `/defer/` read `LH.`, `NLH.`, `i.` and `ffHDM.` and read them still;
+  of the pages written for the step, `/off/` (`onclick = null` in a microtask queued after the copy is in the page) read `H.` fitted before S47 and now reads `.`, `/offattr/` (the
+  copy's `onorivon` attribute removed before it is put in the page) `.` and still, and `/visit2/` (a file loaded after the page was read) `NLH.` and now `fHL.`. A row of the
+  window is set only on the body the document's parser made. `/winswap/` merges the next page's head, then swaps that page's `<body onhashchange="...">` in for its own
+  (`adoptNode`, `replaceWith`), as a library that visits pages does, and a timer reads `window.onhashchange`: as written it reads `n.` in Chromium, `wW.` in Firefox and `n.`
+  in WebKit (the attribute of a body parsed in another document sets nothing in Chromium and WebKit, and the window's handler in Firefox); fitted by `main` it read `n.` in
+  the three, and with the observer that stays and no such rule `wW.` in the three, so the `onbeforeunload`, `onresize` or `onpopstate` of a visited page's body would have run
+  where, as written and as `main` builds, none does. It now reads `n.` in the three. The file sets a row of the window only while `document.readyState` is `loading` (which a
+  `document.write` after the load makes true again) and in the search made when the page has just been read, for a page whose last elements the observer is told of after
+  `readystatechange`; a body that enters later gets the body's rows of an element and no handler of the window, and one that enters between `interactive` and
+  `DOMContentLoaded` before the observer is told of it gets them at the `DOMContentLoaded` search, the one case that differs from Chromium and WebKit. The marker
+  pages (`e.`, `YZe.`, `W.`), the fourteen pages of the early file's proof and the eleven pages of the proof project read what they read before. Two moments are not closed,
+  since closing them would change a prototype, which the file never does: in the very script that puts a copy in the page (`cloneNode(true)`, a `<template>`'s content),
+  `copy.onclick` reads `null`, a listener that script adds runs before the handler and `onclick = null` does not stay, since the handler is set when the script ends (`/ins/`
+  and the second copy of `/after/`); and in a custom element's `connectedCallback` while the page is read, `this.onclick` reads `null` and a listener added there runs
+  before the handler (`/ce/`). To give a copy no handler, set `onclick = null` in a microtask queued after the copy is in the page, or remove its `onorivon` attribute
+  before. What is frozen moved: the text of the early file, so the `Bundle` line of a built site with a moved `on...=` attribute changes at the next `build` (the markers
+  and the names do not move, and no template of `init` holds such an attribute), the words of the hint of the early file (`pageEarlyMoved`: "when that script ends" where it
+  said "at its first event"), and the place of the tag in a page with a script in its head. `document.open()` is shown by the test stand only; no engine was asked. `docs/site-policy.md` says the first
+  script of the page, the two moments that remain with the two ways to give a copy no handler, and the body swapped in, in the row of what `build` moves, the paragraph under
+  it and the rows of what no tool says; the development build of Orivon is named once, at the top of the page.
 - The attribute by which a moved handler finds its element is `onorivon`, and a row of the window is set only on the document's body. `build` and `dev` left on an element
   whose `on...=` attributes they moved the marker `data-orivon-on="<16 hex>"`, and the early file set the rows of that marker on any element that carried it. A sanitizer
   removes scripts and `on...=` attributes and keeps `data-*` attributes (DOMPurify 3.5.0 with its defaults was measured), so markup the site did not write (a comment, Markdown,
@@ -410,22 +449,28 @@ All notable changes to this repository are recorded here. The format follows
 - A page's `on...=` attributes go into one file in the head, which sets each handler as its element is read and never one that belongs to another page's markup. `build` and
   `dev` wrote two files for a page, the early file (set when the first event of an element passed, and on every element when the body had been read) and a handlers file
   at the end of the body, and marked an element with a count of the page (`data-orivon-on="1"`). Now the page has the one file `<page>.early.<12 hex>.js`, by a script tag
-  in the head right ahead of the first element of the head that holds a handler, else at the end of the head, and nothing is written into the body, so `li:first-child`,
+  in the head (the Changed entry on the early file's observer says where it stands), and nothing is written into the body, so `li:first-child`,
   the first line of a `<pre>` and every other selector of the body read as written. The marker is the first 16 hexadecimal digits of the SHA-256 of the element's rows
   (each as its event, whether it is the window's, and its code, in the order of the attributes), so markup of another page of the site put into this one (an include, a
   swap of the body) gets a handler only where this page holds the very same row; before, it got whichever row of this page had the same count, a wrong handler. The file
   holds each marker's rows once, and an `onorivon` already in a page is replaced. A `MutationObserver` on the document sets the rows of an element as it is read,
   before the next script of the page runs, so a script that reads `element.onclick` finds the handler, wraps it, replaces it with `onclick = null` (which stays) and adds a
-  listener that runs after it and sees its `return false`; at `DOMContentLoaded` the file looks once more at everything and stops observing, and a file loaded after the
-  page was read (a library that merges the next page's head loads the next page's) sets what the document holds once and starts no observer. A row of `<body>` or
+  listener that runs after it and sees its `return false`; the observer stays for the life of the document and each early file the document loads, such as the next page's
+  when a library merges its head, hands its rows to it (the Changed entry on the early file's observer says how). A row of `<body>` or
   `<frameset>` for an event of the window is set as `window.onload = f` (`window['on' + event]`), so `window.onload = g` in a later script replaces `<body onload>` as the
   attribute did and `<body onload>` replaces one a script of the head set; the rows of `<html>` and `<head>` are an element's like any. The listener on the document in
-  the capture phase stays for the page's life, for an element the observer never sees (one in a shadow tree) and for a copy; what the file set is kept by element under
-  `Symbol.for('orivon.on')` on the document, so two early files set an element once. The attribute is gone from the element, which the hint and the docs say:
-  `getAttribute` and a selector on it find none, and `removeAttribute('onclick')` takes nothing off. The cost of the observer is bounded by a test: it looks only at what
-  the records of the observer name, and once more at everything at the end, so a page read in 20 steps of 100 elements costs at most twice its elements, where a file that
-  searched the whole document at each call looks at every element once for each script; in the test's stand, a page of 20,000 elements with 200 marked and 200 scripts took
-  40,000 looks and 298 ms against 2,050,000 and 739 ms for the sweep (286 ms without a file; 20,000 of the looks are the stand's own). The handlers file, its
+  the capture phase stays for the page's life, for an element the observer never sees (one in a shadow tree); what the file set is kept by element in a `WeakMap`, and
+  `Symbol.for('orivon.on')` on the document holds the function by which a later early file hands over its rows, so two early files set an element once. The attribute is
+  gone from the element, which the hint and the docs say: `getAttribute` and a selector on it find none, and `removeAttribute('onclick')` takes nothing off. The cost of the
+  observer is bounded by a test: it looks only at what the records of the observer name, and at everything at `readystatechange` and `DOMContentLoaded`, so the file's reads
+  for one call are at most twice the elements the call added, before the page was read and after, where a file that searched the whole document at each call looks at every
+  element once for each script (a page of 20 scripts of 100 elements each: at most 200 reads for each call, against more than 1,000). In Chromium, Firefox and WebKit on a
+  busy shared server, medians of five rounds, a page of 3,001 elements reached `DOMContentLoaded` with the file 127 ms after the start (Chromium), 92 (Firefox) and 46 (WebKit),
+  against 72, 77 and 10 for the same page with no attribute, and a page of 60,001 elements 1,310, 1,332 and 429 ms after, against 1,329, 678 and 109: the file reads each
+  element the page adds once, which is between 0 and 20 microseconds an element on that server, so 3,000 elements reach `DOMContentLoaded` 10 to 60 ms later and 60,000
+  elements 0 to 1.1 s later (the largest, 1,066 ms in Chromium, was measured under more load against an observer with an empty callback). The file that stopped observing
+  at `DOMContentLoaded` read 1,384, 1,546 and 535 ms on the page of 60,001 elements against 1,005, 1,006 and 123 with no attribute, and 249, 95 and 45 on the other against
+  69, 63 and 8, which the noise of that server does not tell from these. The handlers file, its
   `orivon-body-read` event, the rule that stood the tag ahead of the outermost `<template>` and the list of places where a script cannot stand ahead of one
   (`noPlaceAhead`) are gone; so are the hint of a handler left in a template for that reason (`pageTemplateHandler`) and the hint of the handlers file
   (`pageHandlersMoved`). The hint of the early file (`pageEarlyMoved`) has new words and counts the attributes moved; `build` counts one file in its `Prepared` line

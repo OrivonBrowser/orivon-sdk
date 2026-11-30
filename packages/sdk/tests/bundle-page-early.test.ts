@@ -1,6 +1,6 @@
-// fitPage and the early file of a page: where its tag stands (in the head, right before the first element of the head that holds a row and else at the end of the head, one tag
-// a page, none without a moved row, and nothing written into the body), the file's name, folder and address, which rows it holds (every element's, the window's, <html>'s and
-// <head>'s included) and what a second pass over the page does.
+// fitPage and the early file of a page: where its tag stands (in the head, right before the first script of the page's own in the head or the first element of the head that holds a
+// row, whichever stands first, else at the end of the head, behind the text placed for the visitor page, one tag a page, none without a moved row, and nothing written into the body),
+// the file's name, folder and address, which rows it holds (every element's, the window's, <html>'s and <head>'s included) and what a second pass over the page does.
 import { describe, expect, it } from 'vitest'
 import { earlyFile } from '../src/bundle/page-early.ts'
 import { markerOf } from '../src/bundle/page-handlers.ts'
@@ -52,6 +52,50 @@ describe('the tag of the early file', () => {
     expect(textOf(fitted).match(/\n {4}\["[0-9a-f]{16}", "/g)).toHaveLength(4)
   })
 
+  it('stands right ahead of the first script of the page\'s own in the head, though no element of the head holds a row, so that its observer is made before any observer of the page', () => {
+    const fitted = fitPage('<head><title>t</title><script src="a.js"></script><script src="b.js"></script></head><body><button onclick="go()">b</button></body>', 'index.html')
+    expect(fitted.text).toBe(`<head><title>t</title>${tag(nameOf(fitted))}<script src="a.js"></script><script src="b.js"></script>${LINK}</head><body><button ${MARKED(row('click', 'go()'))}>b</button></body>`)
+  })
+
+  it('stands ahead of the first row of the head when that stands before the first script, and ahead of the first script when that stands before the first row', () => {
+    const rowFirst = fitPage(`<head><title>t</title>${PRELOAD}<script src="a.js"></script></head><body></body>`, 'index.html')
+    expect(rowFirst.text.indexOf(nameOf(rowFirst))).toBeLessThan(rowFirst.text.indexOf('<link rel="preload"'))
+    expect(rowFirst.text.indexOf('<link rel="preload"')).toBeLessThan(rowFirst.text.indexOf('a.js'))
+    const scriptFirst = fitPage(`<head><title>t</title><script src="a.js"></script>${PRELOAD}</head><body></body>`, 'index.html')
+    expect(scriptFirst.text.indexOf(nameOf(scriptFirst))).toBeLessThan(scriptFirst.text.indexOf('a.js'))
+    expect(scriptFirst.text.indexOf('a.js')).toBeLessThan(scriptFirst.text.indexOf('<link rel="preload"'))
+  })
+
+  it('stands ahead of a script the build moves out of the page too, which is the page\'s own', () => {
+    const fitted = fitPage('<head><title>t</title><script>var x = 1</script></head><body><button onclick="go()">b</button></body>', 'index.html')
+    expect(fitted.text).toMatch(new RegExp(`^<head><title>t</title>${tag(nameOf(fitted)).replace(/[.]/g, '\\.')}<script src="\\./index\\.inline\\.[0-9a-f]{12}\\.js"></script>`))
+  })
+
+  it('is not put ahead of what runs nothing: a block of data, an import map, a script in a <template>, or a script of the body, so a head with none of the page\'s scripts ends with it', () => {
+    const data = fitPage('<head><script type="application/json">{}</script><script type="importmap">{"imports":{}}</script><template><script src="t.js"></script></template><script src="a.js"></script></head><body><button onclick="go()">b</button></body>', 'index.html')
+    expect(data.text.indexOf(nameOf(data))).toBeGreaterThan(data.text.indexOf('<template>'))
+    expect(data.text.indexOf(nameOf(data))).toBeLessThan(data.text.indexOf('a.js'))
+    const body = fitPage('<head><title>t</title></head><body><script src="b.js"></script><button onclick="go()">b</button></body>', 'index.html')
+    expect(body.text).toBe(`<head><title>t</title>${LINK}${tag(nameOf(body))}</head><body><script src="b.js"></script><button ${MARKED(row('click', 'go()'))}>b</button></body>`)
+  })
+
+  it('leaves a <meta charset>, a meta policy, a <noscript> and a <template> that stand before the first script ahead of the tag', () => {
+    const page = '<head><meta charset="utf-8"><meta http-equiv="content-security-policy" content="script-src \'self\'"><noscript><link rel="stylesheet" href="n.css"></noscript><template><i>t</i></template><script src="a.js"></script></head><body><button onclick="go()">b</button></body>'
+    const fitted = fitPage(page, 'index.html')
+    expect(fitted.text.startsWith(`<head><meta charset="utf-8"><meta http-equiv="content-security-policy" content="script-src 'self'"><noscript><link rel="stylesheet" href="n.css"></noscript><template><i>t</i></template>${tag(nameOf(fitted))}<script src="a.js"></script>`)).toBe(true)
+  })
+
+  it('stands behind the text placed for the visitor page where that stands at the same script, or at a style sheet ahead of it, and ahead of a row of the head that comes before them', () => {
+    const AHEAD = '<!--AHEAD-->'
+    const same = fitPage('<head><script src="a.js"></script></head><body><button onclick="go()">b</button></body>', 'index.html', { aheadOfCode: AHEAD })
+    expect(same.text.startsWith(`<head>${AHEAD}${tag(nameOf(same))}<script src="a.js"></script>`)).toBe(true)
+    const sheet = fitPage('<head><link rel="stylesheet" href="a.css"><script src="a.js"></script></head><body><button onclick="go()">b</button></body>', 'index.html', { aheadOfCode: AHEAD })
+    expect(sheet.text.startsWith(`<head>${AHEAD}<link rel="stylesheet" href="a.css">${tag(nameOf(sheet))}<script src="a.js"></script>`)).toBe(true)
+    const row = fitPage(`<head>${PRELOAD}<script src="a.js"></script></head><body></body>`, 'index.html', { aheadOfCode: AHEAD })
+    expect(row.text.startsWith(`<head>${tag(nameOf(row))}<link rel="preload"`)).toBe(true)
+    expect(row.text.indexOf(AHEAD)).toBeLessThan(row.text.indexOf('a.js'))
+  })
+
   it('stands at the end of the head for a page that has no head tags, which is ahead of the first element of the body', () => {
     const fitted = fitPage('<body><button onclick="c()">b</button><img src="a.png" onerror="e()"><p onclick="d()">p</p></body>', 'index.html')
     expect(fitted.text).toBe(`${LINK}${tag(nameOf(fitted))}<body><button ${MARKED(row('click', 'c()'))}>b</button><img src="a.png" ${MARKED(row('error', 'e()'))}><p ${MARKED(row('click', 'd()'))}>p</p></body>`)
@@ -84,7 +128,7 @@ describe('the tag of the early file', () => {
 
   it('is on a line of its own, as the element is indented, in a page written on several lines', () => {
     const fitted = fitPage('<html>\n<head>\n  <title>t</title>\n  <script src="a.js"></script>\n  <link rel="preload" as="style" href="a.css" onload="go()">\n</head>\n<body></body>\n</html>\n', 'index.html')
-    expect(fitted.text).toContain(`  <script src="a.js"></script>\n  ${tag(nameOf(fitted))}\n  <link rel="preload" as="style" href="a.css" ${MARKED(row('load', 'go()'))}>\n`)
+    expect(fitted.text).toContain(`  <title>t</title>\n  ${tag(nameOf(fitted))}\n  <script src="a.js"></script>\n  <link rel="preload" as="style" href="a.css" ${MARKED(row('load', 'go()'))}>\n`)
   })
 
   it.each(['load', 'error', 'abort', 'loadstart', 'suspend', 'emptied', 'stalled', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'play', 'playing', 'waiting', 'ended',
@@ -160,6 +204,15 @@ describe('the tag of the early file', () => {
     expect(after.files.map((file) => file.path)).toEqual([`a/${nameOf(after)}`])
   })
 
+  it('is written where the page resolves when the <base> stands after the first script of the head, which the tag stands ahead of, and where the <base> resolves when it stands before that script', () => {
+    const after = fitPage('<head><script src="a.js"></script><base href="/x/"></head><body><img src="a.png" onerror="e()"></body>', 'a/index.html')
+    expect(after.files.map((file) => file.path)).toEqual([`a/${nameOf(after)}`])
+    expect(after.text.indexOf(nameOf(after))).toBeLessThan(after.text.indexOf('a.js'))
+    const before = fitPage('<head><base href="/x/"><script src="a.js"></script></head><body><img src="a.png" onerror="e()"></body>', 'a/index.html')
+    expect(before.files.map((file) => file.path)).toEqual([`x/${nameOf(before)}`])
+    expect(before.text.indexOf('<base')).toBeLessThan(before.text.indexOf(nameOf(before)))
+  })
+
   it('takes no file for a handler the page cannot fit: a <base> outside the site leaves the page as written', () => {
     const page = '<head><base href="https://cdn.example.com/"></head><body><img src="a.png" onerror="e()"></body>'
     expect(fitPage(page, 'index.html').files).toEqual([])
@@ -194,22 +247,29 @@ describe('the address of the early file', () => {
     ['from the root, as the page\'s own scripts are', ROOT, 'index.html', '/'],
     ['from the root, in a folder', ROOT, 'docs/guide/page.html', '/docs/guide/'],
     ['relative, beside the page', RELATIVE, 'index.html', './'],
-    ['relative, in a folder', RELATIVE, 'docs/guide/page.html', './'],
-    ['from the root under a root <base>', '<base href="/">', 'docs/page.html', '/']
+    ['relative, in a folder', RELATIVE, 'docs/guide/page.html', './']
   ])('follows the form of the page: %s', (_name, own, path, up) => {
     const fitted = fitPage(`<head>${own}</head><body>${IMG}<b onclick="c()"></b></body>`, path)
-    expect(fitted.text).toContain(`<script src="${up}${nameOf(fitted)}"></script></head>`)
+    expect(fitted.text).toContain(`<head><script src="${up}${nameOf(fitted)}"></script>${own}`)
+  })
+
+  it('follows the form of the page under a root <base>, which is the end of a head with no script', () => {
+    const fitted = fitPage(`<head><base href="/"></head><body>${IMG}<b onclick="c()"></b></body>`, 'docs/page.html')
+    expect(fitted.text).toContain(`<script src="/${nameOf(fitted)}"></script></head>`)
   })
 
   it('takes the form the caller asks for, as the dev proxy asks for the relative one', () => {
     const fitted = fitPage(`<head>${ROOT}</head><body>${IMG}</body>`, 'docs/page.html', { form: 'relative' })
-    expect(fitted.text).toContain(`<script src="./${nameOf(fitted)}"></script></head>`)
+    expect(fitted.text).toContain(`<head><script src="./${nameOf(fitted)}"></script>${ROOT}`)
   })
 
-  it('follows it with the visitor page placed, as the visitor page\'s own tags do', () => {
+  it('follows it with the visitor page placed, as the visitor page\'s own tags do, behind them and ahead of the page\'s own script', () => {
     const fitted = fitPage(`<head>${ROOT}</head><body>${IMG}</body>`, 'index.html', visitorOptions({ mode: 'page', address: 'mysite.eth' }))
     expect(fitted.text).toContain(`<script src="/orivon-gate/core.js"></script>`)
-    expect(fitted.text).toContain(`<script src="/${nameOf(fitted)}"></script></head>`)
+    const early = fitted.text.indexOf(`<script src="/${nameOf(fitted)}"></script>`)
+    expect(fitted.text.indexOf('<script src="/orivon-gate/gate.js"')).toBeLessThan(early)
+    expect(early).toBeGreaterThan(-1)
+    expect(early).toBeLessThan(fitted.text.indexOf(ROOT))
   })
 })
 

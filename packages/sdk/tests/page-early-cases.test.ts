@@ -253,7 +253,7 @@ describe('a click a script fires, and a copy a script puts in the page', () => {
     expect(`${read}${letters.join('')}`).toBe('fk.')
   })
 
-  it('does not set the row of a copy a script has just put in the page for the script that put it there: it is set before the next script, or at its first event', () => {
+  it('does not set the row of a copy a script has just put in the page for the script that put it there: it is set when that script ends, before the next script', () => {
     const { page, files } = open(`<body><template id="t"><button onclick="siteMark('k')">K</button></template><div id="box"></div></body>`)
     page.runScript(files.early)
     const content = page.element(files.markers[0], { detached: true })

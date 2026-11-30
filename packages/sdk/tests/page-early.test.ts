@@ -1,6 +1,6 @@
-// The early file: the one file of a page's `on...=` attributes. While the page is read, an observer of the document sets the rows of each element the parser makes before the next
-// script of the page runs; its listener on the document in the capture phase stays for the page's life and sets a row on an element that carries its marker as the first event of
-// its type passes the element or one inside it; what was set is kept by the document, so every early file the document loads sets a row once.
+// The early file: the one file of a page's `on...=` attributes. Its observer of the document, which stays for the document's life, sets the rows of each element the parser makes, and
+// of each a script adds, before the next script of the page runs; its listener on the document in the capture phase sets a row on an element that carries its marker as the first
+// event of its type passes the element or one inside it; every early file the document loads hands its rows to the first's state, so a row is set once (`page-early-stays.test.ts`).
 import { describe, expect, it } from 'vitest'
 import { earlyFile } from '../src/bundle/page-early.ts'
 import { MARKER, eventOf, isWindowEvent } from '../src/bundle/page-handlers.ts'
@@ -45,7 +45,7 @@ describe('the early file', () => {
   it('listens on the document in the capture phase, and passively, for each type of the rows of an element once, however many rows name it, and for no other type', () => {
     const page = new StandPage()
     page.runEarly([rowOf('load', RECORD, 1), rowOf('load', RECORD, 2), rowOf('click', RECORD, 3), windowRow('resize', RECORD, 4)])
-    expect(page.document.held()).toBe(2 + 1)
+    expect(page.document.held()).toBe(2 + 2)
     expect(page.document.passive('load')).toEqual([true])
     expect(page.document.passive('click')).toEqual([true])
     for (const type of ['input', 'progress', 'timeupdate', 'toggle', 'loadeddata', 'resize']) page.element(1).dispatch(type)
@@ -232,7 +232,7 @@ describe('the early file while the page is read', () => {
     expect(page.seen).toHaveLength(1)
   })
 
-  it('sets what is left when the page has been read, then stops: an element added after it is set by its first event only', () => {
+  it('sets what is left when the page has been read and goes on observing: an element added after it has its handler when the script that added it ends, with no event passing', () => {
     const page = new StandPage()
     page.runEarly(rows)
     const element = page.element(1)
@@ -241,21 +241,24 @@ describe('the early file while the page is read', () => {
     page.loaded()
     const later = page.element(1)
     page.script(() => undefined)
-    expect(held(later).onclick).toBeNull()
+    expect(typeof held(later).onclick).toBe('function')
+    expect(page.seen).toHaveLength(0)
     later.dispatch('click')
     expect(page.seen).toHaveLength(1)
   })
 
-  it('starts no observer when it is loaded after the page was read, and sets what the document holds once', () => {
+  it('makes no observer of its own when it is loaded after the page was read: it hands its rows to the document\'s, which sets what the document holds and what is added after', () => {
     const page = new StandPage()
+    page.runEarly([rowOf('load', RECORD, 9)])
     page.readParsed()
     page.loaded()
     const element = page.element(1)
     page.runEarly(rows)
     expect(typeof held(element).onclick).toBe('function')
+    expect(page.document.watch.observing()).toBe(1)
     const added = page.element(1)
     page.script(() => undefined)
-    expect(held(added).onclick).toBeNull()
+    expect(typeof held(added).onclick).toBe('function')
   })
 
   it('sets a row of the window when its element is read, as the attribute set it: it replaces what a script set before and is replaced by what a script sets after', () => {

@@ -80,7 +80,7 @@ export class StandPage {
     if (text === undefined) return
     this.document.checkpoint()
     new Function('document', 'window', 'seen', 'ErrorEvent', 'WeakMap', 'MutationObserver', text)(this.document, this.window, this.seen, StandErrorEvent, this.spied(), this.document.MutationObserver)
-    this.document.checkpoint()
+    this.document.drain()
   }
   /**
    * A file as `build` wrote it, run as a browser runs its script tag: at the top level of the page's global scope (`globals`), as a classic script, so that a name the
@@ -90,23 +90,38 @@ export class StandPage {
     if (text === undefined) return
     this.document.checkpoint()
     new Script(text).runInContext(this.globals)
-    this.document.checkpoint()
+    this.document.drain()
   }
-  /** A script of the page, which a case writes as a function: what was added before it is told first, and what it adds is told after it ends, as for a file. */
+  /**
+   * A script of the page, which a case writes as a function: what was added before it is told first, and what it adds is told when it ends, as for a file: by the microtask
+   * its first change queued, behind a microtask the script queued before that change (`microtask`) and ahead of one it queued after.
+   */
   script (run: () => void): void {
     this.document.checkpoint()
     run()
-    this.document.checkpoint()
+    this.document.drain()
   }
-  /** The browser having read the page to its end: what was added is told, then `DOMContentLoaded` at the document. */
-  readParsed (): void {
-    this.document.checkpoint()
+  /** `queueMicrotask(task)` in a script of the page: `script` runs it when the script ends. */
+  microtask (task: () => void): void { this.document.watch.queue(task) }
+  /**
+   * The browser having read the page to its end: what was added is told, `readystatechange` fires at the document with `readyState` `interactive`, then `DOMContentLoaded`.
+   * `late` is the order of Firefox and WebKit: `readystatechange` fires before the observers are told of the last elements (WebKit tells a page with no script of all of
+   * its elements in one call at the end), so a listener of it reads the page without what its observers would have set.
+   */
+  readParsed (options: { late?: boolean } = {}): void {
+    if (options.late !== true) this.document.checkpoint()
     this.document.readyState = 'interactive'
-    this.document.fire('DOMContentLoaded')
+    this.document.fire('readystatechange')
     this.document.checkpoint()
+    this.document.fire('DOMContentLoaded')
+    this.document.drain()
   }
-  /** The page loaded, with its images and files: `readyState` reads `complete`. */
-  loaded (): void { this.document.readyState = 'complete' }
+  /** The page loaded, with its images and files: `readyState` reads `complete`, and `readystatechange` fires. */
+  loaded (): void {
+    this.document.readyState = 'complete'
+    this.document.fire('readystatechange')
+    this.document.drain()
+  }
 }
 
 /** What `fitPage` makes of a page's handlers: the text of the early file, the marker each element ended with in the order of the page, and the fitted page. */
