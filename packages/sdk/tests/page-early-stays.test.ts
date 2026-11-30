@@ -2,10 +2,11 @@
 // `page-stand-watch.ts`, which hold the DOM standard's order of observers, microtasks and listeners): one observer and one set of listeners however many files are loaded,
 // each row set once, a copy put in the page after it was read set when the script that put it there ends, `readystatechange` before the observer is told, an observer of the
 // page made after the file, and a file loaded after `document.open()`. What only an engine shows, and the engine calls of the step read: the batches a parser's records come in,
-// the moment of `readystatechange` in each engine, and that `document.open()` erases the document's listeners and leaves its observers.
+// the moment of `readystatechange` in each engine, and that `document.open()` erases the document's listeners and leaves its observers. A row of the window is set only on the
+// body the document's parser made (`readyState` `loading`, or the search made when the page has just been read), never on one that enters the page afterwards.
 import { describe, expect, it } from 'vitest'
 import { earlyFile } from '../src/bundle/page-early.ts'
-import { RECORD, StandPage, rowOf, written } from './page-stand-page.ts'
+import { RECORD, StandPage, rowOf, windowRow, written } from './page-stand-page.ts'
 import { resetWork, work } from './page-stand.ts'
 import type { Stand } from './page-stand.ts'
 
@@ -254,5 +255,114 @@ describe('a file loaded after document.open()', () => {
     const added = page.element(1)
     page.script(() => undefined)
     expect(typeof held(added).onclick).toBe('function')
+  })
+})
+
+describe('a row of the window, and the body that is the parser\'s', () => {
+  const rows = [windowRow('load', RECORD, 1), rowOf('click', RECORD, 1)]
+  const hasLoad = (page: StandPage): boolean => typeof held(page.window).onload === 'function'
+
+  it('is set for the body read while the document is loading, with the rows of an element', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    const body = page.element(1, { body: true })
+    page.script(() => undefined)
+    expect(hasLoad(page)).toBe(true)
+    page.readParsed()
+    page.loaded()
+    page.window.dispatch('load')
+    expect(page.seen.map((ran) => ran.this)).toEqual([page.window])
+    expect(typeof held(body).onclick).toBe('function')
+  })
+
+  it('is set at the search made at readystatechange for a page with no script, in the order of Firefox and WebKit, where the observer is told after it', () => {
+    const text = earlyFile('index.html', rows)
+    const at = (file: string): string => {
+      const page = new StandPage()
+      page.runText(file)
+      let read = '?'
+      page.document.addEventListener('readystatechange', () => {
+        if (page.document.readyState === 'interactive') read = hasLoad(page) ? 'f' : 'N'
+      })
+      page.element(1, { body: true })
+      page.readParsed({ late: true })
+      return read
+    }
+    expect(at(text)).toBe('f')
+    const without = text.replace("    reading = document.readyState === 'interactive';\n", '')
+    expect(without).not.toBe(text)
+    expect(at(without)).toBe('N')
+  })
+
+  it('is not set for a body that enters the page after DOMContentLoaded with a marker the document holds: it gets the rows of an element, as the body of the next page does', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click', RECORD, 9)])
+    page.readParsed()
+    page.loaded()
+    page.runEarly(rows)
+    const next = page.element(1, { body: true })
+    page.script(() => undefined)
+    expect(hasLoad(page)).toBe(false)
+    expect(typeof held(next).onclick).toBe('function')
+    page.window.dispatch('load')
+    expect(page.seen).toHaveLength(0)
+  })
+
+  it('is not set by a later file handed over after the page was read, for the body that is there', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click', RECORD, 9)])
+    const body = page.element(1, { body: true })
+    page.readParsed()
+    page.loaded()
+    page.runEarly(rows)
+    expect(hasLoad(page)).toBe(false)
+    expect(typeof held(body).onclick).toBe('function')
+  })
+
+  it('is set for a body that a script writes after document.open(), which makes the document loading again', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    page.readParsed()
+    page.loaded()
+    page.document.open()
+    page.runEarly(rows)
+    page.element(1, { body: true })
+    page.script(() => undefined)
+    expect(hasLoad(page)).toBe(true)
+  })
+
+  it('is not set for a body that a deferred script swaps in between interactive and DOMContentLoaded when the observer is told of it, and the search at DOMContentLoaded does not set it either', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    page.document.readyState = 'interactive'
+    page.document.fire('readystatechange')
+    page.element(1, { body: true })
+    page.script(() => undefined)
+    page.document.fire('DOMContentLoaded')
+    expect(hasLoad(page)).toBe(false)
+  })
+
+  it('is set at the DOMContentLoaded search for a body that enters between interactive and DOMContentLoaded before the observer is told of it: said, not closed', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    page.document.readyState = 'interactive'
+    page.document.fire('readystatechange')
+    page.element(1, { body: true })
+    expect(hasLoad(page)).toBe(false)
+    page.document.fire('DOMContentLoaded')
+    expect(hasLoad(page)).toBe(true)
+  })
+
+  it('leaves window.onload = f of a script replacing <body onload>, as the attribute does', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    page.element(1, { body: true })
+    let ran = ''
+    page.script(() => { held(page.window).onload = () => { ran += 'W' } })
+    page.readParsed()
+    page.loaded()
+    page.window.dispatch('load')
+    expect(ran).toBe('W')
+    expect(page.seen).toHaveLength(0)
   })
 })

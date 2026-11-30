@@ -237,13 +237,18 @@ describe('on... attributes', () => {
     if (row[3].call(target, event) === false) event.preventDefault();
   }
   // A row of the window (<body onload>) becomes the window's handler when its element is read, as its attribute made it, and only when that element is the document's body
-  // (the <frameset> of a frameset page): any other element that carries the body's marker is given the body's rows of an element and never a handler of the window. A row
-  // of an element becomes its own event handler, unless a script of the page set a function already; it is a listener for an element whose property of that name is missing
-  // or reads neither null nor a function (a form's control of that name).
+  // (the <frameset> of a frameset page) and the document's parser made it: any other element that carries the body's marker, and a body that enters the page after it was
+  // read (the next page's, swapped in by a library that visits pages), is given the body's rows of an element and never a handler of the window, as its attribute gives none
+  // in Chromium and WebKit (Firefox sets the attribute's). The parser's body is the one read while the document is loading, which a document.write after the load makes
+  // true again, and the one the search made when the page has just been read finds (reading), for a page whose last elements the observer is told of after readystatechange.
+  // A body that enters between interactive and DOMContentLoaded is left alone when the observer was told of it, and set at the search made at DOMContentLoaded when it was
+  // not told yet. A row of an element becomes its own event handler, unless a script of the page set a function already; it is a listener for an element whose property of
+  // that name is missing or reads neither null nor a function (a form's control of that name).
+  var reading = false;
   function set (row, target) {
     var name = 'on' + row[1];
     if (row[2]) {
-      if (target === document.body) window[name] = row[3];
+      if (target === document.body && (reading || document.readyState === 'loading')) window[name] = row[3];
       return;
     }
     var current = name in target ? target[name] : undefined;
@@ -317,7 +322,9 @@ describe('on... attributes', () => {
   // so one search of the document stands for reading them.
   function settle () {
     observer.takeRecords();
+    reading = document.readyState === 'interactive';
     sweep();
+    reading = false;
   }
   // The rows a file hands over: those of a marker the document does not hold are added. Each event of the rows, and the two events of the page's reading, get their listener
   // (adding one again does nothing, and puts back what document.open() erased), observing again does nothing new for a document already observed, and one search of the

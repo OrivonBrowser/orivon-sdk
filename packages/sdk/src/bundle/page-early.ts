@@ -10,8 +10,8 @@ import type { HandlerRow } from './page-handlers.ts'
  * The text of the file for the `rows` of the elements of `page`, each marker's rows once however many elements carry it. A row is set on an element that carries its
  * marker and on no other, so markup of another page that enters this one gets a handler only where this page holds the very same row. A row of an element becomes its
  * event handler property, as its attribute made it, and is left alone when a script of the page set a function there first; a row of the window becomes the window's handler,
- * replacing one a script of the head set, and is replaced by one a script sets later, only when its element is the document's body, so an element that carries the body's marker
- * gets the body's rows of an element and never a handler of the window. A row is set once on an element: a handler that took itself off, or that a script
+ * replacing one a script of the head set, and is replaced by one a script sets later, only when its element is the document's body and the document's parser made it, so an
+ * element that carries the body's marker, and a body that enters the page after it was read, get the body's rows of an element and never a handler of the window. A row is set once on an element: a handler that took itself off, or that a script
  * set to null, is never set again. A copy a script puts in the page is set when that script ends, so what the script itself reads of the copy is as the browser made it. The
  * file leaves no name on the window, and puts one function on the document, under `Symbol.for('orivon.on')`, by which a later file hands over its rows.
  */
@@ -34,13 +34,18 @@ export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
     if (row[3].call(target, event) === false) event.preventDefault();
   }
   // A row of the window (<body onload>) becomes the window's handler when its element is read, as its attribute made it, and only when that element is the document's body
-  // (the <frameset> of a frameset page): any other element that carries the body's marker is given the body's rows of an element and never a handler of the window. A row
-  // of an element becomes its own event handler, unless a script of the page set a function already; it is a listener for an element whose property of that name is missing
-  // or reads neither null nor a function (a form's control of that name).
+  // (the <frameset> of a frameset page) and the document's parser made it: any other element that carries the body's marker, and a body that enters the page after it was
+  // read (the next page's, swapped in by a library that visits pages), is given the body's rows of an element and never a handler of the window, as its attribute gives none
+  // in Chromium and WebKit (Firefox sets the attribute's). The parser's body is the one read while the document is loading, which a document.write after the load makes
+  // true again, and the one the search made when the page has just been read finds (reading), for a page whose last elements the observer is told of after readystatechange.
+  // A body that enters between interactive and DOMContentLoaded is left alone when the observer was told of it, and set at the search made at DOMContentLoaded when it was
+  // not told yet. A row of an element becomes its own event handler, unless a script of the page set a function already; it is a listener for an element whose property of
+  // that name is missing or reads neither null nor a function (a form's control of that name).
+  var reading = false;
   function set (row, target) {
     var name = 'on' + row[1];
     if (row[2]) {
-      if (target === document.body) window[name] = row[3];
+      if (target === document.body && (reading || document.readyState === 'loading')) window[name] = row[3];
       return;
     }
     var current = name in target ? target[name] : undefined;
@@ -114,7 +119,9 @@ export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
   // so one search of the document stands for reading them.
   function settle () {
     observer.takeRecords();
+    reading = document.readyState === 'interactive';
     sweep();
+    reading = false;
   }
   // The rows a file hands over: those of a marker the document does not hold are added. Each event of the rows, and the two events of the page's reading, get their listener
   // (adding one again does nothing, and puts back what document.open() erased), observing again does nothing new for a document already observed, and one search of the
