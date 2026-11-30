@@ -70,6 +70,22 @@ export const pageLateHandlers = (late: readonly LateHandler[]): string => {
   const named = listed(late.map(({ attribute, element }) => `the ${attribute} of <${element}>`))
   return `${named} ${one ? 'was' : 'were'} written on a later tag of this page (a second <body> or <html> tag, or a <body> tag behind content that had opened the body), so the browser took ${them} from that tag and gave ${them} to the element it had made already, and the page's text has no place for ${them}: ${one ? 'it was' : 'they were'} not moved, and ${one ? 'it' : 'they'} ${NOT_IN_ORIVON}, since the policy of a registered site refuses an on... attribute where it stands, so write ${one ? 'it' : 'each'} on the page's first <body> tag, or <html> tag, ahead of any content`
 }
+/** An `on...=` attribute the page writes more than once for one element, and the line of the first, the one a browser keeps. */
+export interface RepeatedHandler {
+  element: string
+  attribute: string
+  line: number
+}
+/**
+ * `on...=` attributes that the page writes more than once for one element: twice on one tag, or again on a later `<body>` or `<html>` tag. A browser keeps the first and drops the
+ * rest, so a build that moved the first and left the text of the next would make the built page read the next as the attribute. The first stays where it is written, which a browser
+ * reads as it reads the page, and the policy of a registered site refuses it there.
+ */
+export const pageRepeatedHandlers = (repeated: readonly RepeatedHandler[]): string => {
+  const one = repeated.length === 1
+  const named = listed(repeated.map(({ attribute, element, line }) => `the ${attribute} of <${element}> on ${at(line)}`))
+  return `${named} ${one ? 'is' : 'are'} written more than once for the same element, on one tag or again on a later <body> or <html> tag: a browser keeps the first and drops the rest, so ${one ? 'it was' : 'they were'} not moved, since the next one would then be the one a browser reads, and ${one ? 'it' : 'they'} ${NOT_IN_ORIVON}, since the policy of a registered site refuses an on... attribute where it stands: remove the others, and build then moves ${one ? 'it' : 'each'}`
+}
 export const pageUnclosedScript = (line: number): string =>
   `${at(line)}: this <script> is never closed, so no browser runs it and it was left as written: close it with </script>`
 export const pageManifestLinkElsewhere = (line: number, href: string): string =>

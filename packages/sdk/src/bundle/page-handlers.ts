@@ -31,13 +31,27 @@ export function eventOf (attribute: string): string | undefined {
   return EVENTS.has(event) ? event : undefined
 }
 
+/** How many characters the longest `on...=` attribute name has: how far back from the end of a name a reader looks for where it starts. */
+export const LONGEST_EVENT_ATTRIBUTE = 2 + Math.max(...[...EVENTS].map((event) => event.length))
+
 /**
- * The names of the `on...=` attributes, with code, that an element holds and the page's text gives no place: a browser makes one `<body>` and one `<html>`, and the attributes of a
- * later `<body>` or `<html>` tag, or of a `<body>` tag written behind content that had opened the body, are merged into the element it made first. The reader reports such an attribute
- * with its value and no span, so nothing can take it out of the text, and it is never a row: it is said, and stays where it is written.
+ * The names of the `on...=` attributes, with code, that `<body>` or `<html>` holds and the page's text gives no place: a browser makes one `<body>` and one `<html>`, and the
+ * attributes of a later `<body>` or `<html>` tag, or of a `<body>` tag written behind content that had opened the body, are merged into the element it made first. The reader
+ * reports such an attribute with its value and no span, so nothing can take it out of the text, and it is never a row: it is said, and stays where it is written. No other element
+ * is given an attribute by a later tag: one the parser makes again (a formatting element that a `<p>` closes) has no tag of its own, and its attributes are those of the first.
  */
-export const lateHandlers = (element: Pick<PageElement, 'attrs' | 'spans'>): string[] =>
-  [...element.attrs].filter(([name, value]) => eventOf(name) !== undefined && value.trim() !== '' && !element.spans.has(name)).map(([name]) => name)
+export const lateHandlers = (element: Pick<PageElement, 'name' | 'html' | 'attrs' | 'spans'>): string[] =>
+  element.html && (element.name === 'body' || element.name === 'html')
+    ? [...element.attrs].filter(([name, value]) => eventOf(name) !== undefined && value.trim() !== '' && !element.spans.has(name)).map(([name]) => name)
+    : []
+
+/**
+ * The names of the `on...=` attributes, with code, that the page writes more than once for an element, the first of which has its place in the text: a browser keeps that first and
+ * drops the rest, so a row made of it would leave the text of the next in the tag, to be read as the attribute. It is never a row: it stays where it is written and is said. One that
+ * `lateHandlers` names is said as that, and one with no code is no handler at all.
+ */
+export const repeatedHandlers = (element: Pick<PageElement, 'attrs' | 'spans' | 'again'>): string[] =>
+  element.again.filter((name) => (element.attrs.get(name) ?? '').trim() !== '' && element.spans.has(name))
 
 /** Whether `<tag onevent>` is a handler of the window, which a listener on the element would never hear. */
 export const isWindowEvent = (tag: string, event: string): boolean => (tag === 'body' || tag === 'frameset') && WINDOW_EVENTS.has(event)

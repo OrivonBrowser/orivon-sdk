@@ -84,11 +84,9 @@ describe('an on...= attribute of <body> from a later tag', () => {
   it.each([
     ['an empty on...= attribute', '<body onload="">'],
     ['an attribute that is no event', '<body class="late" data-x="1">'],
-    ['the marker of a moved handler, which is no event', '<body onorivon="0123456789abcdef">'],
-    ['an attribute the first tag holds already, which the parser keeps and the later one loses', '<body onload="siteMark(\'B\')">']
+    ['the marker of a moved handler, which is no event', '<body onorivon="0123456789abcdef">']
   ])('says nothing of %s on a later <body> tag', (_name, later) => {
-    const first = later.includes('siteMark') ? '<body onload="siteMark(\'B\')">' : '<body>'
-    const page = `${HEAD}${first}\n<p>x</p>\n${later}\n</body>\n</html>\n`
+    const page = `${HEAD}<body>\n<p>x</p>\n${later}\n</body>\n</html>\n`
     const fitted = fitPage(page, 'index.html')
     expect(fitted.findings.filter((finding) => finding.level === 'warning')).toEqual([])
   })

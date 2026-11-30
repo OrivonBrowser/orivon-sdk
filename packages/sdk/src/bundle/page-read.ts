@@ -1,8 +1,9 @@
 // The page as the HTML parser sees it: its elements in document order, where each tag is written, and the offsets a
 // splice needs. The parser is parse5, which follows the HTML standard's own tree building, so what is a script, a
 // comment or the text of a template here is what a browser decides it is.
-import { parse } from 'parse5'
-import type { DefaultTreeAdapterMap } from 'parse5'
+import { ErrorCodes, defaultTreeAdapter, parse } from 'parse5'
+import type { DefaultTreeAdapterMap, TreeAdapter } from 'parse5'
+import { LONGEST_EVENT_ATTRIBUTE, eventOf } from './page-handlers.ts'
 
 type ParsedNode = DefaultTreeAdapterMap['node']
 type ParsedElement = DefaultTreeAdapterMap['element']
@@ -26,6 +27,12 @@ export interface PageElement {
   attrs: Map<string, string>
   /** Where each attribute is written, name and value together. */
   spans: Map<string, Span>
+  /**
+   * The names of its `on...=` attributes (an event `eventOf` knows) that the page's text writes more than once for it, each once: on its own start tag, or, for the `<body>` and the
+   * `<html>`, again on a later tag. A browser keeps the first and drops the rest, so `attrs` and `spans` hold the first and the text of the others belongs to nothing. A name
+   * only a later tag gave the element has no span: nothing was written before it.
+   */
+  again: string[]
   /** The start tag; absent on an element the parser made up, such as the `<head>` of a page that has none. */
   open: Span | undefined
   /** The end tag; absent when the page does not write one. */
@@ -82,7 +89,7 @@ function anchorOf (node: ParsedElement): number | undefined {
   return top.sourceCodeLocation?.startTag?.startOffset
 }
 
-function readElement (node: ParsedElement): PageElement {
+function readElement (node: ParsedElement, again: readonly string[]): PageElement {
   const location = node.sourceCodeLocation
   const attrs = new Map<string, string>()
   const spans = new Map<string, Span>()
@@ -100,6 +107,7 @@ function readElement (node: ParsedElement): PageElement {
     html: node.namespaceURI === HTML_NAMESPACE,
     attrs,
     spans,
+    again: [...again],
     open: open === undefined ? undefined : { start: open.startOffset, end: open.endOffset },
     close: close === undefined ? undefined : { start: close.startOffset, end: close.endOffset },
     anchor: open === undefined ? undefined : anchorOf(node),
@@ -143,9 +151,72 @@ interface Holder {
   declared: boolean
 }
 
+/** What can stand just before an attribute name in a start tag: a blank, a `/`, or the quote that closed the value before it when no blank separates them. */
+const BEFORE_NAME = /[\t\n\f\r /"']/
+
+/**
+ * The `on...=` attribute a start tag writes, in any case, whose name ends at `end` (where the parser reports the second of a name it has already), or undefined. The name starts
+ * after a character that can stand ahead of one, and is looked for only as far back as the longest such name goes, so a long run of characters is never walked.
+ */
+function eventEndingAt (source: string, tagStart: number, end: number): string | undefined {
+  for (let start = end - 1; start > tagStart && end - start <= LONGEST_EVENT_ATTRIBUTE; start -= 1) {
+    if (!BEFORE_NAME.test(source[start - 1] ?? '')) continue
+    const name = source.slice(start, end).toLowerCase()
+    if (eventOf(name) !== undefined) return name
+  }
+  return undefined
+}
+
+/** The element of `byStart`, ascending by where its start tag starts, whose start tag holds `offset`. */
+function tagHolding (byStart: readonly PageElement[], offset: number): PageElement | undefined {
+  let low = 0
+  let high = byStart.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if (((byStart[middle] as PageElement).open as Span).start <= offset) low = middle + 1
+    else high = middle
+  }
+  const found = byStart[low - 1]
+  return found !== undefined && offset < (found.open as Span).end ? found : undefined
+}
+
+/**
+ * parse5's own tree adapter, with the one function that hands a later `<html>` or `<body>` tag's attributes to the element made first wrapped to note each `on...=` name the
+ * element held already: the parser offers it every attribute of the later tag and keeps those the element lacks. `again` holds, by element, the names noted.
+ */
+function adapterNoting (again: Map<ParsedElement, string[]>): TreeAdapter<DefaultTreeAdapterMap> {
+  const held = new WeakMap<ParsedElement, Set<string>>()
+  return {
+    ...defaultTreeAdapter,
+    adoptAttributes (recipient, attributes) {
+      let names = held.get(recipient)
+      if (names === undefined) {
+        names = new Set(recipient.attrs.map((attribute) => attribute.name))
+        held.set(recipient, names)
+      }
+      for (const { name } of attributes) {
+        if (!names.has(name)) names.add(name)
+        else if (eventOf(name) !== undefined) {
+          const noted = again.get(recipient)
+          if (noted === undefined) again.set(recipient, [name])
+          else if (!noted.includes(name)) noted.push(name)
+        }
+      }
+      defaultTreeAdapter.adoptAttributes(recipient, attributes)
+    }
+  }
+}
+
 /** The text read as a page; `text` has no byte order mark, which a browser takes off before it parses. */
 export function readPage (text: string): ReadPage {
-  const document = parse(text, { sourceCodeLocationInfo: true })
+  /** Where the parser reports an attribute written again on a start tag: the end of its name. */
+  const repeatsAt: number[] = []
+  const repeatsLater = new Map<ParsedElement, string[]>()
+  const document = parse(text, {
+    sourceCodeLocationInfo: true,
+    treeAdapter: adapterNoting(repeatsLater),
+    onParseError: (error) => { if (error.code === ErrorCodes.duplicateAttribute) repeatsAt.push(error.startOffset) }
+  })
   const elements: PageElement[] = []
   const templated: TemplatedElement[] = []
   /** Where each start tag the page writes starts. */
@@ -154,7 +225,7 @@ export function readPage (text: string): ReadPage {
   const stack: { node: ParsedNode, holder: Holder | undefined }[] = [{ node: document, holder: undefined }]
   for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
     const { node, holder } = item
-    const element = 'tagName' in node ? readElement(node) : undefined
+    const element = 'tagName' in node ? readElement(node, repeatsLater.get(node) ?? []) : undefined
     const children = childrenOf(node)
     const inside: Holder | undefined = isTemplate(node) && element !== undefined
       ? { declared: (holder?.declared ?? false) || declaresShadow(node) }
@@ -175,6 +246,12 @@ export function readPage (text: string): ReadPage {
     if (node.tagName === 'body' && node.namespaceURI === HTML_NAMESPACE && firstInBody === undefined) {
       firstInBody = node.childNodes.map((child) => child.sourceCodeLocation?.startOffset).find((offset) => offset !== undefined)
     }
+  }
+  const byStart = [...elements, ...templated].filter((element) => element.open !== undefined).sort((one, other) => (one.open as Span).start - (other.open as Span).start)
+  for (const offset of repeatsAt) {
+    const element = tagHolding(byStart, offset)
+    const name = element?.open === undefined ? undefined : eventEndingAt(text, element.open.start, offset)
+    if (element !== undefined && name !== undefined && element.attrs.has(name) && !element.again.includes(name)) element.again.push(name)
   }
   const named = (name: string): PageElement | undefined => elements.find((element) => element.html && element.name === name)
   const head = named('head')

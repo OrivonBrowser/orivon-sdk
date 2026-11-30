@@ -174,6 +174,14 @@ describe('site-policy.md, what `build` moves', () => {
     expect(text).toContain('so such html goes through one: the policy does not refuse onorivon')
   })
 
+  it('says what the early file costs a page that adds and removes many elements, as measured, and what a page that redraws long lists can do', async () => {
+    const text = plain(await read(PAGE))
+    for (const part of [
+      'the early file is told of each element a script adds or removes for as long as the page is open: 1,000 elements added and removed one by one took 4 to 5 times as long as on a page with no on...= attribute (the three engines, a loaded server).',
+      'a page that redraws long lists can set its handlers with addEventListener and write no on...= attribute: it then has no early file.'
+    ]) expect(text, part).toContain(plain(part))
+  })
+
   it('has a folder with no build say each inline script and each on...= attribute as a problem, since nothing fits it', async () => {
     const { out } = await runCheck({ 'index.html': sitePage('<script>window.a = 1</script>', '<button onclick="go()">x</button>') })
     expect(out.find((line) => line.includes(tail(words.pageInlineScript(0, 'window.a = 1', false))))?.split(' ')[0]).toBe('problem')
@@ -345,6 +353,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       pageMetaPolicyStrictDynamic: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyUnpatched: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyVisitor: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
+      pageRepeatedHandlers: 'an on...= attribute written more than once for an element: this page and the skill\'s traps page are at the size check:size allows a page, so neither has a row for it yet',
       pageVisitorTwice: 'about the visitor page, which visitor-page.md says',
       pageFileTaken: 'about a file of the visitor page, which visitor-page.md says'
     }
