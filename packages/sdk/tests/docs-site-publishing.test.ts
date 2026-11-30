@@ -205,7 +205,7 @@ describe('site-publishing.md, a service worker', () => {
     for (const part of [
       "A page that registers a worker written in a file beside it (`navigator.serviceWorker.register('sw.js')`) works as in any browser, for the folder its file is in:",
       'the registration resolves, the worker becomes active and takes the page, a `fetch` of an address in that folder that no file holds is answered by the worker, and a reloaded page is controlled by it from the start.',
-      'It was opened in Orivon on Chrome 152, through `preview` and as an installed site, and in headless Chromium, Firefox and WebKit with and without the policy.',
+      'It was opened in a development build of Orivon on Chrome 152, through `preview` and as an installed site, and in headless Chromium, Firefox and WebKit with and without the policy.',
       "The `worker-src 'self' blob:` of the policy admits a worker from a file of the site.",
       "- A worker asked for a wider scope than its folder (Orivon sends no `Service-Worker-Allowed` header), and what a worker's cache answers after the site is updated to a new version.",
       "- A request to another host: a worker's own `fetch` is not routed through the site's grants, and none was made."

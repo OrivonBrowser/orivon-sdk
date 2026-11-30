@@ -73,7 +73,7 @@ A `gate.address` that is a name stays the same in every build, so an update chan
 
 ## A service worker
 
-A page that registers a worker written in a file beside it (`navigator.serviceWorker.register('sw.js')`) works as in any browser, for the folder its file is in: the registration resolves, the worker becomes active and takes the page, a `fetch` of an address in that folder that no file holds is answered by the worker, and a reloaded page is controlled by it from the start. It was opened in Orivon on Chrome 152, through `preview` and as an installed site, and in headless Chromium, Firefox and WebKit with and without the policy. The `worker-src 'self' blob:` of the policy admits a worker from a file of the site. [site-policy.md](site-policy.md#the-policy) lists the policy, and [what was not measured](site-policy.md#what-was-not-measured) there says that no release of Orivon was run.
+A page that registers a worker written in a file beside it (`navigator.serviceWorker.register('sw.js')`) works as in any browser, for the folder its file is in: the registration resolves, the worker becomes active and takes the page, a `fetch` of an address in that folder that no file holds is answered by the worker, and a reloaded page is controlled by it from the start. It was opened in a development build of Orivon on Chrome 152, through `preview` and as an installed site, and in headless Chromium, Firefox and WebKit with and without the policy. The `worker-src 'self' blob:` of the policy admits a worker from a file of the site. [site-policy.md](site-policy.md#the-policy) lists the policy, and [what was not measured](site-policy.md#what-was-not-measured) there says that no release of Orivon was run.
 
 Not measured:
 
