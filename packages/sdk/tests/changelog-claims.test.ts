@@ -1,5 +1,6 @@
 // What CHANGELOG.md says of work not yet released holds, where a review found a sentence that said more than the record shows: how far a first visit by the
-// address was tried, which npm versions install the repository from its lock, and what `check` says of an entry page and of pages in folders.
+// address was tried, which npm versions install the repository from its lock, what `check` says of an entry page and of pages in folders, and what the early file does after a
+// change of an element's marker that it was never told of.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -47,5 +48,42 @@ describe('CHANGELOG.md, what `check` says of an entry page and of pages in folde
       '`addressText` in `bundle/page-head.ts`',
       'The frozen value that moves is the entry hint of `words-frozen.test.ts`'
     ]) expect(said, part).toContain(part)
+  })
+})
+
+describe('CHANGELOG.md, what the early file does after a change of an element\'s marker', () => {
+  it('says a function a script sets after the change stays for a change made to an element in the page, a promise\'s then included, and not for one made out of the page or in a shadow tree', async () => {
+    const said = entry(await changelog(), 'The early file applies a marker\'s change wherever it meets it')
+    for (const part of [
+      'before the file comes, stays when the change was made to an element in the page, which the observer is told of',
+      'a script of its own is any that runs once the script that made the change has ended, a promise\'s `then` included: `/notclosedlater/` sets it in a `then`, `R.` as written and now, in the three engines',
+      'does not stay after a change made while the element was out of the page or in a shadow tree (Not closed, below)',
+      'is replaced by the attribute\'s when the file is handed over, since the observer is told when that script ends'
+    ]) expect(said, part).toContain(part)
+  })
+
+  it('says the function the morphing script sets is replaced when the script ends for a marker the document holds, and when the file is handed over for one it does not', async () => {
+    const said = entry(await changelog(), 'The early file applies a marker\'s change wherever it meets it')
+    expect(said).toContain('is replaced when the script ends where the document holds the marker\'s rows, and when the file is handed over where it does not')
+    expect(said, 'the sentence that said the script\'s end alone').not.toContain('is replaced when the script ends, since the observer is told then')
+  })
+
+  it('lists, with their pages and readings, what the file cannot know: a function set after a change no record names, what an element held compared by value, a second change, and the same code with the file late', async () => {
+    const said = entry(await changelog(), 'The early file applies a marker\'s change wherever it meets it')
+    for (const part of [
+      '`/detachedafter/`: `R.` as written, `B.` built; `/detachedoff/`, a function set for an event only the old marker names: `BQ.` as written, `B.` built; `/shadowafter/`: `AR.` as written, `AB.` built; the three engines alike, three rounds each',
+      '`/samefnlater/`: `R.` as written, `B.` built; `/emptythen/`: `.` as written, `B.` built; the three engines alike, three rounds each',
+      '(the stand only: the second change to a marker the document holds, or the marker removed, reads `.` as written and `R.` by the file; no browser opened it)',
+      '`/samecodelate/`, a button whose `onclick` takes itself off, clicked, then morphed to the next page\'s button with the same code before that page\'s file loads: `A.` as written, `AA.` built, in the three engines, three rounds each'
+    ]) expect(said, part).toContain(part)
+  })
+
+  it('says a browser reaches the stand\'s case of a file a running script appends only with no policy', async () => {
+    expect(entry(await changelog(), 'The early file applies a marker\'s change wherever it meets it')).toContain('a sequence a browser reaches only with no policy, since a registered site\'s policy refuses an inline script')
+  })
+
+  it('has an entry that says which sentences were corrected and what is now said', async () => {
+    const said = entry(await changelog(), 'Two sentences of the entry on a marker\'s change are corrected')
+    for (const part of ['what its list of what is not closed lacked is said', 'its item on the same code with the file late says it was opened', 'the early file is not changed']) expect(said, part).toContain(part)
   })
 })

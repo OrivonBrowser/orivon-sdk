@@ -135,7 +135,12 @@ export class StandPage {
     this.document.watch.added(element)
     return element
   }
-  /** `element.remove()`: the element is out of the page, the observers are told of the removal, and a change of its attributes is told to none until it is put in a page again. */
+  /**
+   * `element.remove()`: the element is out of the page, the observers are told of the removal, and a change of its attributes is told to none until it is put in a page again.
+   * What it does not model: an engine still tells an observer of a change made to the removed element in the script that removed it (the observer's registration on the page
+   * stays on the removed node until the next microtask checkpoint), and the stand does not. A case that changes an element in the script that removes it proves nothing about an
+   * engine: change it in a script of its own after the removal, as the cases that read an engine's page do.
+   */
   remove (element: Stand): void {
     const from = element.parentNode
     element.leave()
