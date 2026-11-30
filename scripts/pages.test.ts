@@ -117,7 +117,7 @@ describe.each(SITE_TEMPLATES)('the README of %s, a site', (name) => {
 /** The Claude Code skills of this repository, with the pages each folder holds: a folder is copied whole into a project, so nothing else may be in it. */
 const SKILLS: Readonly<Record<string, readonly string[]>> = {
   'orivon-integration': ['README.md', 'SKILL.md', 'new-integration.md', 'publishing.md', 'testing.md', 'traps.md'],
-  'orivon-web3site': ['README.md', 'SKILL.md', 'first-run.md', 'publishing.md', 'traps.md']
+  'orivon-web3site': ['README.md', 'SKILL.md', 'first-run.md', 'publishing.md', 'traps-addresses.md', 'traps.md']
 }
 const SKILL_NAMES = Object.keys(SKILLS)
 

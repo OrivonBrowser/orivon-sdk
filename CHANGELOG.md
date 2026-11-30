@@ -384,6 +384,15 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The skill's page of traps is two pages, and the three traps of the last steps have their rows. `skills/orivon-web3site/traps.md` was at the 12,288 bytes a page may have, so an
+  agent that followed the skill was not told of an `on...=` attribute written more than once for one element, of one written on a later `<body>` or `<html>` tag, or of a library
+  that morphs a page. The section "Addresses and routes" is now `skills/orivon-web3site/traps-addresses.md`, its eight rows as they were; `traps.md` keeps "Scripts and pages" and
+  "The build, the visitor page and the dev server" (6 and 17 rows before, 9 and 17 now) and says in its opening where the traps of addresses are. `SKILL.md` leads the rule on
+  addresses to the new page and has a row for it in "Read next", the skill's README lists it, `first-run.md` leads to it for an address that begins with `/`, and
+  `scripts/pages.test.ts` lists the folder's pages. The three new rows are in "Scripts and pages". The two on an `on...=` attribute quote `pageRepeatedHandlers` and
+  `pageLateHandlers` as `build` prints them, and a test builds a page of each kind and finds the printed warning and the page `build` wrote as the rows say. The row on a morph is held
+  by the early file's own test stand: a kept element takes the next page's handlers once that page's early file is loaded, and the old ones are taken off with none set while it is
+  not; a function the morphing script sets after the morph is replaced, and one a later script sets stays. Words only: no command prints a line differently.
 - The early file applies a marker's change wherever it meets it, in the order it was made, and against what the element held. A library that morphs a page gives an element the
   next page's `onorivon` marker; the file applied that change where its observer was told of it and nowhere else, so three sequences at the edges ran a handler of the previous
   page, or none of the new page's, with no word from a tool, the same in Chromium, Firefox and WebKit (three rounds each). Read as written, fitted before this entry and now: an
@@ -442,8 +451,8 @@ All notable changes to this repository are recorded here. The format follows
   each, the same in all three: the pages as written read `A.` for `/twobody/`, `/twobodyscript/`, `/twobodyclick/` and `/dupattr/`, `2A.` for `/misnest/` and `AB.` for `/twoother/` (a
   first `<body onload>`, a later `<body onresize>`, the window's resize fired by a script); fitted by this entry, under the policy, the first four read `.` (the first stays in its tag
   and the policy refuses it, as the warning says), `/misnest/` `2A.` and `/twoother/` `A.` (`onload` moved and run, `onresize` said and refused where it stands); and the same fitted pages
-  opened with no policy read exactly what the pages as written read. `docs/site-policy.md` and `skills/orivon-web3site/traps.md` are at the size a page may have and do not list the
-  warning yet.
+  opened with no policy read exactly what the pages as written read. `docs/site-policy.md` is at the size a page may have and does not list the warning yet;
+  `skills/orivon-web3site/traps.md` lists it in a row of its section "Scripts and pages".
 - The early file of a page holds one comment, its first line, and none of the SDK's own. `build` writes one early file for each page that has `on...=` attributes, a site
   publishes it and keeps it pinned, and every one carried the same 51 comment lines, about half of its bytes: they are for whoever maintains the SDK. They now stand in
   `packages/sdk/src/bundle/page-early.ts` as comments of the source, each above the part it explains, and the text the file is made from holds none. The statements are those of
@@ -462,7 +471,7 @@ All notable changes to this repository are recorded here. The format follows
   size limit. The hint of the early file (`pageEarlyMoved`) has one more clause: an `onorivon` attribute in HTML a script puts in the page runs this page's handler of that value, so
   HTML the site did not write goes through a sanitizer first; the frozen words moved with it, and a test holds the clause against the page's own sentence. The tests of the service
   worker moved to those of the publishing page, the row of the later tag is held against the warning's words, `fitPage` and `check`, and the header of the stay test of the early
-  file says an engine agrees with the stand on `document.open()`. The skill's traps page is at its size limit and has no row for a morph or for a later `<body>` tag yet. No other
+  file says an engine agrees with the stand on `document.open()`. The skill's traps page has a row for a morph and one for a later `<body>` tag. No other
   word a command prints changed.
 - The early file follows an element's marker when a script changes it, and settles ahead of every listener of the page. A library that morphs a page (idiomorph, morphdom, Turbo's
   morph, htmx's, Alpine's) keeps an element in place and gives it the next page's attributes; the page as written runs the new `onclick` at once and nothing for one that was
@@ -509,7 +518,7 @@ All notable changes to this repository are recorded here. The format follows
   comments, scripts and strings. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three: a page with `<body>` and then `<body onload>` (`/secondbody/`), the
   same with a script between the tags (`/secondbodyscript/`) and a page with a `<p>` ahead of its only `<body onload>` tag (`/bodyimplied/`) read `.` (nothing ran, and the tools
   said so), where `/secondbody/` read `.` in Chromium and `B.` in Firefox and WebKit and the other two `.` in the three, fitted before this entry; a page with `<body onload>` ahead
-  of any content (`/bodyonly/`) reads `B.` in the three, as before. `skills/orivon-web3site/traps.md` is at its size limit and does not list the warning yet; `docs/site-policy.md`
+  of any content (`/bodyonly/`) reads `B.` in the three, as before. `skills/orivon-web3site/traps.md` lists it in a row of its section "Scripts and pages", and `docs/site-policy.md`
   lists it in a row of what `build` leaves.
 - The early file's observer stays for the life of the document, every early file the document loads hands its rows to it, and the file's tag is the first of the page's own scripts to
   run (with the default visitor page its two scripts run ahead of it, and neither adds an observer or a `readystatechange` listener ahead of the file). The observer was told of the page while it was read, stopped at `DOMContentLoaded`, and after that a copy had its handler only when its first event passed; and the tag
