@@ -429,7 +429,7 @@ All notable changes to this repository are recorded here. The format follows
   its old rows and gets none of the new ones until a file that holds them is handed over; when that file comes after the change, a function a script had set on the element or
   on the window before the change stays, where the page as written replaces it with the attribute's handler at the change (the file cannot tell it from a function set since the
   change, which stays as written too); and a body that enters the page after it was read (the next page's, swapped in by a library that visits pages) gets no row of the window. What is frozen moved: the text of the early file, so the name of the file and the `Bundle` line of a built site with a
-  moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-policy.md` needs no new row: the fitted page now does what the page as written does.
+  moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-policy.md` names a morph in its row of another page's markup (the entry above).
 - An `on...=` attribute that the HTML parser gave `<body>` or `<html>` from a later tag is said, never half moved. A browser makes one `<body>` and one `<html>`: a second
   `<body>` or `<html>` tag, or a `<body>` tag written behind content that had already opened the body (a `<p>` or an `<img>` after `</head>`), gives its attributes to the element
   it made first, and the reader reports such an attribute with its value and no place in the text. `build` took the attribute of a second `<body>` tag into the early file and left
