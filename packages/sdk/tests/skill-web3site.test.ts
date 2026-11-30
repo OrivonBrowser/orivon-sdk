@@ -601,7 +601,7 @@ describe('traps.md, the rows of an on...= attribute written again, of one on a l
     expect(second.page).toContain('<body onload="B()">')
     const behind = await built('<p>x</p>\n<body onload="B()">\n</body>\n</html>\n')
     expect(behind.out).toContain(words.pageLateHandlers([{ element: 'body', attribute: 'onload' }]))
-    for (const claim of ['a `<p>` or an `<img>` after `</head>`', '`build`, `dev` and `check` say, with no line,', '`build` moved nothing']) expect(claims('An `on...=` attribute on a second'), claim).toContain(plain(claim))
+    for (const claim of ['a `<p>` or an `<img>` after `</head>`', '`build`, `dev` and `check` say, with no line,', '`build` did not move it']) expect(claims('An `on...=` attribute on a second'), claim).toContain(plain(claim))
   })
 
   describe('a morph, in the early file\'s stand', () => {
