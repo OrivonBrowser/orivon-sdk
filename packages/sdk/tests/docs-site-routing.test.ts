@@ -157,7 +157,7 @@ describe('site-routing.md, the table', () => {
   })
 
   it('says no release of Orivon answers a folder with its own index.html only while the Orivon this SDK is synced to is no release', () => {
-    expect(loadCompat().at(-1)?.orivonVersion, 'the synced Orivon is a release: the words that say "no release" of the folder rule (MULTI_PAGE, fwPlainRouting, docs/site-routing.md, site-folder-pages.md, cli-site.md, site-checking.md, traps.md) need a rewrite').toBeNull()
+    expect(loadCompat().at(-1)?.orivonVersion, 'the synced Orivon is a release: the words that say "no release" of the folder rule (MULTI_PAGE, fwPlainRouting, docs/site-routing.md, site-folder-pages.md, cli-site.md, site-checking.md, traps-addresses.md) need a rewrite').toBeNull()
   })
 
   it('answers a name the bundle leaves out, and a file the site does not hold, 404 to both', () => {
