@@ -177,7 +177,7 @@ describe('site-policy.md, what `build` moves', () => {
   it('says what the early file costs a page that adds and removes many elements, as measured, and what a page that redraws long lists can do', async () => {
     const text = plain(await read(PAGE))
     for (const part of [
-      'the early file is told of each element a script adds or removes for as long as the page is open: 1,000 elements added and removed one by one took 4 to 5 times as long as on a page with no on...= attribute (the three engines, a loaded server).',
+      'the early file is told of each element a script adds or removes for as long as the page is open: 1,000 elements added and removed one by one took 2 to 5 times as long as on a page with no on...= attribute (the three engines, a loaded server).',
       'a page that redraws long lists can set its handlers with addEventListener and write no on...= attribute: it then has no early file.'
     ]) expect(text, part).toContain(plain(part))
   })
