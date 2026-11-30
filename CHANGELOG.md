@@ -384,6 +384,17 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The page on what Orivon runs in a page of a site lists the warning for a script whose tag writes `async`, `defer`, `integrity` or `nonce` more than once, and says what `check` gives on a
+  page `build` cannot fit. `docs/site-policy.md` was at 12,284 of the 12,288 bytes a page may have, so the row waited in the list of warnings the page's test leaves out; its section "What
+  no tool says" moves whole, word for word, to `docs/site-dev.md` (6,259 bytes before), the page that already says what `dev` does not protect, where it is the last section, and the policy
+  page keeps its heading and one sentence that links it (11,213 bytes). The page's paragraph of the moved handler links the section there, and the dev page's opening sentence and its
+  footer say that it holds the section and link the policy. The row is the last one of what `build` leaves: a script whose tag repeats the attribute stays in its page as written, since a
+  browser keeps the first copy and the next would then be the one it reads, in the words `pageRepeatedScriptAttributes` prints and with what to do; it was opened in the three engines with
+  `defer` written twice and with `integrity` written twice, and not with `async` or `nonce`, and in no development build of Orivon, which the row says. A sentence under the `<base>` bullet
+  says that on a page whose `<base href>` leaves the site `check` gives a problem ("will not run in Orivon") for each inline script and each `on...=` attribute, an attribute written more
+  than once, one on a later tag and a script that repeats an attribute included, where on a page `build` fits it says those three as warnings. `skills/orivon-web3site/traps.md` (10,141
+  bytes) gains the row beside the one for an attribute written more than once, and the sentence of `SKILL.md` that says where what no tool sees is listed names the dev page. The tests read
+  the section, and the links to it, where it is now, and hold the row, the sentence, the section's place and the dev page's opening. No command prints anything else than before.
 - Two sentences of the entry on a marker's change are corrected, and what its list of what is not closed lacked is said. A function a script sets after the change stays for a change
   made to an element in the page, not for one made while the element was out of the page or in a shadow tree; and the function the morphing script sets after the morph is replaced when
   that script ends for a marker whose rows the document holds, and when the file is handed over for one it does not. The list gains a function set after a change no record names

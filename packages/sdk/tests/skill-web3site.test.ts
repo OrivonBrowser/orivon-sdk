@@ -234,6 +234,7 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
   const row = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
   const repeated = words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 3 }])
   const late = words.pageLateHandlers([{ element: 'body', attribute: 'onload' }])
+  const script = words.pageRepeatedScriptAttributes(3, ['async', 'integrity'])
   return [
     ['traps-addresses.md', "opens at the root of an address, as it does in Orivon, under a name and at a subdomain gateway, and not under a path such as a gateway's /ipfs/<cid>/", 'reachFromRoot', words.reachFromRoot('/assets/app.js', 3)],
     ['traps-addresses.md', 'an address of more than one part with no file of its own, such as /inbox/42', 'reachEntryRelative', words.reachEntryRelative('./assets/app.js', 6)],
@@ -282,7 +283,12 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
     ['traps.md', 'was written on a later tag of this page', 'pageLateHandlers', late],
     ['traps.md', 'a second <body> or <html> tag, or a <body> tag behind content that had opened the body', 'pageLateHandlers', late],
     ['traps.md', 'gave it to the element it had made already', 'pageLateHandlers', late],
-    ['traps.md', "write it on the page's first <body> tag, or <html> tag, ahead of any content", 'pageLateHandlers', late]
+    ['traps.md', "write it on the page's first <body> tag, or <html> tag, ahead of any content", 'pageLateHandlers', late],
+    ['traps.md', 'written more than once on its tag', 'pageRepeatedScriptAttributes', script],
+    ['traps.md', 'a browser keeps the first copy and drops the rest', 'pageRepeatedScriptAttributes', script],
+    ['traps.md', 'so the script was not moved', 'pageRepeatedScriptAttributes', script],
+    ['traps.md', 'will not run in Orivon, since the policy of a registered site refuses an inline script', 'pageRepeatedScriptAttributes', script],
+    ['traps.md', 'remove the other copies, and build then moves it', 'pageRepeatedScriptAttributes', script]
   ]
 })()
 
@@ -535,7 +541,7 @@ describe('the traps pages, split by subject', () => {
     expect((addresses.get('Addresses and routes') as string[][]).map(([trap]) => trap)).toEqual(ADDRESS_TRAPS)
     const traps = rowsOf('traps.md')
     expect([...traps.keys()]).toEqual(['Scripts and pages', 'The build, the visitor page and the dev server'])
-    expect((traps.get('Scripts and pages') as string[][]).length).toBe(9)
+    expect((traps.get('Scripts and pages') as string[][]).length).toBe(10)
     expect((traps.get('The build, the visitor page and the dev server') as string[][]).length).toBe(17)
     for (const [name, sections] of [['traps-addresses.md', addresses], ['traps.md', traps]] as const) {
       for (const rows of sections.values()) for (const cells of rows) expect(cells, `${name}: ${cells[0] ?? ''}`).toHaveLength(3)
@@ -602,6 +608,19 @@ describe('traps.md, the rows of an on...= attribute written again, of one on a l
     const behind = await built('<p>x</p>\n<body onload="B()">\n</body>\n</html>\n')
     expect(behind.out).toContain(words.pageLateHandlers([{ element: 'body', attribute: 'onload' }]))
     for (const claim of ['a `<p>` or an `<img>` after `</head>`', '`build`, `dev` and `check` say, with no line,', '`build` did not move it']) expect(claims('An `on...=` attribute on a second'), claim).toContain(plain(claim))
+  })
+
+  it('says a script whose tag writes defer or integrity twice stays in its page as written, with the warning of build, and puts the row beside the one for an attribute written twice', async () => {
+    for (const [tag, attributes] of [['<script defer defer>', ['defer']], ['<script integrity="a" integrity="b">', ['integrity']]] as const) {
+      const once = await built(`<body>\n${tag}go()</script>\n</body>\n</html>\n`)
+      expect(once.out, tag).toContain(words.pageRepeatedScriptAttributes(7, attributes))
+      expect(once.page, tag).toContain(`${tag}go()</script>`)
+    }
+    for (const claim of ['A browser keeps the first copy', '`build`, `dev` and `check` warn', 'the script stays in its page as written']) expect(claims('A `<script>` with its code in the page'), claim).toContain(plain(claim))
+    const rows = rowsOf('traps.md').get('Scripts and pages') as string[][]
+    const at = rows.findIndex(([trap]) => trap?.startsWith('A `<script>` with its code in the page'))
+    expect(at, 'the row is there').toBeGreaterThan(-1)
+    expect(rows[at + 1]?.[0]).toMatch(/^An `on...=` attribute written more than once/)
   })
 
   describe('a morph, in the early file\'s stand', () => {

@@ -152,6 +152,9 @@ describe('site-policy.md, what `build` moves', () => {
 
   it('says what a move changes in the words of the hints, and names the two reads of a moved script it hints at', async () => {
     const text = plain(await read(PAGE))
+    // The row of HTML the site did not write is in the section the dev page holds.
+    const dev = plain(section(await read('docs/site-dev.md'), 'What no tool says'))
+    const where = (fragment: string): string => (['runs this page\'s handler of that value', 'HTML the site did not write'].includes(fragment) ? dev : text)
     for (const [fragment, said] of [
       ["this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not", words.pageEarlyMoved(1, 'x.js')],
       ['getAttribute and a selector on it find none, removeAttribute', words.pageEarlyMoved(1, 'x.js')],
@@ -164,14 +167,14 @@ describe('site-policy.md, what `build` moves', () => {
       ['it still names the script element, which now has a src and no text', words.pageCurrentScript(1)],
       ['import.meta.url now names the file the script was moved to', words.pageImportMeta(1)]
     ] as const) {
-      expect(text, fragment).toContain(plain(fragment))
+      expect(where(fragment), fragment).toContain(plain(fragment))
       expect(plain(said), fragment).toContain(plain(fragment))
     }
     expect(await read(PAGE)).toContain('(site-checking.md#what-build-fixes-by-itself)')
     // The hint's remedy for HTML the site did not write is the page's: a sanitizer, since the marker is no code the policy refuses.
     expect(plain(words.pageEarlyMoved(1, 'x.js'))).toContain('html the site did not write goes through a sanitizer first')
-    expect(text).toContain('a sanitizer removes it with the on...= attributes')
-    expect(text).toContain('so such html goes through one: the policy does not refuse onorivon')
+    expect(dev).toContain('a sanitizer removes it with the on...= attributes')
+    expect(dev).toContain('so such html goes through one: the policy does not refuse onorivon')
   })
 
   it('says what the early file costs a page that adds and removes many elements, as measured, and what a page that redraws long lists can do', async () => {
@@ -224,9 +227,9 @@ describe('site-policy.md, what `build` moves', () => {
       '`window.onload = f` replaces `<body onload>` as the attribute did',
       "A copy a script puts in the page (`cloneNode(true)`, then `append`, or a `<template>`'s content) has its handlers when that script ends, and each copy runs its own, an image's `load` and `error` included.",
       "An event a script fires at the element while the page is read (`document.getElementById('open').click()` at the end of a page of tabs) or at a copy runs the handler for that event and each later one.",
-      'A copy put in an open shadow tree runs them for an event that leaves the tree, as a click does ([which do not](#what-no-tool-says)).'
+      'A copy put in an open shadow tree runs them for an event that leaves the tree, as a click does ([which do not](site-dev.md#what-no-tool-says)).'
     ]) expect(paragraph, clause).toContain(clause)
-    expect(anchorsOf(await page('site-policy'))).toContain('what-no-tool-says')
+    expect(anchorsOf(await page('site-dev'))).toContain('what-no-tool-says')
     const files = written(`<html><head></head><body onload="siteMark('B')"><button onclick="siteMark('H')">a</button><button onclick="siteMark('x')">b</button></body></html>`)
     const stand = new StandPage()
     const letters: string[] = []
@@ -325,6 +328,21 @@ describe('site-policy.md, what `build` leaves, and says', () => {
     expect(open.findings.map((finding) => tail(finding.what))).toContain(tail(words.pageUnclosedScript(0)))
   })
 
+  it('says `check` gives a problem, "will not run in Orivon", for each inline script and each on...= attribute of a page whose <base> leaves the site, a script that repeats an attribute the move takes off, an attribute written more than once and one on a later tag included, and says those three as warnings on a page `build` fits', async () => {
+    const markup = '<p>x</p>\n<body onload="c()">\n<script defer defer>go()</script>\n<button onclick="a()" onclick="b()">x</button>'
+    const left = (await runCheck({ 'index.html': sitePage('<base href="https://elsewhere.example/">', markup) })).out
+    const fitted = (await runCheck({ 'index.html': sitePage('', markup) })).out
+    const levelIn = (out: string[], said: string): string | undefined => out.find((line) => line.includes(said))?.split(' ')[0]
+    for (const said of [tail(words.pageInlineScript(0, 'go()', false)), tail(words.pageHandlerAttribute(0, 'button', 'onclick', false)), tail(words.pageHandlerAttribute(0, 'body', 'onload', false))]) {
+      expect(levelIn(left, said), said).toBe('problem')
+      expect(plain(said), said).toContain('will not run in orivon')
+    }
+    expect(left.filter((line) => line.includes('written more than once') || line.includes('written on a later tag')), 'nobody says the three warnings on a page build cannot fit').toEqual([])
+    for (const said of [words.pageRepeatedScriptAttributes(10, ['defer']), words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 11 }]), words.pageLateHandlers([{ element: 'body', attribute: 'onload' }])]) expect(levelIn(fitted, said), said).toBe('warning')
+    expect(fitted.filter((line) => line.startsWith('problem')), 'a page build fits has no problem for the three').toEqual([])
+    expect(section(await read(PAGE), 'What `build` leaves, and says')).toContain('- A `<base href>` that points outside the site: no relative address of the page can reach a file of the site, so the page was left as written, with nothing moved. On that page `check` gives a problem, "will not run in Orivon", for each `on...=` attribute and each inline script, an attribute written more than once or on a later tag and a script whose tag repeats `async`, `defer`, `integrity` or `nonce` included; on a page `build` fits, `check` says those three as the warnings above.')
+  })
+
   it('has `check` say the import map and the script of another host as problems, and the other eight and the style sheet and the frame of another host as warnings', async () => {
     const head = '<script type="importmap">{"imports":{}}</script>\n<script type="speculationrules">{}</script>\n<script src="https://cdn.acme.dev/lib.js"></script>\n<link rel="stylesheet" href="https://fonts.acme.dev/css">'
     const body = SAMPLE.slice(SAMPLE.indexOf('<a href')).replace('</body>\n</html>\n', '') + '<iframe src="https://frames.acme.dev/"></iframe>'
@@ -356,7 +374,10 @@ describe('site-policy.md, what `build` leaves, and says', () => {
     ['gave it to the element it had made already', 'pageLateHandlers', words.pageLateHandlers([{ element: 'body', attribute: 'onload' }])],
     ["write it on the page's first <body> tag, or <html> tag, ahead of any content", 'pageLateHandlers', words.pageLateHandlers([{ element: 'body', attribute: 'onload' }])],
     ['a browser keeps the first and drops the rest', 'pageRepeatedHandlers', words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 1 }])],
-    ['remove the others, and build then moves it', 'pageRepeatedHandlers', words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 1 }])]
+    ['remove the others, and build then moves it', 'pageRepeatedHandlers', words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 1 }])],
+    ['a browser keeps the first copy and drops the rest', 'pageRepeatedScriptAttributes', words.pageRepeatedScriptAttributes(1, ['defer'])],
+    ['would then be the one a browser reads', 'pageRepeatedScriptAttributes', words.pageRepeatedScriptAttributes(1, ['async', 'integrity'])],
+    ['remove the other copies, and build then moves it', 'pageRepeatedScriptAttributes', words.pageRepeatedScriptAttributes(1, ['nonce'])]
   ]
   const MOVED = ['pageEarlyMoved', 'pageTemplateRows', 'pageCurrentScript', 'pageImportMeta']
 
@@ -372,7 +393,6 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       pageMetaPolicyStrictDynamic: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyUnpatched: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyVisitor: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
-      pageRepeatedScriptAttributes: 'about an inline script whose tag writes async, defer, integrity or nonce more than once, which this page has no room to list: its row waits for a page with room',
       pageVisitorTwice: 'about the visitor page, which visitor-page.md says',
       pageFileTaken: 'about a file of the visitor page, which visitor-page.md says'
     }
@@ -396,15 +416,36 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       '| An `<object data>` or an `<embed src>`, the site\'s own file included | Shows nothing; what is written inside the `<object>` is shown in its place; an `<iframe>` or an `<img>` of the same file shows it |',
       "| An `on...=` attribute of a second `<body>` or `<html>` tag, or of a `<body>` tag behind content that had opened the body (said with no line) | Refused: the browser gave it to the element it had made already, so the page's text has no place to move it from | write it on the page's first `<body>` tag, or `<html>` tag, ahead of any content |",
       '| An `on...=` attribute written more than once for one element (on one tag, or on a second `<body>` or `<html>` tag; with the line of the first) | Refused: a browser keeps the first and drops the rest, so the first is not moved | remove the others, and `build` then moves it |',
+      '| A `<script>` with its code in the page whose tag writes `async`, `defer`, `integrity` or `nonce` more than once (`async` and `defer` of a classic script only; with the line of the script) | Refused: a browser keeps the first copy and drops the rest, so the script is not moved, since the next copy would then be the one a browser reads. Opened with `defer` and with `integrity` written twice, not with `async` or `nonce`, and in no development build of Orivon | remove the other copies, and `build` then moves it |',
       "A page's moved handlers are one file, so an attribute the build's Node compiles and a visitor's engine does not parse yet (`using`, measured in WebKit) stops every moved handler of the page in that engine, where the attribute as written would fail alone."
     ]) expect(text, part).toContain(part)
   })
 })
 
 describe('site-policy.md, what no tool says, and what runs', () => {
+  it('keeps one sentence where what no tool says was, which links the section of the dev page that holds it, and keeps none of its rows', async () => {
+    const stub = section(await read(PAGE), 'What no tool says')
+    expect(stub.trim()).toBe('## What no tool says\n\nWhat a script makes while the page runs, which `build` and `check` cannot see, is in [what no tool says](site-dev.md#what-no-tool-says).')
+    expect(anchorsOf(await page('site-dev'))).toContain('what-no-tool-says')
+    expect(await read(PAGE)).not.toMatch(/innerHTML|cloneNode\(true\)\) that a script never|connectedCallback|DOMPurify/)
+  })
+
+  it('has the dev page hold the section after its bullets and before its footer, and say so in its opening sentence', async () => {
+    const text = await read('docs/site-dev.md')
+    const [title, , opening] = text.split('\n')
+    expect(title).toBe('# Your dev server')
+    expect(opening).toBe("For a developer whose Web3site is made by a framework's own build, this page says what `orivon-sdk dev` runs for it, what it prints, what it does not protect and what no tool says of a page that runs.")
+    expect(text.indexOf('\n## What no tool says\n')).toBeGreaterThan(text.indexOf('- **No `dev` section** in a project with a build'))
+    expect(text.indexOf('\n## What no tool says\n')).toBeLessThan(text.indexOf('\n---\n'))
+    expect([...text.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual(['What no tool says'])
+    expect(text).toContain('Previous: [<- The commands of a site](cli-site.md) · See also: [The policy a page runs under](site-policy.md#the-policy)')
+    expect(anchorsOf(await page('site-policy'))).toContain('the-policy')
+  })
+
   it('says the seven things a script makes while the page runs, and that neither `build` nor `check` says them', async () => {
-    const text = section(await read(PAGE), 'What no tool says')
+    const text = section(await read('docs/site-dev.md'), 'What no tool says')
     for (const part of [
+      'A script makes these while the page runs:',
       '| An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |',
       '| An event fired at a copy of an element (`cloneNode(true)`) that a script never puts in the page | Its `on...=` handler does not run: put the copy in the page first, or set the handler with `addEventListener` |',
       "| An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |",
@@ -416,8 +457,8 @@ describe('site-policy.md, what no tool says, and what runs', () => {
     ]) expect(text, part).toContain(part)
   })
 
-  it('sends the row of another page\'s markup to the section that says the rest, which holds what the row held, and keeps none of it here', async () => {
-    const text = await read(PAGE)
+  it('sends the row of another page\'s markup to the section that says the rest, which holds what the row held, and the section that holds it says none of it twice', async () => {
+    const text = await read('docs/site-dev.md')
     const link = '(site-folder-pages.md#a-library-that-swaps-or-morphs-pages)'
     expect(text).toContain(link)
     expect(anchorsOf(await page('site-folder-pages'))).toContain('a-library-that-swaps-or-morphs-pages')
@@ -487,7 +528,7 @@ describe('the pages that point at site-policy.md', () => {
     const skill = await read('skills/orivon-web3site/SKILL.md')
     expect(skill).toContain('`docs/site-checking.md`, `docs/site-policy.md`,')
     const bullet = skill.split('\n').find((line) => line.startsWith('- **No inline script once installed.**')) ?? ''
-    expect(bullet).toContain('`docs/site-policy.md`')
+    expect(bullet).toContain('`docs/site-policy.md` lists what runs and what `build` leaves, and `docs/site-dev.md` what no tool sees')
     expect(await read('README.md')).toContain('[Checking a site](docs/site-checking.md), [what a page runs](docs/site-policy.md)')
   })
 })
