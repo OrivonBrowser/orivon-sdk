@@ -557,7 +557,7 @@ describe('a marker changed to one the document holds no rows for, and the file t
     expect(button(() => undefined)).toBe('B.')
   })
 
-  it('leaves a function a script set after the change and before the file is handed over (/notclosedafter/)', () => {
+  it('leaves a function a script set after the change, in a script of its own, and before the file is handed over', () => {
     expect(button((live, page, letters) => { page.script(() => { held(live).onclick = () => { letters.push('R') } }) }, false)).toBe('R.')
   })
 

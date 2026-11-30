@@ -99,6 +99,20 @@ describe('a marker changed to one whose file comes late, with an event both mark
     expect(afterwards((live) => { live.dispatch('click') })).toBe('SS.')
   })
 
+  it('has the attribute\'s code replace a function the script that changed the marker set after the change, which the file cannot tell from one set before it (/notclosedafter/: R. as written)', () => {
+    const { page, letters, markers } = started(`<body><button ${attrs({ dblclick: 'D' })}>x</button></body>`)
+    const live = page.element(markers[0])
+    finish(page)
+    page.script(() => {
+      live.setAttribute(MARKER, next.markers[0] ?? '')
+      held(live).onclick = () => { letters.push('R') }
+    })
+    page.runScript(next.early)
+    live.dispatch('click')
+    letters.push('.')
+    expect(letters.join('')).toBe('S.')
+  })
+
   it('has the attribute\'s code replace a function a script set before the change, where the page as written keeps the function', () => {
     expect(afterwards((live, page, letters) => { page.script(() => { held(live).onclick = () => { letters.push('R') } }) })).toBe('S.')
   })
