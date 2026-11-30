@@ -404,7 +404,15 @@ All notable changes to this repository are recorded here. The format follows
   `fHL.`; `/mo/` (an observer of the page made ahead of the file) `NLH.` and now `fHL.`; `/after/` (copies of a template put in the page after it was read, the second given
   `onclick = null` by the script that put it there) `NLHH.` and now `fHLH.`; `/ins/`, `/ce/`, `/blank/` and `/defer/` read `LH.`, `NLH.`, `i.` and `ffHDM.` and read them still;
   of the pages written for the step, `/off/` (`onclick = null` in a microtask queued after the copy is in the page) read `H.` fitted before S47 and now reads `.`, `/offattr/` (the
-  copy's `onorivon` attribute removed before it is put in the page) `.` and still, and `/visit2/` (a file loaded after the page was read) `NLH.` and now `fHL.`. The marker
+  copy's `onorivon` attribute removed before it is put in the page) `.` and still, and `/visit2/` (a file loaded after the page was read) `NLH.` and now `fHL.`. A row of the
+  window is set only on the body the document's parser made. `/winswap/` merges the next page's head, then swaps that page's `<body onhashchange="...">` in for its own
+  (`adoptNode`, `replaceWith`), as a library that visits pages does, and a timer reads `window.onhashchange`: as written it reads `n.` in Chromium, `wW.` in Firefox and `n.`
+  in WebKit (the attribute of a body parsed in another document sets nothing in Chromium and WebKit, and the window's handler in Firefox); fitted by `main` it read `n.` in
+  the three, and with the observer that stays and no such rule `wW.` in the three, so the `onbeforeunload`, `onresize` or `onpopstate` of a visited page's body would have run
+  where, as written and as `main` builds, none does. It now reads `n.` in the three. The file sets a row of the window only while `document.readyState` is `loading` (which a
+  `document.write` after the load makes true again) and in the search made when the page has just been read, for a page whose last elements the observer is told of after
+  `readystatechange`; a body that enters later gets the body's rows of an element and no handler of the window, and one that enters between `interactive` and
+  `DOMContentLoaded` before the observer is told of it gets them at the `DOMContentLoaded` search, the one case that differs from Chromium and WebKit. The marker
   pages (`e.`, `YZe.`, `W.`), the fourteen pages of the early file's proof and the eleven pages of the proof project read what they read before. Two moments are not closed,
   since closing them would change a prototype, which the file never does: in the very script that puts a copy in the page (`cloneNode(true)`, a `<template>`'s content),
   `copy.onclick` reads `null`, a listener that script adds runs before the handler and `onclick = null` does not stay, since the handler is set when the script ends (`/ins/`
@@ -412,7 +420,9 @@ All notable changes to this repository are recorded here. The format follows
   before the handler (`/ce/`). To give a copy no handler, set `onclick = null` in a microtask queued after the copy is in the page, or remove its `onorivon` attribute
   before. What is frozen moved: the text of the early file, so the `Bundle` line of a built site with a moved `on...=` attribute changes at the next `build` (the markers
   and the names do not move, and no template of `init` holds such an attribute), the words of the hint of the early file (`pageEarlyMoved`: "when that script ends" where it
-  said "at its first event"), and the place of the tag in a page with a script in its head. `document.open()` is shown by the test stand only; no engine was asked.
+  said "at its first event"), and the place of the tag in a page with a script in its head. `document.open()` is shown by the test stand only; no engine was asked. `docs/site-policy.md` says the first
+  script of the page, the two moments that remain with the two ways to give a copy no handler, and the body swapped in, in the row of what `build` moves, the paragraph under
+  it and the rows of what no tool says; the development build of Orivon is named once, at the top of the page.
 - The attribute by which a moved handler finds its element is `onorivon`, and a row of the window is set only on the document's body. `build` and `dev` left on an element
   whose `on...=` attributes they moved the marker `data-orivon-on="<16 hex>"`, and the early file set the rows of that marker on any element that carried it. A sanitizer
   removes scripts and `on...=` attributes and keeps `data-*` attributes (DOMPurify 3.5.0 with its defaults was measured), so markup the site did not write (a comment, Markdown,

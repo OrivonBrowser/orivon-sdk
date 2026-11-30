@@ -146,8 +146,9 @@ describe('site-policy.md, what `build` moves', () => {
     for (const [fragment, said] of [
       ["this, event, the result and this.onload = null work; the attribute's scope (document, the form, the element as bare names) does not", words.pageEarlyMoved(1, 'x.js')],
       ['getAttribute and a selector on it find none, removeAttribute', words.pageEarlyMoved(1, 'x.js')],
-      ['before its next script runs', words.pageEarlyMoved(1, 'x.js')],
+      ['next script', words.pageEarlyMoved(1, 'x.js')],
       ['a copy a script puts in the page', words.pageEarlyMoved(1, 'x.js')],
+      ['when that script ends', words.pageEarlyMoved(1, 'x.js')],
       ['for an event that leaves', words.pageTemplateRows(1)],
       ['it still names the script element, which now has a src and no text', words.pageCurrentScript(1)],
       ['import.meta.url now names the file the script was moved to', words.pageImportMeta(1)]
@@ -186,19 +187,23 @@ describe('site-policy.md, what `build` moves', () => {
     for (const part of [
       '`build` fits every HTML page, and `dev` fits each page its proxy passes on, so that these two run:',
       '| A `<script>` of HTML with its code in the page, classic or module | Moved into a file beside the page |',
-      "| An `on...=` attribute of an element, of the window, `<html>` or `<head>`, one inside a `<template>` too | Moved into one early file, in the head, which sets it as the event handler of its element (`window.onload` for `<body onload>`) as the page reads the element, before its next script runs |"
+      "| An `on...=` attribute of an element, of the window, `<html>` or `<head>`, one inside a `<template>` too | Moved into one early file, the first script of the page to run, which sets it as the event handler of its element (`window.onload` for `<body onload>`) as the page reads the element, before the page's next script and its `readystatechange` and `DOMContentLoaded` listeners |"
     ]) expect(text, part).toContain(part)
     expect(await read('docs/site-dev.md')).toContain('fits each HTML page as `build` does')
   })
 
-  it('says four things a script of the page does with a moved handler, and each is what the stand shows: the property reads as the handler, a listener runs after it, null stays, and window.onload = f replaces <body onload>', async () => {
+  it('says four things a script of the page does with a moved handler, and each is what the stand shows (the copies and the shadow tree are held beside them): the property reads as the handler, a listener runs after it, null stays, and window.onload = f replaces <body onload>', async () => {
     const paragraph = (await read(PAGE)).split('\n').find((line) => line.startsWith('A moved handler is its element')) ?? ''
     for (const clause of [
       'A script of the page reads `element.onclick` as the handler',
       'a listener it adds runs after the handler',
       '`onclick = null` stays',
-      '`window.onload = f` replaces `<body onload>` as the attribute did'
+      '`window.onload = f` replaces `<body onload>` as the attribute did',
+      "A copy a script puts in the page (`cloneNode(true)`, then `append`, or a `<template>`'s content) has its handlers when that script ends, and each copy runs its own, an image's `load` and `error` included.",
+      "An event a script fires at the element while the page is read (`document.getElementById('open').click()` at the end of a page of tabs) or at a copy runs the handler for that event and each later one.",
+      'A copy put in an open shadow tree runs them for an event that leaves the tree, as a click does ([which do not](#what-no-tool-says)).'
     ]) expect(paragraph, clause).toContain(clause)
+    expect(anchorsOf(await page('site-policy'))).toContain('what-no-tool-says')
     const files = written(`<html><head></head><body onload="siteMark('B')"><button onclick="siteMark('H')">a</button><button onclick="siteMark('x')">b</button></body></html>`)
     const stand = new StandPage()
     const letters: string[] = []
@@ -343,8 +348,8 @@ describe('site-policy.md, what no tool says, what runs, and the service worker',
       '| An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |',
       '| An event fired at a copy of an element (`cloneNode(true)`) that a script never puts in the page | Its `on...=` handler does not run: put the copy in the page first, or set the handler with `addEventListener` |',
       "| An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |",
-      "| Markup of another page of the site put in this one (an include, a swap of the body) | Its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it) |",
-      "| `element.onclick` read, in the very script that puts markup in the page (`innerHTML`, a copy of a `<template>`'s content) | `null`: the handler is set before the next script of the page runs, or at the element's first event |",
+      "| Markup of another page of the site put in this one (an include, a swap of the body) | Its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it). A `<body>` swapped in sets no handler of the window (`onresize`), as its attribute sets none in Chromium and WebKit (it does in Firefox) |",
+      "| `element.onclick` read in the very script that puts markup in the page, or in a custom element's `connectedCallback` as the page is read | `null`, and a listener added there runs before the handler; `onclick = null` that script sets on a copy does not stay. To give a copy no handler, set `onclick = null` in a microtask queued after it is in the page, or remove its `onorivon` attribute before |",
       '| HTML the site did not write that a script puts in the page | A moved handler finds its element by the attribute `onorivon`: markup that keeps it runs this page\'s handler of that value, with that element as `this`. A sanitizer removes it with the `on...=` attributes (DOMPurify 3.5.0 with its defaults in the three engines, `setHTML` in Chromium and Firefox), so such HTML goes through one, as it must for the page as written |',
       '| A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |',
       'Nothing in the built folder shows these, so `build` and `check` say neither.'
@@ -363,7 +368,7 @@ describe('site-policy.md, what no tool says, what runs, and the service worker',
       'a dynamic `import()` of a file of the site',
       'a frame from a `data:` address',
       'a frame from a `data:` address, but not a script or handler written in its page.',
-      'A script that names a file of the site runs wherever the tables above put it, in a copy of a `<template>`, in an `<svg>`, in a `srcdoc` frame or, by its whole address, in a `data:` frame, and so does a frame whose `src` is a page of the site.'
+      'A script in a `data:` frame names a file of the site by its whole address.'
     ]) expect(text, part).toContain(part)
     for (const line of ["directive('img-src', [...withLocal", "directive('connect-src', [...withLocal", "directive('frame-src', withLocal)", `"worker-src 'self' blob:"`, `"style-src 'self' 'unsafe-inline'"`]) expect(HEADER, line).toContain(line)
   })
@@ -383,7 +388,7 @@ describe('site-policy.md, what was not measured', () => {
   it('lists what the measurement did not reach, and says nothing it did not show', async () => {
     const text = section(await read(PAGE), 'What was not measured')
     for (const part of [
-      '- A release of Orivon: none was run. The rows of what is refused and of what runs were also opened in a development build of Orivon, not a release and not the commit this SDK is synced to, each read as in the three engines.',
+      '- A release of Orivon: none was run. The development build that also opened those rows is not a release and not the commit this SDK is synced to; each read there as in the three engines.',
       '- Windows and macOS: every run was on Linux, with one version of each browser.',
       '- A PDF shown in a frame.',
       '- A `javascript:` address in the `src` of a frame or an `<embed>` or in the `data` of an `<object>`: `build` says it as any, and none was opened.',
