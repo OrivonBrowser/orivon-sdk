@@ -337,7 +337,7 @@ describe('site-folder-pages.md, a library that swaps or morphs pages', () => {
     for (const part of [
       "Not closed: a handler the file added as a listener, as it does when the element's property of that name is a form's control, comes behind the page's own listeners after a change;",
       "`document.open()`, a write and `close()` in one script lose the window's rows of the body that was written;",
-      'an `onorivon` attribute removed from an element in a subtree that was out of the page is not met until an event passes the element, whose handler is then taken off in time for that event (shown by the SDK's tests, opened in no browser);',
+      'an `onorivon` attribute removed from an element in a subtree that was out of the page is not met until an event passes the element, whose handler is then taken off in time for that event (shown by the SDK\'s tests, opened in no browser);',
       "Firefox keeps a function a script set on the window when the body's attribute is removed, and the file takes it off as Chromium and WebKit do;",
       "and when the next page's file comes after the change, an event both pages name with the same code is set again where the page as written leaves it alone, so a handler that took itself off comes back and a function a script had set before the morph is replaced (shown by the SDK's tests, opened in no browser)."
     ]) expect(text, part).toContain(part)
