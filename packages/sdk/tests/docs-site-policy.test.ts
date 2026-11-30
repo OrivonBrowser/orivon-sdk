@@ -372,6 +372,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       pageMetaPolicyStrictDynamic: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyUnpatched: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyVisitor: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
+      pageRepeatedScriptAttributes: 'about an inline script whose tag writes async, defer, integrity or nonce more than once, which this page has no room to list: its row waits for a page with room',
       pageVisitorTwice: 'about the visitor page, which visitor-page.md says',
       pageFileTaken: 'about a file of the visitor page, which visitor-page.md says'
     }
