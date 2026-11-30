@@ -2,6 +2,7 @@
 // and the checks and the text a row's function is written with into the early file (`page-early.ts`), which holds every row of a page.
 import { createHash } from 'node:crypto'
 import { compileFunction } from 'node:vm'
+import type { PageElement } from './page-read.ts'
 
 /** The event handler content attributes of HTML, SVG animation and the touch, pointer and clipboard events a page may name. */
 const EVENTS = new Set((
@@ -29,6 +30,14 @@ export function eventOf (attribute: string): string | undefined {
   const event = attribute.slice(2)
   return EVENTS.has(event) ? event : undefined
 }
+
+/**
+ * The names of the `on...=` attributes, with code, that an element holds and the page's text gives no place: a browser makes one `<body>` and one `<html>`, and the attributes of a
+ * later `<body>` or `<html>` tag, or of a `<body>` tag written behind content that had opened the body, are merged into the element it made first. The reader reports such an attribute
+ * with its value and no span, so nothing can take it out of the text, and it is never a row: it is said, and stays where it is written.
+ */
+export const lateHandlers = (element: Pick<PageElement, 'attrs' | 'spans'>): string[] =>
+  [...element.attrs].filter(([name, value]) => eventOf(name) !== undefined && value.trim() !== '' && !element.spans.has(name)).map(([name]) => name)
 
 /** Whether `<tag onevent>` is a handler of the window, which a listener on the element would never hear. */
 export const isWindowEvent = (tag: string, event: string): boolean => (tag === 'body' || tag === 'frameset') && WINDOW_EVENTS.has(event)

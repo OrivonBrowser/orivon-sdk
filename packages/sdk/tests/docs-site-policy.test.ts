@@ -310,6 +310,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
 
   it('names each warning of build the page names, and leaves out the rest with a reason, so that a new one is read before it is left out', () => {
     const LEFT_OUT: Readonly<Record<string, string>> = {
+      pageLateHandlers: 'about an on... attribute a browser took from a later <body> or <html> tag, which no tool can move: the page is at its size limit, so its row waits for room',
       pageManifestLinkElsewhere: 'about the link to the manifest, not about what the policy refuses',
       pageMetaPolicyPatched: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyStrictDynamic: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
