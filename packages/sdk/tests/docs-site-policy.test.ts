@@ -298,6 +298,23 @@ describe('site-policy.md, what `build` leaves, and says', () => {
     expect(out.find((line) => line.includes(said))?.split(' ')[0]).toBe('warning')
   })
 
+  it('leaves the first of an on...= attribute written more than once for an element in its tag, on one tag or on a second <body> tag, says it once with the line of the first as a warning, and has `check` say it as a warning', async () => {
+    const link = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
+    const head = `<!doctype html>\n<html lang="en">\n<head>\n<title>t</title>\n${link}\n</head>\n`
+    for (const [page, element, attribute, line] of [
+      [`${head}<body>\n<button onclick="a()" onclick="b()">x</button>\n</body>\n</html>\n`, 'button', 'onclick', 8],
+      [`${head}<body onload="a()">\n<p>x</p>\n<body onload="b()">\n</body>\n</html>\n`, 'body', 'onload', 7]
+    ] as const) {
+      const fits = fitPage(page, 'index.html')
+      expect(fits.findings, element).toEqual([warning('index.html', words.pageRepeatedHandlers([{ element, attribute, line }]))])
+      expect(fits.files, element).toEqual([])
+      expect(fits.text, element).toBe(page)
+    }
+    const said = words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 8 }])
+    const { out } = await runCheck({ 'index.html': sitePage('', '<button onclick="a()" onclick="b()">x</button>') })
+    expect(out.find((line) => line.includes(said))?.split(' ')[0]).toBe('warning')
+  })
+
   it('leaves a page whose <base> points outside the site, and a script never closed, as written, and says so', () => {
     const base = fitPage('<!doctype html>\n<html>\n<head>\n<base href="https://elsewhere.example/">\n<script>window.a = 1</script>\n</head>\n<body><button onclick="go()">x</button></body>\n</html>\n', 'index.html')
     expect(base.files).toEqual([])
@@ -337,7 +354,9 @@ describe('site-policy.md, what `build` leaves, and says', () => {
     ['close it with </script>', 'pageUnclosedScript', words.pageUnclosedScript(1)],
     ['is not valid UTF-8 text, so it was left as written', 'pageNotUtf8', words.pageNotUtf8],
     ['gave it to the element it had made already', 'pageLateHandlers', words.pageLateHandlers([{ element: 'body', attribute: 'onload' }])],
-    ["write it on the page's first <body> tag, or <html> tag, ahead of any content", 'pageLateHandlers', words.pageLateHandlers([{ element: 'body', attribute: 'onload' }])]
+    ["write it on the page's first <body> tag, or <html> tag, ahead of any content", 'pageLateHandlers', words.pageLateHandlers([{ element: 'body', attribute: 'onload' }])],
+    ['a browser keeps the first and drops the rest', 'pageRepeatedHandlers', words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 1 }])],
+    ['remove the others, and build then moves it', 'pageRepeatedHandlers', words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 1 }])]
   ]
   const MOVED = ['pageEarlyMoved', 'pageTemplateRows', 'pageCurrentScript', 'pageImportMeta']
 
@@ -353,7 +372,6 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       pageMetaPolicyStrictDynamic: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyUnpatched: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyVisitor: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
-      pageRepeatedHandlers: 'an on...= attribute written more than once for an element: this page and the skill\'s traps page are at the size check:size allows a page, so neither has a row for it yet',
       pageVisitorTwice: 'about the visitor page, which visitor-page.md says',
       pageFileTaken: 'about a file of the visitor page, which visitor-page.md says'
     }
@@ -376,6 +394,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       `| An \`<iframe>\` whose page is in its \`srcdoc\`, in a \`data:\` address of its \`src\` or in a frame inside it (up to ${String(FRAME_DEPTH)} deep), and holds a script with its code, an \`on...=\` attribute, a script whose \`src\` is a \`data:\` address, an \`<object>\` or an \`<embed>\` | Refused; under a \`sandbox\` without \`allow-scripts\` no script or handler runs as written and an \`<object>\` or an \`<embed>\` shows; a script that names a file of the site runs, and so does a frame whose \`src\` is a page of the site |`,
       '| An `<object data>` or an `<embed src>`, the site\'s own file included | Shows nothing; what is written inside the `<object>` is shown in its place; an `<iframe>` or an `<img>` of the same file shows it |',
       "| An `on...=` attribute of a second `<body>` or `<html>` tag, or of a `<body>` tag behind content that had opened the body (said with no line) | Refused: the browser gave it to the element it had made already, so the page's text has no place to move it from | write it on the page's first `<body>` tag, or `<html>` tag, ahead of any content |",
+      '| An `on...=` attribute written more than once for one element (on one tag, or on a second `<body>` or `<html>` tag; with the line of the first) | Refused: a browser keeps the first and drops the rest, so the first is not moved | remove the others, and `build` then moves it |',
       "A page's moved handlers are one file, so an attribute the build's Node compiles and a visitor's engine does not parse yet (`using`, measured in WebKit) stops every moved handler of the page in that engine, where the attribute as written would fail alone."
     ]) expect(text, part).toContain(part)
   })
@@ -388,12 +407,26 @@ describe('site-policy.md, what no tool says, and what runs', () => {
       '| An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |',
       '| An event fired at a copy of an element (`cloneNode(true)`) that a script never puts in the page | Its `on...=` handler does not run: put the copy in the page first, or set the handler with `addEventListener` |',
       "| An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |",
-      "| Markup of another page of the site put in this one (an include, a swap of the body, a morph) | Its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it). An element a library morphs loses its own handlers and takes the next page's the same way. A `<body>` swapped in sets no handler of the window (`onresize`), as its attribute sets none in Chromium and WebKit (it does in Firefox) |",
+      '| Markup of another page of the site put in this one (an include, a swap of the body, a morph) | Its handler runs where this page holds the very same row; more in [a library that swaps or morphs pages](site-folder-pages.md#a-library-that-swaps-or-morphs-pages) |',
       "| `element.onclick` read in the very script that puts markup in the page, or in a custom element's `connectedCallback` as the page is read | `null`, and a listener added there runs before the handler; `onclick = null` that script sets on a copy does not stay. To give a copy no handler, set `onclick = null` in a microtask queued after it is in the page, or remove its `onorivon` attribute before |",
       '| HTML the site did not write that a script puts in the page | A moved handler finds its element by the attribute `onorivon`: markup that keeps it runs this page\'s handler of that value, with that element as `this`. A sanitizer removes it with the `on...=` attributes (DOMPurify 3.5.0 with its defaults in the three engines, `setHTML` in Chromium and Firefox), so such HTML goes through one: the policy does not refuse `onorivon` |',
       '| A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |',
       'Nothing in the built folder shows these, so `build` and `check` say neither.'
     ]) expect(text, part).toContain(part)
+  })
+
+  it('sends the row of another page\'s markup to the section that says the rest, which holds what the row held, and keeps none of it here', async () => {
+    const text = await read(PAGE)
+    const link = '(site-folder-pages.md#a-library-that-swaps-or-morphs-pages)'
+    expect(text).toContain(link)
+    expect(anchorsOf(await page('site-folder-pages'))).toContain('a-library-that-swaps-or-morphs-pages')
+    const there = plain(section(await read('docs/site-folder-pages.md'), 'A library that swaps or morphs pages'))
+    for (const sentence of [
+      "its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it)",
+      'an element a library morphs stays in the page and takes the next page\'s attributes',
+      "a <body> swapped in sets no handler of the window (onresize)"
+    ]) expect(there, sentence).toContain(sentence)
+    expect(plain(text), 'what moved is not said twice').not.toMatch(/an element a library morphs|swapped in sets no handler/)
   })
 
   it('says what ran under the policy, each held to a directive of the header', async () => {

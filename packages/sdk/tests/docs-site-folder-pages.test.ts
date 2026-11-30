@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { MARKER } from '../src/bundle/page-handlers.ts'
 import { walkSite } from '../src/bundle/walk.ts'
 import { loadCompat } from '../src/compat.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
@@ -14,8 +15,13 @@ import { answerRequest, holdSite } from '../src/preview/answer.ts'
 import type { Answer, Held } from '../src/preview/answer.ts'
 import * as words from '../src/words.ts'
 import { anchorsOf, page, read, section } from '../../../scripts/docs-site-support.ts'
+import { buttons, finish, held, morph, say, started } from './page-early-support.ts'
+import { written } from './page-stand-page.ts'
+import type { StandPage } from './page-stand-page.ts'
+import type { Stand } from './page-stand.ts'
 
 const PAGE = 'docs/site-folder-pages.md'
+const SWAPS = 'A library that swaps or morphs pages'
 const PAGE_LINK = '[site-folder-pages.md](site-folder-pages.md)'
 const ORIGIN = 'http://127.0.0.1:4781'
 /** The headers Chromium sends on a document navigation, as the browser's own test writes them. */
@@ -55,7 +61,9 @@ const plain = (text: string): string => text.replaceAll('`', '').replace(/\s+/g,
 describe('site-folder-pages.md, which Orivon it holds for', () => {
   it('opens with who it is for, says which Orivon it holds for and that no release answers a folder with its index.html, and links the pages it leans on by an anchor each has', async () => {
     const text = await read(PAGE)
-    expect(text.startsWith('# Pages in folders\n\nFor a developer whose framework writes a second page as `about/index.html` or as `about.html`, and who wants to know what Orivon answers for each address of it.\n')).toBe(true)
+    expect(text.startsWith('# Pages in folders, and a library that swaps pages\n\nFor a developer whose framework writes a second page as `about/index.html` or as `about.html`, and who wants to know what Orivon answers for each address of it and what a library that swaps or morphs pages does to a moved `on...=` handler.\n')).toBe(true)
+    expect(text).toContain('[A library that swaps or morphs pages](#a-library-that-swaps-or-morphs-pages) was measured otherwise, as it says.')
+    expect(anchorsOf(text)).toContain('a-library-that-swaps-or-morphs-pages')
     expect(text).toContain('Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)), which answers a folder of an installed site with its own `index.html`; no release of Orivon does yet.')
     expect(text).toContain('seven builds, one scaffold of each, with a first page and a second, built on Linux with Node 24.22.3 and opened in Orivon on Linux, through `orivon-sdk preview` and as an installed site')
     for (const [target, fragment] of [['versioning', 'the-orivon-it-is-synced-to'], ['site-frameworks', 'opening-under-a-path'], ['site-routing', 'addresses-of-scripts-and-style-sheets']] as const) {
@@ -71,7 +79,7 @@ describe('site-folder-pages.md, which Orivon it holds for', () => {
 
   it('has the sections it promises, in order', async () => {
     const text = await read(PAGE)
-    expect([...text.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual(['What a page built as a folder shows', 'A page built as a file', 'What `fetch` reads', "Nuxt's router", 'What was not measured'])
+    expect([...text.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual(['What a page built as a folder shows', 'A page built as a file', 'What `fetch` reads', "Nuxt's router", SWAPS, 'What was not measured'])
   })
 })
 
@@ -189,10 +197,158 @@ describe("site-folder-pages.md, Nuxt's router", () => {
   })
 })
 
+// The section on a library that swaps or morphs pages says what the early file does with a moved handler, as the CHANGELOG records it for the three engines. Each sentence is held
+// as words, since the engines' pages are not run by this repository; where the stand shows a sentence cheaply it is asked too, and where a case of the early file's own tests holds it
+// the case is named: `page-early-marker.test.ts` (the table of a morph by event, `a script changes the attributes of an element that stays`; `an event both markers name, with the
+// code the same`; the window's rows for the body, `the window's rows, for the document's body`; a file that comes after the morph, `a body morphed before the next page's file has
+// loaded` and `a marker changed to one the document holds no rows for`) and `page-early-edges.test.ts` (the change a script makes while it runs, taken when it ends).
+describe('site-folder-pages.md, a library that swaps or morphs pages', () => {
+  it('says who it is for, and what was opened, in which engines and with what', async () => {
+    const text = await heading(SWAPS)
+    for (const part of [
+      "For a site that goes from page to page with no load, with a library that swaps a body in, one that morphs the page (idiomorph, morphdom, Turbo's morph, htmx's, Alpine's) or an include of another page's markup, and that writes `on...=` attributes.",
+      "Each line below was opened in Chromium, Firefox and WebKit, the same in all three unless it says, but for the two of what is not closed that say otherwise; the morphs three rounds each, on pages fitted by `build` whose script changes an element's attributes as a morph does."
+    ]) expect(text, part).toContain(part)
+  })
+
+  it("says what becomes of the markup of another page put in this one, as the policy page said it: the very same row runs, another page's row nothing, unless its early file was loaded", async () => {
+    expect(await heading(SWAPS)).toContain("Markup of another page put in this one (an include, a swap of the body, a morph): its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it).")
+    const { page: stand, letters, markers } = started(`<body><button onclick="${say('A')}">a</button></body>`)
+    finish(stand)
+    const same = written(`<body><button onclick="${say('A')}">b</button></body>`)
+    const other = written(`<body><button onclick="${say('B')}">c</button></body>`)
+    expect(same.markers[0]).toBe(markers[0])
+    expect(other.markers[0]).not.toBe(markers[0])
+    const put = (marker: string | undefined): Stand => {
+      let live: Stand | undefined
+      stand.script(() => { live = stand.element(marker) })
+      return live as Stand
+    }
+    put(same.markers[0]).dispatch('click')
+    put(other.markers[0]).dispatch('click')
+    letters.push('/')
+    stand.runScript(other.early)
+    put(other.markers[0]).dispatch('click')
+    letters.push('.')
+    expect(letters.join('')).toBe('A/B.')
+  })
+
+  it('says what an element a library morphs does for each event, as the three rows of a table, and that the handlers of a built page are one attribute', async () => {
+    const text = await heading(SWAPS)
+    for (const part of [
+      "An element a library morphs stays in the page and takes the next page's attributes; in a built page its handlers are one attribute, `onorivon`. Each event is set as the attributes as written would leave it:",
+      '| The event is named by | Its handler becomes |',
+      '| The old page only | None, whatever holds it, a function a script set there included |',
+      "| The new page only, or both with other code | The new page's code, whatever held the property |",
+      '| Both, with the same code | As it is: one that took itself off, or that a script replaced, stays so |'
+    ]) expect(text, part).toContain(part)
+    expect(words.pageEarlyMoved(1, 'x.js')).toContain('an onorivon attribute in HTML a script puts in the page runs this page')
+    const { page: stand, letters, markers } = started(`<body><button onclick="${say('A')}; this.onclick = null" onfocus="${say('F')}" ondblclick="${say('D')}">x</button><template><button onclick="${say('A')}; this.onclick = null" ondblclick="${say('X')}">y</button></template></body>`)
+    const live = stand.element(markers[0])
+    const next = stand.element(markers[1], { detached: true })
+    finish(stand)
+    live.dispatch('click')
+    stand.script(() => { morph(live, next) })
+    for (const type of ['click', 'focus', 'dblclick']) live.dispatch(type)
+    letters.push('.')
+    expect(letters.join('')).toBe('AX.')
+  })
+
+  it('says when the change takes effect, and the stand has an event fired in the morphing script run the new code', async () => {
+    expect(await heading(SWAPS)).toContain('The change takes effect before the next event, and at the latest when the script that morphed ends.')
+    const { page: stand, letters, markers } = started(buttons(say('A'), say('B')))
+    const live = stand.element(markers[0])
+    const next = stand.element(markers[1], { detached: true })
+    finish(stand)
+    stand.script(() => {
+      morph(live, next)
+      live.dispatch('click')
+    })
+    letters.push('.')
+    expect(letters.join('')).toBe('B.')
+  })
+
+  it('says what the next page\'s early file does when it loads after the morph, or never does', async () => {
+    const text = await heading(SWAPS)
+    for (const part of [
+      "The next page's early file may load after the morph (head scripts appended and not awaited).",
+      "Until it has, the element keeps none of the old page's handlers and has none of the next page's; then each is set where the property is as it was when the script that morphed ended, and what a script set since stays.",
+      "A morph to a page whose early file never loads takes the old handlers off and sets none, where the page as written runs the next page's."
+    ]) expect(text, part).toContain(part)
+    const { page: stand, letters, markers } = started(`<body><button ondblclick="${say('D')}">x</button></body>`)
+    const next = written(`<body><button onclick="${say('B')}">y</button></body>`)
+    const live = stand.element(markers[0])
+    finish(stand)
+    stand.script(() => { held(live).onclick = () => { letters.push('R') } })
+    stand.script(() => { live.setAttribute(MARKER, next.markers[0] ?? '') })
+    live.dispatch('dblclick')
+    live.dispatch('click')
+    letters.push('/')
+    stand.runScript(next.early)
+    live.dispatch('dblclick')
+    live.dispatch('click')
+    letters.push('.')
+    expect(letters.join('')).toBe('R/B.')
+  })
+
+  it('says the one thing a script can trip on, and the stand replaces a function the morphing script sets after the morph and leaves one a callback sets when it has ended', async () => {
+    expect(await heading(SWAPS)).toContain("A function the script that morphs sets on the element after the morph, for an event the next page's attribute names, is replaced by the attribute's when that script ends, or when the next page's early file loads if that is later. Set it in a callback that runs once that script has ended, and it stays.")
+    const reads = (after: 'same' | 'later' | 'callback'): string => {
+      const { page: stand, letters, markers } = started(buttons(say('A'), say('B')))
+      const live = stand.element(markers[0])
+      const next = stand.element(markers[1], { detached: true })
+      finish(stand)
+      const set = (): void => { held(live).onclick = () => { letters.push('R') } }
+      stand.script(() => {
+        morph(live, next)
+        if (after === 'same') set()
+        if (after === 'callback') stand.microtask(set)
+      })
+      if (after === 'later') stand.script(set)
+      live.dispatch('click')
+      letters.push('.')
+      return letters.join('')
+    }
+    expect(reads('same')).toBe('B.')
+    expect(reads('later')).toBe('R.')
+    expect(reads('callback')).toBe('R.')
+  })
+
+  it('says a body swapped in sets no handler of the window, as the three engines read it, and a body that is morphed follows the rule of an element, on the window', async () => {
+    expect(await heading(SWAPS)).toContain("A `<body>` swapped in sets no handler of the window (`onresize`) in the three engines; its attribute as written sets none in Chromium and WebKit and sets the window's handler in Firefox. A body that is morphed follows the rule of an element, on the window.")
+    const body = (code: string): string => `<body onhashchange="${code}"><p>text</p></body>`
+    const other = written(body(say('B')))
+    const run = (act: (live: Stand, stand: StandPage, marker: string | undefined) => void): string => {
+      const { page: stand, letters, markers } = started(body(say('A')))
+      stand.runScript(other.early)
+      const live = stand.element(markers[0], { body: true })
+      finish(stand)
+      stand.script(() => { act(live, stand, other.markers[0]) })
+      stand.window.dispatch('hashchange')
+      letters.push('.')
+      return letters.join('')
+    }
+    expect(run((_live, stand, marker) => { stand.element(marker, { body: true }) })).toBe('A.')
+    expect(run((live, _stand, marker) => { live.setAttribute(MARKER, marker ?? '') })).toBe('B.')
+  })
+
+  it('says what is not closed, each as the record of the change says it', async () => {
+    const text = await heading(SWAPS)
+    for (const part of [
+      "Not closed: a handler the file added as a listener, as it does when the element's property of that name is a form's control, comes behind the page's own listeners after a change;",
+      "`document.open()`, a write and `close()` in one script lose the window's rows of the body that was written;",
+      'an `onorivon` attribute removed from an element in a subtree that was out of the page is not met until an event passes the element, whose handler is then taken off in time for that event (shown by the SDK\'s tests, opened in no browser);',
+      "Firefox keeps a function a script set on the window when the body's attribute is removed, and the file takes it off as Chromium and WebKit do;",
+      "and when the next page's file comes after the change, an event both pages name with the same code is set again where the page as written leaves it alone, so a handler that took itself off comes back and a function a script had set before the morph is replaced (shown by the SDK's tests, opened in no browser)."
+    ]) expect(text, part).toContain(part)
+  })
+})
+
 describe('site-folder-pages.md, what was not measured', () => {
   it('lists what the measurement did not reach, and says nothing it did not show', async () => {
     const text = await heading('What was not measured')
     for (const part of [
+      "- A library itself, and Orivon, for [a library that swaps or morphs pages](#a-library-that-swaps-or-morphs-pages): its pages were opened in Chromium, Firefox and WebKit, and change an element's attributes with a script, as a morph does.",
       '- A release of Orivon: none answers a folder with its own `index.html`. Only the Orivon this SDK is synced to was run.',
       '- Windows and macOS: every browser run was on Linux.',
       '- Nuxt with `ssr: false`, and with `router.options.hashMode: true`.',

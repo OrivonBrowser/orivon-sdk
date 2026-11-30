@@ -384,6 +384,19 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The page on pages in folders says what a library that swaps or morphs pages does to a moved handler, and the page on what Orivon runs in a page of a site lists the warning for an
+  `on...=` attribute written more than once. `docs/site-policy.md` was at the size a page may have (12,267 of the 12,288 bytes), so the last two steps could not say in it what they
+  built; the matter moves into `docs/site-folder-pages.md`, which has room. It gains a section, `## A library that swaps or morphs pages`, before what was not measured: the row the
+  policy page had for another page's markup (its handler runs where the page holds the very same row, another page's row runs nothing unless that page's early file was loaded) moved
+  into it; what an element a library morphs does for each event, and when the change takes effect; the next page's early file loading after the morph, or never; the function the
+  morphing script sets after the morph, which the attribute replaces when that script ends, and a callback that runs once the script has ended, which keeps it; a body swapped in and a
+  body morphed; and what is not closed, as the entries on a marker's change and on the early file following an element's marker below say it. The page's title and opening sentence say
+  so, a sentence of its second paragraph says the section was measured otherwise (in the three engines, on pages whose script changes an element's attributes as a morph does), and a
+  line of what was not measured says no library and no Orivon was run for it. `docs/site-policy.md` (12,284 of the 12,288 bytes): its row of another page's markup keeps its first
+  column, says the handler runs where the page holds the very same row and links the section, and a new row says an `on...=` attribute written more than once for one element, in the
+  words `pageRepeatedHandlers` prints (the test had left that warning out with a reason and now quotes it). The tests moved with the sentences, and the page's test asks the stand for
+  markup of another page put in this one, an event fired in the morphing script, a function set after the morph and one set in a callback, and a body swapped in or morphed. No
+  command prints anything else than before.
 - The skill's page of traps is two pages, and the three traps of the last steps have their rows. `skills/orivon-web3site/traps.md` was at the 12,288 bytes a page may have, so an
   agent that followed the skill was not told of an `on...=` attribute written more than once for one element, of one written on a later `<body>` or `<html>` tag, or of a library
   that morphs a page. The section "Addresses and routes" is now `skills/orivon-web3site/traps-addresses.md`, its eight rows as they were; `traps.md` keeps "Scripts and pages" and
@@ -427,7 +440,7 @@ All notable changes to this repository are recorded here. The format follows
   `innerHTML` set 1,000 times 2.5, 2.6 and 3.3 times (medians of three rounds in one call; the build before this entry read 3.3, 2.1 and 4.8, and 3.0, 2.1 and 6.3, in a call of its own on the same pages). For a page with one row the file is 7936 bytes where it was 7148. What is frozen
   moved: the text of the early file, so its name and the `Bundle` line of every built site with an `on...=` attribute change at the next `build`; the markers do not move, and no
   template of `init` holds such an attribute. In `docs/site-policy.md` the paragraph on the cost says 2 to 5 times where it said 4 to 5: the call it was first measured in read 4.0 to 5.0 in the three engines, and the two
-  calls above read 2.1 to 4.8 for the same pages. Its row on a morph is not changed: it holds for the three sequences and not for what stays open.
+  calls above read 2.1 to 4.8 for the same pages. Its row on a morph moved into `docs/site-folder-pages.md`, in the section on a library that swaps or morphs pages, which lists what stays open as not closed.
 - An `on...=` attribute written more than once for one element is said and never half moved, and the warning for a later tag is given only where a later tag gave the attribute. A browser
   keeps the first of an attribute written twice for an element and drops the rest: on one tag (`<button onclick="A()" onclick="B()">`), and, for the two elements a page has only one
   of, on a second `<body>` or `<html>` tag, which gives the element only the attributes it lacks. `build` moved the first into the early file, took its text out of its tag and left the
@@ -451,8 +464,8 @@ All notable changes to this repository are recorded here. The format follows
   each, the same in all three: the pages as written read `A.` for `/twobody/`, `/twobodyscript/`, `/twobodyclick/` and `/dupattr/`, `2A.` for `/misnest/` and `AB.` for `/twoother/` (a
   first `<body onload>`, a later `<body onresize>`, the window's resize fired by a script); fitted by this entry, under the policy, the first four read `.` (the first stays in its tag
   and the policy refuses it, as the warning says), `/misnest/` `2A.` and `/twoother/` `A.` (`onload` moved and run, `onresize` said and refused where it stands); and the same fitted pages
-  opened with no policy read exactly what the pages as written read. `docs/site-policy.md` is at the size a page may have and does not list the warning yet;
-  `skills/orivon-web3site/traps.md` lists it in a row of its section "Scripts and pages".
+  opened with no policy read exactly what the pages as written read. `docs/site-policy.md` lists the warning in a row of what `build` leaves, and
+  `skills/orivon-web3site/traps.md` in a row of its section "Scripts and pages".
 - The early file of a page holds one comment, its first line, and none of the SDK's own. `build` writes one early file for each page that has `on...=` attributes, a site
   publishes it and keeps it pinned, and every one carried the same 51 comment lines, about half of its bytes: they are for whoever maintains the SDK. They now stand in
   `packages/sdk/src/bundle/page-early.ts` as comments of the source, each above the part it explains, and the text the file is made from holds none. The statements are those of
@@ -462,7 +475,7 @@ All notable changes to this repository are recorded here. The format follows
   do not move, and no template of `init` holds such an attribute, so no frozen CID of a template moved.
 - The page on what Orivon runs in a page of a site says what the early file does now, the page on publishing holds the service worker, and the hint of the early file says one thing more.
   `docs/site-policy.md`: the file runs ahead of the page's own scripts (the visitor page's two run ahead of it), where it said the first script of the page to run; the three engines
-  answered alike unless a row says; the row of another page's markup names a morph (an element a library morphs loses its own handlers and takes the next page's the same way); the
+  answered alike unless a row says; the row of another page's markup named a morph (an element a library morphs loses its own handlers and takes the next page's the same way), a sentence that is in `docs/site-folder-pages.md` now, as the entry above on a library that swaps or morphs pages says; the
   row of HTML the site did not write says the policy does not refuse `onorivon`, so such HTML goes through a sanitizer; a paragraph says what the observer that stays costs (1,000
   elements added and removed one by one took 2 to 5 times as long in the three engines, on a loaded server) and that a page that sets its handlers with `addEventListener` and
   writes no `on...=` attribute has no early file; and a row says the warning of an `on...=` attribute of a second `<body>` or `<html>` tag, or of a `<body>` tag behind content
@@ -502,7 +515,7 @@ All notable changes to this repository are recorded here. The format follows
   calls on a server where the same page with no handler varies by about a quarter from call to call), against 0.66 to 1.06 for the build before this entry. Not closed: an element whose marker the document holds no rows for keeps nothing of
   its old rows and gets none of the new ones until a file that holds them is handed over; when that file comes after the change, a function a script had set on the element or
   on the window before the change is replaced by the attribute's handler, as the page as written replaces it at the change, and one set since stays (that entry says which); and a body that enters the page after it was read (the next page's, swapped in by a library that visits pages) gets no row of the window. What is frozen moved: the text of the early file, so the name of the file and the `Bundle` line of a built site with a
-  moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-policy.md` names a morph in its row of another page's markup (the entry above).
+  moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-folder-pages.md` says what a morph does, in its section on a library that swaps or morphs pages, and the row of another page's markup in `docs/site-policy.md` leads there.
 - An `on...=` attribute that the HTML parser gave `<body>` or `<html>` from a later tag is said, never moved (the same attribute written on both tags was half moved until the entry
   above on an attribute written more than once, which says how it is held now). A browser makes one `<body>` and one `<html>`: a second
   `<body>` or `<html>` tag, or a `<body>` tag written behind content that had already opened the body (a `<p>` or an `<img>` after `</head>`), gives its attributes to the element
