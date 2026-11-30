@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } fr
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { RECORD_FILE, digestOf, recordText } from '../src/bundle/build-record.ts'
+import { fitPage } from '../src/bundle/page.ts'
 import { fitTree } from '../src/bundle/tree.ts'
 import { loadCompat } from '../src/compat.ts'
 import { SDK_VERSION } from '../src/version.ts'
@@ -377,5 +378,48 @@ describe('check over a page whose <body> or <html> holds an attribute from a lat
     writeFileSync(join(site, 'index.html'), `${HEAD}<body onclick="a()">\n<p>x</p>\n<body onresize="b()">\n</body>\n</html>\n`)
     const { out } = await run(root, NO_ENV, 'check')
     expect(onThePage(out)).toEqual([`problem index.html: ${words.pageHandlerAttribute(7, 'body', 'onclick', false)}`, said(['body', 'onresize'])])
+  })
+})
+
+describe('check over a page that writes an on...= attribute more than once for an element', () => {
+  /** The page `check` reads: it holds the link already, so its body tag is line 7. */
+  const HEAD = '<!doctype html>\n<html lang="en">\n<head>\n<title>t</title>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n</head>\n'
+  const onThePage = (out: string[]): string[] => out.filter((line) => /^(?:problem|warning) index\.html/.test(line))
+  const said = (element: string, attribute: string, line: number): string => `warning index.html: ${words.pageRepeatedHandlers([{ element, attribute, line }])}`
+  const BODY_TWICE = `${HEAD}<body onload="init()">\n<p>x</p>\n<body onload="again()">\n</body>\n</html>\n`
+  const BUTTON_TWICE = `${HEAD}<body>\n<button onclick="a()" onclick="b()" onfocus="f()">x</button>\n</body>\n</html>\n`
+  const HTML_TWICE = `${HEAD.replace('<html lang="en">', '<html lang="en" onclick="a()">')}<body>\n<p>x</p>\n<html onclick="b()">\n</body>\n</html>\n`
+  /** [name, the page, what a folder with no build says of it, what a built folder says]: the attribute that is not repeated is a handler a build moves, so it is a problem until a build has. */
+  const CASES = [
+    ['a second <body> tag', BODY_TWICE, [said('body', 'onload', 7)], [said('body', 'onload', 7)]],
+    ['one tag', BUTTON_TWICE, [`problem index.html: ${words.pageHandlerAttribute(8, 'button', 'onfocus', false)}`, said('button', 'onclick', 8)], [said('button', 'onclick', 9)]],
+    ['a second <html> tag', HTML_TWICE, [said('html', 'onclick', 2)], [said('html', 'onclick', 2)]]
+  ] as const
+
+  it.each(CASES)('says the one warning build gives for %s in a folder with no build, and no problem for the attribute it keeps', async (_name, page, expected) => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), page)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual(expected)
+    expect(out.filter((line) => line.includes('is written more than once'))).toHaveLength(1)
+    expect(code).toBe(expected.some((line) => line.startsWith('problem ')) ? 1 : 0)
+  })
+
+  it.each(CASES)('says the same warning for %s in a folder a build wrote, and asks for no build', async (_name, page, _before, expected) => {
+    const { root, site } = projectOf('vite', ['favicon.svg'], true)
+    writeFileSync(join(site, 'index.html'), page)
+    fitTree(site)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual(expected)
+    expect(problems(out)).toEqual([])
+    expect(out.filter((line) => line.includes('run orivon-sdk build again'))).toEqual([])
+    expect(code).toBe(0)
+  })
+
+  it('agrees with build on the page: the warning check says is the one fitPage gives', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), BUTTON_TWICE)
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(out.filter((line) => line.startsWith('warning index.html: ')).map((line) => line.slice('warning index.html: '.length))).toEqual(fitPage(BUTTON_TWICE, 'index.html').findings.filter((finding) => finding.level === 'warning').map((finding) => finding.what))
   })
 })
