@@ -2,7 +2,7 @@
 
 For a developer who uses Claude Code and wants it to take a project built with a framework, or plain HTML, to Orivon as a Web3site with the SDK, this page says what the skill holds and how to install it.
 
-The skill is a folder of Markdown pages: `SKILL.md` (the model of a Web3site and the rules that bite, under sixty lines), `first-run.md`, `traps.md` and `publishing.md`. It carries no code. It names the pages under `docs/` of your clone of the SDK for the long form (`docs/site-getting-started.md`), by their path and never by a link, so a copy works outside it, and says in each page which Orivon it holds for.
+The skill is a folder of Markdown pages: `SKILL.md` (the model of a Web3site and the rules that bite, under sixty lines), `first-run.md`, `traps.md`, `traps-addresses.md` and `publishing.md`. It carries no code. It names the pages under `docs/` of your clone of the SDK for the long form (`docs/site-getting-started.md`), by their path and never by a link, so a copy works outside it, and says in each page which Orivon it holds for.
 
 ## Install
 

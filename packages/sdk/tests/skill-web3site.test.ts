@@ -1,11 +1,13 @@
 // What the pages of skills/orivon-web3site/ say, held to what the command prints and answers. The lines the first-run page quotes are
-// the lines `init`, `build`, `check` and `dev` print, asked of a real project and of the words; each sentence the traps page quotes
-// is in the words of the command or of a framework's row, or is the answer of the code that decides it; and what the publishing
-// page says `pack` writes is what `pack` wrote. The shape of the folder is held by scripts/pages.test.ts.
+// the lines `init`, `build`, `check` and `dev` print, asked of a real project and of the words; each sentence the two traps pages
+// (traps.md, and traps-addresses.md for the addresses and routes) quote is in the words of the command or of a framework's row, or is
+// the answer of the code that decides it, and the row on a morph is what the early file does in its test stand; and what the
+// publishing page says `pack` writes is what `pack` wrote. The shape of the folder is held by scripts/pages.test.ts.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { PAGE_LIMIT_BYTES } from '../../../scripts/check-size.ts'
 import { MARKER } from '../src/bundle/page-handlers.ts'
 import { walkSite } from '../src/bundle/walk.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
@@ -13,6 +15,8 @@ import { main } from '../src/main.ts'
 import { answerRequest, holdSite } from '../src/preview/answer.ts'
 import * as words from '../src/words.ts'
 import { NOT_IN_ORIVON } from '../src/words/shared.ts'
+import { finish, held, morph, say, started } from './page-early-support.ts'
+import { written } from './page-stand-page.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8')
@@ -228,21 +232,23 @@ describe('SKILL.md', () => {
 /** [the page, a fragment of it, where the words are, the words]: the fragment must be in both, said alike. */
 const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => {
   const row = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
+  const repeated = words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 3 }])
+  const late = words.pageLateHandlers([{ element: 'body', attribute: 'onload' }])
   return [
-    ['traps.md', "opens at the root of an address, as it does in Orivon, under a name and at a subdomain gateway, and not under a path such as a gateway's /ipfs/<cid>/", 'reachFromRoot', words.reachFromRoot('/assets/app.js', 3)],
-    ['traps.md', 'an address of more than one part with no file of its own, such as /inbox/42', 'reachEntryRelative', words.reachEntryRelative('./assets/app.js', 6)],
-    ['traps.md', 'the entry page loads its own scripts or style sheets by relative addresses', 'reachEntryRelative', words.reachEntryRelative('./assets/app.js', 6)],
-    ['traps.md', 'NUXT_APP_BASE_URL=./', 'the Nuxt row, under a path', row('nuxt').underPath],
-    ['traps.md', 'the router replaces the address', 'the Nuxt row, under a path', row('nuxt').underPath],
-    ['traps.md', 'a later chunk and a reload answer 404', 'the Nuxt row, under a path', row('nuxt').underPath],
-    ['traps.md', 'experimental: { entryImportMap: false }', 'the Nuxt row, static site', row('nuxt').staticSite as string],
-    ['traps.md', 'inline import map', 'the Nuxt row, static site', row('nuxt').staticSite as string],
-    ['traps.md', 'which no server is sent, so it needs no rule anywhere', 'the Vite row, routing', row('vite').routing],
-    ['traps.md', 'base: \'./\'', 'the Vite row, under a path', row('vite').underPath],
-    ['traps.md', 'Leave trailingSlash at its default, false', 'the Next.js row, under a path', row('next').underPath],
-    ['traps.md', './_next/', 'the Next.js row, under a path', row('next').underPath],
-    ['traps.md', "build.format: 'file'", 'the Astro row, under a path', row('astro').underPath],
-    ['traps.md', './_astro/', 'the Astro row, under a path', row('astro').underPath],
+    ['traps-addresses.md', "opens at the root of an address, as it does in Orivon, under a name and at a subdomain gateway, and not under a path such as a gateway's /ipfs/<cid>/", 'reachFromRoot', words.reachFromRoot('/assets/app.js', 3)],
+    ['traps-addresses.md', 'an address of more than one part with no file of its own, such as /inbox/42', 'reachEntryRelative', words.reachEntryRelative('./assets/app.js', 6)],
+    ['traps-addresses.md', 'the entry page loads its own scripts or style sheets by relative addresses', 'reachEntryRelative', words.reachEntryRelative('./assets/app.js', 6)],
+    ['traps-addresses.md', 'NUXT_APP_BASE_URL=./', 'the Nuxt row, under a path', row('nuxt').underPath],
+    ['traps-addresses.md', 'the router replaces the address', 'the Nuxt row, under a path', row('nuxt').underPath],
+    ['traps-addresses.md', 'a later chunk and a reload answer 404', 'the Nuxt row, under a path', row('nuxt').underPath],
+    ['traps-addresses.md', 'experimental: { entryImportMap: false }', 'the Nuxt row, static site', row('nuxt').staticSite as string],
+    ['traps-addresses.md', 'inline import map', 'the Nuxt row, static site', row('nuxt').staticSite as string],
+    ['traps-addresses.md', 'which no server is sent, so it needs no rule anywhere', 'the Vite row, routing', row('vite').routing],
+    ['traps-addresses.md', 'base: \'./\'', 'the Vite row, under a path', row('vite').underPath],
+    ['traps-addresses.md', 'Leave trailingSlash at its default, false', 'the Next.js row, under a path', row('next').underPath],
+    ['traps-addresses.md', './_next/', 'the Next.js row, under a path', row('next').underPath],
+    ['traps-addresses.md', "build.format: 'file'", 'the Astro row, under a path', row('astro').underPath],
+    ['traps-addresses.md', './_astro/', 'the Astro row, under a path', row('astro').underPath],
     ['traps.md', 'import.meta.url now names the file the script was moved to', 'pageImportMeta', words.pageImportMeta(1)],
     ['traps.md', 'this, event, the result and this.onload = null work', 'pageEarlyMoved', words.pageEarlyMoved(1, 'x.js')],
     ['traps.md', 'the form, the element as bare names', 'pageEarlyMoved', words.pageEarlyMoved(1, 'x.js')],
@@ -268,11 +274,19 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
     ['traps.md', 'port 4780 on 127.0.0.1 is in use, so nothing was started', 'devPortInUse', words.devPortInUse(4780)],
     ['traps.md', "Orivon keeps a site's grant for its address, so a changed port asks again", 'devPortInUse', words.devPortInUse(4780)],
     ['traps.md', 'gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon', 'reachVisitorNoAddress', words.reachVisitorNoAddress],
-    ['traps.md', 'rename this folder', 'buildVisitorTaken', words.buildVisitorTaken]
+    ['traps.md', 'rename this folder', 'buildVisitorTaken', words.buildVisitorTaken],
+    ['traps.md', 'is written more than once for the same element', 'pageRepeatedHandlers', repeated],
+    ['traps.md', 'a browser keeps the first and drops the rest', 'pageRepeatedHandlers', repeated],
+    ['traps.md', 'refuses an on... attribute where it stands', 'pageRepeatedHandlers', repeated],
+    ['traps.md', 'remove the others, and build then moves it', 'pageRepeatedHandlers', repeated],
+    ['traps.md', 'was written on a later tag of this page', 'pageLateHandlers', late],
+    ['traps.md', 'a second <body> or <html> tag, or a <body> tag behind content that had opened the body', 'pageLateHandlers', late],
+    ['traps.md', 'gave it to the element it had made already', 'pageLateHandlers', late],
+    ['traps.md', "write it on the page's first <body> tag, or <html> tag, ahead of any content", 'pageLateHandlers', late]
   ]
 })()
 
-describe('traps.md, the sentences it quotes', () => {
+describe('traps.md and traps-addresses.md, the sentences they quote', () => {
   const pages = new Map<string, string>()
   const page = (name: string): string => pages.get(name) ?? (pages.set(name, plain(skill(name))), pages.get(name) as string)
 
@@ -282,7 +296,7 @@ describe('traps.md, the sentences it quotes', () => {
   })
 
   it('has no word of an event missed before the page is read: the one file sets the handlers of the window, <html> and <head> as it reads their elements', () => {
-    expect(page('traps.md')).not.toContain('is missed (window')
+    for (const name of ['traps.md', 'traps-addresses.md']) expect(page(name)).not.toContain('is missed (window')
     expect(plain(words.pageEarlyMoved(1, 'x.js'))).not.toContain('missed')
   })
 
@@ -314,7 +328,7 @@ describe('traps.md, the sentences it quotes', () => {
     expect(ask('/contact.html', navigation), 'a page file').toBe('200 contact.html')
     expect(ask('/inbox/42'), 'a route asked by a script').toBe('404')
     expect(ask('/people/jane.doe', navigation), 'a route whose last part has a dot').toBe('404')
-    const page = plain(skill('traps.md'))
+    const page = plain(skill('traps-addresses.md'))
     for (const part of ['a link to a folder (/about/)', 'the orivon this sdk is synced to answers it with about/index.html, and /about moves to /about/; no release of orivon does yet, and one answers it with the entry', 'link to the file, which every orivon answers: /about/index.html', '/contact is a route and never contact.html: link /contact.html', 'a history router (/about)', 'reload and a followed link work: orivon answers the entry for an address that names no file or built folder, and your own fetch of it answers 404', 'a route whose last part has a dot (/people/jane.doe)', 'docs/site-folder-pages.md']) expect(page, part).toContain(part)
   })
 
@@ -392,12 +406,12 @@ const SHARED: ReadonlyArray<readonly [string, string, string]> = [
   ['SKILL.md', 'A route of two parts does not load, and for Next.js and Astro neither does a page in a folder', 'docs/site-frameworks.md'],
   ['first-run.md', 'The line that starts `Addresses` says where Orivon serves a site and that addresses written from the root find their files at every depth there; `init` applies no setting for them', 'docs/site-getting-started.md'],
   ['first-run.md', 'For Next.js, Nuxt, SvelteKit and React Router a line that starts `For a static site` comes first, and says what makes the framework write one, which you do apply', 'docs/site-getting-started.md'],
-  ['traps.md', 'a relative address is read beside the page, so `./assets/app.js` at `/inbox/42` is asked for as `/inbox/assets/app.js`, a file the site lacks', 'docs/site-frameworks.md'],
-  ['traps.md', 'a React Router project built with it showed `/` and `/about` and a blank page at `/inbox/42`, typed or reloaded, in `preview` and installed; a click from `/` to `/inbox/42` showed it', 'docs/site-frameworks.md'],
-  ['traps.md', 'Seen with a Vite project and React Router, routes `/`, `/about` and `/inbox/42`, typed, reloaded and by a click, in `preview` and installed', 'docs/site-routing.md'],
-  ['traps.md', '`nuxt generate` stopped on `/./about (404)`', 'docs/site-frameworks.md'],
+  ['traps-addresses.md', 'a relative address is read beside the page, so `./assets/app.js` at `/inbox/42` is asked for as `/inbox/assets/app.js`, a file the site lacks', 'docs/site-frameworks.md'],
+  ['traps-addresses.md', 'a React Router project built with it showed `/` and `/about` and a blank page at `/inbox/42`, typed or reloaded, in `preview` and installed; a click from `/` to `/inbox/42` showed it', 'docs/site-frameworks.md'],
+  ['traps-addresses.md', 'Seen with a Vite project and React Router, routes `/`, `/about` and `/inbox/42`, typed, reloaded and by a click, in `preview` and installed', 'docs/site-routing.md'],
+  ['traps-addresses.md', '`nuxt generate` stopped on `/./about (404)`', 'docs/site-frameworks.md'],
   ['traps.md', "Vue ran and React's page stayed blank, since the React plugin writes an inline script", 'docs/site-getting-started.md'],
-  ['traps.md', 'with none, a project of two pages built four, the second as `about/index.html`, and a click to it, back and a click again worked in `preview` and installed', 'docs/site-frameworks.md'],
+  ['traps-addresses.md', 'with none, a project of two pages built four, the second as `about/index.html`, and a click to it, back and a click again worked in `preview` and installed', 'docs/site-frameworks.md'],
   ['traps.md', "an id that never changes also fixes Next's own cache paths for `_next/static/<id>/`", 'docs/site-repeatable-builds.md'],
   ['traps.md', 'never a literal that does not change', 'docs/site-repeatable-builds.md'],
   ['traps.md', 'No setting of Nuxt was found for `prerenderedAt`', 'docs/site-repeatable-builds.md']
@@ -412,7 +426,7 @@ describe('the addresses of a site, as the pages of docs/ say them today', () => 
   })
 
   it('no longer says a site needs the relative setting to work, that init prints one, or that an address that begins with / leaves a site under a name', () => {
-    const text = plain(`${skill('SKILL.md')}\n${skill('first-run.md')}\n${skill('traps.md')}`)
+    const text = plain(`${skill('SKILL.md')}\n${skill('first-run.md')}\n${skill('traps.md')}\n${skill('traps-addresses.md')}`)
     for (const old of ['for relative asset addresses', 'the setting `init` printed'.replaceAll('`', ''), 'warns that the address "answers nothing under a path','the framework\'s setting that init prints makes them relative', 'apply the "relative asset addresses" line yourself', 'it is the one setting of your framework that decides whether the site works under a path', 'apply the setting init printed for the framework, build again']) expect(text, old).not.toContain(old)
   })
 
@@ -440,7 +454,7 @@ describe('the addresses of a site, as the pages of docs/ say them today', () => 
     expect(ask('/about', navigation)).toBe('200 index.html')
     expect(ask('/assets/app.js')).toBe('200 assets/app.js')
     expect(ask('/inbox/assets/app.js')).toBe('404')
-    const page = plain(skill('traps.md'))
+    const page = plain(skill('traps-addresses.md'))
     for (const part of ['a route of two parts (/inbox/42) in a site built with the relative setting', 'blank when the address is typed or the page is reloaded', 'a click from / to the route shows it', 'preview prints get /inbox/assets/']) expect(page, part).toContain(part)
   })
 
@@ -489,5 +503,137 @@ describe('traps.md, the rows of builds that print another Bundle line', () => {
     expect(text).not.toContain('should fix it, and no test here sets it')
     expect(text).not.toContain('compare the files and not the bundle line')
     expect(text).not.toContain('kit.version.name')
+  })
+})
+
+/** The rows of the tables of a page, by the `## ` section that holds each: every row as its cells, the header and the rule left out. */
+function rowsOf (name: string): Map<string, string[][]> {
+  const sections = new Map<string, string[][]>()
+  let title = ''
+  for (const line of skill(name).split('\n')) {
+    if (line.startsWith('## ')) sections.set(title = line.slice(3), [])
+    else if (line.startsWith('| ') && !line.startsWith('| Trap |') && !line.startsWith('|---')) sections.get(title)?.push(line.slice(2, -2).split(' | '))
+  }
+  return sections
+}
+
+describe('the traps pages, split by subject', () => {
+  const ADDRESS_TRAPS = [
+    'An address that begins with `/` in a built page or style sheet (`/assets/app.js`)',
+    'A route of two parts (`/inbox/42`) in a site built with the relative setting',
+    'An address your own code writes: a `public/` file named in a component (`/next.svg` in Next.js, `/favicon.svg` in Astro)',
+    'Nuxt built with `NUXT_APP_BASE_URL=./`, which `init` does not print',
+    'A Nuxt page that loads a part later (a lazy component) fails once the site holds a grant',
+    'A page in a folder (`about/index.html`) with a relative prefix',
+    'A history router (`/about`)',
+    'A link to a folder (`/about/`)'
+  ]
+
+  it('holds the rows of addresses and routes in traps-addresses.md, each once, and none of them in traps.md', () => {
+    const addresses = rowsOf('traps-addresses.md')
+    expect([...addresses.keys()]).toEqual(['Addresses and routes'])
+    expect((addresses.get('Addresses and routes') as string[][]).map(([trap]) => trap)).toEqual(ADDRESS_TRAPS)
+    const traps = rowsOf('traps.md')
+    expect([...traps.keys()]).toEqual(['Scripts and pages', 'The build, the visitor page and the dev server'])
+    expect((traps.get('Scripts and pages') as string[][]).length).toBe(9)
+    expect((traps.get('The build, the visitor page and the dev server') as string[][]).length).toBe(17)
+    for (const [name, sections] of [['traps-addresses.md', addresses], ['traps.md', traps]] as const) {
+      for (const rows of sections.values()) for (const cells of rows) expect(cells, `${name}: ${cells[0] ?? ''}`).toHaveLength(3)
+    }
+    expect(traps.get('Scripts and pages')?.filter(([trap]) => ADDRESS_TRAPS.includes(trap as string))).toEqual([])
+  })
+
+  it('keeps every page of the skill under the size a page may have', () => {
+    for (const name of ['SKILL.md', 'README.md', 'first-run.md', 'traps.md', 'traps-addresses.md', 'publishing.md']) expect(Buffer.byteLength(skill(name)), name).toBeLessThanOrEqual(PAGE_LIMIT_BYTES)
+  })
+
+  it('names the page of addresses in SKILL.md (the rule on addresses and the Read next table), in the README and in first-run.md, and each traps page names the other in its opening', () => {
+    const page = skill('SKILL.md')
+    expect(page).toContain('[traps-addresses.md](traps-addresses.md) has the rows')
+    expect(page.split('\n').filter((line) => line.startsWith('| ') && line.includes('[traps-addresses.md](traps-addresses.md)'))).toHaveLength(1)
+    expect(skill('README.md')).toContain('`traps.md`, `traps-addresses.md`')
+    expect(skill('first-run.md')).toContain('[traps-addresses.md](traps-addresses.md) says why')
+    const opening = (name: string): string => skill(name).split('\n## ')[0] as string
+    expect(opening('traps.md')).toContain('[traps-addresses.md](traps-addresses.md)')
+    expect(opening('traps-addresses.md')).toContain('[traps.md](traps.md)')
+  })
+})
+
+describe('traps.md, the rows of an on...= attribute written again, of one on a later tag and of a morph', () => {
+  const NEW_ROWS = [
+    'An `on...=` attribute written more than once for one element: twice on one tag, or again on a second `<body>` or `<html>` tag',
+    'An `on...=` attribute on a second `<body>` or `<html>` tag, or on a `<body>` tag behind content (a `<p>` or an `<img>` after `</head>`)',
+    'A library that morphs a page (idiomorph, morphdom, Turbo\'s morph, htmx\'s)'
+  ]
+  const HEAD = '<!doctype html>\n<html>\n<head>\n<title>Shop</title>\n</head>\n'
+  /** The row of the section Scripts and pages whose trap begins with `start`, as `plain` reads it, so a claim of the row is looked for in it. */
+  const claims = (start: string): string => plain((rowsOf('traps.md').get('Scripts and pages') as string[][]).find(([trap]) => trap?.startsWith(start) === true)?.join(' | ') ?? '')
+
+  /** What `build` prints, and the page it writes, for a page whose body is `body`. */
+  async function built (body: string): Promise<{ out: string, page: string }> {
+    const root = folder({ 'package.json': PACKAGE })
+    await run(root, 'init')
+    write(root, { 'dist/index.html': `${HEAD}${body}` })
+    const ran = await run(root, 'build', '--no-run')
+    expect(ran.code, ran.err.join('\n')).toBe(0)
+    return { out: ran.out.join('\n'), page: readFileSync(join(root, 'out', 'site', 'index.html'), 'utf8') }
+  }
+
+  it('has the three rows, in the section Scripts and pages, after the six it held', () => {
+    const rows = rowsOf('traps.md').get('Scripts and pages') as string[][]
+    expect(rows.slice(-3).map(([trap]) => trap)).toEqual(NEW_ROWS)
+  })
+
+  it('says a handler written twice on one tag keeps the first in its tag with the warning, and one written again on a second body tag the same', async () => {
+    const once = await built('<body>\n<button onclick="A()" onclick="B()">x</button>\n</body>\n</html>\n')
+    expect(once.out).toContain(words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 7 }]))
+    expect(once.page).toContain('<button onclick="A()"')
+    for (const claim of ['<button onclick="A()" onclick="B()"> runs `A` and never `B`', '`build` leaves `A` in its tag as written', '`check` says it too']) expect(claims('An `on...=` attribute written more than once'), claim).toContain(plain(claim))
+    const again = await built('<body onload="A()">\n<p>x</p>\n<body onload="B()">\n</body>\n</html>\n')
+    expect(again.out).toContain(words.pageRepeatedHandlers([{ element: 'body', attribute: 'onload', line: 6 }]))
+    expect(again.page).toContain('<body onload="A()"')
+  })
+
+  it('says a handler on a second body tag, or on a body tag behind content, is given to the element made first, never moved, and said with no line', async () => {
+    const second = await built('<body>\n<p>x</p>\n<body onload="B()">\n</body>\n</html>\n')
+    expect(second.out).toContain(words.pageLateHandlers([{ element: 'body', attribute: 'onload' }]))
+    expect(second.out).not.toContain(words.pageRepeatedHandlers([{ element: 'body', attribute: 'onload', line: 8 }]))
+    expect(second.page).toContain('<body onload="B()">')
+    const behind = await built('<p>x</p>\n<body onload="B()">\n</body>\n</html>\n')
+    expect(behind.out).toContain(words.pageLateHandlers([{ element: 'body', attribute: 'onload' }]))
+    for (const claim of ['a `<p>` or an `<img>` after `</head>`', '`build`, `dev` and `check` say, with no line,', '`build` moved nothing']) expect(claims('An `on...=` attribute on a second'), claim).toContain(plain(claim))
+  })
+
+  describe('a morph, in the early file\'s stand', () => {
+    const other = written(`<body><button onclick="${say('B')}">next</button></body>`)
+
+    /** The first page's button morphed to the next page's, with that page's early file handed over first or not; `after` runs in a later script. The click, then a full stop. */
+    function morphed (loaded: boolean, inScript: (live: ReturnType<typeof held>, letters: string[]) => void = () => undefined, after: (live: ReturnType<typeof held>, letters: string[]) => void = () => undefined): string {
+      const { page, letters, markers } = started(`<body><button onclick="${say('A')}">x</button></body>`)
+      const live = page.element(markers[0])
+      finish(page)
+      if (loaded) page.runScript(other.early)
+      const next = page.element(other.markers[0], { detached: true })
+      page.script(() => {
+        morph(live, next)
+        inScript(held(live), letters)
+      })
+      page.script(() => { after(held(live), letters) })
+      live.dispatch('click')
+      letters.push('.')
+      return letters.join('')
+    }
+
+    it('gives the element the next page\'s handler once that page\'s early file is loaded, and takes the old one off and sets none while it is not', () => {
+      expect(morphed(true)).toBe('B.')
+      expect(morphed(false)).toBe('.')
+      for (const claim of ["takes the next page's handlers once that page's early file is loaded", "a library that merges the next page's head does", 'a morph takes the old handlers off and sets none']) expect(claims('A library that morphs a page'), claim).toContain(plain(claim))
+    })
+
+    it('replaces a function the morphing script sets after the morph, for an event the attribute names, and keeps one a later script sets', () => {
+      expect(morphed(true, (live, letters) => { live.onclick = () => { letters.push('R') } })).toBe('B.')
+      expect(morphed(true, undefined, (live, letters) => { live.onclick = () => { letters.push('R') } })).toBe('R.')
+      for (const claim of ['A function the morphing script sets on the element after the morph, for an event the attribute names, is replaced', 'in a callback that runs after the morphing script ends']) expect(claims('A library that morphs a page'), claim).toContain(plain(claim))
+    })
   })
 })

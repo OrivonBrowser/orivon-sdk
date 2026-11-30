@@ -218,7 +218,7 @@ describe('the pages that point at site-folder-pages.md', () => {
   })
 
   it('has the traps row of a history router say where the entry answers and where a folder does, and point at the two pages for the rest', async () => {
-    const traps = plain(await read('skills/orivon-web3site/traps.md'))
+    const traps = plain(await read('skills/orivon-web3site/traps-addresses.md'))
     for (const part of [
       'a history router (/about)',
       'reload and a followed link work: orivon answers the entry for an address that names no file or built folder, and your own fetch of it answers 404, as does a route whose last part has a dot (/people/jane.doe)',

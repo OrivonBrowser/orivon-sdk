@@ -6,7 +6,7 @@ Each step holds for the Orivon this SDK version is synced to (the "Synced Orivon
 
 ## 1. Read the project, change nothing
 
-Open `package.json` (its `build` and `dev` scripts, its dependencies), the framework's configuration file, and the folder the framework copies as it is (`public/`, or `static/` in SvelteKit and Gatsby). Note which files a component names by an address that begins with `/`: [traps.md](traps.md) says why. A project that is plain HTML has an `index.html` in `site/`, `public/`, `www/` or `docs/` and no `build` script.
+Open `package.json` (its `build` and `dev` scripts, its dependencies), the framework's configuration file, and the folder the framework copies as it is (`public/`, or `static/` in SvelteKit and Gatsby). Note which files a component names by an address that begins with `/`: [traps-addresses.md](traps-addresses.md) says why. A project that is plain HTML has an `index.html` in `site/`, `public/`, `www/` or `docs/` and no `build` script.
 
 ## 2. `orivon-sdk init`
 
