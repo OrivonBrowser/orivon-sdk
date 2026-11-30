@@ -147,12 +147,6 @@ interface Slot {
   property: boolean
 }
 
-/** The types that an element of the stand has an event handler property for, unless a case takes one away. `focusin` is not one: Chromium and Firefox have no `onfocusin` property. */
-export const PROPERTIES: readonly string[] = [
-  'click', 'dblclick', 'input', 'change', 'submit', 'keydown', 'keyup', 'mouseover', 'mouseenter', 'focus', 'blur', 'toggle', 'scroll', 'load', 'error', 'abort',
-  'loadstart', 'suspend', 'emptied', 'stalled', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'play', 'playing', 'waiting', 'ended'
-]
-
 /**
  * What a browser does with the result of a handler property of the window, which differs from an element's: the error event calls it with the message, the file, the line,
  * the column and the error, and true cancels; the beforeunload event (a BeforeUnloadEvent, whose returnValue is a string) is cancelled by a result that is not null or
@@ -171,11 +165,6 @@ function windowResult (call: Listener, window: Stand, event: StandEvent): void {
     }
   } else if (value === false) event.preventDefault()
 }
-
-/** The types the window has an event handler property for, as a page's `<body>` hands them to it. */
-export const WINDOW_PROPERTIES: readonly string[] = [
-  'load', 'error', 'beforeunload', 'unload', 'resize', 'scroll', 'blur', 'focus', 'hashchange', 'message', 'popstate', 'pagehide', 'pageshow', 'storage', 'online', 'offline'
-]
 
 /** An element, or the window: the listeners it holds by type, the attributes it carries, a `rel` for a link, and an `on...` property for each type it has one. */
 export class Stand {
@@ -203,7 +192,7 @@ export class Stand {
     this.properties = properties
     this.isWindow = isWindow
     for (const type of properties) {
-      Object.defineProperty(this, `on${type}`, { configurable: true, get: () => this.handlers.get(type)?.call ?? null, set: (value: unknown) => { this.assign(type, value) } })
+      Object.defineProperty(this, `on${type}`, { configurable: true, enumerable: true, get: () => this.handlers.get(type)?.call ?? null, set: (value: unknown) => { this.assign(type, value) } })
     }
   }
   /** The first element this one holds, or null. */
@@ -243,6 +232,11 @@ export class Stand {
     this.parentNode ??= document
     this.inPage = true
   }
+  /** What `StandPage.remove` does to the element and what it holds: they are out of the page, and a change of their attributes is told to no observer. */
+  leavePage (): void {
+    this.inPage = false
+    for (const child of this.children) child.leavePage()
+  }
   /** Whether the element is in the page: a script reads it as `isConnected`. */
   get isConnected (): boolean { return this.inPage }
   /** The document this element has been put in, if any. */
@@ -277,7 +271,7 @@ export class Stand {
   }
   /** A property `on<type>` that reads `value`, as a form's does when it holds a control of that name: it is no handler and an assignment to it holds nothing. */
   shadow (type: string, value: unknown): void {
-    Object.defineProperty(this, `on${type}`, { configurable: true, get: () => value, set: () => { this.stray.push(type) } })
+    Object.defineProperty(this, `on${type}`, { configurable: true, enumerable: true, get: () => value, set: () => { this.stray.push(type) } })
   }
   /**
    * A listener is added once for one function and flag, and the flag is kept for the window's own listeners at an event fired at the document (`heard`): an element's listeners
@@ -298,12 +292,11 @@ export class Stand {
   listening (type?: string): number {
     return [...this.listeners].filter(([held]) => type === undefined || held === type).reduce((count, [, slots]) => count + slots.filter((slot) => !slot.property).length, 0)
   }
-  /** What `document.open()` does to the window: the listeners that were added are erased, and the handler properties stay. */
+  /** What `document.open()` does to the window: the listeners that were added are erased, and the handler properties are set to null. */
   erase (): void {
-    for (const [type, slots] of this.listeners) {
-      for (const slot of slots) if (!slot.property) slot.removed = true
-      this.listeners.set(type, slots.filter((slot) => slot.property))
-    }
+    for (const type of [...this.handlers.keys()]) this.assign(type, null)
+    for (const slots of this.listeners.values()) for (const slot of slots) slot.removed = true
+    this.listeners.clear()
   }
   /** The window's own listeners of one phase for an event fired at the document: the capture listeners, or the others and the handler property. */
   heard (event: StandEvent, capture: boolean): void {

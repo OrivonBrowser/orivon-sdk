@@ -7,39 +7,11 @@
 // the attribute, that the browser makes a record of it, and that a capture listener of the page at `readystatechange` runs ahead of a listener of the document in Firefox and WebKit.
 import { describe, expect, it } from 'vitest'
 import { MARKER } from '../src/bundle/page-handlers.ts'
-import { StandPage, written } from './page-stand-page.ts'
+import { buttons, finish, held, morph, say, started } from './page-early-support.ts'
+import { written } from './page-stand-page.ts'
+import type { StandPage } from './page-stand-page.ts'
 import { resetWork, work } from './page-stand.ts'
 import type { Stand } from './page-stand.ts'
-
-const held = (element: Stand): Record<string, unknown> => element as unknown as Record<string, unknown>
-const say = (letter: string): string => `siteMark('${letter}')`
-
-/** A page as `build` writes it, its early file run in a stand whose handlers write the letters they are given. */
-function started (html: string): { page: StandPage, letters: string[], markers: string[] } {
-  const files = written(html)
-  const page = new StandPage()
-  const letters: string[] = []
-  page.globals.siteMark = (letter: string): void => { letters.push(letter) }
-  page.runScript(files.early)
-  return { page, letters, markers: files.markers }
-}
-
-/** The page read to its end and loaded: what is added after this is a script's. */
-function finish (page: StandPage): void {
-  page.script(() => undefined)
-  page.readParsed()
-  page.loaded()
-}
-
-/** What idiomorph's `syncNodeFrom` and morphdom's `morphAttrs` do to an element kept in place: every attribute of the next one set where it differs, those it lacks removed. */
-function morph (live: Stand, next: Stand): void {
-  for (const [name, value] of next.attributes) if (live.getAttribute(name) !== value) live.setAttribute(name, value)
-  for (const name of [...live.attributes.keys()]) if (!next.attributes.has(name)) live.removeAttribute(name)
-}
-
-/** The first page of the review's morph: a button with a handler and, in a template, the next page's button. */
-const buttons = (live: string, next: string): string =>
-  `<body><button${live === '' ? '' : ` onclick="${live}"`}>live</button><template><button${next === '' ? '' : ` onclick="${next}"`}>next</button></template></body>`
 
 describe('a script changes the attributes of an element that stays, as a morph does', () => {
   /** The live button and the next page's, the page read; `act` is the script that morphs; the click that follows writes its letter, and `.` ends. */
@@ -491,6 +463,169 @@ describe('a body morphed before the next page\'s file has loaded (/morphbodylate
   })
 })
 
+describe('an element moved, or changed out of the page, as a library does it', () => {
+  const once = `onclick="${say('A')}; this.onclick = null"`
+
+  /** A button in the first of two list items whose handler took itself off at its first click, and the next page's button; `act` moves it and morphs it, and the clicks follow. */
+  function moved (act: (live: Stand, next: Stand, page: StandPage, second: Stand) => void): string {
+    const { page, letters, markers } = started(`<body><ul><li><button ${once} ondblclick="${say('D')}">x</button></li><li>two</li></ul><template><button ${once}>y</button></template></body>`)
+    const second = page.element()
+    const live = page.element().append(page.element(markers[0]))
+    const next = page.element(markers[1], { detached: true })
+    finish(page)
+    live.dispatch('click')
+    page.script(() => { act(live, next, page, second) })
+    live.dispatch('click')
+    live.dispatch('dblclick')
+    letters.push('.')
+    return letters.join('')
+  }
+
+  it('leaves a handler that took itself off off when the element is moved and its marker changed in one script (/movemorph/)', () => {
+    expect(moved((live, next, page, second) => { page.move(live, second); morph(live, next) })).toBe('A.')
+    expect(moved((live, next, page, second) => { morph(live, next); page.move(live, second) })).toBe('A.')
+  })
+
+  it('runs the next page\'s code and not the old one for an element morphed while it was out of the page, once it is put back (/detached/)', () => {
+    const { page, letters, markers } = started(`<body><div><button onclick="${say('A')}" ondblclick="${say('D')}">x</button></div><template><button onclick="${say('B')}">y</button></template></body>`)
+    const box = page.element()
+    const live = box.append(page.element(markers[0]))
+    const next = page.element(markers[1], { detached: true })
+    finish(page)
+    page.script(() => { page.remove(live) })
+    page.script(() => { morph(live, next) })
+    page.script(() => { box.append(live) })
+    live.dispatch('click')
+    live.dispatch('dblclick')
+    letters.push('.')
+    expect(letters.join('')).toBe('B.')
+  })
+
+  it('takes the handlers off an element whose marker was removed while it was out of the page, when it is put back; for one inside a subtree put back, when an event passes it', () => {
+    const { page, letters, markers } = started(`<body><div><button onclick="${say('A')}">x</button></div><p><button onclick="${say('A')}">y</button></p></body>`)
+    const box = page.element()
+    const live = box.append(page.element(markers[0]))
+    const inner = page.element().append(page.element(markers[1]))
+    finish(page)
+    page.script(() => { page.remove(live) })
+    page.script(() => { live.removeAttribute(MARKER) })
+    page.script(() => { box.append(live) })
+    live.dispatch('click')
+    letters.push('.')
+    expect(letters.join('')).toBe('.')
+    page.script(() => { page.remove(inner.parentNode as Stand) })
+    page.script(() => { inner.removeAttribute(MARKER) })
+    page.script(() => { box.append(inner.parentNode as Stand) })
+    expect(typeof held(inner).onclick).toBe('function')
+    inner.dispatch('click')
+    letters.push('.')
+    expect(letters.join('')).toBe('..')
+  })
+
+  it('applies a change made inside an open shadow tree, which no observer is told of, in time for the event that passes the element (/shadowmorph/)', () => {
+    const { page, letters, markers } = started(buttons(say('A'), say('B')))
+    const live = page.element().attachShadow('open').append(page.element(markers[0], { detached: true }))
+    const next = page.element(markers[1], { detached: true })
+    finish(page)
+    live.dispatch('click')
+    page.script(() => { morph(live, next) })
+    live.dispatch('click')
+    letters.push('.')
+    expect(letters.join('')).toBe('AB.')
+  })
+})
+
+describe('a marker changed to one the document holds no rows for, and the file that holds them handed over later', () => {
+  const first = `<body><button ondblclick="${say('D')}">x</button></body>`
+  const next = written(`<body><button onclick="${say('B')}">y</button></body>`)
+
+  /** The first page's button, given `onclick` by a script, its marker changed to the next page's, whose file is not loaded; `then` is what follows, and the file is handed over. */
+  function button (then: (live: Stand, page: StandPage, letters: string[]) => void, set = true): string {
+    const { page, letters, markers } = started(first)
+    const live = page.element(markers[0])
+    finish(page)
+    if (set) page.script(() => { held(live).onclick = () => { letters.push('R') } })
+    page.script(() => { live.setAttribute(MARKER, next.markers[0] ?? '') })
+    then(live, page, letters)
+    page.runScript(next.early)
+    live.dispatch('click')
+    letters.push('.')
+    return letters.join('')
+  }
+
+  it('has the next page\'s code replace a function a script set before the change, as the attribute as written does (/notclosedel/)', () => {
+    expect(button(() => undefined)).toBe('B.')
+  })
+
+  it('leaves a function a script set after the change, in a script of its own, and before the file is handed over', () => {
+    expect(button((live, page, letters) => { page.script(() => { held(live).onclick = () => { letters.push('R') } }) }, false)).toBe('R.')
+  })
+
+  it('leaves a handler a script took off since the change off: null where a function was', () => {
+    expect(button((live, page) => { page.script(() => { held(live).onclick = null }) })).toBe('.')
+  })
+
+  it('leaves a function a script set since the change in place of the one that was there', () => {
+    expect(button((live, page, letters) => { page.script(() => { held(live).onclick = () => { letters.push('S') } }) })).toBe('S.')
+  })
+
+  it('has the rows of the marker the element holds when the file comes after the marker changed twice, and none from the file of the first', () => {
+    const { page, letters, markers } = started(first)
+    const live = page.element(markers[0])
+    const later = written(`<body><button onclick="${say('C')}">z</button></body>`)
+    finish(page)
+    page.script(() => { held(live).onclick = () => { letters.push('R') } })
+    page.script(() => { live.setAttribute(MARKER, next.markers[0] ?? '') })
+    page.script(() => { live.setAttribute(MARKER, later.markers[0] ?? '') })
+    page.runScript(next.early)
+    live.dispatch('click')
+    letters.push('/')
+    page.runScript(later.early)
+    live.dispatch('click')
+    letters.push('.')
+    expect(letters.join('')).toBe('R/C.')
+  })
+
+  it('does the same for the window of the body (/notclosedwin/)', () => {
+    const body = (code: string, event = 'hashchange'): string => `<body on${event}="${code}"><p>text</p></body>`
+    const other = written(body(say('B')))
+    const run = (after: (page: StandPage, letters: string[]) => void, set = true): string => {
+      const { page, letters, markers } = started(body(say('Z'), 'resize'))
+      const live = page.element(markers[0], { body: true })
+      finish(page)
+      if (set) page.script(() => { held(page.window).onhashchange = () => { letters.push('R') } })
+      page.script(() => { live.setAttribute(MARKER, other.markers[0] ?? '') })
+      after(page, letters)
+      page.runScript(other.early)
+      page.window.dispatch('hashchange')
+      letters.push('.')
+      return letters.join('')
+    }
+    expect(run(() => undefined)).toBe('B.')
+    expect(run((page, letters) => { page.script(() => { held(page.window).onhashchange = () => { letters.push('R') } }) }, false)).toBe('R.')
+    expect(run((page) => { page.script(() => { held(page.window).onhashchange = null }) })).toBe('.')
+    expect(run((page, letters) => { page.script(() => { held(page.window).onhashchange = () => { letters.push('S') } }) })).toBe('S.')
+  })
+
+  it('has the rows of the marker the body holds when its marker changed twice before the files come, for the window too', () => {
+    const body = (code: string): string => `<body onhashchange="${code}"><p>text</p></body>`
+    const [one, two] = [written(body(say('B'))), written(body(say('C')))]
+    const { page, letters, markers } = started(`<body onresize="${say('Z')}"><p>text</p></body>`)
+    const live = page.element(markers[0], { body: true })
+    finish(page)
+    page.script(() => { held(page.window).onhashchange = () => { letters.push('R') } })
+    page.script(() => { live.setAttribute(MARKER, one.markers[0] ?? '') })
+    page.script(() => { live.setAttribute(MARKER, two.markers[0] ?? '') })
+    page.runScript(one.early)
+    page.window.dispatch('hashchange')
+    letters.push('/')
+    page.runScript(two.early)
+    page.window.dispatch('hashchange')
+    letters.push('.')
+    expect(letters.join('')).toBe('R/C.')
+  })
+})
+
 describe('the file is handed over after the change', () => {
   it('sets the rows of a marker a later file brings on the element a script gave it', () => {
     const { page, letters, markers } = started(buttons(say('A'), ''))
@@ -588,11 +723,11 @@ describe('the file settles ahead of every listener of the page', () => {
 })
 
 describe('what the change keeps', () => {
-  it('holds every element\'s record in the one WeakMap the file makes, however many times a marker changes', () => {
+  it('holds every element\'s records in the three WeakMaps the file makes (what it set, the marker it set for, what it held at a change), however many times a marker changes', () => {
     const { page, markers } = started(buttons(say('A'), say('B')))
     const live = page.element(markers[0])
     finish(page)
     for (let at = 0; at < 10; at += 1) page.script(() => { live.setAttribute(MARKER, markers[at % 2 === 0 ? 1 : 0] ?? '') })
-    expect(page.weak).toHaveLength(1)
+    expect(page.weak).toHaveLength(3)
   })
 })

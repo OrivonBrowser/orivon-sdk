@@ -7,10 +7,11 @@
 // observer made with an attribute filter makes no record for another attribute.
 import type { Stand } from './page-stand.ts'
 
-/** What an observer is told: an element added (`childList`) or an attribute that changed (`attributes`), which are the two the files ask of a record. */
+/** What an observer is told: an element added or removed (`childList`) or an attribute that changed (`attributes`). */
 export interface StandRecord {
   type: 'childList' | 'attributes'
   addedNodes: Stand[]
+  removedNodes: Stand[]
   /** The element whose attribute changed, or what holds an element that was added. */
   target: unknown
   attributeName: string | null
@@ -51,7 +52,12 @@ export class StandWatch {
 
   /** An element was added to the page: each observer that observes it has a record of it, and the microtask that tells them is queued when none is. */
   added (element: Stand): void {
-    this.record(this.made.filter((one) => one.observing && one.options.childList === true), { type: 'childList', addedNodes: [element], target: element.parentNode, attributeName: null, oldValue: null })
+    this.record(this.made.filter((one) => one.observing && one.options.childList === true), { type: 'childList', addedNodes: [element], removedNodes: [], target: element.parentNode, attributeName: null, oldValue: null })
+  }
+
+  /** An element left the page, or the place it was in (`from`, what held it): each observer that observes the document has a record of the removal. */
+  removed (element: Stand, from: unknown): void {
+    this.record(this.made.filter((one) => one.observing && one.options.childList === true), { type: 'childList', addedNodes: [], removedNodes: [element], target: from, attributeName: null, oldValue: null })
   }
 
   /** The records that name `element` as added are dropped, as if the browser never made them: what the observer is not told of, as it is not of an element in a shadow tree. */
@@ -64,7 +70,7 @@ export class StandWatch {
     const asking = this.made.filter((one) => one.observing && (one.options.attributes === true || one.options.attributeFilter !== undefined || one.options.attributeOldValue === true) &&
       (one.options.attributeFilter === undefined || one.options.attributeFilter.includes(name)))
     for (const one of asking) {
-      one.queue.push({ type: 'attributes', addedNodes: [], target: element, attributeName: name, oldValue: one.options.attributeOldValue === true ? old : null })
+      one.queue.push({ type: 'attributes', addedNodes: [], removedNodes: [], target: element, attributeName: name, oldValue: one.options.attributeOldValue === true ? old : null })
     }
     this.announce(asking.length > 0)
   }

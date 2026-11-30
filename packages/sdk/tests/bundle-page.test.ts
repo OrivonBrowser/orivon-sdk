@@ -266,10 +266,21 @@ describe('on... attributes', () => {
     kept.set(id, null);
     set(row, target, false);
   }
+  var setFor = new WeakMap();
+  var snaps = new WeakMap();
   function rowsOf (target, type) {
     var marker = typeof target.getAttribute === 'function' ? target.getAttribute('onorivon') : null;
+    var held = setFor.get(target);
+    if (held !== undefined && held !== marker) change(target, held, marker);
     var list = marker === null ? undefined : byMarker.get(marker);
     if (list === undefined) return;
+    setFor.set(target, marker);
+    var snap = snaps.get(target);
+    if (snap !== undefined && snap.marker === marker) {
+      snaps.delete(target);
+      list.forEach(function (row) { catchUp(row, target, snap); });
+      return;
+    }
     list.forEach(function (row) {
       if (type === undefined || (row[1] === type && !row[2])) once(row, target);
     });
@@ -323,10 +334,24 @@ describe('on... attributes', () => {
       target[name] = null;
     }
   }
-  var lone = null;
+  function handlersOf (target) {
+    var found = new Map();
+    for (var name in target) {
+      if (name.indexOf('on') === 0 && typeof target[name] === 'function') found.set(name, target[name]);
+    }
+    return found;
+  }
+  function catchUp (row, target, snap) {
+    var name = 'on' + row[1];
+    var owner = row[2] ? window : target;
+    var was = (row[2] ? snap.win : snap.own).get(name);
+    var now = name in owner ? owner[name] : undefined;
+    var id = row[0] + ' ' + row[1];
+    if (typeof now === 'function' ? now === was : was === undefined) put(row, target);
+    else if (!keep(target).has(id)) keep(target).set(id, null);
+  }
   function change (target, before, after) {
     if (before === after) return;
-    if (target === document.body) lone = after !== null && !byMarker.has(after) ? { body: target, marker: after } : null;
     var was = byEvent(before);
     var now = byEvent(after);
     was.forEach(function (row, key) {
@@ -348,6 +373,9 @@ describe('on... attributes', () => {
     now.forEach(function (row, key) {
       if (!was.has(key)) put(row, target);
     });
+    setFor.set(target, after);
+    snaps.delete(target);
+    if (after !== null && !byMarker.has(after)) snaps.set(target, { marker: after, own: handlersOf(target), win: target === document.body ? handlersOf(window) : new Map() });
   }
   function follow (records) {
     var later = new Map();
@@ -358,6 +386,10 @@ describe('on... attributes', () => {
       steps[i] = [target, records[i].oldValue, later.has(target) ? later.get(target) : target.getAttribute('onorivon')];
       later.set(target, records[i].oldValue);
     }
+    later.forEach(function (old, element) {
+      var held = setFor.get(element);
+      if (held !== undefined && held !== old) change(element, held, old);
+    });
     steps.forEach(function (step) { change(step[0], step[1], step[2]); });
   }
   function look (records) {
@@ -369,10 +401,10 @@ describe('on... attributes', () => {
         if (record.addedNodes[i].nodeType === 1) added.add(record.addedNodes[i]);
       }
     });
+    if (changed) follow(records);
     added.forEach(function (node) {
       if (!added.has(node.parentNode)) take(node);
     });
-    if (changed) follow(records);
   }
   var observer = new MutationObserver(look);
   function settle () {
@@ -380,23 +412,6 @@ describe('on... attributes', () => {
     follow(observer.takeRecords());
     sweep();
     reading = false;
-  }
-  function adopt () {
-    if (lone === null) return;
-    var body = document.body;
-    if (body !== lone.body) {
-      lone = null;
-      return;
-    }
-    var list = byMarker.get(lone.marker);
-    if (list === undefined || body.getAttribute('onorivon') !== lone.marker) return;
-    lone = null;
-    list.forEach(function (row) {
-      if (!row[2]) return;
-      var name = 'on' + row[1];
-      keep(body).set(row[0] + ' ' + row[1], null);
-      if (window[name] === null || window[name] === undefined) window[name] = row[3];
-    });
   }
   function hand (more) {
     var fresh = new Map();
@@ -415,7 +430,7 @@ describe('on... attributes', () => {
     window.addEventListener('readystatechange', settle, true);
     window.addEventListener('DOMContentLoaded', settle, true);
     observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['onorivon'], attributeOldValue: true });
-    adopt();
+    follow(observer.takeRecords());
     sweep();
   }
   document[key] = hand;

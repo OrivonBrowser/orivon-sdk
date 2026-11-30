@@ -384,6 +384,41 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The early file applies a marker's change wherever it meets it, in the order it was made, and against what the element held. A library that morphs a page gives an element the
+  next page's `onorivon` marker; the file applied that change where its observer was told of it and nowhere else, so three sequences at the edges ran a handler of the previous
+  page, or none of the new page's, with no word from a tool, the same in Chromium, Firefox and WebKit (three rounds each). Read as written, fitted before this entry and now: an
+  element whose handler took itself off, moved and given the next page's marker in one script (`/movemorph/`), `A.`, `AA.` and `A.`; an element given the next page's marker
+  while it is out of the page and then put back (`/detached/`), `B.`, `AD.` and `B.`, and one given it inside an open shadow tree (`/shadowmorph/`), `AB.`, `AA.` and `AB.`; an
+  element whose handler a script set, given a marker whose file has not loaded yet, once that file is handed over (`/notclosedel/`, and `/notclosedwin/` for the window of the
+  body), `B.`, `R.` and `B.`. The changes the records hold are applied before the elements they name as added are set, so a moved element is as its attributes leave it. The
+  file remembers the marker each element was last set for (the file now makes three `WeakMap`s: what it set, the marker it set for, and what an element held at a change),
+  and an element found carrying another marker, as one put back in the page and one an event passes inside a shadow tree is, has the change applied then, in time for that very
+  event. The first change the observer is told of for an element goes from the marker the element was set for, so an element set for A, given B out of the page and given C as it
+  is put back, in one script, goes from A to B to C: in the test stand an event only A names kept its handler (`CD.`) and now has it taken off (`C.`), and an event B and C name
+  with other code than A's ran A's (`A.`) and now runs theirs (`X.`); A, B, A in one batch for an element in the page reads as before. A file handed over applies the records
+  not yet told before it searches the document, as `readystatechange` does, so a file an inline script appended while a change waited no longer has that change applied a second
+  time, which took off a function the script set between (`D.` and now `RD.` in the stand). What an element held at a change is one rule for every element and for the window:
+  when a script changes the marker to one the document holds no rows for, the file keeps for that element the marker and the functions its `on...` properties hold then, after the
+  old marker's rows were taken off (for the document's body the window's too; a later change of the element's marker replaces or clears it), and when a file that holds the marker
+  is handed over while the element still carries it, each row is put where the property is as it was at the change (the same function, or empty then and empty now), as the
+  attribute as written replaced it, and left where a script changed it since (another function, or null where a function was). A function a script sets in a script of its own after the change,
+  before the file comes, stays (`/notclosedlater/`, where a callback sets it once the script that changed the marker has ended: `R.` as written and now, in the three engines); one the script that changes the marker sets after the change is replaced by the attribute's, since the observer is told when that script ends and
+  the file cannot tell the function from one set before the change (`/notclosedafter/`: `R.` as written and for the build before this entry, `B.` now, in every round that marked in the three engines). A marker changed twice before its file comes has the rows of the last. The test
+  stand clears the window's handler properties at `document.open()`, as the three engines do (`/openhandler/`), and runs a file a script appended where it is appended. Not
+  closed: a row that went in as a listener comes behind the page's own listeners after a change (`/formorder/`, `ALBL.` as written and `ALLB.`); a function the morphing script
+  itself sets after the morph is replaced when the script ends, since the observer is told then (`/notclosedafter/` above); `document.open()`, a write and `close()` in one script lose the rows of the
+  window of the body that was written (`/openbody/`); a marker removed from an element inside a subtree that was out of the page is not met until an event passes the element: its
+  property reads the old handler until then, and the handler is taken off in time for that event, so it never runs; Firefox keeps a function a script set on the window when the
+  body's attribute is removed, and the file takes it off as Chromium and WebKit do; and when the file of a marker comes after the change to it, an event both markers name with the
+  same code is set again where the page as written leaves it alone, since its attribute did not change: a handler that took itself off before the change comes back, and a function a
+  script had set there before the change is replaced by the attribute's. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three: the pages above read as stated, and `/formorder/`, `/openbody/`, `/openbodylater/` and
+  `/openhandler/` read what they read before (`ALLB.`, `.`, `B.`, `.`); the pages of the earlier steps (the twelve of the morph project, the moments, the observer's, the marker's,
+  the fourteen of the prototype and the eleven of the proof project) read, line for line in nine calls, what they read before. The search of an element now reads two maps more:
+  1,000 `<li>` added and removed one by one, 50 rounds, took 4.6, 2.4 and 3.6 times as long with an `on...=` attribute in the page as without in Chromium, Firefox and WebKit, and
+  `innerHTML` set 1,000 times 2.5, 2.6 and 3.3 times (medians of three rounds in one call; the build before this entry read 3.3, 2.1 and 4.8, and 3.0, 2.1 and 6.3, in a call of its own on the same pages). For a page with one row the file is 7936 bytes where it was 7148. What is frozen
+  moved: the text of the early file, so its name and the `Bundle` line of every built site with an `on...=` attribute change at the next `build`; the markers do not move, and no
+  template of `init` holds such an attribute. In `docs/site-policy.md` the paragraph on the cost says 2 to 5 times where it said 4 to 5: the call it was first measured in read 4.0 to 5.0 in the three engines, and the two
+  calls above read 2.1 to 4.8 for the same pages. Its row on a morph is not changed: it holds for the three sequences and not for what stays open.
 - An `on...=` attribute written more than once for one element is said and never half moved, and the warning for a later tag is given only where a later tag gave the attribute. A browser
   keeps the first of an attribute written twice for an element and drops the rest: on one tag (`<button onclick="A()" onclick="B()">`), and, for the two elements a page has only one
   of, on a second `<body>` or `<html>` tag, which gives the element only the attributes it lacks. `build` moved the first into the early file, took its text out of its tag and left the
@@ -420,7 +455,7 @@ All notable changes to this repository are recorded here. The format follows
   `docs/site-policy.md`: the file runs ahead of the page's own scripts (the visitor page's two run ahead of it), where it said the first script of the page to run; the three engines
   answered alike unless a row says; the row of another page's markup names a morph (an element a library morphs loses its own handlers and takes the next page's the same way); the
   row of HTML the site did not write says the policy does not refuse `onorivon`, so such HTML goes through a sanitizer; a paragraph says what the observer that stays costs (1,000
-  elements added and removed one by one took 4 to 5 times as long in the three engines, on a loaded server) and that a page that sets its handlers with `addEventListener` and
+  elements added and removed one by one took 2 to 5 times as long in the three engines, on a loaded server) and that a page that sets its handlers with `addEventListener` and
   writes no `on...=` attribute has no early file; and a row says the warning of an `on...=` attribute of a second `<body>` or `<html>` tag, or of a `<body>` tag behind content
   that had opened the body, which `build`, `dev` and `check` say with no line and which no page named before. The section on a service worker, with its two lines of what was
   not measured, moved to `docs/site-publishing.md` as `## A service worker` after `## An update`, and the policy page links it from What runs; with it the policy page stays under its
@@ -448,10 +483,8 @@ All notable changes to this repository are recorded here. The format follows
   page whose early file is never loaded takes the old handlers off and sets none, since a marker the document holds no rows for names no event, where as written it reads `B.`;
   the same page with the next page's head merged first and awaited, as a library that merges the head does (the next page's early file is loaded), reads `B.`, and so does the
   page that appends the next page's head scripts, morphs the body in the same script and changes the hash after those scripts have loaded (`/morphbodylate/`, as written `B.`
-  too). The file remembers a body whose marker a script changed to one the document holds no rows for (the latest such change; any later change of the body's marker replaces
-  or clears it), and when a file that holds that marker's rows is handed over while the body is still the document's and carries the marker, each row of the window of that
-  marker becomes the window's handler where the property is empty, so a function a script set on the window since the morph stays; a file that does not hold the marker sets
-  nothing and the body stays remembered. Five pages written for the step read what they read as written: a
+  too). The file keeps what an element held when a script changed its marker to one the document holds no rows for (the entry above on a marker's change wherever the file meets it says what it keeps and puts), and
+  a file that does not hold that marker sets nothing and leaves the element as the change left it. Five pages written for the step read what they read as written: a
   handler that took itself off and one a script replaced stay so while an event the next element lacks is taken off (`ADR.`), a function a script set and then an attribute that
   changed (`B.`), A then B then A in one script (`AA.`), the morph and the click in one script (`B.`), and a capture listener of the page on the window (`fHL.`). The pages of
   the earlier steps (the moments of the early file, the observer's and the marker's pages, the fourteen pages of the prototype, the eleven of the proof project) read what they
@@ -459,14 +492,13 @@ All notable changes to this repository are recorded here. The format follows
   long with an `on...=` attribute in the page as without in Chromium, 1.09 to 1.18 in Firefox and 1.15 to 1.18 in WebKit (the median of 5 and of 9 runs of that page in two
   calls on a server where the same page with no handler varies by about a quarter from call to call), against 0.66 to 1.06 for the build before this entry. Not closed: an element whose marker the document holds no rows for keeps nothing of
   its old rows and gets none of the new ones until a file that holds them is handed over; when that file comes after the change, a function a script had set on the element or
-  on the window before the change stays, where the page as written replaces it with the attribute's handler at the change (the file cannot tell it from a function set since the
-  change, which stays as written too); and a body that enters the page after it was read (the next page's, swapped in by a library that visits pages) gets no row of the window. What is frozen moved: the text of the early file, so the name of the file and the `Bundle` line of a built site with a
+  on the window before the change is replaced by the attribute's handler, as the page as written replaces it at the change, and one set since stays (that entry says which); and a body that enters the page after it was read (the next page's, swapped in by a library that visits pages) gets no row of the window. What is frozen moved: the text of the early file, so the name of the file and the `Bundle` line of a built site with a
   moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-policy.md` names a morph in its row of another page's markup (the entry above).
 - An `on...=` attribute that the HTML parser gave `<body>` or `<html>` from a later tag is said, never moved (the same attribute written on both tags was half moved until the entry
-  at the top of this list, which says how it is held now). A browser makes one `<body>` and one `<html>`: a second
+  above on an attribute written more than once, which says how it is held now). A browser makes one `<body>` and one `<html>`: a second
   `<body>` or `<html>` tag, or a `<body>` tag written behind content that had already opened the body (a `<p>` or an `<img>` after `</head>`), gives its attributes to the element
   it made first, and the reader reports such an attribute with its value and no place in the text. Only `<body>` and `<html>` are given attributes by a later tag; an element the parser
-  makes again has no tag of its own, and the warning below was given for it too, falsely, until the entry at the top of this list. `build` took the attribute of a second `<body>` tag into the early file and left
+  makes again has no tag of its own, and the warning below was given for it too, falsely, until the entry above on an attribute written more than once. `build` took the attribute of a second `<body>` tag into the early file and left
   its text in the later tag, so in Orivon's engine the parser's merge replaced the handler the file had set with the attribute the policy refuses (Chromium ran nothing; Firefox and
   WebKit ran it, by the order in which each engine tells the file's observer of the body and merges the tag), and for a `<body>` tag written behind content it skipped the element, moved nothing and said nothing, in `build` and in `check`. Now such
   an attribute (an event `build` moves, with code) is never moved: no row, no marker for it, the early file as it would be without it. `fitPage`, so `build` and `dev`, gives one

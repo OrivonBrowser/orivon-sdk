@@ -466,13 +466,23 @@ describe('the window in the path of an event fired at the document', () => {
     expect(page.window.listening()).toBe(1)
   })
 
-  it('has document.open() erase the listeners of the window with the document\'s, and not a handler property of the window', () => {
+  it('has document.open() erase the listeners of the window with the document\'s and set the handler properties of the window to null, as the three engines do (/openhandler/)', () => {
     const page = new StandPage()
     page.window.addEventListener('DOMContentLoaded', () => undefined, true)
     held(page.window).onload = () => undefined
     page.document.open()
     expect(page.window.listening()).toBe(0)
-    expect(typeof held(page.window).onload).toBe('function')
+    expect(held(page.window).onload).toBeNull()
+  })
+
+  it('lets a script list the handler properties an element and the window hold, as `for (name in element)` does in a browser', () => {
+    const page = new StandPage()
+    const element = page.element()
+    const names = (target: object): string[] => { const found: string[] = []; for (const name in target) found.push(name); return found.filter((name) => name.startsWith('on')) }
+    held(element).onclick = () => undefined
+    expect(names(element)).toContain('onclick')
+    expect(names(element)).toContain('ondblclick')
+    expect(names(page.window)).toContain('onhashchange')
   })
 })
 
@@ -556,5 +566,71 @@ describe('an observer told of an attribute', () => {
       element.setAttribute(MARK, '2')
     })
     expect(batches.map((batch) => batch.map((record) => record.type))).toEqual([['childList', 'attributes']])
+  })
+
+  /** What an observer of the document with `FILTERED` is told, a batch at a time: each record as its type, the elements it adds and the elements it removes. */
+  function told (page: StandPage): string[][] {
+    const batches: string[][] = []
+    new page.document.MutationObserver((records) => {
+      batches.push(records.map((record) => `${record.type} +${String(record.addedNodes.length)} -${String(record.removedNodes.length)}`))
+    }).observe(page.document, FILTERED)
+    return batches
+  }
+
+  it('is told of an element that moves inside the page as of a removal and an addition of the same element, in one batch, and of its attribute change after them', () => {
+    const page = new StandPage()
+    const first = page.element()
+    const second = page.element()
+    const live = first.append(page.element(1))
+    page.script(() => undefined)
+    const batches = told(page)
+    page.script(() => {
+      page.move(live, second)
+      live.setAttribute(MARK, '2')
+    })
+    expect(batches).toEqual([['childList +0 -1', 'childList +1 -0', 'attributes +0 -0']])
+    expect(live.parentNode).toBe(second)
+    expect(first.children).toEqual([])
+  })
+
+  it('makes no record of a change while the element is out of the page, and one addition when it is put back', () => {
+    const page = new StandPage()
+    const box = page.element()
+    const live = box.append(page.element(1))
+    const inner = live.append(page.element(1))
+    page.script(() => undefined)
+    const batches = told(page)
+    page.script(() => { page.remove(live) })
+    expect(batches).toEqual([['childList +0 -1']])
+    expect(live.isConnected).toBe(false)
+    expect(inner.isConnected).toBe(false)
+    batches.length = 0
+    page.script(() => {
+      live.setAttribute(MARK, '2')
+      inner.setAttribute(MARK, '2')
+    })
+    expect(batches).toEqual([])
+    page.script(() => { box.append(live) })
+    expect(batches).toEqual([['childList +1 -0']])
+    expect(inner.isConnected).toBe(true)
+    batches.length = 0
+    page.script(() => { inner.setAttribute(MARK, '3') })
+    expect(batches).toEqual([['attributes +0 -0']])
+  })
+
+  it('runs a file a script appended where it is appended: the observers are not told of what the script changed before it, only when the script ends', () => {
+    const page = new StandPage()
+    const live = page.element(1)
+    page.script(() => undefined)
+    const batches = told(page)
+    const toldBefore: number[] = []
+    page.globals.probe = (): void => { toldBefore.push(batches.length) }
+    page.script(() => {
+      live.setAttribute(MARK, '2')
+      page.nested('probe()')
+      toldBefore.push(batches.length)
+    })
+    expect(toldBefore).toEqual([0, 0])
+    expect(batches).toEqual([['attributes +0 -0']])
   })
 })

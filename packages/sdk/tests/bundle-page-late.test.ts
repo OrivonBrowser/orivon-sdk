@@ -133,17 +133,17 @@ describe('an on...= attribute of <html> from a later tag', () => {
 describe('a page whose attributes all have a place', () => {
   /** The page as `fitPage` writes it, byte for byte: a page whose attributes all have a place is fitted as any page, and the early file's name follows the file's text. */
   const PAGE = `${HEAD}<body onload="init()">\n${BUTTON}</body>\n</html>\n`
-  const WRITTEN = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n<script src="./index.early.0bfc38960d7b.js"></script>\n</head>\n<body onorivon="ea6206b4f8248a81">\n<button onorivon="0a682ddc8960b3e9">go</button>\n</body>\n</html>\n'
+  const WRITTEN = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n<script src="./index.early.7330e15501f5.js"></script>\n</head>\n<body onorivon="ea6206b4f8248a81">\n<button onorivon="0a682ddc8960b3e9">go</button>\n</body>\n</html>\n'
 
   it('is fitted as any page, byte for byte: one <body onload> with nothing ahead of it is moved, and nothing is said but the hint of the move', () => {
     const fitted = fitPage(PAGE, 'index.html')
     expect(fitted.text).toBe(WRITTEN)
-    expect(fitted.files.map((file) => file.path)).toEqual(['index.early.0bfc38960d7b.js'])
-    expect(fitted.findings).toEqual([moved(2, 'index.early.0bfc38960d7b.js')])
+    expect(fitted.files.map((file) => file.path)).toEqual(['index.early.7330e15501f5.js'])
+    expect(fitted.findings).toEqual([moved(2, 'index.early.7330e15501f5.js')])
   })
 
   it('is no different when a second <body> tag holds nothing that is an event', () => {
     const fitted = fitPage(PAGE.replace('<button', '<body class="x">\n<button'), 'index.html')
-    expect(fitted.findings).toEqual([moved(2, 'index.early.0bfc38960d7b.js')])
+    expect(fitted.findings).toEqual([moved(2, 'index.early.7330e15501f5.js')])
   })
 })

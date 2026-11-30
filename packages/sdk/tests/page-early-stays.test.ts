@@ -1,8 +1,9 @@
 // The early file's observer stays for the life of the document, and every early file a document loads hands its rows to it. What the stand shows (`page-stand.ts`,
 // `page-stand-watch.ts`, which hold the DOM standard's order of observers, microtasks and listeners): one observer and one set of listeners however many files are loaded,
 // each row set once, a copy put in the page after it was read set when the script that put it there ends, `readystatechange` before the observer is told, an observer of the
-// page made after the file, and a file loaded after `document.open()`, which erases the document's listeners and leaves its observers: the stand shows it, and an engine call
-// agrees (Chromium, Firefox and WebKit kept the observer and erased the capture listeners). What only an engine shows, and the engine calls read: the batches a parser's records
+// page made after the file, and a file loaded after `document.open()`, which erases the listeners of the document and of the window and the window's handler properties and leaves
+// the observers: the stand shows it, and the engine calls agree (`/openhandler/` and the pages beside it: Chromium, Firefox and WebKit kept the observer and erased the listeners
+// of the document and of the window, and the window's handlers read null). What only an engine shows, and the engine calls read: the batches a parser's records
 // come in, and the moment of `readystatechange` in each engine. A row of the window is set only on the
 // body the document's parser made (`readyState` `loading`, or the search made when the page has just been read), never on one that enters the page afterwards.
 import { describe, expect, it } from 'vitest'
@@ -25,7 +26,7 @@ describe('one observer for the document, however many early files it loads', () 
     page.runEarly([rowOf('click', RECORD, 2), rowOf('load', RECORD, 3)])
     page.runEarly([rowOf('input', RECORD, 4)])
     expect(page.document.watch.observing()).toBe(1)
-    expect(page.weak).toHaveLength(1)
+    expect(page.weak).toHaveLength(3)
     expect(page.document.held()).toBe(3)
     expect(page.window.listening()).toBe(HEARD.length)
   })
