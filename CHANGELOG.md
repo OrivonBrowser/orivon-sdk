@@ -464,10 +464,8 @@ All notable changes to this repository are recorded here. The format follows
   each, the same in all three: the pages as written read `A.` for `/twobody/`, `/twobodyscript/`, `/twobodyclick/` and `/dupattr/`, `2A.` for `/misnest/` and `AB.` for `/twoother/` (a
   first `<body onload>`, a later `<body onresize>`, the window's resize fired by a script); fitted by this entry, under the policy, the first four read `.` (the first stays in its tag
   and the policy refuses it, as the warning says), `/misnest/` `2A.` and `/twoother/` `A.` (`onload` moved and run, `onresize` said and refused where it stands); and the same fitted pages
-  opened with no policy read exactly what the pages as written read. `docs/site-policy.md` lists the warning in a row of what `build` leaves; `skills/orivon-web3site/traps.md` is at
-  the size a page may have and does not list the warning yet.
-  opened with no policy read exactly what the pages as written read. `docs/site-policy.md` is at the size a page may have and does not list the warning yet;
-  `skills/orivon-web3site/traps.md` lists it in a row of its section "Scripts and pages".
+  opened with no policy read exactly what the pages as written read. `docs/site-policy.md` lists the warning in a row of what `build` leaves, and
+  `skills/orivon-web3site/traps.md` in a row of its section "Scripts and pages".
 - The early file of a page holds one comment, its first line, and none of the SDK's own. `build` writes one early file for each page that has `on...=` attributes, a site
   publishes it and keeps it pinned, and every one carried the same 51 comment lines, about half of its bytes: they are for whoever maintains the SDK. They now stand in
   `packages/sdk/src/bundle/page-early.ts` as comments of the source, each above the part it explains, and the text the file is made from holds none. The statements are those of
