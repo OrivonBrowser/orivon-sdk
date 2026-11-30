@@ -9,6 +9,7 @@ import type { CommandSpec, Parsed } from '../args.ts'
 import { RECORD_FILE, UNFINISHED_RECORD, digestOf, digestOfFiles, gateRecord, recordText } from '../bundle/build-record.ts'
 import { readSource } from '../bundle/build-source.ts'
 import type { Source } from '../bundle/build-source.ts'
+import { isInlineFile } from '../bundle/page.ts'
 import { prepareAndWrite } from '../bundle/prepare.ts'
 import { fitTree } from '../bundle/tree.ts'
 import type { FittedTree } from '../bundle/tree.ts'
@@ -110,8 +111,7 @@ function pagesLine (files: readonly BundleFile[], fitted: FittedTree): string {
   const pages = files.filter((file) => PAGE.test(file.relative)).length
   if (pages === 0) return words.buildNoPages
   if (fitted.pages.length === 0) return words.buildAllFit(pages)
-  const written = (infix: string): number => fitted.files.filter((file) => file.includes(infix)).length
-  return words.buildPrepared(fitted.pages.length, written('.inline.'), fitted.attributeFiles)
+  return words.buildPrepared(fitted.pages.length, fitted.files.filter(isInlineFile).length, fitted.attributeFiles)
 }
 
 /** What the visitor page was placed on: with a mode other than off, every page that was rewritten took the tags, and a page left as written did not. Nothing for no page or the gate off. */

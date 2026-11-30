@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { MARKER } from '../src/bundle/page-handlers.ts'
 import { walkSite } from '../src/bundle/walk.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import { main } from '../src/main.ts'
@@ -283,6 +284,12 @@ describe('traps.md, the sentences it quotes', () => {
   it('has no word of an event missed before the page is read: the one file sets the handlers of the window, <html> and <head> as it reads their elements', () => {
     expect(page('traps.md')).not.toContain('is missed (window')
     expect(plain(words.pageEarlyMoved(1, 'x.js'))).not.toContain('missed')
+  })
+
+  it('says the trap of HTML the site did not write: a moved handler finds its element by the attribute onorivon, which a sanitizer removes with the on...= attributes, and the early file reads', () => {
+    const row = skill('traps.md').split('\n').find((line) => line.startsWith('| HTML the site did not write, put in a page by a script |')) ?? ''
+    for (const part of ['the page\'s handler of an `onorivon` value it keeps', 'a moved handler finds its element by that attribute', 'a sanitizer, which removes `onorivon` with the `on...=` attributes']) expect(row, part).toContain(part)
+    expect(MARKER).toBe('onorivon')
   })
 
   it('holds the frameworks it names by exact row: next, nuxt and astro are rows, and the two it names a setting for are confirmed', () => {

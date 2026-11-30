@@ -48,8 +48,8 @@ describe('an on... attribute whose code does not compile', () => {
     const file = early(fitted)
     expect(fitted.findings).toEqual([said(5), hint('index.html', words.pageEarlyMoved(1, fitted.files.find((one) => one.path.includes('.early.'))?.path ?? ''))])
     expect(fitted.text).toContain(`<button id="b" onclick="${attr(value)}">b</button>`)
-    expect(fitted.text).toContain(`<button id="a" data-orivon-on="${markerFor('click', 'good()')}">a</button>`)
-    expect(fitted.text.match(/data-orivon-on=/g)).toHaveLength(1)
+    expect(fitted.text).toContain(`<button id="a" onorivon="${markerFor('click', 'good()')}">a</button>`)
+    expect(fitted.text.match(/onorivon=/g)).toHaveLength(1)
     expect(file).toContain(rowLine('click', 'good()'))
     expect(rowsIn(file)).toBe(1)
   })
@@ -77,7 +77,7 @@ describe('an on... attribute whose code does not compile', () => {
     const fitted = fitPage(page, 'index.html')
     expect(fitted.files).toEqual([])
     expect(fitted.findings).toEqual([said(4), said(4, 'button', 'onfocus')])
-    expect(fitted.text).not.toContain('data-orivon-on')
+    expect(fitted.text).not.toContain('onorivon')
     expect(fitted.text).toContain('<button onclick="}">a</button><button onfocus="alert(">b</button>')
   })
 
@@ -90,7 +90,7 @@ describe('an on... attribute whose code does not compile', () => {
     expect(handlers).toContain(rowLine('load', 'ready()', true))
     expect(rowsIn(handlers)).toBe(2)
     expect(() => new Script(handlers)).not.toThrow()
-    expect(fitted.text).toContain(`<html onclick="}" data-orivon-on="${markerFor('dblclick', 'html()')}">`)
+    expect(fitted.text).toContain(`<html onclick="}" onorivon="${markerFor('dblclick', 'html()')}">`)
   })
 
   it('is compiled with the parameters its kind takes: the window\'s error handler has five, every other has the event', () => {
@@ -150,7 +150,7 @@ describe('the code of an attribute the check never runs', () => {
     const fitted = fitPage(`<button onclick="${attr(value)}">a</button>`, 'index.html')
     expect(fitted.findings.filter((finding) => finding.level === 'warning')).toEqual([])
     expect(early(fitted)).toContain(rowLine('click', value))
-    expect(fitted.text).toContain(`<button data-orivon-on="${markerFor('click', value)}">a</button>`)
+    expect(fitted.text).toContain(`<button onorivon="${markerFor('click', value)}">a</button>`)
   })
 })
 

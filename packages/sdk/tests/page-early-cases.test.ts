@@ -5,7 +5,7 @@
 // listeners, properties, the observer and the capture listener; it shows no selector, no layout and no preload, which only a browser engine shows.
 import { describe, expect, it } from 'vitest'
 import { parse } from 'parse5'
-import { MARKER, markerOf } from '../src/bundle/page-handlers.ts'
+import { markerOf } from '../src/bundle/page-handlers.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { StandErrorEvent } from './page-stand.ts'
 import { StandPage, written } from './page-stand-page.ts'
@@ -109,7 +109,7 @@ describe('a row of the window', () => {
   it('winload: window.onload = f in a script of the body replaces the handler of <body onload>', () => {
     const { page, letters, files } = open(`<html><head></head><body onload="siteMark('B')"><p>x</p></body></html>`)
     page.runScript(files.early)
-    page.element(files.markers[0])
+    page.element(files.markers[0], { body: true })
     page.script(() => { held(page.window).onload = () => { letters.push('W') } })
     page.readParsed()
     page.loaded()
@@ -121,7 +121,35 @@ describe('a row of the window', () => {
     const { page, letters, files } = open(`<html><head></head><body onload="siteMark('B')"><p>x</p></body></html>`)
     page.script(() => { held(page.window).onload = () => { letters.push('h') } })
     page.runScript(files.early)
-    page.element(files.markers[0])
+    page.element(files.markers[0], { body: true })
+    page.readParsed()
+    page.loaded()
+    page.window.dispatch('load')
+    expect(letters.join('')).toBe('B')
+  })
+
+  it('winspan: a <span> that carries the body\'s marker leaves a window.onload a script set after <body> was read standing, and is given the body\'s rows of an element', () => {
+    const { page, letters, files } = open(`<html><head></head><body onload="siteMark('B')" onclick="siteMark('c')"><p>x</p><script src="a.js"></script></body></html>`)
+    page.runScript(files.early)
+    page.element(files.markers[0], { body: true })
+    page.script(() => { held(page.window).onload = () => { letters.push('W') } })
+    const span = page.element(files.markers[0])
+    page.script(() => undefined)
+    page.readParsed()
+    page.loaded()
+    page.window.dispatch('load')
+    click(span)
+    letters.push('.')
+    expect(letters.join('')).toBe('Wc.')
+  })
+
+  it.each([
+    ['<body>', `<body onload="siteMark('B')"><p>x</p></body>`],
+    ['<frameset>', `<frameset onload="siteMark('B')"><frame src="a.html"></frameset>`]
+  ])('is still the window\'s handler for %s, the element document.body is', (_name, body) => {
+    const { page, letters, files } = open(`<html><head></head>${body}</html>`)
+    page.runScript(files.early)
+    page.element(files.markers[0], { body: true })
     page.readParsed()
     page.loaded()
     page.window.dispatch('load')
@@ -131,7 +159,7 @@ describe('a row of the window', () => {
   it('is the window\'s handler as the attribute made it: this is the window, and the function of an error handler has the five parameters', () => {
     const { page, files } = open(`<html><head></head><body onerror="seen.push({ this: this, args: [event, source, lineno, colno, error] }); return true"></body></html>`)
     page.runScript(files.early)
-    page.element(files.markers[0])
+    page.element(files.markers[0], { body: true })
     page.readParsed()
     const failure = new Error('x')
     const event = new StandErrorEvent('boom', 'a.js', 4, 9, failure)
@@ -315,8 +343,6 @@ describe('markup of another page that a script puts in this one', () => {
 })
 
 describe('a marker is made from the rows of its element', () => {
-  const MARKED = /data-orivon-on="([0-9a-f]{16})"/
-
   it('is the first 16 hex digits of the SHA-256 of the rows in the order of the attributes: the event, whether it is the window\'s, the code', async () => {
     const { createHash } = await import('node:crypto')
     const rows = [{ event: 'click', window: false, code: "siteMark('A')" }, { event: 'load', window: true, code: 'b()' }]
@@ -346,13 +372,27 @@ describe('a marker is made from the rows of its element', () => {
     expect(fitted.early?.match(/\n {4}\["[0-9a-f]{16}", "click", false,/g)).toHaveLength(2)
   })
 
-  it('replaces a data-orivon-on the source already carries, never writes a second one, and leaves one that holds no row of its own', () => {
-    const fitted = fitPage(`<body><div id="old" ${MARKER}="1">old</div><button id="both" ${MARKER}="7" onclick="go('both')">b</button><button id="new" onclick="go('new')">n</button></body>`, 'index.html')
+  it('replaces an onorivon the source already carries on an element that holds rows, never writes a second one, and leaves one on an element with no row, which sets nothing', () => {
+    const html = `<body><div id="old" onorivon="1">old</div><button id="both" onorivon="7" onclick="go('both')">b</button><button id="new" onclick="go('new')">n</button></body>`
+    const fitted = fitPage(html, 'index.html')
     const tags = [...fitted.text.matchAll(/<(div|button)\b[^>]*>/g)].map((found) => found[0])
-    expect(tags[0]).toBe(`<div id="old" ${MARKER}="1">`)
-    for (const tag of tags.slice(1)) expect(tag.match(/data-orivon-on/g)).toHaveLength(1)
-    expect(tags[1]).toMatch(MARKED)
+    expect(tags[0]).toBe('<div id="old" onorivon="1">')
+    for (const tag of tags.slice(1)) expect(tag.match(/onorivon/g)).toHaveLength(1)
+    expect(tags[1]).toMatch(/^<button id="both" onorivon="[0-9a-f]{16}">$/)
     expect(tags[1]).not.toContain('="7"')
+    expect(fitted.text).not.toContain('data-orivon-on')
+    const { page, letters, files } = open(html)
+    page.runScript(files.early)
+    const old = page.element(files.markers[0])
+    page.readParsed()
+    click(old)
+    expect(letters).toEqual([])
+    expect(held(old).onclick).toBeNull()
+  })
+
+  it('writes no data-orivon-on, and takes one the source carries for an attribute like any other, left where it is written', () => {
+    const fitted = fitPage(`<body><button data-orivon-on="1" onclick="go()">b</button></body>`, 'index.html')
+    expect(fitted.text).toMatch(/<button data-orivon-on="1" onorivon="[0-9a-f]{16}">/)
   })
 
   it('gives the elements a fitted page held and the one added by hand beside them each their own marker, and a second file for the new one', () => {
@@ -370,7 +410,7 @@ describe('a marker is made from the rows of its element', () => {
 })
 
 /** The markers of a fitted page in the order of its elements. */
-const MARKED_OF = (text: string): string[] => [...text.matchAll(/data-orivon-on="([^"]*)"/g)].map((found) => found[1] as string)
+const MARKED_OF = (text: string): string[] => [...text.matchAll(/onorivon="([^"]*)"/g)].map((found) => found[1] as string)
 
 describe('what the file puts in the page', () => {
   /** The first element child of `node`, and its tag name. */

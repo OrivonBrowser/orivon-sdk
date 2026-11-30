@@ -262,7 +262,7 @@ describe('the early file while the page is read', () => {
     const page = new StandPage()
     held(page.window).onload = () => { page.seen.push({ this: 'head', event: new StandEvent('load') }) }
     page.runEarly([windowRow('load', RECORD, 5)])
-    page.element(5)
+    page.element(5, { body: true })
     page.script(() => undefined)
     page.window.dispatch('load')
     expect(page.seen.map((ran) => ran.this)).toEqual([page.window])
@@ -343,7 +343,7 @@ describe('the early file and an element of a shadow tree', () => {
     const page = new StandPage()
     page.runEarly([rowOf('click', RECORD, 1), rowOf('click', RECORD, 2)])
     const { host, copy } = treeOf(page, 'closed')
-    host.attributes.set('data-orivon-on', '2')
+    host.attributes.set('onorivon', '2')
     const fired = copy.dispatch('click')
     expect(held(copy).onclick).toBeNull()
     expect(page.seen.map((ran) => ran.this)).toEqual([host])
@@ -372,5 +372,96 @@ describe('the early file and an element of a shadow tree', () => {
     Object.defineProperty(event, 'composedPath', { value: undefined })
     copy.dispatch('click', event)
     expect(page.seen).toHaveLength(0)
+  })
+})
+
+describe('the marker is the attribute onorivon', () => {
+  /** An element in the page that carries `value` under the attribute `name`, as markup a script put in the page does. */
+  function carrying (page: StandPage, name: string, value: string): Stand {
+    const element = page.element()
+    element.attributes.set(name, value)
+    return element
+  }
+
+  it('finds an element by that attribute alone: the same value under data-orivon-on sets nothing while the page is read, not for a click and not for an event the element fires by itself', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click', RECORD, 1), rowOf('error', RECORD, 1)])
+    const named = carrying(page, 'onorivon', '1')
+    const old = carrying(page, 'data-orivon-on', '1')
+    page.script(() => undefined)
+    expect(typeof held(named).onclick).toBe('function')
+    expect(held(old).onclick).toBeNull()
+    expect(held(old).onerror).toBeNull()
+    old.dispatch('error')
+    old.dispatch('click')
+    page.readParsed()
+    old.dispatch('click')
+    expect(page.seen).toHaveLength(0)
+    named.dispatch('click')
+    expect(page.seen.map((ran) => ran.this)).toEqual([named])
+  })
+
+  it('finds a copy put in the page after it was read by that attribute alone, as the first event that passes it, and sets nothing for the same value under data-orivon-on', () => {
+    const page = new StandPage()
+    page.runEarly([rowOf('click', RECORD, 1), rowOf('error', RECORD, 1)])
+    page.readParsed()
+    page.loaded()
+    const old = carrying(page, 'data-orivon-on', '1')
+    const named = carrying(page, 'onorivon', '1')
+    page.script(() => undefined)
+    old.dispatch('error')
+    old.dispatch('click')
+    expect(page.seen).toHaveLength(0)
+    expect(held(old).onclick).toBeNull()
+    named.dispatch('click')
+    expect(page.seen.map((ran) => ran.this)).toEqual([named])
+  })
+
+  it('is the attribute the stand writes for an element of a case, so that a case and the file read one name', () => {
+    expect(new StandPage().element(3).attributes.get('onorivon')).toBe('3')
+    expect(MARKER).toBe('onorivon')
+  })
+
+  it('is never an event: the name is no event handler, so that every reader of on... attributes takes it for the marker and never for code', () => {
+    expect(eventOf('onorivon')).toBeUndefined()
+    expect(eventOf(MARKER)).toBeUndefined()
+  })
+})
+
+describe('a row of the window', () => {
+  const rows = [windowRow('load', RECORD, 5), rowOf('click', RECORD, 5)]
+
+  it('is set when the element that carries its marker is the document\'s body, and for no other element', () => {
+    const page = new StandPage()
+    page.runEarly(rows)
+    const other = page.element(5)
+    page.script(() => undefined)
+    expect(held(page.window).onload).toBeNull()
+    const body = page.element(5, { body: true })
+    page.script(() => undefined)
+    expect(typeof held(page.window).onload).toBe('function')
+    page.window.dispatch('load')
+    expect(page.seen.map((ran) => ran.this)).toEqual([page.window])
+    expect(typeof held(other).onclick).toBe('function')
+    expect(typeof held(body).onclick).toBe('function')
+  })
+
+  it('is not set by the sweep at the file\'s start or at DOMContentLoaded for an element that is not the body, which gets the rows of an element', () => {
+    const page = new StandPage()
+    const before = page.element(5)
+    page.runEarly(rows)
+    expect(held(page.window).onload).toBeNull()
+    const during = page.element(5)
+    page.readParsed()
+    expect(held(page.window).onload).toBeNull()
+    expect(typeof held(before).onclick).toBe('function')
+    expect(typeof held(during).onclick).toBe('function')
+  })
+
+  it('is set when the body was in the page before the file ran: the file looks at what the document holds', () => {
+    const page = new StandPage()
+    page.element(5, { body: true })
+    page.runEarly(rows)
+    expect(typeof held(page.window).onload).toBe('function')
   })
 })

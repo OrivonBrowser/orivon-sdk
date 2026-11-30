@@ -17,7 +17,7 @@ const HEAD = `<!doctype html>\n<html><head><title>t</title>${LINK}</head>\n<body
 const said = (line: number, element: string, attribute: string): ReturnType<typeof warning> => warning('index.html', words.pageShadowHandler(line, element, attribute))
 const tag = (name: string): string => `<script src="./${name}"></script>`
 /** The marker attribute an element gets that held this one row. */
-const MARKED = (event: string, code: string): string => `data-orivon-on="${markerOf([{ event, window: false, code }])}"`
+const MARKED = (event: string, code: string): string => `onorivon="${markerOf([{ event, window: false, code }])}"`
 /** A row as the file holds it. */
 const held = (event: string, code: string): { marker: string, event: string, window: false, code: string } => ({ marker: markerOf([{ event, window: false, code }]), event, window: false, code })
 type Fitted = ReturnType<typeof fitPage>
@@ -160,8 +160,8 @@ describe('an on... attribute inside a <template>', () => {
   it('gives an element of the page and one in a template that hold the same row the same marker, and the file holds that row once: a copy is told by what it carries', () => {
     const page = `${HEAD}<button onclick="same()">a</button>\n<template><button onclick="same()">b</button></template>\n</body></html>\n`
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.text.match(/data-orivon-on="([0-9a-f]{16})"/g)).toHaveLength(2)
-    expect(new Set(fitted.text.match(/data-orivon-on="[0-9a-f]{16}"/g)).size).toBe(1)
+    expect(fitted.text.match(/onorivon="([0-9a-f]{16})"/g)).toHaveLength(2)
+    expect(new Set(fitted.text.match(/onorivon="[0-9a-f]{16}"/g)).size).toBe(1)
     expect(textOf(fitted)).toBe(earlyFile('index.html', [held('click', 'same()')]))
     expect(fitted.findings).toEqual(hints(fitted, 2, 1))
   })
@@ -218,7 +218,7 @@ describe('where the early file stands, whatever holds a template, as the parser 
     expect(earlyScripts(fitted.text)).toHaveLength(1)
     const read = readPage(fitted.text)
     const bold = read.templated.find((element) => element.name === 'b')
-    expect(bold?.attrs.get('data-orivon-on')).toBe(markerOf([{ event: 'click', window: false, code: 'x()' }]))
+    expect(bold?.attrs.get('onorivon')).toBe(markerOf([{ event: 'click', window: false, code: 'x()' }]))
     expect(bold?.attrs.has('onclick')).toBe(false)
     expect(fitted.files.filter((file) => file.path.includes('.early.'))).toHaveLength(1)
   })
@@ -271,7 +271,7 @@ describe('an on... attribute inside a <template> that declares a shadow root', (
     const fitted = fitPage(page, 'index.html')
     expect(fitted.findings).toEqual([said(1, 'button', 'onclick'), said(1, 'img', 'onerror')])
     expect(fitted.text).toBe(`${LINK}${page}`)
-    expect(fitted.text).not.toContain('data-orivon-on')
+    expect(fitted.text).not.toContain('onorivon')
     expect(fitted.files).toEqual([])
     const again = fitPage(fitted.text, 'index.html')
     expect(again.text).toBe(fitted.text)

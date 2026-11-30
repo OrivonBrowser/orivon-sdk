@@ -10,7 +10,8 @@ import type { HandlerRow } from './page-handlers.ts'
  * The text of the file for the `rows` of the elements of `page`, each marker's rows once however many elements carry it. A row is set on an element that carries its
  * marker and on no other, so markup of another page that enters this one gets a handler only where this page holds the very same row. A row of an element becomes its
  * event handler property, as its attribute made it, and is left alone when a script of the page set a function there first; a row of the window becomes the window's handler,
- * replacing one a script of the head set, and is replaced by one a script sets later. A row is set once on an element: a handler that took itself off, or that a script
+ * replacing one a script of the head set, and is replaced by one a script sets later, only when its element is the document's body, so an element that carries the body's marker
+ * gets the body's rows of an element and never a handler of the window. A row is set once on an element: a handler that took itself off, or that a script
  * set to null, is never set again. The file leaves no name on the window.
  */
 export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
@@ -28,13 +29,14 @@ export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
   function call (row, target, event) {
     if (row[3].call(target, event) === false) event.preventDefault();
   }
-  // A row of the window (<body onload>) becomes the window's handler when its element is read, as its attribute made it. A row of an element becomes its own event handler,
-  // unless a script of the page set a function already; it is a listener for an element whose property of that name is missing or reads neither null nor a function
-  // (a form's control of that name).
+  // A row of the window (<body onload>) becomes the window's handler when its element is read, as its attribute made it, and only when that element is the document's body
+  // (the <frameset> of a frameset page): any other element that carries the body's marker is given the body's rows of an element and never a handler of the window. A row
+  // of an element becomes its own event handler, unless a script of the page set a function already; it is a listener for an element whose property of that name is missing
+  // or reads neither null nor a function (a form's control of that name).
   function set (row, target) {
     var name = 'on' + row[1];
     if (row[2]) {
-      window[name] = row[3];
+      if (target === document.body) window[name] = row[3];
       return;
     }
     var current = name in target ? target[name] : undefined;

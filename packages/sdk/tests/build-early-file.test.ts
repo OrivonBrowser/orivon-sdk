@@ -48,6 +48,21 @@ describe('build, a page with an image that has a fallback', () => {
     expect(text.indexOf(`src="./${early}"`)).toBeLessThan(text.indexOf('<body'))
   })
 
+  it('counts a page whose name holds .inline. for what the build wrote of it, never for the name: the early file of notes.inline.html is no inline script', async () => {
+    const root = handBuilt({ 'index.html': page(FALLBACK), 'notes.inline.html': page(FALLBACK) })
+    const ran = await run(root, ENV, 'build', '--no-run')
+    expect(ran.code).toBe(0)
+    expect(treeOf(join(root, 'out/site')).filter((path) => /^notes\.inline\.early\.[0-9a-f]{12}\.js$/.test(path))).toHaveLength(1)
+    expect(ran.out[1]).toBe('Prepared 2 pages: on... attributes moved into 2 files')
+  })
+
+  it('counts the inline script of such a page as an inline script, and its early file as an early file', async () => {
+    const root = handBuilt({ 'index.html': page(FALLBACK), 'notes.inline.html': page(`<script>go()</script>${FALLBACK}`) })
+    const ran = await run(root, ENV, 'build', '--no-run')
+    expect(ran.code).toBe(0)
+    expect(ran.out[1]).toBe('Prepared 2 pages: inline scripts moved into 1 file and on... attributes moved into 2 files')
+  })
+
   it('lists the file in the manifest it writes, so the bundle hash covers them, and leaves a folder hash --check, check and pack accept', async () => {
     const root = handBuilt({ 'index.html': BOTH })
     const ran = await run(root, ENV, 'build', '--no-run')

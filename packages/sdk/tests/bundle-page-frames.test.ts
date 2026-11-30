@@ -100,6 +100,7 @@ describe('an <iframe> whose page is written in its srcdoc', () => {
     ['a script that is never closed, which no browser runs', '<script>a()'],
     ['a handler with a blank value', '<p onclick="">x</p><p onclick="  ">y</p><p onclick>z</p>'],
     ['an attribute that only looks like a handler', '<p onfoo="a()" data-onclick="b()" onclick2="c()" id="onclick">x</p>'],
+    ['the marker, which is named on... and is no handler', '<p onorivon="0123456789abcdef">x</p>'],
     ['a script in a template', '<template><script>a()</script></template>'],
     ['a handler in a template', '<template><p onclick="a()">x</p></template>'],
     ['an import map', '<script type="importmap">{"imports":{}}</script>'],

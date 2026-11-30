@@ -16,6 +16,7 @@ import * as words from '../src/words.ts'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { shortSha } from '../../../scripts/sync/source-file.ts'
 import { anchorsOf, cleanUp, page, read, runCheck, section, sitePage } from '../../../scripts/docs-site-support.ts'
+import { StandPage, written } from './page-stand-page.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 afterAll(cleanUp)
@@ -125,7 +126,7 @@ describe('site-policy.md, what `build` moves', () => {
     expect(names.filter((name) => name.includes('.early.'))).toHaveLength(1)
     expect(names).toHaveLength(3)
     for (const gone of ['window.a = 1', 'window.b = 2', '<button onclick="go()">x</button>', 'onload="seen()"', '<button onclick="go()">t</button>']) expect(fitted.text, gone).not.toContain(gone)
-    expect(fitted.text).toContain('<template><button data-orivon-on=')
+    expect(fitted.text).toContain('<template><button onorivon=')
     const early = fitted.files.find((file) => file.path.includes('.early.'))?.text ?? ''
     for (const code of ['go()', 'seen()']) expect(early, code).toContain(code)
     expect(early.match(/go\(\)/g)).toHaveLength(1)
@@ -164,6 +165,22 @@ describe('site-policy.md, what `build` moves', () => {
     expect(await read(PAGE)).toContain('A project with no `build` is fitted by nothing: `check` says each inline script and each `on...=` attribute as a problem ([site-checking.md](site-checking.md#a-script-that-will-not-run)).')
   })
 
+  it('marks the element of a moved handler with the attribute onorivon, which the page names: markup that keeps it runs this page\'s handler of that value with that element as this, and the same value under another name runs nothing', () => {
+    const made = written('<body><button onclick="seen.push({ this: this })">x</button></body>')
+    expect(made.text).toMatch(/<button onorivon="[0-9a-f]{16}">/)
+    expect(made.text).not.toContain('data-orivon-on')
+    const stand = new StandPage()
+    stand.runScript(made.early)
+    const kept = stand.element()
+    kept.attributes.set('onorivon', made.markers[0] ?? '')
+    const renamed = stand.element()
+    renamed.attributes.set('data-orivon-on', made.markers[0] ?? '')
+    stand.readParsed()
+    kept.dispatch('click')
+    renamed.dispatch('click')
+    expect(stand.seen.map((ran) => ran.this)).toEqual([kept])
+  })
+
   it('names the two rows as the page reads them, for `build` and for the proxy of `dev`', async () => {
     const text = section(await read(PAGE), 'What `build` moves')
     for (const part of [
@@ -181,7 +198,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
   it('leaves each of the ten as written and says each once, with its line, as a warning, and moves the handler of a template that a script copies', () => {
     const warned = fitted.findings.filter((finding) => finding.level === 'warning').map((finding) => tail(finding.what))
     expect([...warned].sort()).toEqual([...LEFT].sort())
-    for (const kept of ['type="importmap"', 'type="speculationrules"', 'href="javascript:void(0)"', `<template><button data-orivon-on="${markerOf([{ event: 'click', window: false, code: 'go()' }])}">t</button><script>window.c = 3</script></template>`, '<div><template shadowrootmode="open"><button onclick="go()">s</button></template></div>', '<svg><script>window.d = 4</script></svg>', 'src="data:text/javascript,1"', 'srcdoc="<script>1</script>"', '<object data="a.svg">', '<embed src="a.svg">']) expect(fitted.text, kept).toContain(kept)
+    for (const kept of ['type="importmap"', 'type="speculationrules"', 'href="javascript:void(0)"', `<template><button onorivon="${markerOf([{ event: 'click', window: false, code: 'go()' }])}">t</button><script>window.c = 3</script></template>`, '<div><template shadowrootmode="open"><button onclick="go()">s</button></template></div>', '<svg><script>window.d = 4</script></svg>', 'src="data:text/javascript,1"', 'srcdoc="<script>1</script>"', '<object data="a.svg">', '<embed src="a.svg">']) expect(fitted.text, kept).toContain(kept)
   })
 
   it('leaves the frames of its row as written and says each: a page in a srcdoc, in a data: address or in a frame inside it as deep as the page says, and what a sandbox without allow-scripts leaves', () => {
@@ -283,13 +300,14 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       '| The code of a `<script>` of an inline `<svg>` | Refused; one that names a file of the site in `href` runs |',
       '| A `<script>` whose address is a `data:` address | Refused |',
       `| An \`<iframe>\` whose page is in its \`srcdoc\`, in a \`data:\` address of its \`src\` or in a frame inside it (up to ${String(FRAME_DEPTH)} deep), and holds a script with its code, an \`on...=\` attribute, a script whose \`src\` is a \`data:\` address, an \`<object>\` or an \`<embed>\` | Refused; under a \`sandbox\` without \`allow-scripts\` no script or handler runs as written and an \`<object>\` or an \`<embed>\` shows; a script that names a file of the site runs, and so does a frame whose \`src\` is a page of the site |`,
-      '| An `<object data>` or an `<embed src>`, the site\'s own file included | Shows nothing; what is written inside the `<object>` is shown in its place; an `<iframe>` or an `<img>` of the same file shows it |'
+      '| An `<object data>` or an `<embed src>`, the site\'s own file included | Shows nothing; what is written inside the `<object>` is shown in its place; an `<iframe>` or an `<img>` of the same file shows it |',
+      "A page's moved handlers are one file, so an attribute the build's Node compiles and a visitor's engine does not parse yet (`using`, measured in WebKit) stops every moved handler of the page in that engine, where the attribute as written would fail alone."
     ]) expect(text, part).toContain(part)
   })
 })
 
 describe('site-policy.md, what no tool says, what runs, and the service worker', () => {
-  it('says the six things a script makes while the page runs, and that neither `build` nor `check` says them', async () => {
+  it('says the seven things a script makes while the page runs, and that neither `build` nor `check` says them', async () => {
     const text = section(await read(PAGE), 'What no tool says')
     for (const part of [
       '| An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |',
@@ -297,6 +315,7 @@ describe('site-policy.md, what no tool says, what runs, and the service worker',
       "| An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |",
       "| Markup of another page of the site put in this one (an include, a swap of the body) | Its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it) |",
       "| `element.onclick` read, in the very script that puts markup in the page (`innerHTML`, a copy of a `<template>`'s content) | `null`: the handler is set before the next script of the page runs, or at the element's first event |",
+      '| HTML the site did not write that a script puts in the page | A moved handler finds its element by the attribute `onorivon`: markup that keeps it runs this page\'s handler of that value, with that element as `this`. A sanitizer removes it with the `on...=` attributes (DOMPurify 3.5.0 with its defaults in the three engines, `setHTML` in Chromium and Firefox), so such HTML goes through one, as it must for the page as written |',
       '| A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |',
       'Nothing in the built folder shows these, so `build` and `check` say neither.'
     ]) expect(text, part).toContain(part)

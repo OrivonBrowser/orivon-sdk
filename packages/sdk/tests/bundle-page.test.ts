@@ -219,7 +219,7 @@ describe('on... attributes', () => {
     const M2 = markerFor(['click', 'count(); return false'])
     expect(fitted.files).toHaveLength(1)
     expect(early?.path).toMatch(/^index\.early\.[0-9a-f]{12}\.js$/)
-    expect(early?.text).toBe(`// The on... attributes of index.html, set on the elements marked data-orivon-on as each is read, and on a copy a script puts in the page when its first event passes.
+    expect(early?.text).toBe(`// The on... attributes of index.html, set on the elements marked onorivon as each is read, and on a copy a script puts in the page when its first event passes.
 (function (rows) {
   // The rows of each marker, and the events the rows of an element are for.
   var byMarker = new Map();
@@ -233,13 +233,14 @@ describe('on... attributes', () => {
   function call (row, target, event) {
     if (row[3].call(target, event) === false) event.preventDefault();
   }
-  // A row of the window (<body onload>) becomes the window's handler when its element is read, as its attribute made it. A row of an element becomes its own event handler,
-  // unless a script of the page set a function already; it is a listener for an element whose property of that name is missing or reads neither null nor a function
-  // (a form's control of that name).
+  // A row of the window (<body onload>) becomes the window's handler when its element is read, as its attribute made it, and only when that element is the document's body
+  // (the <frameset> of a frameset page): any other element that carries the body's marker is given the body's rows of an element and never a handler of the window. A row
+  // of an element becomes its own event handler, unless a script of the page set a function already; it is a listener for an element whose property of that name is missing
+  // or reads neither null nor a function (a form's control of that name).
   function set (row, target) {
     var name = 'on' + row[1];
     if (row[2]) {
-      window[name] = row[3];
+      if (target === document.body) window[name] = row[3];
       return;
     }
     var current = name in target ? target[name] : undefined;
@@ -264,7 +265,7 @@ describe('on... attributes', () => {
   }
   // The rows of one element that carries a marker this file holds: for the events of one type, or every row when none is given.
   function rowsOf (target, type) {
-    var marker = typeof target.getAttribute === 'function' ? target.getAttribute('data-orivon-on') : null;
+    var marker = typeof target.getAttribute === 'function' ? target.getAttribute('onorivon') : null;
     var list = marker === null ? undefined : byMarker.get(marker);
     if (list === undefined) return;
     list.forEach(function (row) {
@@ -285,7 +286,7 @@ describe('on... attributes', () => {
   types.forEach(function (type) { document.addEventListener(type, hear, { capture: true, passive: true }); });
   // Every row of every marked element that is in the page.
   function sweep () {
-    var marked = document.querySelectorAll('[data-orivon-on]');
+    var marked = document.querySelectorAll('[onorivon]');
     for (var i = 0; i < marked.length; i++) rowsOf(marked[i]);
   }
   // The rows of an element a record names as added, and of the marked elements inside it: only what was added is looked at, so the cost of a page read in many steps is
@@ -293,7 +294,7 @@ describe('on... attributes', () => {
   function take (node) {
     rowsOf(node);
     if (node.firstElementChild === null) return;
-    var marked = node.querySelectorAll('[data-orivon-on]');
+    var marked = node.querySelectorAll('[onorivon]');
     for (var i = 0; i < marked.length; i++) rowsOf(marked[i]);
   }
   // The elements a batch of records names as added, each once, and none that another element of the batch holds, since that one's search reaches it.
@@ -328,7 +329,7 @@ count(); return false
     }]
 ]);
 `)
-    expect(fitted.text).toBe(`<head>${tag(early?.path ?? '')}<link rel="stylesheet" href="a.css" media="print" data-orivon-on="${M1}">${LINK}</head><body><button id="go" data-orivon-on="${M2}">Go</button></body>`)
+    expect(fitted.text).toBe(`<head>${tag(early?.path ?? '')}<link rel="stylesheet" href="a.css" media="print" onorivon="${M1}">${LINK}</head><body><button id="go" onorivon="${M2}">Go</button></body>`)
     expect(fitted.findings).toEqual([hint('index.html', words.pageEarlyMoved(2, early?.path ?? ''))])
   })
 
@@ -336,8 +337,8 @@ count(); return false
     const fitted = fitPage('<body><button id="go" onclick="count(); return false">Go</button></body>', 'index.html')
     expect(fitted.files).toHaveLength(1)
     expect(fitted.files[0]?.text).toBe(earlyFile('index.html', [{ marker: markerFor(['click', 'count(); return false']), event: 'click', window: false, code: 'count(); return false' }]))
-    expect(fitted.files[0]?.text.startsWith('// The on... attributes of index.html, set on the elements marked data-orivon-on as each is read, and on a copy a script puts in the page when its first event passes.\n(function (rows) {\n')).toBe(true)
-    expect(fitted.text).toBe(`${LINK}${tag(fitted.files[0]?.path ?? '')}<body><button id="go" data-orivon-on="${markerFor(['click', 'count(); return false'])}">Go</button></body>`)
+    expect(fitted.files[0]?.text.startsWith('// The on... attributes of index.html, set on the elements marked onorivon as each is read, and on a copy a script puts in the page when its first event passes.\n(function (rows) {\n')).toBe(true)
+    expect(fitted.text).toBe(`${LINK}${tag(fitted.files[0]?.path ?? '')}<body><button id="go" onorivon="${markerFor(['click', 'count(); return false'])}">Go</button></body>`)
   })
 
   it('run as the attributes ran: this is the element, event is the event, and return false cancels it', () => {
@@ -362,14 +363,14 @@ count(); return false
     expect(early).toContain(window('load', 'ready()'))
     expect(early).toContain(window('resize', 'r()'))
     expect(early).toContain(`["${markerOf([{ event: 'load', window: true, code: 'ready()' }, { event: 'click', window: false, code: 'c()' }, { event: 'resize', window: true, code: 'r()' }])}", "click", false, function (event) {\nc()\n    }]`)
-    expect(fitted.text.startsWith(`${LINK}${tag(fitted.files[0]?.path ?? '')}<body data-orivon-on="`)).toBe(true)
+    expect(fitted.text.startsWith(`${LINK}${tag(fitted.files[0]?.path ?? '')}<body onorivon="`)).toBe(true)
   })
 
   it('decode the attribute as a browser does, and leave an empty one, a name that is no event, and text in a template that declares a shadow root alone', () => {
     const page = '<body><b onclick="a(&quot;q&quot;)" ONMOUSEOVER=\'b("&amp;")\' onboarding="yes" onkeyup=" "></b><div><template shadowrootmode="open"><i onclick="t()"></i></template></div></body>'
     const fitted = fitPage(page, 'index.html')
     const marker = markerFor(['click', 'a("q")'], ['mouseover', 'b("&")'])
-    expect(fitted.text).toContain(`<b onboarding="yes" onkeyup=" " data-orivon-on="${marker}"></b><div><template shadowrootmode="open"><i onclick="t()"></i></template></div>`)
+    expect(fitted.text).toContain(`<b onboarding="yes" onkeyup=" " onorivon="${marker}"></b><div><template shadowrootmode="open"><i onclick="t()"></i></template></div>`)
     expect(fitted.files[0]?.text).toContain(`["${marker}", "click", false, function (event) {\na("q")\n    }]`)
     expect(fitted.files[0]?.text).toContain(`["${marker}", "mouseover", false, function (event) {\nb("&")\n    }]`)
     const inTemplate = fitPage('<body><template><i onclick="t(&quot;q&quot;)"></i></template></body>', 'index.html')
@@ -379,11 +380,11 @@ count(); return false
   it('keep the handler of a script element beside the move of its text', () => {
     const fitted = fitPage('<script onerror="bad()">run()</script>', 'index.html')
     expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'early'])
-    expect(fitted.text).toBe(`${tag(fitted.files[1]?.path ?? '')}<script src="./${scriptName('index', 'run()')}" data-orivon-on="${markerFor(['error', 'bad()'])}"></script>${LINK}`)
+    expect(fitted.text).toBe(`${tag(fitted.files[1]?.path ?? '')}<script src="./${scriptName('index', 'run()')}" onorivon="${markerFor(['error', 'bad()'])}"></script>${LINK}`)
   })
 
   it('stand where the head ends, whether the page has a </body>, and where the <base> resolves', () => {
-    expect(fitPage('<p onclick="a()">x</p>\n', 'a/p.html').text).toMatch(/^<link rel="orivon-manifest" href="..\/\.well-known\/orivon\.json"><script src="\.\/p\.early\.[0-9a-f]{12}\.js"><\/script><p data-orivon-on="[0-9a-f]{16}">x<\/p>\n$/)
+    expect(fitPage('<p onclick="a()">x</p>\n', 'a/p.html').text).toMatch(/^<link rel="orivon-manifest" href="..\/\.well-known\/orivon\.json"><script src="\.\/p\.early\.[0-9a-f]{12}\.js"><\/script><p onorivon="[0-9a-f]{16}">x<\/p>\n$/)
     expect(fitPage('<base href="/"><p onclick="a()">x</p></body>', 'a/p.html').files.map((file) => file.path)).toEqual([expect.stringMatching(/^p\.early\./)])
   })
 })

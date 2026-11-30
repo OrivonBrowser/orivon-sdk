@@ -16,7 +16,7 @@ Orivon serves each page of a registered site with a header that says where each 
 | `frame-src` | `'self' data: blob:` |
 | `object-src` | `'none'` |
 
-`default-src` is `'self'`. The grants a person gives add servers to `connect-src`, `img-src`, `font-src` and `media-src` and to no other directive, so a script, a style sheet or a frame of another host is never loaded, whatever the manifest declares. `check` reads the first row from the compatibility table; the other rows are as the source of the header reads in the copy the sync records, which no command reads.
+`default-src` is `'self'`. The grants a person gives add servers to `connect-src`, `img-src`, `font-src` and `media-src` and to no other directive. `check` reads the first row from the compatibility table; the others are as the header's source reads in the copy the sync records, which no command reads.
 
 ## What `build` moves
 
@@ -33,7 +33,7 @@ A project with no `build` is fitted by nothing: `check` says each inline script 
 
 ## What `build` leaves, and says
 
-Each of these stays as written and will not run. `build`, `dev` and `check` say it with its line, as a warning unless marked; the last column is what the warning says to do, so follow the warning itself.
+Each of these stays as written and will not run. `build`, `dev` and `check` say it with its line, as a warning unless marked; the last column is what the warning says to do, so follow the warning.
 
 | In the page | Measured under the policy | The warning says |
 |---|---|---|
@@ -47,6 +47,8 @@ Each of these stays as written and will not run. `build`, `dev` and `check` say 
 | A `<script>` whose address is a `data:` address | Refused | write the script in a file of the site and name that file in the src |
 | An `<iframe>` whose page is in its `srcdoc`, in a `data:` address of its `src` or in a frame inside it (up to 8 deep), and holds a script with its code, an `on...=` attribute, a script whose `src` is a `data:` address, an `<object>` or an `<embed>` | Refused; under a `sandbox` without `allow-scripts` no script or handler runs as written and an `<object>` or an `<embed>` shows; a script that names a file of the site runs, and so does a frame whose `src` is a page of the site | write the frame's page in a file of the site and name it in the src, so that build fits it as any page, and show the file in an `<iframe>` or an `<img>` |
 | An `<object data>` or an `<embed src>`, the site's own file included | Shows nothing; what is written inside the `<object>` is shown in its place; an `<iframe>` or an `<img>` of the same file shows it | show the file in an `<iframe>` or an `<img>` |
+
+A page's moved handlers are one file, so an attribute the build's Node compiles and a visitor's engine does not parse yet (`using`, measured in WebKit) stops every moved handler of the page in that engine, where the attribute as written would fail alone.
 
 Three more are left as written, and said:
 
@@ -67,6 +69,7 @@ A script makes these while the page runs:
 | Markup of another page of the site put in this one (an include, a swap of the body) | Its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it) |
 | `element.onclick` read, in the very script that puts markup in the page (`innerHTML`, a copy of a `<template>`'s content) | `null`: the handler is set before the next script of the page runs, or at the element's first event |
 | An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |
+| HTML the site did not write that a script puts in the page | A moved handler finds its element by the attribute `onorivon`: markup that keeps it runs this page's handler of that value, with that element as `this`. A sanitizer removes it with the `on...=` attributes (DOMPurify 3.5.0 with its defaults in the three engines, `setHTML` in Chromium and Firefox), so such HTML goes through one, as it must for the page as written |
 | A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |
 
 Nothing in the built folder shows these, so `build` and `check` say neither.

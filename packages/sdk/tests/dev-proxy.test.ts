@@ -36,6 +36,15 @@ describe('a page of the dev server', () => {
     expect(sources((await page(proxy.port)).text())).toEqual(names)
   })
 
+  it('is passed on with the bytes it came in when a build already fitted it, since the marker of a moved handler is no attribute of code: nothing moves, no file is made', async () => {
+    const built = fitPage(FULL, 'index.html', { form: 'relative' })
+    expect(built.text).toMatch(/ onorivon="[0-9a-f]{16}"/)
+    const { proxy } = await front((_req, res) => { res.writeHead(200, HTML).end(built.text) })
+    const got = await page(proxy.port)
+    expect(got.status).toBe(200)
+    expect(got.text()).toBe(built.text)
+  })
+
   it('is asked for with no compression and no validator, whichever of the four tells a browser is opening a page', async () => {
     const { dev, proxy } = await front((req, res) => { res.writeHead(200, HTML).end(pageWith('x()')) })
     const revalidating = { 'accept-encoding': 'gzip, br', 'if-none-match': '"v1"', 'if-modified-since': 'Wed, 21 Oct 2015 07:28:00 GMT', range: 'bytes=0-9', 'if-range': '"v1"' }

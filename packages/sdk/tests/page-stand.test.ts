@@ -118,9 +118,9 @@ describe('the event after its dispatch', () => {
 describe('the document and the marker', () => {
   it('reads the number a marked element carries, and null from an element that has none', () => {
     const page = new StandPage()
-    expect(page.element(7).getAttribute('data-orivon-on')).toBe('7')
-    expect(page.element().getAttribute('data-orivon-on')).toBeNull()
-    expect(page.element(7).hasAttribute('data-orivon-on')).toBe(true)
+    expect(page.element(7).getAttribute('onorivon')).toBe('7')
+    expect(page.element().getAttribute('onorivon')).toBeNull()
+    expect(page.element(7).hasAttribute('onorivon')).toBe(true)
   })
 
   it('finds every element that carries a number, in the order they were made', () => {
@@ -128,7 +128,7 @@ describe('the document and the marker', () => {
     const first = page.element(1)
     const second = page.element(1)
     page.element(2)
-    expect(page.document.querySelectorAll('[data-orivon-on="1"]')).toEqual([first, second])
+    expect(page.document.querySelectorAll('[onorivon="1"]')).toEqual([first, second])
   })
 
   it('tells the page it has been read to its end, to the listeners of either phase, each once, and not to one that was removed', () => {
@@ -222,14 +222,14 @@ describe('an element that is in the page and one that is not', () => {
   it('is heard by the document, and found by a query, once it has been put in the page', () => {
     const page = new StandPage()
     const apart = page.element(1, { detached: true })
-    expect(page.document.querySelectorAll('[data-orivon-on="1"]')).toEqual([])
+    expect(page.document.querySelectorAll('[onorivon="1"]')).toEqual([])
     const parent = page.element()
     parent.append(apart)
     const heard: unknown[] = []
     page.document.addEventListener('click', (event) => { heard.push(event.target) }, true)
     apart.dispatch('click')
     expect(heard).toEqual([apart])
-    expect(page.document.querySelectorAll('[data-orivon-on="1"]')).toEqual([apart])
+    expect(page.document.querySelectorAll('[onorivon="1"]')).toEqual([apart])
   })
 
   it('has a copy that carries its attributes and nothing it had been given: no listener, no handler property, no place in the page', () => {
@@ -239,13 +239,13 @@ describe('an element that is in the page and one that is not', () => {
     held(original).onclick = () => { ran.push('property') }
     original.addEventListener('click', () => { ran.push('listener') })
     const copy = original.clone()
-    expect(copy.getAttribute('data-orivon-on')).toBe('1')
+    expect(copy.getAttribute('onorivon')).toBe('1')
     expect(copy.rel).toBe('preload')
     expect(held(copy).onclick).toBeNull()
     expect(copy.parentNode).toBeNull()
     copy.dispatch('click')
     expect(ran).toEqual([])
-    expect(page.document.querySelectorAll('[data-orivon-on="1"]')).toEqual([original])
+    expect(page.document.querySelectorAll('[onorivon="1"]')).toEqual([original])
   })
 })
 
@@ -276,8 +276,8 @@ describe('the document and an event of a page\'s own', () => {
     const two = page.element(2)
     const again = page.element(1)
     page.element()
-    expect(page.document.querySelectorAll('[data-orivon-on]')).toEqual([one, two, again])
-    expect(page.document.querySelectorAll('[data-orivon-on="1"]')).toEqual([one, again])
+    expect(page.document.querySelectorAll('[onorivon]')).toEqual([one, two, again])
+    expect(page.document.querySelectorAll('[onorivon="1"]')).toEqual([one, again])
   })
 })
 
@@ -395,7 +395,7 @@ describe('a shadow tree', () => {
     page.document.connect(apart)
     inner.dispatch('click')
     expect(heard).toEqual(['document'])
-    expect(page.document.querySelectorAll('[data-orivon-on]')).toEqual([apart])
+    expect(page.document.querySelectorAll('[onorivon]')).toEqual([apart])
   })
 
   it('gives a tree inside a tree the same: the document reads the outermost host as the target, and a closed tree between hides what is under it', () => {

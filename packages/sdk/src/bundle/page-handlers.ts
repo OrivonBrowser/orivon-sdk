@@ -34,7 +34,7 @@ export function eventOf (attribute: string): string | undefined {
 export const isWindowEvent = (tag: string, event: string): boolean => (tag === 'body' || tag === 'frameset') && WINDOW_EVENTS.has(event)
 
 export interface HandlerRow {
-  /** The value of the `data-orivon-on` attribute of the elements that held it (`markerOf` the rows of one element). */
+  /** The value of the `onorivon` attribute of the elements that held it (`markerOf` the rows of one element). */
   marker: string
   event: string
   window: boolean
@@ -42,8 +42,12 @@ export interface HandlerRow {
   code: string
 }
 
-/** The marker attribute that ties an element to its rows. */
-export const MARKER = 'data-orivon-on'
+/**
+ * The marker attribute that ties an element to its rows. It is named `on...` so that whatever removes the handlers of a page from HTML (a sanitizer, `setHTML`) removes the marker
+ * with them, and it is no event handler: no element has a property of that name, so an engine never compiles it, the policy never refuses it, and `eventOf` takes it for no event, so
+ * that no reader of `on...=` attributes takes it for code.
+ */
+export const MARKER = 'onorivon'
 
 /**
  * The marker of an element that held `rows`, in the order of its attributes: the first 16 hex digits of the SHA-256 of each row's event, whether it is the window's and its code,
