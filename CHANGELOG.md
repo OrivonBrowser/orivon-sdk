@@ -384,6 +384,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The early file of a page holds one comment, its first line, and none of the SDK's own. `build` writes one early file for each page that has `on...=` attributes, a site
+  publishes it and keeps it pinned, and every one carried the same 51 comment lines, about half of its bytes: they are for whoever maintains the SDK. They now stand in
+  `packages/sdk/src/bundle/page-early.ts` as comments of the source, each above the part it explains, and the text the file is made from holds none. The statements are those of
+  before, in the same order and with the same indentation, with nothing minified or renamed; the rows are the site's own code, put in as they were written and never read for
+  comments, so a `//` inside a string of a row and a comment line of a row stay. For a page with one row the file is 7119 bytes where it was 14564. What is frozen moved: the
+  text of the early file, so its name (`<page>.early.<12 hex>.js`) and the `Bundle` line of every built site that has an `on...=` attribute change at the next `build`; the markers
+  do not move, and no template of `init` holds such an attribute, so no frozen CID of a template moved.
 - The early file follows an element's marker when a script changes it, and settles ahead of every listener of the page. A library that morphs a page (idiomorph, morphdom, Turbo's
   morph, htmx's, Alpine's) keeps an element in place and gives it the next page's attributes; the page as written runs the new `onclick` at once and nothing for one that was
   removed, but a fitted page holds the handlers as one marker, `onorivon`, which the file's observer was not told of, so the old handler kept running. Now the observer also
