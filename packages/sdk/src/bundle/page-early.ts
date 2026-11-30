@@ -4,7 +4,8 @@
 // the next script of the page runs, and sets its rows, so the property a script reads is the handler and a listener it adds comes after it; the tag stands ahead of the page's
 // own scripts, so its observer is the first. Its listeners at `readystatechange` and `DOMContentLoaded` are on the window in the capture phase, which a browser runs ahead of
 // every listener of the document in either phase, and so ahead of every listener of the page. Its listener on the document in the capture phase stays too, for what the
-// observer never sees: an element of a shadow tree.
+// observer never sees: an element of a shadow tree. A library that morphs the whole page appends the next page's head scripts, that page's file among them, and morphs the body
+// before the file has loaded: the file remembers that body, and sets the window's rows of its new marker when the file that holds them is handed over.
 import { MARKER, nameInComment, rowList } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 
@@ -19,7 +20,10 @@ import type { HandlerRow } from './page-handlers.ts'
  * as written would leave it: the handler of an event only the old marker names is taken off, whatever holds it, a function a script set included; the code of the new marker is
  * the handler when only it names the event or when it names it with other code, whatever held the property; and an event both name with the same code is left as it is, a
  * handler that took itself off or that a script replaced included. A marker the document holds no rows for names none. On `document.body` the rows of the window follow the same
- * rule on the window; the rules of an element that is added are as above. The file leaves no name on the window, and puts one function on the document, under
+ * rule on the window; the rules of an element that is added are as above. A body whose marker a script changed to one the document holds no rows for is remembered (the
+ * latest such change; a later change of its marker replaces or clears it), and when a file that holds the marker's rows is handed over while that body is still the document's
+ * and carries the marker, each row of the window of that marker becomes the window's handler where the property is empty, so a function a script set since the change stays;
+ * a body that enters the page, and a marker no file ever brings, give none. The file leaves no name on the window, and puts one function on the document, under
  * `Symbol.for('orivon.on')`, by which a later file hands over its rows.
  */
 export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
@@ -157,11 +161,16 @@ export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
       target[name] = null;
     }
   }
+  // The body whose marker a script changed to one the document holds no rows for, with that marker: the latest such change, since any later change of the body's marker
+  // replaces it or clears it. The file that holds the marker's rows may be loaded later (a library that morphs a page appends the next page's head scripts and morphs the body
+  // at once), and hand sets the window's rows then.
+  var lone = null;
   // A script changed the marker of target from before to after, either null or one the document holds no rows for (which names no event). For each event: one only
   // the old marker names is taken off; one only the new names, or both name with other code (the two functions read as different text), has the later code as its handler; one both
   // name with the same code is left as it is, and what was recorded of it is carried to the new marker, so a handler that took itself off or that a script replaced stays so.
   function change (target, before, after) {
     if (before === after) return;
+    if (target === document.body) lone = after !== null && !byMarker.has(after) ? { body: target, marker: after } : null;
     var was = byEvent(before);
     var now = byEvent(after);
     was.forEach(function (row, key) {
@@ -224,10 +233,30 @@ export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
     sweep();
     reading = false;
   }
+  // The remembered body, when a file has handed over the rows of its marker and it is still the document's body and carries the marker: each row of the window of that marker
+  // becomes the window's handler where the property is empty, as its attribute would have made it when the script gave it, and is recorded as any row is; a function a script
+  // set since is later than the attribute and stays. The body is forgotten then, and also when it is no longer the document's body (one that enters the page gets no row of the window).
+  function adopt () {
+    if (lone === null) return;
+    var body = document.body;
+    if (body !== lone.body) {
+      lone = null;
+      return;
+    }
+    var list = byMarker.get(lone.marker);
+    if (list === undefined || body.getAttribute('${MARKER}') !== lone.marker) return;
+    lone = null;
+    list.forEach(function (row) {
+      if (!row[2]) return;
+      var name = 'on' + row[1];
+      keep(body).set(row[0] + ' ' + row[1], null);
+      if (window[name] === null || window[name] === undefined) window[name] = row[3];
+    });
+  }
   // The rows a file hands over: those of a marker the document does not hold are added. Each event of the rows gets its listener on the document, and the two events of the page's
   // reading theirs on the window in the capture phase, where they run ahead of every listener of the document in either phase (both events are fired at the document, whose
   // path holds the window): adding one again does nothing, and puts back what document.open() erased, observing again does nothing new for a document already observed, and
-  // one search of the document sets every row held.
+  // one search of the document sets every row held, after the window's rows of a body a script gave this file's marker.
   function hand (more) {
     var fresh = new Map();
     more.forEach(function (row) {
@@ -245,6 +274,7 @@ export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
     window.addEventListener('readystatechange', settle, true);
     window.addEventListener('DOMContentLoaded', settle, true);
     observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['${MARKER}'], attributeOldValue: true });
+    adopt();
     sweep();
   }
   document[key] = hand;

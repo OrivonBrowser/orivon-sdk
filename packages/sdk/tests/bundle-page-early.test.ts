@@ -60,10 +60,10 @@ describe('the tag of the early file', () => {
   it('stands ahead of the first row of the head when that stands before the first script, and ahead of the first script when that stands before the first row', () => {
     const rowFirst = fitPage(`<head><title>t</title>${PRELOAD}<script src="a.js"></script></head><body></body>`, 'index.html')
     expect(rowFirst.text.indexOf(nameOf(rowFirst))).toBeLessThan(rowFirst.text.indexOf('<link rel="preload"'))
-    expect(rowFirst.text.indexOf('<link rel="preload"')).toBeLessThan(rowFirst.text.indexOf('a.js'))
+    expect(rowFirst.text.indexOf('<link rel="preload"')).toBeLessThan(rowFirst.text.indexOf('src="a.js"'))
     const scriptFirst = fitPage(`<head><title>t</title><script src="a.js"></script>${PRELOAD}</head><body></body>`, 'index.html')
-    expect(scriptFirst.text.indexOf(nameOf(scriptFirst))).toBeLessThan(scriptFirst.text.indexOf('a.js'))
-    expect(scriptFirst.text.indexOf('a.js')).toBeLessThan(scriptFirst.text.indexOf('<link rel="preload"'))
+    expect(scriptFirst.text.indexOf(nameOf(scriptFirst))).toBeLessThan(scriptFirst.text.indexOf('src="a.js"'))
+    expect(scriptFirst.text.indexOf('src="a.js"')).toBeLessThan(scriptFirst.text.indexOf('<link rel="preload"'))
   })
 
   it('stands ahead of a script the build moves out of the page too, which is the page\'s own', () => {
@@ -74,7 +74,7 @@ describe('the tag of the early file', () => {
   it('is not put ahead of what runs nothing: a block of data, an import map, a script in a <template>, or a script of the body, so a head with none of the page\'s scripts ends with it', () => {
     const data = fitPage('<head><script type="application/json">{}</script><script type="importmap">{"imports":{}}</script><template><script src="t.js"></script></template><script src="a.js"></script></head><body><button onclick="go()">b</button></body>', 'index.html')
     expect(data.text.indexOf(nameOf(data))).toBeGreaterThan(data.text.indexOf('<template>'))
-    expect(data.text.indexOf(nameOf(data))).toBeLessThan(data.text.indexOf('a.js'))
+    expect(data.text.indexOf(nameOf(data))).toBeLessThan(data.text.indexOf('src="a.js"'))
     const body = fitPage('<head><title>t</title></head><body><script src="b.js"></script><button onclick="go()">b</button></body>', 'index.html')
     expect(body.text).toBe(`<head><title>t</title>${LINK}${tag(nameOf(body))}</head><body><script src="b.js"></script><button ${MARKED(row('click', 'go()'))}>b</button></body>`)
   })
@@ -93,7 +93,7 @@ describe('the tag of the early file', () => {
     expect(sheet.text.startsWith(`<head>${AHEAD}<link rel="stylesheet" href="a.css">${tag(nameOf(sheet))}<script src="a.js"></script>`)).toBe(true)
     const row = fitPage(`<head>${PRELOAD}<script src="a.js"></script></head><body></body>`, 'index.html', { aheadOfCode: AHEAD })
     expect(row.text.startsWith(`<head>${tag(nameOf(row))}<link rel="preload"`)).toBe(true)
-    expect(row.text.indexOf(AHEAD)).toBeLessThan(row.text.indexOf('a.js'))
+    expect(row.text.indexOf(AHEAD)).toBeLessThan(row.text.indexOf('src="a.js"'))
   })
 
   it('stands at the end of the head for a page that has no head tags, which is ahead of the first element of the body', () => {
@@ -207,7 +207,7 @@ describe('the tag of the early file', () => {
   it('is written where the page resolves when the <base> stands after the first script of the head, which the tag stands ahead of, and where the <base> resolves when it stands before that script', () => {
     const after = fitPage('<head><script src="a.js"></script><base href="/x/"></head><body><img src="a.png" onerror="e()"></body>', 'a/index.html')
     expect(after.files.map((file) => file.path)).toEqual([`a/${nameOf(after)}`])
-    expect(after.text.indexOf(nameOf(after))).toBeLessThan(after.text.indexOf('a.js'))
+    expect(after.text.indexOf(nameOf(after))).toBeLessThan(after.text.indexOf('src="a.js"'))
     const before = fitPage('<head><base href="/x/"><script src="a.js"></script></head><body><img src="a.png" onerror="e()"></body>', 'a/index.html')
     expect(before.files.map((file) => file.path)).toEqual([`x/${nameOf(before)}`])
     expect(before.text.indexOf('<base')).toBeLessThan(before.text.indexOf(nameOf(before)))

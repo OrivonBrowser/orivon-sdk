@@ -304,15 +304,13 @@ describe('the window\'s rows, for the document\'s body', () => {
     expect(hash(body(say('A')), (live, page) => { morph(live, nextBody(page, other)) }, [other])).toBe('B.')
   })
 
-  it('takes the window\'s handler off for a marker the document holds no rows for (/morphbody/, as the review writes it: the next page\'s file is never loaded), and the file handed over after puts no row of the window on a body that was read', () => {
+  it('takes the window\'s handler off for a marker the document holds no rows for (/morphbody/, as the review writes it: the next page\'s file is never loaded), and sets none', () => {
     const other = body(say('B'))
     const { page, letters, markers } = started(body(say('A')))
     const live = page.element(markers[0], { body: true })
     finish(page)
     const stranger = page.element(written(other).markers[0], { detached: true })
     page.script(() => { morph(live, stranger) })
-    page.window.dispatch('hashchange')
-    page.runScript(written(other).early)
     page.window.dispatch('hashchange')
     letters.push('.')
     expect(letters.join('')).toBe('.')
@@ -374,6 +372,122 @@ describe('the window\'s rows, for the document\'s body', () => {
     page.window.dispatch('hashchange')
     letters.push('.')
     expect(letters.join('')).toBe('A.')
+  })
+})
+
+describe('a body morphed before the next page\'s file has loaded (/morphbodylate/)', () => {
+  const next = (more = ''): string => `<body onhashchange="${say('B')}"${more}><p>text</p></body>`
+  const first = `<body onhashchange="${say('A')}"><p>text</p></body>`
+  const markerOf = (html: string): string => written(html).markers[0] ?? ''
+
+  /** The page read with its body, and the body morphed to the marker of `html`, whose file the document does not hold; the file is what a later script tag hands over. */
+  function morphed (html: string): { page: StandPage, letters: string[], live: Stand, file: string | undefined } {
+    const { page, letters, markers } = started(first)
+    const live = page.element(markers[0], { body: true })
+    const stranger = page.element(markerOf(html), { detached: true })
+    finish(page)
+    page.script(() => { morph(live, stranger) })
+    return { page, letters, live, file: written(html).early }
+  }
+
+  it('has the window run each row of the next body when its file is handed over, and nothing between (the rows of the old body are gone)', () => {
+    const html = next(` onresize="${say('Z')}"`)
+    const { page, letters, file } = morphed(html)
+    page.window.dispatch('hashchange')
+    page.window.dispatch('resize')
+    expect(held(page.window).onhashchange).toBeNull()
+    letters.push('/')
+    page.runScript(file)
+    page.window.dispatch('hashchange')
+    page.window.dispatch('resize')
+    letters.push('.')
+    expect(letters.join('')).toBe('/BZ.')
+  })
+
+  it('leaves a function a script set on the window since the morph, and sets the rows whose property is still empty', () => {
+    const html = next(` onresize="${say('Z')}"`)
+    const { page, letters, file } = morphed(html)
+    page.script(() => { held(page.window).onhashchange = () => { letters.push('R') } })
+    page.runScript(file)
+    page.window.dispatch('hashchange')
+    page.window.dispatch('resize')
+    letters.push('.')
+    expect(letters.join('')).toBe('RZ.')
+  })
+
+  it('sets a row once: a handler that took itself off is not set again by a later hand-over', () => {
+    const html = `<body onhashchange="${say('B')}; this.onhashchange = null"><p>text</p></body>`
+    const { page, letters, file } = morphed(html)
+    page.runScript(file)
+    page.window.dispatch('hashchange')
+    page.runScript(written(`<body onhashchange="${say('D')}"><p>text</p></body>`).early)
+    page.window.dispatch('hashchange')
+    letters.push('.')
+    expect(letters.join('')).toBe('B.')
+  })
+
+  it('has the rows of a known marker when the marker changed again before the hand-over, and none from the file that comes after', () => {
+    const known = next().replace(say('B'), say('K'))
+    const { page, letters, live, file } = morphed(next())
+    page.runScript(written(known).early)
+    page.script(() => { live.setAttribute(MARKER, markerOf(known)) })
+    page.runScript(file)
+    page.window.dispatch('hashchange')
+    letters.push('.')
+    expect(letters.join('')).toBe('K.')
+  })
+
+  it('has no row when the marker was taken off again before the hand-over', () => {
+    const { page, letters, live, file } = morphed(next())
+    page.script(() => { live.removeAttribute(MARKER) })
+    page.runScript(file)
+    page.window.dispatch('hashchange')
+    letters.push('.')
+    expect(letters.join('')).toBe('.')
+  })
+
+  it('follows the latest marker: the file of the one it was changed from sets nothing, the file of the one it holds sets its rows', () => {
+    const later = next().replace(say('B'), say('C'))
+    const { page, letters, live, file } = morphed(next())
+    page.script(() => { live.setAttribute(MARKER, markerOf(later)) })
+    page.runScript(file)
+    page.window.dispatch('hashchange')
+    letters.push('/')
+    page.runScript(written(later).early)
+    page.window.dispatch('hashchange')
+    letters.push('.')
+    expect(letters.join('')).toBe('/C.')
+  })
+
+  it('gives no row of the window to a body swapped in whose file is handed over afterwards', () => {
+    const { page, letters, markers } = started(first)
+    page.element(markers[0], { body: true })
+    finish(page)
+    page.script(() => { page.element(markerOf(next()), { body: true }) })
+    page.runScript(written(next()).early)
+    page.window.dispatch('hashchange')
+    letters.push('.')
+    expect(letters.join('')).toBe('A.')
+  })
+
+  it('gives no row to a body swapped in for the one that was morphed, though it carries the marker', () => {
+    const { page, letters, file } = morphed(next())
+    page.script(() => { page.element(markerOf(next()), { body: true }) })
+    page.runScript(file)
+    page.window.dispatch('hashchange')
+    letters.push('.')
+    expect(letters.join('')).toBe('.')
+  })
+
+  it('sets nothing when the file handed over does not hold the marker, and still sets the rows when the file that does comes', () => {
+    const { page, letters, file } = morphed(next())
+    page.runScript(written(`<body onhashchange="${say('D')}"><p>text</p></body>`).early)
+    page.window.dispatch('hashchange')
+    letters.push('/')
+    page.runScript(file)
+    page.window.dispatch('hashchange')
+    letters.push('.')
+    expect(letters.join('')).toBe('/B.')
   })
 })
 
