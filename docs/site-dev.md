@@ -1,6 +1,6 @@
 # Your dev server
 
-For a developer whose Web3site is made by a framework's own build, this page says what `orivon-sdk dev` runs for it, what it prints and what it does not protect.
+For a developer whose Web3site is made by a framework's own build, this page says what `orivon-sdk dev` runs for it, what it prints, what it does not protect and what no tool says of a page that runs.
 
 For a project with a `build` and a `dev` section (`command` starts your dev server, `url` is the `http://` address on this computer where it answers, `port` is where `orivon-sdk dev` itself listens), `orivon-sdk dev [--no-run]` runs your own dev server, hot reload included, behind a proxy that makes its pages run as Orivon runs an installed site. (A project with no build: [cli.md](cli.md#dev).) It prints:
 
@@ -21,6 +21,22 @@ Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops 
 - **It ends** on Ctrl+C or a termination request: the proxy closes, the dev server and all it started are asked to end and, after five seconds, ended; exit 0 once both are gone. When the dev server ends by itself the proxy closes and the exit code is the server's own (1 for a signal); one that ends before it answers is a problem with its code.
 - **No `dev` section** in a project with a build is a problem (exit 1) that names the two keys to add; `init` writes them for the framework it detects. `build` then `preview` need no dev server.
 
+## What no tool says
+
+A script makes these while the page runs:
+
+| At run time | Measured under the policy |
+|---|---|
+| An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |
+| An event fired at a copy of an element (`cloneNode(true)`) that a script never puts in the page | Its `on...=` handler does not run: put the copy in the page first, or set the handler with `addEventListener` |
+| Markup of another page of the site put in this one (an include, a swap of the body, a morph) | Its handler runs where this page holds the very same row; more in [a library that swaps or morphs pages](site-folder-pages.md#a-library-that-swaps-or-morphs-pages) |
+| `element.onclick` read in the very script that puts markup in the page, or in a custom element's `connectedCallback` as the page is read | `null`, and a listener added there runs before the handler; `onclick = null` that script sets on a copy does not stay. To give a copy no handler, set `onclick = null` in a microtask queued after it is in the page, or remove its `onorivon` attribute before |
+| An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |
+| HTML the site did not write that a script puts in the page | A moved handler finds its element by the attribute `onorivon`: markup that keeps it runs this page's handler of that value, with that element as `this`. A sanitizer removes it with the `on...=` attributes (DOMPurify 3.5.0 with its defaults in the three engines, `setHTML` in Chromium and Firefox), so such HTML goes through one: the policy does not refuse `onorivon` |
+| A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |
+
+Nothing in the built folder shows these, so `build` and `check` say neither.
+
 ---
 
-[All docs](../README.md#documentation) · Previous: [<- The commands of a site](cli-site.md)
+[All docs](../README.md#documentation) · Previous: [<- The commands of a site](cli-site.md) · See also: [The policy a page runs under](site-policy.md#the-policy)
