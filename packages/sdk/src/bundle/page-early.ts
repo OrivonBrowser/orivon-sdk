@@ -4,8 +4,9 @@
 // the next script of the page runs, and sets its rows, so the property a script reads is the handler and a listener it adds comes after it; the tag stands ahead of the page's
 // own scripts, so its observer is the first. Its listeners at `readystatechange` and `DOMContentLoaded` are on the window in the capture phase, which a browser runs ahead of
 // every listener of the document in either phase, and so ahead of every listener of the page. Its listener on the document in the capture phase stays too, for what the
-// observer never sees: an element of a shadow tree. A library that morphs the whole page appends the next page's head scripts, that page's file among them, and morphs the body
-// before the file has loaded: the file remembers that body, and sets the window's rows of its new marker when the file that holds them is handed over.
+// observer never sees: an element of a shadow tree. A library that morphs the page appends the next page's head scripts, that page's file among them, and morphs an element, the
+// body among them, before the file has loaded: the file keeps what the element held, and sets its rows of the new marker when the file that holds them is handed over. A change
+// the observer is never told of (an element out of the page, one in a shadow tree) is applied when the file next meets the element.
 import { MARKER, nameInComment, rowList } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 
@@ -78,11 +79,27 @@ const FIXED_TEXT = [
     kept.set(id, null);
     set(row, target, false);
   }`,
-  // The rows of one element that carries a marker the document holds: for the events of one type, or every row when none is given.
+  // The marker each element was last set for, null for none: a change made where no observer is told of it (an element out of the page, one in a shadow tree) is found by the
+  // element carrying another marker than the one it was set for. And what an element held when its marker was changed to one the document holds no rows for: that marker and the
+  // functions its `on...` properties hold then (the window's too, for the document's body). A WeakMap each, as done is, so an element that leaves the page is collected.
+  `  var setFor = new WeakMap();
+  var snaps = new WeakMap();`,
+  // The rows of one element that carries a marker the document holds: for the events of one type, or every row when none is given. First, whatever the marker is, an element set
+  // for another marker than it carries now has the change applied, so it is as its attributes as written leave it before anything else looks at it. The rows of a marker the
+  // element was given before the document held them are put, all at once, as catchUp says, and what the element held is forgotten.
   `  function rowsOf (target, type) {
     var marker = typeof target.getAttribute === 'function' ? target.getAttribute('${MARKER}') : null;
+    var held = setFor.get(target);
+    if (held !== undefined && held !== marker) change(target, held, marker);
     var list = marker === null ? undefined : byMarker.get(marker);
     if (list === undefined) return;
+    setFor.set(target, marker);
+    var snap = snaps.get(target);
+    if (snap !== undefined && snap.marker === marker) {
+      snaps.delete(target);
+      list.forEach(function (row) { catchUp(row, target, snap); });
+      return;
+    }
     list.forEach(function (row) {
       if (type === undefined || (row[1] === type && !row[2])) once(row, target);
     });
@@ -148,16 +165,32 @@ const FIXED_TEXT = [
       target[name] = null;
     }
   }`,
-  // The body whose marker a script changed to one the document holds no rows for, with that marker: the latest such change, since any later change of the body's marker
-  // replaces it or clears it. The file that holds the marker's rows may be loaded later (a library that morphs a page appends the next page's head scripts and morphs the body
-  // at once), and hand sets the window's rows then.
-  `  var lone = null;`,
-  // A script changed the marker of target from before to after, either null or one the document holds no rows for (which names no event). For each event: one only
-  // the old marker names is taken off; one only the new names, or both name with other code (the two functions read as different text), has the later code as its handler; one both
-  // name with the same code is left as it is, and what was recorded of it is carried to the new marker, so a handler that took itself off or that a script replaced stays so.
+  // The functions the `on...` properties of target hold, by name.
+  `  function handlersOf (target) {
+    var found = new Map();
+    for (var name in target) {
+      if (name.indexOf('on') === 0 && typeof target[name] === 'function') found.set(name, target[name]);
+    }
+    return found;
+  }`,
+  // A row of a marker the element was given before the document held its rows, now that it does: put as put does, whatever the property holds, where the property is as it was when
+  // the marker changed (the same function, or empty then and empty now), which the attribute as written replaced at the change; a property a script changed since (another function,
+  // or null where a function was) is left as written. The row is recorded as set either way, so no later search sets it. A row of the window is put for the document's body only.
+  `  function catchUp (row, target, snap) {
+    var name = 'on' + row[1];
+    var owner = row[2] ? window : target;
+    var was = (row[2] ? snap.win : snap.own).get(name);
+    var now = name in owner ? owner[name] : undefined;
+    var id = row[0] + ' ' + row[1];
+    if (typeof now === 'function' ? now === was : was === undefined) put(row, target);
+    else if (!keep(target).has(id)) keep(target).set(id, null);
+  }`,
+  // A script changed the marker of target from before to after, either null or one the document may hold no rows for. For each event: one only the old marker names is taken off; one
+  // only the new names, or both name with other code (the two functions read as different text), has the later code as its handler; one both name with the same code is left as it
+  // is, and what was recorded of it is carried to the new marker, so a handler that took itself off or that a script replaced stays so. The element is then set for the new marker,
+  // and what it held is kept when the document holds no rows for that marker (after the old marker's rows were taken off), or forgotten when it does or when there is none.
   `  function change (target, before, after) {
     if (before === after) return;
-    if (target === document.body) lone = after !== null && !byMarker.has(after) ? { body: target, marker: after } : null;
     var was = byEvent(before);
     var now = byEvent(after);
     was.forEach(function (row, key) {
@@ -179,6 +212,9 @@ const FIXED_TEXT = [
     now.forEach(function (row, key) {
       if (!was.has(key)) put(row, target);
     });
+    setFor.set(target, after);
+    snaps.delete(target);
+    if (after !== null && !byMarker.has(after)) snaps.set(target, { marker: after, own: handlersOf(target), win: target === document.body ? handlersOf(window) : new Map() });
   }`,
   // The changes of a marker a batch of records names, in order: a record's change is from the value it holds (the attribute before it) to the value the next record of the same
   // element holds, or the attribute now for the last one, so changes made one after another in one script (A, B, then A again) are each applied.
@@ -193,8 +229,8 @@ const FIXED_TEXT = [
     }
     steps.forEach(function (step) { change(step[0], step[1], step[2]); });
   }`,
-  // The elements a batch of records names as added, each once, and none that another element of the batch holds, since that one's search reaches it, and then the changes
-  // of a marker, which find an element added and changed in one script with the rows of the marker it has now.
+  // The changes of a marker a batch of records names, first, so an element moved, or added and changed, in one script is as its attributes as written leave it before its rows are
+  // looked at; then the elements the batch names as added, each once, and none that another element of the batch holds, since that one's search reaches it.
   `  function look (records) {
     var added = new Set();
     var changed = false;
@@ -204,10 +240,10 @@ const FIXED_TEXT = [
         if (record.addedNodes[i].nodeType === 1) added.add(record.addedNodes[i]);
       }
     });
+    if (changed) follow(records);
     added.forEach(function (node) {
       if (!added.has(node.parentNode)) take(node);
     });
-    if (changed) follow(records);
   }`,
   // The one observer of the document, for its life: the browser tells it what the parser made, what a script added and each change of a marker, before the next script runs and
   // ahead of any observer the page makes after this file.
@@ -220,30 +256,10 @@ const FIXED_TEXT = [
     sweep();
     reading = false;
   }`,
-  // The remembered body, when a file has handed over the rows of its marker and it is still the document's body and carries the marker: each row of the window of that marker
-  // becomes the window's handler where the property is empty, as its attribute would have made it when the script gave it, and is recorded as any row is; a function a script
-  // set since is later than the attribute and stays. The body is forgotten then, and also when it is no longer the document's body (one that enters the page gets no row of the window).
-  `  function adopt () {
-    if (lone === null) return;
-    var body = document.body;
-    if (body !== lone.body) {
-      lone = null;
-      return;
-    }
-    var list = byMarker.get(lone.marker);
-    if (list === undefined || body.getAttribute('${MARKER}') !== lone.marker) return;
-    lone = null;
-    list.forEach(function (row) {
-      if (!row[2]) return;
-      var name = 'on' + row[1];
-      keep(body).set(row[0] + ' ' + row[1], null);
-      if (window[name] === null || window[name] === undefined) window[name] = row[3];
-    });
-  }`,
   // The rows a file hands over: those of a marker the document does not hold are added. Each event of the rows gets its listener on the document, and the two events of the page's
   // reading theirs on the window in the capture phase, where they run ahead of every listener of the document in either phase (both events are fired at the document, whose
   // path holds the window): adding one again does nothing, and puts back what document.open() erased, observing again does nothing new for a document already observed, and
-  // one search of the document sets every row held, after the window's rows of a body a script gave this file's marker.
+  // one search of the document sets every row held, those of an element a script gave a marker of this file included.
   `  function hand (more) {
     var fresh = new Map();
     more.forEach(function (row) {
@@ -261,7 +277,6 @@ const FIXED_TEXT = [
     window.addEventListener('readystatechange', settle, true);
     window.addEventListener('DOMContentLoaded', settle, true);
     observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['${MARKER}'], attributeOldValue: true });
-    adopt();
     sweep();
   }
   document[key] = hand;
@@ -278,12 +293,14 @@ const FIXED_TEXT = [
  * When a script changes the marker of an element that is in the page (a library that morphs a page gives the element the next page's attributes), each event is as the attributes
  * as written would leave it: the handler of an event only the old marker names is taken off, whatever holds it, a function a script set included; the code of the new marker is
  * the handler when only it names the event or when it names it with other code, whatever held the property; and an event both name with the same code is left as it is, a
- * handler that took itself off or that a script replaced included. A marker the document holds no rows for names none. On `document.body` the rows of the window follow the same
- * rule on the window; the rules of an element that is added are as above. A body whose marker a script changed to one the document holds no rows for is remembered (the
- * latest such change; a later change of its marker replaces or clears it), and when a file that holds the marker's rows is handed over while that body is still the document's
- * and carries the marker, each row of the window of that marker becomes the window's handler where the property is empty, so a function a script set since the change stays;
- * a body that enters the page, and a marker no file ever brings, give none. The file leaves no name on the window, and puts one function on the document, under
- * `Symbol.for('orivon.on')`, by which a later file hands over its rows.
+ * handler that took itself off or that a script replaced included. The changes a batch of records holds are applied before the elements it names as added are set, so an element
+ * moved and changed in one script is as the attributes leave it. An element set for a marker is found carrying another when the file next meets it (it was put back in the
+ * page, or an event passed it in a shadow tree), and the change is applied then. A marker the document holds no rows for names none. On `document.body` the rows of the window
+ * follow the same rule on the window; the rules of an element that is added are as above. An element whose marker a script changed to one the document holds no rows for keeps
+ * that marker and the functions its `on...` properties hold at the change (the window's too, for the body; the latest such change, a later change of its marker replaces or clears
+ * it), and when a file that holds the marker's rows is handed over while the element still carries it, each row is put where the property is as it was at the change, as the
+ * attribute as written replaced it, and left where a script changed it since; a body that enters the page, and a marker no file ever brings, give none. The file leaves no name
+ * on the window, and puts one function on the document, under `Symbol.for('orivon.on')`, by which a later file hands over its rows.
  */
 export function earlyFile (page: string, rows: readonly HandlerRow[]): string {
   return `// The on... attributes of ${nameInComment(page)}, set on each element marked ${MARKER} as it is read or put in the page.

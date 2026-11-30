@@ -5,8 +5,19 @@ import { MARKER } from '../src/bundle/page-handlers.ts'
 import type { HandlerRow } from '../src/bundle/page-handlers.ts'
 import { earlyFile } from '../src/bundle/page-early.ts'
 import { fitPage } from '../src/bundle/page.ts'
-import { PROPERTIES, Stand, StandDocument, StandErrorEvent, WINDOW_PROPERTIES } from './page-stand.ts'
+import { Stand, StandDocument, StandErrorEvent } from './page-stand.ts'
 import type { StandEvent } from './page-stand.ts'
+
+/** The types that an element of the stand has an event handler property for, unless a case takes one away. `focusin` is not one: Chromium and Firefox have no `onfocusin` property. */
+export const PROPERTIES: readonly string[] = [
+  'click', 'dblclick', 'input', 'change', 'submit', 'keydown', 'keyup', 'mouseover', 'mouseenter', 'focus', 'blur', 'toggle', 'scroll', 'load', 'error', 'abort',
+  'loadstart', 'suspend', 'emptied', 'stalled', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'play', 'playing', 'waiting', 'ended'
+]
+
+/** The types the window has an event handler property for, as a page's `<body>` hands them to it. */
+export const WINDOW_PROPERTIES: readonly string[] = [
+  'load', 'error', 'beforeunload', 'unload', 'resize', 'scroll', 'blur', 'focus', 'hashchange', 'message', 'popstate', 'pagehide', 'pageshow', 'storage', 'online', 'offline'
+]
 
 export interface Ran {
   this: unknown
@@ -107,6 +118,21 @@ export class StandPage {
     this.document.checkpoint()
     run()
     this.document.drain()
+  }
+  /** `parent.append(element)` for an element that is in the page: it is moved, and the observers are told of its removal and then of its addition, in one batch. */
+  move (element: Stand, parent: Stand): Stand {
+    const from = element.parentNode
+    parent.append(element)
+    this.document.watch.removed(element, from)
+    this.document.watch.added(element)
+    return element
+  }
+  /** `element.remove()`: the element is out of the page, the observers are told of the removal, and a change of its attributes is told to none until it is put in a page again. */
+  remove (element: Stand): void {
+    const from = element.parentNode
+    element.leave()
+    element.leavePage()
+    this.document.watch.removed(element, from)
   }
   /** `queueMicrotask(task)` in a script of the page: `script` runs it when the script ends. */
   microtask (task: () => void): void { this.document.watch.queue(task) }

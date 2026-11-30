@@ -176,13 +176,13 @@ describe('the early file', () => {
     expect(page.seen).toHaveLength(0)
   })
 
-  it('leaves no name on the window, and keeps what it set in one WeakMap kept by the document, which every early file of the page uses', () => {
+  it('leaves no name on the window, and keeps what it set in the three WeakMaps the first file makes, which every early file of the page uses', () => {
     const page = new StandPage()
     page.runEarly(rows)
     expect(Object.keys(page.window)).toEqual(Object.keys(new StandPage().window))
-    expect(page.weak).toHaveLength(1)
+    expect(page.weak).toHaveLength(3)
     page.runEarly([rowOf('load', RECORD, 9)])
-    expect(page.weak).toHaveLength(1)
+    expect(page.weak).toHaveLength(3)
   })
 })
 
