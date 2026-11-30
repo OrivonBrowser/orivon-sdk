@@ -384,6 +384,21 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- An `on...=` attribute that the HTML parser gave `<body>` or `<html>` from a later tag is said, never half moved. A browser makes one `<body>` and one `<html>`: a second
+  `<body>` or `<html>` tag, or a `<body>` tag written behind content that had already opened the body (a `<p>` or an `<img>` after `</head>`), gives its attributes to the element
+  it made first, and the reader reports such an attribute with its value and no place in the text. `build` took the attribute of a second `<body>` tag into the early file and left
+  its text in the later tag, so in Orivon's engine the parser's merge replaced the handler the file had set with the attribute the policy refuses (Chromium ran nothing; Firefox and
+  WebKit ran it, by the order in which each engine tells the file's observer of the body and merges the tag), and for a `<body>` tag written behind content it skipped the element, moved nothing and said nothing, in `build` and in `check`. Now such
+  an attribute (an event `build` moves, with code) is never moved: no row, no marker for it, the early file as it would be without it. `fitPage`, so `build` and `dev`, gives one
+  warning for the page (`pageLateHandlers`) that names each attribute and its element, says the browser took it from a later tag, so it cannot be moved and the policy refuses it
+  where it stands, and says to write it on the page's first `<body>` tag, or `<html>` tag, ahead of any content; `check` says that warning in place of the problem of a handler a
+  build moves. The other attributes of the element, those with a place, are moved as before, and a page with no such attribute reads byte for byte as before: no `Bundle` line, no
+  frozen CID of a template and no early file moved. The later tag is not found in the source to move the attribute there: the parser gives it no place, and a scan for `<body` meets
+  comments, scripts and strings. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three: a page with `<body>` and then `<body onload>` (`/secondbody/`), the
+  same with a script between the tags (`/secondbodyscript/`) and a page with a `<p>` ahead of its only `<body onload>` tag (`/bodyimplied/`) read `.` (nothing ran, and the tools
+  said so), where `/secondbody/` read `.` in Chromium and `B.` in Firefox and WebKit and the other two `.` in the three, fitted before this entry; a page with `<body onload>` ahead
+  of any content (`/bodyonly/`) reads `B.` in the three, as before. `docs/site-policy.md` and `skills/orivon-web3site/traps.md` are at their size limit and do not list the warning
+  yet.
 - The early file's observer stays for the life of the document, every early file the document loads hands its rows to it, and the file's tag is the first script of the page to
   run. The observer was told of the page while it was read, stopped at `DOMContentLoaded`, and after that a copy had its handler only when its first event passed; and the tag
   stood behind the page's own scripts in the head, so an observer of the page made in one of them was told before the file's (observers are told in the order they were made),
