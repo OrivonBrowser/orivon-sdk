@@ -17,7 +17,7 @@ import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leads
 import type { AddressForm } from './page-head.ts'
 import { readPage } from './page-read.ts'
 import type { PageElement, ReadPage, Span, TemplatedElement } from './page-read.ts'
-import { isDataAddress, isJavascriptAddress, readsCurrentScript, readsImportMeta, scriptAddress, scriptKind } from './page-script.ts'
+import { isDataAddress, isJavascriptAddress, readsCurrentScript, readsImportMeta, repeatedOnScript, scriptAddress, scriptKind, takenOffScript } from './page-script.ts'
 import { applySplices } from './page-splice.ts'
 import type { Splice } from './page-splice.ts'
 
@@ -60,6 +60,8 @@ export interface FittedPage {
   findings: Finding[]
   /** Set when the page already loads `options.placedScript`: it carries what `options.aheadOfCode` would place. */
   holdsPlaced?: true
+  /** Set when the page is left as written because its `<base>` leads outside the site: nothing could be moved, and what moving says of a page it fits is not said. */
+  asWritten?: true
 }
 
 /** The attributes of each element that a browser follows as an address, and so may run when it is a `javascript:` one. */
@@ -122,7 +124,10 @@ function note (state: State, at: number, finding: Finding): void {
   state.found.push({ at, finding })
 }
 
-/** An inline script that runs becomes a file in the folder its addresses resolve against, and its tag takes a `src`. */
+/**
+ * An inline script that runs becomes a file in the folder its addresses resolve against, and its tag takes a `src`. One whose tag writes more than once an attribute the move takes
+ * off (`takenOffScript`) stays as written and is said: a browser keeps the first copy, so a move that took it off would leave the next to be read on the moved tag.
+ */
 function moveScript (state: State, element: PageElement, open: Span): void {
   if (element.attrs.has('src')) return
   const kind = scriptKind(element.attrs)
@@ -136,10 +141,15 @@ function moveScript (state: State, element: PageElement, open: Span): void {
   }
   const body = state.source.slice(open.end, element.close.start)
   if (!state.editable || body.trim() === '') return
+  const repeated = repeatedOnScript(element, kind)
+  if (repeated.length > 0) {
+    note(state, open.start, warning(state.path, words.pageRepeatedScriptAttributes(line, repeated)))
+    return
+  }
   const name = `${state.stem}.inline.${digest(body)}.js`
   state.files.set(`${folderAt(state, open.start)}${name}`, body)
   const edit = tagOf(state, element)
-  for (const attribute of kind === 'classic' ? ['async', 'defer', 'integrity', 'nonce'] : ['integrity', 'nonce']) if (element.attrs.has(attribute)) edit.remove.add(attribute)
+  for (const attribute of takenOffScript(kind)) if (element.attrs.has(attribute)) edit.remove.add(attribute)
   edit.add.push(` src="${fileAddress(name, folderAt(state, open.start), state.form)}"`)
   edit.contentEnd = element.close.start
   if (readsCurrentScript(body)) note(state, open.start, hint(state.path, words.pageCurrentScript(line)))
@@ -415,6 +425,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     text: bom + applySplices(source, splices),
     files: [...state.files].map(([filePath, fileText]) => ({ path: filePath, text: fileText, ...(state.rowFiles.has(filePath) ? { rows: true as const } : {}) })),
     findings: state.found.sort((left, right) => left.at - right.at).map((one) => one.finding),
-    ...(loadsPlacedAt === undefined ? {} : { holdsPlaced: true as const })
+    ...(loadsPlacedAt === undefined ? {} : { holdsPlaced: true as const }),
+    ...(state.editable ? {} : { asWritten: true as const })
   }
 }

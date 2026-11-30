@@ -391,6 +391,31 @@ All notable changes to this repository are recorded here. The format follows
   and set again, reads as untouched), and its item on the same code with the file late says it was opened (`/samecodelate/`, `A.` as written and `AA.` built, in the three engines).
   `docs/site-folder-pages.md` says the same in its paragraph of what is not closed, with what to do (set such a function once the element is back in the page, or with `addEventListener`)
   and the words `onclick = null` that the policy page's "`onclick = null` stays" is read against; the early file is not changed, and the tests hold each case in the stand.
+- A script whose tag writes `async`, `defer`, `integrity` or `nonce` more than once is left in its page and said, `check` gives a problem for an `on...=` attribute written more than once
+  or on a later tag on a page `build` cannot fit, and the Kelvin sign is no `k`. A browser keeps the first copy of an attribute a tag writes more than once and drops the rest. `build`
+  took `async`, `defer`, `integrity` and `nonce` off the tag of an inline script it moved (`async` and `defer` off a classic script only) by the place of the first copy and left the
+  text of the second, which the moved tag then read: `<script defer defer>code</script>` became `<script src="..." defer>`, which runs after the page is read where as written it ran in
+  place (`/deferdup/` read `L.` as written and `I.` built, in Chromium, Firefox and WebKit), and a script with `integrity` written twice never ran, since the second hash is checked
+  against the file (`/integritydup/` read `S.` as written and `.` built, the three alike). No tool said so. Now such a script stays in its tag as written, with no file made and no hint
+  of a move, and `fitPage`, so `build` and `dev`, gives one warning for it (`pageRepeatedScriptAttributes`) with its line and its attributes: that a browser keeps the first copy and drops
+  the rest, that the script was not moved because the next copy would then be the one a browser reads, that it will not run in Orivon, and to remove the other copies, after which
+  `build` moves it. Only a script `build` would have moved is reached: a script with a `src`, with no code, never closed, of a type that is not JavaScript, or on a page `fitPage` cannot
+  fit is as before, and so is a module script with `async` or `defer` written twice, since the move takes neither off a module; a classic script is left for any of the four and a module
+  script for `integrity` or `nonce`. For a built site: a page with such a script builds to another text, the script standing where it was written and no file made for it, so its `Bundle`
+  line moves at the next `build`, and the script that ran late (`/deferdup/`) no longer runs under the policy, as the warning says; every other page reads byte for byte as before, and no
+  template of `init` holds such an attribute. `check` says the same warning, in place of the problem of an inline script, for a page `build` can fit, in a folder with no build and in
+  one a build wrote. The list of the four attributes is `takenOffScript` in `page-script.ts`, which the move and the reader both read, and the reader (`page-read.ts`) notes the repeated
+  names of a `<script>` of HTML in `PageElement.scriptAgain` from the same `duplicate-attribute` offsets, matched in any ASCII case; `repeatedHandlers` answers `on...=` names only, as
+  before. `check` left out of its problems every `on...=` name that `fitPage` says in a warning, a later tag's and a repeated one, and `fitPage` says them for a page it can fit only: a page
+  whose `<base href>` leaves the site is left as written, and on it nobody said a repeated or later-tag attribute, where every other handler of the page is a problem. Now `check` leaves
+  them out only for a page `fitPage` can fit, which its result says (`asWritten`), so a page it cannot fit has a problem for each. The reader lowers the letters A to Z only where it reads
+  a name from the page's text, as the parser does: `toLowerCase` maps the Kelvin sign (U+212A) to `k`, so `onclicK` written twice, an attribute that is no event, was read as a repeated
+  `onclick` and the page's real `onclick` was not moved; now it is, and nothing is said of a repeat. Opened in Chromium, Firefox and WebKit, three rounds each, `/deferdup/`, `/integritydup/`
+  and `/quotename/` fitted by this entry read `.` in the three in every round: the first two keep their script in the page, which no file replaces and the policy refuses, as the warning
+  says (as written they read `L.` and `S.`, and fitted before, `I.` and `.`), and `/quotename/` reads what it read (`A.` as written). Not closed: a quote inside an attribute's name (`x"onclick` written twice beside an `onclick`) is read as a repeated `onclick`,
+  so the real one is left in its tag and said as written more than once (`/quotename/`: `A.` as written, `.` built); `onorivon` written twice by hand keeps the first copy a browser reads,
+  so the handlers of that element are set for no element; `build` does not take the dropped copies out and move the first.
+
 - The page on pages in folders says what a library that swaps or morphs pages does to a moved handler, and the page on what Orivon runs in a page of a site lists the warning for an
   `on...=` attribute written more than once. `docs/site-policy.md` was at the size a page may have (12,267 of the 12,288 bytes), so the last two steps could not say in it what they
   built; the matter moves into `docs/site-folder-pages.md`, which has room. It gains a section, `## A library that swaps or morphs pages`, before what was not measured: the row the
@@ -461,7 +486,8 @@ All notable changes to this repository are recorded here. The format follows
   one warning for the page (`pageRepeatedHandlers`) that names each such attribute with its element and the line of the first, says that a browser keeps the first and drops the rest,
   that it was not moved because the next one would then be the one a browser reads, that the policy refuses it where it stands, and to remove the others, after which `build` moves it.
   `check` says that warning in place of the problem of a handler a build moves, in a folder with no build and, since the first still stands in its tag, in a folder a build wrote, with
-  no problem for it: `check` and `build` give one page the same warning. A first with no code is left as it was, and so is a name that is no event. A first with code is left whatever the
+  no problem for it: `check` and `build` give a page `build` can fit the same warning. A page `build` cannot fit (its `<base href>` leaves the site) is left as written, and `build` says
+  none of this of it, so `check` gives a problem for each such attribute there, a later tag's included, as for every other handler of the page. A first with no code is left as it was, and so is a name that is no event. A first with code is left whatever the
   later copies hold, an empty one included, since an `onclick=""` left in a tag replaced the moved handler (`/dupempty-old/`, no policy: `.` in the three, where `/dupempty/` reads `A.`).
   The text of the dropped copies stays in the page, read by nothing; finding it to remove it is not done. The reader (`page-read.ts`) learns of a repeated name from the parser: for one
   tag, `duplicate-attribute` through `onParseError` with the place where the second name ends, from which it finds the element whose start tag holds the place and the event that ends
@@ -536,7 +562,7 @@ All notable changes to this repository are recorded here. The format follows
   an attribute (an event `build` moves, with code) is never moved: no row, no marker for it, the early file as it would be without it. `fitPage`, so `build` and `dev`, gives one
   warning for the page (`pageLateHandlers`) that names each such attribute of `<body>` or `<html>` and its element, says the browser took it from a later tag, so it cannot be moved and the policy refuses it
   where it stands, and says to write it on the page's first `<body>` tag, or `<html>` tag, ahead of any content; `check` says that warning in place of the problem of a handler a
-  build moves. The other attributes of the element, those with a place, are moved as before, and a page with no such attribute reads byte for byte as before: no `Bundle` line, no
+  build moves, for a page `build` can fit. The other attributes of the element, those with a place, are moved as before, and a page with no such attribute reads byte for byte as before: no `Bundle` line, no
   frozen CID of a template and no early file moved. The later tag is not found in the source to move the attribute there: the parser gives it no place, and a scan for `<body` meets
   comments, scripts and strings. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three: a page with `<body>` and then `<body onload>` (`/secondbody/`), the
   same with a script between the tags (`/secondbodyscript/`) and a page with a `<p>` ahead of its only `<body onload>` tag (`/bodyimplied/`) read `.` (nothing ran, and the tools

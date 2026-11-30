@@ -86,6 +86,15 @@ export const pageRepeatedHandlers = (repeated: readonly RepeatedHandler[]): stri
   const named = listed(repeated.map(({ attribute, element, line }) => `the ${attribute} of <${element}> on ${at(line)}`))
   return `${named} ${one ? 'is' : 'are'} written more than once for the same element, on one tag or again on a later <body> or <html> tag: a browser keeps the first and drops the rest, so ${one ? 'it was' : 'they were'} not moved, since the next one would then be the one a browser reads, and ${one ? 'it' : 'they'} ${NOT_IN_ORIVON}, since the policy of a registered site refuses an on... attribute where it stands: remove the others, and build then moves ${one ? 'it' : 'each'}`
 }
+/**
+ * An inline script whose tag writes more than once an attribute that moving the script takes off its tag (`async` and `defer` of a classic script, `integrity` and `nonce` of either).
+ * A browser keeps the first copy of each, so a move that took the first off and left the next would make the tag of the moved script read the next: a `defer` that delays a script that
+ * ran in place, an `integrity` hash that is not the file's. The script stays in its page as written, which the policy of a registered site refuses.
+ */
+export const pageRepeatedScriptAttributes = (line: number, attributes: readonly string[]): string => {
+  const one = attributes.length === 1
+  return `${at(line)}: ${listed(attributes.map((attribute) => `the ${attribute}`))} of this <script> ${one ? 'is' : 'are'} written more than once on its tag: a browser keeps the first copy and drops the rest, so the script was not moved, since moving it takes the first copy off its tag, and the next would then be the one a browser reads, and it ${NOT_IN_ORIVON}, since the policy of a registered site refuses an inline script: remove the other copies, and build then moves it`
+}
 export const pageUnclosedScript = (line: number): string =>
   `${at(line)}: this <script> is never closed, so no browser runs it and it was left as written: close it with </script>`
 export const pageManifestLinkElsewhere = (line: number, href: string): string =>

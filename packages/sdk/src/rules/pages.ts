@@ -7,7 +7,7 @@ import { fitPage } from '../bundle/page.ts'
 import { compiles, eventOf, isWindowEvent, lateHandlers, repeatedHandlers } from '../bundle/page-handlers.ts'
 import { folderOf, isManifestLink, manifestHref } from '../bundle/page-head.ts'
 import { readPage } from '../bundle/page-read.ts'
-import { scriptKind } from '../bundle/page-script.ts'
+import { repeatedOnScript, scriptKind } from '../bundle/page-script.ts'
 import { PAGE, UTF8 } from '../bundle/tree.ts'
 import { isVisitorFile } from '../bundle/visitor.ts'
 import { isBundled } from '../bundle/walk.ts'
@@ -98,6 +98,8 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
   const source = text.startsWith('﻿') ? text.slice(1) : text
   const page = readPage(source)
   const fit = fitPage(source, path)
+  // What `fitPage` says of a page it fits (a handler or a script left because the text repeats an attribute) is said once, by it; a page it leaves as written says none of it.
+  const fitted = fit.asWritten !== true
   // A build moves what it can, so a folder it wrote that still holds a script was changed after it; for a page it cannot fit, it moves nothing.
   const buildMoves = built && fit.files.length > 0
   const found: Found[] = []
@@ -124,11 +126,13 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
         add('import map', problem(path, words.pageImportMap(line)), open.start)
       } else if ((kind === 'classic' || kind === 'module') && element.close !== undefined) {
         const body = source.slice(open.end, element.close.start)
-        if (body.trim() !== '') add('inline script', problem(path, words.pageInlineScript(line, startOf(body), buildMoves)), open.start)
+        const said = fitted && repeatedOnScript(element, kind).length > 0
+        if (body.trim() !== '' && !said) add('inline script', problem(path, words.pageInlineScript(line, startOf(body), buildMoves)), open.start)
       }
     }
-    // An attribute the page's text gives no place, and one it writes more than once for the element, is said by `fitPage`, once, below; no build moves it, so it is no handler to move.
-    const left = [...lateHandlers(element), ...repeatedHandlers(element)]
+    // An attribute the page's text gives no place, and one it writes more than once for the element, is said by `fitPage`, once, below, for a page it fits; no build moves it, so it is
+    // no handler to move. On a page it leaves as written it says neither, and each is a handler the policy refuses.
+    const left = fitted ? [...lateHandlers(element), ...repeatedHandlers(element)] : []
     for (const [name, value] of element.attrs) {
       if (eventOf(name) !== undefined && value.trim() !== '' && !left.includes(name)) add('handler', problem(path, words.pageHandlerAttribute(line, element.name, name, movedBy(element.name, name, value))), open.start)
     }
@@ -137,7 +141,7 @@ function readFindings (text: string, path: string, built: boolean, otherHostsRef
   for (const element of page.templated) {
     const open = element.open
     if (open === undefined || element.declared) continue
-    const left = repeatedHandlers(element)
+    const left = fitted ? repeatedHandlers(element) : []
     for (const [name, value] of element.attrs) {
       if (eventOf(name) !== undefined && value.trim() !== '' && !left.includes(name)) add('handler', problem(path, words.pageHandlerAttribute(page.lineAt(open.start), element.name, name, movedBy(element.name, name, value))), open.start)
     }
