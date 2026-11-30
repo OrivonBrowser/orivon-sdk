@@ -413,10 +413,10 @@ All notable changes to this repository are recorded here. The format follows
   read before. The file's observer of the marker costs a page the changes of its other attributes little: setting `className` on 1,000 elements 50 times took 1.03 to 1.41 times as
   long with an `on...=` attribute in the page as without in Chromium, 1.09 to 1.18 in Firefox and 1.15 to 1.18 in WebKit (the median of 5 and of 9 runs of that page in two
   calls on a server where the same page with no handler varies by about a quarter from call to call), against 0.69 to 1.06 for the build before this entry. Not closed: an element whose marker the document holds no rows for keeps nothing of
-  its old rows and gets none of the new ones until a file that holds them is handed over, and a body that enters the page after it was read (the next page's, swapped in by a
-  library that visits pages) gets no row of the window. What is frozen moved: the text of the early file, so the name of the file and the `Bundle` line of a built site with a
+  its old rows and gets none of the new ones until a file that holds them is handed over; when that file comes after the change, a function a script had set on the element or
+  on the window before the change stays, where the page as written replaces it with the attribute's handler at the change (the file cannot tell it from a function set since the
+  change, which stays as written too); and a body that enters the page after it was read (the next page's, swapped in by a library that visits pages) gets no row of the window. What is frozen moved: the text of the early file, so the name of the file and the `Bundle` line of a built site with a
   moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-policy.md` needs no new row: the fitted page now does what the page as written does.
-
 - An `on...=` attribute that the HTML parser gave `<body>` or `<html>` from a later tag is said, never half moved. A browser makes one `<body>` and one `<html>`: a second
   `<body>` or `<html>` tag, or a `<body>` tag written behind content that had already opened the body (a `<p>` or an `<img>` after `</head>`), gives its attributes to the element
   it made first, and the reader reports such an attribute with its value and no place in the text. `build` took the attribute of a second `<body>` tag into the early file and left
