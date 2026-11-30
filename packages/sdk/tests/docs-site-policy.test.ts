@@ -190,6 +190,36 @@ describe('site-policy.md, what `build` moves', () => {
     ]) expect(text, part).toContain(part)
     expect(await read('docs/site-dev.md')).toContain('fits each HTML page as `build` does')
   })
+
+  it('says four things a script of the page does with a moved handler, and each is what the stand shows: the property reads as the handler, a listener runs after it, null stays, and window.onload = f replaces <body onload>', async () => {
+    const paragraph = (await read(PAGE)).split('\n').find((line) => line.startsWith('A moved handler is its element')) ?? ''
+    for (const clause of [
+      'A script of the page reads `element.onclick` as the handler',
+      'a listener it adds runs after the handler',
+      '`onclick = null` stays',
+      '`window.onload = f` replaces `<body onload>` as the attribute did'
+    ]) expect(paragraph, clause).toContain(clause)
+    const files = written(`<html><head></head><body onload="siteMark('B')"><button onclick="siteMark('H')">a</button><button onclick="siteMark('x')">b</button></body></html>`)
+    const stand = new StandPage()
+    const letters: string[] = []
+    stand.globals.siteMark = (letter: string): void => { letters.push(letter) }
+    stand.runScript(files.early)
+    stand.element(files.markers[0], { body: true })
+    const first = stand.element(files.markers[1])
+    const second = stand.element(files.markers[2])
+    stand.script(() => {
+      letters.push(typeof (first as unknown as { onclick: unknown }).onclick === 'function' ? 'f' : 'N')
+      first.addEventListener('click', () => { letters.push('L') })
+      ;(second as unknown as { onclick: unknown }).onclick = null
+      ;(stand.window as unknown as { onload: unknown }).onload = () => { letters.push('W') }
+    })
+    stand.readParsed()
+    stand.loaded()
+    first.dispatch('click')
+    second.dispatch('click')
+    stand.window.dispatch('load')
+    expect(letters.join('')).toBe('fHLW')
+  })
 })
 
 describe('site-policy.md, what `build` leaves, and says', () => {
