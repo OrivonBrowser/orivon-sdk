@@ -52,6 +52,24 @@ export const pageObject = (line: number): string =>
   `${at(line)}: this <object> shows nothing in Orivon, and what is written between its tags is shown in its place: the policy of a registered site refuses every <object> and <embed>, the site's own files too, so show the file in an <iframe> or an <img>`
 export const pageEmbed = (line: number): string =>
   `${at(line)}: this <embed> shows nothing in Orivon: the policy of a registered site refuses every <object> and <embed>, the site's own files too, so show the file in an <iframe> or an <img>`
+/** An `on...=` attribute of `<body>` or `<html>` that the page's text gives no place, and the element that holds it. */
+export interface LateHandler {
+  /** `body` or `html`. */
+  element: string
+  /** The attribute's name, such as `onload`. */
+  attribute: string
+}
+/**
+ * `on...=` attributes that a browser took from a later tag of the page and gave to the `<body>` or `<html>` it had made already: a second `<body>` or `<html>` tag, or a `<body>`
+ * tag written behind content that had opened the body. The parser reports such an attribute with its value and no place in the text, so nothing moves it, and the policy of a
+ * registered site refuses it where it stands. The finding names no line, as the attribute has none.
+ */
+export const pageLateHandlers = (late: readonly LateHandler[]): string => {
+  const one = late.length === 1
+  const them = one ? 'it' : 'them'
+  const named = listed(late.map(({ attribute, element }) => `the ${attribute} of <${element}>`))
+  return `${named} ${one ? 'was' : 'were'} written on a later tag of this page (a second <body> or <html> tag, or a <body> tag behind content that had opened the body), so the browser took ${them} from that tag and gave ${them} to the element it had made already, and the page's text has no place for ${them}: ${one ? 'it was' : 'they were'} not moved, and ${one ? 'it' : 'they'} ${NOT_IN_ORIVON}, since the policy of a registered site refuses an on... attribute where it stands, so write ${one ? 'it' : 'each'} on the page's first <body> tag, or <html> tag, ahead of any content`
+}
 export const pageUnclosedScript = (line: number): string =>
   `${at(line)}: this <script> is never closed, so no browser runs it and it was left as written: close it with </script>`
 export const pageManifestLinkElsewhere = (line: number, href: string): string =>
