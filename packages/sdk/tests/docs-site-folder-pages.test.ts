@@ -201,13 +201,15 @@ describe("site-folder-pages.md, Nuxt's router", () => {
 // as words, since the engines' pages are not run by this repository; where the stand shows a sentence cheaply it is asked too, and where a case of the early file's own tests holds it
 // the case is named: `page-early-marker.test.ts` (the table of a morph by event, `a script changes the attributes of an element that stays`; `an event both markers name, with the
 // code the same`; the window's rows for the body, `the window's rows, for the document's body`; a file that comes after the morph, `a body morphed before the next page's file has
-// loaded` and `a marker changed to one the document holds no rows for`) and `page-early-edges.test.ts` (the change a script makes while it runs, taken when it ends).
+// loaded` and `a marker changed to one the document holds no rows for`) and `page-early-edges.test.ts` (the change a script makes while it runs, taken when it ends; a function set
+// after a change no record names, `a function a script sets after a change no record names`; what an element held, compared by value, `what an element held at a change is compared
+// by value`; the same code with the file late, `a marker changed to one whose file comes late`).
 describe('site-folder-pages.md, a library that swaps or morphs pages', () => {
   it('says who it is for, and what was opened, in which engines and with what', async () => {
     const text = await heading(SWAPS)
     for (const part of [
       "For a site that goes from page to page with no load, with a library that swaps a body in, one that morphs the page (idiomorph, morphdom, Turbo's morph, htmx's, Alpine's) or an include of another page's markup, and that writes `on...=` attributes.",
-      "Each line below was opened in Chromium, Firefox and WebKit, the same in all three unless it says, but for the two of what is not closed that say otherwise; the morphs three rounds each, on pages fitted by `build` whose script changes an element's attributes as a morph does."
+      "Each line below was opened in Chromium, Firefox and WebKit, the same in all three unless it says, but for the one of what is not closed that says otherwise; the morphs three rounds each, on pages fitted by `build` whose script changes an element's attributes as a morph does."
     ]) expect(text, part).toContain(part)
   })
 
@@ -332,15 +334,40 @@ describe('site-folder-pages.md, a library that swaps or morphs pages', () => {
     expect(run((live, _stand, marker) => { live.setAttribute(MARKER, marker ?? '') })).toBe('B.')
   })
 
-  it('says what is not closed, each as the record of the change says it', async () => {
+  it('says what is not closed, each as the record of the change says it, and marks as opened in no browser only the one the three engines were not asked', async () => {
     const text = await heading(SWAPS)
     for (const part of [
       "Not closed: a handler the file added as a listener, as it does when the element's property of that name is a form's control, comes behind the page's own listeners after a change;",
       "`document.open()`, a write and `close()` in one script lose the window's rows of the body that was written;",
       'an `onorivon` attribute removed from an element in a subtree that was out of the page is not met until an event passes the element, whose handler is then taken off in time for that event (shown by the SDK\'s tests, opened in no browser);',
       "Firefox keeps a function a script set on the window when the body's attribute is removed, and the file takes it off as Chromium and WebKit do;",
-      "and when the next page's file comes after the change, an event both pages name with the same code is set again where the page as written leaves it alone, so a handler that took itself off comes back and a function a script had set before the morph is replaced (shown by the SDK's tests, opened in no browser)."
+      'what an element held at a change to a marker whose file has not loaded is compared by value, so a function a script set and took off, or took off and set again (the same function), before the file comes reads as untouched and the next page\'s code is set;',
+      "and when the next page's file comes after the change, an event both pages name with the same code is set again where the page as written leaves it alone, so a handler that took itself off (`onclick = null`) comes back and a function a script had set before the morph is replaced.",
+      'A function a script sets on an element after a library changed its attributes while the element was out of the page or in a shadow tree is replaced by the next page\'s code, or taken off where that page does not name the event, when the element is put back or an event passes it: set it once the element is back in the page, or with `addEventListener`.'
     ]) expect(text, part).toContain(part)
+    expect(text.match(/opened in no browser/g), 'one sentence is marked').toHaveLength(1)
+  })
+
+  it('has the stand read what the paragraph tells a developer to do after a change made out of the page: a function set once the element is back stays, and so does a listener added while it was out', () => {
+    const reads = (set: 'before' | 'after' | 'listener'): string => {
+      const { page: stand, letters, markers } = started(`<body><div><button onclick="${say('A')}" ondblclick="${say('D')}">a</button></div><template><button onclick="${say('B')}">b</button></template></body>`)
+      const box = stand.element()
+      const live = box.append(stand.element(markers[0]))
+      finish(stand)
+      stand.script(() => { stand.remove(live) })
+      stand.script(() => { live.setAttribute(MARKER, markers[1] ?? '') })
+      if (set === 'before') stand.script(() => { held(live).onclick = () => { letters.push('R') } })
+      if (set === 'listener') stand.script(() => { live.addEventListener('click', () => { letters.push('L') }) })
+      stand.script(() => { box.append(live) })
+      if (set === 'after') stand.script(() => { held(live).onclick = () => { letters.push('R') } })
+      live.dispatch('click')
+      live.dispatch('dblclick')
+      letters.push('.')
+      return letters.join('')
+    }
+    expect(reads('before')).toBe('B.')
+    expect(reads('after')).toBe('R.')
+    expect(reads('listener')).toBe('BL.')
   })
 })
 
