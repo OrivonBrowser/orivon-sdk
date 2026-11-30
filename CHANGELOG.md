@@ -384,6 +384,35 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The early file follows an element's marker when a script changes it, and settles ahead of every listener of the page. A library that morphs a page (idiomorph, morphdom, Turbo's
+  morph, htmx's, Alpine's) keeps an element in place and gives it the next page's attributes; the page as written runs the new `onclick` at once and nothing for one that was
+  removed, but a fitted page holds the handlers as one marker, `onorivon`, which the file's observer was not told of, so the old handler kept running. Now the observer also
+  watches the marker (`attributes`, `attributeFilter` of that one attribute, `attributeOldValue`, so the page's other attribute changes make no record), and each change of an
+  element in the page is applied as the attributes as written would leave it, event by event: an event only the old marker names has its handler taken off, whatever holds it, a
+  function a script set there included; an event only the new marker names, or both name with other code, has the new code as its handler, whatever held the property; an event
+  both name with the same code is left as it is, so a handler that took itself off, or that a script replaced, stays so. A marker the document holds no rows for names no
+  event. On `document.body` the rows of the window follow the same rule on the window. Changes made one after another in one script (A, B, then A again) are each applied; an
+  event that is fired in the script that morphs sees the change, since the file takes the records not yet told before it looks at the rows of the event; and a row that went in as
+  a listener is taken off with that listener. An element that is added to the page keeps its rule (a function a script set first is left alone), and so does a body that enters
+  the page after it was read (no row of the window): only a change of the marker of an element in the document follows the rule. The file's `readystatechange` and
+  `DOMContentLoaded` listeners are now on the window in the capture phase, where a browser runs them ahead of every listener of the document in either phase, so a
+  `readystatechange` listener the page adds for the capture phase no longer reads `null` first (`/capturersc/` read `NLH.` in Firefox and WebKit and now reads `fHL.`), and
+  `readystatechange` applies the changes of a marker it holds before it searches the document. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three:
+  the review's pages, which as written read `/morph/` `B.`, `/morphoff/` `.`, `/morphimg/` `AB.` and `/morphnew/` `B.`, read `A.`, `A.`, `AA.` and `B.` fitted by the build
+  before this entry and now read what they read as written; `/morphbody/` (the live body takes the next page's `onhashchange` in place) read `A.` and now reads `.`, since that
+  page never loads the next page's early file and a marker the document holds no rows for names no event, where as written it reads `B.`; the same page with the next page's head
+  merged first, as a library that merges the head does (the next page's early file is loaded), reads `B.`. Five pages written for the step read what they read as written: a
+  handler that took itself off and one a script replaced stay so while an event the next element lacks is taken off (`ADR.`), a function a script set and then an attribute that
+  changed (`B.`), A then B then A in one script (`AA.`), the morph and the click in one script (`B.`), and a capture listener of the page on the window (`fHL.`). The pages of
+  the earlier steps (the moments of the early file, the observer's and the marker's pages, the fourteen pages of the prototype, the eleven of the proof project) read what they
+  read before. The file's observer of the marker costs a page the changes of its other attributes little: setting `className` on 1,000 elements 50 times took 1.03 to 1.41 times as
+  long with an `on...=` attribute in the page as without in Chromium, 1.09 to 1.18 in Firefox and 1.15 to 1.18 in WebKit (the median of 5 and of 9 runs of that page in two
+  calls on a server where the same page with no handler varies by about a quarter from call to call), against 0.69 to 1.06 for the build before this entry. Not closed: a script that sets the marker of a body to one whose file is loaded
+  later puts no row of the window on that body, as a body that enters the page after it was read gets none; an element whose marker the document holds no rows for keeps
+  nothing of its old rows and gets none of the new ones until a file that holds them is handed over, which sets an element's rows and not the window's. What is frozen moved:
+  the text of the early file, so the name of the file and the `Bundle` line of a built site with a moved `on...=` attribute change at the next `build` (no template of `init`
+  holds such an attribute). `docs/site-policy.md` needs no new row: the fitted page now does what the page as written does.
+
 - The early file's observer stays for the life of the document, every early file the document loads hands its rows to it, and the file's tag is the first script of the page to
   run. The observer was told of the page while it was read, stopped at `DOMContentLoaded`, and after that a copy had its handler only when its first event passed; and the tag
   stood behind the page's own scripts in the head, so an observer of the page made in one of them was told before the file's (observers are told in the order they were made),
