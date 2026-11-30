@@ -26,6 +26,21 @@ export function scriptKind (attrs: ReadonlyMap<string, string>): ScriptKind {
   return 'data'
 }
 
+/**
+ * The attributes moving an inline script into a file takes off its tag, which the moved tag does not carry: `async` and `defer` of a classic script, which mean nothing on a script written in
+ * the page and would delay the file, and the `integrity` and `nonce` of either kind, which would be checked against the file's text. A module script keeps its `async` and `defer`.
+ */
+export const takenOffScript = (kind: 'classic' | 'module'): readonly string[] => (kind === 'classic' ? ['async', 'defer', 'integrity', 'nonce'] : ['integrity', 'nonce'])
+
+/**
+ * The attributes of a script's tag that the move would take off and that the tag writes more than once, in the order the page writes the second copy. A browser keeps the first copy, so a
+ * move that took it off would leave the next to be read on the moved tag: such a script is never moved, and what it holds is said.
+ */
+export const repeatedOnScript = (element: Pick<PageElement, 'scriptAgain'>, kind: 'classic' | 'module'): string[] => {
+  const taken = takenOffScript(kind)
+  return element.scriptAgain.filter((attribute) => taken.includes(attribute))
+}
+
 /** The attribute that names a script's file and the address it holds, when it has one: `src` for a script of HTML; for one of an `<svg>` the `href`, else the `xlink:href`, as in SVG 2. */
 export function scriptAddress (element: PageElement): { attribute: string, address: string | undefined } {
   const attribute = element.html ? 'src' : element.attrs.has('href') ? 'href' : 'xlink:href'

@@ -423,3 +423,96 @@ describe('check over a page that writes an on...= attribute more than once for a
     expect(out.filter((line) => line.startsWith('warning index.html: ')).map((line) => line.slice('warning index.html: '.length))).toEqual(fitPage(BUTTON_TWICE, 'index.html').findings.filter((finding) => finding.level === 'warning').map((finding) => finding.what))
   })
 })
+
+describe('check over a page that holds a script with an attribute written more than once on its tag', () => {
+  /** The page `check` reads: it holds the link already, so its body tag is line 7 and the line after it is 8. */
+  const HEAD = '<!doctype html>\n<html lang="en">\n<head>\n<title>t</title>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n</head>\n'
+  const onThePage = (out: string[]): string[] => out.filter((line) => /^(?:problem|warning) index\.html/.test(line))
+  const said = (line: number, ...attributes: string[]): string => `warning index.html: ${words.pageRepeatedScriptAttributes(line, attributes)}`
+  const SCRIPT_TWICE = `${HEAD}<body>\n<script defer defer>go()</script>\n</body>\n</html>\n`
+  const OUTSIDE = '<base href="https://elsewhere.example/">'
+  const outside = (page: string): string => page.replace('</head>', `${OUTSIDE}\n</head>`)
+  const baseSaid = `warning index.html: ${words.pageBaseOutside(6, 'https://elsewhere.example/')}`
+
+  it.each([
+    ['defer twice', SCRIPT_TWICE, said(8, 'defer')],
+    ['integrity twice on a module script', SCRIPT_TWICE.replace('<script defer defer>', '<script type="module" integrity="a" integrity="b">'), said(8, 'integrity')],
+    ['nonce and async twice', SCRIPT_TWICE.replace('<script defer defer>', '<script nonce="a" async nonce="b" async>'), said(8, 'nonce', 'async')]
+  ])('says the warning build gives for %s, in a folder with no build, and no problem for the script', async (_name, page, expected) => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), page)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([expected])
+    expect(out.filter((line) => line.includes('written more than once on its tag'))).toHaveLength(1)
+    expect(code).toBe(0)
+  })
+
+  it('says the same warning in a folder a build wrote, whose script the build left, and asks for no build', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'], true)
+    writeFileSync(join(site, 'index.html'), SCRIPT_TWICE)
+    fitTree(site)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([said(8, 'defer')])
+    expect(problems(out)).toEqual([])
+    expect(out.filter((line) => line.includes('run orivon-sdk build again'))).toEqual([])
+    expect(code).toBe(0)
+  })
+
+  it('agrees with build on the page: the warning check says is the one fitPage gives', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), SCRIPT_TWICE)
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(out.filter((line) => line.startsWith('warning index.html: ')).map((line) => line.slice('warning index.html: '.length))).toEqual(fitPage(SCRIPT_TWICE, 'index.html').findings.filter((finding) => finding.level === 'warning').map((finding) => finding.what))
+  })
+
+  it('says the problem of an inline script for a script that is not repeated, and for the one that is on a page build cannot fit', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), `${HEAD}<body>\n<script defer>once()</script>\n</body>\n</html>\n`)
+    const once = await run(root, NO_ENV, 'check')
+    expect(onThePage(once.out)).toEqual([`problem index.html: ${words.pageInlineScript(8, 'once()', false)}`])
+    writeFileSync(join(site, 'index.html'), outside(SCRIPT_TWICE))
+    const left = await run(root, NO_ENV, 'check')
+    expect(onThePage(left.out)).toEqual([`problem index.html: ${words.pageInlineScript(9, 'go()', false)}`, baseSaid])
+    expect(left.out.filter((line) => line.includes('written more than once'))).toEqual([])
+    expect(left.code).toBe(1)
+  })
+})
+
+describe('check over a page build cannot fit, which holds an on...= attribute written more than once or on a later tag', () => {
+  const HEAD = '<!doctype html>\n<html lang="en">\n<head>\n<title>t</title>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n<base href="https://elsewhere.example/">\n</head>\n'
+  const onThePage = (out: string[]): string[] => out.filter((line) => /^(?:problem|warning) index\.html/.test(line))
+  const handler = (line: number, element: string, attribute: string): string => `problem index.html: ${words.pageHandlerAttribute(line, element, attribute, false)}`
+  const baseSaid = `warning index.html: ${words.pageBaseOutside(6, 'https://elsewhere.example/')}`
+
+  it('says a problem for the attribute written twice on one tag, as for every handler of the page, which no build moves', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), `${HEAD}<body>\n<button onclick="A()" onclick="B()">a</button>\n<button onclick="C()">c</button>\n</body>\n</html>\n`)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([handler(9, 'button', 'onclick'), handler(10, 'button', 'onclick'), baseSaid])
+    expect(out.filter((line) => line.includes('is written more than once'))).toEqual([])
+    expect(code).toBe(1)
+  })
+
+  it('says a problem for the attribute a later <body> tag gave, and for the one the first tag holds', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), `${HEAD}<body onload="a()">\n<p>x</p>\n<body onload="b()" onresize="c()">\n</body>\n</html>\n`)
+    const { code, out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([handler(8, 'body', 'onload'), handler(8, 'body', 'onresize'), baseSaid])
+    expect(out.filter((line) => line.includes('written on a later tag'))).toEqual([])
+    expect(code).toBe(1)
+  })
+
+  it('says a problem for the one inside a <template> a script copies', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), `${HEAD}<body>\n<template><i onclick="A()" onclick="B()">t</i></template>\n</body>\n</html>\n`)
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([handler(9, 'i', 'onclick'), baseSaid])
+  })
+
+  it('says the warning and no problem for the same page when its <base> stays in the site, as ever', async () => {
+    const { root, site } = projectOf('vite', ['favicon.svg'])
+    writeFileSync(join(site, 'index.html'), `${HEAD.replace('https://elsewhere.example/', './')}<body>\n<button onclick="A()" onclick="B()">a</button>\n<button onclick="C()">c</button>\n</body>\n</html>\n`)
+    const { out } = await run(root, NO_ENV, 'check')
+    expect(onThePage(out)).toEqual([`problem index.html: ${words.pageHandlerAttribute(10, 'button', 'onclick', false)}`, `warning index.html: ${words.pageRepeatedHandlers([{ element: 'button', attribute: 'onclick', line: 9 }])}`])
+  })
+})

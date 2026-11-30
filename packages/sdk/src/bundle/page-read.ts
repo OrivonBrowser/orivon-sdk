@@ -4,6 +4,7 @@
 import { ErrorCodes, defaultTreeAdapter, parse } from 'parse5'
 import type { DefaultTreeAdapterMap, TreeAdapter } from 'parse5'
 import { LONGEST_EVENT_ATTRIBUTE, eventOf } from './page-handlers.ts'
+import { takenOffScript } from './page-script.ts'
 
 type ParsedNode = DefaultTreeAdapterMap['node']
 type ParsedElement = DefaultTreeAdapterMap['element']
@@ -33,6 +34,12 @@ export interface PageElement {
    * only a later tag gave the element has no span: nothing was written before it.
    */
   again: string[]
+  /**
+   * For a `<script>` of HTML: the names, among those moving an inline script takes off its tag (`takenOffScript` of a classic script, which holds every one), that its start tag writes
+   * more than once, each once, in the order the second copies are written. A browser keeps the first copy and drops the rest, so `attrs` and `spans` hold the first and the text of the
+   * others belongs to nothing. Empty for any other element, and for an `on...=` name, which `again` holds.
+   */
+  scriptAgain: string[]
   /** The start tag; absent on an element the parser made up, such as the `<head>` of a page that has none. */
   open: Span | undefined
   /** The end tag; absent when the page does not write one. */
@@ -108,6 +115,7 @@ function readElement (node: ParsedElement, again: readonly string[]): PageElemen
     attrs,
     spans,
     again: [...again],
+    scriptAgain: [],
     open: open === undefined ? undefined : { start: open.startOffset, end: open.endOffset },
     close: close === undefined ? undefined : { start: close.startOffset, end: close.endOffset },
     anchor: open === undefined ? undefined : anchorOf(node),
@@ -154,15 +162,21 @@ interface Holder {
 /** What can stand just before an attribute name in a start tag: a blank, a `/`, or the quote that closed the value before it when no blank separates them. */
 const BEFORE_NAME = /[\t\n\f\r /"']/
 
+/** The text with the letters A to Z lowered and no other: how the parser lowers the name of an attribute, so the Kelvin sign (U+212A) stays a letter of its own, where `toLowerCase` makes it a `k`. */
+const lowerAscii = (text: string): string => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+
+/** How many characters the longest name has whose second copy the reader notes: an `on...=` attribute, or one that moving a script takes off its tag. */
+const LONGEST_NOTED = Math.max(LONGEST_EVENT_ATTRIBUTE, ...takenOffScript('classic').map((name) => name.length))
+
 /**
- * The `on...=` attribute a start tag writes, in any case, whose name ends at `end` (where the parser reports the second of a name it has already), or undefined. The name starts
- * after a character that can stand ahead of one, and is looked for only as far back as the longest such name goes, so a long run of characters is never walked.
+ * The name, in lower case as the parser reads it, that `accepts` and that a start tag writes ending at `end` (where the parser reports the second of a name it has already), or
+ * undefined. The name starts after a character that can stand ahead of one, and is looked for only as far back as the longest name `accepts` goes, so a long run of characters is never walked.
  */
-function eventEndingAt (source: string, tagStart: number, end: number): string | undefined {
-  for (let start = end - 1; start > tagStart && end - start <= LONGEST_EVENT_ATTRIBUTE; start -= 1) {
+function nameEndingAt (source: string, tagStart: number, end: number, accepts: (name: string) => boolean): string | undefined {
+  for (let start = end - 1; start > tagStart && end - start <= LONGEST_NOTED; start -= 1) {
     if (!BEFORE_NAME.test(source[start - 1] ?? '')) continue
-    const name = source.slice(start, end).toLowerCase()
-    if (eventOf(name) !== undefined) return name
+    const name = lowerAscii(source.slice(start, end))
+    if (accepts(name)) return name
   }
   return undefined
 }
@@ -248,10 +262,15 @@ export function readPage (text: string): ReadPage {
     }
   }
   const byStart = [...elements, ...templated].filter((element) => element.open !== undefined).sort((one, other) => (one.open as Span).start - (other.open as Span).start)
+  const taken = takenOffScript('classic')
   for (const offset of repeatsAt) {
     const element = tagHolding(byStart, offset)
-    const name = element?.open === undefined ? undefined : eventEndingAt(text, element.open.start, offset)
-    if (element !== undefined && name !== undefined && element.attrs.has(name) && !element.again.includes(name)) element.again.push(name)
+    if (element?.open === undefined) continue
+    const script = element.html && element.name === 'script'
+    const name = nameEndingAt(text, element.open.start, offset, (candidate) => eventOf(candidate) !== undefined || (script && taken.includes(candidate)))
+    if (name === undefined || !element.attrs.has(name)) continue
+    const noted = eventOf(name) === undefined ? element.scriptAgain : element.again
+    if (!noted.includes(name)) noted.push(name)
   }
   const named = (name: string): PageElement | undefined => elements.find((element) => element.html && element.name === name)
   const head = named('head')
