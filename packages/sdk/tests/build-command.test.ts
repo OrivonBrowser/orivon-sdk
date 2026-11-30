@@ -316,7 +316,7 @@ describe('build, the lines it prints about the pages', () => {
       bundleLine
     ])
     const page = readFileSync(join(root, 'out/site/index.html'), 'utf8')
-    expect(page).toMatch(/<template><button data-orivon-on="[0-9a-f]{16}">x<\/button><\/template>/)
+    expect(page).toMatch(/<template><button onorivon="[0-9a-f]{16}">x<\/button><\/template>/)
     expect(page).not.toContain('onclick')
     expect(treeOf(join(root, 'out/site')).filter((file) => /\.(early|handlers)\./.test(file))).toHaveLength(1)
   })

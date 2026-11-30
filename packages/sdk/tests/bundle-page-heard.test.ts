@@ -352,7 +352,7 @@ describe('a page with a window row and an element row', () => {
     expect(files.early).toContain('"load", true')
     const stand = new StandPage()
     stand.runScript(files.early)
-    stand.element(files.markers[0])
+    stand.element(files.markers[0], { body: true })
     const button = stand.element(files.markers[1])
     expect(held(button).onclick).toBeNull()
     stand.script(() => undefined)

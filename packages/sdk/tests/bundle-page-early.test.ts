@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { earlyFile } from '../src/bundle/page-early.ts'
 import { markerOf } from '../src/bundle/page-handlers.ts'
 import type { HandlerRow } from '../src/bundle/page-handlers.ts'
-import { fitPage, isFittedFile } from '../src/bundle/page.ts'
+import { fitPage, isFittedFile, isInlineFile } from '../src/bundle/page.ts'
 import { visitorOptions } from '../src/bundle/visitor.ts'
 import { hint } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -23,7 +23,7 @@ const PRELOAD = `<link rel="preload" as="style" href="a.css" onload="this.rel='s
 /** The marker of an element whose attributes are these rows. */
 const row = (event: string, code: string, window = false): Pick<HandlerRow, 'event' | 'window' | 'code'> => ({ event, window, code })
 const MARKER_OF = (...rows: Pick<HandlerRow, 'event' | 'window' | 'code'>[]): string => markerOf(rows)
-const MARKED = (...rows: Pick<HandlerRow, 'event' | 'window' | 'code'>[]): string => `data-orivon-on="${MARKER_OF(...rows)}"`
+const MARKED = (...rows: Pick<HandlerRow, 'event' | 'window' | 'code'>[]): string => `onorivon="${MARKER_OF(...rows)}"`
 /** The row of an element, as the file holds it. */
 const held = (event: string, code: string, window = false): HandlerRow => ({ marker: MARKER_OF(row(event, code, window)), event, window, code })
 
@@ -104,7 +104,7 @@ describe('the tag of the early file', () => {
     const fitted = fitPage(page, 'index.html')
     expect(fitted.files.some((file) => file.path.includes('.early.'))).toBe(false)
     expect(fitted.text).not.toContain('.early.')
-    expect(fitted.text).not.toContain('data-orivon-on')
+    expect(fitted.text).not.toContain('onorivon')
   })
 
   it.each([
@@ -120,7 +120,7 @@ describe('the tag of the early file', () => {
   it('holds an element\'s rows and a window row of the same <body> under one marker', () => {
     const fitted = fitPage('<body onload="start()" onclick="c()"><img src="a.png" onerror="e()"></body>', 'index.html')
     const marker = MARKER_OF(row('load', 'start()', true), row('click', 'c()'))
-    expect(fitted.text).toContain(`<body data-orivon-on="${marker}"><img`)
+    expect(fitted.text).toContain(`<body onorivon="${marker}"><img`)
     expect(textOf(fitted)).toContain(`["${marker}", "load", true,`)
     expect(textOf(fitted)).toContain(`["${marker}", "click", false,`)
   })
@@ -218,8 +218,23 @@ describe('a page fitted again', () => {
     const page = `<head><title>t</title>${PRELOAD}</head><body><img src="a.png" onerror="this.src='b.png'"><button onclick="c()">b</button></body>`
     const once = fitPage(page, 'index.html')
     expect(once.files).toHaveLength(1)
+    expect(once.text.match(/ onorivon="[0-9a-f]{16}"/g)).toHaveLength(3)
+    expect(once.text).not.toContain('data-orivon-on')
     const twice = fitPage(once.text, 'index.html')
     expect(twice).toEqual({ text: once.text, files: [], findings: [] })
+  })
+
+  it('keeps its bytes with an onorivon the source carried on an element that holds no row, which is no attribute of code: nothing moves, nothing is said, no hint counts it', () => {
+    const page = '<body><p onorivon="abc123">x</p><button onclick="go()" onorivon="7">b</button><template shadowrootmode="open"><i onorivon="9"></i></template></body>'
+    const once = fitPage(page, 'index.html')
+    expect(once.text).toContain('<p onorivon="abc123">')
+    expect(once.text).toContain('<i onorivon="9">')
+    expect(once.findings).toEqual([hint('index.html', words.pageEarlyMoved(1, fileOf(once)))])
+    expect(fitPage(once.text, 'index.html')).toEqual({ text: once.text, files: [], findings: [] })
+    const bare = fitPage('<body><p onorivon="abc123">x</p></body>', 'index.html')
+    expect(bare.files).toEqual([])
+    expect(bare.text).toBe(`${LINK}<body><p onorivon="abc123">x</p></body>`)
+    expect(bare.findings).toEqual([])
   })
 
   it('is unchanged by a pass without the visitor page, after one that placed it', () => {
@@ -241,6 +256,18 @@ describe('the files a page is fitted into', () => {
     ['early.0123456789ab.js', false]
   ])('are told by isFittedFile: %s is %s', (path, fitted) => {
     expect(isFittedFile(path)).toBe(fitted)
+  })
+
+  it.each([
+    ['index.inline.0123456789ab.js', true],
+    ['index.early.0123456789ab.js', false],
+    ['notes.inline.html', false],
+    ['notes.inline.early.0123456789ab.js', false],
+    ['notes.inline.inline.0123456789ab.js', true],
+    ['notes.early.inline.0123456789ab.js', true],
+    ['index.inline.0123456789a.js', false]
+  ])('are told apart as moved inline scripts by isInlineFile: %s is %s', (path, inline) => {
+    expect(isInlineFile(path)).toBe(inline)
   })
 
   it('include the early file the page names, whichever form it is written in', () => {

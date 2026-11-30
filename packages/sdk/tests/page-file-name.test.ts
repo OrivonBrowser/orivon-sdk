@@ -29,7 +29,7 @@ function runPage (fitted: FittedPage): { went: number, alerts: string[] } {
   let went = 0
   page.globals.alert = (value: unknown) => { alerts.push(String(value)) }
   page.globals.go = () => { went += 1 }
-  const elements = [...fitted.text.matchAll(/data-orivon-on="([^"]*)"/g)].map((found) => page.element(found[1]))
+  const elements = [...fitted.text.matchAll(/<(body|button)\b[^>]*\bonorivon="([^"]*)"/g)].map((found) => page.element(found[2], { body: found[1] === 'body' }))
   page.runScript(fileOf(fitted))
   page.readParsed()
   elements.at(-1)?.dispatch('click')

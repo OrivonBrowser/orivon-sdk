@@ -295,7 +295,7 @@ describe('a handler of the page for an event a person or a script starts', () =>
     expect(files.early).toBeDefined()
     const page = new StandPage()
     page.runScript(files.early)
-    page.element(files.markers[0])
+    page.element(files.markers[0], { body: true })
     page.script(() => undefined)
     page.window.dispatch('load')
     page.window.dispatch('load')

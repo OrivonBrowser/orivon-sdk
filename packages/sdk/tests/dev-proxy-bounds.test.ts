@@ -526,7 +526,7 @@ describe('a handler inside a template that a script copies, as the proxy says it
   it('is the line of the early file and the one of the templates, the first naming the file as the request wrote the path, and the page without the attribute', async () => {
     const { proxy, lines } = await front((req, res) => { res.writeHead(200, HTML).end(templatesPage(2)) })
     const got = await ask(proxy.port, '/a%20b/', { headers: DOCUMENT })
-    expect(got.text()).toContain(`<template><button data-orivon-on="${markerOf([{ event: 'click', window: false, code: 'go()' }])}">x</button></template>`)
+    expect(got.text()).toContain(`<template><button onorivon="${markerOf([{ event: 'click', window: false, code: 'go()' }])}">x</button></template>`)
     expect(got.text()).not.toContain('onclick')
     const early = fitPage(templatesPage(2), 'a b/index.html', { form: 'relative' }).files.find((one) => /\.early\./.test(one.path))?.path as string
     expect(lines).toEqual([

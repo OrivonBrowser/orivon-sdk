@@ -159,7 +159,7 @@ describe('a handler of the window (<body onbeforeunload>, <body onerror>), which
   /** A page whose <body> holds the row, the element made before the file runs, as the elements of the head are. */
   function windowPage (event: string, code: string): StandPage {
     const page = new StandPage()
-    page.element(1)
+    page.element(1, { body: true })
     page.runEarly([windowRow(event, code)])
     return page
   }
@@ -279,7 +279,7 @@ describe('the file `build` writes, run in the stand', () => {
 describe('the tag of the early file and an <html> or <head> that holds a handler', () => {
   const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
   const earlies = (fitted: ReturnType<typeof fitPage>): number => fitted.files.filter((file) => file.path.includes('.early.')).length
-  const MARKED = (event: string, code: string): string => `data-orivon-on="${markerOf([{ event, window: false, code }])}"`
+  const MARKED = (event: string, code: string): string => `onorivon="${markerOf([{ event, window: false, code }])}"`
 
   it('does not stand before <head>: a script ahead of it would make the parser drop the attributes of the page\'s own <head> tag, so it is the last thing in the head', () => {
     const fitted = fitPage('<html><head onerror="a()" profile="x"><title>t</title></head><body></body></html>', 'index.html')

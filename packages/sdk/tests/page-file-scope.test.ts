@@ -64,7 +64,7 @@ function run (kind: keyof typeof KINDS, first: string, second: string, steps: 1 
   const files = written(how.page(first, second))
   const page = new StandPage()
   globals(page)
-  const elements = files.markers.slice(0, how.elements).map((marker) => page.element(marker))
+  const elements = files.markers.slice(0, how.elements).map((marker) => page.element(marker, { body: kind === 'window' }))
   page.runScript(files.early)
   page.readParsed()
   for (const step of [0, 1] as const) if (step < steps) how.fire(page, elements, step)

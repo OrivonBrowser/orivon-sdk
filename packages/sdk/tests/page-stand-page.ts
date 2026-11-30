@@ -18,13 +18,15 @@ export interface Ran {
   named?: unknown[]
 }
 
-/** What a case may say of an element: its `rel`, the types it has no event handler property for, the types whose property reads another value, by type, and whether it was never put in the page. */
+/** What a case may say of an element: its `rel`, the types it has no event handler property for, the types whose property reads another value, by type, whether it was never put in the page, and whether it is the page's body. */
 export interface ElementOptions {
   rel?: string
   without?: readonly string[]
   shadowed?: Readonly<Record<string, unknown>>
   /** Made and marked, but in no page: an event at it never passes the document, and a query does not find it. */
   detached?: boolean
+  /** The page's `<body>` (the `<frameset>` of a frameset page): `document.body` reads it, and the window's rows are set from it alone. */
+  body?: boolean
 }
 
 /** One page: its document, its window, what each handler recorded in `seen`, and the errors the window was told of. */
@@ -58,11 +60,12 @@ export class StandPage {
       }
     }
   }
-  /** An element of this page: `marker` ties it to the rows with that marker, and none leaves it with no `data-orivon-on`. */
+  /** An element of this page: `marker` ties it to the rows with that marker, and none leaves it with no `onorivon`. */
   element (marker?: number | string, options: ElementOptions = {}): Stand {
     const element = new Stand(options.detached === true ? undefined : this.document, PROPERTIES.filter((type) => options.without?.includes(type) !== true))
     element.rel = options.rel ?? ''
     for (const [type, value] of Object.entries(options.shadowed ?? {})) element.shadow(type, value)
+    if (options.body === true) this.document.body = element
     if (marker === undefined) return options.detached === true ? element : this.document.connect(element)
     if (options.detached === true) {
       element.attributes.set(MARKER, String(marker))

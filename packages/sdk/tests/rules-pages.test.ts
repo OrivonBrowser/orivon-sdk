@@ -95,6 +95,15 @@ describe('the committed trees as written', () => {
     expect(findings({ 'index.html': text }, TARGET, BUILT)).toEqual([inline(8, 'run()', true), handler(9, 'button', 'onclick', true), handler(9, 'button', 'onclick'), ...said])
   })
 
+  it('says nothing of the marker of a built page, for a folder a build wrote or for one it did not: onorivon is named on... and is no handler, so no rule reads it as code', () => {
+    const made = fitPage(page('<button onclick="go()">go</button>\n<template><i onclick="t()"></i></template>\n'), 'index.html')
+    expect(made.text.match(/ onorivon="[0-9a-f]{16}"/g)).toHaveLength(2)
+    const files = { 'index.html': made.text, ...Object.fromEntries(made.files.map((file) => [file.path, file.text])) }
+    expect(findings(files, TARGET, BUILT)).toEqual([])
+    expect(findings(files)).toEqual([])
+    expect(findings({ 'index.html': page('<p onorivon="abc123">x</p>\n<template shadowrootmode="open"><i onorivon="9"></i></template>\n') }, TARGET, BUILT)).toEqual([])
+  })
+
   it('names an on... attribute with its element, its event and its line, on a stylesheet link as well as a button', () => {
     expect(pageRules(over(tree('handlers')))).toEqual([handler(5, 'link', 'onload'), handler(8, 'button', 'onclick'), noLink('index.html')])
     expect(pageRules(over(tree('handlers'), TARGET, BUILT))).toEqual([handler(5, 'link', 'onload', true), handler(8, 'button', 'onclick', true)])

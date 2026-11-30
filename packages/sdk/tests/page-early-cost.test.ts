@@ -39,7 +39,7 @@ function read (text: string, shape: Shape): { scanned: number, attributes: numbe
   }
   page.readParsed()
   const cost = { scanned: work.scanned, attributes: work.read }
-  const marked = page.document.querySelectorAll(`[data-orivon-on="${marker}"]`)
+  const marked = page.document.querySelectorAll(`[onorivon="${marker}"]`)
   return { ...cost, handlers: marked.filter((element) => typeof (element as unknown as { onclick: unknown }).onclick === 'function').length }
 }
 
@@ -70,7 +70,7 @@ describe('the early file, for a page read in many steps', () => {
     root.append(page.element(marker, { detached: true }))
     page.document.connect(root)
     page.script(() => undefined)
-    const marked = page.document.querySelectorAll(`[data-orivon-on="${marker}"]`)
+    const marked = page.document.querySelectorAll(`[onorivon="${marker}"]`)
     expect(marked).toHaveLength(2)
     for (const element of marked) expect(typeof (element as unknown as { onclick: unknown }).onclick).toBe('function')
   })

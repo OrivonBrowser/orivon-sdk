@@ -13,7 +13,7 @@ import { FIXTURES } from './support.ts'
 const scriptName = (text: string): string => `index.inline.${createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)}.js`
 const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
 /** The marker an element gets that held this one row. */
-const marked = (event: string, code: string): string => `data-orivon-on="${markerOf([{ event, window: false, code }])}"`
+const marked = (event: string, code: string): string => `onorivon="${markerOf([{ event, window: false, code }])}"`
 
 describe('text that only looks like a script', () => {
   it('is left alone inside a comment, a template, a textarea, a title, a style and a noscript', () => {
@@ -67,9 +67,9 @@ describe('the shape of the file', () => {
   })
 
   it('takes an attribute out of a tag without gluing what stood beside it, whatever the blanks were', () => {
-    expect(fitPage('<img onerror="e()"src=x>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=x data-orivon-on="[0-9a-f]{16}">$/)
-    expect(fitPage('<img src=a\n  onerror="e()"\n  alt=b\n>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=a\n  alt=b data-orivon-on="[0-9a-f]{16}"\n>$/)
-    expect(fitPage('<p\nonclick="a()"\n>x</p>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><p data-orivon-on="[0-9a-f]{16}"\n>x<\/p>/)
+    expect(fitPage('<img onerror="e()"src=x>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=x onorivon="[0-9a-f]{16}">$/)
+    expect(fitPage('<img src=a\n  onerror="e()"\n  alt=b\n>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=a\n  alt=b onorivon="[0-9a-f]{16}"\n>$/)
+    expect(fitPage('<p\nonclick="a()"\n>x</p>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><p onorivon="[0-9a-f]{16}"\n>x<\/p>/)
     expect(fitPage('<script\n  async\n  nonce="x"\n>run()</script>', 'index.html').text).toMatch(/^<script src="\.\/index\.inline\.[0-9a-f]{12}\.js"\n><\/script><link/)
   })
 

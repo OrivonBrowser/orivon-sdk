@@ -33,7 +33,7 @@ const NOT_COMPOSED = new Set([...FLAT].filter((type) => !['focus', 'blur', 'mous
 export const work = { scanned: 0, read: 0 }
 export const resetWork = (): void => { work.scanned = 0; work.read = 0 }
 
-/** The marker a selector names: `[data-orivon-on]` is any marker (true), `[data-orivon-on="x"]` is x. */
+/** The marker a selector names: `[onorivon]` is any marker (true), `[onorivon="x"]` is x. */
 function markerOfSelector (selector: string): string | true | undefined {
   if (selector === `[${MARKER}]`) return true
   return new RegExp(`^\\[${MARKER}="([^"]*)"\\]$`).exec(selector)?.[1]
@@ -358,6 +358,8 @@ export class StandDocument {
   readonly nodeType = 9
   /** `loading` while the page is read, `interactive` when it has been and `DOMContentLoaded` is told, then `complete`. */
   readyState: 'loading' | 'interactive' | 'complete' = 'loading'
+  /** The page's `<body>`, or its `<frameset>` when it has one: what `document.body` reads. Null until a case names it (`StandPage.element` with `body`). */
+  body: Stand | null = null
   private listeners: Held[] = []
   /** The elements that stand at the top of the page, in order. */
   private readonly top: Stand[] = []
@@ -391,7 +393,7 @@ export class StandDocument {
       if (this.listeners.includes(one)) one.call.call(this as unknown as Stand, event)
     }
   }
-  /** An element that carries the marker `id`, as the page's `data-orivon-on` attribute makes it; several may share one (a clone keeps its attributes). */
+  /** An element that carries the marker `id`, as the page's `onorivon` attribute makes it; several may share one (a clone keeps its attributes). */
   mark (id: number | string, element: Stand): Stand {
     element.attributes.set(MARKER, String(id))
     return this.connect(element)
