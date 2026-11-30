@@ -311,7 +311,7 @@ describe('the handlers of one element', () => {
     const files = written(page)
     const stand = new StandPage()
     stand.runScript(files.early)
-    const button = stand.element(files.markers[0])
+    const button = stand.element(files.markers[0], { unseen: true })
     button.dispatch('click')
     expect(typeof held(button).onclick).toBe('function')
     expect(held(button).ondblclick).toBeNull()
