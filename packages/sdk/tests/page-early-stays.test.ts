@@ -26,7 +26,8 @@ describe('one observer for the document, however many early files it loads', () 
     page.runEarly([rowOf('input', RECORD, 4)])
     expect(page.document.watch.observing()).toBe(1)
     expect(page.weak).toHaveLength(1)
-    expect(page.document.held()).toBe(3 + HEARD.length)
+    expect(page.document.held()).toBe(3)
+    expect(page.window.listening()).toBe(HEARD.length)
   })
 
   it('adds a listener for each event type once, and none for a file that holds only what the document holds', () => {
@@ -186,7 +187,7 @@ describe('readystatechange before the observer is told', () => {
   })
 
   it('is what the stand shows only when it fires the event first, with no listener of the file for it: the page reads null, as it did when the file listened to nothing but the observer', () => {
-    const without = earlyFile('index.html', rows).replace("    document.addEventListener('readystatechange', settle);\n", '')
+    const without = earlyFile('index.html', rows).replace("    window.addEventListener('readystatechange', settle, true);\n", '')
     expect(without).not.toBe(earlyFile('index.html', rows))
     expect(reads(without, { late: true })).toBe('N')
     expect(reads(without, { late: false })).toBe('f')
@@ -205,7 +206,7 @@ describe('readystatechange before the observer is told', () => {
   it('takes the records the observer has not been told of: an element is looked at by the two searches (readystatechange and DOMContentLoaded) and not a third time for its record', () => {
     const text = earlyFile('index.html', rows)
     expect(attributesRead(text)).toBe(2)
-    const keeping = text.replace('    observer.takeRecords();\n', '')
+    const keeping = text.replace('    follow(observer.takeRecords());\n', '')
     expect(keeping).not.toBe(text)
     expect(attributesRead(keeping)).toBe(3)
   })
@@ -247,8 +248,10 @@ describe('a file loaded after document.open()', () => {
     page.loaded()
     page.document.open()
     expect(page.document.held()).toBe(0)
+    expect(page.window.listening()).toBe(0)
     page.runEarly([rowOf('load', RECORD, 2)])
-    expect(page.document.held()).toBe(2 + HEARD.length)
+    expect(page.document.held()).toBe(2)
+    expect(page.window.listening()).toBe(HEARD.length)
     expect(page.document.watch.observing()).toBe(1)
     const element = page.element(1)
     element.dispatch('click')

@@ -27,6 +27,8 @@ export interface ElementOptions {
   detached?: boolean
   /** The page's `<body>` (the `<frameset>` of a frameset page): `document.body` reads it, and the window's rows are set from it alone. */
   body?: boolean
+  /** Put in the page and never told to the observers, as an element of a shadow tree never is: only an event that passes it, or the search of the document, sets its rows. */
+  unseen?: boolean
 }
 
 /** One page: its document, its window, what each handler recorded in `seen`, and the errors the window was told of. */
@@ -41,6 +43,7 @@ export class StandPage {
   private scope: Record<string, unknown> | undefined
   constructor () {
     Object.assign(this.window, { reportError: (error: unknown) => { this.errors.push(error) } })
+    this.document.window = this.window
   }
   /**
    * The global scope of the page as a classic script sees it, which `runScript` runs a file in: a name that a script of the page defines goes here (`page.globals.done =
@@ -66,12 +69,16 @@ export class StandPage {
     element.rel = options.rel ?? ''
     for (const [type, value] of Object.entries(options.shadowed ?? {})) element.shadow(type, value)
     if (options.body === true) this.document.body = element
-    if (marker === undefined) return options.detached === true ? element : this.document.connect(element)
+    if (marker === undefined) return options.detached === true ? element : this.unseen(this.document.connect(element), options)
     if (options.detached === true) {
       element.attributes.set(MARKER, String(marker))
       return element
     }
-    return this.document.mark(marker, element)
+    return this.unseen(this.document.mark(marker, element), options)
+  }
+  private unseen (element: Stand, options: ElementOptions): Stand {
+    if (options.unseen === true) this.document.watch.forget(element)
+    return element
   }
   /** The early file for `rows`, run as the browser runs its script tag. */
   runEarly (rows: readonly HandlerRow[]): void { this.runText(earlyFile('index.html', rows)) }
