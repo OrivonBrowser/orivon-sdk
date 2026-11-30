@@ -1,8 +1,8 @@
-# Pages in folders
+# Pages in folders, and a library that swaps pages
 
-For a developer whose framework writes a second page as `about/index.html` or as `about.html`, and who wants to know what Orivon answers for each address of it.
+For a developer whose framework writes a second page as `about/index.html` or as `about.html`, and who wants to know what Orivon answers for each address of it and what a library that swaps or morphs pages does to a moved `on...=` handler.
 
-Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)), which answers a folder of an installed site with its own `index.html`; no release of Orivon does yet. It holds for what was measured: seven builds, one scaffold of each, with a first page and a second, built on Linux with Node 24.22.3 and opened in Orivon on Linux, through `orivon-sdk preview` and as an installed site. [site-routing.md](site-routing.md) is the table of answers; [site-frameworks.md](site-frameworks.md) says how each framework is built.
+Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)), which answers a folder of an installed site with its own `index.html`; no release of Orivon does yet. It holds for what was measured: seven builds, one scaffold of each, with a first page and a second, built on Linux with Node 24.22.3 and opened in Orivon on Linux, through `orivon-sdk preview` and as an installed site. [site-routing.md](site-routing.md) is the table of answers; [site-frameworks.md](site-frameworks.md) says how each framework is built. [A library that swaps or morphs pages](#a-library-that-swaps-or-morphs-pages) was measured otherwise, as it says.
 
 ## What a page built as a folder shows
 
@@ -63,6 +63,30 @@ Ask for a folder with its closing slash, which reads 200 in both, and write a li
 
 Nuxt's router rewrites a typed `/about/index.html` to `/about` and shows the page (in `preview` and installed). A reload at `/about`, there or after a click on Nuxt's link, goes to `/about/` and shows the page. Built with `NUXT_APP_BASE_URL=./`, `crawlLinks: false` and the route `/about`, which writes `about.html` ([site-frameworks.md](site-frameworks.md#opening-under-a-path)), a reload at `/about` ends on the first page at `/`: Orivon answered the entry and the router put the first page at `/`.
 
+## A library that swaps or morphs pages
+
+For a site that goes from page to page with no load, with a library that swaps a body in, one that morphs the page (idiomorph, morphdom, Turbo's morph, htmx's, Alpine's) or an include of another page's markup, and that writes `on...=` attributes. Each line below was opened in Chromium, Firefox and WebKit, the same in all three unless it says; the morphs three rounds each, on pages fitted by `build` whose script changes an element's attributes as a morph does.
+
+Markup of another page put in this one (an include, a swap of the body, a morph): its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it).
+
+An element a library morphs stays in the page and takes the next page's attributes; in a built page its handlers are one attribute, `onorivon`. Each event is set as the attributes as written would leave it:
+
+| The event is named by | Its handler becomes |
+|---|---|
+| The old page only | None, whatever holds it, a function a script set there included |
+| The new page only, or both with other code | The new page's code, whatever held the property |
+| Both, with the same code | As it is: one that took itself off, or that a script replaced, stays so |
+
+The change takes effect before the next event, and at the latest when the script that morphed ends.
+
+The next page's early file may load after the morph (head scripts appended and not awaited). Until it has, the element keeps none of the old page's handlers and has none of the next page's; then each is set where the property is as it was at the morph, and what a script set since stays. A morph to a page whose early file never loads takes the old handlers off and sets none, where the page as written runs the next page's.
+
+A function the script that morphs sets on the element after the morph, for an event the next page's attribute names, is replaced by the attribute's when that script ends. Set it in a callback that runs once that script has ended, and it stays.
+
+A `<body>` swapped in sets no handler of the window (`onresize`) in the three engines; its attribute as written sets none in Chromium and WebKit and sets the window's handler in Firefox. A body that is morphed follows the rule of an element, on the window.
+
+Not closed: a handler the file added as a listener, as it does when the element's property of that name is a form's control, comes behind the page's own listeners after a change; `document.open()`, a write and `close()` in one script lose the window's rows of the body that was written; an `onorivon` attribute removed from an element in a subtree that was out of the page is not met until an event passes the element, whose handler is then taken off in time for that event; Firefox keeps a function a script set on the window when the body's attribute is removed, and the file takes it off as Chromium and WebKit do; and when the next page's file comes after the change, an event both pages name with the same code is set again where the page as written leaves it alone, so a handler that took itself off comes back and a function a script had set before the morph is replaced.
+
 ## What was not measured
 
 - A release of Orivon: none answers a folder with its own `index.html`. Only the Orivon this SDK is synced to was run.
@@ -74,6 +98,7 @@ Nuxt's router rewrites a typed `/about/index.html` to `/about` and shows the pag
 - Opening the site by `ipfs://` or a name.
 - A typed `/about?x=1`: the move that keeps the query was seen by `fetch('/about?x=1')` only.
 - Another version of a framework, another scaffold, and a framework not named above.
+- A library itself, and Orivon, for [a library that swaps or morphs pages](#a-library-that-swaps-or-morphs-pages): its pages were opened in Chromium, Firefox and WebKit, and change an element's attributes with a script, as a morph does.
 
 ---
 
