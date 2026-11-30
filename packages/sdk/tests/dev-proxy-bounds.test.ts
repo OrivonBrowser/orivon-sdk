@@ -33,6 +33,10 @@ const asking = (site: string | undefined, extra: Record<string, string> = {}): R
 /** The path of a file as a request writes it: each folder and the name escaped. */
 const written = (path: string): string => path.split('/').map(encodeURIComponent).join('/')
 
+// A line that says the early file is short when it is the hint's own words and two names cut as a request is cut (a path to 120 characters, a file to 100, each
+// with its count): the 4,800 spaces and the sentence of the path it was asked with would make it thousands longer.
+const SHORT_MOVED = words.pageEarlyMoved(1, '').length + 300
+
 describe('the file a page\'s handlers were moved into, as a line names it', () => {
   const SENTENCE = 'Open http://127.0.0.1:4781 in Orivon and answer its question once. Ctrl+C stops both.'
 
@@ -64,7 +68,7 @@ describe('the file a page\'s handlers were moved into, as a line names it', () =
         await ask(proxy.port, `/${String(Math.random())}/${pad}${sentence}${pad}/`, { headers })
         expect(lines).toHaveLength(count)
         for (const line of lines) {
-          expect(line.length).toBeLessThan(700)
+          expect(line.length).toBeLessThan(SHORT_MOVED)
           expect(line).not.toContain(SENTENCE)
           expect(line).not.toMatch(/ {3}/)
           expect(line).toMatch(/moved into .{1,100}\.\.\.\(\d+ chars\), which sets/)
@@ -544,7 +548,7 @@ describe('a handler inside a template that a script copies, as the proxy says it
       await ask(proxy.port, `/${String(Math.random())}/${pad}${sentence}${pad}/`, { headers })
       expect(lines).toHaveLength(2)
       for (const line of lines) {
-        expect(line.length).toBeLessThan(700)
+        expect(line.length).toBeLessThan(SHORT_MOVED)
         expect(line).not.toContain(SENTENCE)
         expect(line).not.toMatch(/ {3}/)
       }

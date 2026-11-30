@@ -356,9 +356,9 @@ All notable changes to this repository are recorded here. The format follows
   directives as the sync recorded their source), what `build` and `dev` move (an inline script, an `on...=` attribute), what they leave as written and say (an import map,
   a `javascript:` address, speculation rules, an `on...=` attribute or a script inside a `<template>`, the text of an `<svg>` script, a `data:` script, a `srcdoc` frame that
   holds a script, an `<object>` and an `<embed>`, a `<base>` outside the site) with what each warning says to do, what no tool says (an `on...=` attribute in markup a script
-  writes, a dynamic `import()` of a `blob:` or a `data:` address), what runs, and that a service worker of the site's own file works. Each row is as it was opened in
-  headless Chromium, Firefox and WebKit, as written and under the policy of a registered site with no grant; the service worker was also opened in Orivon. The page says what
-  was not measured: Orivon itself for the refusals, a release, Windows and macOS, a PDF in a frame, a wider service worker scope. A test holds it against the code: every
+  writes, a dynamic `import()` of a `blob:` or a `data:` address), and what runs. Each row is as it was opened in
+  headless Chromium, Firefox and WebKit, as written and under the policy of a registered site with no grant. The page says what
+  was not measured: Orivon itself for the refusals, a release, Windows and macOS, a PDF in a frame. A test holds it against the code: every
   warning of `build` that starts `page` is named or left out with a reason, the ten things `fitPage` leaves and the two it moves are asked of `fitPage`, the levels of `check`
   of the command, and the policy's lines of the source the sync recorded. The README lists it and counts twenty-five developer pages; `docs/site-checking.md` points at it
   in place of its paragraph on what `build` leaves, and `docs/cli-site.md` and the `orivon-web3site` skill link it. No command and no word it prints changed.
@@ -384,6 +384,19 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The page on what Orivon runs in a page of a site says what the early file does now, the page on publishing holds the service worker, and the hint of the early file says one thing more.
+  `docs/site-policy.md`: the file runs ahead of the page's own scripts (the visitor page's two run ahead of it), where it said the first script of the page to run; the three engines
+  answered alike unless a row says; the row of another page's markup names a morph (an element a library morphs loses its own handlers and takes the next page's the same way); the
+  row of HTML the site did not write says the policy does not refuse `onorivon`, so such HTML goes through a sanitizer; a paragraph says what the observer that stays costs (1,000
+  elements added and removed one by one took 4 to 5 times as long in the three engines, on a loaded server) and that a page that sets its handlers with `addEventListener` and
+  writes no `on...=` attribute has no early file; and a row says the warning of an `on...=` attribute of a second `<body>` or `<html>` tag, or of a `<body>` tag behind content
+  that had opened the body, which `build`, `dev` and `check` say with no line and which no page named before. The section on a service worker, with its two lines of what was
+  not measured, moved to `docs/site-publishing.md` as `## A service worker` after `## An update`, and the policy page links it from What runs; with it the policy page stays under its
+  size limit. The hint of the early file (`pageEarlyMoved`) has one more clause: an `onorivon` attribute in HTML a script puts in the page runs this page's handler of that value, so
+  HTML the site did not write goes through a sanitizer first; the frozen words moved with it, and a test holds the clause against the page's own sentence. The tests of the service
+  worker moved to those of the publishing page, the row of the later tag is held against the warning's words, `fitPage` and `check`, and the header of the stay test of the early
+  file says an engine agrees with the stand on `document.open()`. The skill's traps page is at its size limit and has no row for a morph or for a later `<body>` tag yet. No other
+  word a command prints changed.
 - The early file follows an element's marker when a script changes it, and settles ahead of every listener of the page. A library that morphs a page (idiomorph, morphdom, Turbo's
   morph, htmx's, Alpine's) keeps an element in place and gives it the next page's attributes; the page as written runs the new `onclick` at once and nothing for one that was
   removed, but a fitted page holds the handlers as one marker, `onorivon`, which the file's observer was not told of, so the old handler kept running. Now the observer also
@@ -416,7 +429,7 @@ All notable changes to this repository are recorded here. The format follows
   its old rows and gets none of the new ones until a file that holds them is handed over; when that file comes after the change, a function a script had set on the element or
   on the window before the change stays, where the page as written replaces it with the attribute's handler at the change (the file cannot tell it from a function set since the
   change, which stays as written too); and a body that enters the page after it was read (the next page's, swapped in by a library that visits pages) gets no row of the window. What is frozen moved: the text of the early file, so the name of the file and the `Bundle` line of a built site with a
-  moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-policy.md` needs no new row: the fitted page now does what the page as written does.
+  moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-policy.md` names a morph in its row of another page's markup (the entry above).
 - An `on...=` attribute that the HTML parser gave `<body>` or `<html>` from a later tag is said, never half moved. A browser makes one `<body>` and one `<html>`: a second
   `<body>` or `<html>` tag, or a `<body>` tag written behind content that had already opened the body (a `<p>` or an `<img>` after `</head>`), gives its attributes to the element
   it made first, and the reader reports such an attribute with its value and no place in the text. `build` took the attribute of a second `<body>` tag into the early file and left
@@ -430,10 +443,10 @@ All notable changes to this repository are recorded here. The format follows
   comments, scripts and strings. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three: a page with `<body>` and then `<body onload>` (`/secondbody/`), the
   same with a script between the tags (`/secondbodyscript/`) and a page with a `<p>` ahead of its only `<body onload>` tag (`/bodyimplied/`) read `.` (nothing ran, and the tools
   said so), where `/secondbody/` read `.` in Chromium and `B.` in Firefox and WebKit and the other two `.` in the three, fitted before this entry; a page with `<body onload>` ahead
-  of any content (`/bodyonly/`) reads `B.` in the three, as before. `docs/site-policy.md` and `skills/orivon-web3site/traps.md` are at their size limit and do not list the warning
-  yet.
-- The early file's observer stays for the life of the document, every early file the document loads hands its rows to it, and the file's tag is the first script of the page to
-  run. The observer was told of the page while it was read, stopped at `DOMContentLoaded`, and after that a copy had its handler only when its first event passed; and the tag
+  of any content (`/bodyonly/`) reads `B.` in the three, as before. `skills/orivon-web3site/traps.md` is at its size limit and does not list the warning yet; `docs/site-policy.md`
+  lists it in a row of what `build` leaves.
+- The early file's observer stays for the life of the document, every early file the document loads hands its rows to it, and the file's tag is the first of the page's own scripts to
+  run (with the default visitor page its two scripts run ahead of it, and neither adds an observer or a `readystatechange` listener ahead of the file). The observer was told of the page while it was read, stopped at `DOMContentLoaded`, and after that a copy had its handler only when its first event passed; and the tag
   stood behind the page's own scripts in the head, so an observer of the page made in one of them was told before the file's (observers are told in the order they were made),
   and a `readystatechange` listener of the page ran before the file's. Now the first early file of a document makes one `MutationObserver` on the document (`childList`,
   `subtree`) and puts on the document, under `Symbol.for('orivon.on')`, the function by which a later file hands over its rows (a later version whose function takes anything
@@ -444,9 +457,11 @@ All notable changes to this repository are recorded here. The format follows
   elements, and sets every row the document holds. A copy a script puts in the page has its handlers when that script ends. The tag stands right ahead of the first classic or
   module `<script>` of the page's own in the head (an inline script `build` moved to a file counts; an import map, speculation rules, a data block and a script in a
   `<template>` or in the body do not), or right ahead of the first element of the head that holds a handler, whichever comes first, else at the end of the head. A
-  `<meta charset>`, a meta policy, a `<noscript>`, a `<template>` and the tags of the visitor page stand ahead of it where a script comes first, and a `<base>` ahead of the
-  first script is ahead of the tag with the file's address following it as before; a `<base>` behind the first script is now behind the tag, so the file is the page's own
-  address and no longer the base's. Where a handler comes before the first script, as a `<link rel="preload" onload>` does, the tag stands ahead of it and so ahead of the
+  `<meta charset>`, a meta policy, a `<noscript>`, a `<template>` and the tags of the visitor page stand ahead of it when they are written ahead of the page's first head script,
+  and one written behind that script has the tag ahead of it. For a `<meta charset>` written behind a head script that means the tag moves it later in the file: in the review's
+  page from byte 991 to byte 1043, past the 1,024 bytes a browser scans for it. It matters only where the server sends no charset with the page, and Orivon sends
+  `text/html; charset=utf-8` for a site's `.html` files. A `<base>` ahead of the first script is ahead of the tag with the file's address following it as before; a `<base>`
+  behind the first script is now behind the tag, so the file is the page's own address and no longer the base's. Where a handler comes before the first script, as a `<link rel="preload" onload>` does, the tag stands ahead of it and so ahead of the
   visitor page's tags, as it did. Opened in Chromium, Firefox and WebKit, three rounds each, the same in all three, the pages of the review of the early file, which as written
   read `fHL.` (`/ins/`: `HL.`): `/rsc/` (a `readystatechange` listener of the page, for an element no script follows) read `fHL.` `NLH.` `NLH.` before this entry and now reads
   `fHL.`; `/mo/` (an observer of the page made ahead of the file) `NLH.` and now `fHL.`; `/after/` (copies of a template put in the page after it was read, the second given
@@ -468,8 +483,8 @@ All notable changes to this repository are recorded here. The format follows
   before the handler (`/ce/`). To give a copy no handler, set `onclick = null` in a microtask queued after the copy is in the page, or remove its `onorivon` attribute
   before. What is frozen moved: the text of the early file, so the `Bundle` line of a built site with a moved `on...=` attribute changes at the next `build` (the markers
   and the names do not move, and no template of `init` holds such an attribute), the words of the hint of the early file (`pageEarlyMoved`: "when that script ends" where it
-  said "at its first event"), and the place of the tag in a page with a script in its head. `document.open()` is shown by the test stand only; no engine was asked. `docs/site-policy.md` says the first
-  script of the page, the two moments that remain with the two ways to give a copy no handler, and the body swapped in, in the row of what `build` moves, the paragraph under
+  said "at its first event"), and the place of the tag in a page with a script in its head. `document.open()` is shown by the test stand, and an engine call agrees (`/opened/`: the observer kept and the capture listeners erased, in the three engines).
+  `docs/site-policy.md` says that the file runs ahead of the page's own scripts, the two moments that remain with the two ways to give a copy no handler, and the body swapped in, in the row of what `build` moves, the paragraph under
   it and the rows of what no tool says; the development build of Orivon is named once, at the top of the page.
 - The attribute by which a moved handler finds its element is `onorivon`, and a row of the window is set only on the document's body. `build` and `dev` left on an element
   whose `on...=` attributes they moved the marker `data-orivon-on="<16 hex>"`, and the early file set the rows of that marker on any element that carried it. A sanitizer
@@ -485,14 +500,13 @@ All notable changes to this repository are recorded here. The format follows
   only when its element is `document.body`, so an element that carries the body's marker gets the rows of an element and never a handler of the window. Opened in Chromium,
   Firefox and WebKit, three rounds each, the same in all three, three pages written for it: markup that carries the markers of the page's button and image, with no `on...=`
   attribute and no script, passed through DOMPurify and put in the page (`clean`) read `YZe.` fitted before this entry and now reads `e.`, as the page as written does; the same
-  markup put in with no sanitizer (`rawin`) reads `YZe.`, as before, which `docs/site-policy.md` says in a row for HTML the site did not write that a script puts in the page
-  (a sanitizer removes the marker, so such HTML goes through one); a `<span>` with the body's marker put in the page after a script of the body set `window.onload` (`wgadget`)
-  read `B.` and now reads `W.`. The eleven pages of the proof project and the fourteen pages of the early file's proof read what they read before. The observer, the listener
-  on the document, the record on the document and the tag's place are as they were. The text of the early file (the comment above the row of the window and its
+  markup put in with no sanitizer (`rawin`) reads `YZe.`, as before, which `docs/site-policy.md` says in a row for HTML the site did not write that a script puts in the page,
+  and the traps page of the skill in a line (a sanitizer removes the marker, so such HTML goes through one); a `<span>` with the body's marker put in the page after a script of the body set `window.onload` (`wgadget`)
+  read `B.` and now reads `W.`. The eleven pages of the proof project and the fourteen pages of the early file's proof read what they read before. The text of the early file (the comment above the row of the window and its
   `target === document.body` test, and `onorivon` in place of the old name in its first line, in `getAttribute` and in the selectors) and so the `Bundle` line of a built site
   with a moved `on...=` attribute change at the next `build`; the markers do not. Also in `docs/site-policy.md`, one sentence beside the row for code that does not compile: a page's moved handlers are one
   file, so an attribute that the build's Node compiles and a visitor's engine does not parse yet (`using`, measured in WebKit) stops every moved handler of the page in that engine,
-  where the attribute as written would fail alone; and a line in the traps page of the skill. The `Prepared` line of `build` counted the early file of a page named
+  where the attribute as written would fail alone. The `Prepared` line of `build` counted the early file of a page named
   `notes.inline.html` among the files of inline scripts, since it took any file whose path holds `.inline.`; it now counts the files that `isInlineFile` knows, the name `build` writes.
 - A page's `on...=` attributes go into one file in the head, which sets each handler as its element is read and never one that belongs to another page's markup. `build` and
   `dev` wrote two files for a page, the early file (set when the first event of an element passed, and on every element when the body had been read) and a handlers file
@@ -518,7 +532,16 @@ All notable changes to this repository are recorded here. The format follows
   element the page adds once, which is between 0 and 20 microseconds an element on that server, so 3,000 elements reach `DOMContentLoaded` 10 to 60 ms later and 60,000
   elements 0 to 1.1 s later (the largest, 1,066 ms in Chromium, was measured under more load against an observer with an empty callback). The file that stopped observing
   at `DOMContentLoaded` read 1,384, 1,546 and 535 ms on the page of 60,001 elements against 1,005, 1,006 and 123 with no attribute, and 249, 95 and 45 on the other against
-  69, 63 and 8, which the noise of that server does not tell from these. The handlers file, its
+  69, 63 and 8: up to `DOMContentLoaded` the noise of that server does not tell that file from these. After the page was read the observer that stays costs more, since it is
+  told of every element a script adds or removes, which that file was not. In Chromium, Firefox and WebKit, three rounds each, medians, on a server whose load average was 24.6
+  on 12 cores (the ratios within one call are what holds, not the times), 50 rounds that each added 1,000 `<li><span>` one by one to a list and removed them one by one took 1,556,
+  1,045 and 778 ms with an early file against 309, 259 and 156 ms for the same page with no `on...=` attribute (5.0, 4.0 and 5.0 times as long), and 50 rounds that each set the
+  list's `innerHTML` to 1,000 `<li><span>` took 257, 484 and 340 ms against 77, 186 and 73 (3.3, 2.6 and 4.7 times): 12 to 25 ms more for each round of 1,000 elements added and
+  removed, which is more than a frame. An observer with an empty callback took 506, 600 and 725 ms for the first page and 166, 283 and 222 ms for the second, so the records the
+  engine makes are part of the cost, most of it in WebKit, and the file's own work is the rest, most of it in Chromium (a `querySelectorAll` for each added element that has a
+  child). A page pays it for as long as it is open if it has one `on...=` attribute and also renders a virtual list, a feed, a chat, a table it sorts by moving rows or a chart
+  drawn by adding and removing nodes; a page that changes little pays little. A page that redraws long lists sets its handlers with `addEventListener` and writes no `on...=`
+  attribute: it then has no early file. The handlers file, its
   `orivon-body-read` event, the rule that stood the tag ahead of the outermost `<template>` and the list of places where a script cannot stand ahead of one
   (`noPlaceAhead`) are gone; so are the hint of a handler left in a template for that reason (`pageTemplateHandler`) and the hint of the handlers file
   (`pageHandlersMoved`). The hint of the early file (`pageEarlyMoved`) has new words and counts the attributes moved; `build` counts one file in its `Prepared` line

@@ -2,7 +2,7 @@
 
 For a developer whose Web3site is built by a framework or written by hand, and who wants to know what a page of the installed site may run, what `orivon-sdk build` does about the rest, and what no tool says.
 
-Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)); no release of Orivon was run. It holds for what was measured: each row below was opened in headless Chromium, Firefox and WebKit on Linux, a page as written and then under the policy a registered site's pages are served with, a site with no grant, and the three answered alike. The rows of what is refused and of what runs were also opened in a development build of Orivon. [What was not measured](#what-was-not-measured) lists the rest.
+Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)); no release of Orivon was run. It holds for what was measured: each row below was opened in headless Chromium, Firefox and WebKit on Linux, a page as written and then under the policy a registered site's pages are served with, a site with no grant, and the three answered alike unless a row says. The rows of what is refused and of what runs were also opened in a development build of Orivon. [What was not measured](#what-was-not-measured) lists the rest.
 
 ## The policy
 
@@ -25,15 +25,17 @@ Orivon serves each page of a registered site with a header that says where each 
 | In the page | What is done |
 |---|---|
 | A `<script>` of HTML with its code in the page, classic or module | Moved into a file beside the page |
-| An `on...=` attribute of an element, of the window, `<html>` or `<head>`, one inside a `<template>` too | Moved into one early file, the first script of the page to run, which sets it as the event handler of its element (`window.onload` for `<body onload>`) as the page reads the element, before the page's next script and its `readystatechange` and `DOMContentLoaded` listeners |
+| An `on...=` attribute of an element, of the window, `<html>` or `<head>`, one inside a `<template>` too | Moved into one early file, which runs ahead of the page's own scripts and sets it as the event handler of its element (`window.onload` for `<body onload>`) as the page reads the element, before the page's next script and its `readystatechange` and `DOMContentLoaded` listeners |
 
 A moved handler is its element's event handler: `this`, `event`, the result and `this.onload = null` work; the attribute's scope (`document`, the form, the element as bare names) does not, and the attribute is gone: `getAttribute` and a selector on it find none, `removeAttribute('onclick')` takes nothing off. A script of the page reads `element.onclick` as the handler, a listener it adds runs after the handler, `onclick = null` stays, and `window.onload = f` replaces `<body onload>` as the attribute did. A copy a script puts in the page (`cloneNode(true)`, then `append`, or a `<template>`'s content) has its handlers when that script ends, and each copy runs its own, an image's `load` and `error` included. An event a script fires at the element while the page is read (`document.getElementById('open').click()` at the end of a page of tabs) or at a copy runs the handler for that event and each later one. A copy put in an open shadow tree runs them for an event that leaves the tree, as a click does ([which do not](#what-no-tool-says)). `build` also hints at a moved script that reads `document.currentScript` (it still names the script element, which now has a `src` and no text) or `import.meta` (`import.meta.url` now names the file the script was moved to, not the page); [site-checking.md](site-checking.md#what-build-fixes-by-itself) says when.
+
+The early file is told of each element a script adds or removes for as long as the page is open: 1,000 elements added and removed one by one took 4 to 5 times as long as on a page with no `on...=` attribute (the three engines, a loaded server). A page that redraws long lists can set its handlers with `addEventListener` and write no `on...=` attribute: it then has no early file.
 
 A project with no `build` is fitted by nothing: `check` says each inline script and each `on...=` attribute as a problem ([site-checking.md](site-checking.md#a-script-that-will-not-run)).
 
 ## What `build` leaves, and says
 
-Each of these stays as written and will not run. `build`, `dev` and `check` say it with its line, as a warning unless marked; the last column is what the warning says to do, so follow the warning.
+Each of these stays as written and will not run. `build`, `dev` and `check` say it with its line, as a warning unless marked; the last column is what the warning says to do.
 
 | In the page | Measured under the policy | The warning says |
 |---|---|---|
@@ -47,6 +49,7 @@ Each of these stays as written and will not run. `build`, `dev` and `check` say 
 | A `<script>` whose address is a `data:` address | Refused | write the script in a file of the site and name that file in the src |
 | An `<iframe>` whose page is in its `srcdoc`, in a `data:` address of its `src` or in a frame inside it (up to 8 deep), and holds a script with its code, an `on...=` attribute, a script whose `src` is a `data:` address, an `<object>` or an `<embed>` | Refused; under a `sandbox` without `allow-scripts` no script or handler runs as written and an `<object>` or an `<embed>` shows; a script that names a file of the site runs, and so does a frame whose `src` is a page of the site | write the frame's page in a file of the site and name it in the src, so that build fits it as any page, and show the file in an `<iframe>` or an `<img>` |
 | An `<object data>` or an `<embed src>`, the site's own file included | Shows nothing; what is written inside the `<object>` is shown in its place; an `<iframe>` or an `<img>` of the same file shows it | show the file in an `<iframe>` or an `<img>` |
+| An `on...=` attribute of a second `<body>` or `<html>` tag, or of a `<body>` tag behind content that had opened the body (said with no line) | Refused: the browser gave it to the element it had made already, so the page's text has no place to move it from | write it on the page's first `<body>` tag, or `<html>` tag, ahead of any content |
 
 A page's moved handlers are one file, so an attribute the build's Node compiles and a visitor's engine does not parse yet (`using`, measured in WebKit) stops every moved handler of the page in that engine, where the attribute as written would fail alone.
 
@@ -66,21 +69,17 @@ A script makes these while the page runs:
 |---|---|
 | An `on...=` attribute in markup a script writes (`innerHTML`, `insertAdjacentHTML`) | Refused: set the handler with `addEventListener` |
 | An event fired at a copy of an element (`cloneNode(true)`) that a script never puts in the page | Its `on...=` handler does not run: put the copy in the page first, or set the handler with `addEventListener` |
-| Markup of another page of the site put in this one (an include, a swap of the body) | Its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it). A `<body>` swapped in sets no handler of the window (`onresize`), as its attribute sets none in Chromium and WebKit (it does in Firefox) |
+| Markup of another page of the site put in this one (an include, a swap of the body, a morph) | Its handler runs where this page holds the very same row, and another page's row runs nothing here, unless that page's early file was loaded (a library that merges the next page's head loads it). An element a library morphs loses its own handlers and takes the next page's the same way. A `<body>` swapped in sets no handler of the window (`onresize`), as its attribute sets none in Chromium and WebKit (it does in Firefox) |
 | `element.onclick` read in the very script that puts markup in the page, or in a custom element's `connectedCallback` as the page is read | `null`, and a listener added there runs before the handler; `onclick = null` that script sets on a copy does not stay. To give a copy no handler, set `onclick = null` in a microtask queued after it is in the page, or remove its `onorivon` attribute before |
 | An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |
-| HTML the site did not write that a script puts in the page | A moved handler finds its element by the attribute `onorivon`: markup that keeps it runs this page's handler of that value, with that element as `this`. A sanitizer removes it with the `on...=` attributes (DOMPurify 3.5.0 with its defaults in the three engines, `setHTML` in Chromium and Firefox), so such HTML goes through one, as it must for the page as written |
+| HTML the site did not write that a script puts in the page | A moved handler finds its element by the attribute `onorivon`: markup that keeps it runs this page's handler of that value, with that element as `this`. A sanitizer removes it with the `on...=` attributes (DOMPurify 3.5.0 with its defaults in the three engines, `setHTML` in Chromium and Firefox), so such HTML goes through one: the policy does not refuse `onorivon` |
 | A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |
 
 Nothing in the built folder shows these, so `build` and `check` say neither.
 
 ## What runs
 
-Each of these ran under the policy: `eval`, `new Function` and a string given to `setTimeout`; WebAssembly; a worker from a file of the site, a module worker and a worker from a `blob:` address; a `<style>` in the page and a `style` attribute; an image from a `data:` address; a `fetch` of a `data:` and of a `blob:` address; a dynamic `import()` of a file of the site; a frame from a `data:` address, but not a script or handler written in its page. A script in a `data:` frame names a file of the site by its whole address.
-
-## A service worker
-
-A page that registers a worker written in a file beside it (`navigator.serviceWorker.register('sw.js')`) works as in any browser, for the folder its file is in: the registration resolves, the worker becomes active and takes the page, a `fetch` of an address in that folder that no file holds is answered by the worker, and a reloaded page is controlled by it from the start. It was opened in Orivon on Chrome 152, through `preview` and as an installed site, and in headless Chromium, Firefox and WebKit with and without the policy. The `worker-src 'self' blob:` of the policy admits a worker from a file of the site.
+Each of these ran under the policy: `eval`, `new Function` and a string given to `setTimeout`; WebAssembly; a worker from a file of the site, a module worker and a worker from a `blob:` address; a `<style>` in the page and a `style` attribute; an image from a `data:` address; a `fetch` of a `data:` and of a `blob:` address; a dynamic `import()` of a file of the site; a frame from a `data:` address, but not a script or handler written in its page. A script in a `data:` frame names a file of the site by its whole address. A service worker from a file of the site runs: [site-publishing.md](site-publishing.md#a-service-worker).
 
 ## What was not measured
 
@@ -92,8 +91,6 @@ A page that registers a worker written in a file beside it (`navigator.serviceWo
 - A page's own `<meta>` policy together with the header.
 - An event other than a click in a closed shadow tree: the early file reads the path the event reports, which a closed tree hides, so none is expected to be heard.
 - A `<template>` that declares a shadow root where its host cannot hold one, which a browser reads as a plain template: `build` takes it as declaring one wherever it stands.
-- A worker asked for a wider scope than its folder (Orivon sends no `Service-Worker-Allowed` header), and what a worker's cache answers after the site is updated to a new version.
-- A request to another host: a worker's own `fetch` is not routed through the site's grants, and none was made.
 
 ---
 

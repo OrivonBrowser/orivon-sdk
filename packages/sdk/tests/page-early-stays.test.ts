@@ -1,8 +1,9 @@
 // The early file's observer stays for the life of the document, and every early file a document loads hands its rows to it. What the stand shows (`page-stand.ts`,
 // `page-stand-watch.ts`, which hold the DOM standard's order of observers, microtasks and listeners): one observer and one set of listeners however many files are loaded,
 // each row set once, a copy put in the page after it was read set when the script that put it there ends, `readystatechange` before the observer is told, an observer of the
-// page made after the file, and a file loaded after `document.open()`. What only an engine shows, and the engine calls of the step read: the batches a parser's records come in,
-// the moment of `readystatechange` in each engine, and that `document.open()` erases the document's listeners and leaves its observers. A row of the window is set only on the
+// page made after the file, and a file loaded after `document.open()`, which erases the document's listeners and leaves its observers: the stand shows it, and an engine call
+// agrees (Chromium, Firefox and WebKit kept the observer and erased the capture listeners). What only an engine shows, and the engine calls read: the batches a parser's records
+// come in, and the moment of `readystatechange` in each engine. A row of the window is set only on the
 // body the document's parser made (`readyState` `loading`, or the search made when the page has just been read), never on one that enters the page afterwards.
 import { describe, expect, it } from 'vitest'
 import { earlyFile } from '../src/bundle/page-early.ts'

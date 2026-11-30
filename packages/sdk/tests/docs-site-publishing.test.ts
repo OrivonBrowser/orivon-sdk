@@ -1,7 +1,8 @@
 // What docs/site-publishing.md promises, held to the code it describes: the lines `pack` prints and the file it writes (read
 // back as a CAR), the CID it gives the same folder and a changed one, the addresses the project file takes for the visitor
 // page, and the way an address written into every page moves the bundle hash. What no test of this repository can hold, the
-// path from the CAR file to a visit in Orivon, the page marks provisional, and a test here holds that it says so.
+// path from the CAR file to a visit in Orivon, the page marks provisional, and a test here holds that it says so. The section on a
+// service worker of the site's own file says only what was opened and what was not, and a test holds those words and its links.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -11,6 +12,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { parseConfig } from '../src/config.ts'
 import * as words from '../src/words.ts'
 import { ENV, handBuilt, pagesBuilt } from './build-support.ts'
+import { anchorsOf, section } from '../../../scripts/docs-site-support.ts'
 import { frozenCopy, run } from './bundle-support.ts'
 
 // Packing writes a CAR and builds run a command of their own: on a loaded machine that takes longer than five seconds.
@@ -194,5 +196,32 @@ describe('site-publishing.md, deep links in another browser', () => {
     const root = handBuilt({ 'index.html': entry })
     expect((await run(root, ENV, 'build', '--no-run')).code).toBe(0)
     expect(existsSync(join(root, 'out', 'site', '_redirects'))).toBe(false)
+  })
+})
+
+describe('site-publishing.md, a service worker', () => {
+  it('says what a service worker of the site\'s own file did, where it was opened, and what was not', async () => {
+    const text = section(await page(), 'A service worker')
+    for (const part of [
+      "A page that registers a worker written in a file beside it (`navigator.serviceWorker.register('sw.js')`) works as in any browser, for the folder its file is in:",
+      'the registration resolves, the worker becomes active and takes the page, a `fetch` of an address in that folder that no file holds is answered by the worker, and a reloaded page is controlled by it from the start.',
+      'It was opened in a development build of Orivon on Chrome 152, through `preview` and as an installed site, and in headless Chromium, Firefox and WebKit with and without the policy.',
+      "The `worker-src 'self' blob:` of the policy admits a worker from a file of the site.",
+      "- A worker asked for a wider scope than its folder (Orivon sends no `Service-Worker-Allowed` header), and what a worker's cache answers after the site is updated to a new version.",
+      "- A request to another host: a worker's own `fetch` is not routed through the site's grants, and none was made."
+    ]) expect(text, part).toContain(part)
+  })
+
+  it('follows the section on an update, links the policy page at headings that exist, and is the page the policy page links for the worker', async () => {
+    const text = await page()
+    expect(text.indexOf('\n## A service worker\n')).toBeGreaterThan(text.indexOf('\n## An update\n'))
+    expect(anchorsOf(text)).toContain('a-service-worker')
+    const policy = await read('docs/site-policy.md')
+    for (const anchor of ['the-policy', 'what-was-not-measured']) {
+      expect(text, anchor).toContain(`(site-policy.md#${anchor})`)
+      expect(anchorsOf(policy), anchor).toContain(anchor)
+    }
+    expect(policy).toContain('(site-publishing.md#a-service-worker)')
+    expect(policy, 'the policy page says the row the worker sentence rests on').toContain("| `worker-src` | `'self' blob:` |")
   })
 })
