@@ -466,7 +466,7 @@ All notable changes to this repository are recorded here. The format follows
   do not move, and no template of `init` holds such an attribute, so no frozen CID of a template moved.
 - The page on what Orivon runs in a page of a site says what the early file does now, the page on publishing holds the service worker, and the hint of the early file says one thing more.
   `docs/site-policy.md`: the file runs ahead of the page's own scripts (the visitor page's two run ahead of it), where it said the first script of the page to run; the three engines
-  answered alike unless a row says; the row of another page's markup names a morph (an element a library morphs loses its own handlers and takes the next page's the same way); the
+  answered alike unless a row says; the row of another page's markup named a morph (an element a library morphs loses its own handlers and takes the next page's the same way), a sentence that is in `docs/site-folder-pages.md` now, as the entry above on a library that swaps or morphs pages says; the
   row of HTML the site did not write says the policy does not refuse `onorivon`, so such HTML goes through a sanitizer; a paragraph says what the observer that stays costs (1,000
   elements added and removed one by one took 2 to 5 times as long in the three engines, on a loaded server) and that a page that sets its handlers with `addEventListener` and
   writes no `on...=` attribute has no early file; and a row says the warning of an `on...=` attribute of a second `<body>` or `<html>` tag, or of a `<body>` tag behind content
@@ -506,7 +506,7 @@ All notable changes to this repository are recorded here. The format follows
   calls on a server where the same page with no handler varies by about a quarter from call to call), against 0.66 to 1.06 for the build before this entry. Not closed: an element whose marker the document holds no rows for keeps nothing of
   its old rows and gets none of the new ones until a file that holds them is handed over; when that file comes after the change, a function a script had set on the element or
   on the window before the change is replaced by the attribute's handler, as the page as written replaces it at the change, and one set since stays (that entry says which); and a body that enters the page after it was read (the next page's, swapped in by a library that visits pages) gets no row of the window. What is frozen moved: the text of the early file, so the name of the file and the `Bundle` line of a built site with a
-  moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-policy.md` names a morph in its row of another page's markup (the entry above).
+  moved `on...=` attribute change at the next `build` (no template of `init` holds such an attribute). `docs/site-folder-pages.md` says what a morph does, in its section on a library that swaps or morphs pages, and the row of another page's markup in `docs/site-policy.md` leads there.
 - An `on...=` attribute that the HTML parser gave `<body>` or `<html>` from a later tag is said, never moved (the same attribute written on both tags was half moved until the entry
   above on an attribute written more than once, which says how it is held now). A browser makes one `<body>` and one `<html>`: a second
   `<body>` or `<html>` tag, or a `<body>` tag written behind content that had already opened the body (a `<p>` or an `<img>` after `</head>`), gives its attributes to the element

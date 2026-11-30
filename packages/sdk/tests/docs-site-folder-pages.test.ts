@@ -207,7 +207,7 @@ describe('site-folder-pages.md, a library that swaps or morphs pages', () => {
     const text = await heading(SWAPS)
     for (const part of [
       "For a site that goes from page to page with no load, with a library that swaps a body in, one that morphs the page (idiomorph, morphdom, Turbo's morph, htmx's, Alpine's) or an include of another page's markup, and that writes `on...=` attributes.",
-      "Each line below was opened in Chromium, Firefox and WebKit, the same in all three unless it says; the morphs three rounds each, on pages fitted by `build` whose script changes an element's attributes as a morph does."
+      "Each line below was opened in Chromium, Firefox and WebKit, the same in all three unless it says, but for the two of what is not closed that say otherwise; the morphs three rounds each, on pages fitted by `build` whose script changes an element's attributes as a morph does."
     ]) expect(text, part).toContain(part)
   })
 
@@ -272,7 +272,7 @@ describe('site-folder-pages.md, a library that swaps or morphs pages', () => {
     const text = await heading(SWAPS)
     for (const part of [
       "The next page's early file may load after the morph (head scripts appended and not awaited).",
-      "Until it has, the element keeps none of the old page's handlers and has none of the next page's; then each is set where the property is as it was at the morph, and what a script set since stays.",
+      "Until it has, the element keeps none of the old page's handlers and has none of the next page's; then each is set where the property is as it was when the script that morphed ended, and what a script set since stays.",
       "A morph to a page whose early file never loads takes the old handlers off and sets none, where the page as written runs the next page's."
     ]) expect(text, part).toContain(part)
     const { page: stand, letters, markers } = started(`<body><button ondblclick="${say('D')}">x</button></body>`)
@@ -292,7 +292,7 @@ describe('site-folder-pages.md, a library that swaps or morphs pages', () => {
   })
 
   it('says the one thing a script can trip on, and the stand replaces a function the morphing script sets after the morph and leaves one a callback sets when it has ended', async () => {
-    expect(await heading(SWAPS)).toContain("A function the script that morphs sets on the element after the morph, for an event the next page's attribute names, is replaced by the attribute's when that script ends. Set it in a callback that runs once that script has ended, and it stays.")
+    expect(await heading(SWAPS)).toContain("A function the script that morphs sets on the element after the morph, for an event the next page's attribute names, is replaced by the attribute's when that script ends, or when the next page's early file loads if that is later. Set it in a callback that runs once that script has ended, and it stays.")
     const reads = (after: 'same' | 'later' | 'callback'): string => {
       const { page: stand, letters, markers } = started(buttons(say('A'), say('B')))
       const live = stand.element(markers[0])
@@ -337,9 +337,9 @@ describe('site-folder-pages.md, a library that swaps or morphs pages', () => {
     for (const part of [
       "Not closed: a handler the file added as a listener, as it does when the element's property of that name is a form's control, comes behind the page's own listeners after a change;",
       "`document.open()`, a write and `close()` in one script lose the window's rows of the body that was written;",
-      'an `onorivon` attribute removed from an element in a subtree that was out of the page is not met until an event passes the element, whose handler is then taken off in time for that event;',
+      'an `onorivon` attribute removed from an element in a subtree that was out of the page is not met until an event passes the element, whose handler is then taken off in time for that event (shown by the SDK's tests, opened in no browser);',
       "Firefox keeps a function a script set on the window when the body's attribute is removed, and the file takes it off as Chromium and WebKit do;",
-      "and when the next page's file comes after the change, an event both pages name with the same code is set again where the page as written leaves it alone, so a handler that took itself off comes back and a function a script had set before the morph is replaced."
+      "and when the next page's file comes after the change, an event both pages name with the same code is set again where the page as written leaves it alone, so a handler that took itself off comes back and a function a script had set before the morph is replaced (shown by the SDK's tests, opened in no browser)."
     ]) expect(text, part).toContain(part)
   })
 })
