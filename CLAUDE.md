@@ -59,7 +59,7 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
 4. **Comments earn their place**, no source file over 500 lines (800 for tests), one home per
    fact, one implementation per idea. `npm run check:size`, `npm run check:comments`.
 5. **No secrets, ever.** `npm run check:no-secrets`.
-6. **One version.** The four packages carry the root's version. `npm run check:version`.
+6. **One version.** The five packages carry the root's version. `npm run check:version`.
 7. **No native modules, ever, and no dependency without a written reason.** The root holds development
    dependencies only (`typescript`, `vitest` and `@types/node`); `packages/sdk` has seven third-party
    runtime dependencies, five for `pack`, `tldts` for `check`'s namespace warning and `parse5` for fitting pages, each
