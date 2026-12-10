@@ -49,11 +49,6 @@ const TYPE_CHECK: Readonly<Record<string, readonly string[]>> = {
   svelte: ['svelte-check/bin/svelte-check', '--tsconfig', './tsconfig.json', '--fail-on-warnings']
 }
 const TSC = ['typescript/bin/tsc', '--noEmit', '-p', '.']
-/**
- * The frameworks whose component files detection does not read yet (`.vue`, `.svelte`): there the walk holds that it finds
- * nothing in the first example, and fails once it finds the server, so the framework leaves this list.
- */
-export const DETECTION_PENDING: ReadonlySet<string> = new Set(['vue', 'svelte'])
 
 /** The first example in `framework` and `lang` as the synced page has it: a framework the page shows in TypeScript alone takes that one for JavaScript too. */
 export async function firstExampleOf (framework: string, lang: string): Promise<string | undefined> {
@@ -126,13 +121,8 @@ async function firstExample (project: string, meta: Meta): Promise<string[]> {
   if (loaded.project === undefined) return [...problems, `the project does not load: ${loaded.findings.map((finding) => finding.what).join('; ')}`]
   const detection = await detect(loaded.project)
   const found = detection.rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)
-  const wanted = DETECTION_PENDING.has(meta.framework) ? [] : firstExampleFinds(meta.page, example)
-  if (JSON.stringify(found) !== JSON.stringify(wanted)) {
-    problems.push(DETECTION_PENDING.has(meta.framework)
-      ? `detection now finds ${JSON.stringify(found)} in the first example in ${meta.page}: take ${meta.framework} out of DETECTION_PENDING in scripts/smoke-web3site.ts`
-      : `detection found ${JSON.stringify(found)} in the first example, and the page's permission is ${JSON.stringify(wanted)}`)
-  }
-  if (DETECTION_PENDING.has(meta.framework)) return problems
+  const wanted = firstExampleFinds(meta.page, example)
+  if (JSON.stringify(found) !== JSON.stringify(wanted)) problems.push(`detection found ${JSON.stringify(found)} in the first example, and the page's permission is ${JSON.stringify(wanted)}`)
   const { manifest } = composeManifest(loaded.project, detection)
   const listen = (manifest.capabilities as { net?: { tcp?: { listen?: { local?: string[] } } } }).net?.tcp?.listen?.local
   if (JSON.stringify(listen) !== '["8080"]') problems.push(`the composed manifest declares ${JSON.stringify(manifest.capabilities)}, and the first example listens on 8080`)
