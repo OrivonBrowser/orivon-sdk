@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll } from 'vitest'
+import type { AdapterContext } from '../src/adapters/types.ts'
 import type { OwnBundleInput } from '../src/bundle/own-bundler.ts'
 import { loadProject } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
@@ -93,4 +94,47 @@ export function shimFolder (plugin: string): string {
     'plugin.js': plugin,
     'path.cjs': 'module.exports = { join: (...parts) => parts.join("/") }\n'
   })
+}
+
+/** What an adapter is called with for `project`; every line it logs goes into `lines`. */
+export const contextOf = (project: Project, mode: AdapterContext['mode'], lines: string[] = []): AdapterContext => ({ project, mode, shim: SHIM, log: (line) => { lines.push(line) } })
+
+/** A folder of pages that is the project's own folder: a page with a module script written in it that imports a Node module, scripts in files that do and do not need a bundle, and what is no part of a site. */
+export const PAGES = {
+  'orivon.json': '{ "name": "Notes", "framework": "html" }\n',
+  'package.json': '{ "name": "notes", "version": "1.0.0" }\n',
+  'index.html': [
+    '<!doctype html>',
+    '<html>',
+    '<head>',
+    '<title>Notes</title>',
+    '<link rel="stylesheet" href="style.css">',
+    '<script src="js/plain.js"></script>',
+    '<script src="js/umd.js"></script>',
+    '<script src="js/app.js" defer integrity="sha256-abc"></script>',
+    '</head>',
+    '<body>',
+    '<h1>Notes</h1>',
+    '<script type="module" nonce="n1">',
+    '  import { readFile } from \'node:fs/promises\'',
+    '  import { label } from \'./lib/label.js\'',
+    '  document.title = label(await readFile(\'/notes.txt\', \'utf8\'))',
+    '</script>',
+    '<script>document.body.dataset.ready = \'yes\'</script>',
+    '</body>',
+    '</html>',
+    ''
+  ].join('\n'),
+  'about/index.html': '<!doctype html>\n<title>About</title>\n<script type="module" src="../js/mod.mjs?v=2"></script>\n',
+  'js/plain.js': 'window.plain = true\n',
+  'js/umd.js': '(function (root, factory) { if (typeof module === \'object\') module.exports = factory(require(\'fs\')); else root.umd = factory() })(this, function () { return 1 })\n',
+  'js/app.js': 'const path = require(\'node:path\')\nwindow.joined = path.join(\'a\', \'b\')\n',
+  'js/mod.mjs': 'import { host } from \'./dep.mjs\'\ndocument.title = host()\n',
+  'js/dep.mjs': 'import os from \'node:os\'\nexport const host = () => os.hostname()\n',
+  'lib/label.js': 'export const label = (text) => `Notes: ${text}`\n',
+  'style.css': 'body { margin: 0 }\n',
+  '.well-known/security.txt': 'Contact: mailto:notes@example.com\n',
+  '.git/config': '[core]\n',
+  'node_modules/left/index.js': 'module.exports = 1\n',
+  'dist/old.html': '<!doctype html>\n<title>Old</title>\n'
 }

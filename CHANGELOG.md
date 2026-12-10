@@ -20,6 +20,22 @@ All notable changes to this repository are recorded here. The format follows
   none (`src/project.ts`, `src/manifest/compose.ts`), and writes the site to `dist/` (`dist-orivon/` with an `electron` block); the build
   record, the staging folder, a framework output that is `dist` itself and what `pack` and `listing` write go to `.orivon/`. A key in
   neither set is a problem that names the key it resembles. `init` writes `orivon.json` and adds `.orivon/` to the `.gitignore` it edits.
+- The SDK's own bundler, `ownBundler` of `src/bundle/own-bundler.ts`: esbuild with the shim's plugin, which resolves Node's modules and
+  `electron`. It runs the project's own `esbuild` when one resolves from the project folder, is at least the version the shim's plugin asks
+  for and answers a call, and `esbuild-wasm` otherwise. Each entry is written as one script named by its hash, as a function that runs at
+  once or as an ES module, with the shim's modules inside the bundle or, for the processes of an Electron app, as stubs over one shared
+  runtime (the shim's plugin writes them; a shim whose plugin takes no options is said, and nothing is written). A Node module the shim has
+  none for is a problem with the file and the line that imports it; a file outside the project is named in the bundle by its place under
+  `node_modules`, so the same source gives the same bytes wherever it is built; an `await` outside every function is found by esbuild's own
+  parser, and only an ES module is written for it; a bundle that holds the SQLite engine gets `sqlite3.wasm` beside it.
+- The static adapter (`src/adapters/static.ts`), for a project that is a folder of pages. Its build copies the folder (`site` of
+  `orivon.json`, else the first of the project folder, `site`, `public`, `www` and `docs` that has an `index.html`) into `.orivon/raw/`,
+  and bundles each script of a page that loads a Node module, `electron` or calls `require()` with the SDK's own bundler: a script as a
+  function that runs at once, a `<script type="module">` as an ES module, written beside the script (or beside the page, for one written in
+  it) with the tag pointed at the bundle. A script that asks first whether `require` is there is left as written. Its start does the same
+  into `.orivon/start/`, serves that folder on a loopback port by the rules an installed site is answered by, watches the pages folder,
+  makes again what changed, and reloads the open pages through a stream of server-sent events and a script of the server's own, placed in
+  each page as it is answered and never written to disk.
 - `orivon-sdk start` is the command `dev` is, under the name the pages use; `dev` stays as its older name. `@orivon/sdk` has three more
   runtime dependencies, each with its reason in `packages/sdk/README.md`: `typescript`, which reads a project's source, `esbuild-wasm`, its own
   bundler for a project with no `esbuild`, and `@orivon/shim`, the Node and Electron modules a site imports. None has an install script or a

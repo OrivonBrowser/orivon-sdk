@@ -76,8 +76,6 @@ const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
   ['webpack adapter: not built', () => webpackAdapter.build(CONTEXT)],
   ['esbuild adapter: not built', () => esbuildAdapter.start(CONTEXT)],
   ['esbuild adapter: not built', () => esbuildAdapter.build(CONTEXT)],
-  ['static adapter: not built', () => staticAdapter.start(CONTEXT)],
-  ['static adapter: not built', () => staticAdapter.build(CONTEXT)],
   ['command adapter: not built', () => commandAdapter.start(CONTEXT)],
   ['command adapter: not built', () => commandAdapter.build(CONTEXT)],
   ['assemblePort: not built', () => assemblePort({ project: PROJECT, rawDir: '/work/site/.orivon/raw', bundle: BUNDLER })],
