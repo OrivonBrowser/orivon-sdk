@@ -1,0 +1,208 @@
+// A component of Vue (`.vue`) or Svelte (`.svelte`) read as the code of its own script blocks, in place: every character
+// outside them is blanked and its line breaks kept, so a use keeps the line and column of the file the developer wrote. Its
+// blocks are its top-level `<script>` elements (`<script setup>` beside `<script>`, Svelte's module script beside the
+// instance one), never a script inside an element such as `<svelte:head>` or a comment. A `;` stands where a block ends, so
+// one block never runs on into the next. The text is parsed in the language its scripts say (`lang="ts"`). The template is
+// walked as markup: an expression the framework fills in (Svelte's `{...}`, Vue's `{{...}}`) is skipped whole, so a `<` in
+// one opens no tag, and the `<webview>` tags are uses of their own at their `<`, read by `webviewTags` with each such
+// expression standing as `HOLE`. Vue's other top-level blocks and a template of another language are text, never markup.
+import { blankedOutside, placeIn } from './entries.ts'
+import { HOLE, webviewTags } from './markup.ts'
+import type { ScannedUse } from './scan.ts'
+
+export interface ComponentCode {
+  /** The text of the file with only its script blocks kept. */
+  text: string
+  /** The name `text` is parsed under: the file's own with the extension of its scripts' language, `App.vue.ts`. */
+  parseAs: string
+  /** The `<webview>` tags of its template, as uses. */
+  markup: ScannedUse[]
+}
+
+interface Span { start: number, end: number }
+
+interface Layout {
+  /** The content of each of the component's own script blocks, with the attributes of its tag. */
+  scripts: { content: Span, attrs: ReadonlyMap<string, string> }[]
+  /** What is not markup: comments, and the content of a script, a style or a block of another language. */
+  text: Span[]
+  /** The expressions the framework fills in. */
+  holes: Span[]
+}
+
+interface StartTag { name: string, attrs: Map<string, string>, end: number, selfClosing: boolean }
+
+const COMPONENT = /\.(?:vue|svelte)$/i
+const RAW = new Set(['script', 'style'])
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'])
+const SPACE = /\s/
+
+/** Whether `file` is a component whose scripts detection reads in place. */
+export const isComponent = (file: string): boolean => COMPONENT.test(file)
+
+/** Past the string or template literal that opens at `at`, a template's `${...}` skipped whole. */
+function quoteEnd (text: string, at: number): number {
+  const quote = text[at]
+  for (let index = at + 1; index < text.length; index += 1) {
+    const char = text[index]
+    if (char === '\\') index += 1
+    else if (char === quote) return index + 1
+    else if (quote === '`' && char === '$' && text[index + 1] === '{') index = braceEnd(text, index + 1) - 1
+  }
+  return text.length
+}
+
+/** Past the `}` that closes the `{` at `at`, the strings and braces inside skipped. */
+function braceEnd (text: string, at: number): number {
+  let depth = 0
+  for (let index = at; index < text.length; index += 1) {
+    const char = text[index]
+    if (char === '"' || char === '\'' || char === '`') {
+      index = quoteEnd(text, index) - 1
+    } else if (char === '{') {
+      depth += 1
+    } else if (char === '}') {
+      depth -= 1
+      if (depth === 0) return index + 1
+    }
+  }
+  return text.length
+}
+
+/** The start tag at `at`, a `<` and a letter: its name, its attributes by lower-case name, and where it ends. A Svelte `{...}` in it, quoted or not, is a hole. */
+function startTag (text: string, at: number, svelte: boolean, holes: Span[]): StartTag {
+  const name = /^[^\s/>]+/.exec(text.slice(at + 1, at + 256))?.[0] ?? ''
+  const attrs = new Map<string, string>()
+  const hole = (start: number): number => {
+    const end = braceEnd(text, start)
+    holes.push({ start, end })
+    return end
+  }
+  let index = at + 1 + name.length
+  while (index < text.length) {
+    const char = text[index] as string
+    if (char === '>') return { name, attrs, end: index + 1, selfClosing: false }
+    if (char === '/' && text[index + 1] === '>') return { name, attrs, end: index + 2, selfClosing: true }
+    if (SPACE.test(char) || char === '/') {
+      index += 1
+      continue
+    }
+    if (svelte && char === '{') {
+      index = hole(index)
+      continue
+    }
+    const key = /^[^\s=>/]+/.exec(text.slice(index, index + 256))?.[0] ?? char
+    index += key.length
+    while (SPACE.test(text[index] ?? '')) index += 1
+    let value = ''
+    if (text[index] === '=') {
+      index += 1
+      while (SPACE.test(text[index] ?? '')) index += 1
+      const start = index
+      const quote = text[index]
+      if (quote === '"' || quote === '\'') {
+        index += 1
+        while (index < text.length && text[index] !== quote) index = svelte && text[index] === '{' ? hole(index) : index + 1
+        value = text.slice(start + 1, index)
+        index += 1
+      } else if (svelte && quote === '{') {
+        index = hole(index)
+        value = text.slice(start, index)
+      } else {
+        while (index < text.length && !SPACE.test(text[index] as string) && text[index] !== '>') index += 1
+        value = text.slice(start, index)
+      }
+    }
+    if (!attrs.has(key.toLowerCase())) attrs.set(key.toLowerCase(), value)
+  }
+  return { name, attrs, end: text.length, selfClosing: false }
+}
+
+/** Where the end tag of `name` starts, from `from`; the end of the text when there is none. */
+function closeOf (text: string, from: number, name: string): number {
+  const pattern = new RegExp(`</${name.replace(/[^a-z0-9-]/gi, '\\$&')}(?=[\\s/>]|$)`, 'gi')
+  pattern.lastIndex = from
+  return pattern.exec(text)?.index ?? text.length
+}
+
+/** The component's own script blocks, the text that is not markup, and the expressions its markup holds. */
+function layoutOf (text: string, svelte: boolean): Layout {
+  const layout: Layout = { scripts: [], text: [], holes: [] }
+  const open: string[] = []
+  let index = 0
+  while (index < text.length) {
+    if (text.startsWith('<!--', index)) {
+      const close = text.indexOf('-->', index + 4)
+      const end = close === -1 ? text.length : close + 3
+      layout.text.push({ start: index, end })
+      index = end
+    } else if (svelte ? text[index] === '{' : text.startsWith('{{', index)) {
+      const close = svelte ? braceEnd(text, index) : text.indexOf('}}', index + 2)
+      const end = svelte ? close : close === -1 ? text.length : close + 2
+      layout.holes.push({ start: index, end })
+      index = end
+    } else if (text[index] === '<' && text[index + 1] === '/') {
+      const close = text.indexOf('>', index)
+      const at = open.lastIndexOf(text.slice(index + 2, close === -1 ? text.length : close).trim().toLowerCase())
+      if (at !== -1) open.length = at
+      index = close === -1 ? text.length : close + 1
+    } else if (text[index] === '<' && /[a-z]/i.test(text[index + 1] ?? '')) {
+      const tag = startTag(text, index, svelte, layout.holes)
+      const name = tag.name.toLowerCase()
+      const markup = name === 'template' && /^(?:html)?$/i.test(tag.attrs.get('lang')?.trim() ?? '')
+      if (!tag.selfClosing && (RAW.has(name) || (!svelte && open.length === 0 && !markup))) {
+        const close = closeOf(text, tag.end, tag.name)
+        const content = { start: tag.end, end: close }
+        if (name === 'script' && open.length === 0) layout.scripts.push({ content, attrs: tag.attrs })
+        layout.text.push(content)
+        const after = text.indexOf('>', close)
+        index = after === -1 ? text.length : after + 1
+      } else {
+        if (!tag.selfClosing && !VOID.has(name)) open.push(name)
+        index = tag.end
+      }
+    } else {
+      index += 1
+    }
+  }
+  return layout
+}
+
+/** The language a script block's tag says it is written in, if it says one. */
+function languageOf (attrs: ReadonlyMap<string, string>): string | undefined {
+  const lang = attrs.get('lang')?.trim().toLowerCase()
+  if (lang === 'ts' || lang === 'typescript') return 'ts'
+  if (lang === 'tsx' || lang === 'jsx') return lang
+  if (lang === 'js' || lang === 'javascript') return 'js'
+  return /typescript/i.test(attrs.get('type') ?? '') ? 'ts' : undefined
+}
+
+/** `text` with each span filled with `fill`, character for character. */
+function filled (text: string, spans: readonly (Span & { fill: string })[]): string {
+  let out = ''
+  let at = 0
+  for (const span of [...spans].sort((a, b) => a.start - b.start)) {
+    const start = Math.max(span.start, at)
+    out += text.slice(at, start) + span.fill.repeat(Math.max(0, span.end - start))
+    at = Math.max(at, span.end)
+  }
+  return out + text.slice(at)
+}
+
+/** The code of the component `text`, the source of `file`: its scripts in place, the name to parse them under, and its template's `<webview>` tags. */
+export function componentCode (text: string, file: string): ComponentCode {
+  const layout = layoutOf(text, /\.svelte$/i.test(file))
+  const spans = layout.scripts.map((script) => script.content)
+  const blanked = blankedOutside(text, spans)
+  const code = spans.reduce((done, span) => (span.end < done.length ? `${done.slice(0, span.end)};${done.slice(span.end + 1)}` : done), blanked)
+  const language = layout.scripts.map((script) => languageOf(script.attrs)).find((found) => found !== undefined) ?? 'js'
+  const view = filled(text, [...layout.text.map((span) => ({ ...span, fill: ' ' })), ...layout.holes.map((span) => ({ ...span, fill: HOLE }))])
+  const markup = webviewTags(view).map((tag): ScannedUse => ({
+    module: 'web',
+    member: 'webview',
+    args: [tag.src],
+    ...placeIn(text, tag.at),
+    ...(tag.head === undefined || tag.head === '' ? {} : { notes: [{ head: tag.head, built: true as const }] })
+  }))
+  return { text: code, parseAs: `${file}.${language}`, markup }
+}

@@ -1,5 +1,6 @@
 // The walk from a project's entries through what each file imports: every file is read once and scanned, its uses kept
-// with their place and role, and each import it loads followed when it is the project's own code. An import that leads
+// with their place and role, and each import it loads followed when it is the project's own code. A component of Vue or
+// Svelte is read as its scripts in place, with its template's `<webview>` tags (`sfc.ts`). An import that leads
 // into a package is handed to `intoPackage`, which answers the files of the package to read as well: none, until
 // packages are read. A constant one module of the project imports from another is read from that module's exports.
 import { readFileSync } from 'node:fs'
@@ -9,6 +10,7 @@ import type { Entry } from './entries.ts'
 import type { Resolver } from './resolve.ts'
 import { scanSource } from './scan.ts'
 import type { FileScan } from './scan.ts'
+import { componentCode, isComponent } from './sfc.ts'
 import { exportedConstants } from './source.ts'
 import type { Literal, Use } from './types.ts'
 
@@ -64,11 +66,13 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     const key = `${entry.role}\0${entry.file}`
     if (walked.has(key)) continue
     walked.add(key)
-    if (entry.text === undefined && (!CODE.has(extname(entry.file).toLowerCase()) || (entry.package === null && NODE_MODULES.test(entry.file)))) continue
+    if (entry.text === undefined && ((!CODE.has(extname(entry.file).toLowerCase()) && !isComponent(entry.file)) || (entry.package === null && NODE_MODULES.test(entry.file)))) continue
     let scan = scanned.get(entry.file)
     if (scan === undefined) {
-      scan = scanSource(entry.text ?? readFileSync(entry.file, 'utf8'), entry.file, { packages: options.packages, imported: importedFrom(entry.file) })
-      scan = entry.markup === undefined ? scan : { ...scan, uses: [...scan.uses, ...entry.markup] }
+      const text = entry.text ?? readFileSync(entry.file, 'utf8')
+      const code = entry.text === undefined && isComponent(entry.file) ? componentCode(text, entry.file) : { text, parseAs: entry.file, markup: entry.markup ?? [] }
+      scan = scanSource(code.text, code.parseAs, { packages: options.packages, imported: importedFrom(entry.file) })
+      scan = code.markup.length === 0 ? scan : { ...scan, uses: [...scan.uses, ...code.markup] }
       scanned.set(entry.file, scan)
     }
     const file = relative(options.dir, entry.file).split(sep).join('/')
