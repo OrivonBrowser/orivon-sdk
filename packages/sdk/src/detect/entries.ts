@@ -1,7 +1,8 @@
 // Where a project's code starts, by its framework: the files the crawl begins from, each with the role it runs in. A row of
-// data for each framework of `frameworks.ts` and each name `orivon.json` takes says which scripts are entries; a page's
-// inline script is read in place, the rest of the page blanked so its lines and columns stay the page's own, and its
-// `<webview>` tags are uses of their own. A framework whose entries are not read is named, with where the project names it.
+// data for each framework of `frameworks.ts` and each name `orivon.json` takes says which files are entries: a page's
+// scripts (a page's inline script is read in place, the rest of the page blanked so its lines and columns stay the page's
+// own, and its `<webview>` tags are uses of their own), SvelteKit's routes, or the modules under Next's 'use client'
+// boundary (`page-modules.ts`). A framework whose entries are not read is named, with where the project names it.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { readPage } from '../bundle/page-read.ts'
@@ -10,6 +11,7 @@ import { detect as frameworkOf } from '../framework-detect.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
 import type { Framework } from '../frameworks.ts'
 import type { Project } from '../project.ts'
+import { clientModules, svelteKitModules } from './page-modules.ts'
 import type { ScannedUse } from './scan.ts'
 import type { Use } from './types.ts'
 
@@ -29,11 +31,12 @@ export interface Entry {
 export interface Entries { entries: Entry[], unread?: { name: string, file: string, line: number } }
 
 /**
- * Which scripts start a framework's code: `module-scripts` the module scripts of one page at the project root, as Vite
- * reads its `index.html`; `every-page` every script of every page in the folder that holds the site. `null`: the
- * framework's entries are not read, so detection finds no use in it.
+ * Which files start a framework's code: `module-scripts` the module scripts of one page at the project root, as Vite
+ * reads its `index.html`; `every-page` every script of every page in the folder that holds the site; `routes` SvelteKit's
+ * routes and hooks that run in the page; `client-boundary` each module of the project that opens with 'use client'.
+ * `null`: the framework's entries are not read, so detection finds no use in it.
  */
-export type EntryRule = { from: 'module-scripts', page: string } | { from: 'every-page' } | null
+export type EntryRule = { from: 'module-scripts', page: string } | { from: 'every-page' } | { from: 'routes' } | { from: 'client-boundary' } | null
 
 const VITE: EntryRule = { from: 'module-scripts', page: 'index.html' }
 const PAGES: EntryRule = { from: 'every-page' }
@@ -45,9 +48,9 @@ export const ENTRY_RULES: Readonly<Record<string, EntryRule>> = {
   svelte: VITE,
   plain: PAGES,
   html: PAGES,
-  next: null,
+  next: { from: 'client-boundary' },
+  sveltekit: { from: 'routes' },
   nuxt: null,
-  sveltekit: null,
   astro: null,
   'react-router': null,
   gatsby: null,
@@ -81,7 +84,7 @@ function namedAt (project: Project, row: Framework): { file: string, line: numbe
 }
 
 /** Line and column, from 1, of `offset` in `text`. */
-function placeIn (text: string, offset: number): { line: number, column: number } {
+export function placeIn (text: string, offset: number): { line: number, column: number } {
   const before = text.slice(0, offset).split('\n')
   return { line: before.length, column: (before.at(-1)?.length ?? 0) + 1 }
 }
@@ -147,6 +150,12 @@ export function entriesOf (project: Project): Entries {
   if (rule.from === 'module-scripts') {
     const page = join(project.dir, rule.page)
     return { entries: existsSync(page) ? pageEntries(page, project.dir, true) : [] }
+  }
+  const inPage = (file: string): Entry => ({ file, role: 'page', package: null })
+  if (rule.from === 'routes') return { entries: svelteKitModules(project.dir).map(inPage) }
+  if (rule.from === 'client-boundary') {
+    const output = project.settings.build?.output ?? FRAMEWORKS.find((framework) => framework.id === id)?.build?.output
+    return { entries: clientModules(project.dir, [project.outDir, ...(output === undefined ? [] : [join(project.dir, output)])]).map(inPage) }
   }
   const site = siteFolder(project)
   return { entries: site === undefined ? [] : pagesIn(site).flatMap((page) => pageEntries(page, site, false)) }
