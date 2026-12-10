@@ -42,7 +42,7 @@ describe('the command lines', () => {
 
 describe('the orivon.json blocks', () => {
   for (const fence of page.fences.filter((candidate) => candidate.title === 'orivon.json')) {
-    fails(`${at(fence)} loads, and composes a manifest the manifest schema accepts`, () => {
+    holds(`${at(fence)} loads, and composes a manifest the manifest schema accepts`, () => {
       const dir = writeFolder({ 'orivon.json': fence.body, 'package.json': '{ "name": "acme-shop", "version": "1.0.0" }\n' })
       const loaded = loadProject(dir)
       expect(loaded.findings.filter((finding) => finding.level === 'problem')).toEqual([])
@@ -76,6 +76,8 @@ describe('the printed blocks', () => {
 
 describe('the thirteen permissions', () => {
   const table = tableOf('Permission')
+  /** The rows detection does not keep yet, by name: the others are held. */
+  const NOT_DETECTED_YET = new Set(['net.https.connect', 'net.tcp.connect', 'net.udp.bind', 'net.udp.send', 'secrets', 'fetch', 'web.embed', 'media', 'integrations', 'protocols'])
 
   holds(`${at(table)} are thirteen, and the ones this suite has a fixture for`, () => {
     expect(table.rows.map((row) => code(row[0]))).toEqual(Object.keys(PERMISSIONS))
@@ -91,12 +93,15 @@ describe('the thirteen permissions', () => {
   for (const [index, row] of table.rows.entries()) {
     const name = code(row[0])
     const fixture = PERMISSIONS[name]
-    fails(`${rowAt(table, index)} ${name} is detected as the table says (${row[3] ?? ''}), in the shape it is written`, async () => {
+    const mark = NOT_DETECTED_YET.has(name) ? fails : holds
+    mark(`${rowAt(table, index)} ${name} is detected as the table says (${row[3] ?? ''}), in the shape it is written`, async () => {
       if (fixture === undefined) throw new Error(`no fixture for ${name}`)
       const found = await detected(plainSite(fixture.code, fixture.script))
       const wanted = fixture.value === undefined ? undefined : atPath(name, fixture.value)
-      if (wanted === undefined) expect(found.capabilities, name).not.toHaveProperty(name.split('.')[0] as string)
-      else {
+      if (wanted === undefined) {
+        expect(found.capabilities, `${fixture.control ?? 'a control'} is detected, so detection ran`).toHaveProperty(fixture.control ?? '')
+        expect(found.capabilities, name).not.toHaveProperty(name.split('.')[0] as string)
+      } else {
         expect(found.capabilities, name).toMatchObject(wanted)
         expect(fits(atPath(name, fixture.value), atPath(name, JSON.parse(code(row[1])) as unknown)), `${name} written as the table has it`).toBe(true)
       }
@@ -148,17 +153,17 @@ describe('what detection cannot see', () => {
 })
 
 describe('adding permissions and turning detection off', () => {
-  const site = (config: string): Record<string, string> => ({ ...plainSite("import net from 'node:net'\nimport fs from 'node:fs'\nfs.existsSync('a')\nnet.connect(6667, 'irc.libera.chat')\n"), 'orivon.json': config })
+  const site = (config: string): Record<string, string> => ({ ...plainSite("import net from 'node:net'\nimport fs from 'node:fs'\nimport http from 'node:http'\nfs.existsSync('a')\nnet.connect(6667, 'irc.libera.chat')\nhttp.createServer(() => undefined).listen(8080)\n"), 'orivon.json': config })
   const added = blockOf('json', 'Add permissions yourself', '{')
   const off = blockOf('json', 'Turn detection off', '{')
 
-  fails(`${at(added)} orivon-sdk merges the file with what it detects, and where both name the same permission the file wins`, async () => {
+  holds(`${at(added)} orivon-sdk merges the file with what it detects, and where both name the same permission the file wins`, async () => {
     const project = projectOf(writeFolder(site(added.body)))
     const { manifest } = composeManifest(project, await detect(project))
-    expect(manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:6697'] } }, fs: { quotaBytes: 1073741824 } })
+    expect(manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:6697'], listen: { local: ['8080'] } } }, fs: { quotaBytes: 1073741824 } })
   })
 
-  fails(`${at(off)} with detectPermissions false the manifest holds what the file declares, and each detected use it does not declare is a warning with its line`, async () => {
+  holds(`${at(off)} with detectPermissions false the manifest holds what the file declares, and each detected use it does not declare is a warning with its line`, async () => {
     const project = projectOf(writeFolder(site(off.body)))
     const { manifest, problems } = composeManifest(project, await detect(project))
     expect(manifest.capabilities).toEqual({})
@@ -207,7 +212,7 @@ describe('the manifest metadata', () => {
 
   for (const [index, row] of table.rows.entries()) {
     const key = code(row[0])
-    fails(`${rowAt(table, index)} ${key} is set in orivon.json and reaches ${key === 'identifyAsElectron' ? 'the SDK settings, never the manifest' : 'the manifest'}`, () => {
+    holds(`${rowAt(table, index)} ${key} is set in orivon.json and reaches ${key === 'identifyAsElectron' ? 'the SDK settings, never the manifest' : 'the manifest'}`, () => {
       const value = key === 'identifyAsElectron' ? false : SAMPLES[key]
       const made = composed({ 'orivon.json': JSON.stringify({ [key]: value }), 'package.json': '{ "name": "acme-shop", "version": "1.0.0" }\n' })
       if (key === 'identifyAsElectron') {
@@ -220,7 +225,7 @@ describe('the manifest metadata', () => {
     })
   }
 
-  fails(`${at(table)} what is left out comes from package.json`, () => {
+  holds(`${at(table)} what is left out comes from package.json`, () => {
     const made = composed({ 'package.json': '{ "name": "acme-shop", "version": "1.2.3" }\n' })
     expect(made.manifest).toMatchObject({ name: 'acme-shop', version: '1.2.3' })
   })
@@ -236,7 +241,7 @@ describe('what start and build tell you', () => {
     expect(labels).toEqual(expect.arrayContaining(table.rows.map((row) => row[0] as string)))
   })
 
-  reportMemberRows(at(blockOf('text', 'What start and build tell you', 'Node and Electron support')), blockOf('text', 'What start and build tell you', 'Node and Electron support').body)
+  reportMemberRows(at(blockOf('text', 'What start and build tell you', 'Node and Electron support')), blockOf('text', 'What start and build tell you', 'Node and Electron support').body, new Set(['electron.globalShortcut']))
 
   fails(`${at(table)} the packages you import are checked too: a call inside node_modules is named with the file and line of the package`, async () => {
     const files = {

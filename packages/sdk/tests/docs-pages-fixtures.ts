@@ -11,6 +11,8 @@ export interface PermissionFixture {
   value: unknown
   /** Source that the page says is not detected (a value not written in the code); absent where the permission is always or never detected. */
   hidden?: string
+  /** A permission that `code` also uses and detection does find, for a permission that is never detected: a row that passes only when detection ran. */
+  control?: string
 }
 
 /** One use for each of the thirteen permissions of the table, keyed by the name the table gives. */
@@ -26,7 +28,7 @@ export const PERMISSIONS: Readonly<Record<string, PermissionFixture>> = {
   'web.embed': { code: "document.body.innerHTML = '<webview src=\"https://example.com\"></webview>'\n", value: { origins: ['https://example.com'] }, hidden: "document.body.innerHTML = `<webview src=\"${location.hash.slice(1)}\"></webview>`\n" },
   'media': { code: "await navigator.mediaDevices.getUserMedia({ video: true, audio: true })\nawait navigator.mediaDevices.getDisplayMedia()\n", value: { camera: true, microphone: true, screen: true } },
   'integrations': { code: "await orivon.getStandards()\n", value: { list: true } },
-  'devices': { code: "await navigator.hid.requestDevice({ filters: [{ vendorId: 4660 }] })\n", value: undefined },
+  'devices': { code: "import fs from 'node:fs'\nfs.existsSync('a')\nawait navigator.hid.requestDevice({ filters: [{ vendorId: 4660 }] })\n", value: undefined, control: 'fs' },
   'protocols': { code: "import { app } from 'electron'\napp.setAsDefaultProtocolClient('magnet')\n", value: ['magnet'], hidden: "import { app } from 'electron'\napp.setAsDefaultProtocolClient(process.argv[2])\n" }
 }
 

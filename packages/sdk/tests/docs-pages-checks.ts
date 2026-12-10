@@ -13,6 +13,7 @@ import { shimRoot } from '../src/shim-location.ts'
 import type { SupportLevel, SupportTable } from '../src/report/support-table.ts'
 import { expect } from 'vitest'
 import { SYNCED_DOCS, fails, holds, pageOf } from './docs-pages-support.ts'
+import type { Body } from './docs-pages-support.ts'
 
 /** What the manifest schema says is wrong with `manifest`; empty when it is a manifest. */
 export function schemaIssues (manifest: Record<string, unknown>): string[] {
@@ -144,6 +145,26 @@ export function fits (value: unknown, written: unknown): boolean {
   return typeof value === typeof written
 }
 
+/** Whether the shim the SDK builds against, at `shimRoot()`, has `file`: the published 0.1.4 has neither `support.json` nor `aliases`. */
+export function shimHas (file: 'support.json' | 'aliases'): boolean {
+  try {
+    createRequire(join(shimRoot(), 'package.json')).resolve(`@orivon/shim/${file}`)
+    return true
+  } catch (error) {
+    const code = (error as { code?: string }).code
+    if (code === 'MODULE_NOT_FOUND' || code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') return false
+    throw error
+  }
+}
+
+/** The body of a row that reads `file` of the shim: with none at `shimRoot()` the row is skipped, with the variable that points at a shim that has it. */
+export function withShim (file: 'support.json' | 'aliases', body: Body): Body {
+  return (context) => {
+    if (!shimHas(file)) context.skip(`the shim at ${shimRoot()} has no ${file}: set ORIVON_SHIM_ROOT to a shim that has it`)
+    return body(context)
+  }
+}
+
 /** The support table of the shim the SDK builds against, `@orivon/shim/support.json`; it throws while the shim has none. */
 export function shimSupport (): SupportTable {
   const from = createRequire(join(shimRoot(), 'package.json'))
@@ -231,17 +252,21 @@ export async function tableMismatches (): Promise<string[]> {
   return [...names].filter((name) => page.get(name) !== shim.get(name)).map((name) => `${name}: page ${page.get(name) ?? 'none'}, shim ${shim.get(name) ?? 'none'}`)
 }
 
-/** A row for each name a printed support report holds: its level in the table of the pages, and in the shim's `support.json`. */
-export function reportMemberRows (place: string, report: string): void {
+/**
+ * A row for each name a printed support report holds: its level in the table of the pages, and in the shim's `support.json`. The names
+ * in `notInShim` are those the shim's table does not carry at that level yet; their second row is expected to fail.
+ */
+export function reportMemberRows (place: string, report: string, notInShim: ReadonlySet<string>): void {
   for (const line of report.split('\n').filter((entry) => /^ {2}\S/.test(entry))) {
     const [mark, level, name] = line.trim().split(/\s+/) as [string, string, string]
     const wanted = levelOfMark(`${mark} ${level}`)
     holds(`${place} ${name} is ${wanted} in the table the page shows`, async () => {
       expect(await pageLevelsOf(name)).toContain(wanted)
     })
-    fails(`${place} ${name} is ${wanted} in the shim's support.json`, () => {
+    const row = notInShim.has(name) ? fails : holds
+    row(`${place} ${name} is ${wanted} in the shim's support.json`, withShim('support.json', () => {
       expect(levelsOf(name, shimSupport().modules)).toContain(wanted)
-    })
+    }))
   }
 }
 

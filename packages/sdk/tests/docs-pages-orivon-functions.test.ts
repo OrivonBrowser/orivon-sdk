@@ -132,7 +132,7 @@ describe('orivon.getStandards', () => {
     expect(schemaIssues({ capabilities: { integrations: { list: true } } })).toEqual([])
   })
 
-  fails(`${at(integrations ?? place)} the orivon.json block loads, and composes a manifest the manifest schema accepts`, () => {
+  holds(`${at(integrations ?? place)} the orivon.json block loads, and composes a manifest the manifest schema accepts`, () => {
     const dir = writeFolder({ 'orivon.json': integrations?.body ?? '', 'package.json': '{ "name": "acme-shop", "version": "1.0.0" }\n' })
     expect(loadProject(dir).findings.filter((finding) => finding.level === 'problem')).toEqual([])
     const composed = composeManifest(projectOf(dir), { uses: [], rows: [], capabilities: {}, warnings: [] })

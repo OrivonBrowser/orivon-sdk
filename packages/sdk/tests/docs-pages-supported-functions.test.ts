@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
-import { brokenLinks, pageLevelsOf, shimAliases, shimSupport, sourceOf, supportData, tableFromData, tableMismatches } from './docs-pages-checks.ts'
+import { brokenLinks, pageLevelsOf, shimAliases, shimSupport, sourceOf, supportData, tableFromData, tableMismatches, withShim } from './docs-pages-checks.ts'
 import { electronSite } from './docs-pages-fixtures.ts'
 import { bootConfigOf, fails, holds, pageOf, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
 import { supportReport } from '../src/report/support.ts'
@@ -42,15 +42,15 @@ describe('the table of functions', () => {
     expect((await supportData()).statuses.map((status) => (status.key === 'none' ? 'unsupported' : status.key))).toEqual(levels)
   })
 
-  fails(`${title} the shim's support.json follows the same Node and Electron`, async () => {
+  holds(`${title} the shim's support.json follows the same Node and Electron`, withShim('support.json', async () => {
     const data = await supportData()
     expect(shimSupport().node).toBe(data.node)
     expect(shimSupport().electron).toBe(data.electron)
-  })
+  }))
 
-  fails(`${DATA} every member of the table has, in the shim's support.json, the level the table gives it, and the shim has no other`, async () => {
+  fails(`${DATA} every member of the table has, in the shim's support.json, the level the table gives it, and the shim has no other`, withShim('support.json', async () => {
     expect(await tableMismatches()).toEqual([])
-  })
+  }))
 
   for (const [level, mark] of [['unsupported', '✕'], ['partial', '◐'], ['different', '≠'], ['security', '!']] as const) {
     fails(`${title} \`start\` and \`build\` check a use against the table: a ${level} member is reported with ${mark}`, async () => {
@@ -67,13 +67,14 @@ describe('the table of functions', () => {
 describe('what holds for every function', () => {
   const same = where(/^- \*\*The `node:` form/)
 
-  fails(`${same} \`node:fs\` and \`fs\` have the same support: every Node module of the table answers to both names`, async () => {
+  holds(`${same} \`node:fs\` and \`fs\` have the same support: every Node module of the table answers to both names`, withShim('aliases', async () => {
     const { modules } = shimAliases()
     const names = (await supportData()).nodeModules.map((module) => module.name)
-    expect(names.filter((name) => modules[name] === undefined || modules[`node:${name}`] !== modules[name])).toEqual([])
-  })
+    const wanting = names.filter((name) => (name.startsWith('node:') ? modules[name] === undefined : modules[name] === undefined || modules[`node:${name}`] !== modules[name]))
+    expect(wanting).toEqual([])
+  }))
 
-  fails(`${where(/^- \*\*A missing function fails by name/)} the few that read undefined are the ones the table says: the rows of the table whose note says so are the shim's absent rows`, async () => {
+  fails(`${where(/^- \*\*A missing function fails by name/)} the few that read undefined are the ones the table says: the rows of the table whose note says so are the shim's absent rows`, withShim('support.json', async () => {
     const data = await supportData()
     const says = new Set(
       [...data.nodeModules, ...data.electronModules].flatMap((module) => module.rows.filter((row) => /\bread `undefined`/i.test(row.note)).flatMap((row) => row.names.map((name) => `${module.name}.${name}`)))
@@ -81,7 +82,7 @@ describe('what holds for every function', () => {
     const absent = new Set(shimSupport().modules.flatMap((module) => module.rows.filter((row) => row.absent === true).flatMap((row) => row.members.map((name) => `${module.name}.${name}`))))
     expect(says.size).toBeGreaterThan(0)
     expect([...says].sort()).toEqual([...absent].sort())
-  })
+  }))
 })
 
 describe('what holds for Electron', () => {
@@ -99,11 +100,11 @@ describe('what holds for Electron', () => {
     expect(own.filter((module) => lines.has(module.name)).map((module) => module.name)).toEqual([])
   })
 
-  fails(`${where(/^- \*\*`@electron\/remote` is the same module/)} @electron/remote is the same module as electron`, () => {
+  fails(`${where(/^- \*\*`@electron\/remote` is the same module/)} @electron/remote is the same module as electron`, withShim('aliases', () => {
     const { modules } = shimAliases()
     expect(modules['@electron/remote']).toBeDefined()
     expect(modules['@electron/remote']).toBe(modules['electron'])
-  })
+  }))
 
   const reads = where(/^- \*\*A site that imports `electron`/)
   fails(`${reads} a site that imports electron reads as Electron, with the version this table follows when the project installs none`, async () => {

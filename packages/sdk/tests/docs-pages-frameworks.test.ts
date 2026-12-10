@@ -63,7 +63,7 @@ describe('React', () => {
   holds(`${at(server)} the module-level server is TypeScript the compiler parses`, async () => {
     expect(await compilerIssues(writeFolder({}), 'src/server.ts', server.body)).toEqual([])
   })
-  fails(`${at(server)} detection reads the module-level server as net.tcp.listen on local 8080`, async () => {
+  holds(`${at(server)} detection reads the module-level server as net.tcp.listen on local 8080`, async () => {
     const found = await detected({ ...plainSite("import './server.ts'\n", 'src/main.ts'), 'src/server.ts': server.body })
     expect(found.rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`}`)).toEqual(['net.tcp.listen.local 8080'])
   })

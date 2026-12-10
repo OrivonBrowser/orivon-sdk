@@ -61,7 +61,7 @@ describe('init in an Electron app', () => {
     expect(rest).toEqual(before)
   })
 
-  fails(`${at(written)} the block loads, and composes a manifest the manifest schema accepts`, () => {
+  holds(`${at(written)} the block loads, and composes a manifest the manifest schema accepts`, () => {
     const dir = writeFolder({ ...freetubeConfig(), 'orivon.json': written.body, 'dist/index.html': '<!doctype html>\n' })
     expect(problems(loadProject(dir).findings)).toEqual([])
     const manifest = composeManifest(projectOf(dir), { uses: [], rows: [], capabilities: {}, warnings: [] })
@@ -84,7 +84,7 @@ describe('the keys of the electron block', () => {
   ]
 
   for (const { place, key, value } of wanted) {
-    fails(`${place} \`electron.${key}\` ${value === undefined ? 'as `init` writes it' : `set to ${JSON.stringify(value)}`} loads, and the project holds it as written`, () => {
+    holds(`${place} \`electron.${key}\` ${value === undefined ? 'as `init` writes it' : `set to ${JSON.stringify(value)}`} loads, and the project holds it as written`, () => {
       const dir = writeFolder(electronSite(FILES, value === undefined ? {} : { [key]: value }))
       const loaded = loadProject(dir)
       expect(problems(loaded.findings)).toEqual([])
@@ -93,14 +93,14 @@ describe('the keys of the electron block', () => {
     })
   }
 
-  fails(`${at(page.headings.find((heading) => heading.text === 'Add orivon-sdk') ?? keys)} paths start at the folder that holds orivon.json, which may be one package of a repository`, () => {
+  holds(`${at(page.headings.find((heading) => heading.text === 'Add orivon-sdk') ?? keys)} paths start at the folder that holds orivon.json, which may be one package of a repository`, () => {
     const files = Object.fromEntries(Object.entries(electronSite()).map(([path, text]) => [`packages/desktop/${path}`, text]))
     const loaded = loadProject(join(writeFolder(files), 'packages/desktop'))
     expect(problems(loaded.findings)).toEqual([])
     expect(loaded.project?.settings.electron?.main).toBe('main.js')
   })
 
-  fails(`${at(keys)} \`out\` is dist-orivon when there is an electron block, beside the desktop build in dist`, () => {
+  holds(`${at(keys)} \`out\` is dist-orivon when there is an electron block, beside the desktop build in dist`, () => {
     expect(loadProject(writeFolder(electronSite())).project?.settings.out).toBe('dist-orivon')
   })
 })
@@ -120,7 +120,7 @@ describe('start', () => {
     expect(text).toContain(atPort(ready.body, port))
   })
 
-  reportMemberRows(at(report), report.body)
+  reportMemberRows(at(report), report.body, new Set(['electron.session.setProxy', 'electron.BrowserWindow', 'electron.protocol.handle', 'electron.Tray']))
 })
 
 describe('what build writes for an Electron app', () => {
@@ -195,7 +195,7 @@ describe('permissions', () => {
     expect(schemaIssues({ capabilities: { net: { https: { connect: ['*:443'] } } } })).toEqual([])
   })
 
-  fails(`${at(block)} the block loads, and composes a manifest the manifest schema accepts`, () => {
+  holds(`${at(block)} the block loads, and composes a manifest the manifest schema accepts`, () => {
     const made = composed({ ...electronSite(), 'orivon.json': block.body })
     expect(problems(made.problems)).toEqual([])
     expect(schemaIssues(made.manifest as unknown as Record<string, unknown>)).toEqual([])
@@ -209,12 +209,12 @@ describe('isOrivon', () => {
     expect(await compilerIssues(writeFolder({}), 'src/proxy.js', snippet.body)).toEqual([])
   })
 
-  fails(`${at(snippet)} orivon-sdk exports isOrivon, which answers false in the desktop app`, async () => {
+  holds(`${at(snippet)} orivon-sdk exports isOrivon, which answers false in the desktop app`, async () => {
     expect((await orivonSdkExports())['isOrivon']).toBeTypeOf('function')
     expect(((await orivonSdkExports())['isOrivon'] as () => boolean)()).toBe(false)
   })
 
-  fails(`${at(snippet)} isOrivon answers true where the page has \`orivon\``, async () => {
+  holds(`${at(snippet)} isOrivon answers true where the page has \`orivon\``, async () => {
     const holder = globalThis as { orivon?: object }
     holder.orivon = { version: 0 }
     try {

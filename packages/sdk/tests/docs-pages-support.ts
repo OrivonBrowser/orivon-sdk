@@ -10,6 +10,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, it, vi } from 'vitest'
+import type { TestContext } from 'vitest'
 import { readPageFrom } from '../../../scripts/docs-page-extract.ts'
 import type { Page } from '../../../scripts/docs-page-extract.ts'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
@@ -22,7 +23,7 @@ import type { Project } from '../src/project.ts'
 export const SYNCED_DOCS = join(REPO_ROOT, 'packages/sdk/tests/synced-docs')
 export const EXPECTED_TO_FAIL = '(expected to fail)'
 
-type Body = () => unknown
+export type Body = (context: TestContext) => unknown
 
 /** A row the code keeps today. */
 export function holds (title: string, body: Body): void {
