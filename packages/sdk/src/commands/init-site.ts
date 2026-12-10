@@ -23,6 +23,7 @@ import { factsOf, fillRow, manifestTextOf, outFolderFor, projectTextOf, startPor
 import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
 import type { OwnScript } from '../words.ts'
+import { initElectron } from './init-electron.ts'
 import { CHOICE_FLAGS, ignoreFolders, scaffold } from './init-scaffold.ts'
 
 /** The flags `init` takes in a project, each the answer to one question asked when a framework is not recognised. */
@@ -150,9 +151,9 @@ function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], fact
 /** The name `orivon.json` gives the framework of `row`: for Vite the library the project is built around when it is one of three. */
 const frameworkName = (row: Framework, pkg: Fields): string => (row.id === 'vite' ? VITE_LIBRARIES.find((library) => hasDependency(pkg, library)) : undefined) ?? row.id
 
-/** What `init` does with an Electron app: nothing of its own yet, so it goes on as for any project; a number would be the exit code. */
-function electronApp (_root: string, _pkg: Fields, _files: readonly string[], _io: Io): number | undefined {
-  return undefined
+/** What `init` does with an Electron app (`init-electron.ts`): the exit code, or undefined for a project that is not one. */
+function electronApp (root: string, pkg: Fields, files: readonly string[], io: Io): number | undefined {
+  return initElectron(root, pkg, files, io)
 }
 
 /** Says that init will not overwrite `file`; the exit code. */

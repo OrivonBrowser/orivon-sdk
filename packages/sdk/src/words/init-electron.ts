@@ -1,0 +1,21 @@
+// `init` in an Electron app: the block of what it found, a row for each key of the `electron` block and one for the output
+// folder, the line that says what to write by hand for a key it did not find, and the file it wrote.
+import { counted } from './shared.ts'
+import { PROJECT_FILE } from './project.ts'
+
+export const ELECTRON_FOUND = 'Electron app found'
+/** The label of each row of the block: the five keys of the `electron` block, then the folder `build` writes. */
+export const ELECTRON_ROWS = { main: 'main', preload: 'preload', page: 'page', build: 'build', start: 'start', output: 'output' } as const
+export const electronNoneFound = 'none found'
+export const electronHandlers = (count: number): string => counted(count, 'ipcMain handler')
+/** What the preload puts on the page's `window`, by the names it gives `contextBridge.exposeInMainWorld`. */
+export const electronExposed = (names: readonly string[]): string => names.map((name) => `window.${name}`).join(', ')
+export const electronOutBeside = 'dist/ belongs to the desktop build'
+export const electronWrote = `Wrote ${PROJECT_FILE}`
+
+// What to write by hand, for a key init did not find: the third cell of its row.
+const byHand = (key: string, why: string): string => `${why}: write electron.${key} in ${PROJECT_FILE} by hand`
+export const electronMainByHand = (named: string): string => byHand('main', `package.json names ${named}, and no file or config init reads says what it is built from`)
+export const electronPreloadByHand = (file: string, line: number): string => byHand('preload', `${file}:${String(line)} sets webPreferences.preload to a path init cannot read`)
+export const electronPageByHand = byHand('page', 'main loads no page init can read, and no config says which page it writes')
+export const electronBuildByHand = (page: string): string => byHand('build', `no script init reads builds ${page}`)

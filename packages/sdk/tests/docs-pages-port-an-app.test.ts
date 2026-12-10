@@ -47,12 +47,12 @@ describe('init in an Electron app', () => {
   const found = fence('text', 'Electron app found')
   const written = fence('json', '{\n  "electron"')
 
-  fails(`${at(found)} prints what it found, byte for byte`, async () => {
+  holds(`${at(found)} prints what it found, byte for byte`, async () => {
     const run = await runCli(writeFolder(freetubeConfig()), ['init'])
     expect(run.text.slice(run.text.indexOf('Electron app found')).trimEnd()).toBe(found.body)
   })
 
-  fails(`${at(written)} writes orivon.json with the block's electron keys, and changes nothing else`, async () => {
+  holds(`${at(written)} writes orivon.json with the block's electron keys, and changes nothing else`, async () => {
     const dir = writeFolder(freetubeConfig())
     const before = treeOf(dir)
     await runCli(dir, ['init'])
