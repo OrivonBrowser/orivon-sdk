@@ -234,7 +234,7 @@ function projectChecks (input: DoctorInput): Check[] {
   const { site } = located
   const checks = [ok(words.doctorProject, words.doctorProjectAt(project.dir))]
   checks.push(...runtimeChecks(site.dir, site.name, input.runtimes ?? vendoredRuntimes()))
-  checks.push(...visitorChecks(site.dir, site.name, site.build !== undefined))
+  checks.push(...visitorChecks(site.dir, site.name, site.maker !== undefined))
   const state = project.stateDir
   try {
     accessSync(existsSync(state) ? state : dirname(state), constants.W_OK)

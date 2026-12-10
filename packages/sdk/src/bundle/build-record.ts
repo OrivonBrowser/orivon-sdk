@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
-import { gateOf, projectAt } from '../project.ts'
+import { gateOf, makingOf, projectAt } from '../project.ts'
 import type { Build, Project, ResolvedGate } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
 import * as words from '../words.ts'
@@ -130,20 +130,23 @@ function gateChanges (was: GateRecord, now: GateRecord): string[] {
  * What stops a command that reads the out folder `build` made: no record of a build, one of a build that did not finish, one that is
  * not a record, or a manifest, output folder or visitor page that is not what the record says the site was built from. An output
  * folder beside the out folder that is gone is not stale (a job that kept only the out folder); an output that is the out folder
- * itself is held to what the build left there. Nothing for a project with no `build`.
+ * itself is held to what the build left there. Nothing for a project whose site is files already.
  */
 export function staleBuild (project: Project): Finding[] {
-  const { build } = project.settings
-  if (build === undefined) return []
+  const making = makingOf(project)
+  if (making === undefined) return []
+  const { build } = making
   const read = readRecord(project)
   if (read === undefined) return [problem(RECORD_PATH, words.buildFirst)]
   if ('unfinished' in read) return [problem(RECORD_PATH, words.buildUnfinished)]
   if ('why' in read) return [problem(RECORD_PATH, words.buildRecordUnreadable(read.why))]
-  const own = writesOut(project, build)
-  const output = outputDigest(own ? project.outDir : join(project.dir, build.output))
+  // What an adapter builds is staged from `.orivon/`, which only `build` writes: the out folder is held to what the build left there.
+  const beside = build === undefined || writesOut(project, build) ? undefined : build.output
+  const own = beside === undefined
+  const output = outputDigest(beside === undefined ? project.outDir : join(project.dir, beside))
   const changed = [
     ...(sourceDigest(project) === read.record.manifest ? [] : [words.buildManifestSource]),
-    ...(output === undefined || output === (own ? read.record.written : read.record.output) ? [] : [words.buildOutputFolder(build.output)]),
+    ...(output === undefined || output === (own ? read.record.written : read.record.output) ? [] : [words.buildOutputFolder(build?.output ?? project.settings.out)]),
     ...gateChanges(read.record.gate, gateRecord(gateOf(project.settings)))
   ]
   return changed.length === 0 ? [] : [problem(RECORD_PATH, words.buildChanged(changed))]

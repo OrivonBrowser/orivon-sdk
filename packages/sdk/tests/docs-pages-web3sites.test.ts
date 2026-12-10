@@ -57,13 +57,13 @@ describe('the printed blocks', () => {
   const nodeExample = page.fences.filter((fence) => fence.variant?.example === 'NodeModules' && fence.variant.framework === 'react')[0]
   const reactSite = (): Record<string, string> => ({ ...plainSite("import './App.tsx'\n", 'src/main.ts'), 'src/App.tsx': nodeExample?.body ?? '' })
 
-  fails(`${at(blockOf('text', 'Your first Web3site', 'Web3site ready'))} \`start\` prints the ready line alone on its line, with the address it listens on`, async () => {
+  holds(`${at(blockOf('text', 'Your first Web3site', 'Web3site ready'))} \`start\` prints the ready line alone on its line, with the address it listens on`, async () => {
     const { lines, port } = await startOutput(reactSite())
     const ready = blockOf('text', 'Your first Web3site', 'Web3site ready').body
     expect(lines.filter((line) => line.startsWith('Web3site ready'))).toEqual([atPort(ready, port)])
   })
 
-  fails(`${at(blockOf('text', 'Permissions', 'Permissions'))} \`start\` prints the Permissions block of the React example, byte for byte`, async () => {
+  holds(`${at(blockOf('text', 'Permissions', 'Permissions'))} \`start\` prints the Permissions block of the React example, byte for byte`, async () => {
     const { text, port } = await startOutput(reactSite())
     expect(blockAfter(text, 'Permissions')).toBe(atPort(blockOf('text', 'Permissions', 'Permissions').body, port))
   })
@@ -180,7 +180,7 @@ describe('what init, start and build do', () => {
     expect(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null')).toMatchObject({ framework: 'react' })
   })
 
-  fails(`${at(heading('Permissions'))} \`start\` serves the manifest it works out at /.well-known/orivon.json`, async () => {
+  holds(`${at(heading('Permissions'))} \`start\` serves the manifest it works out at /.well-known/orivon.json`, async () => {
     const answer = await servedAt(react(), '/.well-known/orivon.json')
     expect(answer.status).toBe(200)
     expect(JSON.parse(answer.text)).toMatchObject({ capabilities: { net: { tcp: { listen: { local: ['8080'] } } } } })

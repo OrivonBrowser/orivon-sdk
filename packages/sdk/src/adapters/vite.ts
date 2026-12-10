@@ -1,12 +1,145 @@
-// The Vite adapter: starts and builds a project through its own Vite.
-import type { Adapter } from './types.ts'
+// The Vite adapter: starts and builds a project through its own Vite, the one installed in the project and never the SDK's,
+// with the plugin of `vite-plugin.ts` added to whatever the project's configuration holds. The dev server listens on this
+// computer alone, on the port Vite took; a build is written to `.orivon/raw`, and the project's own output folder is left alone.
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join, relative, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { isFields, problem } from '../findings.ts'
+import type { Finding } from '../findings.ts'
+import type { Project } from '../project.ts'
+import * as words from '../words.ts'
+import { AdapterFailure } from './failure.ts'
+import { exportTarget } from './package-exports.ts'
+import { rawDirOf } from './raw.ts'
+import type { Adapter, AdapterContext } from './types.ts'
+import { pluginFor } from './vite-plugin.ts'
+
+export { orivon } from './vite-plugin.ts'
+export type { OrivonOptions, OrivonPlugin } from './vite-plugin.ts'
+
+const TOOL = 'Vite'
+const PACKAGE = 'vite'
+const PACKAGE_FILE = 'package.json'
+const LOOPBACK = '127.0.0.1'
+// The colours a terminal is sent, which a line of a finding does not carry.
+// eslint-disable-next-line no-control-regex
+const COLOURS = /\u001B\[[0-9;]*[A-Za-z]/g
+
+/** What the adapter calls of Vite. */
+interface ViteServer {
+  listen (): Promise<unknown>
+  close (): Promise<void>
+  httpServer: { address (): unknown } | null
+}
+interface ViteApi {
+  version: string
+  createServer (config: object): Promise<ViteServer>
+  build (config: object): Promise<unknown>
+}
+
+const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).replace(COLOURS, '')
+
+/** The Vite installed in `project`, loaded. */
+async function viteOf (project: Project): Promise<ViteApi> {
+  let entry: string
+  try {
+    const manifest = createRequire(join(project.dir, PACKAGE_FILE)).resolve(`${PACKAGE}/${PACKAGE_FILE}`)
+    const own: unknown = JSON.parse(readFileSync(manifest, 'utf8'))
+    const target = isFields(own) ? exportTarget(own['exports'], '.', ['import', 'node']) : undefined
+    if (target === undefined) throw new Error(PACKAGE)
+    entry = join(dirname(manifest), target)
+  } catch {
+    throw new AdapterFailure([problem(PACKAGE_FILE, words.adaptersNoVite)])
+  }
+  try {
+    return await import(pathToFileURL(entry).href) as ViteApi
+  } catch (error) {
+    throw new AdapterFailure([problem(PACKAGE_FILE, words.adaptersViteUnreadable(reasonOf(error)))])
+  }
+}
+
+/** Vite's logger over `log`: what Vite warns of and its errors, a line each, and none of what it says of its own address. */
+function loggerOf (log: (line: string) => void): object {
+  const warned = new Set<string>()
+  const logged = new WeakSet<object>()
+  const say = (message: string): void => {
+    for (const line of message.replace(COLOURS, '').split('\n')) if (line.trim() !== '') log(line)
+  }
+  const logger = {
+    hasWarned: false,
+    info: (): void => undefined,
+    warn (message: string): void {
+      logger.hasWarned = true
+      say(message)
+    },
+    warnOnce (message: string): void {
+      if (warned.has(message)) return
+      warned.add(message)
+      logger.warn(message)
+    },
+    error (message: string, options?: { error?: object | null }): void {
+      if (options?.error !== undefined && options.error !== null) logged.add(options.error)
+      say(message)
+    },
+    clearScreen: (): void => undefined,
+    hasErrorLogged: (error: object): boolean => logged.has(error)
+  }
+  return logger
+}
+
+/** What a start or a build that Vite rejected is told as: the built-ins the plugin reported, else Vite's own reason beside the file it names. */
+function failureOf (project: Project, error: unknown, reported: readonly Finding[]): AdapterFailure {
+  if (error instanceof AdapterFailure) return error
+  if (reported.length > 0) return new AdapterFailure(reported)
+  const id = (error as { id?: unknown } | null)?.id
+  const file = typeof id === 'string' && id.startsWith(`${project.dir}${sep}`) ? relative(project.dir, id.split('?')[0] as string).split(sep).join('/') : words.PROJECT_FILE
+  return new AdapterFailure([problem(file, words.adaptersFailed(TOOL, reasonOf(error)))])
+}
+
+/** What both calls hand Vite: the project's folder, the logger, and the plugin, after whatever the project's own configuration holds. */
+function settingsOf (ctx: AdapterContext, reported: Finding[]): object {
+  return {
+    root: ctx.project.dir,
+    clearScreen: false,
+    logLevel: 'warn',
+    customLogger: loggerOf(ctx.log),
+    plugins: [pluginFor({ shim: ctx.shim, report: (finding) => { if (!reported.some((one) => one.file === finding.file && one.what === finding.what)) reported.push(finding) } })]
+  }
+}
 
 export const viteAdapter: Adapter = {
   id: 'vite',
-  start () {
-    throw new Error('vite adapter: not built')
+  async start (ctx) {
+    const vite = await viteOf(ctx.project)
+    const reported: Finding[] = []
+    let server: ViteServer | undefined
+    try {
+      server = await vite.createServer({ ...settingsOf(ctx, reported), server: { host: LOOPBACK, open: false } })
+      await server.listen()
+    } catch (error) {
+      await server?.close().catch(() => undefined)
+      throw failureOf(ctx.project, error, reported)
+    }
+    const address = server.httpServer?.address()
+    const port = isFields(address) && typeof address['port'] === 'number' ? address['port'] : undefined
+    const running = server
+    if (port === undefined) {
+      await running.close()
+      throw new AdapterFailure([problem(words.PROJECT_FILE, words.adaptersNoAddress(TOOL))])
+    }
+    return { upstream: `http://${LOOPBACK}:${String(port)}`, close: () => running.close() }
   },
-  build () {
-    throw new Error('vite adapter: not built')
+  async build (ctx) {
+    const vite = await viteOf(ctx.project)
+    const rawDir = rawDirOf(ctx.project)
+    const reported: Finding[] = []
+    ctx.log(words.adaptersBuilding(TOOL, vite.version))
+    try {
+      await vite.build({ ...settingsOf(ctx, reported), build: { outDir: rawDir, emptyOutDir: true } })
+    } catch (error) {
+      throw failureOf(ctx.project, error, reported)
+    }
+    return { rawDir }
   }
 }

@@ -63,7 +63,7 @@ function missingFiles (site: Site, pages: readonly Read[]): Finding[] {
  */
 export function visitorRules (ctx: Context): Finding[] {
   const gate = gateOf(ctx.config)
-  const built = ctx.config.build !== undefined
+  const built = ctx.built ?? ctx.config.build !== undefined
   const pages = readPages(ctx.site)
   const asked = !built && gate.mode !== 'off' && declaredIntegrations(ctx.manifest).length === 0
   return [

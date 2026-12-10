@@ -15,7 +15,7 @@ import type { Finding } from '../findings.ts'
 import { interrupts } from '../interrupt.ts'
 import type { Io } from '../main.ts'
 import { declaredIntegrations, readManifest } from '../manifest-read.ts'
-import { projectAt, siteOf } from '../project.ts'
+import { makingOf, projectAt, siteOf } from '../project.ts'
 import type { Project } from '../project.ts'
 import { MANIFEST_PATH, diskSite, fileName } from '../site.ts'
 import * as words from '../words.ts'
@@ -127,7 +127,7 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
   const config = parsed.values['config']
   const loaded = projectAt(io.cwd, config)
   const { project } = loaded
-  if (project?.settings.build !== undefined) return runSite(parsed, io, { project, file: loaded.shown }, options)
+  if (project !== undefined && makingOf(project) !== undefined) return runSite(parsed, io, { project, file: loaded.shown }, options)
   if (project !== undefined && parsed.switches.has('no-run')) {
     io.err(words.usageError(words.devFlagNeedsBuild('--no-run')))
     return 2

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { detect } from '../src/detect/index.ts'
 import type { Detection, PermissionRow } from '../src/detect/types.ts'
 import { problem, warning } from '../src/findings.ts'
 import { NO_DETECTION, composeManifest, detectionOf, manifestText } from '../src/manifest/compose.ts'
@@ -129,7 +130,18 @@ describe('the orivon.json fences of the Web3sites page', () => {
 })
 
 describe('detectionOf', () => {
-  it('is the one detection start and build compose from, which reads no source', async () => {
+  it('is the one detection start and build compose from: what the source of the project needs, and nothing for a project with no source to read', async () => {
     expect(await detectionOf(projectOf({}))).toEqual(NO_DETECTION)
+    const folder = mkdtempSync(join(tmpdir(), 'orivon-sdk-compose-'))
+    try {
+      writeFileSync(join(folder, 'orivon.json'), '{ "framework": "html" }')
+      writeFileSync(join(folder, 'index.html'), '<!doctype html>\n<script type="module" src="./main.js"></script>\n')
+      writeFileSync(join(folder, 'main.js'), "import { writeFile } from 'node:fs/promises'\nawait writeFile('a.txt', 'a')\n")
+      const detected = await detectionOf(loadProject(folder).project as Project)
+      expect(detected.rows.map((row) => row.permission)).toEqual(['fs'])
+      expect(detected.capabilities).toEqual((await detect(loadProject(folder).project as Project)).capabilities)
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
   })
 })

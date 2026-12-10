@@ -23,6 +23,16 @@ All notable changes to this repository are recorded here. The format follows
   `npm run generate:orivon-sdk` and held by `npm run check:orivon-sdk`; `orivon-sdk/vite`, `/next`, `/webpack` and `/esbuild` re-export the adapters of `@orivon/sdk`,
   which gains the matching `exports`. `isOrivon()` is new in `@orivon/site`: `true` when the page has `window.orivon`. The repository's root workspace is named
   `orivon-sdk-workspace`, and `verify:packed` names each tarball after its folder because `@orivon/sdk` and `orivon-sdk` would be one file name.
+- `orivon-sdk start` and `build` make a project through its framework when `orivon.json` writes no `build`: a Vite project (`framework` `react`, `vue`,
+  `svelte` or `vite`, else a folder with a `vite` dependency or a `vite.config.*`) through its own Vite, a folder of pages (`html`) by the SDK, and any
+  other framework by the commands of its row (`src/adapters/`, `adapterFor`; `makingOf` in `src/project.ts` is the one place that decides). Both print
+  the Permissions block of what the source needs before anything else, and the manifest they serve and write declares it: detection is read for
+  real, where it was read as nothing. `start` in such a project ends its lines with `Web3site ready: open http://127.0.0.1:4780 in Orivon`, serves the
+  manifest from memory, and reads the project again after each edit, printing the block again only when it changed. The Vite adapter adds one plugin,
+  `orivon`, which is also what `import { orivon } from 'orivon-sdk/vite'` gives a Vite a developer runs: Node built-ins and `electron` resolve to the
+  shim's compiled modules (kept out of the dependency optimizer, so a pre-bundled package and the page share one copy), a worker gets a plugin of its
+  own, SSR keeps Node's modules, a built-in the shim has no module for stops the build by name, and the shim's licence notice is put back into
+  minified files. A project a command builds, and one no framework is found for, build as before. `docs/site-dev.md` has the section.
 - One project file, `orivon.json` at the project's root: the SDK's settings (`framework`, `detectPermissions`, `identifyAsElectron`,
   `electron`, `build`, `start`, `port`, `out`, `gate`, `site`, `listing`, `orivon`) beside the manifest's own keys, each optional, and the
   file too. `build` composes the site's manifest from those keys, with `id`, `name` and `version` from `package.json` where the file writes

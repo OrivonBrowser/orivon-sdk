@@ -8,13 +8,13 @@ import { countOf, isFields } from '../findings.ts'
 import type { Project } from '../project.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
+import { RAW } from './raw.ts'
 import { pagesFolder, pagesOf } from './static-pages.ts'
 import type { Pages } from './static-pages.ts'
 import { servePages } from './static-serve.ts'
 import type { Adapter, AdapterContext } from './types.ts'
 
-/** The folders of the project's state folder the pages are made ready in: one for `build`, one for `start`, so a build while `start` runs takes nothing from under it. */
-const RAW = 'raw'
+/** The folder of the project's state folder the pages are made ready in for `start`: `build` has its own (`RAW`), so a build while `start` runs takes nothing from under it. */
 const SERVED = 'start'
 /** How long after the last change of a file the pages are made again: an editor that saves writes more than once. */
 const SETTLE_MS = 60

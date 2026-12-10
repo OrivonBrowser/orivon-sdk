@@ -15,7 +15,7 @@ export async function checkGate (prepared: Prepared, command: string, entries = 
   const { settings } = prepared.project
   const target = findTarget(entries, settings.orivon)
   if (target === undefined) return [problem(words.PROJECT_FILE, words.projectOrivon(settings.orivon ?? '', knownTargets(entries)))]
-  const result = await checkManifest({ manifest: prepared.manifest, site: diskSite(prepared.siteDir), config: settings, entries, target, scoreHints: false })
+  const result = await checkManifest({ manifest: prepared.manifest, site: diskSite(prepared.siteDir), config: settings, built: prepared.site.maker !== undefined, entries, target, scoreHints: false })
   const count = result.findings.filter((finding) => finding.level === 'problem').length
   return count === 0 ? [] : [problem(MANIFEST_PATH, words.checkFirst(count, command))]
 }

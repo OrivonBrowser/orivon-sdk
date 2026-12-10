@@ -128,7 +128,7 @@ describe('siteOf', () => {
 
   it('is the out folder for a project with a build', () => {
     const built = project({ 'orivon.json': JSON.stringify({ build: { command: 'vite build', output: 'dist' } }) })
-    expect(siteOf(built)).toEqual({ site: { name: 'dist', dir: built.outDir, build: { command: 'vite build', output: 'dist' } }, findings: [] })
+    expect(siteOf(built)).toEqual({ site: { name: 'dist', dir: built.outDir, build: { command: 'vite build', output: 'dist' }, maker: 'command' }, findings: [] })
   })
 
   it('is the folder site names for a site that is files already', () => {
@@ -136,9 +136,16 @@ describe('siteOf', () => {
     expect(siteOf(plain)).toEqual({ site: { name: 'web/public', dir: join(plain.dir, 'web/public') }, findings: [] })
   })
 
-  it('is a problem when orivon.json is missing, or names neither, or writes manifest keys beside site, whose manifest is in its folder', () => {
+  it('is the out folder for a project its framework builds, named by the file or shown by the folder', () => {
+    const react = project({ 'orivon.json': '{ "framework": "react" }' })
+    expect(siteOf(react)).toEqual({ site: { name: 'dist', dir: react.outDir, maker: 'vite' }, findings: [] })
+    const next = project({ 'package.json': '{ "name": "a", "dependencies": { "next": "16.0.0" } }' })
+    expect(siteOf(next)).toEqual({ site: { name: 'dist', dir: next.outDir, build: { command: 'next build', output: 'out' }, maker: 'command' }, findings: [] })
+  })
+
+  it('is a problem when orivon.json is missing, or names nothing to make a site from, or writes manifest keys beside site, whose manifest is in its folder', () => {
     expect(siteOf(project({})).findings).toEqual([problem('orivon.json', words.projectNoFile)])
-    expect(siteOf(project({ 'orivon.json': '{ "framework": "react" }' })).findings).toEqual([problem('orivon.json', words.projectNoSite)])
+    expect(siteOf(project({ 'orivon.json': '{ "port": 4790 }' })).findings).toEqual([problem('orivon.json', words.projectNoSite)])
     expect(siteOf(project({ 'orivon.json': '{ "site": "site", "name": "A", "capabilities": {} }' })).findings).toEqual([problem('orivon.json', words.projectManifestWithSite(['name', 'capabilities'], 'site'))])
   })
 })

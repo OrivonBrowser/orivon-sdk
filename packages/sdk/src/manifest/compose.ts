@@ -3,6 +3,7 @@
 import { basename } from 'node:path'
 import type { Manifest } from '@orivon/contracts'
 import { findTarget, loadCompat } from '../compat.ts'
+import { detect } from '../detect/index.ts'
 import type { Detection, PermissionRow } from '../detect/types.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
@@ -18,7 +19,7 @@ import * as words from '../words.ts'
 export const NO_DETECTION: Detection = { uses: [], rows: [], capabilities: {}, warnings: [] }
 
 /** What the source of `project` needs, as `start` and `build` compose the manifest from it: the one place their detection comes from. */
-export const detectionOf = (project: Project): Promise<Detection> => Promise.resolve(NO_DETECTION)
+export const detectionOf = (project: Project): Promise<Detection> => detect(project)
 
 const DEFAULT_ENTRY = 'index.html'
 

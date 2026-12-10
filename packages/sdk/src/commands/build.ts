@@ -1,13 +1,18 @@
-// `orivon-sdk build`: the project's own build command run, the folder it wrote staged in `.orivon/`, that folder's pages fitted
-// to the policy Orivon serves a site under and given the visitor page, the manifest composed from `orivon.json` written into it,
-// the folder put in place as the out folder (`dist/`) and declared as `hash` declares it, with `.orivon/build.json` saying what it
-// was built from. A framework whose own output is the out folder has it moved to `.orivon/raw` first. Each step that can refuse
-// runs before the out folder of the last build is replaced, so a build that stops there leaves that folder and its record as they were.
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+// `orivon-sdk build`: what the project's source needs said first (the Permissions block), then the project built, by its own
+// build command or by the adapter of its framework, the folder that wrote staged in `.orivon/`, that folder's pages fitted
+// to the policy Orivon serves a site under and given the visitor page, the manifest composed from `orivon.json` and what the
+// source needs written into it, the folder put in place as the out folder (`dist/`) and declared as `hash` declares it, with
+// `.orivon/build.json` saying what it was built from. A command whose own output is the out folder has it moved to `.orivon/raw`
+// first, and an adapter builds there. Each step that can refuse runs before the out folder of the last build is replaced, so
+// a build that stops there leaves that folder and its record as they were.
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { clearOwnOut, isFolder, rawOf, runCommand } from '../adapters/command.ts'
+import { failureFindings } from '../adapters/failure.ts'
+import { adapterFor } from '../adapters/index.ts'
+import { RAW, rawDirOf } from '../adapters/raw.ts'
 import type { CommandSpec, Parsed } from '../args.ts'
-import { RECORD_FILE, RECORD_PATH, digestOfFiles, gateRecord, outIsBuilt, outUnchanged, outputDigest, recordText, unfinishedRecord, writesOut } from '../bundle/build-record.ts'
+import { RECORD_FILE, RECORD_PATH, digestOfFiles, gateRecord, outIsBuilt, outputDigest, recordText, unfinishedRecord } from '../bundle/build-record.ts'
 import { sourceDigest, sourceOf } from '../bundle/build-source.ts'
 import type { Source } from '../bundle/build-source.ts'
 import { isInlineFile } from '../bundle/page.ts'
@@ -17,66 +22,36 @@ import type { FittedTree } from '../bundle/tree.ts'
 import { visitorOptions, visitorTaken, writeVisitorFiles } from '../bundle/visitor.ts'
 import { walkSite } from '../bundle/walk.ts'
 import type { BundleFile } from '../bundle/walk.ts'
-import { commandEnv } from '../command-env.ts'
+import type { Detection } from '../detect/types.ts'
 import { hint, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
 import { detectionOf } from '../manifest/compose.ts'
-import { gateOf, projectAt, siteOf } from '../project.ts'
+import { gateOf, makingOf, projectAt, siteOf } from '../project.ts'
 import type { Build, Project, ResolvedGate } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
+import { shimRoot } from '../shim-location.ts'
 import { MANIFEST_PATH, fileName } from '../site.ts'
 import { SDK_VERSION } from '../version.ts'
 import * as words from '../words.ts'
+import { siteReport } from './site-report.ts'
 
 export const spec: CommandSpec = { values: ['config'], switches: ['no-run'] }
 
-/** The folder the next out folder is made in, and the one a framework's output that is the out folder is moved to, both in `.orivon/`. */
+/** The folder the next out folder is made in, in `.orivon/`. */
 const STAGING = 'staging'
-const RAW = 'raw'
 const PAGE = /\.html?$/i
 
 const show = (io: Io, found: readonly Finding[]): void => {
   for (const finding of found) io.out(words.findingLine(finding))
 }
 
-/** Runs `command` in `root` through the system shell, with the project's own `node_modules/.bin` first on the PATH and its output passed through; why it did not succeed, with the exit code to end in, or undefined when it did. */
-function runCommand (command: string, root: string, env: NodeJS.ProcessEnv): { status: number, why: string } | undefined {
-  const ran = spawnSync(command, { cwd: root, env: commandEnv(root, env), shell: true, stdio: 'inherit' })
-  if (ran.error !== undefined) return { status: 1, why: words.buildCommandNotStarted(command, ran.error.message) }
-  if (ran.signal !== null) return { status: 1, why: words.buildCommandSignal(command, ran.signal) }
-  return ran.status === 0 ? undefined : { status: ran.status ?? 1, why: words.buildCommandFailed(command, ran.status ?? 1) }
-}
-
-function isFolder (path: string): boolean {
-  try {
-    return statSync(path).isDirectory()
-  } catch {
-    return false
-  }
-}
-
 const isEmptyFolder = (path: string): boolean => !isFolder(path) || readdirSync(path).length === 0
 
-/**
- * The folder the site is staged from: the build's output where it is, or, for an output that is the out folder itself, that output
- * moved to `.orivon/raw` (the last one moved, with `--no-run`, when the out folder is still the one the last build left). Findings
- * when there is none.
- */
-function rawOf (project: Project, build: Build, noRun: boolean): { dir?: string, findings: Finding[] } {
-  const output = join(project.dir, build.output)
-  const none = { findings: [problem(build.output, noRun ? words.buildNoOutputNoRun : words.buildNoOutput)] }
-  if (!writesOut(project, build)) return isFolder(output) ? { dir: output, findings: [] } : none
-  const raw = join(project.stateDir, RAW)
-  if (!isFolder(output) || outUnchanged(project)) return noRun && isFolder(raw) ? { dir: raw, findings: [] } : none
-  try {
-    mkdirSync(project.stateDir, { recursive: true })
-    rmSync(raw, { recursive: true, force: true })
-    renameSync(output, raw)
-    return { dir: raw, findings: [] }
-  } catch (error) {
-    return { findings: [problem(`${STATE_FOLDER}/${RAW}`, words.cannotWrite(`${STATE_FOLDER}/${RAW}`, (error as Error).message))] }
-  }
+/** What was built, before it is staged: how the folder that holds it is named in what `build` prints, and that folder, asked for only once the manifest is composed. */
+interface Made {
+  output: string
+  raw: () => { dir?: string, findings: Finding[] }
 }
 
 /** The files of the folder the site is staged from, as the bundle would hold them, or the findings that say why it cannot be: what the walk refuses, or no entry page. */
@@ -101,11 +76,11 @@ function stage (staging: string, files: readonly BundleFile[], source: Source): 
 
 /**
  * Why `build` may not put its out folder where something stands: a folder with files in it that no record says a build made, and
- * that is not the framework's own output. `build` removes that folder to replace it, so it removes only one a build made; the record
- * stays from the first build on, finished or not.
+ * that is not the folder the project's framework writes by itself (`own`). `build` removes that folder to replace it, so it removes
+ * only one a build made; the record stays from the first build on, finished or not.
  */
-function outNotBuilt (project: Project, build: Build): Finding[] {
-  if (writesOut(project, build) || isEmptyFolder(project.outDir) || outIsBuilt(project)) return []
+function outNotBuilt (project: Project, own: string | undefined): Finding[] {
+  if (own?.toLowerCase() === project.settings.out.toLowerCase() || isEmptyFolder(project.outDir) || outIsBuilt(project)) return []
   return [problem(project.settings.out, words.buildSiteNotBuilt(RECORD_PATH))]
 }
 
@@ -158,11 +133,11 @@ function writeRecord (project: Project, record: Parameters<typeof recordText>[0]
   }
 }
 
-/** Everything after the command: stage, fit, declare, record. The exit code, and the lines it printed. */
-async function assemble (parsed: Parsed, io: Io, project: Project, build: Build): Promise<number> {
-  const composed = sourceOf(project, await detectionOf(project))
-  const raw = composed.source === undefined ? undefined : rawOf(project, build, parsed.switches.has('no-run'))
-  const output = composed.source === undefined || raw?.dir === undefined ? undefined : readOutput(raw.dir, build.output, composed.source.entry)
+/** Everything after the project is built: stage, fit, declare, record. The exit code, and the lines it printed. */
+async function assemble (parsed: Parsed, io: Io, project: Project, detected: Detection, made: Made): Promise<number> {
+  const composed = sourceOf(project, detected)
+  const raw = composed.source === undefined ? undefined : made.raw()
+  const output = composed.source === undefined || raw?.dir === undefined ? undefined : readOutput(raw.dir, made.output, composed.source.entry)
   if (composed.source === undefined || raw?.dir === undefined || output === undefined || output.findings.length > 0) {
     show(io, [...composed.findings, ...(raw?.findings ?? []), ...(output?.findings ?? [])])
     return 1
@@ -170,7 +145,7 @@ async function assemble (parsed: Parsed, io: Io, project: Project, build: Build)
   const { source } = composed
   show(io, composed.findings)
   const gate = gateOf(project.settings)
-  const taken = gate.mode === 'off' ? [] : visitorTaken(build.output, output.files)
+  const taken = gate.mode === 'off' ? [] : visitorTaken(made.output, output.files)
   if (taken.length > 0) {
     show(io, taken)
     return 1
@@ -188,8 +163,8 @@ async function assemble (parsed: Parsed, io: Io, project: Project, build: Build)
   }
   const { declaration } = prepared.prepared
   const replaced = output.files.some((file) => file.relative === MANIFEST_PATH)
-  io.out(words.buildCopied(build.output, project.settings.out, output.files.length - (replaced ? 1 : 0)))
-  if (replaced) show(io, [hint(`${build.output}/${MANIFEST_PATH}`, words.buildManifestReplaced)])
+  io.out(words.buildCopied(made.output, project.settings.out, output.files.length - (replaced ? 1 : 0)))
+  if (replaced) show(io, [hint(`${made.output}/${MANIFEST_PATH}`, words.buildManifestReplaced)])
   io.out(pagesLine(output.files, installed.fitted))
   for (const line of visitorLine(gate, installed.fitted)) io.out(line)
   show(io, installed.findings)
@@ -208,6 +183,34 @@ async function assemble (parsed: Parsed, io: Io, project: Project, build: Build)
   return 0
 }
 
+/** The project built by its command (not run again with `--no-run`); the exit code to end in when the command did not succeed. */
+function byCommand (io: Io, project: Project, build: Build, shown: string, noRun: boolean): Made | { status: number } {
+  if (!noRun) {
+    clearOwnOut(project, build)
+    io.out(words.buildRunning(build.command))
+    const failed = runCommand(build.command, project.dir, io.env)
+    if (failed !== undefined) {
+      show(io, [problem(shown, failed.why)])
+      return { status: failed.status }
+    }
+  }
+  return { output: build.output, raw: () => rawOf(project, build, noRun) }
+}
+
+/** The project built by the adapter of its framework into `.orivon/raw` (the last one it built there, with `--no-run`); the exit code to end in when it could not be. */
+async function byAdapter (io: Io, project: Project, noRun: boolean): Promise<Made | { status: number }> {
+  const output = `${STATE_FOLDER}/${RAW}`
+  if (noRun) return { output, raw: () => (isFolder(rawDirOf(project)) ? { dir: rawDirOf(project), findings: [] } : { findings: [problem(output, words.buildNoOutputNoRun)] }) }
+  try {
+    const adapter = await adapterFor(project)
+    const { rawDir } = await adapter.build({ project, mode: 'build', shim: shimRoot(io.env), log: (line) => { io.out(line) } })
+    return { output, raw: () => ({ dir: rawDir, findings: [] }) }
+  } catch (error) {
+    show(io, failureFindings(error))
+    return { status: 1 }
+  }
+}
+
 export async function run (parsed: Parsed, io: Io): Promise<number> {
   const loaded = projectAt(io.cwd, parsed.values['config'])
   const { project } = loaded
@@ -220,25 +223,19 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     show(io, located.findings)
     return 1
   }
-  const { build } = located.site
-  if (build === undefined) {
+  const making = makingOf(project)
+  if (making === undefined) {
     io.out(words.buildNone(located.site.name))
     return 0
   }
-  const standing = outNotBuilt(project, build)
+  const standing = outNotBuilt(project, making.output)
   if (standing.length > 0) {
     show(io, standing)
     return 1
   }
-  if (!parsed.switches.has('no-run')) {
-    // The out folder the last build left is not the framework's output: it goes, so the command writes into an empty folder.
-    if (writesOut(project, build) && existsSync(project.outDir) && outUnchanged(project)) rmSync(project.outDir, { recursive: true, force: true })
-    io.out(words.buildRunning(build.command))
-    const failed = runCommand(build.command, project.dir, io.env)
-    if (failed !== undefined) {
-      show(io, [problem(loaded.shown, failed.why)])
-      return failed.status
-    }
-  }
-  return assemble(parsed, io, project, build)
+  const detected = await detectionOf(project)
+  for (const line of siteReport(detected)) io.out(line)
+  const noRun = parsed.switches.has('no-run')
+  const made = making.build === undefined ? await byAdapter(io, project, noRun) : byCommand(io, project, making.build, loaded.shown, noRun)
+  return 'status' in made ? made.status : assemble(parsed, io, project, detected, made)
 }
