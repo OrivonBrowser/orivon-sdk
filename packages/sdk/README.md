@@ -72,7 +72,7 @@ A key not in the table is a problem; a missing file is a problem that says how t
 ## Dependencies
 
 Besides the four workspace packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, whose test host
-`test` runs, and `@orivon/site`, whose file `init` copies into a site), the command line has seven dependencies, five for `pack`, one for `check` and `init` and one for fitting pages. Each is pure JavaScript (WebAssembly counts) under a
+`test` runs, and `@orivon/site`, whose file `init` copies into a site), the command line has ten dependencies, five for `pack`, one for `check` and `init`, one for fitting pages, one that reads a project's source, one that bundles it and one that is the Node and Electron modules a site imports. Each is pure JavaScript (WebAssembly counts) under a
 permissive licence. Before a dependency is added here, it and everything it installs are
 checked for `install` scripts and native binaries: none of these has either (`npm run check:natives` is not a guard of
 this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
@@ -86,6 +86,9 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `multiformats` | The CID type: reads Kubo's answer and prints the root. | Apache-2.0 OR MIT |
 | `parse5` | Reads a page as the HTML standard builds its tree and says where each tag is written, so `src/bundle/page.ts` edits by splices and every other byte stays. Pinned: the splices rely on its offsets. | MIT |
 | `tldts` | The public suffix list the browser asks which top-level domains the internet's DNS answers, so `check` warns of a namespace such as `.box` as the browser would treat it. Pinned to the version the synced Orivon pins. | MIT |
+| `typescript` | Reads a project's source with its parser at run time, to see which modules it imports and with which arguments. Pinned, so the source is parsed the same way on every machine. | Apache-2.0 |
+| `esbuild-wasm` | The SDK's own bundler for a project that has no `esbuild` of its own. WebAssembly, so no native module. Pinned: a bundle's bytes depend on it. | MIT |
+| `@orivon/shim` | The Node and Electron modules a site imports, as pages. Its `esbuild` peer is optional and is not installed. Pinned to one version, the one this SDK is tested with. | MIT |
 
 ## Layout
 
