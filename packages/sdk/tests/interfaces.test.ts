@@ -16,7 +16,6 @@ import type { Detection, Use } from '../src/detect/types.ts'
 import { assemblePort } from '../src/electron/assemble.ts'
 import type { BootConfig } from '../src/electron/boot-config.ts'
 import type { Project } from '../src/project.ts'
-import { supportReport } from '../src/report/support.ts'
 import type { SupportTable } from '../src/report/support-table.ts'
 
 const PROJECT: Project = {
@@ -73,8 +72,7 @@ const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
   ['webpack adapter: not built', () => webpackAdapter.build(CONTEXT)],
   ['esbuild adapter: not built', () => esbuildAdapter.start(CONTEXT)],
   ['esbuild adapter: not built', () => esbuildAdapter.build(CONTEXT)],
-  ['assemblePort: not built', () => assemblePort({ project: PROJECT, rawDir: '/work/site/.orivon/raw', bundle: BUNDLER })],
-  ['supportReport: not built', () => supportReport([USE], SUPPORT)]
+  ['assemblePort: not built', () => assemblePort({ project: PROJECT, rawDir: '/work/site/.orivon/raw', bundle: BUNDLER })]
 ]
 
 describe('the functions not built yet', () => {

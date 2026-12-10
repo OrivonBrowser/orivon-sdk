@@ -53,7 +53,7 @@ describe('the table of functions', () => {
   }))
 
   for (const [level, mark] of [['unsupported', '✕'], ['partial', '◐'], ['different', '≠'], ['security', '!']] as const) {
-    fails(`${title} \`start\` and \`build\` check a use against the table: a ${level} member is reported with ${mark}`, async () => {
+    holds(`${title} \`start\` and \`build\` check a use against the table: a ${level} member is reported with ${mark}`, async () => {
       const table = await tableFromData()
       const module = table.modules.find((entry) => entry.runtime === 'node' && entry.rows.some((row) => row.level === level))
       const member = module?.rows.find((row) => row.level === level)?.members[0]
