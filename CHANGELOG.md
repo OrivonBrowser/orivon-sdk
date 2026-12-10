@@ -8,6 +8,7 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The tests of the five pages of the build section, one `it` for each promise a page makes, and `npm run docs:rows`, which prints how many rows each page has, how many still expect to fail, and which.
 - `orivon-sdk start` is the command `dev` is, under the name the pages use; `dev` stays as its older name. `@orivon/sdk` has three more
   runtime dependencies, each with its reason in `packages/sdk/README.md`: `typescript`, which reads a project's source, `esbuild-wasm`, its own
   bundler for a project with no `esbuild`, and `@orivon/shim`, the Node and Electron modules a site imports. None has an install script or a

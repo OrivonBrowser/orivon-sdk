@@ -64,6 +64,15 @@ Two guards need more than the tree:
   reason. `--against <orivon checkout>` asks that checkout whether each path exists at that commit. A template's README and
   a skill are copied out of this repository, so they link its pages by their address in `main`.
 
+## The pages of the build section
+
+The five pages under `packages/sdk/tests/synced-docs/docs/build/` say what the SDK does, and `packages/sdk/tests/docs-pages-<page>.test.ts`
+holds each promise of a page to the code: a command line, an `orivon.json` block, a printed block, a table row. One promise is one
+`it`, named `<page>.mdx:<line> <what it says>`. A row the code keeps is written `holds(...)`. A row it does not keep yet is written
+`fails(...)`, which runs as `it.fails`: the run stays green while it fails and turns red the moment it passes, and the way out is to
+change that call to `holds`. `ORIVON_DOCS_ROWS=live` runs every `fails` row as a plain test, to read why it fails.
+`npm run docs:rows` prints how many rows each page has, how many still expect to fail, and which.
+
 ## The sync
 
 The SDK copies what it takes from Orivon, never rewrites it, so its answers are the browser's. The README's section

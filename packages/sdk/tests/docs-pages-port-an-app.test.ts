@@ -1,0 +1,233 @@
+// docs/build/port-an-app.mdx held to the SDK: the command lines, what `init` prints and writes for an Electron app, the keys of the
+// `electron` block, what `start` and `build` print and write for one, and `isOrivon`.
+import { join } from 'node:path'
+import { describe, expect, vi } from 'vitest'
+import { brokenLinks, compilerIssues, orivonSdkExports, reportMemberRows, schemaIssues } from './docs-pages-checks.ts'
+import { electronSite, freetubeConfig, freetubeProject } from './docs-pages-fixtures.ts'
+import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, holds, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, writeFolder } from './docs-pages-support.ts'
+import { composeManifest } from '../src/manifest/compose.ts'
+import { detect } from '../src/detect/index.ts'
+import { loadProject } from '../src/project.ts'
+
+vi.setConfig({ testTimeout: 60_000 })
+
+const page = await pageOf('port-an-app')
+const fence = (lang: string, first: string) => {
+  const found = page.fences.find((candidate) => candidate.lang === lang && candidate.body.startsWith(first))
+  if (found === undefined) throw new Error(`port-an-app.mdx has no ${lang} block that starts ${first}`)
+  return found
+}
+const tableOf = (header: string) => {
+  const found = page.tables.find((table) => table.header[0] === header)
+  if (found === undefined) throw new Error(`port-an-app.mdx has no table headed ${header}`)
+  return found
+}
+const code = (cell: string | undefined): string => (cell ?? '').replace(/^`|`$/g, '')
+const problems = (findings: readonly { level: string }[]): unknown[] => findings.filter((finding) => finding.level === 'problem')
+const TWO_PAGES = "const fs = require('node:fs')\nfs.mkdirSync('dist', { recursive: true })\nfor (const name of ['index', 'hidden']) fs.writeFileSync(`dist/${name}.html`, '<!doctype html><html><body><script src=\"./page.js\"></script></body></html>')\nfs.writeFileSync('dist/page.js', '')\n"
+
+describe('the command lines', () => {
+  const lines = [
+    ...page.fences.filter((candidate) => candidate.lang === 'bash').flatMap((candidate) => candidate.body.split('\n').map((line, index) => ({ line, place: `${at(candidate)}+${String(index)}` }))),
+    ...page.inlineCode.map((span) => ({ line: span.text, place: at(span) }))
+  ].filter(({ line }) => line.startsWith('npx orivon-sdk'))
+
+  holds('are the three the page has: init, start and build', () => {
+    expect(lines.map(({ line }) => line)).toEqual(['npx orivon-sdk init', 'npx orivon-sdk start', 'npx orivon-sdk build'])
+  })
+
+  for (const { line, place } of lines) {
+    holds(`${place} \`${line}\` is a command line the command table takes`, async () => {
+      expect(await (await commandTable())(line.replace(/^npx orivon-sdk\s+/, '').split(/\s+/))).toEqual({ ok: true, message: '' })
+    })
+  }
+})
+
+describe('init in an Electron app', () => {
+  const found = fence('text', 'Electron app found')
+  const written = fence('json', '{\n  "electron"')
+
+  fails(`${at(found)} prints what it found, byte for byte`, async () => {
+    const run = await runCli(writeFolder(freetubeConfig()), ['init'])
+    expect(run.text.slice(run.text.indexOf('Electron app found')).trimEnd()).toBe(found.body)
+  })
+
+  fails(`${at(written)} writes orivon.json with the block's electron keys, and changes nothing else`, async () => {
+    const dir = writeFolder(freetubeConfig())
+    const before = treeOf(dir)
+    await runCli(dir, ['init'])
+    const { 'orivon.json': file, ...rest } = treeOf(dir)
+    expect(JSON.parse(file ?? 'null')).toEqual(JSON.parse(written.body))
+    expect(rest).toEqual(before)
+  })
+
+  fails(`${at(written)} the block loads, and composes a manifest the manifest schema accepts`, () => {
+    const dir = writeFolder({ ...freetubeConfig(), 'orivon.json': written.body, 'dist/index.html': '<!doctype html>\n' })
+    expect(problems(loadProject(dir).findings)).toEqual([])
+    const manifest = composeManifest(projectOf(dir), { uses: [], rows: [], capabilities: {}, warnings: [] })
+    expect(problems(manifest.problems)).toEqual([])
+    expect(schemaIssues(manifest.manifest as unknown as Record<string, unknown>)).toEqual([])
+  })
+})
+
+describe('the keys of the electron block', () => {
+  const FILES: Readonly<Record<string, string>> = { 'static/main.html': '<!doctype html>\n', 'static/webtorrent.html': '<!doctype html>\n', 'packages/desktop-electron/server.ts': '\n', 'packages/loot-core/migrations/001.sql': '\n', 'serve.js': '\n' }
+  const keys = tableOf('Key')
+  const more = tableOf('The app')
+  const VALUES: Readonly<Record<string, unknown>> = { start: 'node serve.js' }
+  const wanted: { place: string, key: string, value: unknown }[] = [
+    ...keys.rows.map((row, index) => ({ place: rowAt(keys, index), key: code(row[0]), value: VALUES[code(row[0])] })),
+    ...more.rows.map((row, index) => {
+      const entry = JSON.parse(`{${code(row[1])}}`) as Record<string, unknown>
+      return { place: rowAt(more, index), key: Object.keys(entry)[0] as string, value: Object.values(entry)[0] }
+    })
+  ]
+
+  for (const { place, key, value } of wanted) {
+    fails(`${place} \`electron.${key}\` ${value === undefined ? 'as `init` writes it' : `set to ${JSON.stringify(value)}`} loads, and the project holds it as written`, () => {
+      const dir = writeFolder(electronSite(FILES, value === undefined ? {} : { [key]: value }))
+      const loaded = loadProject(dir)
+      expect(problems(loaded.findings)).toEqual([])
+      expect(loaded.project?.settings.electron).toHaveProperty([key])
+      if (value !== undefined) expect(loaded.project?.settings.electron).toMatchObject({ [key]: value })
+    })
+  }
+
+  fails(`${at(page.headings.find((heading) => heading.text === 'Add orivon-sdk') ?? keys)} paths start at the folder that holds orivon.json, which may be one package of a repository`, () => {
+    const files = Object.fromEntries(Object.entries(electronSite()).map(([path, text]) => [`packages/desktop/${path}`, text]))
+    const loaded = loadProject(join(writeFolder(files), 'packages/desktop'))
+    expect(problems(loaded.findings)).toEqual([])
+    expect(loaded.project?.settings.electron?.main).toBe('main.js')
+  })
+
+  fails(`${at(keys)} \`out\` is dist-orivon when there is an electron block, beside the desktop build in dist`, () => {
+    expect(loadProject(writeFolder(electronSite())).project?.settings.out).toBe('dist-orivon')
+  })
+})
+
+describe('start', () => {
+  const ready = fence('text', 'Web3site ready')
+  const report = fence('text', 'Node and Electron support')
+
+  fails(`${at(ready)} prints the ready line alone on its line`, async () => {
+    const { lines, port } = await startOutput(electronSite())
+    expect(lines.filter((line) => line.startsWith('Web3site ready'))).toEqual([atPort(ready.body, port)])
+  })
+
+  fails(`${at(report)} prints the support report of FreeTube's five calls, byte for byte, and then the ready line: none of them stops it`, async () => {
+    const { text, port } = await startOutput(freetubeProject())
+    expect(blockAfter(text, 'Node and Electron support').split('\n\n')[0]).toBe(report.body)
+    expect(text).toContain(atPort(ready.body, port))
+  })
+
+  reportMemberRows(at(report), report.body)
+})
+
+describe('what build writes for an Electron app', () => {
+  const heading = page.headings.find((candidate) => candidate.text === 'Build it')
+  const place = heading === undefined ? at(page.fences[0] as { file: string, line: number }) : at(heading)
+
+  fails(`${place} \`build\` writes the Web3site into dist-orivon, beside the desktop build in dist, and exits 0`, async () => {
+    const dir = writeFolder(electronSite())
+    const run = await runCli(dir, ['build'])
+    const tree = treeOf(dir)
+    expect(run.code).toBe(0)
+    expect(Object.keys(tree)).toEqual(expect.arrayContaining(['dist/index.html', 'dist-orivon/index.html']))
+  })
+
+  fails(`${place} the build holds the boot script, the shared runtime, the main process and the preload, and the page's scripts are held until they have run`, async () => {
+    const dir = writeFolder(electronSite())
+    await runCli(dir, ['build'])
+    const out = Object.fromEntries(Object.entries(treeOf(dir)).filter(([path]) => path.startsWith('dist-orivon/')).map(([path, text]) => [path.slice('dist-orivon/'.length), text]))
+    expect(Object.keys(out).filter((path) => path.startsWith('orivon-electron/')).map((path) => path.replace(/\.[0-9a-z]+\.js$/, '.js')).sort()).toEqual(['orivon-electron/boot.js', 'orivon-electron/main.js', 'orivon-electron/preload.js', 'orivon-electron/runtime.js'])
+    const config = bootConfigOf(out)
+    const index = (config['pages'] as { path: string }[])[0]?.path ?? ''
+    expect(out[index]).toContain('type="orivon/held"')
+    expect((out[index] ?? '').indexOf('orivon-electron/boot.')).toBeLessThan((out[index] ?? '').indexOf('orivon/held'))
+  })
+
+  fails(`${place} an app without a preload leaves it out`, async () => {
+    const files = electronSite()
+    const { 'preload.js': _preload, ...rest } = files
+    const dir = writeFolder({ ...rest, 'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'dist/index.html', build: 'node build.js' } }) })
+    await runCli(dir, ['build'])
+    const out = Object.fromEntries(Object.entries(treeOf(dir)).filter(([path]) => path.startsWith('dist-orivon/')).map(([path, text]) => [path.slice('dist-orivon/'.length), text]))
+    expect(bootConfigOf(out)['preload']).toBeNull()
+  })
+})
+
+describe('apps with more parts', () => {
+  const more = tableOf('The app')
+  const outOf = async (files: Record<string, string>): Promise<Record<string, string>> => {
+    const dir = writeFolder(files)
+    await runCli(dir, ['build'])
+    return Object.fromEntries(Object.entries(treeOf(dir)).filter(([path]) => path.startsWith('dist-orivon/')).map(([path, text]) => [path.slice('dist-orivon/'.length), text]))
+  }
+
+  fails(`${rowAt(more, 0)} the first page is the tab, and the others run hidden beside it`, async () => {
+    const out = await outOf(electronSite({ 'build.js': TWO_PAGES }, { page: ['dist/index.html', 'dist/hidden.html'] }))
+    expect(bootConfigOf(out)['pages']).toEqual([{ path: 'index.html', hidden: false }, { path: 'hidden.html', hidden: true }])
+  })
+
+  fails(`${rowAt(more, 1)} each file of processes is bundled, and the boot configuration names where it went`, async () => {
+    const out = await outOf(electronSite({ 'server.js': "console.log('server')\n" }, { processes: ['server.js'] }))
+    expect(Object.keys(out).some((path) => /^orivon-electron\/process-0\.[0-9a-z]+\.js$/.test(path))).toBe(true)
+    expect((bootConfigOf(out)['processes'] as Record<string, string>)['server.js']).toMatch(/^orivon-electron\/process-0\./)
+  })
+
+  fails(`${rowAt(more, 2)} the files of files are shipped with the Web3site, where the app looks for them`, async () => {
+    const out = await outOf(electronSite({ 'migrations/001.sql': 'select 1;\n' }, { files: ['migrations'] }))
+    expect(Object.keys(out)).toEqual(expect.arrayContaining(['orivon-electron/files.json']))
+    expect(bootConfigOf(out)['files']).not.toBeNull()
+  })
+})
+
+describe('permissions', () => {
+  const block = fence('json', '{\n  "capabilities"')
+
+  fails(`${at(page.headings.find((heading) => heading.text === 'Permissions') ?? block)} detection reads the main process and the preload as well as the page`, async () => {
+    const use = (_file: string, host: string): string => `import net from 'node:net'\nnet.connect(6667, '${host}')\n`
+    const found = await detect(projectOf(writeFolder(electronSite({ 'main.js': use('main', 'main.example.com'), 'preload.js': use('preload', 'preload.example.com') }))))
+    expect(found.uses.filter((entry) => entry.module === 'net').map((entry) => `${entry.role}:${entry.file}`).sort()).toEqual(['main:main.js', 'preload:preload.js'])
+  })
+
+  holds(`${at(block)} the capability the block declares is one the manifest schema accepts`, () => {
+    expect(schemaIssues({ capabilities: { net: { https: { connect: ['*:443'] } } } })).toEqual([])
+  })
+
+  fails(`${at(block)} the block loads, and composes a manifest the manifest schema accepts`, () => {
+    const made = composed({ ...electronSite(), 'orivon.json': block.body })
+    expect(problems(made.problems)).toEqual([])
+    expect(schemaIssues(made.manifest as unknown as Record<string, unknown>)).toEqual([])
+  })
+})
+
+describe('isOrivon', () => {
+  const snippet = fence('js', "import { isOrivon }")
+
+  holds(`${at(snippet)} the block is JavaScript the compiler parses`, async () => {
+    expect(await compilerIssues(writeFolder({}), 'src/proxy.js', snippet.body)).toEqual([])
+  })
+
+  fails(`${at(snippet)} orivon-sdk exports isOrivon, which answers false in the desktop app`, async () => {
+    expect((await orivonSdkExports())['isOrivon']).toBeTypeOf('function')
+    expect(((await orivonSdkExports())['isOrivon'] as () => boolean)()).toBe(false)
+  })
+
+  fails(`${at(snippet)} isOrivon answers true where the page has \`orivon\``, async () => {
+    const holder = globalThis as { orivon?: object }
+    holder.orivon = {}
+    try {
+      expect(((await orivonSdkExports())['isOrivon'] as () => boolean)()).toBe(true)
+    } finally {
+      delete holder.orivon
+    }
+  })
+
+})
+
+describe('the sections the page links to', () => {
+  holds('every link to a section of a page of the build section names a heading that exists', async () => {
+    expect(await brokenLinks(page)).toEqual([])
+  })
+})
