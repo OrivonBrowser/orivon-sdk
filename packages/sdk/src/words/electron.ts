@@ -35,5 +35,4 @@ export const electronAssembled = (pages: number, preload: boolean, processes: nu
   return `Bundled ${bundled}: ${counted(pages, 'page')} ${pages === 1 ? 'starts' : 'start'} once the main process has run`
 }
 export const electronChanged = 'a file of the project changed: the app was built again, and the open pages reload'
-export const electronNotBuiltAgain = (reason: string): string => `the app was not built again after an edit (${reason}): the pages are served as they were`
 export const electronWatchFailed = (folder: string, reason: string): string => `cannot watch ${shown(folder)} (${reason}): the app is served as it is now, and an edit needs start run again`

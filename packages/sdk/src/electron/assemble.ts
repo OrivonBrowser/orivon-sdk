@@ -19,7 +19,7 @@ import { APP_PATH, ELECTRON_FOLDER, layoutOf, mainPlaceOf } from './app.ts'
 import type { AppLayout } from './app.ts'
 import type { BootConfig } from './boot-config.ts'
 import { BUILT_FILE, bundleParts, hashed, partsRefused } from './bundles.ts'
-import type { AppParts } from './bundles.ts'
+import type { AppParts, PartsResult } from './bundles.ts'
 import { identityOf } from './identity.ts'
 import { holdPage, siteFile } from './page-hold.ts'
 
@@ -130,19 +130,35 @@ export async function assemblePort (input: AssembleInput): Promise<Assembled> {
   const electron = project.settings.electron
   if (electron === undefined) return { problems: [], inputs: [] }
   const shim = input.shim ?? shimRoot()
-  const layout = layoutOf(electron)
-  const before = refused(project, layout, rawDir, shim)
+  const before = refused(project, layoutOf(electron), rawDir, shim)
   if (before.length > 0) return { problems: before, inputs: [] }
-  const made = await bundleParts({ project, electron, outDir: rawDir, bundle: input.bundle, shim })
-  if (made.parts === undefined) return { problems: made.findings, inputs: made.inputs }
+  return placeParts(input, await bundleParts({ project, electron, outDir: rawDir, bundle: input.bundle, shim }))
+}
+
+/**
+ * The second half of the stage, for a caller that bundled the parts itself (`bundleParts`) to learn whether they bundle before it
+ * made the pages again: the boot script written with its config, each listed page held behind it, and the scripts of an earlier
+ * run removed.
+ */
+export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsResult): Assembled {
+  const { project, rawDir } = input
+  const electron = project.settings.electron
+  if (electron === undefined || made.parts === undefined) return { problems: made.findings, inputs: made.inputs }
   const { parts } = made
+  const layout = layoutOf(electron)
   const findings = [...made.findings]
 
-  const bootText = `${parts.bootText}${parts.bootText.endsWith('\n') ? '' : '\n'}__orivonElectronBoot(${JSON.stringify(configOf(project, layout, parts, input.dev === true, shim))})\n`
+  const bootText = `${parts.bootText}${parts.bootText.endsWith('\n') ? '' : '\n'}__orivonElectronBoot(${JSON.stringify(configOf(project, layout, parts, input.dev === true, input.shim ?? shimRoot()))})\n`
   const boot = hashed('boot', bootText)
   const writes = new Map<string, string>([[boot, bootText]])
   for (const page of layout.pages) {
-    const bytes = readFileSync(join(rawDir, page.path))
+    let bytes: Buffer
+    try {
+      bytes = readFileSync(join(rawDir, page.path))
+    } catch {
+      findings.push(problem(words.PROJECT_FILE, words.electronNoPage(page.source, electron.build)))
+      continue
+    }
     if (!isUtf8(bytes)) {
       findings.push(problem(page.path, words.electronPageNotText))
       continue

@@ -1,0 +1,150 @@
+// `build` for an Electron app, with the real shim: the app's own command run first, its pages made ready in the project's state
+// folder with their scripts bundled over the one runtime, the Electron stage on top, and from the command line the out folder
+// that a second build writes byte for byte again.
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import { AdapterFailure } from '../src/adapters/failure.ts'
+import { adapterFor } from '../src/adapters/index.ts'
+import { APP_PATH } from '../src/electron/app.ts'
+import { electronAdapter } from '../src/electron/adapter.ts'
+import { makingOf, siteOf } from '../src/project.ts'
+import * as words from '../src/words.ts'
+import { run } from './bundle-support.ts'
+import { SHIM_BOOTS, TOY, bootConfig, filesIn, named, toyProject, unhashed } from './electron-support.ts'
+import { SHIM, contextOf, projectOf } from './own-bundler-support.ts'
+
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
+
+const BUILD = [
+  "const fs = require('node:fs')",
+  "fs.mkdirSync('dist', { recursive: true })",
+  "fs.writeFileSync('dist/index.html', '<!doctype html>\\n<title>App</title>\\n<script src=\"plain.js\"></script>\\n<script src=\"renderer.js\"></script>\\n')",
+  "fs.writeFileSync('dist/plain.js', 'window.plain = true\\n')",
+  "fs.writeFileSync('dist/renderer.js', 'const { ipcRenderer } = require(\"electron\")\\nwindow.where = __dirname\\nwindow.send = (name) => ipcRenderer.send(name)\\n')",
+  ''
+].join('\n')
+
+/** An app whose page a command of its own builds into `dist/`, with a script there that requires `electron`. */
+const BUILT_APP = {
+  'package.json': JSON.stringify({ name: 'built-app', version: '1.0.0', main: 'main.js' }),
+  'orivon.json': JSON.stringify({ electron: { main: 'main.js', preload: 'preload.js', page: 'dist/index.html', build: 'node build.js' } }),
+  'build.js': BUILD,
+  'main.js': readFileSync(join(TOY, 'main.js'), 'utf8'),
+  'preload.js': readFileSync(join(TOY, 'preload.js'), 'utf8')
+}
+
+const read = (dir: string, file: string): string => readFileSync(join(dir, file), 'utf8')
+const ELECTRON_FILES = ['orivon-electron/boot.<hash>.js', 'orivon-electron/main.<hash>.js', 'orivon-electron/preload.<hash>.js', 'orivon-electron/runtime.<hash>.js']
+const SHARED = 'globalThis.__orivonElectron.runtime.require("electron")'
+
+describe('a project with an electron block', () => {
+  it('is made by the electron adapter into its out folder, dist-orivon', async () => {
+    const project = toyProject()
+    expect(makingOf(project)).toEqual({ maker: 'electron' })
+    expect(siteOf(project).site).toEqual({ name: 'dist-orivon', dir: join(project.dir, 'dist-orivon'), maker: 'electron' })
+    expect(await adapterFor(project)).toBe(electronAdapter)
+  })
+})
+
+describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has the Electron boot', () => {
+  it('an app with no build of its own: its pages copied, the main process and the preload bundled over the one runtime, and the page held behind the boot', async () => {
+    const project = toyProject()
+    const lines: string[] = []
+    const { rawDir } = await electronAdapter.build(contextOf(project, 'build', lines))
+    expect(rawDir).toBe(join(project.stateDir, 'raw'))
+    expect(lines).toEqual([words.electronAssembled(1, true, 0)])
+    const files = filesIn(rawDir)
+    expect(files.map(unhashed)).toEqual(['classic.js', 'index.html', 'main.js', 'module.js', ...ELECTRON_FILES, 'preload.js'])
+
+    const page = read(rawDir, 'index.html')
+    expect(page.indexOf(named(rawDir, 'orivon-electron/boot.<hash>.js'))).toBeGreaterThan(-1)
+    expect(page.indexOf('orivon-electron/boot.')).toBeLessThan(page.indexOf('orivon/held'))
+    expect(page.match(/type="orivon\/held"/g)).toHaveLength(2)
+    expect(page).not.toMatch(/<script(?![^>]*(?:orivon\/held|orivon-electron\/boot\.))[^>]*>/)
+
+    const main = read(rawDir, named(rawDir, 'orivon-electron/main.<hash>.js'))
+    expect(main).toContain(SHARED)
+    expect(main).toContain('globalThis.__orivonElectron.runtime.require("fs")')
+    expect(main, 'no module of the shim is inside the bundle').not.toContain('src/shim/fs/')
+    expect(read(rawDir, named(rawDir, 'orivon-electron/preload.<hash>.js'))).toContain(SHARED)
+    expect(read(rawDir, named(rawDir, 'orivon-electron/runtime.<hash>.js'))).toBe(read(SHIM, 'dist/electron/runtime.js'))
+    expect(bootConfig(rawDir)).toMatchObject({
+      schema: 1, dev: false, files: null, processes: {}, appPath: APP_PATH, mainDirname: APP_PATH,
+      main: { format: 'iife' }, preload: { format: 'iife' }, pages: [{ path: 'index.html', hidden: false, require: false }], identity: { chrome: '', identify: true }
+    })
+    expect(bootConfig(rawDir).identity.electron).toMatch(/^\d+\.\d+\.\d+/)
+
+    expect(filesIn(project.dir).filter((file) => !file.startsWith('.orivon/')), 'the project holds what it held').toEqual(filesIn(TOY))
+    expect(read(project.dir, 'index.html')).toBe(read(TOY, 'index.html'))
+    const first = new Map(files.map((file) => [file, read(rawDir, file)]))
+    await electronAdapter.build(contextOf(project, 'build', []))
+    expect(new Map(filesIn(rawDir).map((file) => [file, read(rawDir, file)])), 'a second build writes the same bytes').toEqual(first)
+  })
+
+  it('an app whose page a command builds: the command run first, the page read where it wrote it, and its script that requires electron bundled over the same runtime', async () => {
+    const project = projectOf(BUILT_APP)
+    const lines: string[] = []
+    const { rawDir } = await electronAdapter.build(contextOf(project, 'build', lines))
+    expect(lines).toEqual([words.buildRunning('node build.js'), words.electronAssembled(1, true, 0)])
+    expect(filesIn(rawDir).map(unhashed)).toEqual(['index.html', ...ELECTRON_FILES, 'plain.js', 'renderer.<hash>.js', 'renderer.js'])
+    const renderer = named(rawDir, 'renderer.<hash>.js')
+    expect(read(rawDir, 'index.html')).toContain(`<script type="orivon/held" data-orivon-type="classic" src="plain.js"></script>\n<link rel="preload" as="script" href="${renderer}">\n<script type="orivon/held" data-orivon-type="classic" src="${renderer}"></script>`)
+    expect(read(rawDir, renderer)).toContain(SHARED)
+    expect(read(rawDir, renderer), 'a script of the page reads the folder of its own file').toContain('.env.config.appPath + "/dist"')
+    expect(bootConfig(rawDir).pages).toEqual([{ path: 'index.html', hidden: false, require: true }])
+    expect(filesIn(join(project.dir, 'dist')), 'the folder the command wrote is as the command wrote it').toEqual(['index.html', 'plain.js', 'renderer.js'])
+    expect(read(project.dir, 'dist/index.html')).not.toContain('orivon')
+  })
+
+  it('stops at a command that fails, at a page the command did not write, and at a main process that cannot be bundled', async () => {
+    const failing = projectOf({ ...BUILT_APP, 'build.js': 'process.exit(3)\n' })
+    const failed = await electronAdapter.build(contextOf(failing, 'build', [])).catch((error: unknown) => error)
+    expect(failed).toBeInstanceOf(AdapterFailure)
+    expect((failed as AdapterFailure).findings).toEqual([{ level: 'problem', file: 'orivon.json', what: words.electronBuildFailed('node build.js', 3) }])
+
+    const elsewhere = projectOf({ ...BUILT_APP, 'build.js': "require('node:fs').mkdirSync('dist', { recursive: true })\n" })
+    const missing = await electronAdapter.build(contextOf(elsewhere, 'build', [])).catch((error: unknown) => error)
+    expect((missing as AdapterFailure).findings).toEqual([{ level: 'problem', file: 'orivon.json', what: words.electronNoPage('dist/index.html', 'node build.js') }])
+
+    const broken = toyProject({ 'main.js': "const cluster = require('node:cluster')\ncluster.fork()\n" })
+    const lines: string[] = []
+    await expect(electronAdapter.build(contextOf(broken, 'build', lines))).rejects.toThrow(words.electronNotBuilt(1))
+    expect(lines).toEqual(["problem main.js:1: 'node:cluster' is a Node builtin the Orivon shim has no module for"])
+    expect(read(join(broken.stateDir, 'raw'), 'index.html'), 'the page is as the app has it').toBe(read(TOY, 'index.html'))
+  })
+})
+
+describe.skipIf(!SHIM_BOOTS)('orivon-sdk build in an Electron app, with a shim that has the Electron boot', () => {
+  const env = { PATH: dirname(process.execPath), ORIVON_SHIM_ROOT: SHIM }
+  const hashOf = (out: readonly string[]): string | undefined => out.map((line) => /sha256:[0-9a-f]{64}/.exec(line)?.[0]).find((found) => found !== undefined)
+
+  it('writes the Web3site into dist-orivon: the visitor page, then the boot, then the held scripts, and a manifest whose entry is the page', async () => {
+    const project = toyProject()
+    const built = await run(project.dir, env, 'build')
+    expect(built.err).toEqual([])
+    expect(built.code).toBe(0)
+    expect(built.out).toContain(words.electronAssembled(1, true, 0))
+    expect(built.out).toContainEqual(expect.stringMatching(/^Copied \.orivon\/raw to dist-orivon: \d+ files$/))
+    const out = join(project.dir, 'dist-orivon')
+    const page = read(out, 'index.html')
+    const at = (text: string): number => page.indexOf(text)
+    expect(at('orivon-gate/gate.js')).toBeGreaterThan(-1)
+    expect(at('orivon-gate/gate.js')).toBeLessThan(at('orivon-electron/boot.'))
+    expect(at('orivon-electron/boot.')).toBeLessThan(at('type="orivon/held"'))
+    expect(JSON.parse(read(out, '.well-known/orivon.json'))).toMatchObject({ id: 'toy-notes', name: 'Toy notes', entry: 'index.html' })
+    expect(filesIn(out).filter((file) => file.startsWith('orivon-electron/')).map(unhashed)).toEqual(ELECTRON_FILES)
+  })
+
+  it('gives the same bytes and the same site for the same source', async () => {
+    const project = toyProject()
+    const first = await run(project.dir, env, 'build')
+    const out = join(project.dir, 'dist-orivon')
+    const bytes = new Map(filesIn(out).map((file) => [file, read(out, file)]))
+    const second = await run(project.dir, env, 'build')
+    expect([first.code, second.code]).toEqual([0, 0])
+    expect(hashOf(first.out)).toBeDefined()
+    expect(hashOf(second.out)).toBe(hashOf(first.out))
+    expect(new Map(filesIn(out).map((file) => [file, read(out, file)]))).toEqual(bytes)
+  })
+})

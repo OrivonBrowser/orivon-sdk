@@ -10,6 +10,7 @@ import { nextAdapter } from '../src/adapters/next.ts'
 import { staticAdapter } from '../src/adapters/static.ts'
 import { viteAdapter } from '../src/adapters/vite.ts'
 import { webpackAdapter } from '../src/adapters/webpack.ts'
+import { electronAdapter } from '../src/electron/adapter.ts'
 import { detect } from '../src/detect/index.ts'
 import type { Detection, Use } from '../src/detect/types.ts'
 import type { BootConfig } from '../src/electron/boot-config.ts'
@@ -81,7 +82,7 @@ describe('the functions not built yet', () => {
 })
 
 describe('the adapters', () => {
-  const adapters: readonly Adapter[] = [viteAdapter, nextAdapter, webpackAdapter, esbuildAdapter, staticAdapter, commandAdapter]
+  const adapters: readonly Adapter[] = [viteAdapter, nextAdapter, webpackAdapter, esbuildAdapter, staticAdapter, commandAdapter, electronAdapter]
 
   it('are one table with a row for each id, and a row loads its own adapter', async () => {
     expect(Object.keys(ADAPTER_ROWS).sort()).toEqual(adapters.map((adapter) => adapter.id).sort())

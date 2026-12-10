@@ -5,6 +5,7 @@ import type { Manifest } from '@orivon/contracts'
 import { findTarget, loadCompat } from '../compat.ts'
 import { detect } from '../detect/index.ts'
 import type { Detection, PermissionRow } from '../detect/types.ts'
+import { entryOf } from '../electron/app.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { rootShapeRule } from '../integration-shape.ts'
@@ -68,8 +69,7 @@ function covers (capabilities: unknown, row: PermissionRow): boolean {
 export function composeManifest (project: Project, detected: Detection): { manifest: Manifest, problems: Finding[] } {
   const { manifestSource: source, settings } = project
   const fromPackage = packageFields(project.packageJson ?? {}, basename(project.dir))
-  const pages = settings.electron?.page
-  const entry = source.entry ?? (typeof pages === 'string' ? pages : pages?.[0]) ?? DEFAULT_ENTRY
+  const entry = source.entry ?? (settings.electron === undefined ? undefined : entryOf(settings.electron)) ?? DEFAULT_ENTRY
   const capabilities = settings.detectPermissions ? merged(detected.capabilities, source.capabilities) : source.capabilities ?? {}
   const manifest = {
     orivonApiVersion: 0,
