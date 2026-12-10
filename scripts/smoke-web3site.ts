@@ -2,7 +2,8 @@
 // orivon-sdk` (a local stand-in package of that name: it is not on npm yet, and the commands run from this repository), then
 // `orivon-sdk init --yes`, which writes the project and installs it from the template's frozen lock (`smoke.lock.json`, so the
 // same packages build the same bytes), then `build`, `check` and `pack`, whose CID the template freezes. Then the page's first
-// example goes into the page file: TypeScript checks it, `build` builds it, and detection finds the server it starts.
+// example, as the synced page holds it for the template's framework and language, goes into the page file: the framework's own
+// type check reads it, `build` builds it, and detection finds the server it starts.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,6 +11,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { SDK_VERSION } from '../packages/sdk/src/version.ts'
 import { projectNoSite } from '../packages/sdk/src/words.ts'
+import { readPageFrom } from './docs-page-extract.ts'
 import { REPO_ROOT } from './lib.ts'
 
 const CLI = join(REPO_ROOT, 'packages', 'sdk', 'src', 'cli.ts')
@@ -35,38 +37,33 @@ async function detecting (): Promise<Detecting> {
   return { loadProject: project.loadProject, detect: detection.detect, composeManifest: compose.composeManifest }
 }
 
-/** The first example of the Web3sites page (`docs/build/_examples/first-app.mdx`) for each framework: a server started from the page. */
-export const FIRST_EXAMPLE: Readonly<Record<string, string>> = {
-  react: `import { useEffect, useState } from 'react'
-import http from 'node:http'
-
-export default function App() {
-  const [url, setUrl] = useState('')
-
-  useEffect(() => {
-    const server = http.createServer((request, response) => {
-      response.end(\`Hello from my Web3site. You asked for \${request.url}\`)
-    })
-    server.listen(8080, '127.0.0.1', () => setUrl('http://127.0.0.1:8080'))
-
-    return () => {
-      server.close()
-    }
-  }, [])
-
-  if (!url) return <p>Starting the server…</p>
-
-  return (
-    <p>
-      Your server is running.
-      Open <a href={url} target="_blank">{url}</a> to see it.
-    </p>
-  )
+/** The documentation pages as this repository syncs them, whose Web3sites page holds the first example in each framework. */
+const SYNCED_DOCS = join(REPO_ROOT, 'packages', 'sdk', 'tests', 'synced-docs')
+/** The page's name for the first example (`docs/build/_examples/first-app.mdx`): a server started from the page. */
+const FIRST_EXAMPLE = 'FirstApp'
+/** What the first example declares, and the text of the line that declares it. */
+const FIRST_EXAMPLE_LISTENS = { permission: 'net.tcp.listen.local 8080', line: '.listen(8080' }
+/** The type check a framework's project runs on its own files, from its `node_modules`: `tsc` reads no `.vue` or `.svelte` file. */
+const TYPE_CHECK: Readonly<Record<string, readonly string[]>> = {
+  vue: ['vue-tsc/bin/vue-tsc.js', '--noEmit', '-p', '.'],
+  svelte: ['svelte-check/bin/svelte-check', '--tsconfig', './tsconfig.json', '--fail-on-warnings']
 }
-`
+const TSC = ['typescript/bin/tsc', '--noEmit', '-p', '.']
+/**
+ * The frameworks whose component files detection does not read yet (`.vue`, `.svelte`): there the walk holds that it finds
+ * nothing in the first example, and fails once it finds the server, so the framework leaves this list.
+ */
+export const DETECTION_PENDING: ReadonlySet<string> = new Set(['vue', 'svelte'])
+
+/** The first example in `framework` and `lang` as the synced page has it: a framework the page shows in TypeScript alone takes that one for JavaScript too. */
+export async function firstExampleOf (framework: string, lang: string): Promise<string | undefined> {
+  const page = await readPageFrom(SYNCED_DOCS, 'web3sites')
+  const variants = page.fences.filter((fence) => fence.variant?.example === FIRST_EXAMPLE && fence.variant.framework === framework)
+  return (variants.find((fence) => (fence.variant?.lang ?? 'ts') === lang) ?? variants.find((fence) => fence.variant?.lang === null))?.body
 }
-/** What detection finds in the first example, as `<permission> <value> <file>:<line>` with the page file's name for `<file>`. */
-export const FIRST_EXAMPLE_FINDS = (page: string): string[] => [`net.tcp.listen.local 8080 ${page}:11`]
+
+/** What detection finds in the first example `text`, as `<permission> <value> <file>:<line>` with the page file's name for `<file>`. */
+export const firstExampleFinds = (page: string, text: string): string[] => [`${FIRST_EXAMPLE_LISTENS.permission} ${page}:${String(text.split('\n').findIndex((line) => line.includes(FIRST_EXAMPLE_LISTENS.line)) + 1)}`]
 
 interface Meta {
   framework: string
@@ -111,15 +108,16 @@ function build (project: string): string | undefined {
   return second.status === 0 ? undefined : ended(['build'], second.status, second.text)
 }
 
-/** The page's first example in the page file of the project: it type-checks in TypeScript, builds, and detection finds its server. */
+/** The page's first example in the page file of the project: the framework's type check passes in TypeScript, it builds, and detection finds its server. */
 async function firstExample (project: string, meta: Meta): Promise<string[]> {
-  const example = FIRST_EXAMPLE[meta.framework]
-  if (example === undefined) return [`the smoke holds no first example for ${meta.framework}`]
-  writeFileSync(join(project, meta.page), example)
+  const example = await firstExampleOf(meta.framework, meta.lang)
+  if (example === undefined) return [`the Web3sites page holds no first example for ${meta.framework}`]
+  writeFileSync(join(project, meta.page), `${example}\n`)
   const problems: string[] = []
   if (meta.lang === 'ts') {
-    const checked = spawnSync(process.execPath, [join(project, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '-p', '.'], { cwd: project, encoding: 'utf8', env: shellEnv() })
-    if (checked.status !== 0) problems.push(`tsc of the first example in ${meta.page} ended with exit ${String(checked.status)}: ${`${checked.stdout}${checked.stderr}`.trim().split('\n').slice(-6).join(' | ')}`)
+    const [checker = '', ...flags] = TYPE_CHECK[meta.framework] ?? TSC
+    const checked = spawnSync(process.execPath, [join(project, 'node_modules', checker), ...flags], { cwd: project, encoding: 'utf8', env: shellEnv() })
+    if (checked.status !== 0) problems.push(`${checker.split('/')[0] as string} of the first example in ${meta.page} ended with exit ${String(checked.status)}: ${`${checked.stdout}${checked.stderr}`.trim().split('\n').slice(-6).join(' | ')}`)
   }
   const built = build(project)
   if (built !== undefined) problems.push(`with the first example in ${meta.page}: ${built}`)
@@ -128,7 +126,13 @@ async function firstExample (project: string, meta: Meta): Promise<string[]> {
   if (loaded.project === undefined) return [...problems, `the project does not load: ${loaded.findings.map((finding) => finding.what).join('; ')}`]
   const detection = await detect(loaded.project)
   const found = detection.rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)
-  if (JSON.stringify(found) !== JSON.stringify(FIRST_EXAMPLE_FINDS(meta.page))) problems.push(`detection found ${JSON.stringify(found)} in the first example, and the page's permission is ${JSON.stringify(FIRST_EXAMPLE_FINDS(meta.page))}`)
+  const wanted = DETECTION_PENDING.has(meta.framework) ? [] : firstExampleFinds(meta.page, example)
+  if (JSON.stringify(found) !== JSON.stringify(wanted)) {
+    problems.push(DETECTION_PENDING.has(meta.framework)
+      ? `detection now finds ${JSON.stringify(found)} in the first example in ${meta.page}: take ${meta.framework} out of DETECTION_PENDING in scripts/smoke-web3site.ts`
+      : `detection found ${JSON.stringify(found)} in the first example, and the page's permission is ${JSON.stringify(wanted)}`)
+  }
+  if (DETECTION_PENDING.has(meta.framework)) return problems
   const { manifest } = composeManifest(loaded.project, detection)
   const listen = (manifest.capabilities as { net?: { tcp?: { listen?: { local?: string[] } } } }).net?.tcp?.listen?.local
   if (JSON.stringify(listen) !== '["8080"]') problems.push(`the composed manifest declares ${JSON.stringify(manifest.capabilities)}, and the first example listens on 8080`)

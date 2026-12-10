@@ -1,11 +1,12 @@
 // `npm run generate:templates`: the JavaScript twin of each framework template written in TypeScript. `templates/<name>/` is the
 // one a developer's choice of TypeScript writes and the one edited here; `templates/<name>-js/` is the same project in JavaScript,
-// made from it: each `.ts` and `.tsx` file with its types taken out (`strip-types.ts`), `index.html` loading the `.jsx` entry,
-// `package.json` without TypeScript and the type packages, no `tsconfig.json`. `npm run check:templates` holds the twins to it.
+// made from it: each `.ts` and `.tsx` file with its types taken out (`strip-types.ts`), and each script block of a `.vue` or
+// `.svelte` component, `index.html` loading the JavaScript entry, `package.json` without TypeScript, the type packages and the
+// type checkers of Vue and Svelte, no `tsconfig.json`. `npm run check:templates` holds the twins to it.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
-import { javascriptName, stripTypes } from './strip-types.ts'
+import { javascriptName, stripComponentTypes, stripTypes } from './strip-types.ts'
 
 export const TEMPLATES_DIR = 'templates'
 /** What `kind` a template.json gives a template that has a build and is written in TypeScript. */
@@ -13,7 +14,8 @@ const FRAMEWORK_KIND = 'web3site'
 export const TWIN_SUFFIX = '-js'
 /** The files of a TypeScript project a JavaScript one has no use for. */
 const TYPESCRIPT_ONLY = new Set(['tsconfig.json'])
-const TYPE_PACKAGE = /^(?:typescript|@types\/.+)$/
+/** TypeScript, the type packages, and the checkers that read `.vue` and `.svelte` files with it. */
+const TYPE_PACKAGE = /^(?:typescript|@types\/.+|vue-tsc|svelte-check)$/
 const DEPENDENCY_LISTS = ['dependencies', 'devDependencies'] as const
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -69,6 +71,7 @@ export function twinFile (name: string, path: string, text: string): { path: str
     return { path, text: jsonText(pkg) }
   }
   if (/\.(?:tsx|ts|mts|cts)$/.test(path) && !path.endsWith('.d.ts')) return { path: javascriptName(path), text: stripTypes(text, path) }
+  if (/\.(?:vue|svelte)$/.test(path)) return { path, text: stripComponentTypes(text, path) }
   if (path.endsWith('.html')) return { path, text: text.replace(/(<script\b[^>]*\bsrc="\.?\/[^"]*?)\.(tsx|ts)"/g, (_whole, start: string, ext: string) => `${start}.${ext === 'tsx' ? 'jsx' : 'js'}"`) }
   return { path, text }
 }

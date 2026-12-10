@@ -44,6 +44,19 @@ describe('the JavaScript twin of a framework template', () => {
     expect(files['README.md']).toBe('# x\n')
   })
 
+  it('takes the types out of the script blocks of a Vue or Svelte component, and leaves out the type checkers of those frameworks', () => {
+    const root = tree({
+      ...TEMPLATE,
+      'templates/web3site-x/package.json': JSON.stringify({ devDependencies: { 'vue-tsc': '3.4.1', 'svelte-check': '4.7.9', vite: '8.4.2' } }),
+      'templates/web3site-x/src/App.vue': '<script setup lang="ts">\nconst a: number = 1\n</script>\n\n<template><p>{{ a }}</p></template>\n',
+      'templates/web3site-x/src/Clock.svelte': '<script lang="ts">\n  let at: Date = $state(new Date())\n</script>\n\n<p>{at}</p>\n'
+    })
+    const files = twinFiles('web3site-x', root)
+    expect(files['src/App.vue']).toBe('<script setup>\nconst a = 1\n</script>\n\n<template><p>{{ a }}</p></template>\n')
+    expect(files['src/Clock.svelte']).toBe('<script>\n  let at = $state(new Date())\n</script>\n\n<p>{at}</p>\n')
+    expect(JSON.parse(files['package.json'] as string)).toEqual({ devDependencies: { vite: '8.4.2' } })
+  })
+
   it('is made only for a template whose template.json says kind web3site and lang ts', () => {
     const root = tree({ ...TEMPLATE, 'templates/site/template.json': JSON.stringify({ kind: 'site' }), 'templates/web3site-x-js/template.json': JSON.stringify({ kind: 'web3site', lang: 'js' }), 'templates/broken/template.json': '{' })
     expect(typescriptTemplates(root)).toEqual(['web3site-x'])
@@ -68,7 +81,7 @@ describe('the JavaScript twin of a framework template', () => {
   })
 
   it('is what the generator writes for every template of this repository', () => {
-    expect(typescriptTemplates()).toEqual(['web3site-react'])
+    expect(typescriptTemplates()).toEqual(['web3site-react', 'web3site-svelte', 'web3site-vue'])
     expect(checkTemplates(REPO_ROOT)).toEqual([])
   })
 })
