@@ -1,7 +1,8 @@
 // A component of Vue (`.vue`) or Svelte (`.svelte`) read as the code of its own script blocks, in place: every character
 // outside them is blanked and its line breaks kept, so a use keeps the line and column of the file the developer wrote. Its
 // blocks are its top-level `<script>` elements (`<script setup>` beside `<script>`, Svelte's module script beside the
-// instance one), never a script inside an element such as `<svelte:head>` or a comment. A `;` stands where a block ends, so
+// instance one), never a script inside an element whose end tag is written after it, such as `<svelte:head>`, or inside a
+// comment; an element left open, which HTML closes by itself, holds no script. A `;` stands where a block ends, so
 // one block never runs on into the next. The text is parsed in the language its scripts say (`lang="ts"`). The template is
 // walked as markup: an expression the framework fills in (Svelte's `{...}`, Vue's `{{...}}`) is skipped whole, so a `<` in
 // one opens no tag, and the `<webview>` tags are uses of their own at their `<`, read by `webviewTags` with each such
@@ -21,9 +22,12 @@ export interface ComponentCode {
 
 interface Span { start: number, end: number }
 
+/** An element of the markup that is open: its end tag, once one closes it, makes it hold what was written inside. */
+interface Open { name: string, closed: boolean }
+
 interface Layout {
-  /** The content of each of the component's own script blocks, with the attributes of its tag. */
-  scripts: { content: Span, attrs: ReadonlyMap<string, string> }[]
+  /** The content of each script block, with the attributes of its tag and the elements open around it: the component's own when none of them is closed. */
+  scripts: { content: Span, attrs: ReadonlyMap<string, string>, inside: readonly Open[] }[]
   /** What is not markup: comments, and the content of a script, a style or a block of another language. */
   text: Span[]
   /** The expressions the framework fills in. */
@@ -128,7 +132,7 @@ function closeOf (text: string, from: number, name: string): number {
 /** The component's own script blocks, the text that is not markup, and the expressions its markup holds. */
 function layoutOf (text: string, svelte: boolean): Layout {
   const layout: Layout = { scripts: [], text: [], holes: [] }
-  const open: string[] = []
+  const open: Open[] = []
   let index = 0
   while (index < text.length) {
     if (text.startsWith('<!--', index)) {
@@ -143,8 +147,12 @@ function layoutOf (text: string, svelte: boolean): Layout {
       index = end
     } else if (text[index] === '<' && text[index + 1] === '/') {
       const close = text.indexOf('>', index)
-      const at = open.lastIndexOf(text.slice(index + 2, close === -1 ? text.length : close).trim().toLowerCase())
-      if (at !== -1) open.length = at
+      const name = text.slice(index + 2, close === -1 ? text.length : close).trim().toLowerCase()
+      const at = open.findLastIndex((element) => element.name === name)
+      if (at !== -1) {
+        (open[at] as Open).closed = true
+        open.length = at
+      }
       index = close === -1 ? text.length : close + 1
     } else if (text[index] === '<' && /[a-z]/i.test(text[index + 1] ?? '')) {
       const tag = startTag(text, index, svelte, layout.holes)
@@ -153,19 +161,19 @@ function layoutOf (text: string, svelte: boolean): Layout {
       if (!tag.selfClosing && (RAW.has(name) || (!svelte && open.length === 0 && !markup))) {
         const close = closeOf(text, tag.end, tag.name)
         const content = { start: tag.end, end: close }
-        if (name === 'script' && open.length === 0) layout.scripts.push({ content, attrs: tag.attrs })
+        if (name === 'script') layout.scripts.push({ content, attrs: tag.attrs, inside: [...open] })
         layout.text.push(content)
         const after = text.indexOf('>', close)
         index = after === -1 ? text.length : after + 1
       } else {
-        if (!tag.selfClosing && !VOID.has(name)) open.push(name)
+        if (!tag.selfClosing && !VOID.has(name)) open.push({ name, closed: false })
         index = tag.end
       }
     } else {
       index += 1
     }
   }
-  return layout
+  return { ...layout, scripts: layout.scripts.filter((script) => script.inside.every((element) => !element.closed)) }
 }
 
 /** The language a script block's tag says it is written in, if it says one. */

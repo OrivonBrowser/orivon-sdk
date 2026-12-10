@@ -33,6 +33,11 @@ All notable changes to this repository are recorded here. The format follows
   shim's compiled modules (kept out of the dependency optimizer, so a pre-bundled package and the page share one copy), a worker gets a plugin of its
   own, SSR keeps Node's modules, a built-in the shim has no module for stops the build by name, and the shim's licence notice is put back into
   minified files. A project a command builds, and one no framework is found for, build as before. `docs/site-dev.md` has the section.
+- Detection reads the frameworks of the Web3sites page where each starts: a `.vue` or `.svelte` component a module imports is read as its own
+  script blocks in place (`<script setup>`, a module script, `lang="ts"`), so each use keeps the line and column of the file written, and a
+  `<webview>` of its template is a use too (`src/detect/sfc.ts`); a SvelteKit project from its routes and hooks that run in the page, never a
+  `+server` or `.server` file; a Next project from each module that opens with `'use client'` and what it imports, never a server component's
+  own imports (`src/detect/page-modules.ts`).
 - One project file, `orivon.json` at the project's root: the SDK's settings (`framework`, `detectPermissions`, `identifyAsElectron`,
   `electron`, `build`, `start`, `port`, `out`, `gate`, `site`, `listing`, `orivon`) beside the manifest's own keys, each optional, and the
   file too. `build` composes the site's manifest from those keys, with `id`, `name` and `version` from `package.json` where the file writes

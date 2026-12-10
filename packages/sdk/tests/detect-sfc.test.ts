@@ -159,6 +159,11 @@ describe('a .svelte file', () => {
     expect(scanSource(code.text, code.parseAs).uses.find((use) => use.member === 'Server.listen')?.args).toEqual([8080])
   })
 
+  it('keeps a script below markup that leaves an element open, which no end tag of its own closes', () => {
+    const text = '<ul>\n  <li>One\n  <li>Two\n</ul>\n<p>Notes\n\n<script>\n  import http from \'node:http\'\n</script>\n'
+    expect(usesOf(text, 'A.svelte')).toEqual([`http null ${at(text, 'import http')}`])
+  })
+
   it('takes lang="ts", lang="typescript" and type="text/typescript" as TypeScript', () => {
     const parsed = (open: string): string => componentCode(`${open}\nlet a = 1\n</script>\n`, 'A.svelte').parseAs
     expect([parsed('<script>'), parsed('<script lang="ts">'), parsed('<script lang="typescript">'), parsed('<script type="text/typescript">'), parsed('<script context="module">')]).toEqual(['A.svelte.js', 'A.svelte.ts', 'A.svelte.ts', 'A.svelte.ts', 'A.svelte.js'])
