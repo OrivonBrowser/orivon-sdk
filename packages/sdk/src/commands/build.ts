@@ -95,7 +95,7 @@ function install (project: Project, files: readonly BundleFile[], source: Source
   try {
     mkdirSync(project.stateDir, { recursive: true })
     stage(staging, files, source)
-    const fitted = fitTree(staging, visitorOptions(gate))
+    const fitted = fitTree(staging, visitorOptions({ ...gate, wait: source.waits }))
     if (fitted.findings.some((found) => found.level === 'problem')) return { findings: fitted.findings }
     if (gate.mode !== 'off' && fitted.pages.length > 0) writeVisitorFiles(staging)
     writeFileSync(join(project.stateDir, RECORD_FILE), unfinishedRecord(project.settings.out))

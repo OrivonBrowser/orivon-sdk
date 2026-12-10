@@ -39,8 +39,8 @@ describe('build, for a tree shaped like a framework\'s build', () => {
   it('writes all three addresses from the root in an entry whose own files are, so a route of two parts finds them', async () => {
     const root = await built({ 'index.html': page(own('/')), ...ASSETS })
     const text = read(root, 'index.html')
-    expect(text).toContain(`    <title>app</title>\n    ${ROOT_TAGS}\n    <script type="module" crossorigin src="/assets/index-DGNrK5qb.js">`)
-    expect(text).toContain(`${ROOT_LINK}\n  </head>`)
+    expect(text).toContain(`    <title>app</title>\n    ${ROOT_LINK}\n    ${ROOT_TAGS}\n    <script type="module" crossorigin src="/assets/index-DGNrK5qb.js">`)
+    expect(text.split('orivon-manifest')).toHaveLength(2)
     expect(text).not.toMatch(/(?:src|href)="(?:\.\.\/)*(?:orivon-gate|\.well-known)/)
     expect(carriesVisitor(text, 'index.html')).toBe(true)
   })
@@ -48,8 +48,7 @@ describe('build, for a tree shaped like a framework\'s build', () => {
   it('writes them relative to the page when the entry\'s own files are, as it always did', async () => {
     const root = await built({ 'index.html': page(own('./')), ...ASSETS })
     const text = read(root, 'index.html')
-    expect(text).toContain(`    <title>app</title>\n    ${tagsFrom('')}\n    <script type="module" crossorigin src="./assets/index-DGNrK5qb.js">`)
-    expect(text).toContain(`${linkFrom('')}\n  </head>`)
+    expect(text).toContain(`    <title>app</title>\n    ${linkFrom('')}\n    ${tagsFrom('')}\n    <script type="module" crossorigin src="./assets/index-DGNrK5qb.js">`)
     expect(text).not.toMatch(/(?:src|href)="\/(?:orivon-gate|\.well-known)/)
   })
 
@@ -71,20 +70,18 @@ describe('build, for a tree shaped like a framework\'s build', () => {
       'about/index.html': '<!doctype html>\n<html>\n  <head>\n    <title>about</title>\n  </head>\n  <body>\n    <p>nothing to load</p>\n  </body>\n</html>\n',
       ...ASSETS
     })
-    expect(read(root, 'docs/guide/index.html')).toContain(`    ${ROOT_TAGS}\n`)
-    expect(read(root, 'docs/guide/index.html')).toContain(`${ROOT_LINK}\n  </head>`)
-    expect(read(root, 'docs/note.html')).toContain(`    ${tagsFrom('../')}\n`)
-    expect(read(root, 'docs/note.html')).toContain(`${linkFrom('../')}\n  </head>`)
-    expect(read(root, 'about/index.html')).toContain(`    <title>about</title>\n    ${tagsFrom('../')}\n    ${linkFrom('../')}\n  </head>`)
+    expect(read(root, 'docs/guide/index.html')).toContain(`    ${ROOT_LINK}\n    ${ROOT_TAGS}\n`)
+    expect(read(root, 'docs/note.html')).toContain(`    ${linkFrom('../')}\n    ${tagsFrom('../')}\n`)
+    expect(read(root, 'about/index.html')).toContain(`    <title>about</title>\n    ${linkFrom('../')}\n    ${tagsFrom('../')}\n  </head>`)
   })
 
-  it('changes no other byte of a page: each page is the one built with the visitor page off, with the tags and the text put in', async () => {
+  it('changes no other byte of a page: each page is the one built with the visitor page off, with the tags and the text put in and the link to the manifest ahead of the tags', async () => {
     const dist = { 'index.html': page(own('/')), 'docs/guide/index.html': page(own('../../')), ...ASSETS }
     const off = await built(dist, 'off')
     const placed = await built(dist)
-    const put = (path: string, tags: string): string => read(off, path).replace('    <script type="module"', `    ${tags}\n    <script type="module"`).replace('<body>', `<body>${visitorNoscript()}`)
-    expect(read(placed, 'index.html')).toBe(put('index.html', ROOT_TAGS))
-    expect(read(placed, 'docs/guide/index.html')).toBe(put('docs/guide/index.html', tagsFrom('../../')))
+    const put = (path: string, tags: string, link: string): string => read(off, path).replace(`    ${link}\n  </head>`, '  </head>').replace('    <script type="module"', `    ${link}\n    ${tags}\n    <script type="module"`).replace('<body>', `<body>${visitorNoscript()}`)
+    expect(read(placed, 'index.html')).toBe(put('index.html', ROOT_TAGS, ROOT_LINK))
+    expect(read(placed, 'docs/guide/index.html')).toBe(put('docs/guide/index.html', tagsFrom('../../'), linkFrom('../../')))
     expect(read(off, 'index.html')).toContain(`${ROOT_LINK}\n  </head>`)
   })
 })

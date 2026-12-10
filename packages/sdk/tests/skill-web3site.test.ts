@@ -481,7 +481,7 @@ describe('the addresses of a site, as the pages of docs/ say them today', () => 
     expect((await run(absolute, 'build', '--no-run')).code).toBe(0)
     const said = await run(absolute, 'check')
     expect(said.code).toBe(0)
-    expect(said.out.filter((line) => line.startsWith('hint ') && line.includes('this site writes its addresses from the root, the first, "/assets/app.js", on line 6'))).toHaveLength(1)
+    expect(said.out.filter((line) => line.startsWith('hint ') && line.includes('this site writes its addresses from the root, the first, "/assets/app.js", on line 7'))).toHaveLength(1)
     expect(said.out.some((line) => line.startsWith('warning ') || line.includes('the entry page loads'))).toBe(false)
     expect(said.out.join('\n')).not.toContain('"/about"')
   })
