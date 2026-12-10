@@ -11,6 +11,7 @@ agent.
 | `scripts/sync/manifest.ts` | what is synced and from where: changing a copied file's source, or adding one |
 | `packages/standards/README.md` | the official codes, the conformance runner and the two generated files (`generated/codes.ts`, `generated/compat.json`) |
 | `packages/integration/README.md` | the page runtime, its types and the Node test host |
+| `packages/orivon-sdk/README.md` | the package a developer installs: its specifiers, and the files `npm run generate:orivon-sdk` writes and `npm run check:orivon-sdk` holds |
 | `packages/sdk/README.md` | the command line: its commands, the project file `orivon-sdk.json`, the exit codes and where each rule lives |
 | `templates/<name>/template.json` | changing a template: its questions, the files that hold placeholders, the vendored runtime and the frozen CID |
 | `scripts/docs.test.ts` and `scripts/check-docs-links.ts` | changing a page of `docs/` or `skills/`: what each page is held to, in the code it describes |
@@ -59,7 +60,7 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
 4. **Comments earn their place**, no source file over 500 lines (800 for tests), one home per
    fact, one implementation per idea. `npm run check:size`, `npm run check:comments`.
 5. **No secrets, ever.** `npm run check:no-secrets`.
-6. **One version.** The five packages carry the root's version. `npm run check:version`.
+6. **One version.** The six packages carry the root's version. `npm run check:version`.
 7. **No native modules, ever, and no dependency without a written reason.** The root holds development
    dependencies only (`typescript`, `vitest` and `@types/node`); `packages/sdk` has ten runtime
    dependencies from outside this repository, five for `pack`, `tldts` for `check`'s namespace warning, `parse5` for fitting

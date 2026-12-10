@@ -8,7 +8,7 @@ afterEach(removeTrees)
 const at = (version: string): string => JSON.stringify({ version })
 
 describe('checkVersion', () => {
-  it('accepts five packages at the root version', async () => {
+  it('accepts six packages at the root version', async () => {
     expect(await checkVersion(await makeTree(cleanFiles()))).toEqual([])
   })
 
@@ -19,9 +19,10 @@ describe('checkVersion', () => {
     ])
   })
 
-  it('names a missing package, an unreadable manifest and a bad version', async () => {
+  it('names a missing package, an unreadable manifest and a bad version, and the package that has the name of the command among them', async () => {
     const files = cleanFiles()
     delete files['packages/sdk/package.json']
+    delete files['packages/orivon-sdk/package.json']
     const root = await makeTree({
       ...files,
       'packages/contracts/package.json': '{',
@@ -30,11 +31,12 @@ describe('checkVersion', () => {
     expect(await checkVersion(root)).toEqual([
       { file: 'packages/contracts/package.json', what: 'is not valid JSON' },
       { file: 'packages/integration/package.json', what: expect.stringContaining('needs a "version"') },
+      { file: 'packages/orivon-sdk/package.json', what: 'is missing' },
       { file: 'packages/sdk/package.json', what: 'is missing' }
     ])
   })
 
-  it('holds a fifth package directory to the same version, and ignores loose files', async () => {
+  it('holds a seventh package directory to the same version, and ignores loose files', async () => {
     const root = await makeTree({ ...cleanFiles(), 'packages/extra/package.json': at('1.0.0'), 'packages/NOTES.md': 'x' })
     expect(await checkVersion(root)).toEqual([
       { file: 'packages/extra/package.json', what: expect.stringContaining('differs') }

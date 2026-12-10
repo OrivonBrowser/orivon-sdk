@@ -1,16 +1,17 @@
-// `npm run verify:packed`: the five packages built, staged, packed, and then used the way a developer who installed
+// `npm run verify:packed`: the six packages built, staged, packed, and then used the way a developer who installed
 // them would: a project that holds only the tarballs compiles one import of each library under a strict NodeNext
-// `tsconfig.json`, and the packed `orivon-sdk` writes a project, checks, tests and packs it on its own. This is the
+// `tsconfig.json`, the packed `orivon-sdk` answers `--version` and `--help`, and the packed command line writes a
+// project, checks, tests and packs it on its own. This is the
 // release's proof that what is published works without this repository; it publishes nothing.
 // Third-party dependencies come from the registry (`--install`, which the release runs) or are linked from this
 // repository's `node_modules` (the default, for a run with no network, which reads the same package files).
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
 import { buildPackages } from './build-packages.ts'
-import { PACKAGES, stagePackages } from './stage-packages.ts'
+import { PACKAGES, npmName, stagePackages } from './stage-packages.ts'
 import type { PackageName } from './stage-packages.ts'
 
 export const TEMPLATE = 'name-resolution'
@@ -27,11 +28,13 @@ import { defineIntegration, refuse } from '@orivon/integration'
 import { createTestHost } from '@orivon/integration/test-host'
 import { explain, getOrivon, grants, siteState } from '@orivon/site'
 import { createFakeOrivon } from '@orivon/site/testing'
+import { isOrivon } from 'orivon-sdk'
 
 export const known: number = (createOfficialRegistry().lookup('NAMES_0_3') === null ? 0 : 1) + Object.keys(CODE_META).length + compat.entries.length
 export const testHost: typeof createTestHost = createTestHost
 export const siteApi: [typeof explain, typeof getOrivon, typeof siteState, typeof createFakeOrivon] = [explain, getOrivon, siteState, createFakeOrivon]
 export const grantsLoaded: boolean = grants.get().loaded
+export const inOrivon: boolean = isOrivon()
 export const host: OrivonIntegrationHost | undefined = typeof window === 'undefined' ? undefined : window.orivonIntegration
 
 defineIntegration({
@@ -42,6 +45,13 @@ defineIntegration({
     }
   }
 }, { id: 'names' })
+`
+
+/** What a project that installed only `orivon-sdk` compiles, in a folder of its own: nothing but the package is named, and `window.orivon` is typed. */
+export const ORIVON_ONLY_SOURCE = `import { isOrivon } from 'orivon-sdk'
+
+export const inOrivon: boolean = isOrivon()
+export const version: number | undefined = window.orivon?.version
 `
 
 export const CONSUMER_TSCONFIG = {
@@ -95,12 +105,34 @@ export function strayFiles (paths: readonly string[]): string[] {
   return paths.filter((path) => !path.startsWith('templates/') && ((path.endsWith('.ts') && !path.endsWith('.d.ts')) || /\.test\./.test(path) || path.includes('node_modules/')))
 }
 
-/** The files the tarball of `name` must hold: the three every package has, the NOTICE of an MIT package and the skills `@orivon/sdk` carries. */
+/** The files of `orivon-sdk` that make it what it is called: the command, the import and the types of `window.orivon` and of `electron`. */
+export const ORIVON_SDK_FILES = ['bin/orivon-sdk.js', 'index.js', 'index.d.ts', 'globals.d.ts', 'types/electron.d.ts']
+
+/** The files the tarball of `name` must hold: the three every package has, the NOTICE of an MIT package, the skills `@orivon/sdk` carries and the files `orivon-sdk` is for. */
 export function wantedFiles (name: PackageName, license: unknown): string[] {
-  return ['package.json', 'LICENSE', 'README.md', ...(license === 'MIT' ? ['NOTICE'] : []), ...(name === 'sdk' ? SKILL_FILES : [])]
+  return ['package.json', 'LICENSE', 'README.md', ...(license === 'MIT' ? ['NOTICE'] : []), ...(name === 'sdk' ? SKILL_FILES : []), ...(name === 'orivon-sdk' ? ORIVON_SDK_FILES : [])]
 }
 
+/**
+ * The tarball of the staged `folder`, kept in `into` as `<name>-<version>.tgz`: npm names a tarball after the package, and
+ * `@orivon/sdk` and `orivon-sdk` would be one file.
+ */
 function packOne (name: PackageName, folder: string, into: string, problems: string[]): string | undefined {
+  const scratch = join(into, name)
+  mkdirSync(scratch, { recursive: true })
+  try {
+    const found = packIn(name, folder, scratch, problems)
+    if (found === undefined) return undefined
+    const { filename, version } = found
+    const kept = join(into, `${name}-${version}.tgz`)
+    renameSync(join(scratch, filename), kept)
+    return kept
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+function packIn (name: PackageName, folder: string, into: string, problems: string[]): { filename: string, version: string } | undefined {
   const packed = run('npm', ['pack', folder, '--pack-destination', into, '--json', '--ignore-scripts'], folder)
   if (packed.status !== 0) {
     problems.push(`npm pack of ${name} failed:\n${tail(packed.said)}`)
@@ -115,17 +147,19 @@ function packOne (name: PackageName, folder: string, into: string, problems: str
   }
   const paths = (listing[0]?.files ?? []).map((file) => file.path)
   for (const stray of strayFiles(paths)) problems.push(`the ${name} tarball holds ${stray}, which is not a file to publish`)
-  const license = (JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as { license?: unknown }).license
-  for (const wanted of wantedFiles(name, license)) if (!paths.includes(wanted)) problems.push(`the ${name} tarball holds no ${wanted}`)
-  return join(into, listing[0]?.filename ?? '')
+  const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as { license?: unknown, version: string }
+  for (const wanted of wantedFiles(name, manifest.license)) if (!paths.includes(wanted)) problems.push(`the ${name} tarball holds no ${wanted}`)
+  return { filename: listing[0]?.filename ?? '', version: manifest.version }
 }
+
+const OWN: ReadonlySet<string> = new Set(PACKAGES.map(npmName))
 
 /** The dependencies of the staged packages that are not this scope's own: what a consumer's `node_modules` needs besides them. */
 function outsideDependencies (stage: string): string[] {
   const names = new Set<string>()
   for (const name of PACKAGES) {
     const manifest = JSON.parse(readFileSync(join(stage, name, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }
-    for (const dependency of Object.keys(manifest.dependencies ?? {})) if (!dependency.startsWith('@orivon/')) names.add(dependency)
+    for (const dependency of Object.keys(manifest.dependencies ?? {})) if (!OWN.has(dependency)) names.add(dependency)
   }
   return [...names].sort()
 }
@@ -148,7 +182,7 @@ function installTarballs (root: string, project: string, tarballs: string[], sta
     return
   }
   for (const [index, name] of PACKAGES.entries()) {
-    const into = join(project, 'node_modules', '@orivon', name)
+    const into = join(project, 'node_modules', ...npmName(name).split('/'))
     mkdirSync(into, { recursive: true })
     const unpacked = run('tar', ['-xzf', tarballs[index] as string, '-C', into, '--strip-components=1'], project)
     if (unpacked.status !== 0) problems.push(`unpacking the ${name} tarball failed:\n${tail(unpacked.said)}`)
@@ -188,8 +222,20 @@ export async function verifyPacked (root: string = REPO_ROOT, options: VerifyOpt
   if (compiled.status !== 0) result.problems.push(`the consumer project does not compile under a strict NodeNext tsconfig:\n${compiled.said}`)
   else result.steps.push('the consumer project compiles: one import of each library and a defineIntegration call')
 
-  const cli = join(project, 'node_modules', '@orivon', 'sdk', 'bin', 'orivon-sdk.js')
+  mkdirSync(join(project, 'orivon-only'))
+  writeFileSync(join(project, 'orivon-only', 'check.ts'), ORIVON_ONLY_SOURCE)
+  writeFileSync(join(project, 'orivon-only', 'tsconfig.json'), `${JSON.stringify({ ...CONSUMER_TSCONFIG, include: ['check.ts'] }, null, 2)}\n`)
+  const only = run(process.execPath, [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', join('orivon-only', 'tsconfig.json')], project)
+  if (only.status !== 0) result.problems.push(`a project that holds only orivon-sdk does not type window.orivon and isOrivon():\n${only.said}`)
+  else result.steps.push('a project that holds only orivon-sdk types window.orivon and isOrivon()')
+
+  const cli = join(project, 'node_modules', 'orivon-sdk', 'bin', 'orivon-sdk.js')
   const sdk = (args: string[], cwd: string): Ran => run(process.execPath, [cli, ...args], cwd)
+  const version = sdk(['--version'], project)
+  const help = sdk(['--help'], project)
+  if (version.status !== 0 || !/^orivon-sdk \d+\.\d+\.\d+/.test(version.out) || help.status !== 0 || help.out.split('\n')[0] !== 'usage: orivon-sdk <command> [options]') {
+    result.problems.push(`the packed orivon-sdk does not answer --version and --help as orivon-sdk:\n${tail(`${version.said}\n${help.said}`)}`)
+  } else result.steps.push('the packed orivon-sdk answers --version and --help')
   const answers = ['--package', 'com.acme.names', '--name', 'Acme names', '--namespace', '.acme']
   const written = sdk(['init', 'demo', '--template', TEMPLATE, ...answers], project)
   if (written.status !== 0) result.problems.push(`the packed orivon-sdk could not init a project:\n${tail(written.said)}`)

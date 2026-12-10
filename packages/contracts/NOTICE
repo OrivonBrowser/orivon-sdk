@@ -1,6 +1,6 @@
 NOTICE
 
-@orivon/contracts, @orivon/standards, @orivon/integration and @orivon/site are licensed under the MIT License: the file
+@orivon/contracts, @orivon/standards, @orivon/integration, @orivon/site and orivon-sdk are licensed under the MIT License: the file
 LICENSE of each package holds it.
 
 Some files of these packages are copied, not written here. They come from Orivon's own repository,
@@ -12,6 +12,7 @@ changed only in the spelling of their module specifiers:
   @orivon/integration  nothing: its files are written in the Orivon SDK repository
   @orivon/site         gate/orivon-mark.png, the Orivon mark, unchanged; its other files are written in the
                        Orivon SDK repository
+  orivon-sdk           nothing: its files are written in the Orivon SDK repository
 
 Orivon's maintainers license these files under the MIT License for use in these packages, by a decision record
 of Orivon's own. The grant is for these packages: the rest of Orivon, and these files as they stand in Orivon's

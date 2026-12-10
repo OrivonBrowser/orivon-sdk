@@ -214,12 +214,13 @@ and `hash` answer as the browser does. That copy is the *sync*.
 | [`@orivon/contracts`](packages/contracts/README.md) | The capability API and the integration types | MIT |
 | [`@orivon/standards`](packages/standards/README.md) | The official codes, their test vectors, the validator and the compatibility table | MIT |
 | [`@orivon/integration`](packages/integration/README.md) | The page runtime (one JavaScript file) and a Node test host | MIT |
-| [`@orivon/site`](packages/site/README.md) | What a Web3site's page imports: the surface state, the grants as a store, opened links, error words and a fake `window.orivon` for tests | MIT |
+| [`@orivon/site`](packages/site/README.md) | What a Web3site's page imports, and a fake `window.orivon` | MIT |
 | [`@orivon/sdk`](packages/sdk/README.md) | The `orivon-sdk` command line, with the templates | BSL 1.1 |
+| [`orivon-sdk`](packages/orivon-sdk/README.md) | What a developer installs: the command, `isOrivon()`, types, bundler paths | MIT |
 
 ## Licence
 
-**What you take into your own project is MIT:** `@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, `@orivon/site` and the
+**What you take into your own project is MIT:** the packages marked MIT above and the
 templates ([`LICENSE-MIT`](LICENSE-MIT)). A published integration carries no condition from this repository. Some of their
 files are copied from Orivon: each package's `NOTICE` says which, and under what grant.
 

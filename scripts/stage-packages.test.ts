@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { makeTree, removeTrees } from './fixture.ts'
 import { REPO_ROOT } from './lib.ts'
-import { PACKAGES, SHIPPED, distPath, stagePackages, stagedManifest, storeGitignores, targetsOf } from './stage-packages.ts'
+import { AS_WRITTEN, PACKAGES, SHIPPED, distPath, stagePackages, stagedManifest, storeGitignores, targetsOf } from './stage-packages.ts'
 
 afterEach(removeTrees)
 
@@ -32,7 +32,28 @@ describe('stagedManifest', () => {
     const targets = targetsOf(staged)
     expect(targets.length).toBeGreaterThan(0)
     expect(targets.filter((path) => path.endsWith('.ts') && !path.endsWith('.d.ts'))).toEqual([])
-    expect(staged['files']).toEqual(expect.arrayContaining(['dist', ...SHIPPED[name]]))
+    expect(staged['files']).toEqual(expect.arrayContaining([...(AS_WRITTEN.has(name) ? [] : ['dist']), ...SHIPPED[name]]))
+  })
+
+  it('lists the six packages, the one that is named as the command last, after everything it depends on', () => {
+    expect([...PACKAGES]).toEqual(['contracts', 'standards', 'integration', 'site', 'sdk', 'orivon-sdk'])
+    expect([...AS_WRITTEN]).toEqual(['orivon-sdk'])
+  })
+
+  it('ships orivon-sdk as it is written, with no dist/, and publishes exactly the files its package.json lists', () => {
+    const own = source('orivon-sdk')
+    const staged = stagedManifest('orivon-sdk', own, {})
+    expect(staged['files']).not.toContain('dist')
+    expect([...(staged['files'] as string[])].sort()).toEqual([...(own['files'] as string[])].sort())
+    expect(staged['exports']).toEqual(own['exports'])
+    expect(staged['bin']).toEqual({ 'orivon-sdk': './bin/orivon-sdk.js' })
+  })
+
+  it('moves the adapters @orivon/sdk exports to dist/, and keeps the executable it exports on its plain file', () => {
+    const exports = stagedManifest('sdk', source('sdk'), {})['exports'] as Record<string, unknown>
+    expect(exports['./vite']).toEqual({ types: './dist/src/adapters/vite.d.ts', default: './dist/src/adapters/vite.js' })
+    expect(exports['./bin']).toBe('./bin/orivon-sdk.js')
+    expect(exports['./package.json']).toBe('./package.json')
   })
 
   it.each(PACKAGES)('%s: ships the NOTICE when it is MIT, in its own files list and in the staged one', (name) => {
@@ -101,10 +122,11 @@ describe('stagePackages', () => {
   const tree = (): Record<string, string> => {
     const files: Record<string, string> = { 'templates/t/a.txt': 'a', 'skills/orivon-integration/SKILL.md': '# skill\n', 'skills/orivon-web3site/SKILL.md': '# site skill\n' }
     for (const name of PACKAGES) {
-      files[`packages/${name}/package.json`] = JSON.stringify({ name: `@orivon/${name}`, version: '0.0.0', license: name === 'sdk' ? 'BUSL-1.1' : 'MIT' })
-      files[`dist/${name}/index.js`] = ''
-      for (const entry of SHIPPED[name]) files[`packages/${name}/${entry}`] = entry
+      files[`packages/${name}/package.json`] = JSON.stringify({ name: `@orivon/${name}`, version: '0.0.0', license: name === 'sdk' ? 'BUSL-1.1' : 'MIT', ...(name === 'orivon-sdk' ? { exports: { '.': './index.js', './node/*': './node/*.js' }, bin: { 'orivon-sdk': './bin/orivon-sdk.js' } } : {}) })
+      if (!AS_WRITTEN.has(name)) files[`dist/${name}/index.js`] = ''
+      for (const entry of SHIPPED[name]) if (name !== 'orivon-sdk' || !['bin', 'node', 'types'].includes(entry)) files[`packages/${name}/${entry}`] = entry
     }
+    for (const file of ['bin/orivon-sdk.js', 'node/fs.js', 'types/electron.d.ts']) files[`packages/orivon-sdk/${file}`] = ''
     return files
   }
 
@@ -115,8 +137,30 @@ describe('stagePackages', () => {
     expect(readFileSync(join(folders.sdk, 'skills', 'orivon-integration', 'SKILL.md'), 'utf8')).toBe('# skill\n')
     expect(readFileSync(join(folders.sdk, 'skills', 'orivon-web3site', 'SKILL.md'), 'utf8')).toBe('# site skill\n')
     expect(existsSync(join(folders.sdk, 'templates', 't', 'a.txt'))).toBe(true)
-    for (const name of ['contracts', 'standards', 'integration', 'site'] as const) expect(existsSync(join(folders[name], 'NOTICE')), name).toBe(true)
+    for (const name of ['contracts', 'standards', 'integration', 'site', 'orivon-sdk'] as const) expect(existsSync(join(folders[name], 'NOTICE')), name).toBe(true)
     expect(existsSync(join(folders.contracts, 'skills'))).toBe(false)
+  })
+
+  it('stages orivon-sdk with no dist/ built for it, and no complaint about that, and not a folder of the build in it', async () => {
+    const root = await makeTree(tree())
+    const { folders, problems } = stagePackages(root, join(root, 'out', 'release'))
+    expect(problems).toEqual([])
+    expect(existsSync(join(folders['orivon-sdk'], 'dist'))).toBe(false)
+    expect(existsSync(join(folders['orivon-sdk'], 'bin', 'orivon-sdk.js'))).toBe(true)
+    expect(existsSync(join(folders.sdk, 'dist'))).toBe(true)
+  })
+
+  it('says so when a pattern of the exports of orivon-sdk matches no file in the folder, and when a file it names is not there', async () => {
+    const files = tree()
+    delete files['packages/orivon-sdk/node/fs.js']
+    delete files['packages/orivon-sdk/index.js']
+    const root = await makeTree(files)
+    expect(stagePackages(root, join(root, 'out', 'release')).problems).toEqual([
+      'orivon-sdk: index.js is shipped and does not exist in packages/orivon-sdk',
+      'orivon-sdk: node is shipped and does not exist in packages/orivon-sdk',
+      'orivon-sdk: package.json names ./index.js, which the folder does not hold',
+      'orivon-sdk: package.json names ./node/*.js, which no file of the folder matches'
+    ])
   })
 
   it('says so when the skills it ships are missing, or a NOTICE is', async () => {
