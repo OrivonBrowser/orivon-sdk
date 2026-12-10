@@ -72,7 +72,6 @@ const BUNDLER: OwnBundler = { bundle: (input: OwnBundleInput) => Promise.reject(
 const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
   ['loadProject: not built', () => loadProject('/work/site')],
   ['composeManifest: not built', () => composeManifest(PROJECT, DETECTION)],
-  ['detect: not built', () => detect(PROJECT)],
   ['adapterFor: not built', () => adapterFor(PROJECT)],
   ['vite adapter: not built', () => viteAdapter.start(CONTEXT)],
   ['vite adapter: not built', () => viteAdapter.build(CONTEXT)],

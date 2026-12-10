@@ -1,0 +1,15 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Pages</title>
+    <script src="https://cdn.example/lib.js"></script>
+    <script type="application/json" id="settings">{ "note": "import fs from 'fs'" }</script>
+  </head>
+  <body>
+    <script type="module">
+      import { readFile } from 'node:fs/promises'
+
+      document.body.append(await readFile('note.txt', 'utf8'))
+    </script>
+  </body>
+</html>
