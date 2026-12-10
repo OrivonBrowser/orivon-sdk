@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  // The compiled-in folders under tests/fixtures are projects of their own, each compiled by a test; the declaration files and the tests are this program.
+  "include": ["*.d.ts", "types/*.d.ts", "tests/*.ts"]
+}

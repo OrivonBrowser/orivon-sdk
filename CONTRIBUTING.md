@@ -102,8 +102,8 @@ default. In order, it:
 1. runs CI's checks and the release's own: `check:published` (the synced commits are public, the compatibility table holds
    no unpublished entry, and `PRE-RELEASE.md` is gone), `check:public-words --strict`, and `check:docs-links --against` the
    public Orivon;
-2. builds the five packages to `dist/` (`npm run build:packages`) and lays them out with a `package.json` that names
-   `dist/` (`npm run stage:packages`); the source `package.json` files keep naming `.ts`;
+2. builds the packages that are TypeScript to `dist/` (`npm run build:packages`) and lays all six out with a `package.json` that names
+   `dist/` where a package has one (`npm run stage:packages`; `orivon-sdk` is plain JavaScript and has none); the source `package.json` files keep naming `.ts`;
 3. installs the packed tarballs alone, as a consumer meets them (`npm run verify:packed`);
 4. with `publish` on, runs `npm publish --provenance --access public`, which needs the secret `NPM_TOKEN`.
 
@@ -127,7 +127,7 @@ never who decided it, and each sentence says which scope it bounds.
 ## Licence of your contribution
 
 This repository is under the [Business Source License 1.1](LICENSE), and each version becomes AGPL-3.0-only a year after its
-release. The packages `@orivon/contracts`, `@orivon/standards` and `@orivon/integration` and the templates are under the
+release. The packages `@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, `@orivon/site` and `orivon-sdk` and the templates are under the
 [MIT licence](LICENSE-MIT). The licence also lets the Licensor offer other terms. For all of that to stay possible, opening a
 pull request means that you confirm you wrote the contribution, or otherwise have the right to submit it, and that you
 license it as follows:

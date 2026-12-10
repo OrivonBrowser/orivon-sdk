@@ -21,7 +21,7 @@ describe('index.js and index.d.ts', () => {
   it('export the same names, so neither can drift from the other', async () => {
     const code = valueExports(await readFile(join(SRC, 'index.js'), 'utf8'))
     const types = valueExports(await readFile(join(SRC, 'index.d.ts'), 'utf8'))
-    expect(code).toEqual(['explain', 'getOrivon', 'grants', 'onOpenUrl', 'retryOnLimit', 'siteState'])
+    expect(code).toEqual(['explain', 'getOrivon', 'grants', 'isOrivon', 'onOpenUrl', 'retryOnLimit', 'siteState'])
     expect(types).toEqual(code)
   })
 

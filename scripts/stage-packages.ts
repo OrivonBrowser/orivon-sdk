@@ -1,7 +1,8 @@
-// `npm run stage:packages`: the five packages laid out as a release publishes them, in `out/release/<name>/`. From source
+// `npm run stage:packages`: the six packages laid out as a release publishes them, in `out/release/<name>/`. From source
 // each package's `exports` name `.ts` files and the package is `private`; the folder staged here has `dist/` (from
 // `npm run build:packages`), the files a package ships, a `package.json` whose `exports` and `bin` name `dist/`, and for
-// `@orivon/sdk` a copy of `templates/` and of the Claude Code skill in `skills/`. The source `package.json` files are never
+// `@orivon/sdk` a copy of `templates/` and of the Claude Code skill in `skills/`. `orivon-sdk` is plain JavaScript and declaration
+// files that name no `.ts`, so it has no `dist/` and is staged as it is written. The source `package.json` files are never
 // changed: this is what a release does to them.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
@@ -9,8 +10,16 @@ import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
 import { BUILD_OUT } from './build-packages.ts'
 
 /** In the order they must be published: a package after those it depends on. */
-export const PACKAGES = ['contracts', 'standards', 'integration', 'site', 'sdk'] as const
+export const PACKAGES = ['contracts', 'standards', 'integration', 'site', 'sdk', 'orivon-sdk'] as const
 export type PackageName = typeof PACKAGES[number]
+
+/** The name npm knows the package by: `@orivon/<name>`, and `orivon-sdk` for the one that is named as the command. */
+export function npmName (name: PackageName): string {
+  return name === 'orivon-sdk' ? name : `@orivon/${name}`
+}
+
+/** The packages with nothing to compile, which a release publishes as they are written: no `dist/`, no `exports` moved. */
+export const AS_WRITTEN: ReadonlySet<PackageName> = new Set<PackageName>(['orivon-sdk'])
 
 /** What each package publishes, besides `package.json` and `dist/`: the files of the package folder that are not TypeScript sources. */
 export const SHIPPED: Readonly<Record<PackageName, readonly string[]>> = {
@@ -18,7 +27,8 @@ export const SHIPPED: Readonly<Record<PackageName, readonly string[]>> = {
   standards: ['generated/compat.json', 'README.md', 'LICENSE', 'NOTICE'],
   integration: ['src/index.js', 'src/index.d.ts', 'README.md', 'LICENSE', 'NOTICE'],
   site: ['src/index.js', 'src/index.d.ts', 'gate', 'README.md', 'LICENSE', 'NOTICE'],
-  sdk: ['bin', 'README.md', 'commands.md', 'LICENSE']
+  sdk: ['bin', 'README.md', 'commands.md', 'LICENSE'],
+  'orivon-sdk': ['bin', 'index.js', 'index.d.ts', 'globals.d.ts', 'vite.js', 'vite.d.ts', 'next.js', 'next.d.ts', 'webpack.js', 'webpack.d.ts', 'esbuild.js', 'esbuild.d.ts', 'electron.js', 'electron.cjs', 'node', 'types', 'README.md', 'LICENSE', 'NOTICE']
 }
 
 /** Names inside a template folder that a project written from it never holds. */
@@ -50,7 +60,7 @@ function mapExports (value: unknown, condition: string): unknown {
 export function stagedManifest (name: PackageName, source: Json, env: NodeJS.ProcessEnv = process.env): Json {
   const staged: Json = { ...source }
   delete staged['private']
-  staged['files'] = ['dist', ...(name === 'sdk' ? ['templates', 'skills'] : []), ...SHIPPED[name]]
+  staged['files'] = [...(AS_WRITTEN.has(name) ? [] : ['dist']), ...(name === 'sdk' ? ['templates', 'skills'] : []), ...SHIPPED[name]]
   if (source['exports'] !== undefined) staged['exports'] = mapExports(source['exports'], 'default')
   if (isRecord(source['bin'])) staged['bin'] = Object.fromEntries(Object.entries(source['bin']).map(([command, path]) => [command, distPath(String(path), 'default')]))
   const repository = env['GITHUB_REPOSITORY']
@@ -72,6 +82,21 @@ export function targetsOf (manifest: Json): string[] {
   return found.filter((path) => path.startsWith('./'))
 }
 
+/** Whether the folder holds what the path of an `exports` map or `bin` names: the file, or for a path with a `*` one file that matches it. */
+function holds (folder: string, target: string): boolean {
+  const star = target.indexOf('*')
+  if (star === -1) return existsSync(join(folder, target))
+  const before = target.slice(0, star)
+  const after = target.slice(star + 1)
+  const base = join(folder, before.slice(0, before.lastIndexOf('/') + 1))
+  if (!existsSync(base)) return false
+  return readdirSync(base, { recursive: true, withFileTypes: true }).some((entry) => {
+    if (!entry.isFile()) return false
+    const path = `./${join(entry.parentPath, entry.name).slice(folder.length + 1).split('\\').join('/')}`
+    return path.startsWith(before) && path.endsWith(after) && path.length >= before.length + after.length
+  })
+}
+
 /** Renames each `.gitignore` under `dir` to `_gitignore`: npm never packs the first, and `init` writes the name back. */
 export function storeGitignores (dir: string): void {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -87,7 +112,7 @@ export interface StageResult {
   problems: string[]
 }
 
-/** Lays out the five packages under `out` from `dist/` and the package folders of `root`. */
+/** Lays out the six packages under `out` from `dist/` and the package folders of `root`. */
 export function stagePackages (root: string = REPO_ROOT, out: string = join(root, 'out', 'release')): StageResult {
   rmSync(out, { recursive: true, force: true })
   const problems: string[] = []
@@ -97,12 +122,12 @@ export function stagePackages (root: string = REPO_ROOT, out: string = join(root
     const built = join(root, BUILD_OUT, name)
     const folder = join(out, name)
     folders[name] = folder
-    if (!existsSync(built)) {
+    if (!AS_WRITTEN.has(name) && !existsSync(built)) {
       problems.push(`${name}: ${BUILD_OUT}/${name} does not exist: run npm run build:packages first`)
       continue
     }
     mkdirSync(folder, { recursive: true })
-    cpSync(built, join(folder, 'dist'), { recursive: true })
+    if (!AS_WRITTEN.has(name)) cpSync(built, join(folder, 'dist'), { recursive: true })
     for (const entry of SHIPPED[name]) {
       if (!existsSync(join(source, entry))) problems.push(`${name}: ${entry} is shipped and does not exist in packages/${name}`)
       else cpSync(join(source, entry), join(folder, entry), { recursive: true })
@@ -120,7 +145,7 @@ export function stagePackages (root: string = REPO_ROOT, out: string = join(root
     // The command line reads its own version and engines from the package.json beside `dist/src/`, which the compiler emitted as a copy.
     if (existsSync(join(folder, 'dist', 'package.json'))) writeFileSync(join(folder, 'dist', 'package.json'), text)
     for (const target of targetsOf(staged)) {
-      if (!existsSync(join(folder, target))) problems.push(`${name}: package.json names ${target}, which the folder does not hold`)
+      if (!holds(folder, target)) problems.push(`${name}: package.json names ${target}, which ${target.includes('*') ? 'no file of the folder matches' : 'the folder does not hold'}`)
     }
   }
   return { folders, problems }
