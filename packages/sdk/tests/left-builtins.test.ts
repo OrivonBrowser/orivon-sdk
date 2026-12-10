@@ -1,8 +1,9 @@
 // What `build` finds in a page script a project's own command wrote with a Node built-in still in it: a static import (the
 // script does not load), a call that loads one, or a bundler's stand-in. One finding, naming the plugin line of the bundler.
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { pluginFinding } from '../src/adapters/left-builtins.ts'
 import type { BundleFile } from '../src/bundle/walk.ts'
 import * as words from '../src/words.ts'
@@ -80,5 +81,17 @@ describe('build of a project whose own command wrote a page script with a built-
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(0)
     expect(ran.out).toContain(words.findingLine({ level: 'warning', file: 'build/main.js', what: words.buildBuiltinCalled('crypto', undefined) }))
+  })
+})
+
+describe('the line the dev page shows a project webpack or esbuild builds', () => {
+  it('is the one each finding names, from the export the page names', () => {
+    const page = readFileSync(join(REPO_ROOT, 'docs/site-dev.md'), 'utf8')
+    const section = page.slice(page.indexOf('\n## A project webpack or esbuild builds\n'), page.indexOf('\n## What no tool says\n'))
+    expect(section).toContain('`plugins: [orivon()]`')
+    for (const bundler of ['webpack', 'esbuild'] as const) {
+      expect(section).toContain(`\`orivon-sdk/${bundler}\``)
+      expect(words.buildBuiltinImported('fs', bundler)).toContain(`import { orivon } from 'orivon-sdk/${bundler}', and plugins: [orivon()]`)
+    }
   })
 })

@@ -32,7 +32,9 @@ interface Asset {
 }
 
 interface Module {
+  /** A module read from one file. */
   resource?: string
+  /** A module webpack joined from others. */
   modules?: Iterable<Module>
 }
 
@@ -54,7 +56,7 @@ interface ModuleFactory {
 }
 
 /** A webpack compiler, as far as the plugin reads it. */
-export interface WebpackCompiler {
+interface WebpackCompiler {
   options: { resolve?: { alias?: unknown }, externalsPresets?: { node?: boolean | undefined } }
   platform?: { node?: boolean | null | undefined }
   hooks: {
@@ -69,7 +71,8 @@ export interface WebpackCompiler {
 
 export interface OrivonWebpackPlugin {
   name: 'orivon'
-  apply (compiler: WebpackCompiler): void
+  /** Called by webpack with its compiler. Typed `unknown`, so the plugin line type-checks against the types of every webpack 5, whose compiler's type changes between versions; the plugin reads it as `WebpackCompiler`. */
+  apply (compiler: unknown): void
 }
 
 export interface PluginSettings {
@@ -176,7 +179,8 @@ export function pluginFor (settings: PluginSettings): OrivonWebpackPlugin {
   const twins = twinsOf(modules)
   return {
     name: NAME,
-    apply (compiler) {
+    apply (given) {
+      const compiler = given as WebpackCompiler
       compiler.hooks.normalModuleFactory.tap(NAME, (factory) => {
         const side = sideOf(compiler)
         const aliased = aliasedNames(compiler.options.resolve?.alias)

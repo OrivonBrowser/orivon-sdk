@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
-import { ADAPTER_ROWS } from '../src/adapters/index.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import { compilerIssues, orivonSdkFile } from './docs-pages-checks.ts'
 import { at, detected, fails, holds, pageOf, plainSite, rowAt, runCli, templateText, treeOf, writeFolder } from './docs-pages-support.ts'
@@ -149,8 +148,11 @@ describe('Svelte', () => {
 describe('Other frameworks', () => {
   const table = rowsUnder('Other frameworks')
 
-  holds(`${at(table)} a Node or Electron module is imported in a build with Vite, Next, webpack or esbuild: the SDK has an adapter for each`, () => {
-    expect(Object.keys(ADAPTER_ROWS)).toEqual(expect.arrayContaining(['vite', 'next', 'webpack', 'esbuild']))
+  holds(`${at(table)} a Node or Electron module is imported in a build with Vite, webpack or esbuild: orivon-sdk gives each its plugin, orivon() (Next's withOrivon is the row of the Next block)`, async () => {
+    for (const bundler of ['./vite', './webpack', './esbuild']) {
+      const module = await import(pathToFileURL(orivonSdkFile(bundler)).href) as Record<string, unknown>
+      expect(module['orivon'], bundler).toBeTypeOf('function')
+    }
   })
 
   holds(`${rowAt(table, 0)} Nuxt builds with \`nuxt generate\``, () => {

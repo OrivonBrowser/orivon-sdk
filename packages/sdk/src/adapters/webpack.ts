@@ -5,7 +5,7 @@ import { shimRoot } from '../shim-location.ts'
 import { pluginFor } from './webpack-plugin.ts'
 import type { OrivonWebpackPlugin } from './webpack-plugin.ts'
 
-export type { OrivonWebpackPlugin, WebpackCompiler } from './webpack-plugin.ts'
+export type { OrivonWebpackPlugin } from './webpack-plugin.ts'
 
 export interface OrivonOptions {
   /** The folder of the shim package, in place of the installed one. */
