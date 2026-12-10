@@ -53,9 +53,11 @@ const isNames = (value: unknown): value is string[] => Array.isArray(value) && v
 /** What is wrong with a row, or the row with its level given. */
 function rowOf (value: unknown, at: string): SupportRow | string {
   if (!isFields(value)) return words.supportTableNotTable(at, 'an object')
-  const level = value['level'] ?? LEVEL_OF_BEHAVIOUR[String(value['behaviour'])]
+  const behaviour = value['behaviour']
+  const given = typeof behaviour === 'string' && Object.hasOwn(LEVEL_OF_BEHAVIOUR, behaviour) ? LEVEL_OF_BEHAVIOUR[behaviour] : undefined
+  if (behaviour !== undefined && given === undefined) return words.supportTableNotTable(`${at}.behaviour`, 'a behaviour')
+  const level = value['level'] ?? given
   if (typeof level !== 'string' || !LEVELS.includes(level)) return words.supportTableNotTable(`${at}.level`, 'a level')
-  if (value['behaviour'] !== undefined && LEVEL_OF_BEHAVIOUR[String(value['behaviour'])] === undefined) return words.supportTableNotTable(`${at}.behaviour`, 'a behaviour')
   if (!isNames(value['members'])) return words.supportTableNotTable(`${at}.members`, 'a list of names')
   for (const key of ['note', 'report']) if (typeof value[key] !== 'string') return words.supportTableNotTable(`${at}.${key}`, 'a string')
   if (value['absent'] !== undefined && typeof value['absent'] !== 'boolean') return words.supportTableNotTable(`${at}.absent`, 'true or false')

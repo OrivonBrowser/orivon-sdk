@@ -79,6 +79,9 @@ describe('a table that cannot be read is one finding, and no throw', () => {
     expect(readSupportTable({ ORIVON_SHIM_ROOT: shimWith(bad) })).toEqual(skipped(words.supportTableNotTable('modules[0].rows[0].level', 'a level')))
     expect(supportTableOf({ ...TABLE, missing: { node: [] } })).toBe(words.supportTableNotTable('missing.electron', 'a list of names'))
     expect(supportTableOf({ ...TABLE, modules: [{ ...TABLE.modules[0], runtime: 'deno' }] })).toBe(words.supportTableNotTable('modules[0].runtime', 'node or electron'))
+    for (const behaviour of ['teleports', 'constructor']) {
+      expect(supportTableOf({ ...TABLE, modules: [{ ...TABLE.modules[1], rows: [{ members: ['quit'], note: '', report: '', behaviour }] }] })).toBe(words.supportTableNotTable('modules[0].rows[0].behaviour', 'a behaviour'))
+    }
     expect(supportTableOf({ ...TABLE, modules: [{ ...TABLE.modules[0], rows: [{ level: 'full', members: [1], note: '', report: '' }] }] })).toBe(words.supportTableNotTable('modules[0].rows[0].members', 'a list of names'))
   })
 

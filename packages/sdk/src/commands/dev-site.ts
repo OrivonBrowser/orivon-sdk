@@ -238,7 +238,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
 
 export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, options: DevSiteOptions): Promise<number> {
   // Every line this command prints carries a value of the project's own file (the command, the address, the folder): what a terminal acts on is shown as its code point.
-  // A row of the support report shows its values so already, and keeps the mark of its level.
+  // A row of the support report already shows each of its values by its code points, and keeps the mark of its level.
   const io: Io = { ...shell, out: (line) => { shell.out(isReportRow(line) ? line : words.withCodePoints(line)) } }
   const { file } = project
   const { dir: root, settings } = project.project
