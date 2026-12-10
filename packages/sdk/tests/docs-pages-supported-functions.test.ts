@@ -100,7 +100,7 @@ describe('what holds for Electron', () => {
     expect(own.filter((module) => lines.has(module.name)).map((module) => module.name)).toEqual([])
   })
 
-  fails(`${where(/^- \*\*`@electron\/remote` is the same module/)} @electron/remote is the same module as electron`, withShim('aliases', () => {
+  holds(`${where(/^- \*\*`@electron\/remote` is the same module/)} @electron/remote is the same module as electron`, withShim('aliases', () => {
     const { modules } = shimAliases()
     expect(modules['@electron/remote']).toBeDefined()
     expect(modules['@electron/remote']).toBe(modules['electron'])
