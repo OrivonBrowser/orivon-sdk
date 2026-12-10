@@ -127,7 +127,7 @@ flowchart LR
 | `component-rust` | A `NAMES_0_3` resolver in Rust, built to a WebAssembly component |
 | `site` | A Web3site with no build: one page that saves a note in the site's private storage |
 
-A Web3site built by Vite:
+A Web3site on Vite:
 
 | Framework | TypeScript | JavaScript |
 |---|---|---|
@@ -153,7 +153,7 @@ These are the twenty-five developer pages, each true for the Orivon named at the
 | | [Name resolvers](docs/name-resolvers.md) | Know what the browser keeps of a resolver's answer |
 | | [Own codes](docs/own-codes.md) | Define a code of your own, end to end |
 | | [Hosting](docs/hosting.md) | Choose page, component or data, and what each cannot do |
-| | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for each address of a site |
+| | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for an address of an installed site |
 | **Test** | [Testing](docs/testing.md) | Run the official test vectors in Node |
 | | [Debugging](docs/debugging.md) | Read the browser's log lines and `orivon://report` |
 | | [Checking a site](docs/site-checking.md), [what a page runs](docs/site-policy.md) | Read what `check` says of a site and fix it |
