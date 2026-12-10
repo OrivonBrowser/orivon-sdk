@@ -78,6 +78,13 @@ describe.skipIf(!existsSync(VITE))('the Vite adapter', () => {
       expect(main).toContain('dist/node/fs.js')
       expect(main).toContain('dist/node/path.js')
       expect(main).not.toContain('__vite-browser-external')
+      // The package Vite bundles ahead of time asks for the same file of the shim the page does: one copy of a module, never one inside the bundled package.
+      const bundled = /["'](\/node_modules\/\.vite\/deps\/cjs-dep\.js[^"']*)["']/.exec(main)?.[1]
+      expect(bundled).toBeDefined()
+      const dep = await (await fetch(`${started.upstream}${bundled as string}`)).text()
+      expect(dep).toContain('dist/node/events.js')
+      expect(dep).not.toContain('small-shim:')
+      expect(dep).not.toContain('browser-external')
     } finally {
       await started.close()
     }
