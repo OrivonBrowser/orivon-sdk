@@ -57,6 +57,11 @@ describe('the JavaScript twin of a framework template', () => {
     expect(JSON.parse(files['package.json'] as string)).toEqual({ devDependencies: { vite: '8.4.2' } })
   })
 
+  it('freezes for the twin the CID the template names under smoke.jsCid, where the JavaScript project packs to other bytes', () => {
+    const meta = JSON.stringify({ name: 'web3site-x', kind: 'web3site', framework: 'x', lang: 'ts', page: 'src/App.vue', smoke: { cid: 'bafy-ts', jsCid: 'bafy-js' } })
+    expect(JSON.parse(twinFile('web3site-x', 'template.json', meta)?.text ?? '')).toEqual({ name: 'web3site-x-js', kind: 'web3site', framework: 'x', lang: 'js', page: 'src/App.vue', smoke: { cid: 'bafy-js' } })
+  })
+
   it('is made only for a template whose template.json says kind web3site and lang ts', () => {
     const root = tree({ ...TEMPLATE, 'templates/site/template.json': JSON.stringify({ kind: 'site' }), 'templates/web3site-x-js/template.json': JSON.stringify({ kind: 'web3site', lang: 'js' }), 'templates/broken/template.json': '{' })
     expect(typescriptTemplates(root)).toEqual(['web3site-x'])

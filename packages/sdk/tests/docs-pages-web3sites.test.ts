@@ -283,7 +283,9 @@ describe('the examples', () => {
   })
 
   /** The framework templates `init` can write today, as `<framework>/<language>`. */
-  const TEMPLATES_BUILT = new Set(['react/ts'])
+  const TEMPLATES_BUILT = new Set(['react/ts', 'vue/ts', 'vue/js', 'svelte/ts', 'svelte/js'])
+  /** The frameworks whose component files detection reads: it reads no `.vue` or `.svelte` file yet, and finds nothing there. */
+  const COMPONENTS_READ = new Set(['react'])
   for (const fence of variants) {
     const variant = fence.variant
     if (variant === null) continue
@@ -291,7 +293,9 @@ describe('the examples', () => {
     const wanted = (EXPECTED[variant.example] ?? []).map(([permission, needle]) => `${permission} ${variant.file}:${String(fence.body.split('\n').findIndex((line) => line.includes(needle)) + 1)}`)
     // The templates that exist: the rows of the others stay expected to fail until their template is written.
     const mark = TEMPLATES_BUILT.has(`${variant.framework}/${variant.lang ?? 'ts'}`) ? holds : fails
-    mark(`${at(fence)} ${name} written to ${variant.file} of its template: detection finds ${wanted.length === 0 ? 'no permission' : 'each permission at its line'}`, async () => {
+    // Detection holds where it reads the component, and where the example declares nothing.
+    const detects = mark === holds && (COMPONENTS_READ.has(variant.framework) || wanted.length === 0) ? holds : fails
+    detects(`${at(fence)} ${name} written to ${variant.file} of its template: detection finds ${wanted.length === 0 ? 'no permission' : 'each permission at its line'}`, async () => {
       const found = await detect(projectOf(templateWith(variant.framework, variant.lang, variant.file, fence.body)))
       expect(found.rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)).toEqual(wanted)
     })

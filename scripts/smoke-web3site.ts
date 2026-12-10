@@ -176,8 +176,10 @@ export async function smokeWeb3site (name: string, lock = false): Promise<{ prob
   if (problems.length === 0) {
     const packed = JSON.parse(readFileSync(join(project, '.orivon', 'pack.json'), 'utf8')) as { cid: string }
     result.cid = packed.cid
-    if (meta.cid === undefined) problems.push(`templates/${name}/template.json holds no smoke.cid: freeze ${packed.cid}`)
-    else if (meta.cid !== packed.cid) problems.push(`the built site packs to ${packed.cid} and templates/${name}/template.json freezes ${meta.cid}: if the template, its lock or build changed on purpose, freeze the new CID`)
+    // A twin is generated: its CID is its template's, or the one its template names as `smoke.jsCid`.
+    const at = meta.lang === 'js' && name.endsWith('-js') ? `as smoke.jsCid in templates/${name.slice(0, -3)}/template.json, then run npm run generate:templates` : `in templates/${name}/template.json`
+    if (meta.cid === undefined) problems.push(`templates/${name}/template.json holds no smoke.cid: freeze ${packed.cid} ${at}`)
+    else if (meta.cid !== packed.cid) problems.push(`the built site packs to ${packed.cid} and templates/${name}/template.json freezes ${meta.cid}: if the template, its lock or build changed on purpose, freeze the new CID ${at}`)
     problems.push(...await firstExample(project, meta))
   }
   if (problems.length === 0) rmSync(parent, { recursive: true, force: true })

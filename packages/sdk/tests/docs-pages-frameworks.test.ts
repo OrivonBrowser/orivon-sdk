@@ -107,26 +107,26 @@ describe('Vue', () => {
   const table = rowsUnder('Vue')
   const router = block('src/router.ts')
 
-  fails(`${rowAt(table, 0)} \`init\` writes a Vite project whose router uses createWebHashHistory(), never createWebHistory()`, () => {
+  holds(`${rowAt(table, 0)} \`init\` writes a Vite project whose router uses createWebHashHistory(), never createWebHistory()`, () => {
     expect(JSON.parse(templateText('vue', 'package.json'))).toMatchObject({ devDependencies: { vite: expect.any(String) } })
     const text = templateText('vue', 'src/router.ts')
     expect(text).toContain('createWebHashHistory()')
     expect(text).not.toMatch(/createWebHistory\(/)
   })
 
-  fails(`${rowAt(table, 1)} the template opens in onMounted and closes in onUnmounted`, () => {
+  holds(`${rowAt(table, 1)} the template opens in onMounted and closes in onUnmounted`, () => {
     const text = templateText('vue', 'src/App.vue')
     expect(text).toContain('onMounted(')
     expect(text).toContain('onUnmounted(')
   })
 
-  fails(`${rowAt(table, 2)} the template holds a server or socket in a plain variable or shallowRef, never ref or reactive`, () => {
+  holds(`${rowAt(table, 2)} the template holds a server or socket in a plain variable or shallowRef, never ref or reactive`, () => {
     const text = templateText('vue', 'src/App.vue')
     expect(text).toMatch(/\b(?:server|socket)\b/i)
     expect(text).not.toMatch(/\b(?:server|socket)\w*\s*=\s*(?:ref|reactive)\(/i)
   })
 
-  fails(`${at(router)} the template's src/router.ts holds the block's import, its router and its history`, () => {
+  holds(`${at(router)} the template's src/router.ts holds the block's import, its router and its history`, () => {
     holdsLines(templateText('vue', 'src/router.ts'), [lines(router.body)[0] as string, 'export const router = createRouter({', 'history: createWebHashHistory(),'])
   })
 
@@ -138,7 +138,7 @@ describe('Vue', () => {
 describe('Svelte', () => {
   const heading = page.headings.find((candidate) => candidate.text === 'Svelte')
 
-  fails(`${heading === undefined ? 'frameworks.mdx' : at(heading)} \`init\` writes a Svelte project on Vite, and the template opens in onMount and returns the cleanup from it`, () => {
+  holds(`${heading === undefined ? 'frameworks.mdx' : at(heading)} \`init\` writes a Svelte project on Vite, and the template opens in onMount and returns the cleanup from it`, () => {
     expect(JSON.parse(templateText('svelte', 'package.json'))).toMatchObject({ devDependencies: { vite: expect.any(String) } })
     const text = templateText('svelte', 'src/App.svelte')
     expect(text).toContain('onMount(')

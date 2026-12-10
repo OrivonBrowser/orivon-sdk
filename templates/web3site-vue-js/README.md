@@ -22,7 +22,9 @@ fails on a twin that is not what it makes.
 
 `template.json`, `smoke.test.ts`, `smoke.lock.json`, this README and `LICENSE` stay here. `smoke.lock.json` is the lock
 `npm run smoke` installs from, so the CID `template.json` freezes holds: after a change of a version, write it again with
-`node scripts/smoke-templates.ts --lock web3site-vue`. Init writes nothing over a file the folder holds: it names
+`node scripts/smoke-templates.ts --lock web3site-vue`. The twin packs to other bytes, because Vue compiles a `<script setup
+lang="ts">` component through `defineComponent` and a JavaScript one without it, so `template.json` freezes its CID too, as
+`smoke.jsCid`, which `npm run generate:templates` writes into the twin. Init writes nothing over a file the folder holds: it names
 each one it would have written and writes nothing at all. Then it runs the install of the package manager the folder already
 uses (npm when it shows none).
 

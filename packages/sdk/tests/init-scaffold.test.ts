@@ -251,8 +251,27 @@ describe('init chooses the template of a new project', () => {
     expect(ran.out.at(-2)).toBe('  put your page in src/App.jsx')
   })
 
-  it('answers Next.js, Vue and Svelte with the one sentence that says their template is not here yet, and writes nothing', async () => {
-    for (const [flag, name] of [['next', 'Next.js'], ['vue', 'Vue'], ['svelte', 'Svelte']] as const) {
+  it('writes Vue and Svelte on Vite, in TypeScript and in JavaScript, each from its template with the framework in orivon.json', async () => {
+    const FILES: Readonly<Record<string, readonly string[]>> = {
+      'vue/ts': ['.gitignore', 'index.html', 'orivon.json', 'package.json', 'src/App.vue', 'src/main.ts', 'src/router.ts', 'tsconfig.json', 'vite.config.ts'],
+      'vue/js': ['.gitignore', 'index.html', 'orivon.json', 'package.json', 'src/App.vue', 'src/main.js', 'src/router.js', 'vite.config.js'],
+      'svelte/ts': ['.gitignore', 'index.html', 'orivon.json', 'package.json', 'src/App.svelte', 'src/main.ts', 'tsconfig.json', 'vite.config.ts'],
+      'svelte/js': ['.gitignore', 'index.html', 'orivon.json', 'package.json', 'src/App.svelte', 'src/main.js', 'vite.config.js']
+    }
+    for (const [choice, files] of Object.entries(FILES)) {
+      const [framework = '', lang = ''] = choice.split('/')
+      const root = temporary()
+      const ran = await init(root, ['--framework', framework, '--lang', lang])
+      expect(ran.code, ran.out.join('\n')).toBe(0)
+      expect(Object.keys(snapshot(root)).sort(), choice).toEqual(files)
+      expect(json(root, 'orivon.json'), choice).toEqual({ framework })
+      expect(ran.out[0]).toBe(words.initScaffolding(framework === 'vue' ? 'Vue' : 'Svelte', lang === 'ts' ? 'TypeScript' : 'JavaScript'))
+      expect(ran.installs).toEqual([`npm install in ${root}`])
+    }
+  })
+
+  it('answers Next.js with the one sentence that says its template is not here yet, and writes nothing', async () => {
+    for (const [flag, name] of [['next', 'Next.js']] as const) {
       const root = temporary()
       const ran = await init(root, ['--framework', flag, '--yes'])
       expect(ran).toMatchObject({ code: 2, out: [], err: [words.usageError(words.initFrameworkNotYet(name))] })
@@ -278,11 +297,11 @@ describe('init chooses the template of a new project', () => {
 
   it('asks at a terminal, React and TypeScript when the answer is empty, and asks again after an answer it cannot take', async () => {
     const root = temporary()
-    const ran = await init(root, [], { answers: ['vue', '', ''] })
+    const ran = await init(root, [], { answers: ['next', '', ''] })
     expect(ran.code, ran.out.join('\n')).toBe(0)
     const framework = words.initPrompt(words.initAskFramework, 'react')
     expect(ran.questions).toEqual([framework, framework, words.initPrompt(words.initAskLang, 'ts')])
-    expect(ran.out[0]).toBe(words.findingLine({ level: 'problem', file: 'framework', what: words.initFrameworkNotYet('Vue') }))
+    expect(ran.out[0]).toBe(words.findingLine({ level: 'problem', file: 'framework', what: words.initFrameworkNotYet('Next.js') }))
     expect(existsSync(join(root, 'src', 'App.tsx'))).toBe(true)
   })
 
