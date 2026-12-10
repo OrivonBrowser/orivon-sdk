@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { listProject, readPackage } from '../src/commands/init-site.ts'
-import { detect, detectedBy } from '../src/detect.ts'
+import { detect, detectedBy } from '../src/framework-detect.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import * as words from '../src/words.ts'
 
