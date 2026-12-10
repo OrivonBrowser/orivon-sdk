@@ -1,11 +1,48 @@
-// The Permissions block that `start` and `build` print: a row for each permission the detection found, and the warnings beside it.
+// The Permissions block that `start` and `build` print: a row for each permission the detection found, and the warnings beside
+// it. A warning starts with the reason the Web3sites page gives for what detection cannot see, then says what to write in
+// orivon.json instead.
 
 /** The title of the block. */
 export const PERMISSIONS_TITLE = 'Permissions'
 
 /** What a permission lets the site do, as its row reads beside it. */
-export const READS_FS = 'keep files in a private folder'
+export const READS_HTTPS_CONNECT = 'connect securely to this server'
+export const READS_TCP_CONNECT = 'connect to this server'
 export const READS_TCP_LISTEN_LOCAL = 'accept connections on this device'
+export const READS_UDP_BIND_LOCAL = 'receive UDP messages on this device'
+export const READS_UDP_SEND = 'send UDP messages to this server'
+export const READS_FS = 'keep files in a private folder'
+export const READS_SECRETS = 'encrypt its data with a key the system keeps'
+export const READS_FETCH = 'load any address the browser can open'
+export const READS_WEB_EMBED = 'show this site inside the page'
+export const READS_CAMERA = 'use the camera'
+export const READS_MICROPHONE = 'use the microphone'
+export const READS_SCREEN = 'capture the screen'
+export const READS_INTEGRATIONS_LIST = 'list the standards the browser supports'
+export const READS_PROTOCOLS = 'be offered links of this scheme'
 
-/** A server's `listen` whose port the code does not write: detection declares nothing for it. */
-export const LISTEN_PORT_UNKNOWN = 'this server listens on a port that is not written in the code, so it is not declared: add the port to capabilities.net.tcp.listen in orivon.json'
+/** A connection whose host the code does not write; `example` is a pattern with the port when the code writes it. */
+export const warnHost = (path: string, example: string): string =>
+  `the host is not in the code, so detection declares nothing for this connection: add it to capabilities.${path} in orivon.json, such as "${example}"`
+
+/** A server, a socket or a connection whose port the code does not write. */
+export const warnPort = (path: string, example: string): string =>
+  `the port is not in the code, so detection declares nothing for it: add it to capabilities.${path} in orivon.json, such as "${example}"`
+
+/** An address made from parts: in a package, or in the project's own code from a template, a `+` or a `join`. */
+export const warnBuiltAddress = (path: string): string =>
+  `there is no whole address to read, since it is built from parts, so detection declares nothing for it: add what it reaches to capabilities.${path} in orivon.json`
+
+/** A server or a socket that listens on a host other than this device's own. */
+export const warnNetworkReach = (host: string, path: string, port: string): string =>
+  `detection always picks the narrower reach, this device only, and this listens on ${host}: if the local network should reach it, add "${port}" to capabilities.${path}.network in orivon.json`
+
+/** A `<webview>` whose address the code does not write. */
+export const WARN_WEBVIEW = 'the site is not in the code, so detection declares nothing for this <webview>: add its origin to capabilities.web.embed.origins in orivon.json, such as "https://example.com"'
+
+/** A file the code writes, or sizes, with a size it sets. */
+export const WARN_QUOTA = 'a size is your decision, so detection asks for no set amount of disk space: to have one, add quotaBytes to capabilities.fs in orivon.json, such as 1073741824 for 1 GiB'
+
+/** A project on a framework whose entries detection does not read. */
+export const detectionReadNothing = (framework: string): string =>
+  `detection does not read ${framework} projects yet, so it found no permission: the manifest's capabilities are the ones orivon.json declares`

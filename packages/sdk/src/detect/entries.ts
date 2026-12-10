@@ -1,13 +1,16 @@
 // Where a project's code starts, by its framework: the files the crawl begins from, each with the role it runs in. A row of
 // data for each framework of `frameworks.ts` and each name `orivon.json` takes says which scripts are entries; a page's
-// inline script is read in place, the rest of the page blanked so its lines and columns stay the page's own.
+// inline script is read in place, the rest of the page blanked so its lines and columns stay the page's own, and its
+// `<webview>` tags are uses of their own. A framework whose entries are not read is named, with where the project names it.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import { readPage } from '../bundle/page-read.ts'
 import { listProject } from '../commands/init-site.ts'
 import { detect as frameworkOf } from '../framework-detect.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
+import type { Framework } from '../frameworks.ts'
 import type { Project } from '../project.ts'
+import type { ScannedUse } from './scan.ts'
 import type { Use } from './types.ts'
 
 export interface Entry {
@@ -18,7 +21,12 @@ export interface Entry {
   package: string | null
   /** The text to read in place of the file's own. */
   text?: string
+  /** Uses the page's own markup holds: its `<webview>` tags. */
+  markup?: ScannedUse[]
 }
+
+/** The entries of a project, and the framework whose entries detection does not read, with where the project names it. */
+export interface Entries { entries: Entry[], unread?: { name: string, file: string, line: number } }
 
 /**
  * Which scripts start a framework's code: `module-scripts` the module scripts of one page at the project root, as Vite
@@ -59,6 +67,25 @@ function frameworkIdOf (project: Project): string | undefined {
   return found === 'unknown' ? undefined : found.id
 }
 
+/** The line of `text` that first holds `needle`, from 1; 1 when none does. */
+const lineOf = (text: string, needle: string): number => Math.max(1, text.split('\n').findIndex((line) => line.includes(needle)) + 1)
+
+/** Where the project names `row`: the `framework` of orivon.json, else the line of package.json that names its dependency, else the project file. */
+function namedAt (project: Project, row: Framework): { file: string, line: number } {
+  const own = project.file === null ? undefined : relative(project.dir, project.file).split(sep).join('/')
+  if (project.settings.framework !== undefined && project.file !== null) return { file: own ?? '', line: lineOf(readFileSync(project.file, 'utf8'), '"framework"') }
+  const pkg = join(project.dir, 'package.json')
+  const text = existsSync(pkg) ? readFileSync(pkg, 'utf8') : ''
+  const named = row.detect.flatMap((detector) => ('dependency' in detector ? [`"${detector.dependency}"`] : [])).find((name) => text.includes(name))
+  return named === undefined ? { file: own ?? 'package.json', line: 1 } : { file: 'package.json', line: lineOf(text, named) }
+}
+
+/** Line and column, from 1, of `offset` in `text`. */
+function placeIn (text: string, offset: number): { line: number, column: number } {
+  const before = text.slice(0, offset).split('\n')
+  return { line: before.length, column: (before.at(-1)?.length ?? 0) + 1 }
+}
+
 /** Every page under `dir`, skipping node_modules and hidden folders. */
 function pagesIn (dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((entry) => {
@@ -83,7 +110,9 @@ function pageEntries (page: string, root: string, modulesOnly: boolean): Entry[]
   const text = readFileSync(page, 'utf8').replace(/^\uFEFF/, '')
   const entries: Entry[] = []
   const inline: { start: number, end: number }[] = []
+  const markup: ScannedUse[] = []
   for (const element of readPage(text).elements) {
+    if (element.name === 'webview' && element.open !== undefined) markup.push({ module: 'web', member: 'webview', args: [element.attrs.get('src') ?? null], ...placeIn(text, element.open.start) })
     const type = element.attrs.get('type')?.trim() ?? ''
     if (element.name !== 'script' || !element.html || (modulesOnly ? type.toLowerCase() !== 'module' : type !== '' && !SCRIPT_TYPE.test(type))) continue
     const src = element.attrs.get('src')
@@ -96,7 +125,7 @@ function pageEntries (page: string, root: string, modulesOnly: boolean): Entry[]
     const file = path.startsWith('/') ? join(root, path) : join(dirname(page), path)
     if (existsSync(file)) entries.push({ file, role: 'page', package: null })
   }
-  if (inline.length > 0) entries.push({ file: page, role: 'page', package: null, text: blankedOutside(text, inline) })
+  if (inline.length > 0 || markup.length > 0) entries.push({ file: page, role: 'page', package: null, text: blankedOutside(text, inline), ...(markup.length > 0 ? { markup } : {}) })
   return entries
 }
 
@@ -107,15 +136,18 @@ function siteFolder (project: Project): string | undefined {
   return folders.map((folder) => join(project.dir, folder)).find((dir) => existsSync(join(dir, 'index.html')))
 }
 
-/** The entries of `project`, by its framework's row; none for a framework whose entries are not read. */
-export function entriesOf (project: Project): Entry[] {
+/** The entries of `project`, by its framework's row; none for a framework whose entries are not read, which is then named. */
+export function entriesOf (project: Project): Entries {
   const id = frameworkIdOf(project)
   const rule = id === undefined ? null : ENTRY_RULES[id] ?? null
-  if (rule === null) return []
+  if (rule === null) {
+    const row = FRAMEWORKS.find((framework) => framework.id === id)
+    return { entries: [], ...(row === undefined ? {} : { unread: { name: row.name, ...namedAt(project, row) } }) }
+  }
   if (rule.from === 'module-scripts') {
     const page = join(project.dir, rule.page)
-    return existsSync(page) ? pageEntries(page, project.dir, true) : []
+    return { entries: existsSync(page) ? pageEntries(page, project.dir, true) : [] }
   }
   const site = siteFolder(project)
-  return site === undefined ? [] : pagesIn(site).flatMap((page) => pageEntries(page, site, false))
+  return { entries: site === undefined ? [] : pagesIn(site).flatMap((page) => pageEntries(page, site, false)) }
 }
