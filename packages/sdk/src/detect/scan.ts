@@ -1,11 +1,18 @@
-// What one source file uses of Node's and Electron's modules, read with TypeScript's parser so that a comment, a string or
-// a type never counts: the load of each module where it is written, each member where the code reads it, and the
-// arguments of a call as the literals they fold to. It also lists the other modules the file loads, for the crawl to
-// follow. A static read: a computed key, a require of a variable or a module passed in as a parameter is not seen.
+// What one source file uses of Node's and Electron's modules and of the page's own APIs, read with TypeScript's parser so
+// that a comment, a string or a type never counts: the load of each module where it is written, each member where the code
+// reads it, the arguments of a call as the literals they fold to (with a note where one does not fold), and each `<webview>`
+// tag. The page's APIs are `fetch`, `navigator` and `orivon`, reached as globals or through `window`. It also lists the other
+// modules the file loads, for the crawl to follow. A static read: a computed key, a require of a variable or a module passed
+// in as a parameter is not seen.
 import { builtinModules } from 'node:module'
 import ts from 'typescript'
+import { noteOf } from './args.ts'
+import type { ArgNote, NoteContext, UseNotes } from './args.ts'
 import { folded, inner, keyOf } from './fold.ts'
 import { scopesOf } from './scope.ts'
+import { parseSource } from './source.ts'
+import { inLargerString, isString, jsxTag, stringTags } from './tags.ts'
+import type { Tag } from './tags.ts'
 import type { Literal } from './types.ts'
 
 export interface ScannedUse {
@@ -15,6 +22,8 @@ export interface ScannedUse {
   /** From 1, as an editor counts them. */
   line: number
   column: number
+  /** What there is to say of the arguments that do not fold; absent when there is nothing. */
+  notes?: UseNotes
 }
 
 /** A module the file loads that is neither Node's nor Electron's, where it is loaded. */
@@ -25,16 +34,26 @@ export interface FileScan { uses: ScannedUse[], imports: ScannedImport[] }
 export interface ScanOptions {
   /** The packages the project depends on: a bare `buffer` among them is that package, not Node's module. */
   packages?: ReadonlySet<string>
+  /** The literal a module of the project exports under `name`: a constant one import away. */
+  imported?: (specifier: string, name: string) => Literal | undefined
 }
 
-/** What a name stands for: a module as the code names it, the members read off it, and whether it is an object a call made. */
-interface Ref { specifier: string, path: readonly string[], made: boolean }
+/**
+ * What a name stands for: a module as the code names it (`null` for the page's globals), the members read off it, and
+ * whether it is an object a call made.
+ */
+interface Ref { specifier: string | null, path: readonly string[], made: boolean }
 
 const NODE_BUILTINS = new Set(builtinModules.map((name) => name.replace(/^node:/, '')))
 const PROMISES = new Set(['fs', 'dns', 'stream', 'timers', 'readline'])
 const ELECTRON = /^(?:electron(?:\/(?:main|renderer|common|utility))?|@electron\/remote(?:\/.*)?)$/
-const ELECTRON_DEPTH = 4
+const MEMBER_DEPTH = 4
 const MAX_DEPTH = 32
+/** The page's global objects, and the globals of the page read as uses. */
+const GLOBAL_OBJECTS = new Set(['window', 'globalThis', 'self'])
+const PAGE_GLOBALS = new Set(['fetch', 'navigator', 'orivon'])
+/** The packages whose `getOrivon()` answers the page's `orivon`. */
+const ORIVON_PACKAGES = new Set(['@orivon/site', 'orivon-sdk'])
 
 /** Calls and constructors whose answer has methods of its own, by module and member: `http.createServer()` answers a `Server`, so its `listen` is `Server.listen`. */
 const MADE: Readonly<Record<string, string>> = {
@@ -43,7 +62,16 @@ const MADE: Readonly<Record<string, string>> = {
   'http.createServer': 'Server',
   'http.Server': 'Server',
   'https.createServer': 'Server',
-  'https.Server': 'Server'
+  'https.Server': 'Server',
+  'tls.createServer': 'Server',
+  'tls.Server': 'Server',
+  'http2.createServer': 'Server',
+  'http2.createSecureServer': 'Server',
+  'net.Socket': 'Socket',
+  'net.connect': 'Socket',
+  'net.createConnection': 'Socket',
+  'dgram.createSocket': 'Socket',
+  'dgram.Socket': 'Socket'
 }
 
 /** The module a use names for a specifier: Node's without `node:` (`fs`, `fs/promises`), `electron` for each of Electron's, undefined for anything else. */
@@ -53,11 +81,18 @@ export function moduleOf (specifier: string, packages: ReadonlySet<string>): str
   return NODE_BUILTINS.has(specifier) && !specifier.startsWith('_') && !packages.has(specifier) ? specifier : undefined
 }
 
+/** The use a read of a page global is: `web` for `fetch` and `navigator`'s members, `orivon` for `orivon`'s. */
+function pageMember (path: readonly string[]): { module: string, member: string } | undefined {
+  const [root, ...rest] = path
+  if (root === 'fetch' || (root === 'navigator' && rest.length > 0)) return { module: 'web', member: path.slice(0, MEMBER_DEPTH).join('.') }
+  return root === 'orivon' && rest.length > 0 ? { module: 'orivon', member: rest.slice(0, MEMBER_DEPTH).join('.') } : undefined
+}
+
 /** The module and member a use of `ref` is: `fs.promises.readFile` is the `readFile` of `fs/promises`, a method of a made object carries its class. */
 function memberOf (module: string, ref: Ref): { module: string, member: string } | undefined {
   const [first, second] = ref.path
   if (first === undefined || (ref.made && second === undefined)) return undefined
-  if (module === 'electron') return { module, member: ref.path.slice(0, ELECTRON_DEPTH).join('.') }
+  if (module === 'electron') return { module, member: ref.path.slice(0, MEMBER_DEPTH).join('.') }
   if (ref.made) return { module, member: `${first}.${second ?? ''}` }
   if (first === 'promises' && second !== undefined && PROMISES.has(module)) return { module: `${module}/promises`, member: second }
   return { module, member: first }
@@ -79,7 +114,7 @@ function loadOf (call: ts.CallExpression): { specifier: string, dynamic: boolean
   const callee = call.expression
   const dynamic = callee.kind === ts.SyntaxKind.ImportKeyword
   const required = (ts.isIdentifier(callee) && callee.text === 'require') ||
-    (ts.isPropertyAccessExpression(callee) && callee.name.text === 'require' && ts.isIdentifier(callee.expression) && ['window', 'global', 'globalThis'].includes(callee.expression.text))
+    (ts.isPropertyAccessExpression(callee) && callee.name.text === 'require' && ts.isIdentifier(callee.expression) && GLOBAL_OBJECTS.has(callee.expression.text))
   const first = call.arguments[0]
   if ((!dynamic && !required) || first === undefined || !(ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first))) return undefined
   return { specifier: first.text, dynamic }
@@ -116,17 +151,10 @@ function inType (node: ts.Node): boolean {
   return false
 }
 
-function scriptKind (file: string): ts.ScriptKind {
-  if (/\.tsx$/i.test(file)) return ts.ScriptKind.TSX
-  if (/\.[cm]?ts$/i.test(file)) return ts.ScriptKind.TS
-  if (/\.jsx$/i.test(file)) return ts.ScriptKind.JSX
-  return ts.ScriptKind.JS
-}
-
 /** The uses and loads of `text`, the source of `file`, whose extension says how it is parsed (a page's text is read as JavaScript). */
 export function scanSource (text: string, file: string, options: ScanOptions = {}): FileScan {
   const packages = options.packages ?? new Set<string>()
-  const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file))
+  const tree = parseSource(text, file)
   const scopes = scopesOf()
   const uses: ScannedUse[] = []
   const imports: ScannedImport[] = []
@@ -134,13 +162,22 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   /** The first value assigned to a variable declared with none. */
   const assigned = new Map<ts.Node, ts.Expression>()
 
-  const place = (node: ts.Node): { line: number, column: number } => {
-    const { line, character } = tree.getLineAndCharacterOfPosition(node.getStart(tree))
+  const placeAt = (position: number): { line: number, column: number } => {
+    const { line, character } = tree.getLineAndCharacterOfPosition(position)
     return { line: line + 1, column: character + 1 }
+  }
+  const place = (node: ts.Node): { line: number, column: number } => placeAt(node.getStart(tree))
+
+  const named = (ref: Ref | undefined): { module: string, member: string } | undefined => {
+    if (ref === undefined) return undefined
+    if (ref.specifier === null) return pageMember(ref.path)
+    const module = moduleOf(ref.specifier, packages)
+    return module === undefined ? undefined : memberOf(module, ref)
   }
 
   const madeBy = (callee: Ref | undefined): Ref | undefined => {
-    if (callee === undefined || callee.made) return undefined
+    if (callee === undefined || callee.made || callee.specifier === null) return undefined
+    if (ORIVON_PACKAGES.has(callee.specifier) && callee.path.join('.') === 'getOrivon') return { specifier: null, path: ['orivon'], made: false }
     const module = moduleOf(callee.specifier, packages)
     const made = module === undefined ? undefined : MADE[`${module}.${callee.path.join('.')}`]
     return made === undefined ? undefined : { specifier: callee.specifier, path: [made], made: true }
@@ -158,7 +195,9 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     if (ts.isNewExpression(at)) return madeBy(refOf(at.expression, depth + 1))
     if (ts.isIdentifier(at)) {
       const declaration = scopes.declarationOf(at)
-      return declaration === undefined ? undefined : refOfDeclaration(declaration, depth + 1)
+      if (declaration !== undefined) return refOfDeclaration(declaration, depth + 1)
+      if (GLOBAL_OBJECTS.has(at.text)) return { specifier: null, path: [], made: false }
+      return PAGE_GLOBALS.has(at.text) ? { specifier: null, path: [at.text], made: false } : undefined
     }
     if (isChain(at)) {
       const base = refOf(at.expression, depth + 1)
@@ -204,20 +243,38 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     return ref
   }
 
+  const fold = { scopes, imported: options.imported }
+  const notes: NoteContext = {
+    ...fold,
+    electronCalled: (call) => {
+      const found = named(refOf(call.expression, 0))
+      return found?.module === 'electron' ? found.member : undefined
+    }
+  }
+
   const loaded = (specifier: string, at: ts.Node): void => {
     const module = moduleOf(specifier, packages)
     if (module === undefined) imports.push({ specifier, ...place(at) })
     else uses.push({ module, member: null, args: [], ...place(at) })
   }
 
+  /** A use with `args` folded, and a note for each that does not fold where there is one. */
+  const record = (use: { module: string, member: string }, args: readonly ts.Expression[], at: { line: number, column: number }): void => {
+    const literals = args.map((arg) => (ts.isSpreadElement(arg) ? undefined : folded(arg, fold)))
+    const noted = args.map((arg, index): ArgNote | null => (literals[index] !== undefined || ts.isSpreadElement(arg) ? null : noteOf(arg, notes) ?? null))
+    uses.push({ ...use, args: literals.map((value) => value ?? null), ...at, ...(noted.some((note) => note !== null) ? { notes: noted } : {}) })
+  }
+
   /** A use of the member `ref` names, written at `at`, called with the arguments of `call` when it is one. */
   const used = (ref: Ref | undefined, at: ts.Node, callee: ts.Expression): void => {
-    const module = ref === undefined ? undefined : moduleOf(ref.specifier, packages)
-    const named = ref === undefined || module === undefined ? undefined : memberOf(module, ref)
-    if (named === undefined) return
+    const use = named(ref)
+    if (use === undefined) return
     const call = callee.parent
-    const args = (ts.isCallExpression(call) || ts.isNewExpression(call)) && call.expression === callee ? [...(call.arguments ?? [])] : []
-    uses.push({ ...named, args: args.map((arg) => (ts.isSpreadElement(arg) ? null : folded(arg, scopes) ?? null)), ...place(at) })
+    record(use, (ts.isCallExpression(call) || ts.isNewExpression(call)) && call.expression === callee ? [...(call.arguments ?? [])] : [], place(at))
+  }
+
+  const tagged = (tag: Tag | undefined): void => {
+    if (tag !== undefined) uses.push({ module: 'web', member: 'webview', args: [tag.src], ...placeAt(tag.at), ...(tag.note === undefined ? {} : { notes: [tag.note] }) })
   }
 
   const assignments = (node: ts.Node): void => {
@@ -236,6 +293,10 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     } else if (ts.isCallExpression(node)) {
       const load = loadOf(node)
       if (load !== undefined) loaded(load.specifier, node)
+    } else if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
+      tagged(jsxTag(node, fold, (expression) => noteOf(expression, notes), tree))
+    } else if (isString(node) && !inLargerString(node) && !inType(node)) {
+      for (const tag of stringTags(node, fold, tree)) tagged(tag)
     }
     if (isChain(node) && !(isChain(node.parent) && node.parent.expression === node)) {
       used(refOf(node, 0), ts.isPropertyAccessExpression(node) ? node.name : node.argumentExpression, node)

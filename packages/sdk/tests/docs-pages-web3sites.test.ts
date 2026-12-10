@@ -76,8 +76,6 @@ describe('the printed blocks', () => {
 
 describe('the thirteen permissions', () => {
   const table = tableOf('Permission')
-  /** The rows detection does not keep yet, by name: the others are held. */
-  const NOT_DETECTED_YET = new Set(['net.https.connect', 'net.tcp.connect', 'net.udp.bind', 'net.udp.send', 'secrets', 'fetch', 'web.embed', 'media', 'integrations', 'protocols'])
 
   holds(`${at(table)} are thirteen, and the ones this suite has a fixture for`, () => {
     expect(table.rows.map((row) => code(row[0]))).toEqual(Object.keys(PERMISSIONS))
@@ -93,8 +91,7 @@ describe('the thirteen permissions', () => {
   for (const [index, row] of table.rows.entries()) {
     const name = code(row[0])
     const fixture = PERMISSIONS[name]
-    const mark = NOT_DETECTED_YET.has(name) ? fails : holds
-    mark(`${rowAt(table, index)} ${name} is detected as the table says (${row[3] ?? ''}), in the shape it is written`, async () => {
+    holds(`${rowAt(table, index)} ${name} is detected as the table says (${row[3] ?? ''}), in the shape it is written`, async () => {
       if (fixture === undefined) throw new Error(`no fixture for ${name}`)
       const found = await detected(plainSite(fixture.code, fixture.script))
       const wanted = fixture.value === undefined ? undefined : atPath(name, fixture.value)
@@ -143,7 +140,7 @@ describe('what detection cannot see', () => {
 
   for (const [index, row] of table.rows.entries()) {
     const fixture = CANNOT_SEE[index]
-    fails(`${rowAt(table, index)} ${row[0] ?? ''}: detection warns with the kind '${fixture?.kind ?? ''}' and names the line`, async () => {
+    holds(`${rowAt(table, index)} ${row[0] ?? ''}: detection warns with the kind '${fixture?.kind ?? ''}' and names the line`, async () => {
       if (fixture === undefined) throw new Error('no fixture')
       const found = await detected(plainSite(fixture.code, 'main.js', fixture.extra))
       const warning = found.warnings.find((candidate) => candidate.kind === fixture.kind)

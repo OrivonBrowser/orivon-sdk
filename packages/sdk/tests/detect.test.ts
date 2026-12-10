@@ -79,6 +79,10 @@ describe('a port', () => {
     expect(await rowsOf('listen-const')).toEqual(['net.tcp.listen.local 8080 main.js:5'])
   })
 
+  it('held in a constant another module of the project exports is that constant\'s value', async () => {
+    expect(await rowsOf('listen-imported')).toEqual(['net.tcp.listen.local 8080 main.js:4', 'net.tcp.listen.local 8081 main.js:5'])
+  })
+
   it('in an options object is its port, reached through a tsconfig path', async () => {
     expect(await rowsOf('paths-alias')).toEqual(['net.tcp.listen.local 9090 src/server/index.tsx:4'])
   })
@@ -86,7 +90,7 @@ describe('a port', () => {
   it('the code does not write is a warning with its file and line, and no permission', async () => {
     const found = await detect(fixture('listen-unknown'))
     expect(found.rows.map((row) => row.permission)).toEqual(['fs'])
-    expect(found.warnings).toEqual([{ kind: 'port', text: words.LISTEN_PORT_UNKNOWN, file: 'main.js', line: 7 }])
+    expect(found.warnings).toEqual([{ kind: 'port', text: words.warnPort('net.tcp.listen.local', '<port>'), file: 'main.js', line: 7 }])
     expect(found.capabilities).toEqual({ fs: {} })
   })
 })

@@ -67,7 +67,7 @@ describe('orivon.fetch', () => {
   const first = page.fences.find((fence) => fence.headingId === 'fetch')
   const types = contract('fetch.ts')
 
-  fails(`${at(first ?? place)} orivon-sdk adds the fetch permission when it sees the call`, async () => {
+  holds(`${at(first ?? place)} orivon-sdk adds the fetch permission when it sees the call`, async () => {
     const found = await detected(plainSite(first?.body ?? '', 'main.ts'))
     expect(found.capabilities).toHaveProperty('fetch')
   })

@@ -1,53 +1,38 @@
-// The permissions a site's uses need: one rule for each, as data, and a small matcher that reads the uses through them.
-// A rule names the uses it reads, the value one use asks for (or why the code does not say it), and the capability its
-// values make in the manifest's shape. A permission whose value the code does not write is a warning with its line.
+// The permissions a site's uses need: one rule for each row of the permission table of the Web3sites page, in its order,
+// and the reading of the uses through them. A permission is a row for each distinct value, at the first use that asks for
+// it, and the capabilities that declare the values; a use whose value the code does not write is a warning with its line,
+// unless orivon.json already declares that capability, which is then the developer's own answer.
 import type { Capabilities } from '@orivon/contracts'
 import * as words from '../words.ts'
+import type { UseNotes } from './args.ts'
+import { isUnwritten, merged } from './rule.ts'
+import type { Asked, NotesOf, PermissionRule } from './rule.ts'
+import { NET_RULES } from './rules-net.ts'
+import { PAGE_RULES } from './rules-page.ts'
 import type { DetectionWarning, PermissionRow, Use } from './types.ts'
 
-/** Uses of these modules' members (`null` for the load of the module itself), in the project's own files or anywhere. */
-export interface UseMatch { modules: readonly string[], members: readonly (string | null)[], ownOnly: boolean }
+export type { Detected, PermissionRule } from './rule.ts'
 
-/** What one use asks of a rule: a value (`null` for a permission that has none), or a warning that the code does not say it. */
-export type Asked = { value: string | null } | { warning: DetectionWarning['kind'], text: string }
+/** One rule for each row of the page's table, in the table's order: the network's rows come first. */
+export const PERMISSION_RULES: readonly PermissionRule[] = [...NET_RULES, ...PAGE_RULES]
 
-export interface PermissionRule {
-  /** As the manifest's path reads it, `net.tcp.listen.local`. */
-  permission: string
-  reads: string
-  uses: readonly UseMatch[]
-  ask: (use: Use) => Asked
-  /** The capability that declares these values, distinct and in the order the rows have them. */
-  declare: (values: readonly (string | null)[]) => Capabilities
+/** What each permission lets the site do, as its row of the block reads, by the path the row prints. */
+export const READS: Readonly<Record<string, string>> = {
+  'net.https.connect': words.READS_HTTPS_CONNECT,
+  'net.tcp.connect': words.READS_TCP_CONNECT,
+  'net.tcp.listen.local': words.READS_TCP_LISTEN_LOCAL,
+  'net.udp.bind.local': words.READS_UDP_BIND_LOCAL,
+  'net.udp.send': words.READS_UDP_SEND,
+  fs: words.READS_FS,
+  secrets: words.READS_SECRETS,
+  fetch: words.READS_FETCH,
+  'web.embed': words.READS_WEB_EMBED,
+  'media.camera': words.READS_CAMERA,
+  'media.microphone': words.READS_MICROPHONE,
+  'media.screen': words.READS_SCREEN,
+  'integrations.list': words.READS_INTEGRATIONS_LIST,
+  protocols: words.READS_PROTOCOLS
 }
-
-/** The port a `listen` asks for: its first argument, or the `port` of an options object, a whole number from 1 to 65535. */
-function listenPort (use: Use): Asked {
-  const first = use.args[0]
-  const port = typeof first === 'object' && first !== null && !Array.isArray(first) ? first['port'] : first
-  const number = typeof port === 'number' ? port : typeof port === 'string' && /^\d+$/.test(port) ? Number(port) : undefined
-  if (number !== undefined && Number.isInteger(number) && number >= 1 && number <= 65535) return { value: String(number) }
-  return { warning: 'port', text: words.LISTEN_PORT_UNKNOWN }
-}
-
-const byNumber = (a: string | null, b: string | null): number => Number(a) - Number(b)
-
-export const PERMISSION_RULES: readonly PermissionRule[] = [
-  {
-    permission: 'fs',
-    reads: words.READS_FS,
-    uses: [{ modules: ['fs', 'fs/promises'], members: [null], ownOnly: true }],
-    ask: () => ({ value: null }),
-    declare: () => ({ fs: {} })
-  },
-  {
-    permission: 'net.tcp.listen.local',
-    reads: words.READS_TCP_LISTEN_LOCAL,
-    uses: [{ modules: ['net', 'http', 'https'], members: ['Server.listen'], ownOnly: false }],
-    ask: listenPort,
-    declare: (ports) => ({ net: { tcp: { listen: { local: ports.filter((port) => port !== null).sort(byNumber) } } } })
-  }
-]
 
 /** By file, then line, then column: the order rows and warnings are read and printed in. */
 export function byPlace (a: { file: string, line: number, column?: number }, b: { file: string, line: number, column?: number }): number {
@@ -55,41 +40,46 @@ export function byPlace (a: { file: string, line: number, column?: number }, b: 
   return a.line - b.line || (a.column ?? 0) - (b.column ?? 0)
 }
 
-const matches = (rule: PermissionRule, use: Use): boolean =>
-  rule.uses.some((match) => (use.own || !match.ownOnly) && match.modules.includes(use.module) && match.members.includes(use.member))
-
-type Tree = Record<string, unknown>
-
-const isTree = (value: unknown): value is Tree => typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** `into` with `from` merged in: objects key by key, lists joined without repeats. */
-function merged (into: Tree, from: Tree): Tree {
-  const out: Tree = { ...into }
-  for (const [key, value] of Object.entries(from)) {
-    const held = out[key]
-    out[key] = isTree(held) && isTree(value) ? merged(held, value)
-      : Array.isArray(held) && Array.isArray(value) ? [...new Set([...held, ...value])]
-        : value
+/** Whether `capabilities` writes anything at the dotted `path`. */
+function declares (capabilities: unknown, path: string): boolean {
+  let at = capabilities
+  for (const key of path.split('.')) {
+    if (typeof at !== 'object' || at === null || Array.isArray(at)) return false
+    at = (at as Record<string, unknown>)[key]
   }
-  return out
+  return at !== undefined
+}
+
+export interface PermissionsOptions {
+  /** The notes the scanner kept of the arguments of a use that do not fold. */
+  notes?: ReadonlyMap<Use, UseNotes>
+  /** The capabilities orivon.json declares: a warning about one of them is left out. */
+  declared?: unknown
 }
 
 /** The permission rows, the capabilities that declare them and the warnings, from `uses`: a row for each distinct value, where it is first used. */
-export function permissionsOf (uses: readonly Use[]): { rows: PermissionRow[], capabilities: Capabilities, warnings: DetectionWarning[] } {
+export function permissionsOf (uses: readonly Use[], options: PermissionsOptions = {}): { rows: PermissionRow[], capabilities: Capabilities, warnings: DetectionWarning[] } {
   const ordered = [...uses].sort(byPlace)
+  const notes: NotesOf = (use) => options.notes?.get(use)
   const rows: PermissionRow[] = []
   const warnings: DetectionWarning[] = []
-  let capabilities: Tree = {}
+  const seen = new Set<string>()
+  let capabilities: Record<string, unknown> = {}
   for (const rule of PERMISSION_RULES) {
-    const values = new Map<string | null, PermissionRow>()
-    for (const use of ordered.filter((one) => matches(rule, one))) {
-      const asked = rule.ask(use)
-      if ('warning' in asked) warnings.push({ kind: asked.warning, text: asked.text, file: use.file, line: use.line })
-      else if (!values.has(asked.value)) values.set(asked.value, { permission: rule.permission, value: asked.value, reads: rule.reads, file: use.file, line: use.line })
+    const asked = new Map<string, Asked>()
+    for (const { use, answer } of rule.read(ordered, notes).sort((a, b) => byPlace(a.use, b.use))) {
+      if (isUnwritten(answer)) {
+        const key = `${answer.kind}\0${use.file}\0${String(use.line)}\0${answer.text}`
+        if (!declares(options.declared, answer.path) && !seen.has(key)) warnings.push({ kind: answer.kind, text: answer.text, file: use.file, line: use.line })
+        seen.add(key)
+        continue
+      }
+      const key = `${answer.permission}\0${answer.value ?? ''}`
+      if (asked.has(key)) continue
+      asked.set(key, answer)
+      rows.push({ permission: answer.permission, value: answer.value, reads: READS[answer.permission] ?? answer.permission, file: use.file, line: use.line })
     }
-    if (values.size === 0) continue
-    rows.push(...values.values())
-    capabilities = merged(capabilities, rule.declare([...values.keys()]) as Tree)
+    if (asked.size > 0) capabilities = merged(capabilities, rule.declare([...asked.values()]) as Record<string, unknown>)
   }
   return { rows: rows.sort(byPlace), capabilities: capabilities as Capabilities, warnings: warnings.sort(byPlace) }
 }
