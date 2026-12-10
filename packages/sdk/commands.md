@@ -53,9 +53,9 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | Orivon | not found through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`, older than the newest synced Orivon or with no readable version (warn): the version is read from a checkout's or an app's `package.json`; a commit that is no release is compared by `src/main/unpacked/` only |
 | Unpacked integrations | the newest synced Orivon has none, or does not say (warn: `dev` prints the from-source steps); otherwise the steps that turn the setting on |
 | Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and its release version, if any |
-| Project | the folder's `orivon-sdk.json` has problems (fail); with none the project checks are skipped |
+| Project | the folder's `orivon.json` has problems, or names no site (fail); with none the project checks are skipped |
 | Vendored runtime | in the site folder, `vendor/orivon-integration.js` or `vendor/orivon-site.js` differs from the SDK's own copy (warn); none vendored, no row |
-| Visitor page | the site folder (`<out>/site` with a `build`) holds an `orivon-gate/` whose five files are not all the SDK's own: each that differs or is missing is named (warn: `build` again for a built folder, else copy the five again from `@orivon/site`); with no such folder, no row |
+| Visitor page | the site folder (`<out>` with a `build`) holds an `orivon-gate/` whose five files are not all the SDK's own: each that differs or is missing is named (warn: `build` again for a built folder, else copy the five again from `@orivon/site`); with no such folder, no row |
 | `out folder` | in a project folder, the output folder cannot be written (fail) |
 
 ## `hash`
@@ -71,7 +71,7 @@ over every file of the site folder but the ddoc; `<bytes>` totals them.
 
 - **What it lists:** every regular file, nested folders included, each at its request path (`a b.js` is
   `a%20b.js`). A name that starts with a dot is left out, except `.well-known/` at the top. Problems: a
-  symbolic link, a folder named `node_modules` or, at the top, `out`, an `out` setting inside the site folder, a name the
+  symbolic link, a folder named `node_modules` or, at the top, `out`, a name the
   browser refuses on every platform (`:`, `|`, `\`, a trailing dot or space, a device name such as `CON.txt`, a case or
   Unicode clash), more than `MAX_BUNDLE_ENTRIES`, `MAX_ASSET_BYTES` or `MAX_BUNDLE_BYTES`,
   and a manifest that, with `assets[]` written, is larger than `MAX_MANIFEST_BYTES`.
@@ -88,7 +88,7 @@ over every file of the site folder but the ddoc; `<bytes>` totals them.
 `pack` refuses, saying to run `hash` when `hash --check` would fail, and to run `check` when it finds a problem. It
 writes the site folder, ddoc included, as one
 UnixFS directory the way Kubo does (262,144-byte raw chunks, a balanced tree, links in name order, a HAMT past 256 KiB of
-links, CIDv1 with SHA-256) into `<out>/<package>-<version>.car`: a CAR v1 with that directory as its only root, in
+links, CIDv1 with SHA-256) into `.orivon/<package>-<version>.car`: a CAR v1 with that directory as its only root, in
 `ipfs dag export` order, the same on every run.
 
 ```
@@ -98,7 +98,7 @@ pkg-hash sha256:<64 hex>
 Keep this bundle pinned where it stays reachable: the Store hides a listing whose files it cannot fetch.
 ```
 
-`out/pack.json` is `{ "cid", "car", "bundleHash", "files", "bytes", "sdk" }`: `car` relative to the project folder,
+`.orivon/pack.json` is `{ "cid", "car", "bundleHash", "files", "bytes", "sdk" }`: `car` relative to the project folder,
 `files` and `bytes` counting every file the CID covers (the ddoc too), `sdk` its version.
 
 `--kubo` asks Kubo for `ipfs add --only-hash -r -H --cid-version=1 -Q` over the same files. A different CID or a failing
@@ -106,22 +106,22 @@ Kubo is a problem and nothing is written; no `ipfs` on the PATH is a warning.
 
 ## `listing`
 
-`listing [--interactions-id <n>]` writes `out/listing.draft.json`, the fields of the Store's publish page, from the
-manifest, `out/pack.json` and `listing` in `orivon-sdk.json` (its keys are in the README), then asks the Store's own
+`listing [--interactions-id <n>]` writes `.orivon/listing.draft.json`, the fields of the Store's publish page, from the
+manifest, `.orivon/pack.json` and `listing` in `orivon.json` (its keys are in the README), then asks the Store's own
 reader (`src/synced-store/`) whether it would show it. A picture is an address or a file of the site folder and defaults to the first integration's `icon`; `reproduce`
 defaults to one line that clones tag `v<version>` of `git`, then runs this SDK's `hash` and `pack`, with the CID and pkg-hash after it; `interactionsId` is 1 with a warning, since the
 Store fills it in. A `listing.git` that is a placeholder or an ssh address is a warning too, one that is no address a problem
 ([the table](../../docs/cli.md#the-project-file)).
 
 ```
-wrote out/listing.draft.json · 890 of 24,575 bytes
+wrote .orivon/listing.draft.json · 890 of 24,575 bytes
 the Store's reader accepts it
 In the Store's publish page, pick the folder site/ (the page must show CID bafy...) and paste the draft's fields.
 ```
 
 Then the pinning reminder `pack` prints.
 
-A refusal is `problem out/listing.draft.json: the Store's reader refuses it: <reason> (<field>): <what to do>`, exit 1;
+A refusal is `problem .orivon/listing.draft.json: the Store's reader refuses it: <reason> (<field>): <what to do>`, exit 1;
 the draft stays. A problem `check` finds, a `pack.json` of another state of the folder or a picture that is no file stops before any draft.
 
 ## `test`

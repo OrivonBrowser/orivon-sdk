@@ -126,7 +126,7 @@ describe('hash refuses what it cannot declare', () => {
   }
 
   it('says there is no project file, and no manifest', async () => {
-    expect(await problems(temporary())).toEqual([`problem orivon-sdk.json: ${words.configMissing()}`])
+    expect(await problems(temporary())).toEqual([`problem orivon.json: ${words.projectNoFile}`])
     const root = project({ 'index.html': 'x' })
     rmSync(join(root, 'site', MANIFEST))
     expect(await problems(root)).toEqual([`problem ${MANIFEST}: ${words.manifestMissing('site', MANIFEST)}`])
@@ -148,12 +148,6 @@ describe('hash refuses what it cannot declare', () => {
     expect(out).toContain(`problem node_modules: ${words.walkFolder('node_modules')}`)
     expect(read(root, MANIFEST)).toBe(before)
     expect(existsSync(join(root, 'site', DDOC))).toBe(false)
-  })
-
-  it('refuses an out folder inside the site folder', async () => {
-    const root = temporary()
-    writeFileSync(join(root, 'orivon-sdk.json'), '{"sdk": 1, "site": "site", "out": "site/dist"}\n')
-    expect(await problems(root)).toEqual([`problem orivon-sdk.json: ${words.outInsideSite('site/dist', 'site')}`])
   })
 
   it('refuses an option it does not take, and --check on nothing else', async () => {

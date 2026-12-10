@@ -104,7 +104,7 @@ describe('dev in a project with a build: the dev server ends before it ever answ
     const command = fakeCommand(dev, '--exit-code 3')
     const started = await start(siteProject({ command, url: `http://localhost:${String(dev)}` }))
     expect(await started.done).toBe(3)
-    expect(started.out).toEqual([words.devStarting(command), `problem orivon-sdk.json: ${words.devServerEndedFirst(command, 3, `http://localhost:${String(dev)}`)}`])
+    expect(started.out).toEqual([words.devStarting(command), `problem orivon.json: ${words.devServerEndedFirst(command, 3, `http://localhost:${String(dev)}`)}`])
     await bindAndRelease(started.port as number)
   }, 30000)
 
@@ -113,6 +113,6 @@ describe('dev in a project with a build: the dev server ends before it ever answ
     const command = fakeCommand(dev, '--exit-code 0')
     const started = await start(siteProject({ command, url: `http://localhost:${String(dev)}` }))
     expect(await started.done).toBe(1)
-    expect(started.out.at(-1)).toBe(`problem orivon-sdk.json: ${words.devServerEndedFirst(command, 0, `http://localhost:${String(dev)}`)}`)
+    expect(started.out.at(-1)).toBe(`problem orivon.json: ${words.devServerEndedFirst(command, 0, `http://localhost:${String(dev)}`)}`)
   }, 30000)
 })

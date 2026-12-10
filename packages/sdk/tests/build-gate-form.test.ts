@@ -10,7 +10,7 @@ import { pageReferences } from '../src/rules/reach-refs.ts'
 import { diskSite } from '../src/site.ts'
 import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
-import { ENV, handBuilt, snapshotOf, treeOf } from './build-support.ts'
+import { ENV, handBuilt, projectText, snapshotOf, treeOf } from './build-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -25,15 +25,15 @@ const ROOT_LINK = '<link rel="orivon-manifest" href="/.well-known/orivon.json">'
 const tagsFrom = (up: string): string => `<script src="${up}orivon-gate/core.js"></script><script src="${up}orivon-gate/gate.js" data-address="mysite.eth"></script>`
 const linkFrom = (up: string): string => `<link rel="orivon-manifest" href="${up}.well-known/orivon.json">`
 
-/** A project whose `dist/` holds `dist`, built with `--no-run`, its gate naming an address (so `check` has no hint to say of it) unless `gate` says otherwise. */
+/** A project whose `build/` holds `dist`, built with `--no-run`, its gate naming an address (so `check` has no hint to say of it) unless `gate` says otherwise. */
 async function built (dist: Record<string, string | Buffer>, gate: unknown = { address: 'mysite.eth' }): Promise<string> {
-  const root = handBuilt(dist, { 'orivon-sdk.json': JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' }, gate }) })
+  const root = handBuilt(dist, { 'orivon.json': projectText({ build: { command: 'node make-site.mjs', output: 'build' }, gate }) })
   const ran = await run(root, ENV, 'build', '--no-run')
   expect(ran.out.filter((line) => /^(?:problem|warning) /.test(line))).toEqual([])
   expect(ran.code).toBe(0)
   return root
 }
-const read = (root: string, path: string): string => readFileSync(join(root, 'out/site', path), 'utf8')
+const read = (root: string, path: string): string => readFileSync(join(root, 'dist', path), 'utf8')
 
 describe('build, for a tree shaped like a framework\'s build', () => {
   it('writes all three addresses from the root in an entry whose own files are, so a route of two parts finds them', async () => {
@@ -92,16 +92,16 @@ describe('build, for a tree shaped like a framework\'s build', () => {
 describe('build, run again over the same folder', () => {
   it.each([['from the root', '/', '/'], ['relative', './', '../']])('writes the same bytes, %s, and a tree that hash --check accepts', async (_name, prefix, deeper) => {
     const root = await built({ 'index.html': page(`${INLINE}${own(prefix)}`), 'about/index.html': page(`${INLINE}${own(deeper)}`), ...ASSETS })
-    const first = snapshotOf(join(root, 'out'))
+    const first = snapshotOf(join(root, 'dist'))
     const again = await run(root, ENV, 'build', '--no-run')
     expect(again.code).toBe(0)
-    expect(snapshotOf(join(root, 'out'))).toEqual(first)
+    expect(snapshotOf(join(root, 'dist'))).toEqual(first)
     expect((await run(root, ENV, 'hash', '--check')).code).toBe(0)
   })
 
   it.each([['from the root', '/', '/'], ['relative', './', '../']])('changes no byte of a page of its own output when it is built again with the visitor page off, %s', async (_name, prefix, deeper) => {
     const first = await built({ 'index.html': page(`${INLINE}${own(prefix)}`), 'docs/index.html': page(`${INLINE}${own(deeper)}`), ...ASSETS })
-    const dist = Object.fromEntries(treeOf(join(first, 'out/site')).filter((path) => !path.startsWith('.well-known/')).map((path) => [path, readFileSync(join(first, 'out/site', path))]))
+    const dist = Object.fromEntries(treeOf(join(first, 'dist')).filter((path) => !path.startsWith('.well-known/')).map((path) => [path, readFileSync(join(first, 'dist', path))]))
     const second = await built(dist, 'off')
     for (const path of ['index.html', 'docs/index.html']) expect(read(second, path), path).toBe(read(first, path))
   })
@@ -152,7 +152,7 @@ describe('check, for a tree whose tags are in either form', () => {
   it('finds a page whose tags lead to a file the folder lacks, in either form, and names the file', async () => {
     for (const prefix of ['/', './']) {
       const root = await built({ 'index.html': page(own(prefix)), ...ASSETS })
-      const site = diskSite(join(root, 'out/site'))
+      const site = diskSite(join(root, 'dist'))
       const files = site.files()
       expect(missingFileFindings(site, files), prefix).toEqual([])
       const lacking = missingFileFindings(site, files.filter((file) => file !== 'orivon-gate/gate.js'))

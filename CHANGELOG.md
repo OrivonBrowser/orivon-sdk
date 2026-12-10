@@ -14,6 +14,12 @@ All notable changes to this repository are recorded here. The format follows
   `npm run generate:orivon-sdk` and held by `npm run check:orivon-sdk`; `orivon-sdk/vite`, `/next`, `/webpack` and `/esbuild` re-export the adapters of `@orivon/sdk`,
   which gains the matching `exports`. `isOrivon()` is new in `@orivon/site`: `true` when the page has `window.orivon`. The repository's root workspace is named
   `orivon-sdk-workspace`, and `verify:packed` names each tarball after its folder because `@orivon/sdk` and `orivon-sdk` would be one file name.
+- One project file, `orivon.json` at the project's root: the SDK's settings (`framework`, `detectPermissions`, `identifyAsElectron`,
+  `electron`, `build`, `start`, `port`, `out`, `gate`, `site`, `listing`, `orivon`) beside the manifest's own keys, each optional, and the
+  file too. `build` composes the site's manifest from those keys, with `id`, `name` and `version` from `package.json` where the file writes
+  none (`src/project.ts`, `src/manifest/compose.ts`), and writes the site to `dist/` (`dist-orivon/` with an `electron` block); the build
+  record, the staging folder, a framework output that is `dist` itself and what `pack` and `listing` write go to `.orivon/`. A key in
+  neither set is a problem that names the key it resembles. `init` writes `orivon.json` and adds `.orivon/` to the `.gitignore` it edits.
 - `orivon-sdk start` is the command `dev` is, under the name the pages use; `dev` stays as its older name. `@orivon/sdk` has three more
   runtime dependencies, each with its reason in `packages/sdk/README.md`: `typescript`, which reads a project's source, `esbuild-wasm`, its own
   bundler for a project with no `esbuild`, and `@orivon/shim`, the Node and Electron modules a site imports. None has an install script or a
@@ -67,8 +73,8 @@ All notable changes to this repository are recorded here. The format follows
   cannot move (an inline import map, a `javascript:` address, a `<base>` outside the site) is a warning. It adds `parse5` as a seventh
   dependency; `orivon-sdk build` calls it.
 - `orivon-sdk build` places the visitor page on every page of the site it builds, unless `gate` is `off`: the five files of `@orivon/site`'s
-  `gate/` folder go to `<out>/site/orivon-gate/`, two script tags go ahead of the first script or stylesheet of each page, and the text for a
-  visitor with no JavaScript goes first in `<body>`, so a browser that is not Orivon is told what the site needs. `gate` in `orivon-sdk.json`
+  `gate/` folder go to `<out>/orivon-gate/`, two script tags go ahead of the first script or stylesheet of each page, and the text for a
+  visitor with no JavaScript goes first in `<body>`, so a browser that is not Orivon is told what the site needs. `gate` in `orivon.json`
   may now be an object of `mode`, `address` and `mount`, the last two held to what the visitor page itself accepts; `check` hints when a project
   with a build names no address, and says nothing of the visitor page's own files. `build.json` records what the page was placed from, so
   `check`, `hash` and `pack` refuse a tree whose gate mode, address, mount or package files changed since. `@orivon/site` exports its five gate
@@ -130,7 +136,7 @@ All notable changes to this repository are recorded here. The format follows
   targets, `--target`) and says what is wrong in the loader's words, with `--score-hints` for what caps a
   Web3 Score level; `orivon-sdk doctor` reports Node, git, Kubo, Orivon, the synced commit and the project
   folder. Exit codes 0, 1 (problems) and 2 (usage); every sentence is in `words.ts`; from source the
-  command re-runs itself with `--experimental-transform-types`. The project file is `orivon-sdk.json`.
+  command re-runs itself with `--experimental-transform-types`. The project file is `orivon.json`.
 - `orivon-sdk hash` and `orivon-sdk pack`. `hash` writes the manifest's `assets[]` (in place, leaving every other
   byte of the manifest) and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash
   with the browser's own code, synced into `packages/sdk/src/synced/`; `hash --check` writes nothing and fails when
@@ -959,7 +965,7 @@ All notable changes to this repository are recorded here. The format follows
   `verify:packed` runs the packed command through it.
 - `listing.git` is held to what `git clone` does with no account: an `https://` repository address is accepted, an ssh address
   (`git@host:path`, `ssh://`) warns that only someone the host knows can clone it, and anything that is no repository address
-  (words, a bare host, `http://`, `git://`, a local path, a password in the address) is a problem in `orivon-sdk.json`. The
+  (words, a bare host, `http://`, `git://`, a local path, a password in the address) is a problem in `orivon.json`. The
   pages list every placeholder that warns, `example.org` among them.
 - The proxy of `orivon-sdk dev` and the server of `preview` answer less of what another site's page can send to a port on loopback. A request that
   names `Sec-Fetch-Site: cross-site` and a `Sec-Fetch-Mode` other than `navigate` (a script, an image, a `fetch`) gets a 403 and one sentence in
@@ -994,7 +1000,7 @@ All notable changes to this repository are recorded here. The format follows
   named. An answer teaches the proxy an address only while it knows none, and the wait's address replaces it: a restart of the dev server,
   while another program answers the other loopback family at the same port, no longer moves every later request to that program. A lookup
   that names no address is `ENOTFOUND` in every form a caller asks in (a list of no address made Node throw outside any handler), and every
-  line `dev` prints in a project with a build that carries a value of `orivon-sdk.json` (the command, the address) shows what is not printable
+  line `dev` prints in a project with a build that carries a value of `orivon.json` (the command, the address) shows what is not printable
   ASCII as its code point (a `dev.url` with an escape sequence reached the terminal as one); the steps of a project with no build name the
   site folder as it is, since a developer copies it. `docs/site-dev.md` says that the proxy listens on `127.0.0.1` only (`localhost` works
   where it names that address, `[::1]` does not), that a frame or an `<object>` of another site's page can learn whether an address answers,
@@ -1114,7 +1120,7 @@ All notable changes to this repository are recorded here. The format follows
   line, written with its question; an empty line, the end of the input and nothing on it give the default, a refused line is
   exit 1, and `--yes` reads nothing. Several lines pasted at a terminal in one write each answer the next question, where
   `init` waited for a line it had already received.
-- `--config` takes the project folder as well as the file and reads `orivon-sdk.json` in it; a path that cannot be read says
+- `--config` takes the project folder as well as the file and reads `orivon.json` in it; a path that cannot be read says
   to pass the file or its folder. A folder that holds only `.git`, `.gitattributes`, `.gitkeep` or `.keep` is empty enough for
   `init`; an option given twice, `--template` included, is a usage error. `orivon-sdk --version` and `-v` print the SDK's
   version and the Orivon it is synced to.

@@ -1,22 +1,21 @@
-// What `hash` and `pack` start from: the project file, the site folder it names and that folder's declaration.
+// What `hash` and `pack` start from: the project, its site folder and that folder's declaration.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { isAbsolute, join, relative } from 'node:path'
+import { join } from 'node:path'
 import { findTarget, loadCompat, manifestBytesLimit } from '../compat.ts'
-import { loadConfig, siteDirOf, siteNameOf } from '../config.ts'
-import type { Config } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { readManifest } from '../manifest-read.ts'
+import { projectAt, siteOf } from '../project.ts'
+import type { Project, ProjectSite } from '../project.ts'
 import { DDOC_PATH, MANIFEST_PATH, diskSite } from '../site.ts'
 import * as words from '../words.ts'
 import { declareSite } from './declare.ts'
 import type { Declaration } from './declare.ts'
 
 export interface Prepared {
-  /** The folder of the project file: `site` and `out` are inside it. */
-  root: string
+  project: Project
+  site: ProjectSite
   siteDir: string
-  config: Config
   manifest: Fields
   /** The manifest bytes on disk that `declaration` was made from: `writeStale` writes only while disk still holds them. */
   read: Buffer
@@ -30,28 +29,24 @@ export interface Preparation {
   prepared?: Prepared
 }
 
-function inside (folder: string, parent: string): boolean {
-  const between = relative(parent, folder)
-  return between === '' || (!between.startsWith('..') && !isAbsolute(between))
-}
-
 /** The project at `path` (or in `cwd`), its site folder read and declared; nothing is written. */
 export async function prepare (cwd: string, path?: string): Promise<Preparation> {
-  const loaded = loadConfig(cwd, path)
-  const { config } = loaded
-  if (config === undefined) return { findings: loaded.findings }
-  const siteDir = siteDirOf(loaded.root, config)
-  if (inside(join(loaded.root, config.out), siteDir)) return { findings: [problem(loaded.file, words.outInsideSite(config.out, siteNameOf(config)))] }
+  const loaded = projectAt(cwd, path)
+  const { project } = loaded
+  if (project === undefined) return { findings: loaded.findings.filter((found) => found.level === 'problem') }
+  const located = siteOf(project, loaded.shown)
+  if (located.site === undefined) return { findings: located.findings }
+  const siteDir = located.site.dir
   const site = diskSite(siteDir)
-  const read = readManifest(site, siteNameOf(config))
+  const read = readManifest(site, located.site.name)
   const bytes = site.read(MANIFEST_PATH)
   if (!isFields(read.manifest) || bytes === undefined) return { findings: read.problems }
   const declared = await declareSite(siteDir, read.manifest, bytes)
   if (declared.declaration === undefined) return { findings: declared.findings }
-  const target = findTarget(loadCompat(), config.orivon)
+  const target = findTarget(loadCompat(), project.settings.orivon)
   const limit = target === undefined ? undefined : manifestBytesLimit(target)
   if (limit !== undefined && declared.declaration.manifest.length > limit) return { findings: [problem(MANIFEST_PATH, words.manifestTooBig(declared.declaration.manifest.length, limit))] }
-  return { findings: [], prepared: { root: loaded.root, siteDir, config, manifest: read.manifest, read: bytes, declaration: declared.declaration, stale: declared.stale } }
+  return { findings: [], prepared: { project, site: located.site, siteDir, manifest: read.manifest, read: bytes, declaration: declared.declaration, stale: declared.stale } }
 }
 
 /** One problem for each declared file that disk does not hold as declared, and for the manifest one for each member `hash` would write. */
@@ -95,7 +90,7 @@ export function writeStale (prepared: Prepared, seams: WriteSeams = {}): Written
   seams.beforeCheck?.()
   if (manifestOnDisk(prepared)?.equals(prepared.read) !== true) return { files: [], raced: true }
   for (const file of files) writeFileSync(join(prepared.siteDir, file), file === MANIFEST_PATH ? prepared.declaration.manifest : prepared.declaration.ddoc)
-  return { files: files.map((file) => `${siteNameOf(prepared.config)}/${file}`), raced: false }
+  return { files: files.map((file) => `${prepared.site.name}/${file}`), raced: false }
 }
 
 /** How often a folder is read again after an edit of the manifest raced the write, before the command gives up. */

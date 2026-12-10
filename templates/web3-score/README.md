@@ -10,7 +10,7 @@ data only: no page, no code, nothing to run. The files of the format are in `sit
 | `site/score/provider.json` | the provider's description: its name, and `bucketHexChars` (1 or 2) |
 | `site/score/website/<bucket>.json` | the verdicts about websites, each filed in the bucket its identifier hashes to |
 | `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, the entry's `id`, `name`, `address` and `outputs`, and, if you want it, `onTheFly` |
-| `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
+| `orivon.json` | the site folder and the Store listing's fields only you can write: `listing.git` first, then `description` and the rest |
 | `test/score.test.ts` | the checks that each file keeps to the format |
 
 The two verdicts here are samples about made-up identifiers: replace them. Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone:
@@ -59,8 +59,8 @@ orivon-sdk check      # the manifest as the browser reads it
 orivon-sdk test       # a data integration has nothing to run: it says so
 orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
 orivon-sdk hash       # after an edit to anything under site/
-orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
-orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
+orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
+orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
 `test/score.test.ts` runs with vitest alone: `npm install --save-dev vitest`, then `npx vitest run`. The project's `package.json` holds `"type": "module"`: keep it.

@@ -61,9 +61,9 @@ describe('init with the defaults', () => {
     expect(manifestOf(root)).toMatchObject({ id: 'com.acme.my-names', name: 'Acme names', integrations: [{ namespaces: ['.acme'], codes: ['NAMES_0_3'], name: 'Acme names' }] })
     expect(readFileSync(join(root, 'site', 'resolver.js'), 'utf8')).toContain('  NAMES_0_3: {')
     expect(readFileSync(join(root, 'site', 'names.js'), 'utf8')).toContain("export const NAMESPACE = '.acme'")
-    expect(readFileSync(join(root, 'orivon-sdk.json'), 'utf8')).toContain('"title": "Acme names"')
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toContain('"title": "Acme names"')
     expect(readFileSync(join(root, 'test', 'resolver.test.ts'), 'utf8')).toContain("'shop.acme'")
-    for (const text of ['site/names.js', 'README.md', 'test/resolver.test.ts', 'orivon-sdk.json']) expect(readFileSync(join(root, text), 'utf8')).not.toContain('{{')
+    for (const text of ['site/names.js', 'README.md', 'test/resolver.test.ts', 'orivon.json']) expect(readFileSync(join(root, text), 'utf8')).not.toContain('{{')
     for (const gone of ['template.json', 'smoke.test.ts']) expect(existsSync(join(root, gone))).toBe(false)
   })
 
@@ -91,7 +91,7 @@ describe('init with the defaults', () => {
     mkdirSync(join(cwd, 'empty'))
     expect((await plain(cwd, 'init', 'empty', '--template', 'name-resolution')).code).toBe(0)
     expect((await plain(cwd, 'init', 'a/b/c', '--template=name-resolution')).code).toBe(0)
-    expect(existsSync(join(cwd, 'a', 'b', 'c', 'orivon-sdk.json'))).toBe(true)
+    expect(existsSync(join(cwd, 'a', 'b', 'c', 'orivon.json'))).toBe(true)
   })
 })
 
@@ -119,7 +119,7 @@ describe('init into a folder a repository was just made in', () => {
       writeFiles(join(cwd, 'my-names', '.git'), { HEAD: 'x' })
       writeFiles(join(cwd, 'my-names'), { [other]: 'mine\n' })
       expect(await plain(cwd, ...BASE), other).toEqual({ code: 1, out: [`problem my-names: ${words.initDirNotEmpty}`], err: [] })
-      expect(existsSync(join(cwd, 'my-names', 'orivon-sdk.json')), other).toBe(false)
+      expect(existsSync(join(cwd, 'my-names', 'orivon.json')), other).toBe(false)
     }
     expect(words.initDirNotEmpty).toBe('is not an empty folder: init writes into a folder that does not exist yet or holds nothing but .git, .gitattributes, .gitkeep, .keep')
   })
@@ -392,7 +392,7 @@ describe('a template of another shape', () => {
         placeholders: ['README.md'], vendor: []
       }),
       'README.md': '# {{name}}\n',
-      'orivon-sdk.json': '{ "sdk": 1 }\n',
+      'orivon.json': '{ "site": "site" }\n',
       'site/.well-known/orivon.json': '{ "orivonApiVersion": 0, "id": "com.example.tiny", "name": "T", "version": "1.0.0", "entry": "index.html", "capabilities": {} }\n',
       'site/index.html': '<title>t</title>\n'
     })

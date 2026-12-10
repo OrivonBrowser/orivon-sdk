@@ -14,7 +14,7 @@ orivon-sdk check
 orivon-sdk pack
 ```
 
-A site with no build step runs `orivon-sdk hash` in place of `build`. `pack` refuses a folder `hash` has not declared as it stands, and a project `check` finds a problem in ([cli.md](cli.md#pack)). It writes `<out>/<id>-<version>.car`, named from the manifest's `id` and `version`, and prints:
+A site with no build step runs `orivon-sdk hash` in place of `build`. `pack` refuses a folder `hash` has not declared as it stands, and a project `check` finds a problem in ([cli.md](cli.md#pack)). It writes `.orivon/<id>-<version>.car`, named from the manifest's `id` and `version`, and prints:
 
 ```
 car out/com.acme.shop-1.2.0.car · 14 files · 17 blocks · 243113 bytes
@@ -25,7 +25,7 @@ Keep this bundle pinned where it stays reachable: the Store hides a listing whos
 
 - **The CAR file** is a container for the blocks IPFS tools import. IPFS is a network where content is named by what it holds: the **CID** is a hash of your site folder, so whoever serves that CID serves exactly those files. The file's only root is that CID, which is the one Kubo computes for the folder (`ipfs add --only-hash -r -H --cid-version=1`): `pack --kubo` asks Kubo and stops on a difference.
 - **`pkg-hash`** is the bundle hash: one SHA-256 over the paths and bytes of the files of the bundle, the value `build` and `hash` print last, after `Bundle` ([how it is made](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/bundle-hash.md)).
-- **`<out>/pack.json`** holds `cid`, `car`, `bundleHash`, `files`, `bytes` and `sdk`.
+- **`.orivon/pack.json`** holds `cid`, `car`, `bundleHash`, `files`, `bytes` and `sdk`.
 - **Packing is repeatable:** the same folder gives the same file and the same CID, and a changed byte gives another bundle hash and another CID. A rebuild of the same source is the same folder only where the framework's build repeats ([site-repeatable-builds.md](site-repeatable-builds.md)).
 - **The last line** is the SDK's one reminder, written for the Store. A site has no listing; the other half of it, keeping the bundle where it stays reachable, is the next section. For a site `listing` says it plainly: a Web3site is published as the folder orivon-sdk pack writes, at the ipfs:// address of the CID it prints.
 
@@ -49,10 +49,10 @@ The SDK sets neither. Provisional, as this whole section: that Orivon opens a si
 
 ## The address of the visitor page
 
-A visitor whose browser is not Orivon meets the visitor page, with a button that opens the site in Orivon ([visitor-page.md](visitor-page.md)). When the visitor is on a gateway or an `.eth` gateway, the page reads the address from where the visitor is. On an ordinary domain it cannot, so you name it, as `gate.address` in `orivon-sdk.json`, and set it to the name from the section above: a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name. An `https://` address, or a path after the name, makes the project file refused, because the page hands Orivon a name or a content address and never a web address. A site with no `build` writes the address as `data-address` on the second tag of each page ([the page's contract](../packages/site/gate/README.md)).
+A visitor whose browser is not Orivon meets the visitor page, with a button that opens the site in Orivon ([visitor-page.md](visitor-page.md)). When the visitor is on a gateway or an `.eth` gateway, the page reads the address from where the visitor is. On an ordinary domain it cannot, so you name it, as `gate.address` in `orivon.json`, and set it to the name from the section above: a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name. An `https://` address, or a path after the name, makes the project file refused, because the page hands Orivon a name or a content address and never a web address. A site with no `build` writes the address as `data-address` on the second tag of each page ([the page's contract](../packages/site/gate/README.md)).
 
 ```json
-{ "sdk": 1, "build": { "command": "vite build", "output": "dist" }, "gate": { "address": "mysite.eth" } }
+{ "build": { "command": "vite build", "output": "dist" }, "gate": { "address": "mysite.eth" } }
 ```
 
 **Name it with a name, not a CID**, because the address is written into every page, so it is part of the bundle: change it and `build` makes another bundle, and `check`, `hash` and `pack` ask for a new build. The CID of a build cannot be written into the build it names, and a name you own is known before you build. Provisional: what Orivon does with `ipns://<name>` once the link is followed (the link itself is checked against Orivon's own parser).

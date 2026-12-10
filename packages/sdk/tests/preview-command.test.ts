@@ -6,7 +6,7 @@ import { loadCompat } from '../src/compat.ts'
 import { PREVIEW_PORT } from '../src/commands/preview.ts'
 import { problem } from '../src/findings.ts'
 import * as words from '../src/words.ts'
-import { builtCopy, ENV } from './build-support.ts'
+import { builtCopy, ENV, projectFile } from './build-support.ts'
 import { run, temporary } from './bundle-support.ts'
 import { NAVIGATION, SECRET, ask, bytesOf, freePort, listens, previewCopy, raw, start, text } from './preview-support.ts'
 
@@ -298,7 +298,7 @@ describe('preview: which folder, and when', () => {
   it('refuses a stale build before it opens a port, with the sentence the other commands print', async () => {
     const root = builtCopy()
     expect((await run(root, ENV, 'build')).code).toBe(0)
-    writeFileSync(join(root, 'orivon.json'), `${JSON.stringify({ orivonApiVersion: 0, id: 'com.example.built', name: 'Changed', version: '1.0.0', entry: 'index.html', capabilities: {} })}\n`)
+    projectFile(root, { name: 'Changed' })
     const started = await start(root)
     expect(started.at).toBeUndefined()
     expect(await started.done).toBe(1)
@@ -310,23 +310,23 @@ describe('preview: which folder, and when', () => {
     const started = await start(builtCopy())
     expect(started.at).toBeUndefined()
     expect(await started.done).toBe(1)
-    expect(started.out).toEqual([words.findingLine(problem('out/build.json', words.buildFirst))])
+    expect(started.out).toEqual([words.findingLine(problem('.orivon/build.json', words.buildFirst))])
   })
 
-  it('serves out/site for a project with a build, once it is built, and names that folder', async () => {
+  it('serves dist for a project with a build, once it is built, and names that folder', async () => {
     const root = builtCopy()
     expect((await run(root, ENV, 'build')).code).toBe(0)
     const started = await start(root)
     const port = started.at?.port as number
-    expect(started.out[0]).toBe(words.previewServing('out/site', `http://127.0.0.1:${String(port)}`, SYNCED))
+    expect(started.out[0]).toBe(words.previewServing('dist', `http://127.0.0.1:${String(port)}`, SYNCED))
     const reply = await ask(port, '/')
     expect(reply.status).toBe(200)
-    expect(reply.body.equals(bytesOf(root, 'out', 'site', 'index.html'))).toBe(true)
+    expect(reply.body.equals(bytesOf(root, 'dist', 'index.html'))).toBe(true)
   })
 
   it('serves the site folder of a project with no build as it is', async () => {
     const root = previewCopy()
-    const started = await start(root, ['--config', join(root, 'orivon-sdk.json')])
+    const started = await start(root, ['--config', join(root, 'orivon.json')])
     expect(started.out[0]).toContain('Serving site at ')
     expect((await ask(started.at?.port as number, '/')).status).toBe(200)
   })

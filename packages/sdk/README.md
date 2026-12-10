@@ -9,7 +9,7 @@ package is not published. Run it from a clone, after `npm ci`:
 
 ```bash
 node packages/sdk/bin/orivon-sdk.js init my-names --template name-resolution
-node packages/sdk/bin/orivon-sdk.js check --config path/to/orivon-sdk.json
+node packages/sdk/bin/orivon-sdk.js check --config path/to/orivon.json
 ```
 
 Every other command runs the same way. `npm link --workspace @orivon/sdk` puts `orivon-sdk` on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
@@ -23,7 +23,7 @@ way of running the command goes through, says so in one line and exits 1 on an o
 |---|---|
 | `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template under `templates/`, asking the questions the flags leave open (none with `--yes`), copies the page runtime in, declares the bundle and prints the next three commands. |
 | `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [templates.md](../../docs/templates.md#init-in-a-project). |
-| `build [--no-run] [--config <path>]` | Runs the project's `build.command`, copies its output to `<out>/site`, fits its pages and gives them the visitor page, writes the manifest from its source and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
+| `build [--no-run] [--config <path>]` | Runs the project's `build.command`, copies its output to `<out>`, fits its pages and gives them the visitor page, writes the manifest `orivon.json` composes and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `hash [--check] [--config <path>]` | Writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash. With `--check` it writes nothing and fails when either file is stale. |
@@ -32,7 +32,7 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | `start [--no-watch] [--recipe] [--no-run] [--config <path>]` | Keeps the bundle hash fresh while the site folder changes and says where to load the folder in Orivon; with `--recipe`, prints how to run it from source. In a project with a `build`, runs your dev server behind a proxy that makes its pages run as an installed site's do, and `--no-run` leaves starting that server to you ([site-dev.md](../../docs/site-dev.md)). |
 | `dev [--no-watch] [--recipe] [--no-run] [--config <path>]` | The older name for `start`: the same command. |
 | `preview [--port <n>] [--quiet] [--config <path>]` | Serves the site folder on 127.0.0.1 and answers each path the way Orivon answers an installed site ([cli-site.md](../../docs/cli-site.md#preview)). |
-| `listing [--interactions-id <n>] [--config <path>]` | Writes `out/listing.draft.json`, the fields of the Store's publish page, from the manifest, `out/pack.json` and the project file, and says whether the Store's own reader accepts it. It stops, saying to run `check`, when `check` finds a problem. |
+| `listing [--interactions-id <n>] [--config <path>]` | Writes `.orivon/listing.draft.json`, the fields of the Store's publish page, from the manifest, `.orivon/pack.json` and `orivon.json`, and says whether the Store's own reader accepts it. It stops, saying to run `check`, when `check` finds a problem. |
 
 `orivon-sdk help`, `--help` and `-h` print the list; `--version` and `-v` print this SDK's version and the Orivon it is synced to. What each command checks, writes and prints is in [commands.md](commands.md).
 
@@ -47,28 +47,27 @@ way of running the command goes through, says so in one line and exits 1 on an o
 
 ## The project file
 
-`orivon-sdk.json`, read from the current folder or from the path `--config` names, which may be the folder that holds it. Folders it names are
-relative to the file.
+`orivon.json` at the project's root, read from the current folder or from the path `--config` names, which may be the folder that
+holds it. The file and each key are optional. Folders it names are relative to it.
 
 ```json
 {
-  "sdk": 1,
   "site": "site",
-  "out": "out",
   "listing": { "git": "https://example.com/acme/names.git" }
 }
 ```
 
 | Key | Meaning |
 |---|---|
-| `sdk` | Required. Exactly `1`. |
-| `site` | The folder holding `.well-known/orivon.json`. Default `site`. |
-| `out` | Where `pack` writes. Default `out`; it must not be inside the site folder. |
+| `site` | The folder holding `.well-known/orivon.json`, for a site with no build. |
+| `out` | Where `build` writes the site: `dist`, or `dist-orivon` with `electron`. `.orivon/` holds the record and what `pack` writes. |
 | `orivon` | Optional. What `check` targets by default: a commit prefix of 7 digits or more that the compatibility table lists, or a release version. Default the newest entry. A name the table lacks is a problem of the project file (exit 1), and a usage error in `--target` (exit 2). |
 | `listing` | The publisher's fields: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is held to [the table in `docs/cli.md`](../../docs/cli.md#the-project-file). |
-| `build`, `manifest`, `dev`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
+| `build`, `start`, `port`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
+| `framework`, `detectPermissions`, `identifyAsElectron`, `electron` | Read and checked (`src/project-settings.ts`). |
+| A root key of the contracts' `Manifest` but `assets` | The manifest `build` writes. `$schema` is left out. |
 
-A key not in the table is a problem; a missing file is a problem that says how to write one.
+Any other key is a problem that names the key it resembles.
 
 ## Dependencies
 
@@ -99,7 +98,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/cli.ts` | the executable the file above loads: ends a closed pipe quietly, then calls `main` |
 | `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the command registry, dispatch, the argument parser and the questions put to a terminal or a pipe |
 | `src/words.ts`, `src/words/` | every sentence the command prints, so none is written twice: `words.ts` re-exports the files of `words/`, one for each family of sentences |
-| `src/config.ts`, `src/manifest-read.ts`, `src/json-position.ts` | the project file, the manifest as text, the position of a syntax error |
+| `src/project.ts`, `src/project-settings.ts`, `src/manifest/compose.ts`, `src/manifest-read.ts`, `src/json-position.ts` | `orivon.json`, the manifest it composes, the manifest as text, the position of a syntax error |
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |
 | `src/check-gate.ts`, `src/engine-first.ts` | what `pack` and `listing` ask of `check`, and whether the browser installs a namespace's resolver below its engine row |
 | `src/rules/` | each rule its own small function, grouped as root, capabilities, entry, types, codes, compat, score hints and pages |

@@ -1,4 +1,4 @@
-// What the specs of `dev` in a project with a build share: the committed project (a manifest source and a fake dev server) copied
+// What the specs of `dev` in a project with a build share: the committed project (an `orivon.json` and a fake dev server) copied
 // somewhere writable, the command started on a proxy port the system picks and ended in the spec's own teardown, a witness
 // that learns from a socket closing that a process is gone, a clock the spec fires by hand, and a plain server on a port.
 import { spawn as nodeSpawn } from 'node:child_process'
@@ -27,15 +27,20 @@ afterEach(async () => {
   for (const close of later.splice(0).reverse()) await close()
 })
 
-/** The committed project in a folder of its own: a manifest source and `fake-dev.mjs`, and a project file with a build and the `dev` section given (none when `undefined`). */
+/**
+ * The committed project in a folder of its own: `fake-dev.mjs`, and an `orivon.json` with a build, the manifest keys and the `start`
+ * section given (none when `undefined`); a `port` in the section is written as the file's own `port`.
+ */
 export function siteProject (section: Record<string, unknown> | undefined): string {
   const root = temporary()
   cpSync(`${FIXTURES}dev-site`, root, { recursive: true })
-  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' }, ...(section === undefined ? {} : { dev: section }) }))
+  const { port, ...start } = section ?? {}
+  const file = JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as Record<string, unknown>
+  writeFileSync(join(root, 'orivon.json'), JSON.stringify({ ...file, ...(section === undefined ? {} : { start }), ...(port === undefined ? {} : { port }) }))
   return root
 }
 
-/** The `dev.command` that starts the fake dev server on `port` with the flags given. */
+/** The `start.command` that starts the fake dev server on `port` with the flags given. */
 export const fakeCommand = (port: number, ...flags: string[]): string => ['node fake-dev.mjs', '--port', String(port), ...flags].join(' ')
 
 /** A project whose fake dev server is started by the command on a port the spec picked, and answers at `localhost` on it. */

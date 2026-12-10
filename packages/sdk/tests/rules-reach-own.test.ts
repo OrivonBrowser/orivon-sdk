@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { reachRules } from '../src/rules/reach.ts'
 import { pageReferences } from '../src/rules/reach-refs.ts'
-import type { Config } from '../src/config.ts'
+import type { ProjectSettings } from '../src/project.ts'
 import { hint } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -80,9 +80,9 @@ describe('what a page\'s reading leaves out as the SDK\'s own', () => {
 })
 
 describe('an entry page with no file of its own for what build wrote to follow', () => {
-  const BUILD: Config = { ...CONFIG, build: { command: 'vite build', output: 'dist' } }
+  const BUILD: ProjectSettings = { ...CONFIG, build: { command: 'vite build', output: 'dist' } }
   const page = (head: string, path = 'index.html'): Record<string, string> => ({ [path]: `<!doctype html>\n<html>\n<head>\n${head}\n</head>\n<body></body>\n</html>\n` })
-  const check = (files: Record<string, string>, config: Config = BUILD): Finding[] => reachRules({ manifest: { orivonApiVersion: 0, id: 'com.example.site', name: 'Site', version: '1.0.0', entry: 'index.html' }, site: memorySite(files), config, target: REAL, entries: TABLE, definedHere: new Set<string>() })
+  const check = (files: Record<string, string>, config: ProjectSettings = BUILD): Finding[] => reachRules({ manifest: { orivonApiVersion: 0, id: 'com.example.site', name: 'Site', version: '1.0.0', entry: 'index.html' }, site: memorySite(files), config, target: REAL, entries: TABLE, definedHere: new Set<string>() })
   const tagsAt = (up: string): string => `<script src="${up}orivon-gate/core.js"></script><script src="${up}orivon-gate/gate.js"></script>`
   const linkAt = (up: string): string => `<link rel="orivon-manifest" href="${up}.well-known/orivon.json">`
   const TAGS = tagsAt('')

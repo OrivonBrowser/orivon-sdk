@@ -9,7 +9,7 @@ import { VISITOR_FILES, visitorBytes } from '../src/bundle/visitor.ts'
 import * as words from '../src/words.ts'
 import { loadPage } from '../../site/tests/gate-dom.ts'
 import { run } from './bundle-support.ts'
-import { BUILT, ENV, built, handBuilt, pagesBuilt, pagesCopy, snapshotOf, treeOf } from './build-support.ts'
+import { BUILT, ENV, built, handBuilt, pagesBuilt, pagesCopy, projectText, snapshotOf, treeOf } from './build-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -22,7 +22,7 @@ const NOSCRIPT = visitorBytes('noscript.html').toString('utf8')
 const PAGE_PATHS = ['index.html', 'docs/guide/index.html', 'docs/page.html']
 
 const tags = (up: string, attributes = ''): string => `<script src="${up}orivon-gate/core.js"></script><script src="${up}orivon-gate/gate.js"${attributes}></script>`
-const readPageOf = (root: string, path: string): string => readFileSync(join(root, 'out/site', path), 'utf8')
+const readPageOf = (root: string, path: string): string => readFileSync(join(root, 'dist', path), 'utf8')
 
 /** The page `build` wrote with no visitor page, from the same project. */
 async function withoutGate (): Promise<string> {
@@ -33,8 +33,8 @@ describe('build, with the visitor page on every page', () => {
   it('copies the five files of the package into orivon-gate/ of the site folder, byte for byte', async () => {
     const { root, code } = await pagesBuilt()
     expect(code).toBe(0)
-    for (const name of VISITOR_FILES) expect(readFileSync(join(root, 'out/site/orivon-gate', name)).equals(visitorBytes(name)), name).toBe(true)
-    expect(treeOf(join(root, 'out/site', 'orivon-gate'))).toEqual([...VISITOR_FILES].sort())
+    for (const name of VISITOR_FILES) expect(readFileSync(join(root, 'dist/orivon-gate', name)).equals(visitorBytes(name)), name).toBe(true)
+    expect(treeOf(join(root, 'dist', 'orivon-gate'))).toEqual([...VISITOR_FILES].sort())
   })
 
   it('puts the two tags once in each page, ahead of its first script and stylesheet and after its title, with the ../ the page needs and from the root under a <base> at the root', async () => {
@@ -58,7 +58,7 @@ describe('build, with the visitor page on every page', () => {
     expect(readPageOf(root, 'index.html')).toBe(placed('index.html', '<link rel="stylesheet"', '', '  '))
     expect(readPageOf(root, 'docs/guide/index.html')).toBe(placed('docs/guide/index.html', '<link rel="stylesheet"', '../../', '  '))
     expect(readPageOf(root, 'docs/page.html')).toBe(placed('docs/page.html', '<script src="/page.inline.', '/', ''))
-    expect(snapshotOf(join(root, 'out/site/assets'))).toEqual(snapshotOf(join(off, 'out/site/assets')))
+    expect(snapshotOf(join(root, 'dist/assets'))).toEqual(snapshotOf(join(off, 'dist/assets')))
   })
 
   it('writes every address of the tags to a file the site holds, from the folder each page resolves against', async () => {
@@ -69,7 +69,7 @@ describe('build, with the visitor page on every page', () => {
       const against = new URL(base ?? '', `https://site.invalid/${path}`)
       const sources = page.elements.filter((element) => element.name === 'script' && element.attrs.has('src')).map((element) => new URL(element.attrs.get('src') as string, against).pathname.slice(1))
       expect(sources.slice(0, 2), path).toEqual(['orivon-gate/core.js', 'orivon-gate/gate.js'])
-      for (const source of sources) expect(existsSync(join(root, 'out/site', source)), `${path}: ${source}`).toBe(true)
+      for (const source of sources) expect(existsSync(join(root, 'dist', source)), `${path}: ${source}`).toBe(true)
     }
   })
 
@@ -78,18 +78,18 @@ describe('build, with the visitor page on every page', () => {
     const guide = readPageOf(root, 'docs/guide/index.html')
     const sources = [...guide.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1] as string)
     expect(sources.slice(0, 2)).toEqual(['../../orivon-gate/core.js', '../../orivon-gate/gate.js'])
-    expect(sources.slice(2).map((source) => readFileSync(join(root, 'out/site/docs/guide', source), 'utf8'))).toEqual(['window.guide = 1', 'window.guide += 1'])
+    expect(sources.slice(2).map((source) => readFileSync(join(root, 'dist/docs/guide', source), 'utf8'))).toEqual(['window.guide = 1', 'window.guide += 1'])
     const index = readPageOf(root, 'index.html')
     const ordered = [...index.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1] as string)
     expect(ordered.slice(0, 2)).toEqual(['orivon-gate/core.js', 'orivon-gate/gate.js'])
-    expect(ordered.slice(2).map((source) => readFileSync(join(root, 'out/site', source), 'utf8'))).toEqual(['document.title += " (home)"', 'document.getElementById("app").textContent = "home"'])
+    expect(ordered.slice(2).map((source) => readFileSync(join(root, 'dist', source), 'utf8'))).toEqual(['document.title += " (home)"', 'document.getElementById("app").textContent = "home"'])
   })
 
   it('prints the line about the pages and then the line about the visitor page, before the bundle line', async () => {
     const { out } = await pagesBuilt()
     expect(out).toEqual([
       words.buildRunning('node make-site.mjs'),
-      words.buildCopied('dist', 'out/site', 5),
+      words.buildCopied('build', 'dist', 5),
       words.buildPrepared(3, 5, 0),
       VISITOR_LINE,
       PAGES_BUNDLE_LINE
@@ -102,15 +102,15 @@ describe('build, with the visitor page on every page', () => {
     expect(await run(root, ENV, 'hash', '--check')).toMatchObject({ code: 0, out: [out.at(-1)] })
     expect((await run(root, ENV, 'check')).code).toBe(0)
     expect((await run(root, ENV, 'pack')).code).toBe(0)
-    const first = snapshotOf(join(root, 'out'))
+    const first = snapshotOf(join(root, 'dist'))
     const again = await run(root, ENV, 'build')
     expect(again.out).toEqual(out)
-    expect(snapshotOf(join(root, 'out'))).toEqual(first)
+    expect(snapshotOf(join(root, 'dist'))).toEqual(first)
   })
 
   it('declares the five files in the manifest of the site, as it does every file of it', async () => {
     const { root } = await pagesBuilt()
-    const manifest = JSON.parse(readFileSync(join(root, 'out/site/.well-known/orivon.json'), 'utf8')) as { assets: string[] }
+    const manifest = JSON.parse(readFileSync(join(root, 'dist/.well-known/orivon.json'), 'utf8')) as { assets: string[] }
     for (const name of VISITOR_FILES) expect(manifest.assets).toContain(`orivon-gate/${name}`)
   })
 })
@@ -118,7 +118,7 @@ describe('build, with the visitor page on every page', () => {
 describe('build, with the gate as the project file writes it', () => {
   it('writes no folder, no tag and no line with the gate off, and the bundle hash the project had before the visitor page existed', async () => {
     const { root, out } = await pagesBuilt('off')
-    expect(existsSync(join(root, 'out/site/orivon-gate'))).toBe(false)
+    expect(existsSync(join(root, 'dist/orivon-gate'))).toBe(false)
     for (const path of PAGE_PATHS) expect(readPageOf(root, path), path).not.toMatch(/orivon-gate|<noscript/)
     expect(out.some((line) => line.startsWith('Visitor page'))).toBe(false)
     const one = await built()
@@ -150,9 +150,9 @@ describe('build, with the gate as the project file writes it', () => {
       const root = pagesCopy(gate)
       const ran = await run(root, ENV, 'build')
       expect(ran.code, JSON.stringify(gate)).toBe(1)
-      expect(ran.out, JSON.stringify(gate)).toEqual([expect.stringMatching(/^problem orivon-sdk\.json: gate\.(?:address|mount) must be /)])
-      expect(existsSync(join(root, 'out'))).toBe(false)
+      expect(ran.out, JSON.stringify(gate)).toEqual([expect.stringMatching(/^problem orivon\.json: gate\.(?:address|mount) must be /)])
       expect(existsSync(join(root, 'dist'))).toBe(false)
+      expect(existsSync(join(root, 'build'))).toBe(false)
     }
   })
 
@@ -163,7 +163,7 @@ describe('build, with the gate as the project file writes it', () => {
       const second = readPage(readPageOf(root, 'index.html')).elements.find((element) => element.name === 'script' && (element.attrs.get('src') ?? '').endsWith('gate.js'))
       const data = Object.fromEntries([...(second?.attrs ?? [])].filter(([name]) => name.startsWith('data-')).map(([name, value]) => [name.slice(5), value]))
       expect(data).toEqual({ address: 'mysite.eth', mount: '/repo' })
-      const sources = { coreSource: readFileSync(join(root, 'out/site/orivon-gate/core.js'), 'utf8'), gateSource: readFileSync(join(root, 'out/site/orivon-gate/gate.js'), 'utf8') }
+      const sources = { coreSource: readFileSync(join(root, 'dist/orivon-gate/core.js'), 'utf8'), gateSource: readFileSync(join(root, 'dist/orivon-gate/gate.js'), 'utf8') }
       const outside = loadPage({ address: 'https://example.com/repo/', data, ...sources })
       outside.settle()
       expect(outside.world.log).toContain('write')
@@ -180,10 +180,10 @@ describe('build, with the gate as the project file writes it', () => {
 describe('build, with a meta policy on a page', () => {
   const PAGE = (policy: string): string => `<!doctype html>\n<html>\n<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">\n<title>t</title>\n<script src="./app.js"></script>\n</head>\n<body></body>\n</html>\n`
   const build = async (policy: string): Promise<{ lines: string[], page: string }> => {
-    const root = handBuilt({ 'index.html': PAGE(policy), 'app.js': 'export {}\n' }, { 'orivon-sdk.json': JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' } }) })
+    const root = handBuilt({ 'index.html': PAGE(policy), 'app.js': 'export {}\n' }, { 'orivon.json': projectText({ build: { command: 'node make-site.mjs', output: 'build' } }) })
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(0)
-    return { lines: ran.out, page: readFileSync(join(root, 'out/site/index.html'), 'utf8') }
+    return { lines: ran.out, page: readFileSync(join(root, 'dist/index.html'), 'utf8') }
   }
 
   it('adds \'self\' to a script-src that lists hashes only, and says so with the hint a moved script has', async () => {
@@ -201,71 +201,71 @@ describe('build, with a meta policy on a page', () => {
 
 describe('build, when the output holds a folder of the visitor page\'s name', () => {
   const PAGE = '<!doctype html>\n<html>\n<head>\n<title>t</title>\n</head>\n<body></body>\n</html>\n'
-  const PROJECT = JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' } })
+  const PROJECT = projectText({ build: { command: 'node make-site.mjs', output: 'build' } })
 
   it('refuses a folder with other content and names it, writing nothing, so no file of the developer is overwritten', async () => {
-    const root = handBuilt({ 'index.html': PAGE, 'orivon-gate/core.js': 'mine' }, { 'orivon-sdk.json': PROJECT })
-    expect(await run(root, ENV, 'build', '--no-run')).toEqual({ code: 1, out: [`problem dist/orivon-gate: ${words.buildVisitorTaken}`], err: [] })
-    expect(existsSync(join(root, 'out'))).toBe(false)
-    expect(readFileSync(join(root, 'dist/orivon-gate/core.js'), 'utf8')).toBe('mine')
+    const root = handBuilt({ 'index.html': PAGE, 'orivon-gate/core.js': 'mine' }, { 'orivon.json': PROJECT })
+    expect(await run(root, ENV, 'build', '--no-run')).toEqual({ code: 1, out: [`problem build/orivon-gate: ${words.buildVisitorTaken}`], err: [] })
+    expect(existsSync(join(root, 'dist'))).toBe(false)
+    expect(readFileSync(join(root, 'build/orivon-gate/core.js'), 'utf8')).toBe('mine')
   })
 
   it('refuses a file of another name in it, as it would a file that differs', async () => {
-    const root = handBuilt({ 'index.html': PAGE, 'orivon-gate/extra.txt': 'x' }, { 'orivon-sdk.json': PROJECT })
-    expect((await run(root, ENV, 'build', '--no-run')).out).toEqual([`problem dist/orivon-gate: ${words.buildVisitorTaken}`])
+    const root = handBuilt({ 'index.html': PAGE, 'orivon-gate/extra.txt': 'x' }, { 'orivon.json': PROJECT })
+    expect((await run(root, ENV, 'build', '--no-run')).out).toEqual([`problem build/orivon-gate: ${words.buildVisitorTaken}`])
   })
 
   it('accepts the package\'s own files already there, since writing them changes nothing', async () => {
-    const root = handBuilt({ 'index.html': PAGE, ...Object.fromEntries(VISITOR_FILES.map((name) => [`orivon-gate/${name}`, visitorBytes(name)])) }, { 'orivon-sdk.json': PROJECT })
+    const root = handBuilt({ 'index.html': PAGE, ...Object.fromEntries(VISITOR_FILES.map((name) => [`orivon-gate/${name}`, visitorBytes(name)])) }, { 'orivon.json': PROJECT })
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(0)
-    for (const name of VISITOR_FILES) expect(readFileSync(join(root, 'out/site/orivon-gate', name)).equals(visitorBytes(name)), name).toBe(true)
+    for (const name of VISITOR_FILES) expect(readFileSync(join(root, 'dist/orivon-gate', name)).equals(visitorBytes(name)), name).toBe(true)
   })
 
   it('leaves it as it is when the gate is off, since nothing is written there', async () => {
-    const root = handBuilt({ 'index.html': PAGE, 'orivon-gate/core.js': 'mine' }, { 'orivon-sdk.json': JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' }, gate: 'off' }) })
+    const root = handBuilt({ 'index.html': PAGE, 'orivon-gate/core.js': 'mine' }, { 'orivon.json': projectText({ build: { command: 'node make-site.mjs', output: 'build' }, gate: 'off' }) })
     expect((await run(root, ENV, 'build', '--no-run')).code).toBe(0)
-    expect(readFileSync(join(root, 'out/site/orivon-gate/core.js'), 'utf8')).toBe('mine')
+    expect(readFileSync(join(root, 'dist/orivon-gate/core.js'), 'utf8')).toBe('mine')
   })
 
   it('leaves the site folder and the record of the last build as they were when it refuses', async () => {
     const { root } = await pagesBuilt()
-    const before = snapshotOf(join(root, 'out'))
-    mkdirSync(join(root, 'dist/orivon-gate'), { recursive: true })
-    writeFileSync(join(root, 'dist/orivon-gate/gate.js'), 'mine')
+    const before = snapshotOf(join(root, 'dist'))
+    mkdirSync(join(root, 'build/orivon-gate'), { recursive: true })
+    writeFileSync(join(root, 'build/orivon-gate/gate.js'), 'mine')
     expect((await run(root, ENV, 'build', '--no-run')).code).toBe(1)
-    expect(snapshotOf(join(root, 'out'))).toEqual(before)
-    rmSync(join(root, 'dist/orivon-gate'), { recursive: true })
+    expect(snapshotOf(join(root, 'dist'))).toEqual(before)
+    rmSync(join(root, 'build/orivon-gate'), { recursive: true })
   })
 })
 
 describe('build, when a page of the output holds the tags already', () => {
   it('refuses, names the page, and writes nothing, so the tags are never there twice', async () => {
-    const root = handBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>t</title>\n<script src="orivon-gate/gate.js"></script>\n</head>\n<body></body>\n</html>\n' }, { 'orivon-sdk.json': JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' } }) })
+    const root = handBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>t</title>\n<script src="orivon-gate/gate.js"></script>\n</head>\n<body></body>\n</html>\n' }, { 'orivon.json': projectText({ build: { command: 'node make-site.mjs', output: 'build' } }) })
     expect(await run(root, ENV, 'build', '--no-run')).toEqual({ code: 1, out: [`problem index.html: ${words.pageVisitorTwice(5, 'orivon-gate/gate.js')}`], err: [] })
-    expect(treeOf(join(root, 'out'))).toEqual([])
+    expect(existsSync(join(root, 'dist'))).toBe(false)
   })
 
   it('builds that page when the gate is off, since nothing is placed', async () => {
-    const root = handBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>t</title>\n<script src="orivon-gate/gate.js"></script>\n</head>\n<body></body>\n</html>\n' }, { 'orivon-sdk.json': JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' }, gate: 'off' }) })
+    const root = handBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>t</title>\n<script src="orivon-gate/gate.js"></script>\n</head>\n<body></body>\n</html>\n' }, { 'orivon.json': projectText({ build: { command: 'node make-site.mjs', output: 'build' }, gate: 'off' }) })
     expect((await run(root, ENV, 'build', '--no-run')).code).toBe(0)
   })
 })
 
 describe('build, when no page can take the tags', () => {
   it('writes no folder and no line for a site with no HTML page, since nothing would load it', async () => {
-    const root = handBuilt({ 'app.js': 'export {}\n' }, { 'orivon.json': readFileSync(join(BUILT, 'orivon.json'), 'utf8').replace('"index.html"', '"app.js"'), 'orivon-sdk.json': JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' } }) })
+    const root = handBuilt({ 'app.js': 'export {}\n' }, { 'orivon.json': projectText({ build: { command: 'node make-site.mjs', output: 'build' }, entry: 'app.js' }) })
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(0)
-    expect(existsSync(join(root, 'out/site/orivon-gate'))).toBe(false)
+    expect(existsSync(join(root, 'dist/orivon-gate'))).toBe(false)
     expect(ran.out.some((line) => line.startsWith('Visitor page'))).toBe(false)
   })
 
   it('leaves a page whose <base> is outside the site as written, and counts only the pages that took the tags', async () => {
-    const root = handBuilt({ 'index.html': '<!doctype html>\n<head><title>t</title></head>\n<body></body>\n', 'other.html': '<!doctype html>\n<head><base href="https://cdn.example/"><title>o</title></head>\n<body></body>\n' }, { 'orivon-sdk.json': JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' } }) })
+    const root = handBuilt({ 'index.html': '<!doctype html>\n<head><title>t</title></head>\n<body></body>\n', 'other.html': '<!doctype html>\n<head><base href="https://cdn.example/"><title>o</title></head>\n<body></body>\n' }, { 'orivon.json': projectText({ build: { command: 'node make-site.mjs', output: 'build' } }) })
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(0)
     expect(ran.out).toContain(words.buildVisitor(1, 'page'))
-    expect(readFileSync(join(root, 'out/site/other.html'), 'utf8')).toBe('<!doctype html>\n<head><base href="https://cdn.example/"><title>o</title></head>\n<body></body>\n')
+    expect(readFileSync(join(root, 'dist/other.html'), 'utf8')).toBe('<!doctype html>\n<head><base href="https://cdn.example/"><title>o</title></head>\n<body></body>\n')
   })
 })

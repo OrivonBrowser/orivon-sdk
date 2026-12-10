@@ -7,8 +7,8 @@ const HELP = [
   'usage: orivon-sdk <command> [options]',
   '',
   '  init <dir> --template <name> [--<question> <answer>]... [--yes]                                write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing',
-  '  init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]   add Orivon to the project in this folder: detect its framework and write orivon-sdk.json and orivon.json',
-  '  build [--no-run] [--config <path>]                                                             run the project\'s build command, copy its output to <out>/site, fit its pages and declare the bundle; --no-run builds from an output already there',
+  '  init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]   add Orivon to the project in this folder: detect its framework and write orivon.json',
+  '  build [--no-run] [--config <path>]                                                             run the project\'s build command, copy its output to <out>, fit its pages and declare the bundle; --no-run builds from an output already there',
   '  check [--target <commit|version>] [--score-hints] [--config <path>]                            read the manifest the way the browser does and say what it refuses',
   '  doctor [--config <path>]                                                                       check this computer and this project folder',
   '  hash [--check] [--config <path>]                                                               write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale',
@@ -125,7 +125,7 @@ describe('the sentences the command line prints', () => {
     expect(words.ID_BLANK).toBe('id must contain a non-whitespace character')
     expect(words.idSurrogate('a\ud800')).toBe('id contains an unpaired UTF-16 surrogate: "a\\ud800"')
     expect(words.doctorRuntimeSame('site/vendor/orivon-integration.js')).toBe('site/vendor/orivon-integration.js is the SDK\'s own copy')
-    expect(words.doctorRuntimeDiffers('out/site/vendor/orivon-integration.js')).toBe('out/site/vendor/orivon-integration.js differs from the SDK\'s own copy: copy it again')
+    expect(words.doctorRuntimeDiffers('dist/vendor/orivon-integration.js')).toBe('dist/vendor/orivon-integration.js differs from the SDK\'s own copy: copy it again')
   })
 
   it('words what the page fitting says of a page, line by line, as it always will', () => {
@@ -176,8 +176,8 @@ describe('the sentences the command line prints', () => {
     expect(words.devProxyNotHttp('https://localhost:5173')).toBe('the dev server at "https://localhost:5173" is not an http address, and the proxy that puts its pages under Orivon\'s policy speaks http only in this version: run the dev server without https')
     expect(words.devProxyUnreached('localhost:5173', 'ECONNREFUSED')).toBe('the dev server at localhost:5173 did not answer: ECONNREFUSED')
     expect(words.devProxyAnswers('localhost:5173')).toBe('the dev server at localhost:5173 answers again')
-    expect(words.devProxyNoManifest).toBe('this project has no manifest to answer with: its manifest source could not be read')
-    expect(words.devProxyManifestFailed('EACCES')).toBe('the manifest source of this project could not be read: EACCES')
+    expect(words.devProxyNoManifest).toBe('this project has no manifest to answer with: its orivon.json could not be read, or is refused')
+    expect(words.devProxyManifestFailed('EACCES')).toBe('the manifest of this project could not be composed from orivon.json: EACCES')
     expect(words.devProxyFailed('boom')).toBe('the proxy failed on this request: boom')
     expect(words.devProxyEncodingUnknown('zstd')).toBe(`has a "zstd" compression the proxy does not decode, ${AS_IT_CAME}`)
     expect(words.devProxyDecodeFailed('gzip')).toBe(`could not be decoded from its "gzip" compression, ${AS_IT_CAME}`)
@@ -216,17 +216,17 @@ describe('the sentences the command line prints', () => {
     expect(words.devAnswersAt('http://localhost:5173')).toBe('Your dev server answers at http://localhost:5173')
     expect(words.devOpen('http://127.0.0.1:4780', true)).toBe('Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.')
     expect(words.devOpen('http://127.0.0.1:4780', false)).toBe('Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops this proxy and leaves your dev server running.')
-    expect(words.devWaiting('http://localhost:5173')).toBe('Still waiting for a dev server at http://localhost:5173: dev.url in orivon-sdk.json names that address, so your dev server must answer there, or dev.url must name where it does. Ctrl+C stops.')
-    expect(words.devWaitingForCommand('vite', 'http://localhost:5173')).toBe('Still waiting for dev.command "vite" to listen at http://localhost:5173: it is still running, and a first start can take a while. If it serves at another address, set dev.url in orivon-sdk.json to that address. Ctrl+C stops.')
+    expect(words.devWaiting('http://localhost:5173')).toBe('Still waiting for a dev server at http://localhost:5173: start.url in orivon.json names that address, so your dev server must answer there, or start.url must name where it does. Ctrl+C stops.')
+    expect(words.devWaitingForCommand('vite', 'http://localhost:5173')).toBe('Still waiting for start.command "vite" to listen at http://localhost:5173: it is still running, and a first start can take a while. If it serves at another address, set start.url in orivon.json to that address. Ctrl+C stops.')
     expect(words.devServerEnded(3)).toBe('Your dev server exited with 3, so the proxy is closed.')
     expect(words.devServerSignalled('SIGKILL')).toBe('Your dev server was ended by SIGKILL, so the proxy is closed.')
-    expect(words.devNoDevSection).toBe('orivon-sdk.json has a build and no dev section: add dev.command, the command that starts your dev server, and dev.url, the address it answers at (orivon-sdk init writes both for the framework it detects); orivon-sdk build and then orivon-sdk preview need no dev server')
-    expect(words.devPortInUse(4780)).toBe('port 4780 on 127.0.0.1 is in use, so nothing was started: stop what holds it, or set dev.port in orivon-sdk.json to another (Orivon keeps a site\'s grant for its address, so a changed port asks again)')
+    expect(words.devNoDevSection).toBe('orivon.json has a build and no start: add start.command, the command that starts your dev server, and start.url, the address it answers at (orivon-sdk init writes both for the framework it detects); orivon-sdk build and then orivon-sdk preview need no dev server')
+    expect(words.devPortInUse(4780)).toBe('port 4780 on 127.0.0.1 is in use, so nothing was started: stop what holds it, or set port in orivon.json to another (Orivon keeps a site\'s grant for its address, so a changed port asks again)')
     expect(words.devAddressTaken('http://localhost:5173')).toBe('something already answers at http://localhost:5173, so nothing was started: stop it, or run orivon-sdk dev --no-run when it is your own dev server (a dev server started now would move to another port, and the proxy would serve what already answers there as your site)')
     expect(words.devListenFailed(4780, 'EACCES')).toBe('cannot listen on 127.0.0.1:4780: EACCES')
-    expect(words.devServerNotStarted('vite', 'spawn /bin/sh ENOENT')).toBe('dev.command "vite" could not be started: spawn /bin/sh ENOENT')
-    expect(words.devServerEndedFirst('vite', 3, 'http://localhost:5173')).toBe('dev.command "vite" exited with 3 before anything answered at http://localhost:5173: fix what it printed above, then run orivon-sdk dev again')
-    expect(words.devServerSignalledFirst('vite', 'SIGKILL', 'http://localhost:5173')).toBe('dev.command "vite" was ended by SIGKILL before anything answered at http://localhost:5173: run orivon-sdk dev again')
+    expect(words.devServerNotStarted('vite', 'spawn /bin/sh ENOENT')).toBe('start.command "vite" could not be started: spawn /bin/sh ENOENT')
+    expect(words.devServerEndedFirst('vite', 3, 'http://localhost:5173')).toBe('start.command "vite" exited with 3 before anything answered at http://localhost:5173: fix what it printed above, then run orivon-sdk dev again')
+    expect(words.devServerSignalledFirst('vite', 'SIGKILL', 'http://localhost:5173')).toBe('start.command "vite" was ended by SIGKILL before anything answered at http://localhost:5173: run orivon-sdk dev again')
     expect(words.devFlagWithBuild('--recipe')).toBe('--recipe is for a project with no build, whose folder dev loads in Orivon: a project with a build runs its dev server instead')
     expect(words.devFlagNeedsBuild('--no-run')).toBe('--no-run is for a project with a build, whose dev server dev starts: this project has none')
   })
@@ -240,67 +240,66 @@ describe('the sentences the command line prints', () => {
   })
 
   it('words what build says and what the commands that read its site say of a stale tree, as it always will', () => {
-    expect(words.buildNone('site')).toBe('orivon-sdk.json has no build section, so "site" is the site as it is and there is nothing to build: orivon-sdk hash declares it')
+    expect(words.buildNone('site')).toBe('orivon.json has no build, so "site" is the site as it is and there is nothing to build: orivon-sdk hash declares it')
     expect(words.buildRunning('vite build')).toBe('> vite build')
     expect(words.buildCommandFailed('vite build', 3)).toBe('build.command "vite build" exited with 3, so nothing was copied: fix what it printed above, then run orivon-sdk build again')
     expect(words.buildCommandSignal('vite build', 'SIGKILL')).toBe('build.command "vite build" was ended by SIGKILL, so nothing was copied: run orivon-sdk build again')
     expect(words.buildCommandNotStarted('vite build', 'spawn /bin/sh ENOENT')).toBe('build.command "vite build" could not be started: spawn /bin/sh ENOENT')
-    expect(words.buildNoOutput).toBe('is not a folder, so the build command wrote nothing there: set build.output in orivon-sdk.json to the folder it writes')
+    expect(words.buildNoOutput).toBe('is not a folder, so the build command wrote nothing there: set build.output in orivon.json to the folder it writes')
     expect(words.buildNoOutputNoRun).toBe('is not a folder, and --no-run runs no command: build the site first, or run orivon-sdk build without --no-run')
-    expect(words.buildNoEntry('index.html')).toBe('holds no "index.html", the entry page the manifest names: set entry in the manifest source, or build.output in orivon-sdk.json to the folder the build writes')
-    expect(words.buildSourceMissing).toBe('is missing: it is the manifest that orivon-sdk build writes into the site as .well-known/orivon.json, and orivon-sdk init writes one; manifest in orivon-sdk.json names another file')
-    expect(words.buildSourceAssets).toBe('has assets, which orivon-sdk build writes from the files of the site: remove assets from the manifest source')
-    expect(words.buildManifestReplaced('orivon.json')).toBe('was replaced by orivon.json at the root of the project, the one manifest source orivon-sdk build reads: a copy in a folder the build reads from, such as public/, is never read')
-    expect(words.buildCopied('dist', 'out/site', 14)).toBe('Copied dist to out/site: 14 files')
-    expect(words.buildCopied('dist', 'out/site', 1)).toBe('Copied dist to out/site: 1 file')
+    expect(words.buildNoEntry('index.html')).toBe('holds no "index.html", the entry page the manifest names: set entry in orivon.json, or build.output to the folder the build writes')
+    expect(words.projectAssets).toBe('has assets, which orivon-sdk hash writes from the files of the site: remove assets from orivon.json')
+    expect(words.buildManifestReplaced).toBe('was replaced by the manifest orivon-sdk build composes from orivon.json at the root of the project: a copy in a folder the build reads from, such as public/, is never read')
+    expect(words.buildCopied('build', 'dist', 14)).toBe('Copied build to dist: 14 files')
+    expect(words.buildCopied('dist', 'dist', 1)).toBe('Copied dist to dist: 1 file')
     expect(words.buildNoPages).toBe('The output holds no HTML page, so no page was prepared')
     expect(words.buildAllFit(1)).toBe('The page already fits, with the link to the manifest written')
     expect(words.buildAllFit(4)).toBe('All 4 pages already fit, with the link to the manifest written')
     expect(words.buildPrepared(1, 2, 0)).toBe('Prepared 1 page: inline scripts moved into 2 files')
     expect(words.buildPrepared(3, 1, 1)).toBe('Prepared 3 pages: inline scripts moved into 1 file and on... attributes moved into 1 file')
     expect(words.buildPrepared(2, 0, 0)).toBe('Prepared 2 pages: nothing to move, the link to the manifest written')
-    expect(words.buildFirst).toBe('is missing, so nothing says the site folder was built from this project as it stands: run orivon-sdk build first')
+    expect(words.buildFirst).toBe('is missing, so nothing says the out folder was built from this project as it stands: run orivon-sdk build first')
     expect(words.buildRecordUnreadable('it is not JSON')).toBe('is not a record orivon-sdk build wrote (it is not JSON): run orivon-sdk build again')
-    expect(words.buildUnfinished).toBe('says the last orivon-sdk build put the site folder in place and did not finish: run orivon-sdk build again')
-    expect(words.buildSiteNotBuilt('out/build.json')).toBe('exists and no orivon-sdk build made it (out/build.json is missing): build replaces this folder with the built site, so move it away or remove it, or name another out in orivon-sdk.json')
-    expect(words.buildChanged([words.buildOutputFolder('dist')])).toBe('the build output dist changed since orivon-sdk build made the site folder: run orivon-sdk build again')
-    expect(words.configOutInOutput('dist/pack', 'dist')).toBe('out "dist/pack" is inside build.output "dist": the copy of the output would be copied into itself, so set out to a folder beside the output')
+    expect(words.buildUnfinished).toBe('says the last orivon-sdk build put the out folder in place and did not finish: run orivon-sdk build again')
+    expect(words.buildSiteNotBuilt('.orivon/build.json')).toBe('holds files and no orivon-sdk build made it (.orivon/build.json does not name it): build replaces this folder with the built site, so move it away or remove it, or name another out in orivon.json')
+    expect(words.buildChanged([words.buildOutputFolder('dist')])).toBe('the build output dist changed since orivon-sdk build made the out folder: run orivon-sdk build again')
+    expect(words.projectOutInOutput('dist/pack', 'dist')).toBe('out "dist/pack" is inside build.output "dist": the built site would be written into the folder it is built from, so set out to a folder beside the output')
   })
 
   it('words what build says of the visitor page, and what the project file and check say of it, as it always will', () => {
     expect(words.buildVisitor(3, 'page')).toBe('Visitor page on 3 pages (mode page): a browser that is not Orivon is told what this site needs')
     expect(words.buildVisitor(1, 'card')).toBe('Visitor page on 1 page (mode card): a browser that is not Orivon is told what this site needs')
-    expect(words.buildVisitorTaken).toBe('has other content than the visitor page, which orivon-sdk build writes into a folder of this name in the site and never over a file of yours: rename this folder, or set gate to "off" in orivon-sdk.json to place no visitor page')
-    expect(words.pageVisitorTwice(3, 'orivon-gate/gate.js')).toBe('line 3: this page already loads orivon-gate/gate.js, the script of the visitor page, so placing the visitor page in it again would run it twice: take its tags out of the page, or set gate to "off" in orivon-sdk.json')
+    expect(words.buildVisitorTaken).toBe('has other content than the visitor page, which orivon-sdk build writes into a folder of this name in the site and never over a file of yours: rename this folder, or set gate to "off" in orivon.json to place no visitor page')
+    expect(words.pageVisitorTwice(3, 'orivon-gate/gate.js')).toBe('line 3: this page already loads orivon-gate/gate.js, the script of the visitor page, so placing the visitor page in it again would run it twice: take its tags out of the page, or set gate to "off" in orivon.json')
     expect(words.pageMetaPolicyVisitor(4, ['style-src'], ['unstyled'])).toBe('line 4: the style-src of this meta policy has no \'self\', so the visitor page placed in this page shows unstyled: the policy was left as written, add \'self\' to it')
-    expect(words.buildChanged([words.buildGateMode, words.buildGateAddress, words.buildGateMount, words.buildGateFiles])).toBe('the gate mode in orivon-sdk.json and the gate address in orivon-sdk.json and the gate mount in orivon-sdk.json and the visitor page files of @orivon/site changed since orivon-sdk build made the site folder: run orivon-sdk build again')
-    expect(words.configGateAddress('mysite.com')).toBe('gate.address must be a .eth name, ipfs://<name> or ipns://<name>, with nothing after the name, since the visitor page hands it to Orivon: got "mysite.com"')
-    expect(words.configGateMount('repo')).toBe('gate.mount must be the path the site is served under on an ordinary host: it starts with "/" and holds no "?" or "#", such as "/repo", got "repo"')
-    expect(words.configGateUnchecked('ENOENT')).toBe('gate.address and gate.mount cannot be checked, since the visitor page\'s script could not be read from @orivon/site: ENOENT')
-    expect(words.reachVisitorNoAddress).toBe('gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon: write one in orivon-sdk.json, as "gate": { "address": "mysite.eth" }, with the .eth name or the ipfs:// or ipns:// address the site is published at (a visitor on a gateway or an .eth gateway needs none)')
-    expect(words.pageNoVisitor('<script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>')).toBe('has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script> in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the five files of the gate/ folder of @orivon/site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon-sdk.json says you want none')
+    expect(words.buildChanged([words.buildGateMode, words.buildGateAddress, words.buildGateMount, words.buildGateFiles])).toBe('the gate mode in orivon.json and the gate address in orivon.json and the gate mount in orivon.json and the visitor page files of @orivon/site changed since orivon-sdk build made the out folder: run orivon-sdk build again')
+    expect(words.projectGateAddress('mysite.com')).toBe('gate.address must be a .eth name, ipfs://<name> or ipns://<name>, with nothing after the name, since the visitor page hands it to Orivon: got "mysite.com"')
+    expect(words.projectGateMount('repo')).toBe('gate.mount must be the path the site is served under on an ordinary host: it starts with "/" and holds no "?" or "#", such as "/repo", got "repo"')
+    expect(words.projectGateUnchecked('ENOENT')).toBe('gate.address and gate.mount cannot be checked, since the visitor page\'s script could not be read from @orivon/site: ENOENT')
+    expect(words.reachVisitorNoAddress).toBe('gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon: write one in orivon.json, as "gate": { "address": "mysite.eth" }, with the .eth name or the ipfs:// or ipns:// address the site is published at (a visitor on a gateway or an .eth gateway needs none)')
+    expect(words.pageNoVisitor('<script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>')).toBe('has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script> in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the five files of the gate/ folder of @orivon/site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon.json says you want none')
     expect(words.pagesNoVisitorMore(1)).toBe('and 1 more page with no visitor page')
     expect(words.pagesNoVisitorMore(4)).toBe('and 4 more pages with no visitor page')
     expect(words.reachVisitorFileMissing('orivon-gate/gate.css')).toBe('loads the visitor page, whose five files are copied together from the gate/ folder of @orivon/site, and orivon-gate/gate.css is not in the site folder: copy it again from there')
     expect(words.doctorVisitorSame('site/orivon-gate')).toBe('site/orivon-gate/ holds the SDK\'s own copy of its five files')
     expect(words.doctorVisitorDiffers('site/orivon-gate', ['gate.js'], [], false)).toBe('site/orivon-gate/: gate.js differs from the SDK\'s own copy: copy the five files again from the gate/ folder of @orivon/site')
-    expect(words.doctorVisitorDiffers('out/site/orivon-gate', ['core.js', 'gate.js', 'gate.css'], ['noscript.html'], true)).toBe('out/site/orivon-gate/: core.js, gate.js and gate.css differ from the SDK\'s own copy and noscript.html is missing: run orivon-sdk build again')
+    expect(words.doctorVisitorDiffers('dist/orivon-gate', ['core.js', 'gate.js', 'gate.css'], ['noscript.html'], true)).toBe('dist/orivon-gate/: core.js, gate.js and gate.css differ from the SDK\'s own copy and noscript.html is missing: run orivon-sdk build again')
     expect(words.initVisitorCopied('public/orivon-gate')).toBe('copied the visitor page\'s five files into public/orivon-gate/')
     expect(words.initVisitorTags('public', '<tags>')).toEqual([
       'add these two tags to the <head> of each page of public/, ahead of its first script or style sheet, and the text of public/orivon-gate/noscript.html first in its <body> (init edits no page):',
       '  <tags>',
-      'a page in a folder takes one ../ before orivon-gate for each folder; orivon-sdk check names each page that has none of it, and "gate": "off" in orivon-sdk.json says you want none'
+      'a page in a folder takes one ../ before orivon-gate for each folder; orivon-sdk check names each page that has none of it, and "gate": "off" in orivon.json says you want none'
     ])
     expect(words.initBuildLine('vite build', 'dist')).toBe('build: vite build writes dist')
     expect(words.initBuildLine('npm run build', 'dist', { name: 'build', runs: 'vite build' })).toBe('build: npm run build writes dist (your package.json script "build", which runs vite build)')
-    expect(words.initDevLine('pnpm run dev', 'http://localhost:5173', { name: 'dev', runs: 'vite' })).toBe('dev: pnpm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)')
+    expect(words.initDevLine('pnpm run dev', 'http://localhost:5173', { name: 'dev', runs: 'vite' })).toBe('start: pnpm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)')
     expect(words.initVisitorTaken).toBe('has other content than the visitor page, which init copies into a folder of this name in the site and never over a file of yours: rename this folder, then run init again')
   })
 })
 
 describe('the sentences preview prints', () => {
   it('words the first lines, the line of a request and the problems as they always read', () => {
-    expect(words.previewServing('out/site', 'http://127.0.0.1:4781', 'Orivon at e45fe72ce (no release)')).toBe('Serving out/site at http://127.0.0.1:4781 the way Orivon at e45fe72ce (no release) answers an installed site')
+    expect(words.previewServing('dist', 'http://127.0.0.1:4781', 'Orivon at e45fe72ce (no release)')).toBe('Serving dist at http://127.0.0.1:4781 the way Orivon at e45fe72ce (no release) answers an installed site')
     expect(words.previewOpen).toBe('Open that address in Orivon. Ctrl+C stops it.')
     expect(words.previewNot).toBe('It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.')
     expect(words.previewRequest('GET', '/about/', 200, 'about/index.html')).toBe('GET /about/  200  about/index.html')

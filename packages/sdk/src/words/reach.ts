@@ -57,7 +57,7 @@ export const reachMoreServers = (count: number): string =>
   `${count === 1 ? '1 more server is' : `${String(count)} more servers are`} named in the pages and style sheets of this site, and the same rules hold for ${these(count)}`
 export const reachScriptHosts = (hosts: readonly string[], more: number): string =>
   `scripts of this site hold addresses at the start of a string (${hosts.join(', ')}${more > 0 ? `, and ${String(more)} more` : ''}) and the manifest declares no net: Orivon refuses a fetch to a server the manifest does not declare, so declare each server the site fetches from in capabilities.net.https.connect; a host the site never fetches from needs nothing`
-export const reachVisitorNoAddress = 'gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon: write one in orivon-sdk.json, as "gate": { "address": "mysite.eth" }, with the .eth name or the ipfs:// or ipns:// address the site is published at (a visitor on a gateway or an .eth gateway needs none)'
+export const reachVisitorNoAddress = 'gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon: write one in orivon.json, as "gate": { "address": "mysite.eth" }, with the .eth name or the ipfs:// or ipns:// address the site is published at (a visitor on a gateway or an .eth gateway needs none)'
 
 /** `file` is a file of the visitor page that no tag of a page loads, so the rule for a file a page loads and the site lacks does not say it. */
 export const reachVisitorFileMissing = (file: string): string =>

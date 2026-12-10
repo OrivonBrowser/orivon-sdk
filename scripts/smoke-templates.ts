@@ -173,14 +173,14 @@ export async function smokeTemplate (name: string): Promise<SmokeResult> {
   }
   if (problems.length === 0) {
     if (mention === undefined) {
-      const packed = JSON.parse(readFileSync(join(project, 'out', 'pack.json'), 'utf8')) as { cid: string }
+      const packed = JSON.parse(readFileSync(join(project, '.orivon', 'pack.json'), 'utf8')) as { cid: string }
       result.cid = packed.cid
       const moved = cidProblem(name, frozen(name, 'cid'), packed.cid)
       if (moved !== undefined) problems.push(moved)
       if (kindOf(name) !== 'site') {
         const reader = await import(pathToFileURL(READER).href) as Reader
-        const verdict = reader.checkListing(readFileSync(join(project, 'out', 'listing.draft.json'), 'utf8'))
-        if (!verdict.ok) problems.push(`the Store's reader refuses out/listing.draft.json: ${String(verdict.reason)} (${String(verdict.field)})`)
+        const verdict = reader.checkListing(readFileSync(join(project, '.orivon', 'listing.draft.json'), 'utf8'))
+        if (!verdict.ok) problems.push(`the Store's reader refuses .orivon/listing.draft.json: ${String(verdict.reason)} (${String(verdict.field)})`)
       }
     } else {
       const printed = /^Bundle (sha256:[0-9a-f]{64}) /m.exec(hashed)?.[1]

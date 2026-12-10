@@ -1,10 +1,8 @@
 {
-  "sdk": 1,
   "site": "site",
-  "out": "out",
   "listing": {
     "title": "{{name}}",
-    "description": "Carries the browser's TCP connections through a tunnel the publisher runs.",
+    "description": "Publishes judged levels for the sites and integrations it has evaluated.",
     "git": "https://example.com/replace-with-your-repository.git",
     "license": "MIT"
   }

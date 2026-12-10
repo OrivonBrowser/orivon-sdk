@@ -13,7 +13,7 @@ as compiled code (a heavy parser, a proof check, a library you already have in R
 |---|---|
 | `src/lib.rs` | the table, and the call: `provider.call(code, function, args, context)` answers `resolve` |
 | `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `namespaces`, `module`, `hash`, `export`, and `onTheFly` only if you add it ([what it would do](#what-it-answers)) |
-| `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
+| `orivon.json` | the site folder and the Store listing's fields only you can write: `listing.git` first, then `description` and the rest |
 | `wit/orivon-integration.wit` | the world the component implements, a copy of the one in `@orivon/contracts`: do not edit it |
 | `build.sh`, `transpile.mjs` | the build; every path comes from the environment |
 

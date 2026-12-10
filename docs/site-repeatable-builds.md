@@ -6,17 +6,17 @@ Everything here holds for the Orivon this SDK version is synced to ([versioning.
 
 ## What the line is for
 
-`orivon-sdk build` ends with the line `Bundle sha256:<64 hex> · N files · N bytes`: the bundle hash, which is also the `site` field of `<out>/build.json`. It identifies that version of the site: `pack`'s CID follows it, a Web3 Score verdict is filed under it ([getting-judged.md](getting-judged.md)), and whoever rebuilds your source compares their line with yours. A line that moves with no change of yours gives the same source another bundle hash and another CID. What a person who installed the old build is shown is not described ([site-publishing.md](site-publishing.md#an-update)).
+`orivon-sdk build` ends with the line `Bundle sha256:<64 hex> · N files · N bytes`: the bundle hash, which is also the `site` field of `.orivon/build.json`. It identifies that version of the site: `pack`'s CID follows it, a Web3 Score verdict is filed under it ([getting-judged.md](getting-judged.md)), and whoever rebuilds your source compares their line with yours. A line that moves with no change of yours gives the same source another bundle hash and another CID. What a person who installed the old build is shown is not described ([site-publishing.md](site-publishing.md#an-update)).
 
 ## See it in your project
 
 Build, write down the `Bundle` line, and build again, three ways:
 
 1. **Again:** `orivon-sdk build` once more in the same folder, with the framework's caches as it left them.
-2. **Clean:** remove `out/`, the framework's output folder (`build.output` of `orivon-sdk.json`) and its own build and cache folders (the measurement removed `.svelte-kit`, `.next`, `.nuxt`, `.output`, `node_modules/.cache` and `node_modules/.vite`, where a framework has them), then build.
+2. **Clean:** remove `dist/` and `.orivon/`, the framework's output folder (`build.output` of `orivon.json`) and its own build and cache folders (the measurement removed `.svelte-kit`, `.next`, `.nuxt`, `.output`, `node_modules/.cache` and `node_modules/.vite`, where a framework has them), then build.
 3. **Moved:** copy the clean project to a folder with another name, two folders deeper, remove the same folders there, and build.
 
-Three equal lines mean the build repeats. Then change the text of one page and build: the line must change, and it did in every run measured. To see what moved, keep `<out>/site` and the framework's output folder of each build and compare each pair, the framework's folder first: `build` makes the script files named by their content, the asset list, `.well-known/orivon-ddoc.json` and `build.json` from it, and they move only after it. A project with no framework printed one line at every build, so `build` writes no time and no machine path of its own.
+Three equal lines mean the build repeats. Then change the text of one page and build: the line must change, and it did in every run measured. To see what moved, keep `<out>` and the framework's output folder of each build and compare each pair, the framework's folder first: `build` makes the script files named by their content, the asset list, `.well-known/orivon-ddoc.json` and `build.json` from it, and they move only after it. A project with no framework printed one line at every build, so `build` writes no time and no machine path of its own.
 
 ## Frameworks that repeat as they come
 

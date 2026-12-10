@@ -207,7 +207,7 @@ describe('site-routing.md, what preview prints and which Orivon the table is', (
 
   it('says `dev` passes every address but the manifest through to the dev server, as the page of the commands says', async () => {
     expect(await read('docs/site-dev.md')).toContain('passes the rest through')
-    expect(await read('docs/site-dev.md')).toContain('answers `/.well-known/orivon.json` from the manifest source')
+    expect(await read('docs/site-dev.md')).toContain('answers `/.well-known/orivon.json` with the manifest composed from `orivon.json`')
     expect(await page()).toContain('`orivon-sdk dev` passes every address but the manifest through to your dev server, which answers routes as your framework does, so only `preview` answers as the table does')
   })
 

@@ -16,8 +16,6 @@ import { detect } from '../src/detect/index.ts'
 import type { Detection, Use } from '../src/detect/types.ts'
 import { assemblePort } from '../src/electron/assemble.ts'
 import type { BootConfig } from '../src/electron/boot-config.ts'
-import { composeManifest } from '../src/manifest/compose.ts'
-import { loadProject } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
 import { supportReport } from '../src/report/support.ts'
 import type { SupportTable } from '../src/report/support-table.ts'
@@ -70,8 +68,6 @@ const BUNDLER: OwnBundler = { bundle: (input: OwnBundleInput) => Promise.reject(
 
 /** Every function of these files that is not built, with the call that proves it and the error it throws. */
 const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
-  ['loadProject: not built', () => loadProject('/work/site')],
-  ['composeManifest: not built', () => composeManifest(PROJECT, DETECTION)],
   ['adapterFor: not built', () => adapterFor(PROJECT)],
   ['vite adapter: not built', () => viteAdapter.start(CONTEXT)],
   ['vite adapter: not built', () => viteAdapter.build(CONTEXT)],

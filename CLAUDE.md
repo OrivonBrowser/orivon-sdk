@@ -12,7 +12,7 @@ agent.
 | `packages/standards/README.md` | the official codes, the conformance runner and the two generated files (`generated/codes.ts`, `generated/compat.json`) |
 | `packages/integration/README.md` | the page runtime, its types and the Node test host |
 | `packages/orivon-sdk/README.md` | the package a developer installs: its specifiers, and the files `npm run generate:orivon-sdk` writes and `npm run check:orivon-sdk` holds |
-| `packages/sdk/README.md` | the command line: its commands, the project file `orivon-sdk.json`, the exit codes and where each rule lives |
+| `packages/sdk/README.md` | the command line: its commands, the project file `orivon.json`, the exit codes and where each rule lives |
 | `templates/<name>/template.json` | changing a template: its questions, the files that hold placeholders, the vendored runtime and the frozen CID |
 | `scripts/docs.test.ts` and `scripts/check-docs-links.ts` | changing a page of `docs/` or `skills/`: what each page is held to, in the code it describes |
 | `.private-words.json` (untracked, see Rule 1) | writing any tracked file: a page, a template, code |

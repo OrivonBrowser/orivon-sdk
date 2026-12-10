@@ -18,9 +18,9 @@ const manifestOf = (integrations: object[]): object => ({ orivonApiVersion: 0, i
 const LISTING = { title: 'Acme names', description: 'Resolves .acme names.', git: 'https://github.com/acme-names/names.git', license: 'MIT' }
 
 /** A project of the sample site holding `integrations`, with its listing, hashed. */
-async function hashed (integrations: object[], config: object = { sdk: 1, listing: LISTING }): Promise<string> {
+async function hashed (integrations: object[], config: object = { site: 'site', listing: LISTING }): Promise<string> {
   const root = project(FILES, manifestOf(integrations))
-  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify(config))
+  writeFileSync(join(root, 'orivon.json'), JSON.stringify(config))
   const ran = await run(root, NO_ENV, 'hash')
   expect(ran.code, ran.out.join('\n')).toBe(0)
   return root
@@ -44,9 +44,9 @@ describe('checkGate', () => {
   })
 
   it('names a target this SDK holds no entry for as the project file\'s problem, as check does', async () => {
-    const root = await hashed([NAMES], { sdk: 1, orivon: 'v9.9.9' })
+    const root = await hashed([NAMES], { site: 'site', orivon: 'v9.9.9' })
     const { prepared } = await prepare(root)
-    expect(await checkGate(prepared as NonNullable<typeof prepared>, 'orivon-sdk pack', TABLE)).toEqual([problem(words.CONFIG_FILE, words.configOrivon('v9.9.9', TABLE.map((entry) => entry.orivonVersion ?? entry.commit.slice(0, 9))))])
+    expect(await checkGate(prepared as NonNullable<typeof prepared>, 'orivon-sdk pack', TABLE)).toEqual([problem(words.PROJECT_FILE, words.projectOrivon('v9.9.9', TABLE.map((entry) => entry.orivonVersion ?? entry.commit.slice(0, 9))))])
   })
 
   it('says it in the words of the SDK, once for one problem and once for several', () => {
@@ -60,7 +60,7 @@ describe('pack and listing refuse what check refuses', () => {
     const root = await hashed([{ ...NAMES, namespaces: ['.-bad'] }])
     const ran = await run(root, NO_ENV, 'pack')
     expect(ran).toEqual({ code: 1, out: [refusal(1, 'orivon-sdk pack')], err: [] })
-    expect(existsSync(join(root, 'out'))).toBe(false)
+    expect(existsSync(join(root, '.orivon'))).toBe(false)
     const checked = await run(root, NO_ENV, 'check')
     expect(checked.code).toBe(1)
     expect(checked.out[0]).toContain(words.namespaceUnroutable('integrations[0].namespaces[0]', '.-bad'))
@@ -70,7 +70,7 @@ describe('pack and listing refuse what check refuses', () => {
     const root = await hashed([{ ...NAMES, namespaces: ['.-bad'] }])
     const ran = await run(root, NO_ENV, 'listing')
     expect(ran).toEqual({ code: 1, out: [refusal(1, 'orivon-sdk listing')], err: [] })
-    expect(existsSync(join(root, 'out'))).toBe(false)
+    expect(existsSync(join(root, '.orivon'))).toBe(false)
   })
 
   it('both go on for a project whose only finding is a warning, and listing goes on after a pack that was good', async () => {
@@ -79,16 +79,16 @@ describe('pack and listing refuse what check refuses', () => {
     expect(packed.code, packed.out.join('\n')).toBe(0)
     const listed = await run(root, NO_ENV, 'listing')
     expect(listed.code, listed.out.join('\n')).toBe(0)
-    expect(readFileSync(join(root, 'out', 'pack.json'), 'utf8')).toContain('"cid"')
+    expect(readFileSync(join(root, '.orivon', 'pack.json'), 'utf8')).toContain('"cid"')
   })
 
   it('refuse a project whose target this SDK holds no entry for, with the project file\'s own line', async () => {
-    const root = await hashed([NAMES], { sdk: 1, orivon: 'v9.9.9', listing: LISTING })
+    const root = await hashed([NAMES], { site: 'site', orivon: 'v9.9.9', listing: LISTING })
     for (const command of ['pack', 'listing']) {
       const ran = await run(root, NO_ENV, command)
       expect(ran.code, command).toBe(1)
       expect(ran.out, command).toHaveLength(1)
-      expect(ran.out[0], command).toContain(`problem ${words.CONFIG_FILE}: orivon names "v9.9.9"`)
+      expect(ran.out[0], command).toContain(`problem ${words.PROJECT_FILE}: orivon names "v9.9.9"`)
     }
   })
 

@@ -9,9 +9,9 @@ For a developer about to open a Web3site in Orivon: what `orivon-sdk check` says
 | [A server the manifest does not declare](#a-server-the-manifest-does-not-declare) | `loads from the server` |
 | [A file a page loads that the folder lacks](#a-file-a-page-loads-that-the-folder-lacks) | `no such file is there` |
 | [A page with no visitor page](#a-page-with-no-visitor-page) | `has no visitor page` |
-| [A build that is stale](#a-build-that-is-stale) | `out/build.json` |
+| [A build that is stale](#a-build-that-is-stale) | `.orivon/build.json` |
 
-Everything here holds for the Orivon this SDK version is synced to. `check` reads the site folder (`site/`, or `<out>/site` when `orivon-sdk.json` has a `build`) the way that Orivon reads an installed site, so each line names a thing Orivon would refuse or ignore, before you open the site there. It prints one line for each finding, then a summary and a closing line, and exits 1 when there is a problem:
+Everything here holds for the Orivon this SDK version is synced to. `check` reads the site folder (`site/`, or `<out>` when `orivon.json` has a `build`) the way that Orivon reads an installed site, so each line names a thing Orivon would refuse or ignore, before you open the site there. It prints one line for each finding, then a summary and a closing line, and exits 1 when there is a problem:
 
 ```
 the manifest, the files and the capability keys checked · 2 problems, 0 warnings
@@ -66,7 +66,7 @@ A script or a style sheet whose address leads to a file the folder does not hold
 ## A page with no visitor page
 
 ```
-hint index.html: has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script> in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the five files of the gate/ folder of @orivon/site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon-sdk.json says you want none
+hint index.html: has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script> in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the five files of the gate/ folder of @orivon/site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon.json says you want none
 ```
 
 Only for a project with no `build` and no integration, since `build` places the visitor page itself. Add what the line says, or set `"gate": "off"`. What the page shows a visitor, and the `gate` key, are in [the visitor page](visitor-page.md).
@@ -74,12 +74,12 @@ Only for a project with no `build` and no integration, since `build` places the 
 ## A build that is stale
 
 ```
-problem out/build.json: is missing, so nothing says the site folder was built from this project as it stands: run orivon-sdk build first
-problem out/build.json: the manifest source orivon.json changed since orivon-sdk build made the site folder: run orivon-sdk build again
-problem out/build.json: says the last orivon-sdk build put the site folder in place and did not finish: run orivon-sdk build again
+problem .orivon/build.json: is missing, so nothing says the out folder was built from this project as it stands: run orivon-sdk build first
+problem .orivon/build.json: the manifest from orivon.json and package.json changed since orivon-sdk build made the out folder: run orivon-sdk build again
+problem .orivon/build.json: says the last orivon-sdk build put the out folder in place and did not finish: run orivon-sdk build again
 ```
 
-A project with a `build` is read through the record `build` wrote, and `check` stops at this line, with no other finding and exit 1, when the record is missing, did not finish, or no longer matches the manifest source, the output folder or the visitor page's settings. Run `orivon-sdk build`. [cli-site.md](cli-site.md#a-site-that-was-not-built-from-this-project) lists what the record holds.
+A project with a `build` is read through the record `build` wrote, and `check` stops at this line, with no other finding and exit 1, when the record is missing, did not finish, or no longer matches the manifest, the output folder or the visitor page's settings. Run `orivon-sdk build`. [cli-site.md](cli-site.md#a-site-that-was-not-built-from-this-project) lists what the record holds.
 
 ## What `build` fixes by itself
 

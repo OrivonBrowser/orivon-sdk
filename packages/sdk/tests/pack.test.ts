@@ -32,7 +32,7 @@ async function packed (root: string, ...flags: string[]): Promise<Ran> {
   return run(root, NO_KUBO, 'pack', ...flags)
 }
 
-const summaryOf = (root: string): Record<string, unknown> => JSON.parse(readFileSync(join(root, 'out', 'pack.json'), 'utf8')) as Record<string, unknown>
+const summaryOf = (root: string): Record<string, unknown> => JSON.parse(readFileSync(join(root, '.orivon', 'pack.json'), 'utf8')) as Record<string, unknown>
 
 describe('pack and the CIDs Kubo computes', () => {
   it('gives the frozen site the CID Kubo gave it, and prints the lines a publisher needs', async () => {
@@ -41,18 +41,18 @@ describe('pack and the CIDs Kubo computes', () => {
     expect(ran.err).toEqual([])
     expect(ran.code).toBe(0)
     expect(ran.out.slice(1)).toEqual([words.packCid(FROZEN.cid), words.packPkgHash(FROZEN.hash), words.KEEP_REMINDER])
-    expect(ran.out[0]).toMatch(/^car out\/com\.example\.frozen-1\.0\.0\.car · 4 files · 6 blocks · \d+ bytes$/)
+    expect(ran.out[0]).toMatch(/^car \.orivon\/com\.example\.frozen-1\.0\.0\.car · 4 files · 6 blocks · \d+ bytes$/)
     expect(words.KEEP_REMINDER).toBe('Keep this bundle pinned where it stays reachable: the Store hides a listing whose files it cannot fetch.')
   })
 
-  it('writes out/pack.json with the CID, the CAR, the bundle hash, the files, their bytes and the SDK', async () => {
+  it('writes .orivon/pack.json with the CID, the CAR, the bundle hash, the files, their bytes and the SDK', async () => {
     const root = frozenCopy()
     await run(root, NO_KUBO, 'pack')
     const site = join(root, 'site')
     const sizes = ['.well-known/orivon.json', '.well-known/orivon-ddoc.json', 'index.html', 'app.js'].map((path) => readFileSync(join(site, path)).length)
     expect(summaryOf(root)).toEqual({
       cid: FROZEN.cid,
-      car: 'out/com.example.frozen-1.0.0.car',
+      car: '.orivon/com.example.frozen-1.0.0.car',
       bundleHash: FROZEN.hash,
       files: FROZEN.files,
       bytes: sizes.reduce((total, size) => total + size, 0),
@@ -64,7 +64,7 @@ describe('pack and the CIDs Kubo computes', () => {
     const root = project(nestedFiles())
     const ran = await packed(root)
     expect(ran.out.slice(1, 3)).toEqual([words.packCid(NESTED.cid), words.packPkgHash(NESTED.hash)])
-    expect(summaryOf(root)).toMatchObject({ cid: NESTED.cid, bundleHash: NESTED.hash, files: NESTED.files, car: 'out/com.example.nested-2.1.0.car' })
+    expect(summaryOf(root)).toMatchObject({ cid: NESTED.cid, bundleHash: NESTED.hash, files: NESTED.files, car: '.orivon/com.example.nested-2.1.0.car' })
   })
 
   it('gives a folder too large for one directory block the CID Kubo gave it', async () => {
@@ -79,7 +79,7 @@ describe('pack and the CIDs Kubo computes', () => {
   it('writes the same CAR bytes on every run, a CAR whose only root is the CID and whose every block hashes to its CID', async () => {
     const root = project(nestedFiles())
     await packed(root)
-    const car = join(root, 'out', 'com.example.nested-2.1.0.car')
+    const car = join(root, '.orivon', 'com.example.nested-2.1.0.car')
     const first = readFileSync(car)
     await run(root, NO_KUBO, 'pack')
     expect(readFileSync(car).equals(first)).toBe(true)
@@ -101,7 +101,7 @@ describe('pack refuses before it packs', () => {
     const ran = await run(root, NO_KUBO, 'pack')
     expect(ran.code).toBe(1)
     expect(ran.out).toEqual([`problem ${MANIFEST}: ${words.assetsStale}`, `problem .well-known/orivon-ddoc.json: ${words.ddocMissing}`, `problem ${MANIFEST}: ${words.packNeedsHash}`])
-    expect(existsSync(join(root, 'out'))).toBe(false)
+    expect(existsSync(join(root, '.orivon'))).toBe(false)
   })
 
   it('refuses a folder changed after hash ran, naming the stale ddoc', async () => {
@@ -109,7 +109,7 @@ describe('pack refuses before it packs', () => {
     writeFileSync(join(root, 'site', 'app.js'), 'console.log("changed")\n')
     const ran = await run(root, NO_KUBO, 'pack')
     expect(ran.out).toEqual([`problem .well-known/orivon-ddoc.json: ${words.ddocStale}`, `problem ${MANIFEST}: ${words.packNeedsHash}`])
-    expect(existsSync(join(root, 'out'))).toBe(false)
+    expect(existsSync(join(root, '.orivon'))).toBe(false)
   })
 
   it('refuses an id or a version that cannot name a file, and says which is missing', async () => {
@@ -120,7 +120,7 @@ describe('pack refuses before it packs', () => {
   })
 
   it('does not go on when the project file or the manifest has problems', async () => {
-    expect((await run(temporary(), NO_KUBO, 'pack')).out).toEqual([`problem orivon-sdk.json: ${words.configMissing()}`])
+    expect((await run(temporary(), NO_KUBO, 'pack')).out).toEqual([`problem orivon.json: ${words.projectNoFile}`])
   })
 })
 
@@ -139,7 +139,7 @@ describe('pack --kubo', () => {
     const ran = await run(root, NO_KUBO, 'pack', '--kubo')
     expect(ran.code).toBe(0)
     expect(ran.out).toContain(`warning ${MANIFEST}: ${words.kuboMissing}`)
-    expect(existsSync(join(root, 'out', 'pack.json'))).toBe(true)
+    expect(existsSync(join(root, '.orivon', 'pack.json'))).toBe(true)
   })
 
   it.skipIf(!KUBO)('agrees with the real Kubo on the frozen site and on a nested one, whatever dot-files lie beside the files', async () => {
@@ -158,7 +158,7 @@ describe('pack --kubo', () => {
     const ran = await run(root, fakeIpfs(`echo ${other}`), 'pack', '--kubo')
     expect(ran.code).toBe(1)
     expect(ran.out).toEqual([`problem ${MANIFEST}: ${words.kuboDiffers(other, FROZEN.cid)}`])
-    expect(existsSync(join(root, 'out'))).toBe(false)
+    expect(existsSync(join(root, '.orivon'))).toBe(false)
   })
 
   it.skipIf(process.platform === 'win32')('treats an ipfs that fails, or prints no CID, as a problem naming why', async () => {

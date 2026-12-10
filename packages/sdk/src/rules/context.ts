@@ -1,13 +1,13 @@
-// What a rule is given: the manifest, the folder it describes, the project file and the Orivon it is checked against.
+// What a rule is given: the manifest, the folder it describes, the settings of the project file and the Orivon it is checked against.
 import type { CompatEntry } from '../compat.ts'
-import type { Config } from '../config.ts'
 import type { Fields } from '../findings.ts'
+import type { ProjectSettings } from '../project.ts'
 import type { Site } from '../site.ts'
 
 export interface Context {
   manifest: Fields
   site: Site
-  config: Config
+  config: ProjectSettings
   target: CompatEntry
   /** Every entry of the compatibility table, the target among them. */
   entries: readonly CompatEntry[]

@@ -1,6 +1,6 @@
 ---
 name: orivon-web3site
-description: Use when a developer has a project built with a framework (Vite, SvelteKit, Next.js, Nuxt, Astro, Angular, React Router, Create React App, Parcel) or plain HTML and wants it to run in Orivon as a Web3site, when running `orivon-sdk` in such a project (init, dev, build, check, preview, pack, hash, doctor), when editing `orivon-sdk.json`, `orivon.json` or the framework's own configuration for Orivon, when a `build`, `check` or `preview` line about scripts, addresses, routes or the visitor page has to be read, and when a built site is prepared for an address people can open.
+description: Use when a developer has a project built with a framework (Vite, SvelteKit, Next.js, Nuxt, Astro, Angular, React Router, Create React App, Parcel) or plain HTML and wants it to run in Orivon as a Web3site, when running `orivon-sdk` in such a project (init, dev, build, check, preview, pack, hash, doctor), when editing `orivon.json` or the framework's own configuration for Orivon, when a `build`, `check` or `preview` line about scripts, addresses, routes or the visitor page has to be read, and when a built site is prepared for an address people can open.
 ---
 
 # Taking a framework project to Orivon as a Web3site
@@ -13,7 +13,7 @@ A Web3site is the files of a site that Orivon runs from a folder, with a manifes
 - **Grants are the person's.** A page declares a capability in the manifest and asks for it with `orivon.app.requestGrant` when the person presses something that needs it. The answer can be no, and can change later in Settings.
 - **No inline script once installed.** An installed site's pages run scripts from the site's own files only: no `<script>` with text, no `on...=` attribute, no `javascript:` address, no script of another host. `build` moves the first two into files; the rest are yours to remove. An `on...=` attribute is moved into one file in the head, which sets it as the event handler of its element as the page reads it (the attribute is gone: `removeAttribute` takes nothing off). One inside a `<template>` is moved as any, and a copy a script puts in the page runs it (in a shadow tree, only for an event that leaves it). One inside a `<template shadowrootmode>`, or in markup a script writes at run time (`innerHTML`, `insertAdjacentHTML`), is moved by nothing and will not run: `build` warns of the first and no tool can see the second, so set those handlers with `addEventListener`; `docs/site-policy.md` lists what runs and what `build` leaves, and `docs/site-dev.md` what no tool sees.
 - **Addresses.** Orivon, `preview`, `dev`, a name and a subdomain gateway serve a site at the root of an address, where the addresses Vite, Next.js, Nuxt and Astro write with no setting, from the root, find their files at every depth and a history router needs no setting. Only a path such as a gateway's `/ipfs/<cid>/` needs relative ones, and they cost. A route of two parts does not load, and for Next.js and Astro neither does a page in a folder: the page is blank in Orivon when typed or reloaded. `init` prints no setting for addresses: apply one only for a site that must open under a path and has neither, from the row of its framework in `docs/site-frameworks.md`; [traps-addresses.md](traps-addresses.md) has the rows.
-- **The visitor page.** A visitor whose browser is not Orivon is told what the site needs and can open it in Orivon, download Orivon or go on. `build` places it on every page; `gate` in `orivon-sdk.json` sets it.
+- **The visitor page.** A visitor whose browser is not Orivon is told what the site needs and can open it in Orivon, download Orivon or go on. `build` places it on every page; `gate` in `orivon.json` sets it.
 
 ## The commands
 
@@ -21,8 +21,8 @@ Run them in the project's folder, in this order: `orivon-sdk init` once; `dev` w
 
 ## The rules that bite
 
-1. Edit the project, never `<out>/site`: the next `build` replaces that folder.
-2. `build` again after every change to the source, the manifest source or `orivon-sdk.json`: `check`, `hash`, `pack` and `preview` refuse a site folder that is not the build of the project as it stands.
+1. Edit the project, never `dist/`: the next `build` replaces that folder.
+2. `build` again after every change to the source or to `orivon.json`: `check`, `hash`, `pack` and `preview` refuse a site folder that is not the build of the project as it stands.
 3. `init` edits no file the framework owns. Apply what makes the framework write a static site (Next.js, Nuxt, SvelteKit and React Router print it, in the line that starts `For a static site`), then build. Apply a setting for addresses only for a site that must open under a path.
 4. Open the site in Orivon through `dev` or `preview`, never at the framework's own output or dev address: those pages are not fitted, so an inline script of theirs stops once the person accepts the site.
 5. Never edit `assets[]`, the ddoc or a file of `orivon-gate/` by hand.

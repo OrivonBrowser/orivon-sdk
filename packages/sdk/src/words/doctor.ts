@@ -45,7 +45,7 @@ export const doctorVisitorDiffers = (folder: string, differ: readonly string[], 
   ]
   return `${folder}/: ${said.join(' and ')}: ${built ? 'run orivon-sdk build again' : 'copy the five files again from the gate/ folder of @orivon/site'}`
 }
-export const doctorOut = 'out folder'
+export const doctorOut = 'working folder'
 export const doctorOutOk = (path: string): string => `${path} can be written`
 export const doctorOutFail = (path: string, reason: string): string => `${path} cannot be written: ${reason}`
 export const doctorSummary = (checks: number, warnings: number, failures: number): string => `${counted(checks, 'check')}, ${counted(warnings, 'warning')}, ${counted(failures, 'failure')}`

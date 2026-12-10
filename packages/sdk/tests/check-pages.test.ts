@@ -4,9 +4,12 @@ import { cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } fr
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { RECORD_FILE, digestOf, recordText } from '../src/bundle/build-record.ts'
+import { sourceDigest } from '../src/bundle/build-source.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { fitTree } from '../src/bundle/tree.ts'
 import { loadCompat } from '../src/compat.ts'
+import { loadProject } from '../src/project.ts'
+import type { Project } from '../src/project.ts'
 import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { run, temporary } from './bundle-support.ts'
@@ -19,20 +22,20 @@ const MANIFEST = { orivonApiVersion: 0, id: 'com.example.pages', name: 'Pages', 
 
 /**
  * A project whose site folder is a copy of the committed tree `name`, with a manifest beside it. With `build`, it is a project
- * a build made the site folder of and whose output folder was not kept: the manifest source and the record of that build are
+ * a build made the site folder of and whose output folder was not kept: orivon.json and the record of that build are
  * there, so `check` reads the site folder as the one that build wrote.
  */
 function projectOf (name: string, assets: string[] = [], build = false): { root: string, site: string } {
   const root = temporary()
-  const site = join(root, build ? 'out/site' : 'site')
+  const site = join(root, build ? 'dist' : 'site')
   cpSync(join(FIXTURES, 'site-outputs', name), site, { recursive: true })
   mkdirSync(join(site, '.well-known'), { recursive: true })
   writeFileSync(join(site, '.well-known/orivon.json'), JSON.stringify({ ...MANIFEST, assets }))
-  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify(build ? { sdk: 1, build: { command: 'npm run build', output: 'dist' }, gate: 'off' } : { sdk: 1, gate: 'off' }))
+  writeFileSync(join(root, 'orivon.json'), JSON.stringify(build ? { build: { command: 'npm run build', output: 'build' }, gate: 'off', ...MANIFEST } : { site: 'site', gate: 'off' }))
   if (build) {
-    const source = Buffer.from(JSON.stringify(MANIFEST))
-    writeFileSync(join(root, 'orivon.json'), source)
-    writeFileSync(join(root, 'out', RECORD_FILE), recordText({ sdk: SDK_VERSION, manifest: digestOf(source), output: digestOf(Buffer.from('')), gate: { mode: 'off' }, site: `sha256:${'0'.repeat(64)}` }))
+    mkdirSync(join(root, '.orivon'))
+    const manifest = sourceDigest(loadProject(root).project as Project)
+    writeFileSync(join(root, '.orivon', RECORD_FILE), recordText({ sdk: SDK_VERSION, out: 'dist', manifest, output: digestOf(Buffer.from('')), gate: { mode: 'off' }, site: `sha256:${'0'.repeat(64)}`, written: digestOf(Buffer.from('')) }))
   }
   return { root, site }
 }
