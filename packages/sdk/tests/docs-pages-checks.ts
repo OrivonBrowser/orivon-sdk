@@ -98,13 +98,16 @@ export async function compilerIssues (dir: string, file: string, text: string): 
   return checkedAs(join(dir, name), script, { noEmit: true, strict: true, skipLibCheck: true, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022, lib: ['lib.es2022.d.ts', 'lib.dom.d.ts'], allowJs: true, checkJs: language === 'js' })
 }
 
-/** What the compiler says about `code` as a module in which `orivon` is the contracts' `Orivon` and the names a page's examples leave to the reader are declared. */
-export async function snippetIssues (code: string): Promise<string[]> {
+/**
+ * What the compiler says about `code` as a module in which the names a page's examples leave to the reader are declared and `orivon` is
+ * the contracts' `Orivon`, or, with `packageGlobals`, whatever the `orivon-sdk` package declares for it.
+ */
+export async function snippetIssues (code: string, options: { packageGlobals?: boolean } = {}): Promise<string[]> {
   const ts: Typescript = (await import('typescript')).default
   const contracts = join(REPO_ROOT, 'packages/contracts/src/index.ts')
+  const head = options.packageGlobals === true ? [`/// <reference path="${orivonSdkFile('./globals')}" />`, 'export {}'] : [`import type { Orivon } from '${contracts}'`, 'declare const orivon: Orivon']
   const prelude = [
-    `import type { Orivon } from '${contracts}'`,
-    'declare const orivon: Orivon',
+    ...head,
     'declare const cid: string',
     'declare const onionAddress: string',
     'declare const torIntegration: object',
@@ -242,12 +245,17 @@ export function reportMemberRows (place: string, report: string): void {
   }
 }
 
+/** The file a subpath of the `orivon-sdk` package's `exports` names (`.`, `./next`, `./globals`), its types file for a subpath with no code; throws while the package is not there. */
+export function orivonSdkFile (subpath: string): string {
+  const root = join(REPO_ROOT, 'packages/orivon-sdk')
+  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { exports?: Record<string, unknown> }
+  const entry = manifest.exports?.[subpath]
+  const file = typeof entry === 'string' ? entry : ((entry as Record<string, unknown> | undefined)?.['default'] ?? (entry as Record<string, unknown> | undefined)?.['import'] ?? (entry as Record<string, unknown> | undefined)?.['types'])
+  if (typeof file !== 'string') throw new Error(`the orivon-sdk package exports nothing at ${subpath}`)
+  return join(root, file)
+}
+
 /** What the `orivon-sdk` package exports at its root, imported from its folder; throws while the package is not there. */
 export async function orivonSdkExports (): Promise<Record<string, unknown>> {
-  const root = join(REPO_ROOT, 'packages/orivon-sdk')
-  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { exports?: unknown, main?: string }
-  const at = (manifest.exports as Record<string, unknown> | string | undefined)
-  const entry = typeof at === 'string' ? at : (typeof at?.['.'] === 'string' ? at['.'] : (at?.['.'] as Record<string, string> | undefined)?.['import'] ?? (at?.['.'] as Record<string, string> | undefined)?.['default']) ?? manifest.main
-  if (typeof entry !== 'string') throw new Error('the orivon-sdk package names no entry')
-  return await import(pathToFileURL(join(root, entry)).href) as Record<string, unknown>
+  return await import(pathToFileURL(orivonSdkFile('.')).href) as Record<string, unknown>
 }

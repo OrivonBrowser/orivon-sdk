@@ -1,12 +1,12 @@
 // docs/build/frameworks.mdx held to the SDK: each setting row is present in the template `init` writes for its framework, each
 // block of code is what that template holds and compiles, and each row of "Other frameworks" is a row the SDK knows.
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { ADAPTER_ROWS } from '../src/adapters/index.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
-import { compilerIssues } from './docs-pages-checks.ts'
+import { compilerIssues, orivonSdkFile } from './docs-pages-checks.ts'
 import { at, detected, fails, holds, pageOf, plainSite, rowAt, runCli, templateText, treeOf, writeFolder } from './docs-pages-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -97,10 +97,9 @@ describe('Next.js', () => {
     expect(await compilerIssues(writeFolder({}), 'next.config.ts', config.body)).toEqual([])
   })
 
-  fails(`${at(config)} orivon-sdk exports withOrivon from orivon-sdk/next`, () => {
-    const manifest = JSON.parse(readFileSync(join(REPO_ROOT, 'packages/orivon-sdk/package.json'), 'utf8')) as { exports?: Record<string, unknown> }
-    expect(manifest.exports).toHaveProperty(['./next'])
-    expect(readFileSync(join(REPO_ROOT, 'packages/orivon-sdk/src/next.ts'), 'utf8')).toMatch(/export (?:function|const) withOrivon\b/)
+  fails(`${at(config)} orivon-sdk exports withOrivon from orivon-sdk/next`, async () => {
+    const next = await import(pathToFileURL(orivonSdkFile('./next')).href) as Record<string, unknown>
+    expect(next['withOrivon']).toBeTypeOf('function')
   })
 })
 

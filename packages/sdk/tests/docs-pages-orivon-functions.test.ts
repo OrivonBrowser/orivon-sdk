@@ -46,11 +46,9 @@ describe('the six functions', () => {
     })
   }
 
-  fails(`${at(table)} orivon-sdk brings the types: its package declares \`orivon\` as a global that is always there, with all six functions`, () => {
-    const manifest = JSON.parse(readFileSync(join(REPO_ROOT, 'packages/orivon-sdk/package.json'), 'utf8')) as { types?: string }
-    const declaration = readFileSync(join(REPO_ROOT, 'packages/orivon-sdk', manifest.types ?? 'index.d.ts'), 'utf8')
-    expect(declaration).toMatch(/var orivon: Orivon\b(?! \| undefined)/)
-    expect([...interfaceMembers('Orivon').keys()]).toEqual(expect.arrayContaining(Object.keys(CALLS)))
+  fails(`${at(table)} orivon-sdk brings the types: with them every example of the page type-checks as written, \`orivon\` always there`, async () => {
+    const sections = page.fences.filter((fence) => fence.lang === 'ts').map((fence) => `{\n${fence.body.replace(/^import .*\n+/gm, '')}\n}`)
+    expect(await snippetIssues(sections.join('\n'), { packageGlobals: true })).toEqual([])
   })
 })
 

@@ -216,7 +216,7 @@ describe('isOrivon', () => {
 
   fails(`${at(snippet)} isOrivon answers true where the page has \`orivon\``, async () => {
     const holder = globalThis as { orivon?: object }
-    holder.orivon = {}
+    holder.orivon = { version: 0 }
     try {
       expect(((await orivonSdkExports())['isOrivon'] as () => boolean)()).toBe(true)
     } finally {
