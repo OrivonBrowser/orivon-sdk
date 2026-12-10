@@ -10,10 +10,8 @@ import { nextAdapter } from '../src/adapters/next.ts'
 import { staticAdapter } from '../src/adapters/static.ts'
 import { viteAdapter } from '../src/adapters/vite.ts'
 import { webpackAdapter } from '../src/adapters/webpack.ts'
-import type { OwnBundleInput, OwnBundler } from '../src/bundle/own-bundler.ts'
 import { detect } from '../src/detect/index.ts'
 import type { Detection, Use } from '../src/detect/types.ts'
-import { assemblePort } from '../src/electron/assemble.ts'
 import type { BootConfig } from '../src/electron/boot-config.ts'
 import type { Project } from '../src/project.ts'
 import { supportReport } from '../src/report/support.ts'
@@ -52,18 +50,18 @@ const SUPPORT: SupportTable = {
 const BOOT: BootConfig = {
   schema: 1,
   runtime: 'orivon-electron/runtime.0123abcd.js',
-  main: 'orivon-electron/main.0123abcd.js',
+  main: { url: 'orivon-electron/main.0123abcd.js', format: 'iife' },
   preload: null,
-  pages: [{ path: 'index.html', hidden: false }],
+  pages: [{ path: 'index.html', hidden: false, require: false }],
   processes: {},
+  dev: false,
   files: null,
-  identity: { electron: '44.0.0', chrome: '140.0.0.0', identify: true },
+  identity: { electron: '44.0.0', chrome: '', identify: true },
   appPath: '/orivon/app/.orivon/install/app',
   mainDirname: '/orivon/app/.orivon/install/app'
 }
 
 const CONTEXT: AdapterContext = { project: PROJECT, mode: 'start', shim: '/shim', log: () => undefined }
-const BUNDLER: OwnBundler = { bundle: (input: OwnBundleInput) => Promise.reject(new Error(`unused ${input.role}`)), close: () => Promise.resolve() }
 
 /** Every function of these files that is not built, with the call that proves it and the error it throws. */
 const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
@@ -73,7 +71,6 @@ const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
   ['webpack adapter: not built', () => webpackAdapter.build(CONTEXT)],
   ['esbuild adapter: not built', () => esbuildAdapter.start(CONTEXT)],
   ['esbuild adapter: not built', () => esbuildAdapter.build(CONTEXT)],
-  ['assemblePort: not built', () => assemblePort({ project: PROJECT, rawDir: '/work/site/.orivon/raw', bundle: BUNDLER })],
   ['supportReport: not built', () => supportReport([USE], SUPPORT)]
 ]
 

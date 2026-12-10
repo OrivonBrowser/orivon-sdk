@@ -1,0 +1,8 @@
+{
+  "name": "Toy notes",
+  "electron": {
+    "main": "main.js",
+    "preload": "preload.js",
+    "page": "index.html"
+  }
+}
