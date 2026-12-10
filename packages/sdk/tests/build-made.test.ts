@@ -5,7 +5,9 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { staleBuild } from '../src/bundle/build-record.ts'
+import { supportReportLines } from '../src/commands/site-report.ts'
 import { problem } from '../src/findings.ts'
+import { detectionOf } from '../src/manifest/compose.ts'
 import { loadProject } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
@@ -36,7 +38,10 @@ describe.skipIf(!existsSync(VITE))('build in a project its framework builds', ()
     expect(built.err).toEqual([])
     expect(built.code).toBe(0)
     expect(built.out.slice(0, 3)).toEqual(['Permissions', expect.stringMatching(/^ {2}fs +keep files in a private folder +src\/main\.js:1$/), expect.stringMatching(/^ {2}net\.tcp\.listen\.local 8080 +accept connections on this device +src\/main\.js:5$/)])
-    expect(built.out[3]).toMatch(/^> Vite \d+\.\d+\.\d+\S* build$/)
+    const report = supportReportLines(await detectionOf(loadProject(root).project as Project))
+    expect(report.length).toBeGreaterThan(0)
+    expect(built.out.slice(3, 3 + report.length)).toEqual(report)
+    expect(built.out[3 + report.length]).toMatch(/^> Vite \d+\.\d+\.\d+\S* build$/)
     expect(built.out).toContainEqual(expect.stringMatching(/^Copied \.orivon\/raw to dist: \d+ files$/))
     expect(existsSync(join(root, 'dist/index.html'))).toBe(true)
     const manifest = JSON.parse(readFileSync(join(root, 'dist/.well-known/orivon.json'), 'utf8')) as Record<string, unknown>

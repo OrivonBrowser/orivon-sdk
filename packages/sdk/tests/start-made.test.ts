@@ -6,7 +6,11 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { AdapterFailure } from '../src/adapters/failure.ts'
 import type { Adapter } from '../src/adapters/types.ts'
+import { supportReportLines } from '../src/commands/site-report.ts'
 import { problem } from '../src/findings.ts'
+import { detectionOf } from '../src/manifest/compose.ts'
+import { loadProject } from '../src/project.ts'
+import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { folderOf } from './adapter-support.ts'
 import { listens, start } from './dev-site-support.ts'
@@ -16,6 +20,9 @@ const KEEPS_FILES = "import { writeFile } from 'node:fs/promises'\nawait writeFi
 const LISTENS_TOO = `${KEEPS_FILES}import http from 'node:http'\nhttp.createServer().listen(8080)\n`
 const FS_ROW = /^ {2}fs +keep files in a private folder +main\.js:1$/
 const LISTEN_ROW = /^ {2}net\.tcp\.listen\.local 8080 +accept connections on this device +main\.js:4$/
+
+/** The lines of the Node and Electron support report for the project in `root`, as `start` prints them after its Permissions block. */
+const reportOf = async (root: string): Promise<string[]> => supportReportLines(await detectionOf(loadProject(root).project as Project))
 
 const site = (main = KEEPS_FILES): string => folderOf({
   'orivon.json': '{ "framework": "html" }',
@@ -71,7 +78,9 @@ describe('start in a project its framework serves', () => {
     const ready = words.startReady(`http://127.0.0.1:${String(run.port)}`)
     expect(ready).toMatch(/^Web3site ready: open http:\/\/127\.0\.0\.1:\d+ in Orivon$/)
     expect(await run.line((line) => line === ready)).toBe(ready)
-    expect(run.out).toEqual(['Permissions', expect.stringMatching(FS_ROW), ready])
+    const report = await reportOf(root)
+    expect(report.length).toBeGreaterThan(0)
+    expect(run.out).toEqual(['Permissions', expect.stringMatching(FS_ROW), ...report, ready])
     expect(adapter.asked).toEqual([`start ${root} shim`])
     const page = await fetch(`http://127.0.0.1:${String(run.port)}/`)
     expect(page.status).toBe(200)
