@@ -9,7 +9,7 @@ import vm from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
 import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes, visitorNoscript, visitorOptions, visitorTags } from '../src/bundle/visitor.ts'
-import { GATES, parseConfig } from '../src/config.ts'
+import { GATES, parseProjectText } from '../src/project.ts'
 import * as words from '../src/words.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
@@ -144,9 +144,9 @@ describe('visitor-page.md, the modes', () => {
     const text = await page()
     for (const mode of GATES) expect(text, mode).toContain(`| **\`${mode}\`** |`)
     expect(visitorOptions({ mode: 'off' })).toEqual({})
-    const bare = parseConfig('{ "sdk": 1, "gate": "card" }')
+    const bare = parseProjectText('{ "gate": "card" }')
     expect(bare.findings).toEqual([])
-    expect(bare.config?.gate).toBe('card')
+    expect(bare.settings?.gate).toBe('card')
     expect(text).toContain('`gate` is a mode as a bare word (`"gate": "card"`)')
   })
 
@@ -180,10 +180,10 @@ describe('visitor-page.md, address and mount', () => {
 
   it('shows project files the project file\'s own reader accepts with no finding, and each gate they carry', async () => {
     const text = await page()
-    const files = [...text.matchAll(/```json\n(\{ "sdk": 1[^\n]*\})\n```/g)].map((match) => match[1] as string)
+    const files = [...text.matchAll(/```json\n(\{ "build"[^\n]*\})\n```/g)].map((match) => match[1] as string)
     expect(files.length).toBeGreaterThanOrEqual(2)
-    for (const file of files) expect(parseConfig(file).findings.map((finding) => finding.what), file).toEqual([])
-    const gates = files.map((file) => parseConfig(file).config?.gate)
+    for (const file of files) expect(parseProjectText(file).findings.map((finding) => finding.what), file).toEqual([])
+    const gates = files.map((file) => parseProjectText(file).settings?.gate)
     expect(gates).toContainEqual({ mode: 'page', address: 'mysite.eth' })
     expect(gates).toContainEqual({ address: 'mysite.eth', mount: '/repo' })
   })
@@ -199,11 +199,11 @@ describe('visitor-page.md, address and mount', () => {
   })
 
   it('refuses an address with a path or an https address, and a mount that is no path, as the page would', () => {
-    const refused = (gate: string): string[] => parseConfig(`{ "sdk": 1, "gate": ${gate} }`).findings.map((finding) => finding.what)
-    expect(refused('{ "address": "mysite.eth/about" }')).toEqual([words.configGateAddress('mysite.eth/about')])
-    expect(refused('{ "address": "https://mysite.eth" }')).toEqual([words.configGateAddress('https://mysite.eth')])
-    expect(refused('{ "mount": "repo" }')).toEqual([words.configGateMount('repo')])
-    expect(refused('{ "mount": "/repo?x=1" }')).toEqual([words.configGateMount('/repo?x=1')])
+    const refused = (gate: string): string[] => parseProjectText(`{ "gate": ${gate} }`).findings.map((finding) => finding.what)
+    expect(refused('{ "address": "mysite.eth/about" }')).toEqual([words.projectGateAddress('mysite.eth/about')])
+    expect(refused('{ "address": "https://mysite.eth" }')).toEqual([words.projectGateAddress('https://mysite.eth')])
+    expect(refused('{ "mount": "repo" }')).toEqual([words.projectGateMount('repo')])
+    expect(refused('{ "mount": "/repo?x=1" }')).toEqual([words.projectGateMount('/repo?x=1')])
   })
 
   it('says that check hints a project with a build and no address, in the words it uses', async () => {
@@ -217,7 +217,7 @@ describe('visitor-page.md, what build writes', () => {
     const text = await page()
     expect([...VISITOR_FILES]).toEqual(['core.js', 'gate.js', 'gate.css', 'orivon-mark.png', 'noscript.html'])
     for (const name of VISITOR_FILES) expect(text, name).toContain(`\`${name}\``)
-    expect(text).toContain(`<out>/site/${VISITOR_FOLDER}/`)
+    expect(text).toContain(`<out>/${VISITOR_FOLDER}/`)
     expect(text).toContain(visitorTags('', { mode: 'page', address: 'mysite.eth' }))
     expect(visitorTags('docs/', { mode: 'card' })).toBe('<script src="../orivon-gate/core.js"></script><script src="../orivon-gate/gate.js" data-mode="card"></script>')
     expect(text).toContain('one `../` before `orivon-gate` for each folder a page stands in')

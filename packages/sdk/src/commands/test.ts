@@ -10,10 +10,10 @@ import { CODE_META } from '@orivon/standards/codes'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { effectiveHosting, findTarget, knownTargets, loadCompat, nameOf } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Io } from '../main.ts'
+import { projectAt, siteOf } from '../project.ts'
 import { declaredIntegrations, readManifest } from '../manifest-read.ts'
 import { diskSite } from '../site.ts'
 import type { Site } from '../site.ts'
@@ -152,18 +152,21 @@ async function testEntry (project: Project, planned: Planned, wanted: string | u
 
 export async function run (parsed: Parsed, io: Io, table: readonly CompatEntry[] = loadCompat()): Promise<number> {
   const out = (line: string): void => io.out(line)
-  const loaded = loadConfig(io.cwd, parsed.values['config'])
-  if (loaded.config === undefined) {
-    for (const finding of loaded.findings) out(words.findingLine(finding))
+  const loaded = projectAt(io.cwd, parsed.values['config'])
+  const located = loaded.project === undefined ? undefined : siteOf(loaded.project, loaded.shown)
+  if (loaded.project === undefined || located?.site === undefined) {
+    for (const finding of located?.findings ?? loaded.findings) out(words.findingLine(finding))
     return 1
   }
-  const target = findTarget(table, loaded.config.orivon)
+  const { settings } = loaded.project
+  const target = findTarget(table, settings.orivon)
   if (target === undefined) {
-    out(words.findingLine(problem(loaded.file, words.configOrivon(loaded.config.orivon ?? '', knownTargets(table)))))
+    out(words.findingLine(problem(loaded.shown, words.projectOrivon(settings.orivon ?? '', knownTargets(table)))))
     return 1
   }
-  const site = diskSite(siteDirOf(loaded.root, loaded.config))
-  const read = readManifest(site, siteNameOf(loaded.config))
+  const siteDir = located.site.dir
+  const site = diskSite(siteDir)
+  const read = readManifest(site, located.site.name)
   if (!isFields(read.manifest)) {
     for (const finding of read.problems) out(words.findingLine(finding))
     return 1
@@ -188,7 +191,7 @@ export async function run (parsed: Parsed, io: Io, table: readonly CompatEntry[]
   const standards = siteStandards(manifestOf(integrations).integrations, (path) => site.read(path))
   for (const refused of standards.refusals) out(words.testStandardRefused(refused.id, refused.refusal))
   tally.failures += standards.refusals.length
-  const project: Project = { siteDir: siteDirOf(loaded.root, loaded.config), integrations, modules: standards.modules, target }
+  const project: Project = { siteDir, integrations, modules: standards.modules, target }
   const selected = integrations.filter((raw) => entry === undefined || raw['id'] === entry).map((raw) => plan(project, raw, String(raw['id'])))
   const wanted = parsed.values['code']
   const provided = [...new Set(selected.flatMap((planned) => planned.provides))].sort()

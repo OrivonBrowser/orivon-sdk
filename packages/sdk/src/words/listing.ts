@@ -9,7 +9,7 @@ export const LISTING_REASONS: Readonly<Record<string, string>> = {
   'not-an-object': 'The listing is not an object of fields.',
   'wrong-schema': 'The schema must be orv.store.integration/1.',
   'unknown-key': 'The listing has a field the Store does not know.',
-  'missing-key': 'A field the Store requires is missing: set it in the listing part of orivon-sdk.json.',
+  'missing-key': 'A field the Store requires is missing: set it in the listing part of orivon.json.',
   'bad-type': 'A field is not the kind of value the Store expects.',
   'bad-length': 'A text is empty or longer than the Store shows.',
   'bad-text': 'A text holds a control, direction or zero-width character, or a space at the end of a line.',

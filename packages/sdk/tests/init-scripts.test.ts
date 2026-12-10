@@ -4,8 +4,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseConfig } from '../src/config.ts'
-import type { Config } from '../src/config.ts'
+import { parseProjectText } from '../src/project.ts'
+import type { ProjectSettings } from '../src/project.ts'
 import { main } from '../src/main.ts'
 import { packageManagerOf, runScript, scriptRunning } from '../src/project-scripts.ts'
 import * as words from '../src/words.ts'
@@ -26,10 +26,10 @@ async function init (root: string, argv: string[] = []): Promise<{ code: number,
   return { code, out, err }
 }
 
-const configOf = (root: string): Config => {
-  const parsed = parseConfig(readFileSync(join(root, 'orivon-sdk.json'), 'utf8'))
+const configOf = (root: string): ProjectSettings => {
+  const parsed = parseProjectText(readFileSync(join(root, 'orivon.json'), 'utf8'))
   expect(parsed.findings).toEqual([])
-  return parsed.config as Config
+  return parsed.settings as ProjectSettings
 }
 
 describe('the package manager a project shows', () => {
@@ -143,9 +143,9 @@ describe('init in a project a framework\'s own tool made', () => {
     expect(ran.code).toBe(0)
     const config = configOf(root)
     expect(config.build?.command).toBe(`npm run ${made.build[0]}`)
-    expect(config.dev?.command).toBe(`npm run ${made.dev[0]}`)
+    expect(config.start?.command).toBe(`npm run ${made.dev[0]}`)
     expect(ran.out).toContain(words.initBuildLine(`npm run ${made.build[0]}`, config.build?.output ?? '', { name: made.build[0], runs: made.build[1] }))
-    expect(ran.out).toContain(words.initDevLine(`npm run ${made.dev[0]}`, config.dev?.url ?? '', { name: made.dev[0], runs: made.dev[1] }))
+    expect(ran.out).toContain(words.initDevLine(`npm run ${made.dev[0]}`, config.start?.url ?? '', { name: made.dev[0], runs: made.dev[1] }))
   })
 
   it('writes the run of the build script that is the project\'s own: the type check of Vite\'s React template stays in it', async () => {
@@ -153,7 +153,7 @@ describe('init in a project a framework\'s own tool made', () => {
     const ran = await init(root)
     expect(configOf(root).build).toEqual({ command: 'npm run build', output: 'dist' })
     expect(ran.out).toContain('build: npm run build writes dist (your package.json script "build", which runs vite build)')
-    expect(ran.out).toContain('dev: npm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)')
+    expect(ran.out).toContain('start: npm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)')
   })
 
   it('takes the package manager the project shows: packageManager, then the lock file, else npm', async () => {
@@ -161,13 +161,13 @@ describe('init in a project a framework\'s own tool made', () => {
     const named = projectOf({ ...pkg, packageManager: 'pnpm@9.15.0' })
     await init(named)
     expect(configOf(named).build?.command).toBe('pnpm run build')
-    expect(configOf(named).dev?.command).toBe('pnpm run dev')
+    expect(configOf(named).start?.command).toBe('pnpm run dev')
     const yarn = projectOf(pkg, ['yarn.lock'])
     await init(yarn)
     expect(configOf(yarn).build?.command).toBe('yarn run build')
     const bun = projectOf(pkg, ['bun.lock'])
     await init(bun)
-    expect(configOf(bun).dev?.command).toBe('bun run dev')
+    expect(configOf(bun).start?.command).toBe('bun run dev')
     const npm = projectOf(pkg, ['package-lock.json'])
     await init(npm)
     expect(configOf(npm).build?.command).toBe('npm run build')
@@ -177,37 +177,37 @@ describe('init in a project a framework\'s own tool made', () => {
     const usual = projectOf({ name: 'app', devDependencies: { vite: '1' }, scripts: { 'build:all': 'vite build', build: 'vite build', 'dev:lan': 'vite', start: 'vite', dev: 'vite' } })
     await init(usual)
     expect(configOf(usual).build?.command).toBe('npm run build')
-    expect(configOf(usual).dev?.command).toBe('npm run dev')
+    expect(configOf(usual).start?.command).toBe('npm run dev')
     const unusual = projectOf({ name: 'app', devDependencies: { vite: '1' }, scripts: { 'site:build': 'vite build', 'site:dev': 'vite' } })
     await init(unusual)
     expect(configOf(unusual).build?.command).toBe('npm run site:build')
-    expect(configOf(unusual).dev?.command).toBe('npm run site:dev')
+    expect(configOf(unusual).start?.command).toBe('npm run site:dev')
   })
 
   it('writes the row\'s own command, and says nothing of a script, when no script runs it as the row writes it', async () => {
     const root = projectOf({ name: 'app', devDependencies: { parcel: '2' }, scripts: { build: 'parcel build src/index.html', start: 'parcel src/index.html' } }, ['index.html'])
     const ran = await init(root)
     expect(configOf(root).build?.command).toBe('parcel build index.html')
-    expect(configOf(root).dev?.command).toBe('parcel serve index.html')
+    expect(configOf(root).start?.command).toBe('parcel serve index.html')
     expect(ran.out).toContain(words.initBuildLine('parcel build index.html', 'dist'))
     expect(ran.out.some((line) => line.includes('package.json script'))).toBe(false)
     const own = projectOf({ name: 'app', devDependencies: { parcel: '2' }, scripts: { build: 'parcel build index.html' } }, ['index.html'])
     await init(own)
     expect(configOf(own).build?.command).toBe('npm run build')
-    expect(configOf(own).dev?.command).toBe('parcel serve index.html')
+    expect(configOf(own).start?.command).toBe('parcel serve index.html')
   })
 
   it('lets --build and --dev win over both, and prints their lines as it always did', async () => {
     const root = projectOf({ name: 'app', devDependencies: { vite: '1' }, scripts: { dev: 'vite', build: 'vite build' } })
     const ran = await init(root, ['--build', 'make site', '--dev', 'make serve'])
     expect(configOf(root).build?.command).toBe('make site')
-    expect(configOf(root).dev?.command).toBe('make serve')
+    expect(configOf(root).start?.command).toBe('make serve')
     expect(ran.out).toContain(words.initBuildLine('make site', 'dist'))
     expect(ran.out).toContain(words.initDevLine('make serve', 'http://localhost:5173'))
     const dev = projectOf({ name: 'app', devDependencies: { vite: '1' }, scripts: { dev: 'vite', build: 'vite build' } })
     await init(dev, ['--dev', 'make serve'])
     expect(configOf(dev).build?.command).toBe('npm run build')
-    expect(configOf(dev).dev?.command).toBe('make serve')
+    expect(configOf(dev).start?.command).toBe('make serve')
   })
 
   it('offers the build script of a project no row knows through the package manager the project shows', async () => {

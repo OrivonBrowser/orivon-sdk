@@ -62,6 +62,25 @@ describe('getOrivon', () => {
   })
 })
 
+describe('isOrivon', () => {
+  it('answers false where there is no orivon, and has no window to need', () => {
+    expect(typeof window).toBe('undefined')
+    expect(site.isOrivon()).toBe(false)
+  })
+
+  it('answers true in a tab Orivon gave its object to, and false again once the object is gone', () => {
+    install()
+    expect(site.isOrivon()).toBe(true)
+    restore.pop()?.()
+    expect(site.isOrivon()).toBe(false)
+  })
+
+  it.each([[{ version: '0' }], [{}], [null], ['orivon'], [() => undefined]])('answers false for %j, which is not what an Orivon tab holds', (value) => {
+    vi.stubGlobal('orivon', value)
+    expect(site.isOrivon()).toBe(false)
+  })
+})
+
 describe('siteState', () => {
   it.each(['absent', 'unregistered', 'registered', 'refused'] as const)('reads a %s surface as that state', async (state) => {
     install({ state })

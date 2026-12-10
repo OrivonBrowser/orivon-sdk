@@ -61,6 +61,7 @@ jobs:
       - run: npm run check:public-words
       - run: npm run check:version
       - run: npm run check:licence-files
+      - run: npm run check:orivon-sdk
       - run: npm run check:synced
       - run: npm run check:pure
       - run: npm run check:ambient
@@ -89,7 +90,7 @@ jobs:
       - run: npm run stage:packages
       - name: What each package would publish
         run: |
-          for name in contracts standards integration site sdk; do
+          for name in contracts standards integration site sdk orivon-sdk; do
             npm pack --dry-run "./out/release/$name"
           done
 
@@ -109,6 +110,6 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           version="$(node -p "require('./package.json').version")"
-          for name in contracts standards integration site sdk; do
-            npm publish "./out/tarballs/orivon-$name-$version.tgz" --provenance --access public
+          for name in contracts standards integration site sdk orivon-sdk; do
+            npm publish "./out/tarballs/$name-$version.tgz" --provenance --access public
           done

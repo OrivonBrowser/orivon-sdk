@@ -38,27 +38,27 @@ export const devStarting = (command: string): string => `Starting your dev serve
 export const devAnswersAt = (url: string): string => `Your dev server answers at ${url}`
 export const devOpen = (address: string, started: boolean): string =>
   `Open ${address} in Orivon and answer its question once. ${started ? 'Ctrl+C stops both.' : 'Ctrl+C stops this proxy and leaves your dev server running.'}`
-/** Said once, after ten seconds with no answer, with `--no-run`: where it waits, and that `dev.url` is what names that address. */
+/** Said once, after ten seconds with no answer, with `--no-run`: where it waits, and that `start.url` is what names that address. */
 export const devWaiting = (url: string): string =>
-  `Still waiting for a dev server at ${url}: dev.url in orivon-sdk.json names that address, so your dev server must answer there, or dev.url must name where it does. Ctrl+C stops.`
-/** Said once, after ten seconds with no answer, while the command `dev` started (`dev.command`) still runs: it waits for that command, and `dev.url` is only what to change if the command serves elsewhere. */
+  `Still waiting for a dev server at ${url}: start.url in orivon.json names that address, so your dev server must answer there, or start.url must name where it does. Ctrl+C stops.`
+/** Said once, after ten seconds with no answer, while the command `dev` started (`start.command`) still runs: it waits for that command, and `start.url` is only what to change if the command serves elsewhere. */
 export const devWaitingForCommand = (command: string, url: string): string =>
-  `Still waiting for dev.command ${shown(command)} to listen at ${url}: it is still running, and a first start can take a while. If it serves at another address, set dev.url in orivon-sdk.json to that address. Ctrl+C stops.`
+  `Still waiting for start.command ${shown(command)} to listen at ${url}: it is still running, and a first start can take a while. If it serves at another address, set start.url in orivon.json to that address. Ctrl+C stops.`
 export const devServerEnded = (code: number): string => `Your dev server exited with ${String(code)}, so the proxy is closed.`
 export const devServerSignalled = (signal: string): string => `Your dev server was ended by ${signal}, so the proxy is closed.`
 
 /** What stops `dev` in a project with a build. */
-export const devNoDevSection = 'orivon-sdk.json has a build and no dev section: add dev.command, the command that starts your dev server, and dev.url, the address it answers at (orivon-sdk init writes both for the framework it detects); orivon-sdk build and then orivon-sdk preview need no dev server'
+export const devNoDevSection = 'orivon.json has a build and no start: add start.command, the command that starts your dev server, and start.url, the address it answers at (orivon-sdk init writes both for the framework it detects); orivon-sdk build and then orivon-sdk preview need no dev server'
 export const devPortInUse = (port: number): string =>
-  `port ${String(port)} on 127.0.0.1 is in use, so nothing was started: stop what holds it, or set dev.port in orivon-sdk.json to another (Orivon keeps a site's grant for its address, so a changed port asks again)`
-/** What stops `dev` when something already answers at `dev.url` and the dev server is to be started: it would move to another port, and the proxy would serve what answers there as the site. */
+  `port ${String(port)} on 127.0.0.1 is in use, so nothing was started: stop what holds it, or set port in orivon.json to another (Orivon keeps a site's grant for its address, so a changed port asks again)`
+/** What stops `dev` when something already answers at `start.url` and the dev server is to be started: it would move to another port, and the proxy would serve what answers there as the site. */
 export const devAddressTaken = (url: string): string =>
   `something already answers at ${url}, so nothing was started: stop it, or run orivon-sdk dev --no-run when it is your own dev server (a dev server started now would move to another port, and the proxy would serve what already answers there as your site)`
 export const devListenFailed = (port: number, reason: string): string => `cannot listen on 127.0.0.1:${String(port)}: ${reason}`
-export const devServerNotStarted = (command: string, reason: string): string => `dev.command ${shown(command)} could not be started: ${reason}`
+export const devServerNotStarted = (command: string, reason: string): string => `start.command ${shown(command)} could not be started: ${reason}`
 export const devServerEndedFirst = (command: string, code: number, url: string): string =>
-  `dev.command ${shown(command)} exited with ${String(code)} before anything answered at ${url}: fix what it printed above, then run orivon-sdk dev again`
+  `start.command ${shown(command)} exited with ${String(code)} before anything answered at ${url}: fix what it printed above, then run orivon-sdk dev again`
 export const devServerSignalledFirst = (command: string, signal: string, url: string): string =>
-  `dev.command ${shown(command)} was ended by ${signal} before anything answered at ${url}: run orivon-sdk dev again`
+  `start.command ${shown(command)} was ended by ${signal} before anything answered at ${url}: run orivon-sdk dev again`
 export const devFlagWithBuild = (flag: string): string => `${flag} is for a project with no build, whose folder dev loads in Orivon: a project with a build runs its dev server instead`
 export const devFlagNeedsBuild = (flag: string): string => `${flag} is for a project with a build, whose dev server dev starts: this project has none`

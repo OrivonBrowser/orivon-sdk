@@ -46,8 +46,8 @@ export const devProxyNearReachCapped = (address: string, count: number): string 
 /** Said once for a page, in place of the findings it has past the first `most`: `more` is how many of them the read that went past the bound had. `page` is shown as a request shows a path. */
 export const devProxyPageFindingsCapped = (page: string, most: number, more: number): string =>
   `${page} has ${counted(more, 'more finding')} than the ${String(most)} the proxy prints for a page, so it prints no more for that page in this run`
-export const devProxyNoManifest = 'this project has no manifest to answer with: its manifest source could not be read'
-export const devProxyManifestFailed = (reason: string): string => `the manifest source of this project could not be read: ${reason}`
+export const devProxyNoManifest = 'this project has no manifest to answer with: its orivon.json could not be read, or is refused'
+export const devProxyManifestFailed = (reason: string): string => `the manifest of this project could not be composed from orivon.json: ${reason}`
 export const devProxyFailed = (reason: string): string => `the proxy failed on this request: ${reason}`
 export const devProxyEncodingUnknown = (encoding: string): string => `has a ${shown(encoding)} compression the proxy does not decode, ${AS_IT_CAME}`
 export const devProxyDecodeFailed = (encoding: string): string => `could not be decoded from its ${shown(encoding)} compression, ${AS_IT_CAME}`

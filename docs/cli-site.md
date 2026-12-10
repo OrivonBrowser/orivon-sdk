@@ -4,7 +4,7 @@ For a developer whose Web3site is made by a framework's own build, this page say
 
 | Command | Use it to | Writes |
 |---|---|---|
-| [`build`](#build) | Run your build and turn its output into the site folder | `<out>/site`, `<out>/build.json` |
+| [`build`](#build) | Run your build and turn its output into the site folder | `<out>` (`dist/`), `.orivon/build.json` |
 | [`preview`](#preview) | Open the site folder in Orivon, answered as an installed site is | Nothing |
 | [`dev`](site-dev.md) | Run your dev server behind a proxy for Orivon | Nothing |
 
@@ -16,13 +16,13 @@ The usage and the one-line description of each command are the ones `orivon-sdk 
 orivon-sdk build [--no-run] [--config <path>]
 ```
 
-> run the project's build command, copy its output to <out>/site, fit its pages and declare the bundle; --no-run builds from an output already there
+> run the project's build command, copy its output to <out>, fit its pages and declare the bundle; --no-run builds from an output already there
 
-For a project whose `orivon-sdk.json` has a `build` section ([below](#the-build-section)); a project without one is told that its site folder is used as it is, and that `hash` declares it (exit 0). What it prints:
+For a project whose `orivon.json` has a `build` ([below](#the-build-section)); a project without one is told that its site folder is used as it is, and that `hash` declares it (exit 0). What it prints:
 
 ```
 > vite build
-Copied dist to out/site: 14 files
+Copied dist to dist: 14 files
 Prepared 1 page: inline scripts moved into 2 files
 Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs
 Bundle sha256:<64 hex> · 22 files · 243113 bytes
@@ -30,15 +30,15 @@ Bundle sha256:<64 hex> · 22 files · 243113 bytes
 
 The first line is your build command, followed by what it prints, untouched. The last line is the one `hash` prints. Between them are the files copied, what was done to the pages and, unless `gate` is `off`, the pages the visitor page was placed on. A page that needed nothing moved says so, and a warning about a page is printed after those lines, before the last.
 
-- **It runs, in order:** your `build.command` through the system shell, in the folder of the project file, with the project's `node_modules/.bin` first on the `PATH` and `NODE_ENV` as you have it; a check of the output folder; the copy; the fitting of each HTML page (an inline script moves into a file beside the page, an `on...=` attribute that compiles into one early file in the head, which sets it as the event handler of its element as the page reads it, and on a copy a script puts in the page; [site-policy.md](site-policy.md#what-build-moves) says what stays), the link to the manifest is written, and [the visitor page](#the-visitor-page) is placed); the manifest written from its source; `hash`; and `build.json`.
+- **It runs, in order:** your `build.command` through the system shell, in the folder of `orivon.json`, with the project's `node_modules/.bin` first on the `PATH` and `NODE_ENV` as you have it; a check of the output folder; the copy; the fitting of each HTML page (an inline script moves into a file beside the page, an `on...=` attribute that compiles into one early file in the head, which sets it as the event handler of its element as the page reads it, and on a copy a script puts in the page; [site-policy.md](site-policy.md#what-build-moves) says what stays), the link to the manifest is written, and [the visitor page](#the-visitor-page) is placed); the manifest composed from `orivon.json`; `hash`; and `build.json`.
 - **An `on...=` attribute inside a `<template>` that declares a shadow root stays where it is written.** No script copies that template and Orivon will not run the attribute, so a warning names it: set the handler from a script, with `addEventListener`. In any other `<template>` it is moved, and a copy a script puts in the page runs it (in a shadow tree, only for an event that leaves it). Markup a script writes at run time (`innerHTML`, `insertAdjacentHTML`) with an `on...=` attribute is not moved, and no tool can say it: nothing in the built folder shows it. [What Orivon runs in a page](site-policy.md#what-build-leaves-and-says) lists this and everything else `build` leaves.
-- **The command runs with your rights.** `build` runs the command written in `orivon-sdk.json`, as you wrote it, and nothing else.
-- **The output folder** must exist, hold the manifest's entry page (`index.html` unless the manifest source's `entry` names another), hold no symbolic link, and stay inside the file and size limits `hash` holds a folder to. Only the files the bundle holds are copied (a name that starts with a dot is left out, except `.well-known/`), as bytes: no mode and no time is kept.
-- **The manifest** is the source file at the root of the project, copied to `<out>/site/.well-known/orivon.json` without its `$schema`, with every other byte as you wrote it. It must not have `assets`: `build` writes them. A `.well-known/orivon.json` in the output (a `public/` folder copies one) is replaced, with a hint that the source at the root is the one read.
+- **The command runs with your rights.** `build` runs the command written in `orivon.json`, as you wrote it, and nothing else.
+- **The output folder** must exist, hold the manifest's entry page (`index.html` unless `entry` in `orivon.json` names another), hold no symbolic link, and stay inside the file and size limits `hash` holds a folder to. Only the files the bundle holds are copied (a name that starts with a dot is left out, except `.well-known/`), as bytes: no mode and no time is kept.
+- **The manifest** is the manifest keys of `orivon.json`, with `id`, `name` and `version` from `package.json` where it writes none, written to `<out>/.well-known/orivon.json`. `orivon.json` must not have `assets`: `hash` writes them. A `.well-known/orivon.json` in the output (a `public/` folder copies one) is replaced, with a hint that says so.
 - **It stops at the first step that fails.** The earlier site folder and its `build.json` stay as they were until the new one is ready; from then on a failure leaves a `build.json` that says the build did not finish, so the next command says to build again.
-- **It replaces `<out>/site`, and only a folder a build made.** When something stands there with no `build.json` beside it, `build` stops before it runs anything and says to move it away or to name another `out`.
-- **`--no-run`** skips the command, for an output a CI job already built. With no output folder it says so.
-- **Exit 1:** a project file or a manifest source that is refused, an output that cannot be copied, pages that cannot be fitted, or a folder that cannot be hashed. **Exit code of the command:** a build command that fails ends `build` with its own exit code and one sentence.
+- **It replaces `<out>`, and only a folder a build made.** When a folder with files stands there that `.orivon/build.json` does not name, `build` stops before it runs anything and says so. An output that is `out` itself, as Vite's `dist` is, is moved to `.orivon/raw` first.
+- **`--no-run`** skips the command, for an output a CI job already built, or builds again from `.orivon/raw`. With neither it says so.
+- **Exit 1:** an `orivon.json` or a manifest that is refused, an output that cannot be copied, pages that cannot be fitted, or a folder that cannot be hashed. **Exit code of the command:** a build command that fails ends `build` with its own exit code and one sentence.
 
 ## `preview`
 
@@ -48,10 +48,10 @@ orivon-sdk preview [--port <n>] [--quiet] [--config <path>]
 
 > serve the site folder on 127.0.0.1 and answer each path the way Orivon answers an installed site
 
-Serves the folder you will publish (`<out>/site` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. What it prints:
+Serves the folder you will publish (`<out>` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. What it prints:
 
 ```
-Serving out/site at http://127.0.0.1:4781 the way Orivon at 7b536ff42 (no release) answers an installed site
+Serving dist at http://127.0.0.1:4781 the way Orivon at 7b536ff42 (no release) answers an installed site
 Open that address in Orivon. Ctrl+C stops it.
 It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.
 GET /  200  index.html (the entry)
@@ -86,19 +86,19 @@ GET /missing.js  404
 ## The build section
 
 ```json
-{ "sdk": 1, "build": { "command": "vite build", "output": "dist" }, "dev": { "command": "vite", "url": "http://localhost:5173" }, "manifest": "orivon.json" }
+{ "build": { "command": "vite build", "output": "dist" }, "start": { "command": "vite", "url": "http://localhost:5173" }, "name": "My site" }
 ```
 
 - `build.command` is the command that makes your site, as you run it in the project's folder.
-- `build.output` is the folder it writes, inside the project. It must not be `out` or inside it, must not lie inside `node_modules`, and `out` must not lie inside it: the copy would be copied into itself.
-- `manifest` is the manifest source, a file of the project (`orivon.json` when left out). With `build`, `site` is not set: the site folder is `<out>/site`.
+- `build.output` is the folder it writes, inside the project. It may be `out` itself, but must not lie inside `out` or hold it, nor lie inside `node_modules`.
+- The manifest keys beside it (`name` here, `capabilities` and the rest) are the site's manifest. With `build`, `site` is not set: the site folder is `<out>`.
 - `gate` is what a visitor whose browser is not Orivon is shown: [the visitor page](visitor-page.md).
-- `dev` is for `orivon-sdk dev`: [Your dev server](site-dev.md).
-- [`init`](site-frameworks.md) in a project with a framework writes the section, with your `package.json` script run by your package manager where one runs the framework's command, and adds `out/` to the `.gitignore` it finds.
+- `start` and `port` are for `orivon-sdk start`: [Your dev server](site-dev.md).
+- [`init`](site-frameworks.md) in a project with a framework writes them, with your `package.json` script run by your package manager where one runs the framework's command, and adds `.orivon/` to the `.gitignore` it finds.
 
 ## Your dev server
 
-`orivon-sdk dev` in a project with a `build` and a `dev` section runs your own dev server behind a proxy: [Your dev server](site-dev.md).
+`orivon-sdk dev` in a project with a `build` and a `start` section runs your own dev server behind a proxy: [Your dev server](site-dev.md).
 
 ## The visitor page
 
@@ -106,21 +106,23 @@ GET /missing.js  404
 
 ## A site that was not built from this project
 
-`build` writes `<out>/build.json` beside the site folder:
+`build` writes `.orivon/build.json`:
 
 ```json
 {
   "sdk": "0.0.0",
+  "out": "dist",
   "manifest": "sha256:<64 hex>",
   "output": "sha256:<64 hex>",
   "gate": { "mode": "page", "address": "mysite.eth", "files": "sha256:<64 hex>" },
-  "site": "sha256:<64 hex>"
+  "site": "sha256:<64 hex>",
+  "written": "sha256:<64 hex>"
 }
 ```
 
-`manifest` is the digest of the manifest source's bytes. `output` is the digest of the output folder: for each file the bundle holds, in the order of their paths, the path and the hash of its content. `gate` is what the visitor page was placed from: the mode, the address and the mount where the project names them, and the digest of the five files of the package (left out when the mode is `off`). `site` is the bundle hash. There is no time and no machine path in it, so the same output of your build command gives the same `build.json`. Two builds of one source give the same output only when the framework's own build does: Vite, Angular, Astro and a project with no framework were seen to; SvelteKit, Next.js and Nuxt were not ([site-repeatable-builds.md](site-repeatable-builds.md)).
+`out` is the folder it wrote. `manifest` is the digest of the manifest `orivon.json` and `package.json` give. `output` is the digest of the output folder, and `written` of the out folder as `build` left it: for each file the bundle holds, in the order of their paths, the path and the hash of its content. `gate` is what the visitor page was placed from: the mode, the address and the mount where the project names them, and the digest of the five files of the package (left out when the mode is `off`). `site` is the bundle hash. There is no time and no machine path in it, so the same output of your build command gives the same `build.json`. Two builds of one source give the same output only when the framework's own build does: Vite, Angular, Astro and a project with no framework were seen to; SvelteKit, Next.js and Nuxt were not ([site-repeatable-builds.md](site-repeatable-builds.md)).
 
-`check`, `hash`, `hash --check` and `pack` read it first. With no `build.json` they say to run `orivon-sdk build` first. When the manifest source or a file of the output is not what the record says, or the gate mode, address or mount, or the package's files, are not what the visitor page was placed from, they name which changed and say to run `orivon-sdk build` again. An output folder that is gone (a CI job that kept only `out/`) is not stale, and a project with no `build` is not asked.
+`check`, `hash`, `hash --check` and `pack` read it first. With no `build.json` they say to run `orivon-sdk build` first. When that manifest or a file of the output (of the out folder, for an output that is `out`) is not what the record says, or the gate mode, address or mount, or the package's files, are not what the visitor page was placed from, they name which changed and say to run `orivon-sdk build` again. An output folder that is gone (a CI job that kept only `dist/` and `.orivon/`) is not stale, and a project with no `build` is not asked.
 
 ---
 

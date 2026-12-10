@@ -15,7 +15,7 @@ tests; it is not a node anyone should rely on until the table is replaced. Say s
 | `site/chain.js` | the fixed table: chain id, the head block, the accounts and the fees |
 | `site/node.js` | the 16 functions of the read group, and the checks the standard asks of any node |
 | `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `codes` and, if you want it, `onTheFly` |
-| `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
+| `orivon.json` | the site folder and the Store listing's fields only you can write: `listing.git` first, then `description` and the rest |
 | `test/node.test.ts` | the official vectors, and assertions about your answers and their shape |
 
 Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. `site/vendor/orivon-integration.js` is the
@@ -65,8 +65,8 @@ orivon-sdk check      # the manifest as the browser reads it
 orivon-sdk test       # the official vectors of ETH_NET_0_1_READONLY, run through the browser's own host
 orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
 orivon-sdk hash       # after an edit to anything under site/
-orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
-orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
+orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
+orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
 `test/node.test.ts` runs with vitest and the SDK's test host. Set it up in this order:

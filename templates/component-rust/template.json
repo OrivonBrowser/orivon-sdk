@@ -8,7 +8,7 @@
     { "key": "namespace", "label": "Top-level domain to resolve", "default": ".acme", "pattern": "^\\.[a-z0-9-]{1,63}$", "hint": "a dot and a lower-case label such as .acme" }
   ],
   "placeholders": [
-    "orivon-sdk.json",
+    "orivon.json",
     "README.md",
     "site/.well-known/orivon.json",
     "site/index.html",

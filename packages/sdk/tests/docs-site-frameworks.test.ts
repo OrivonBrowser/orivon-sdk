@@ -14,7 +14,7 @@ import { walkSite } from '../src/bundle/walk.ts'
 import { answerRequest, holdSite } from '../src/preview/answer.ts'
 import * as words from '../src/words.ts'
 import { anchorsOf, fences, page, read, section } from '../../../scripts/docs-site-support.ts'
-import { ENV, builtCopy } from './build-support.ts'
+import { ENV, builtCopy, projectFile } from './build-support.ts'
 import { run, temporary } from './bundle-support.ts'
 
 const PAGE = 'docs/site-frameworks.md'
@@ -96,7 +96,7 @@ describe('site-frameworks.md, the table', () => {
     expect(ran.out).toContain(words.initBuildLine('npm run build', 'dist', { name: 'build', runs: 'vite build' }))
     expect(text).toContain("the script's run (`npm run build`) and its name in the line it prints")
     expect(text).toContain('It edits no file of the framework: the settings a row needs are printed for you to apply.')
-    expect(readFileSync(join(root, 'orivon-sdk.json'), 'utf8')).toContain('"command": "npm run build"')
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toContain('"command": "npm run build"')
   })
 })
 
@@ -137,7 +137,7 @@ describe('site-frameworks.md, Vite', () => {
     const root = temporary()
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'app', devDependencies: { vite: '1' }, scripts: { build: 'tsc -b && vite build' } }))
     const ran = await run(root, ENV, 'init')
-    expect(JSON.parse(readFileSync(join(root, 'orivon-sdk.json'), 'utf8')).build).toEqual({ command: 'npm run build', output: 'dist' })
+    expect(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')).build).toEqual({ command: 'npm run build', output: 'dist' })
     expect(ran.out.filter((line) => line.startsWith('build: '))).toEqual(['build: npm run build writes dist (your package.json script "build", which runs vite build)'])
   })
 })
@@ -211,14 +211,14 @@ describe('site-frameworks.md, Next.js', () => {
     const root = temporary()
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'next-app', dependencies: { next: '16' } }))
     writeFileSync(join(root, '.gitignore'), 'node_modules\n')
-    expect((await run(root, ENV, 'init')).out).toContain(words.initIgnored('orivon-out'))
+    expect((await run(root, ENV, 'init')).out).toContain(words.initIgnored(['dist', '.orivon']))
     mkdirSync(join(root, 'out'))
     writeFileSync(join(root, 'out', 'index.html'), `<!doctype html><html><head>${inline}</head><body></body></html>`)
     const built = await run(root, ENV, 'build', '--no-run')
     expect(built.out).toContain(words.buildPrepared(1, 3, 0))
-    expect(built.out).toContain(words.buildCopied('out', 'orivon-out/site', 1))
+    expect(built.out).toContain(words.buildCopied('out', 'dist', 1))
     const text = await heading('Next.js')
-    expect(text).toContain('`next build` writes the site to `out`, so the SDK writes `orivon-out` beside it')
+    expect(text).toContain('`next build` writes the site to `out`, and the SDK writes `dist` beside it')
     expect(text).toContain('moved 12 inline scripts into files, three a page')
   })
 })
@@ -243,28 +243,27 @@ describe('site-frameworks.md, Nuxt', () => {
     const root = temporary()
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'nuxt-app', dependencies: { nuxt: '4' }, scripts: { build: 'nuxt build', generate: 'nuxt generate', dev: 'nuxt dev' } }))
     await run(root, ENV, 'init')
-    expect(JSON.parse(readFileSync(join(root, 'orivon-sdk.json'), 'utf8')).build.command).toBe('npm run generate')
+    expect(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')).build.command).toBe('npm run generate')
   })
 
   it.skipIf(process.platform === 'win32')('has `build` run the command as written, so a variable in front of it is in the environment of the framework\'s own build', async () => {
     const root = builtCopy()
-    writeFileSync(join(root, 'make-site.mjs'), `${readFileSync(join(root, 'make-site.mjs'), 'utf8')}writeFileSync('dist/env.txt', process.env.NUXT_APP_BASE_URL ?? 'unset')\n`)
-    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'NUXT_APP_BASE_URL=./ node make-site.mjs', output: 'dist' } }))
+    writeFileSync(join(root, 'make-site.mjs'), `${readFileSync(join(root, 'make-site.mjs'), 'utf8')}writeFileSync('build/env.txt', process.env.NUXT_APP_BASE_URL ?? 'unset')\n`)
+    projectFile(root, { build: { command: 'NUXT_APP_BASE_URL=./ node make-site.mjs', output: 'build' } })
     expect((await run(root, ENV, 'build')).code).toBe(0)
-    expect(readFileSync(join(root, 'dist/env.txt'), 'utf8')).toBe('./')
+    expect(readFileSync(join(root, 'build/env.txt'), 'utf8')).toBe('./')
     expect(await read('docs/cli-site.md')).toContain('your `build.command` through the system shell')
-    expect(await under('Nuxt')).toContain('`orivon-sdk build` runs `build.command` as written, so a variable goes in front of it in `orivon-sdk.json`')
+    expect(await under('Nuxt')).toContain('`orivon-sdk build` runs `build.command` as written, so a variable goes in front of it in `orivon.json`')
     expect(await under('Nuxt')).toContain('`init` writes none.')
     expect(row('nuxt').build?.command).toBe('nuxt generate')
   })
 
   it('has `build` warn of an inline import map on the page and `check` stop with a problem, as the page says', async () => {
     const root = temporary()
-    const manifest = { orivonApiVersion: 0, id: 'com.acme.nuxt', name: 'Nuxt', version: '0.1.0', entry: 'index.html', capabilities: {} }
+    const manifest = { id: 'com.acme.nuxt', name: 'Nuxt', version: '0.1.0', capabilities: {} }
     mkdirSync(join(root, 'dist'))
     writeFileSync(join(root, 'dist', 'index.html'), '<!doctype html>\n<html>\n<head>\n<script type="importmap">{"imports":{"#entry":"./_nuxt/entry.js"}}</script>\n</head>\n<body></body>\n</html>\n')
-    writeFileSync(join(root, 'orivon.json'), JSON.stringify(manifest))
-    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'true', output: 'dist' }, gate: 'off' }))
+    writeFileSync(join(root, 'orivon.json'), JSON.stringify({ build: { command: 'true', output: 'dist' }, gate: 'off', ...manifest }))
     const built = await run(root, ENV, 'build', '--no-run')
     const checked = await run(root, ENV, 'check')
     expect(built.out.some((line) => line.startsWith('warning ') && line.includes('an inline import map will not run in Orivon'))).toBe(true)

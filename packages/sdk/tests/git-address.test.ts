@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseConfig } from '../src/config.ts'
+import { parseProjectText } from '../src/project.ts'
 import { parseGit } from '../src/git-address.ts'
 import * as words from '../src/words.ts'
 
@@ -29,7 +29,7 @@ describe('parseGit', () => {
 })
 
 describe('listing.git in the project file', () => {
-  const only = (git: unknown): string[] => parseConfig(JSON.stringify({ sdk: 1, listing: { git } })).findings.map((finding) => finding.what)
+  const only = (git: unknown): string[] => parseProjectText(JSON.stringify({ listing: { git } })).findings.map((finding) => finding.what)
 
   it('is accepted as an https address and as an ssh address, which only warns later', () => {
     expect(only('https://github.com/acme/names.git')).toEqual([])
@@ -38,17 +38,17 @@ describe('listing.git in the project file', () => {
   })
 
   it('is refused when it is no address, naming the field and what was written', () => {
-    expect(only('not an address')).toEqual([words.configGit('not an address')])
-    expect(only('http://github.com/acme/names.git')).toEqual([words.configGit('http://github.com/acme/names.git')])
-    expect(words.configGit('not an address')).toBe('listing.git must be the https:// address of a repository, such as https://github.com/acme/names.git (an ssh address only warns), with no spaces and no password, got "not an address"')
+    expect(only('not an address')).toEqual([words.projectGit('not an address')])
+    expect(only('http://github.com/acme/names.git')).toEqual([words.projectGit('http://github.com/acme/names.git')])
+    expect(words.projectGit('not an address')).toBe('listing.git must be the https:// address of a repository, such as https://github.com/acme/names.git (an ssh address only warns), with no spaces and no password, got "not an address"')
   })
 
   it('is still refused as text first when it is no text', () => {
-    expect(only(3)).toEqual([words.configText('listing.git', 3)])
-    expect(only('')).toEqual([words.configText('listing.git', '')])
+    expect(only(3)).toEqual([words.projectText('listing.git', 3)])
+    expect(only('')).toEqual([words.projectText('listing.git', '')])
   })
 
   it('is read as it was written, so the reproduce line clones what the developer typed', () => {
-    expect(parseConfig('{ "sdk": 1, "listing": { "git": "git@github.com:acme/names.git" } }').config?.listing?.git).toBe('git@github.com:acme/names.git')
+    expect(parseProjectText('{ "listing": { "git": "git@github.com:acme/names.git" } }').settings?.listing?.git).toBe('git@github.com:acme/names.git')
   })
 })

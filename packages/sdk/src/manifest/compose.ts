@@ -1,14 +1,92 @@
 // The manifest a project serves: the manifest keys of `orivon.json`, `id`, `name` and `version` from the file or else from
-// `package.json`, and the capabilities that detection found.
+// `package.json`, the entry page, and the capabilities that detection found merged with the ones the file writes.
+import { basename } from 'node:path'
 import type { Manifest } from '@orivon/contracts'
-import type { Detection } from '../detect/types.ts'
-import type { Finding } from '../findings.ts'
+import { findTarget, loadCompat } from '../compat.ts'
+import type { Detection, PermissionRow } from '../detect/types.ts'
+import { isFields, problem, warning } from '../findings.ts'
+import type { Fields, Finding } from '../findings.ts'
+import { rootShapeRule } from '../integration-shape.ts'
 import type { Project } from '../project.ts'
+import { capabilitiesRule } from '../rules/capabilities.ts'
+import { declares } from '../rules/reach-net.ts'
+import { apiVersionRule, declarationCountsRule, idRule, nameRule, supportRule, versionRule } from '../rules/root.ts'
+import { packageFields } from '../site-project.ts'
+import * as words from '../words.ts'
+
+/** What detection says of a project whose source is not read: no use, no row, no capability. */
+export const NO_DETECTION: Detection = { uses: [], rows: [], capabilities: {}, warnings: [] }
+
+/** What the source of `project` needs, as `start` and `build` compose the manifest from it: the one place their detection comes from. */
+export const detectionOf = (project: Project): Promise<Detection> => Promise.resolve(NO_DETECTION)
+
+const DEFAULT_ENTRY = 'index.html'
+
+/** The rules of the manifest's root that read no file of the site: the members the browser's reader holds to a shape. */
+const RULES = [rootShapeRule, apiVersionRule, idRule, nameRule, versionRule, capabilitiesRule, supportRule, declarationCountsRule] as const
+
+/** `detected` and `written` merged: objects member by member, and at a leaf (an array or a scalar) the written value in place of the detected one. */
+function merged (detected: unknown, written: unknown): unknown {
+  if (written === undefined) return detected
+  if (!isFields(detected) || !isFields(written)) return written
+  const out: Fields = { ...detected }
+  for (const [key, value] of Object.entries(written)) out[key] = merged(detected[key], value)
+  return out
+}
+
+/** The value at a dotted `path` of `capabilities`, undefined where nothing is written. */
+function at (capabilities: unknown, path: string): unknown {
+  return path.split('.').reduce<unknown>((node, key) => (isFields(node) ? node[key] : undefined), capabilities)
+}
+
+/** Whether `list` names `value`: as written, as a `host:port` pattern that covers the server, or as a port or a range that holds the port. */
+function names (list: readonly unknown[], value: string): boolean {
+  if (list.includes(value)) return true
+  const split = value.lastIndexOf(':')
+  const port = Number(split < 0 ? value : value.slice(split + 1))
+  if (!Number.isInteger(port)) return false
+  if (split > 0) return declares(list, { name: value, host: value.slice(0, split).toLowerCase(), port })
+  return list.some((item) => {
+    const range = typeof item === 'string' ? /^(\d+)(?:-(\d+))?$/.exec(item) : null
+    return range !== null && port >= Number(range[1]) && port <= Number(range[2] ?? range[1])
+  })
+}
+
+/** Whether the capabilities the manifest holds cover what one row of detection found. */
+function covers (capabilities: unknown, row: PermissionRow): boolean {
+  const value = at(capabilities, row.permission)
+  if (value === undefined) return false
+  return row.value === null || !Array.isArray(value) || names(value, row.value)
+}
 
 /**
  * The manifest of `project` and what is wrong with it. Capabilities: objects deep-merge, and at a leaf (an array or a scalar) the
- * file's value replaces the detected one; a detected use that the file's value does not cover is a warning that names its `file:line`.
+ * file's value replaces the detected one; with `detectPermissions` off the file's capabilities are the manifest's alone. A detected
+ * use the result does not cover is a warning that names its `file:line`. The result is held to the rules of the manifest's root.
  */
 export function composeManifest (project: Project, detected: Detection): { manifest: Manifest, problems: Finding[] } {
-  throw new Error('composeManifest: not built')
+  const { manifestSource: source, settings } = project
+  const fromPackage = packageFields(project.packageJson ?? {}, basename(project.dir))
+  const pages = settings.electron?.page
+  const entry = source.entry ?? (typeof pages === 'string' ? pages : pages?.[0]) ?? DEFAULT_ENTRY
+  const capabilities = settings.detectPermissions ? merged(detected.capabilities, source.capabilities) : source.capabilities ?? {}
+  const manifest = {
+    orivonApiVersion: 0,
+    id: source.id ?? fromPackage.id,
+    name: source.name ?? fromPackage.name,
+    version: source.version ?? fromPackage.version,
+    entry,
+    ...source,
+    capabilities
+  } as Manifest
+  const target = findTarget(loadCompat(), settings.orivon)
+  const checked = target === undefined ? [] : RULES.flatMap((rule) => rule({ manifest: manifest as unknown as Fields, site: { files: () => [], read: () => undefined }, config: settings, target, entries: [target], definedHere: new Set() }))
+  const problems = [
+    ...checked.filter((found) => found.level !== 'hint').map((found) => (found.level === 'problem' ? problem(words.PROJECT_FILE, found.what) : warning(words.PROJECT_FILE, found.what))),
+    ...detected.rows.filter((row) => !covers(capabilities, row)).map((row) => warning(`${row.file}:${String(row.line)}`, words.composeNotDeclared(row.permission, row.value)))
+  ]
+  return { manifest, problems }
 }
+
+/** The text of `manifest` as the site holds it at `.well-known/orivon.json`. */
+export const manifestText = (manifest: Manifest): string => `${JSON.stringify(manifest, null, 2)}\n`

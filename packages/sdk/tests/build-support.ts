@@ -15,7 +15,7 @@ export const PAGES = `${FIXTURES}built-pages`
 
 const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex')
 
-/** The committed project in a folder of its own: `node make-site.mjs` makes its site in `dist/`. */
+/** The committed project in a folder of its own: `node make-site.mjs` makes its site in `build/`. */
 export function builtCopy (): string {
   const root = temporary()
   cpSync(BUILT, root, { recursive: true })
@@ -26,8 +26,20 @@ export function builtCopy (): string {
 export function pagesCopy (gate?: unknown): string {
   const root = temporary()
   cpSync(PAGES, root, { recursive: true })
-  if (gate !== undefined) writeFileSync(join(root, 'orivon-sdk.json'), `${JSON.stringify({ sdk: 1, build: { command: 'node make-site.mjs', output: 'dist' }, gate })}\n`)
+  if (gate !== undefined) projectFile(root, { gate })
   return root
+}
+
+/** The manifest keys of a committed project's `orivon.json` with `more` laid over them, as the text of an `orivon.json`: what a spec writes to set the SDK keys itself. */
+export function projectText (more: Record<string, unknown>, from: string = BUILT): string {
+  const { $schema: _schema, build: _build, gate: _gate, ...manifest } = JSON.parse(readFileSync(join(from, 'orivon.json'), 'utf8')) as Record<string, unknown>
+  return `${JSON.stringify({ ...manifest, ...more }, null, 2)}\n`
+}
+
+/** The project file of the committed project at `root` with `more` laid over it: its build, its manifest keys, anything a spec adds. */
+export function projectFile (root: string, more: Record<string, unknown>): void {
+  const file = JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as Record<string, unknown>
+  writeFileSync(join(root, 'orivon.json'), `${JSON.stringify({ ...file, ...more }, null, 2)}\n`)
 }
 
 /** The project of three pages, built once with `gate` as given, and the lines the build printed. */
@@ -45,10 +57,10 @@ export async function built (): Promise<{ root: string, out: string[] }> {
   return { root, out: ran.out }
 }
 
-/** A project of the committed one's kind whose `dist/` was written by hand, for `build --no-run`, with `files` beside the manifest source. */
-export function handBuilt (dist: Readonly<Record<string, string | Buffer>>, files: Readonly<Record<string, string | Buffer>> = {}): string {
+/** A project of the committed one's kind whose `build/` was written by hand, for `build --no-run`, with `files` beside `orivon.json`. */
+export function handBuilt (output: Readonly<Record<string, string | Buffer>>, files: Readonly<Record<string, string | Buffer>> = {}): string {
   const root = builtCopy()
-  writeFiles(join(root, 'dist'), dist)
+  writeFiles(join(root, 'build'), output)
   writeFiles(root, files)
   return root
 }

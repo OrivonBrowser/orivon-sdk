@@ -1,0 +1,9 @@
+{
+  "site": "site",
+  "listing": {
+    "title": "{{name}}",
+    "description": "Carries the browser's TCP connections through a tunnel the publisher runs.",
+    "git": "https://example.com/replace-with-your-repository.git",
+    "license": "MIT"
+  }
+}

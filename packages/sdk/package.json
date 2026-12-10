@@ -11,6 +11,26 @@
   "bin": {
     "orivon-sdk": "./bin/orivon-sdk.js"
   },
+  "exports": {
+    "./bin": "./bin/orivon-sdk.js",
+    "./vite": {
+      "types": "./src/adapters/vite.ts",
+      "default": "./src/adapters/vite.ts"
+    },
+    "./next": {
+      "types": "./src/adapters/next.ts",
+      "default": "./src/adapters/next.ts"
+    },
+    "./webpack": {
+      "types": "./src/adapters/webpack.ts",
+      "default": "./src/adapters/webpack.ts"
+    },
+    "./esbuild": {
+      "types": "./src/adapters/esbuild.ts",
+      "default": "./src/adapters/esbuild.ts"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "bin",
     "src",

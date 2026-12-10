@@ -1,9 +1,0 @@
-{
-  "sdk": 1,
-  "listing": {
-    "title": "Acme names",
-    "description": "Resolves .acme names.",
-    "git": "https://github.com/acme-names/names.git",
-    "license": "MIT"
-  }
-}

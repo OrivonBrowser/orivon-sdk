@@ -6,7 +6,7 @@ Everything here holds for the Orivon this SDK version is synced to ([versioning.
 
 ## The rows
 
-`init` tries the rows in this order and takes the first that matches, so a framework built on another comes first. It writes the row's `build` and `dev` into `orivon-sdk.json`, or, where a script of your `package.json` runs that command, the script's run (`npm run build`) and its name in the line it prints. It edits no file of the framework: the settings a row needs are printed for you to apply.
+`init` tries the rows in this order and takes the first that matches, so a framework built on another comes first. It writes the row's `framework`, `build` and `start` into `orivon.json` or, where a script of your `package.json` runs that command, the script's run (`npm run build`) and its name in the line it prints. It edits no file of the framework: the settings a row needs are printed for you to apply.
 
 <!-- frameworks-table:begin -->
 | Framework | Detected by | `build` runs, and writes | `dev` runs, and answers at | Seen | Confirmed |
@@ -32,7 +32,7 @@ Vite writes a static site with no setting. Seen with vite 8.4.0, a React 19 and 
 
 ## Next.js
 
-The scaffold of `create-next-app` 16.4.6 sets `cacheComponents` and `partialPrefetching`: remove both, or the build fails. Set `output: "export"` in `next.config.*`, and `next build` writes the site to `out`, so the SDK writes `orivon-out` beside it.
+The scaffold of `create-next-app` 16.4.6 sets `cacheComponents` and `partialPrefetching`: remove both, or the build fails. Set `output: "export"` in `next.config.*`: `next build` writes the site to `out`, and the SDK writes `dist` beside it.
 
 Seen with next 16.4.6, two pages, built with the `assetPrefix` below: `build` fitted four pages and moved 12 inline scripts into files, three a page. Two builds of the same source gave two bundle hashes, because Next writes a random build id into every page; `generateBuildId` stops it ([site-repeatable-builds.md](site-repeatable-builds.md)).
 
@@ -99,7 +99,7 @@ export default (phase) => ({
 
 Three traps, each seen: `(phase)` with no type fails the type check of `next build` in a `.ts` file; `next/constants` with no `.js` is not found in an `.mjs`; and `assetPrefix: '.'` in every phase, or set from `process.env.NODE_ENV`, leaves the page `next dev` serves unhydrated (the second only in a shell that exports `NODE_ENV=production`). Cost: a page in a folder is blank, so leave `trailingSlash` at `false`: the second page is the file `about.html`, and `about/index.html` is blank with this prefix. Addresses of `public/` files written in components (`/next.svg`) stay root-absolute. A route of two parts was not run.
 
-**Nuxt.** `NUXT_APP_BASE_URL=./` in the environment of the build writes the entry and the chunks as `./_nuxt/...`. It does not open Nuxt under a path (section Nuxt), and it costs the second page: `nuxt generate` stopped on `/./about (404)`, since Nuxt writes the link as `./about` and its crawler asks for `/./about`; with `crawlLinks: false` and the routes named it built the flat file `about.html`, and a tab opened at `/about.html` showed the page at `/about`: Nuxt's router replaced the address, with no new document. `orivon-sdk build` runs `build.command` as written, so a variable goes in front of it in `orivon-sdk.json`, as the project seen did on Linux: `"command": "NUXT_APP_BASE_URL=./ nuxt generate"`; `init` writes none.
+**Nuxt.** `NUXT_APP_BASE_URL=./` in the environment of the build writes the entry and the chunks as `./_nuxt/...`. It does not open Nuxt under a path (section Nuxt), and it costs the second page: `nuxt generate` stopped on `/./about (404)`, since Nuxt writes the link as `./about` and its crawler asks for `/./about`; with `crawlLinks: false` and the routes named it built the flat file `about.html`, and a tab opened at `/about.html` showed the page at `/about`: Nuxt's router replaced the address, with no new document. `orivon-sdk build` runs `build.command` as written, so a variable goes in front of it in `orivon.json`, as the project seen did on Linux: `"command": "NUXT_APP_BASE_URL=./ nuxt generate"`; `init` writes none.
 
 **SvelteKit.** `paths.relative` is `true` by default and writes `./_app/...` (a fallback page always writes absolute ones). Cost seen: a route of two parts built as `inbox/42.html` showed its page when typed as `/inbox/42.html`; typed as `/inbox/42` it showed the home page's markup with no script run, its `./_app/...` files asked for as `/inbox/_app/...` and answered 404. `paths.relative: false` was not built here.
 

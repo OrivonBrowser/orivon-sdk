@@ -5,10 +5,10 @@
 import { folderOf } from '../bundle/page-head.ts'
 import { UTF8 } from '../bundle/tree.ts'
 import { VISITOR_FILES, VISITOR_FOLDER, carriesVisitor, visitorTags } from '../bundle/visitor.ts'
-import { gateOf } from '../config.ts'
 import { hint, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { declaredIntegrations } from '../manifest-read.ts'
+import { gateOf } from '../project.ts'
 import type { Site } from '../site.ts'
 import * as words from '../words.ts'
 import type { Context } from './context.ts'
@@ -67,7 +67,7 @@ export function visitorRules (ctx: Context): Finding[] {
   const pages = readPages(ctx.site)
   const asked = !built && gate.mode !== 'off' && declaredIntegrations(ctx.manifest).length === 0
   return [
-    ...(built && gate.mode !== 'off' && gate.address === undefined ? [hint(words.CONFIG_FILE, words.reachVisitorNoAddress)] : []),
+    ...(built && gate.mode !== 'off' && gate.address === undefined ? [hint(words.PROJECT_FILE, words.reachVisitorNoAddress)] : []),
     ...(asked ? noVisitorHints(pages) : []),
     ...missingFiles(ctx.site, pages)
   ]

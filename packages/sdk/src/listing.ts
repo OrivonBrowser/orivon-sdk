@@ -3,7 +3,7 @@
 // beside this file, is the only judge of the result.
 import { isFields, warning } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
-import type { Config } from './config.ts'
+import type { ProjectSettings } from './project.ts'
 import { isPlaceholderGit, parseGit } from './git-address.ts'
 import { parseAddress } from './synced-store/address.js'
 import { SCHEMA } from './synced-store/listing-schema.js'
@@ -17,7 +17,7 @@ export interface PackSummary {
 }
 
 export interface DraftInput {
-  config: Config
+  config: ProjectSettings
   manifest: Fields
   pack: PackSummary
   /** The id the Store's contract gives the listing; the Store fills in the real one. */
@@ -27,11 +27,11 @@ export interface DraftInput {
 }
 
 /** The warning for the project's `listing.git` when it is a placeholder or an ssh address only its owner can clone; nothing for a public https address or none. */
-export function gitFindings (config: Config): Finding[] {
+export function gitFindings (config: ProjectSettings): Finding[] {
   const git = config.listing?.git
   if (git === undefined) return []
-  if (isPlaceholderGit(git)) return [warning(words.CONFIG_FILE, words.gitPlaceholder(git))]
-  return parseGit(git)?.kind === 'ssh' ? [warning(words.CONFIG_FILE, words.gitSsh(git))] : []
+  if (isPlaceholderGit(git)) return [warning(words.PROJECT_FILE, words.gitPlaceholder(git))]
+  return parseGit(git)?.kind === 'ssh' ? [warning(words.PROJECT_FILE, words.gitSsh(git))] : []
 }
 
 /** Each capability kind a listing names, with the place in the manifest's `capabilities` that asks for it. */
@@ -82,7 +82,7 @@ export function addressesOf (value: string, cid: string): Record<string, string>
 }
 
 /** The pictures the draft names: the one `picture` (the first integration's icon when the project names none) and each screenshot. */
-export function pictureSources (config: Config, manifest: Fields): { field: string, value: string }[] {
+export function pictureSources (config: ProjectSettings, manifest: Fields): { field: string, value: string }[] {
   const picture = config.listing?.picture ?? integrationsOf(manifest)[0]?.icon
   return [
     ...(picture === undefined ? [] : [{ field: 'picture', value: picture }]),

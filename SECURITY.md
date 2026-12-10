@@ -12,9 +12,9 @@ A vulnerability in the Orivon browser itself belongs in the browser's own securi
 
 This repository's tools read a folder the developer points them at, hash it, pack it and write
 files beside it. The command line starts two programs: `orivon-sdk build` runs the command written
-as `build.command` in the project's `orivon-sdk.json`, as written and with the developer's rights,
-so run it only in a project whose `orivon-sdk.json` you trust as you trust its `package.json`
-scripts; and `pack --kubo` runs `ipfs` from the PATH. Reading `gate` in `orivon-sdk.json`, the command
+as `build.command` in the project's `orivon.json`, as written and with the developer's rights,
+so run it only in a project whose `orivon.json` you trust as you trust its `package.json`
+scripts; and `pack --kubo` runs `ipfs` from the PATH. Reading `gate` in `orivon.json`, the command
 line also runs one script of its own package, `gate/core.js` of `@orivon/site`, in a `node:vm` realm that holds a
 fake document and nothing else, to ask which address and mount the visitor page would take. The repository's guards
 read files under one directory and run nothing.

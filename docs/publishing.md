@@ -24,15 +24,15 @@ flowchart LR
 
 ## The steps
 
-1. **A public git host.** Put the project in a repository anyone can read, and put its address in `listing.git` of `orivon-sdk.json`.
+1. **A public git host.** Put the project in a repository anyone can read, and put its address in `listing.git` of `orivon.json`.
    - A provider reads the source from it. An integration with none is rated Level 1 at most ([getting-judged.md](getting-judged.md)).
    - Tag each release `v<version>`: the draft's `reproduce` line checks that tag out.
 2. **Prepare the bundle.** Fill `listing.title`, `description`, `git`, `license` and the rest first. Then run:
 
    ```bash
    orivon-sdk hash      # declares the bundle
-   orivon-sdk pack      # writes out/<package>-<version>.car, prints the CID and pkg-hash
-   orivon-sdk listing   # writes out/listing.draft.json, says whether the Store's own reader accepts it
+   orivon-sdk pack      # writes .orivon/<package>-<version>.car, prints the CID and pkg-hash
+   orivon-sdk listing   # writes .orivon/listing.draft.json, says whether the Store's own reader accepts it
    ```
 
    `check --score-hints` tells what a provider caps.
@@ -42,7 +42,7 @@ flowchart LR
    - A fee raised between the two stops the run before `register` is signed.
 5. **Your profile.** A display name, an About and two pictures, saved as records of the name in one transaction.
 6. **List the integration.** In the publish page:
-   - Pick the `site/` folder. The page must show the CID `pack` printed, which equals `out/pack.json`'s `cid`. Or paste the address of a package already published: `ipfs://` or `bzz://` with nothing after the content id.
+   - Pick the `site/` folder. The page must show the CID `pack` printed, which equals `.orivon/pack.json`'s `cid`. Or paste the address of a package already published: `ipfs://` or `bzz://` with nothing after the content id.
    - The page reads the package, the version and the types from the bundle, so none of them is typed.
    - Paste the draft's fields, and choose where the listing lives ([Staying reachable](#staying-reachable)).
    - `interactionsId` in the draft is a placeholder. The page predicts the id the contract will give, publishes, sends `create`, and builds the listing again if the id differs.
@@ -73,7 +73,7 @@ What `pack` and `listing` check: [`packages/sdk/commands.md`](../packages/sdk/co
 - **Required:** `schema`, `title`, `description`, `picture`, `download`, `git`, `reproduce`, `pkg-hash`, `interactionsId`, `package`, `version`, `types`.
 - **Optional:** `grants`, `members`, `screenshots`, `license`, `changelog`. A key outside both lists refuses the listing.
 - **Addresses the Store can verify.** The picture and the download are `ipfs://`, `bzz://` or (for a picture) `ethfs:` addresses. The download is never an `ipns://` name, and an `https://` address alone is never read.
-- **From the project file:** only the words you write, in `listing` of `orivon-sdk.json`: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. The package, version, types, grants and `pkg-hash` are read from the bundle.
+- **From the project file:** only the words you write, in `listing` of `orivon.json`: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. The package, version, types, grants and `pkg-hash` are read from the bundle.
 
 `reproduce` is filled in as:
 
@@ -94,7 +94,7 @@ The publish page keeps the listing on an IPNS key of your own node and pins the 
 | Way | What you do | The catch |
 |---|---|---|
 | **A node that stays on** | The node that holds your IPNS key and pins the bundle runs whenever people may look for the listing | Your computer, or a server, stays up |
-| **A pinning service and an IPNS republisher of your own** | Send the CAR (`out/<package>-<version>.car`) to a pinning service that takes CARs, and republish the IPNS record yourself | The record lives only as long as someone serves it |
+| **A pinning service and an IPNS republisher of your own** | Send the CAR (`.orivon/<package>-<version>.car`) to a pinning service that takes CARs, and republish the IPNS record yourself | The record lives only as long as someone serves it |
 | **EthFS for the listing** | The listing is written to Ethereum with a transaction | One transaction per update. It stays reachable without a node of yours, but the bundle still needs a place that serves it |
 
 ## Offering the install from your own site

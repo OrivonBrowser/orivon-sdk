@@ -4,7 +4,7 @@ For a developer whose site is made by a framework's own tool (Vite, Next.js, Nux
 
 | Step | Command | What you get |
 |---|---|---|
-| 1 | `orivon-sdk init` | `orivon-sdk.json` and `orivon.json`, and what makes your framework write a static site |
+| 1 | `orivon-sdk init` | `orivon.json`, and what makes your framework write a static site |
 | 2 | `orivon-sdk dev` | Your dev server behind a proxy, at an address to open in Orivon |
 | 3 | `orivon-sdk build` | The site folder, made from your build |
 | 4 | `orivon-sdk preview` | That folder, answered as Orivon answers an installed site |
@@ -29,28 +29,26 @@ A dependency such as `vite` or a file such as `next.config.mjs` names the framew
 
 ```
 detected Vite (dependency "vite")
-wrote orivon-sdk.json and orivon.json
+wrote orivon.json
 build: npm run build writes dist (your package.json script "build", which runs vite build)
-dev: npm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)
-orivon-sdk dev will serve the site for Orivon at http://127.0.0.1:4780
+start: npm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)
+orivon-sdk start will serve the site for Orivon at http://127.0.0.1:4780
 Addresses: Orivon, a name and a subdomain gateway serve a site at the root of an address, where addresses written from the root (/assets/app.js) find their files at every depth; to open the site under a path such as a gateway's /ipfs/<cid>/ as well, see section Opening under a path of docs/site-frameworks.md of the SDK.
 Routing: Vite chooses no router: history routing (/inbox/42) loads on a typed address and on a reload in Orivon, installed and through orivon-sdk preview, when the site's addresses are written from the root, and with relative addresses only for a route of one part (/about); under a gateway's /ipfs/<cid>/ no history router showed a route with either kind of address; hash routing (/#/inbox/42) keeps its route after the #, which no server is sent, so it needs no rule anywhere.
-added out/ to .gitignore
+added .orivon/ to .gitignore
 Next:
   orivon-sdk build
   orivon-sdk check
   orivon-sdk dev
 ```
 
-It writes two files and adds one line to your `.gitignore`; it edits nothing else, and it stops when either file exists. `orivon-sdk.json` is the project file: how your site is built and served, and where the SDK writes. `orivon.json` is the manifest source, the file that says what the site is ([site-manifest.md](site-manifest.md)):
+It writes one file, `orivon.json`, and adds `.orivon/`, where the SDK keeps its own files, to your `.gitignore`; it edits nothing else, and it stops when `orivon.json` exists. The file says how your site is built and served:
 
 ```json
-{ "sdk": 1, "build": { "command": "npm run build", "output": "dist" }, "dev": { "command": "npm run dev", "url": "http://localhost:5173", "port": 4780 }, "manifest": "orivon.json", "out": "out" }
+{ "framework": "vite", "build": { "command": "npm run build", "output": "dist" }, "start": { "command": "npm run dev", "url": "http://localhost:5173" } }
 ```
 
-```json
-{ "orivonApiVersion": 0, "id": "my-site", "name": "my-site", "version": "0.1.0", "entry": "index.html", "capabilities": {} }
-```
+The manifest, the file that says what the site is, is composed from it: `id`, `name` and `version` come from your `package.json` until you write them in `orivon.json` ([site-manifest.md](site-manifest.md)).
 
 The line that starts `Addresses` says where Orivon serves a site and that addresses written from the root find their files at every depth there; `init` applies no setting for them, and [site-frameworks.md](site-frameworks.md#opening-under-a-path) says what opening the site under a path as well takes, and what it costs. For Next.js, Nuxt, SvelteKit and React Router a line that starts `For a static site` comes first, and says what makes the framework write one, which you do apply. Read the line that starts `Routing` too. For Next.js, Nuxt and SvelteKit a line that starts `Repeatable builds` says what makes two builds of the same source print the same `Bundle` line ([site-repeatable-builds.md](site-repeatable-builds.md)).
 
@@ -69,7 +67,7 @@ Your dev server answers at http://localhost:5173
 Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.
 ```
 
-Open that address in Orivon, not the dev server's own: the proxy answers the manifest and fits the pages so that they run as an installed site's do. Orivon asks its question once for that address in each launch, and a new port asks again, so leave `dev.port` as it is. A source change reaches the open page by your framework's own hot reload, which the proxy passes through ([below](#what-dev-showed) says what each did). The rest is in [site-dev.md](site-dev.md).
+Open that address in Orivon, not the dev server's own: the proxy answers the manifest and fits the pages so that they run as an installed site's do. Orivon asks its question once for that address in each launch, and a new port asks again, so leave `port` as it is. A source change reaches the open page by your framework's own hot reload, which the proxy passes through ([below](#what-dev-showed) says what each did). The rest is in [site-dev.md](site-dev.md).
 
 ### What `dev` showed
 
@@ -83,13 +81,13 @@ orivon-sdk build
 
 ```
 > npm run build
-Copied dist to out/site: 14 files
+Copied dist to dist: 14 files
 Prepared 1 page: inline scripts moved into 2 files
 Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs
 Bundle sha256:<64 hex> · 22 files · 243113 bytes
 ```
 
-It runs your build command, copies the output to `out/site`, moves each inline script into a file (Orivon runs no inline script once a site is accepted), writes the link to the manifest, places [the visitor page](visitor-page.md) and prints the bundle hash. The rest, and what it refuses, is in [cli-site.md](cli-site.md#build).
+It runs your build command, moves its output to `.orivon/raw` and writes the site to `dist`, moves each inline script into a file (Orivon runs no inline script once a site is accepted), writes the link to the manifest, places [the visitor page](visitor-page.md) and prints the bundle hash. The rest, and what it refuses, is in [cli-site.md](cli-site.md#build).
 
 ## 4. preview
 
@@ -98,7 +96,7 @@ orivon-sdk preview
 ```
 
 ```
-Serving out/site at http://127.0.0.1:4781 the way <the Orivon this SDK is synced to> answers an installed site
+Serving dist at http://127.0.0.1:4781 the way <the Orivon this SDK is synced to> answers an installed site
 Open that address in Orivon. Ctrl+C stops it.
 It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.
 GET /  200  index.html (the entry)
@@ -142,7 +140,7 @@ The address a visitor opens, and a name for it, are in [site-publishing.md](site
 
 ## A framework `init` does not know
 
-`init` says `no framework recognised in this project: the answers given say how it builds` and asks for what the framework did not say: `Build command` and `Folder the build writes`, then, to use `dev`, `Command that serves it while you edit (empty for none)` and `Address it answers at`. Each is also a flag, `--build`, `--output`, `--dev` and `--dev-url`; with no terminal to ask, `init` names the missing ones and exits 2. A project with a build and no `dev` section is refused by `dev`, which says which two keys to add; `build` and `preview` need none.
+`init` says `no framework recognised in this project: the answers given say how it builds` and asks for what the framework did not say: `Build command` and `Folder the build writes`, then, to use `dev`, `Command that serves it while you edit (empty for none)` and `Address it answers at`. Each is also a flag, `--build`, `--output`, `--dev` and `--dev-url`; with no terminal to ask, `init` names the missing ones and exits 2. A project with a build and no `start` section is refused by `dev`, which says which two keys to add; `build` and `preview` need none.
 
 ## What your page imports
 

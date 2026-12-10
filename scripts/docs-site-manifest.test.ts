@@ -149,8 +149,8 @@ describe('site-manifest.md, the file and its fields', () => {
     expect(words.pageNoManifestLink('<link>')).toContain("Orivon reads a site's manifest only after it sees that link in a page")
     expect(text).toContain('Orivon reads it only after a page links it')
     const cli = await page('cli-site')
-    expect(cli).toContain('a file of the project (`orivon.json` when left out)')
-    expect(cli).toContain('(`<out>/site` for a project with a `build`, else `site`)')
+    expect(cli).toContain('The manifest keys beside it (`name` here, `capabilities` and the rest) are the site\'s manifest')
+    expect(cli).toContain('(`<out>` for a project with a `build`, else `site`)')
     expect(await page('manifest')).toContain('is the identity of the folder everywhere')
     expect(await page('manifest')).toContain('Any byte changed in a listed file changes it')
     expect(text).toContain('identifies this exact folder (one changed byte changes it)')
@@ -159,8 +159,8 @@ describe('site-manifest.md, the file and its fields', () => {
   it('says what writes the manifest into the site, as `build` and `hash` do', async () => {
     const text = section(await page('site-manifest'), 'The file')
     const cli = await page('cli-site')
-    for (const phrase of ['without its `$schema`', 'It must not have `assets`', 'the manifest written from its source; `hash`', 'It replaces `<out>/site`']) expect(cli, phrase).toContain(phrase)
-    for (const phrase of ['without its `$schema` line', 'adds `assets` and writes `.well-known/orivon-ddoc.json`', 'must not hold one', 'the next build replaces the folder']) expect(text, phrase).toContain(phrase)
+    for (const phrase of ['`orivon.json` must not have `assets`', 'the manifest composed from `orivon.json`; `hash`', 'It replaces `<out>`']) expect(cli, phrase).toContain(phrase)
+    for (const phrase of ['without `$schema` or a key of the SDK', 'adds `assets` and writes `.well-known/orivon-ddoc.json`', 'must not hold one', 'the next build replaces the folder']) expect(text, phrase).toContain(phrase)
     const tag = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
     expect(text).toContain(tag)
     expect((await runCheck({ 'index.html': '<!doctype html>\n<title>x</title>\n' })).out.some((line) => line.startsWith('hint index.html: ') && line.includes(`has no ${tag}`))).toBe(true)

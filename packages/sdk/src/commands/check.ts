@@ -6,8 +6,6 @@ import type { CommandSpec, Parsed } from '../args.ts'
 import { findTarget, knownTargets, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
 import { refuseStale } from '../bundle/build-record.ts'
-import { loadConfig, siteDirOf, siteNameOf } from '../config.ts'
-import type { Config } from '../config.ts'
 import { countOf, isFields, problem } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { entryShapeRule, rootShapeRule, typeOf } from '../integration-shape.ts'
@@ -25,6 +23,8 @@ import { scoreHints } from '../rules/score-hints.ts'
 import { typeRules } from '../rules/types.ts'
 import { visitorRules } from '../rules/visitor.ts'
 import type { Io } from '../main.ts'
+import { projectAt, siteOf } from '../project.ts'
+import type { ProjectSettings } from '../project.ts'
 import * as words from '../words.ts'
 
 export const spec: CommandSpec = { values: ['target', 'config'], switches: ['score-hints'] }
@@ -32,7 +32,7 @@ export const spec: CommandSpec = { values: ['target', 'config'], switches: ['sco
 export interface CheckInput {
   manifest: Fields
   site: Site
-  config: Config
+  config: ProjectSettings
   entries: readonly CompatEntry[]
   target: CompatEntry
   scoreHints: boolean
@@ -108,21 +108,25 @@ function report (io: Io, findings: readonly Finding[], ending?: Ending): number 
 
 export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry[] = loadCompat()): Promise<number> {
   if (refuseStale(io, parsed.values['config'])) return 1
-  const loaded = loadConfig(io.cwd, parsed.values['config'])
-  if (loaded.config === undefined) return report(io, loaded.findings)
+  const loaded = projectAt(io.cwd, parsed.values['config'])
+  const { project } = loaded
+  if (project === undefined) return report(io, loaded.findings)
+  const located = siteOf(project, loaded.shown)
+  if (located.site === undefined) return report(io, located.findings)
+  const { settings } = project
   const wanted = parsed.values['target']
-  const target = findTarget(entries, wanted ?? loaded.config.orivon)
+  const target = findTarget(entries, wanted ?? settings.orivon)
   if (target === undefined) {
     if (wanted !== undefined) {
       io.err(words.usageError(words.unknownTarget(wanted, knownTargets(entries))))
       return 2
     }
-    return report(io, [problem(loaded.file, words.configOrivon(loaded.config.orivon ?? '', knownTargets(entries)))])
+    return report(io, [problem(loaded.shown, words.projectOrivon(settings.orivon ?? '', knownTargets(entries)))])
   }
-  const site = diskSite(siteDirOf(loaded.root, loaded.config))
-  const read = readManifest(site, siteNameOf(loaded.config))
+  const site = diskSite(located.site.dir)
+  const read = readManifest(site, located.site.name)
   if (!isFields(read.manifest)) return report(io, read.problems)
   const scoreHints = parsed.switches.has('score-hints')
-  const result = await checkManifest({ manifest: read.manifest, site, config: loaded.config, entries, target, scoreHints })
+  const result = await checkManifest({ manifest: read.manifest, site, config: settings, entries, target, scoreHints })
   return report(io, [...read.problems, ...result.findings], { result, developerMode: target.developerMode === true, scoreHints })
 }

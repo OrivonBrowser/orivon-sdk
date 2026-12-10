@@ -55,7 +55,7 @@ export interface Ran {
 
 export interface ProjectOptions {
   capabilities?: object
-  /** The members of `orivon-sdk.json`; the visitor page is off unless it says otherwise. */
+  /** The SDK keys of `orivon.json`; the site folder is `site/` and the visitor page is off unless they say otherwise. */
   config?: object
   /** Members of the manifest that replace the defaults. */
   manifest?: object
@@ -81,7 +81,7 @@ export async function runCheck (files: Readonly<Record<string, string>>, options
   const assets = options.unlisted === true ? [] : inSite.filter((name) => name !== 'index.html' && !name.startsWith('.')).sort()
   const manifest = { orivonApiVersion: 0, id: 'com.acme.shop', name: 'Acme shop', version: '0.1.0', entry: 'index.html', capabilities: options.capabilities ?? {}, ...(assets.length === 0 ? {} : { assets }), ...options.manifest }
   const all: Record<string, string> = {
-    'orivon-sdk.json': JSON.stringify(options.config ?? { sdk: 1, gate: 'off' }),
+    'orivon.json': JSON.stringify(options.config ?? { site: 'site', gate: 'off' }),
     [`site/${MANIFEST}`]: JSON.stringify(manifest),
     ...Object.fromEntries(Object.entries(files).map(([name, text]) => [name.startsWith('/') ? name.slice(1) : `site/${name}`, text]))
   }
@@ -92,15 +92,14 @@ export async function runCheck (files: Readonly<Record<string, string>>, options
   return await run(root, ['check'])
 }
 
-/** The lines `build --no-run` and then `check` printed over a project whose output folder holds `dist`; the project's configuration is the build's, with `config`. */
-export async function runBuilt (dist: Readonly<Record<string, string>>, config: object = {}): Promise<{ built: Ran, checked: Ran }> {
+/** The lines `build --no-run` and then `check` printed over a project whose output folder `build/` holds `output`; `orivon.json` is the build's and the manifest's, with `config`. */
+export async function runBuilt (output: Readonly<Record<string, string>>, config: object = {}): Promise<{ built: Ran, checked: Ran }> {
   const root = mkdtempSync(join(tmpdir(), 'orivon-sdk-docs-'))
   folders.push(root)
-  const manifest = { orivonApiVersion: 0, id: 'com.acme.shop', name: 'Acme shop', version: '0.1.0', entry: 'index.html', capabilities: {} }
+  const manifest = { id: 'com.acme.shop', name: 'Acme shop', version: '0.1.0', capabilities: {} }
   const all: Record<string, string> = {
-    'orivon-sdk.json': JSON.stringify({ sdk: 1, build: { command: 'true', output: 'dist' }, ...config }),
-    'orivon.json': JSON.stringify(manifest),
-    ...Object.fromEntries(Object.entries(dist).map(([name, text]) => [`dist/${name}`, text]))
+    'orivon.json': JSON.stringify({ build: { command: 'true', output: 'build' }, ...manifest, ...config }),
+    ...Object.fromEntries(Object.entries(output).map(([name, text]) => [`build/${name}`, text]))
   }
   for (const [path, text] of Object.entries(all)) {
     mkdirSync(dirname(join(root, path)), { recursive: true })

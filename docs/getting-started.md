@@ -32,7 +32,7 @@ cd my-names
 
 ```
 my-names/
-  orivon-sdk.json                 the project file
+  orivon.json                     the project file
   package.json                    "type": "module", which Node and vitest read the scripts by
   site/                           the integration itself: this folder is what ships
     .well-known/orivon.json       the manifest
@@ -106,13 +106,13 @@ when you publish: [own-codes.md](own-codes.md).
 `orivon-sdk hash` declares the bundle (`assets[]` and each module's `hash` in the manifest, and the ddoc) and prints its hash; `dev` has already
 done it. Run it after every edit to a file under `site/` when `dev` is not running.
 
-`orivon-sdk pack` writes `out/<package>-<version>.car` and `out/pack.json`, and prints the CID and the `pkg-hash`, the
+`orivon-sdk pack` writes `.orivon/<package>-<version>.car` and `.orivon/pack.json`, and prints the CID and the `pkg-hash`, the
 bundle hash the Store lists. It refuses a folder `hash` has not declared.
 
 ## 7. Draft the listing
 
-Fill `listing` in `orivon-sdk.json` first: `git`, `title`, `description` and the rest ([publishing.md](publishing.md)).
-Then `orivon-sdk listing` writes `out/listing.draft.json`, the fields of the Store's publish page, and says whether the
+Fill `listing` in `orivon.json` first: `git`, `title`, `description` and the rest ([publishing.md](publishing.md)).
+Then `orivon-sdk listing` writes `.orivon/listing.draft.json`, the fields of the Store's publish page, and says whether the
 Store's own reader accepts it.
 
 Every command's flags, writes and exit codes are in [cli.md](cli.md).

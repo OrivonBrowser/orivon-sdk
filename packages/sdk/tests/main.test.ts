@@ -63,8 +63,8 @@ describe('main', () => {
   })
 
   it('runs a command and gives back its exit code: 0 for the good site, 1 for the bad one', async () => {
-    expect((await run('check', '--config', 'good/orivon-sdk.json')).code).toBe(0)
-    expect((await run('check', '--config=bad/orivon-sdk.json')).code).toBe(1)
+    expect((await run('check', '--config', 'good/orivon.json')).code).toBe(0)
+    expect((await run('check', '--config=bad/orivon.json')).code).toBe(1)
   })
 })
 
@@ -73,11 +73,11 @@ describe('the orivon-sdk file', () => {
     spawnSync(process.execPath, ['--no-experimental-transform-types', CLI, ...argv], { cwd: FIXTURES, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } })
 
   it('runs under Node as it is, by stripping types with the transform off, and ends with the code of the command', () => {
-    const good = node('check', '--config', 'good/orivon-sdk.json')
+    const good = node('check', '--config', 'good/orivon.json')
     expect(good.stderr).toBe('')
     expect(good.stdout).toContain(words.closing(REAL.developerMode === true))
     expect(good.status).toBe(0)
-    expect(node('check', '--config', 'bad/orivon-sdk.json').status).toBe(1)
+    expect(node('check', '--config', 'bad/orivon.json').status).toBe(1)
     expect(node('nonsense').status).toBe(2)
     expect(node('--version')).toMatchObject({ status: 0, stdout: `${words.versionLine(SDK_VERSION, words.doctorSyncedAt(REAL.commit, REAL.orivonVersion))}\n`, stderr: '' })
   })

@@ -10,13 +10,13 @@ import { prepare, prepareAndWrite } from '../bundle/prepare.ts'
 import type { Prepared, WriteSeams } from '../bundle/prepare.ts'
 import { findTarget, knownTargets, loadCompat, nameOf } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { DEFAULTS, loadConfig, siteDirOf, siteNameOf } from '../config.ts'
-import type { LoadedConfig } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { interrupts } from '../interrupt.ts'
 import type { Io } from '../main.ts'
 import { declaredIntegrations, readManifest } from '../manifest-read.ts'
+import { projectAt, siteOf } from '../project.ts'
+import type { Project } from '../project.ts'
 import { MANIFEST_PATH, diskSite, fileName } from '../site.ts'
 import * as words from '../words.ts'
 import { runSite } from './dev-site.ts'
@@ -115,22 +115,24 @@ function watchSite (siteDir: string, debounceMs: number, signal: AbortSignal, re
 }
 
 /** The one sentence for a site that has no build and declares no integration, which Orivon opens from a served address instead of loading as a folder; undefined for any other project, or when its manifest cannot be read, which the steps below report. */
-function siteSentence (loaded: LoadedConfig): string | undefined {
-  if (loaded.config === undefined) return undefined
-  const read = readManifest(diskSite(siteDirOf(loaded.root, loaded.config)), siteNameOf(loaded.config))
+function siteSentence (project: Project | undefined): string | undefined {
+  const site = project === undefined ? undefined : siteOf(project).site
+  if (project === undefined || site === undefined) return undefined
+  const read = readManifest(diskSite(site.dir), site.name)
   if (!isFields(read.manifest) || declaredIntegrations(read.manifest).length > 0) return undefined
-  return words.devSiteFolder(siteNameOf(loaded.config), loaded.config.dev?.port ?? DEFAULTS.devPort)
+  return words.devSiteFolder(site.name, project.settings.port)
 }
 
 export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Promise<number> {
   const config = parsed.values['config']
-  const loaded = loadConfig(io.cwd, config)
-  if (loaded.config?.build !== undefined) return runSite(parsed, io, { config: loaded.config, root: loaded.root, file: loaded.file }, options)
-  if (loaded.config !== undefined && parsed.switches.has('no-run')) {
+  const loaded = projectAt(io.cwd, config)
+  const { project } = loaded
+  if (project?.settings.build !== undefined) return runSite(parsed, io, { project, file: loaded.shown }, options)
+  if (project !== undefined && parsed.switches.has('no-run')) {
     io.err(words.usageError(words.devFlagNeedsBuild('--no-run')))
     return 2
   }
-  const sentence = parsed.switches.has('recipe') ? undefined : siteSentence(loaded)
+  const sentence = parsed.switches.has('recipe') ? undefined : siteSentence(project)
   if (sentence !== undefined) {
     io.out(sentence)
     return 0
@@ -140,9 +142,10 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
   const first = await hashOnce(io.cwd, config, io, { write: !recipeOnly, say: true, seams })
   if (first === undefined) return 1
   const table = options.table ?? loadCompat()
-  const target = findTarget(table, first.config.orivon)
+  const { orivon } = first.project.settings
+  const target = findTarget(table, orivon)
   if (target === undefined) {
-    io.out(words.findingLine(problem(config ?? words.CONFIG_FILE, words.configOrivon(first.config.orivon ?? '', knownTargets(table)))))
+    io.out(words.findingLine(problem(loaded.shown, words.projectOrivon(orivon ?? '', knownTargets(table)))))
     return 1
   }
   if (recipeOnly || target.developerMode !== true) {

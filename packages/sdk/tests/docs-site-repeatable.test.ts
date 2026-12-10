@@ -31,7 +31,7 @@ async function bundleOf (root: string): Promise<string> {
   const line = ran.out.at(-1) as string
   expect(line.startsWith(`${words.ORIVON_CARD_HASH_LABEL} sha256:`)).toBe(true)
   const hash = HASH.exec(line)?.[0] as string
-  expect((JSON.parse(readFileSync(join(root, 'out/build.json'), 'utf8')) as { site: string }).site).toBe(hash)
+  expect((JSON.parse(readFileSync(join(root, '.orivon/build.json'), 'utf8')) as { site: string }).site).toBe(hash)
   return hash
 }
 
@@ -59,11 +59,11 @@ describe('site-repeatable-builds.md, the line and the three ways of comparing', 
 
   it('names the line `build` ends with, which is the `site` of build.json, and the folder it compares', async () => {
     const text = await read(PAGE)
-    expect(text).toContain('`orivon-sdk build` ends with the line `Bundle sha256:<64 hex> · N files · N bytes`: the bundle hash, which is also the `site` field of `<out>/build.json`.')
+    expect(text).toContain('`orivon-sdk build` ends with the line `Bundle sha256:<64 hex> · N files · N bytes`: the bundle hash, which is also the `site` field of `.orivon/build.json`.')
     expect(words.hashLine('sha256:x', 5, 661)).toBe('Bundle sha256:x · 5 files · 661 bytes')
     const root = builtCopy()
     expect(await bundleOf(root)).toMatch(HASH)
-    expect(treeOf(root, 'out/site').filter((path) => /^out\/site\/index\.inline\.[0-9a-f]{12}\.js$/.test(path))).toHaveLength(1)
+    expect(treeOf(root, 'dist').filter((path) => /^dist\/index\.inline\.[0-9a-f]{12}\.js$/.test(path))).toHaveLength(1)
     expect(text).toContain('compare each pair, the framework\'s folder first: `build` makes the script files named by their content, the asset list, `.well-known/orivon-ddoc.json` and `build.json` from it, and they move only after it.')
   })
 
@@ -71,27 +71,25 @@ describe('site-repeatable-builds.md, the line and the three ways of comparing', 
     const root = project('fixed')
     const first = await bundleOf(root)
     expect(await bundleOf(root), 'again').toBe(first)
-    rmSync(join(root, 'out'), { recursive: true })
-    rmSync(join(root, 'dist'), { recursive: true })
+    for (const folder of ['dist', '.orivon', 'build']) rmSync(join(root, folder), { recursive: true })
     expect(await bundleOf(root), 'clean').toBe(first)
     const deeper = join(temporary(), 'a-checkout', 'deeper', 'project-copy-2')
     mkdirSync(join(deeper, '..'), { recursive: true })
     cpSync(root, deeper, { recursive: true })
-    rmSync(join(deeper, 'out'), { recursive: true })
-    rmSync(join(deeper, 'dist'), { recursive: true })
+    for (const folder of ['dist', '.orivon', 'build']) rmSync(join(deeper, folder), { recursive: true })
     expect(await bundleOf(deeper), 'moved').toBe(first)
     writeFileSync(join(root, 'make-site.mjs'), readFileSync(join(root, 'make-site.mjs'), 'utf8').replace('built fixed', 'built changed'))
     expect(await bundleOf(root), 'a changed page').not.toBe(first)
     const text = await read(PAGE)
-    for (const part of ['1. **Again:** `orivon-sdk build` once more in the same folder', '2. **Clean:** remove `out/`', '3. **Moved:** copy the clean project to a folder with another name, two folders deeper', 'Three equal lines mean the build repeats.', 'the line must change, and it did in every run measured']) expect(text, part).toContain(part)
+    for (const part of ['1. **Again:** `orivon-sdk build` once more in the same folder', '2. **Clean:** remove `dist/` and `.orivon/`', '3. **Moved:** copy the clean project to a folder with another name, two folders deeper', 'Three equal lines mean the build repeats.', 'the line must change, and it did in every run measured']) expect(text, part).toContain(part)
   })
 
   it('has a build that writes a clock print another line each time, and the file `build` names by its content move with it: a consequence, not a cause', async () => {
     const root = project("' + process.hrtime.bigint() + '")
     const first = await bundleOf(root)
-    const named = treeOf(root, 'out/site').filter((path) => path.includes('index.inline.'))
+    const named = treeOf(root, 'dist').filter((path) => path.includes('index.inline.'))
     expect(await bundleOf(root)).not.toBe(first)
-    expect(treeOf(root, 'out/site').filter((path) => path.includes('index.inline.')), 'the file named by its content').not.toEqual(named)
+    expect(treeOf(root, 'dist').filter((path) => path.includes('index.inline.')), 'the file named by its content').not.toEqual(named)
     const text = await read(PAGE)
     expect(text).toContain('A project with no framework printed one line at every build, so `build` writes no time and no machine path of its own.')
     expect(await read('docs/cli-site.md')).toContain('no time and no machine path')

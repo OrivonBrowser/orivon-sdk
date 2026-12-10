@@ -54,8 +54,8 @@ export interface OwnScript {
 }
 const initOwnScript = (script?: OwnScript): string => (script === undefined ? '' : ` (your package.json script ${shown(script.name)}, which runs ${script.runs})`)
 export const initBuildLine = (command: string, output: string, script?: OwnScript): string => `build: ${command} writes ${output}${initOwnScript(script)}`
-export const initDevLine = (command: string, url: string, script?: OwnScript): string => `dev: ${command} serves ${url}${initOwnScript(script)}`
-export const initDevServes = (port: number): string => `orivon-sdk dev will serve the site for Orivon at http://127.0.0.1:${String(port)}`
+export const initDevLine = (command: string, url: string, script?: OwnScript): string => `start: ${command} serves ${url}${initOwnScript(script)}`
+export const initDevServes = (port: number): string => `orivon-sdk start will serve the site for Orivon at http://127.0.0.1:${String(port)}`
 export const initStaticLine = (clause: string): string => `For a static site: ${clause}.`
 /** The one sentence about addresses that a row with a `build` gets: where Orivon serves a site, what an address from the root finds there, and the page that says how to open under a path as well. */
 export const ADDRESSES_FROM_ROOT = 'Orivon, a name and a subdomain gateway serve a site at the root of an address, where addresses written from the root (/assets/app.js) find their files at every depth; to open the site under a path such as a gateway\'s /ipfs/<cid>/ as well, see section Opening under a path of docs/site-frameworks.md of the SDK'
@@ -63,13 +63,13 @@ export const initAddressesLine = (clause: string): string => `Addresses: ${claus
 export const initRoutingLine = (caveat: string): string => `Routing: ${caveat}.`
 export const initRepeatableLine = (clause: string): string => `Repeatable builds: ${clause}.`
 export const initUnconfirmed = (name: string): string => `What is said above of ${name} itself is not confirmed against the current documentation of ${name}: check it there before you rely on it.`
-export const initIgnored = (out: string): string => `added ${out}/ to .gitignore`
+export const initIgnored = (folders: readonly string[]): string => `added ${folders.map((folder) => `${folder}/`).join(' and ')} to .gitignore`
 export const initVisitorCopied = (folder: string): string => `copied the visitor page's five files into ${folder}/`
 /** `site` is the folder of the pages and `tags` the two script tags as a page at its root takes them. */
 export const initVisitorTags = (site: string, tags: string): string[] => [
   `add these two tags to the <head> of each page of ${site}/, ahead of its first script or style sheet, and the text of ${site}/orivon-gate/noscript.html first in its <body> (init edits no page):`,
   `  ${tags}`,
-  'a page in a folder takes one ../ before orivon-gate for each folder; orivon-sdk check names each page that has none of it, and "gate": "off" in orivon-sdk.json says you want none'
+  'a page in a folder takes one ../ before orivon-gate for each folder; orivon-sdk check names each page that has none of it, and "gate": "off" in orivon.json says you want none'
 ]
 export const initVisitorTaken = 'has other content than the visitor page, which init copies into a folder of this name in the site and never over a file of yours: rename this folder, then run init again'
 export const initNextSite = (built: boolean): string[] => ['Next:', `  orivon-sdk ${built ? 'build' : 'hash'}`, '  orivon-sdk check', '  orivon-sdk dev']

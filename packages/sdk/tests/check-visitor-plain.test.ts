@@ -5,12 +5,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes, visitorNoscript, visitorOptions, visitorTags } from '../src/bundle/visitor.ts'
 import { checkManifest } from '../src/commands/check.ts'
 import { loadCompat } from '../src/compat.ts'
-import { parseConfig } from '../src/config.ts'
-import type { Config } from '../src/config.ts'
 import { fitPage } from '../src/bundle/page.ts'
 import { hint, warning } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
 import { MOST_PAGES_WITHOUT_LINK } from '../src/rules/pages.ts'
+import { parseProjectText } from '../src/project.ts'
+import type { ProjectSettings } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { ENV, pagesBuilt } from './build-support.ts'
@@ -27,7 +27,7 @@ const FILES = Object.fromEntries(VISITOR_FILES.map((name) => [`${VISITOR_FOLDER}
 const without = (...names: string[]): Record<string, Buffer> => Object.fromEntries(Object.entries(FILES).filter(([path]) => !names.some((name) => path.endsWith(`/${name}`))))
 const NO_TAGS = (path: string, folder = ''): Finding => hint(path, words.pageNoVisitor(visitorTags(folder, { mode: 'page' })))
 
-const configOf = (project: Record<string, unknown> = {}): Config => parseConfig(JSON.stringify({ sdk: 1, ...project })).config as Config
+const configOf = (project: Record<string, unknown> = {}): ProjectSettings => parseProjectText(JSON.stringify({ ...(project['build'] === undefined ? { site: 'site' } : {}), ...project })).settings as ProjectSettings
 /** What `check` finds in a site folder of `files` with no hash declared, which the rule for files not in `assets` would say of every file and these specs are not about. */
 async function findingsFor (files: Record<string, string | Buffer>, project: Record<string, unknown> = {}, manifest: object = MANIFEST): Promise<Finding[]> {
   const site = memorySite({ '.well-known/orivon.json': JSON.stringify(manifest), ...files })

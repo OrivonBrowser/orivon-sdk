@@ -4,7 +4,7 @@ For a developer deciding which SDK version and which Orivon to build against: wh
 
 | Question | Short answer | Section |
 |---|---|---|
-| Which SDK version do I have? | One version for all five packages, the root `package.json`'s | [The SDK's version](#the-sdks-version) |
+| Which SDK version do I have? | One version for all six packages, the root `package.json`'s | [The SDK's version](#the-sdks-version) |
 | Which Orivon is it built for? | One commit, named at the top of the README | [The Orivon it is synced to](#the-orivon-it-is-synced-to) |
 | What does `check` judge against? | The newest entry of the compatibility table, or the target you name | [The compatibility table](#the-compatibility-table) |
 | My Orivon is newer or older | Newer: use no field the SDK does not know. Older: `check --target` reports what it lacks | [Newer and older Orivon](#newer-and-older-orivon) |
@@ -12,7 +12,7 @@ For a developer deciding which SDK version and which Orivon to build against: wh
 
 ## The SDK's version
 
-The five packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, `@orivon/site`, `@orivon/sdk`) carry one version, the root `package.json`'s. `npm run check:version` fails when one differs.
+The six packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, `@orivon/site`, `@orivon/sdk`, `orivon-sdk`) carry one version, the root `package.json`'s. `npm run check:version` fails when one differs.
 
 - **While `orivonApiVersion` in the manifest is 0,** the SDK's version is 0.x.
 - **This SDK version is not published.** The version in the package files is a placeholder. The `reproduce` line of a listing names it (`npx @orivon/sdk@<version>`), which works once that version is on npm.
@@ -48,7 +48,7 @@ Everything these pages say about the browser, such as the hostings, the refusals
 |---|---|
 | Nothing | The newest entry |
 | `--target <commit>` | That entry: a commit, any prefix of at least 7 digits. A release version (`v0.1.0` or `0.1.0`) names an entry only when the table records one for it, and none does yet: `--target v0.1.0` is a usage error that lists the commits it holds |
-| `orivon` in `orivon-sdk.json` | The same, for the project. `--target` overrides it |
+| `orivon` in `orivon.json` | The same, for the project. `--target` overrides it |
 | A name the table does not hold in `--target` | A usage error (exit 2) that lists the targets it does hold |
 | A name the table does not hold in `orivon` | A problem of the project file (exit 1) that lists them too |
 
@@ -81,7 +81,7 @@ A release re-syncs from Orivon's public repository, so that no published package
 | Step | What it is |
 |---|---|
 | Checks | `npm run check:published`, and the strict form of `check:public-words` |
-| Build | The five packages are built to JavaScript |
+| Build | The five packages that are TypeScript are built to JavaScript; `orivon-sdk` is JavaScript already |
 | Proof | The release uses their tarballs alone (`npm run verify:packed`) before it publishes any |
 
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#releasing) says how a release runs, and [how a change is made](../CONTRIBUTING.md#making-a-change).

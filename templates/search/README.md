@@ -8,7 +8,7 @@ addresses, and the browser does the rest.
 | File | What it holds |
 |---|---|
 | `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `url`, `suggest` and, if you want it, `onTheFly` |
-| `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
+| `orivon.json` | the site folder and the Store listing's fields only you can write: `listing.git` first, then `description` and the rest |
 | `test/search.test.ts` | the checks that both addresses keep to the rules below |
 
 Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. The manifest's optional `package` block describes the package to a person (a summary, a description, a picture, a page of its own and a homepage) and the template writes none: an Orivon older than the one this SDK is synced to ignores it, and `orivon-sdk check` says when the one you target does. The addresses are answers to the
@@ -42,8 +42,8 @@ orivon-sdk check      # the manifest as the browser reads it
 orivon-sdk test       # a data integration has nothing to run: it says so
 orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
 orivon-sdk hash       # after an edit to anything under site/
-orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
-orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
+orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
+orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
 `orivon-sdk check` holds both addresses to the browser's rule (https, `%s` once in `url`) and warns while either is still an `example.com`

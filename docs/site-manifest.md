@@ -19,10 +19,10 @@ The manifest is a JSON file a site serves at `/.well-known/orivon.json`. It says
 
 | Your project | The manifest you edit | What writes into the site |
 |---|---|---|
-| Has a `build` section in `orivon-sdk.json`, as a framework's does | `orivon.json` at the root of the project (`manifest` in `orivon-sdk.json` names another file) | `build` copies it to `<out>/site/.well-known/orivon.json` without its `$schema` line, and `hash`, which `build` runs, adds `assets` and writes `.well-known/orivon-ddoc.json` |
+| Has a `build` in `orivon.json`, as a framework's does | The manifest keys of `orivon.json`, at the root of the project, with `id`, `name` and `version` from `package.json` where it writes none | `build` writes them to `<out>/.well-known/orivon.json` without `$schema` or a key of the SDK, and `hash`, which `build` runs, adds `assets` and writes `.well-known/orivon-ddoc.json` |
 | Has none: the `site` template, plain HTML | `site/.well-known/orivon.json` | `hash`, which you run after each edit under `site/` |
 
-`assets` lists the other files of the site: leave it to `hash`, and a manifest source for `build` must not hold one. The ddoc holds the bundle hash, which identifies this exact folder (one changed byte changes it). With a build, never edit the copy under `<out>/site`: the next build replaces the folder.
+`assets` lists the other files of the site: leave it to `hash`, and `orivon.json` must not hold one. The ddoc holds the bundle hash, which identifies this exact folder (one changed byte changes it). With a build, never edit the copy under `<out>`: the next build replaces the folder.
 
 ```json
 {
@@ -90,6 +90,7 @@ Scripts, style sheets and frames from another server are refused whatever the ma
 | Export | What it does |
 |---|---|
 | `getOrivon()` | The page's `window.orivon`, or `null`: Orivon gives it to the top frame of a tab only |
+| `isOrivon()` | `true` when the page is open in Orivon, which is when `getOrivon()` finds an object; `false` in any other browser, in a server render, in a test and in the main process of an Electron app |
 | `siteState()` | Which of four things the page is, below |
 | `grants` | The grants as a store: `get()`, `subscribe(listener)`, `refresh()` and `request({ capability })`, which may ask the person and then reads again |
 | `onOpenUrl(listener)` | Hears each link sent to the site, once; a link that arrived before any listener is given to the first one added |

@@ -1,0 +1,9 @@
+{
+  "site": "site",
+  "listing": {
+    "title": "{{name}}",
+    "description": "Publishes judged levels for the sites and integrations it has evaluated.",
+    "git": "https://example.com/replace-with-your-repository.git",
+    "license": "MIT"
+  }
+}

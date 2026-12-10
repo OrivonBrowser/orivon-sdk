@@ -8,7 +8,7 @@
     { "key": "scheme", "label": "Address scheme to serve", "default": "demo", "pattern": "^[a-z][a-z0-9]{0,30}$", "hint": "a lower-case letter, then lower-case letters and digits, at most 31 characters in all, such as demo" }
   ],
   "placeholders": [
-    "orivon-sdk.json",
+    "orivon.json",
     "README.md",
     "site/.well-known/orivon.json",
     "site/index.html",

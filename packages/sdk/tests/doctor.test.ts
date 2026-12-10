@@ -101,35 +101,35 @@ describe('doctorChecks', () => {
     expect(rowOf(doctorChecks(input({ PATH: folder() }, { entries: [] })), words.doctorSynced)?.level).toBe('fail')
   })
 
-  it('skips the rows of a project folder where there is no orivon-sdk.json', () => {
+  it('skips the rows of a project folder where there is no orivon.json', () => {
     const checks = doctorChecks(input({ PATH: folder() }))
-    expect(rowOf(checks, words.doctorProject)).toEqual({ level: 'ok', what: words.doctorProject, detail: words.doctorNoProject('orivon-sdk.json') })
+    expect(rowOf(checks, words.doctorProject)).toEqual({ level: 'ok', what: words.doctorProject, detail: words.doctorNoProject('orivon.json') })
     expect(rowOf(checks, words.doctorOut)).toBeUndefined()
   })
 
-  it('checks that out/ can be written in a project folder, and fails for one that cannot', () => {
+  it('checks that .orivon/ can be written in a project folder, and fails for one that cannot', () => {
     const project = folder()
-    writeFileSync(join(project, 'orivon-sdk.json'), '{ "sdk": 1 }')
+    writeFileSync(join(project, 'orivon.json'), '{ "site": "site" }')
     const checks = doctorChecks({ cwd: project, env: { PATH: '' }, entries: TABLE })
     expect(rowOf(checks, words.doctorProject)?.detail).toBe(project)
-    expect(rowOf(checks, words.doctorOut)).toEqual({ level: 'ok', what: words.doctorOut, detail: words.doctorOutOk(join(project, 'out')) })
-    mkdirSync(join(project, 'out'))
+    expect(rowOf(checks, words.doctorOut)).toEqual({ level: 'ok', what: words.doctorOut, detail: words.doctorOutOk(join(project, '.orivon')) })
+    mkdirSync(join(project, '.orivon'))
     if (process.platform !== 'win32' && process.getuid?.() !== 0) {
-      chmodSync(join(project, 'out'), 0o500)
+      chmodSync(join(project, '.orivon'), 0o500)
       expect(rowOf(doctorChecks({ cwd: project, env: { PATH: '' }, entries: TABLE }), words.doctorOut)?.level).toBe('fail')
-      chmodSync(join(project, 'out'), 0o700)
+      chmodSync(join(project, '.orivon'), 0o700)
     }
   })
 
   it('fails a project file that has problems, naming them', () => {
     const project = folder()
-    writeFileSync(join(project, 'orivon-sdk.json'), '{ "sdk": 2 }')
-    expect(rowOf(doctorChecks({ cwd: project, env: { PATH: '' }, entries: TABLE }), words.doctorProject)).toEqual({ level: 'fail', what: words.doctorProject, detail: words.configSdk(2) })
+    writeFileSync(join(project, 'orivon.json'), '{ "sdk": 2 }')
+    expect(rowOf(doctorChecks({ cwd: project, env: { PATH: '' }, entries: TABLE }), words.doctorProject)).toEqual({ level: 'fail', what: words.doctorProject, detail: words.projectExtraKey('', 'sdk') })
   })
 
   it('compares each vendored runtime with the SDK copy of it, and has no row for one the project does not vendor or the SDK has no copy of', () => {
     const project = folder()
-    writeFileSync(join(project, 'orivon-sdk.json'), '{ "sdk": 1 }')
+    writeFileSync(join(project, 'orivon.json'), '{ "site": "site" }')
     const copy = join(folder(), 'index.js')
     writeFileSync(copy, 'runtime')
     const other = join(folder(), 'site.js')
@@ -155,16 +155,16 @@ describe('doctorChecks', () => {
     writeFileSync(copy, 'runtime')
     const runtimes = [{ file: 'vendor/orivon-integration.js', copy }]
     const project = folder()
-    writeFileSync(join(project, 'orivon-sdk.json'), '{ "sdk": 1, "site": "web" }')
+    writeFileSync(join(project, 'orivon.json'), '{ "site": "web" }')
     mkdirSync(join(project, 'web/vendor'), { recursive: true })
     writeFileSync(join(project, 'web/vendor/orivon-integration.js'), 'runtime')
     const detail = (root: string): string | undefined => doctorChecks({ cwd: root, env: { PATH: '' }, entries: TABLE, runtimes }).find((check) => check.what === words.doctorRuntime)?.detail
     expect(detail(project)).toBe(words.doctorRuntimeSame('web/vendor/orivon-integration.js'))
     const built = folder()
-    writeFileSync(join(built, 'orivon-sdk.json'), '{ "sdk": 1, "build": { "command": "npm run build", "output": "dist" } }')
-    mkdirSync(join(built, 'out/site/vendor'), { recursive: true })
-    writeFileSync(join(built, 'out/site/vendor/orivon-integration.js'), 'runtime')
-    expect(detail(built)).toBe(words.doctorRuntimeSame('out/site/vendor/orivon-integration.js'))
+    writeFileSync(join(built, 'orivon.json'), '{ "build": { "command": "npm run build", "output": "dist" } }')
+    mkdirSync(join(built, 'dist/vendor'), { recursive: true })
+    writeFileSync(join(built, 'dist/vendor/orivon-integration.js'), 'runtime')
+    expect(detail(built)).toBe(words.doctorRuntimeSame('dist/vendor/orivon-integration.js'))
   })
 })
 
@@ -278,13 +278,13 @@ describe('doctor run', () => {
     expect(out.some((line) => line.includes(words.doctorOut))).toBe(true)
     const bare: string[] = []
     expect(await run({ values: { config: 'good/site' }, switches: new Set(), positional: [] }, { ...io, out: (line: string) => bare.push(line) })).toBe(0)
-    expect(bare).toContain(words.checkLine({ level: 'ok', what: words.doctorProject, detail: words.doctorNoProject(join('good/site', 'orivon-sdk.json')) }))
+    expect(bare).toContain(words.checkLine({ level: 'ok', what: words.doctorProject, detail: words.doctorNoProject(join('good/site', 'orivon.json')) }))
   })
 
   it('reads the project file --config names', async () => {
     const out: string[] = []
     const io = { cwd: tmpdir(), env: { PATH: '' } as NodeJS.ProcessEnv, out: (line: string) => out.push(line), err: () => undefined }
-    expect(await run({ values: { config: join(FIXTURES, 'good/orivon-sdk.json') }, switches: new Set(), positional: [] }, io)).toBe(0)
+    expect(await run({ values: { config: join(FIXTURES, 'good/orivon.json') }, switches: new Set(), positional: [] }, io)).toBe(0)
     expect(out.some((line) => line.includes(words.doctorOut))).toBe(true)
   })
 })

@@ -27,7 +27,7 @@ Pass every answer as a flag, and `--yes` so nothing waits on standard input: a q
 |---|---|
 | `site/*.js`, `site/index.html`, `site/icon.svg` | `site/vendor/orivon-integration.js` |
 | The manifest's `id`, `name`, `version`, the entry's `id`, `name`, its type members, `uses`, `onTheFly` | `assets[]`, each module's `hash` and `site/.well-known/orivon-ddoc.json` (`hash` writes them) |
-| `orivon-sdk.json`, `README.md`, `test/` | Anything under `packages/` or `SOURCE.json` of the SDK's own repository |
+| `orivon.json`, `README.md`, `test/` | Anything under `packages/` or `SOURCE.json` of the SDK's own repository |
 
 Every code the entry provides is named in the entry (`codes`, `namespaces`, `schemes`, `kinds` by type) and has a function per function of its Standard. A code that is not official is written `CODE@host`, where the host is the site's own; `docs/own-codes.md` says how to declare one, and `docs/name-resolvers.md` what a resolver's answer must hold.
 
@@ -41,7 +41,7 @@ A library (a hash function, an ABI coder) is a file of `site/`: copy its browser
 
 ## 5. Rewrite the template's words
 
-A template's README and the `listing.description` of `orivon-sdk.json` are written for the template. Rewrite both for this integration before handing it over: the README says what it does, who runs it and what it keeps, and the description goes into the Store draft as written.
+A template's README and the `listing.description` of `orivon.json` are written for the template. Rewrite both for this integration before handing it over: the README says what it does, who runs it and what it keeps, and the description goes into the Store draft as written.
 
 ## 6. Show the person
 

@@ -40,7 +40,7 @@ describe('the site template', () => {
     expect(read.template.prompts.map((prompt) => [prompt.key, prompt.default])).toEqual([['id', 'my-site'], ['name', 'My site']])
     expect(read.template.vendor).toEqual(['site/vendor/orivon-site.js', ...GATE_PATHS])
     expect(templateProblems(FOLDER, read.template)).toEqual([])
-    expect(projectFiles(FOLDER)).toEqual(['.gitignore', 'LICENSE', 'README.md', 'orivon-sdk.json', 'package.json', 'site/.well-known/orivon.json', 'site/app.js', 'site/index.html', 'site/style.css', 'test/app.test.js'])
+    expect(projectFiles(FOLDER)).toEqual(['.gitignore', 'LICENSE', 'README.md', 'orivon.json', 'package.json', 'site/.well-known/orivon.json', 'site/app.js', 'site/index.html', 'site/style.css', 'test/app.test.js'])
   })
 
   it('writes the files with the answers filled, the runtime of @orivon/site beside them, byte for byte, and refuses to write over a project', async () => {
@@ -73,7 +73,7 @@ describe('the site template', () => {
     expect(hashed.out.at(-1)).toMatch(HASH_LINE)
     const packed = await run(root, NO_ENV, 'pack')
     expect(packed.code, packed.out.join('\n')).toBe(0)
-    expect(existsSync(join(root, 'out', 'my-site-0.1.0.car'))).toBe(true)
+    expect(existsSync(join(root, '.orivon', 'my-site-0.1.0.car'))).toBe(true)
     expect(await run(root, NO_ENV, 'listing')).toEqual({ code: 0, out: [words.listingNoIntegrations], err: [] })
     const row = (ran: { out: string[] }): string | undefined => ran.out.find((line) => line.includes(words.doctorRuntime))
     expect(row(await run(root, NO_ENV, 'doctor'))).toContain(words.doctorRuntimeSame('site/vendor/orivon-site.js'))

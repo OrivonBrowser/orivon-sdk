@@ -17,7 +17,7 @@ afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recur
 function project (config: object, site: string): string {
   const root = mkdtempSync(join(tmpdir(), 'orivon-sdk-doctor-visitor-'))
   folders.push(root)
-  writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify(config))
+  writeFileSync(join(root, 'orivon.json'), JSON.stringify(config))
   mkdirSync(join(root, site, VISITOR_FOLDER), { recursive: true })
   for (const name of VISITOR_FILES) writeFileSync(join(root, site, VISITOR_FOLDER, name), visitorBytes(name))
   return root
@@ -26,14 +26,14 @@ const rows = (root: string): Check[] => doctorChecks({ cwd: root, env: { PATH: '
 
 describe('the Visitor page row of doctor', () => {
   it('is ok when the five files are the package\'s own, and has no row for a project that has no such folder', () => {
-    expect(rows(project({ sdk: 1 }, 'site'))).toEqual([{ level: 'ok', what: words.doctorVisitor, detail: words.doctorVisitorSame('site/orivon-gate') }])
-    const bare = project({ sdk: 1 }, 'site')
+    expect(rows(project({ site: 'site' }, 'site'))).toEqual([{ level: 'ok', what: words.doctorVisitor, detail: words.doctorVisitorSame('site/orivon-gate') }])
+    const bare = project({ site: 'site' }, 'site')
     rmSync(join(bare, 'site', VISITOR_FOLDER), { recursive: true })
     expect(rows(bare)).toEqual([])
   })
 
   it('names the file that was edited, and says to copy the five files again', () => {
-    const root = project({ sdk: 1 }, 'site')
+    const root = project({ site: 'site' }, 'site')
     writeFileSync(join(root, 'site', VISITOR_FOLDER, 'gate.js'), `${visitorBytes('gate.js').toString('utf8')} `)
     const [row, ...rest] = rows(root)
     expect(rest).toEqual([])
@@ -42,7 +42,7 @@ describe('the Visitor page row of doctor', () => {
   })
 
   it('names every file that differs and every one that is missing, in the order of the five', () => {
-    const root = project({ sdk: 1 }, 'site')
+    const root = project({ site: 'site' }, 'site')
     writeFileSync(join(root, 'site', VISITOR_FOLDER, 'gate.css'), 'a {}')
     writeFileSync(join(root, 'site', VISITOR_FOLDER, 'core.js'), '')
     rmSync(join(root, 'site', VISITOR_FOLDER, 'noscript.html'))
@@ -51,10 +51,10 @@ describe('the Visitor page row of doctor', () => {
   })
 
   it('looks in the folder the project says, and in out/site with a build, where it says to build again', () => {
-    expect(rows(project({ sdk: 1, site: 'web' }, 'web'))[0]?.detail).toBe(words.doctorVisitorSame('web/orivon-gate'))
-    const built = project({ sdk: 1, build: { command: 'vite build', output: 'dist' } }, 'out/site')
-    expect(rows(built)[0]?.detail).toBe(words.doctorVisitorSame('out/site/orivon-gate'))
-    writeFileSync(join(built, 'out/site', VISITOR_FOLDER, 'gate.js'), '')
-    expect(rows(built)[0]?.detail).toBe("out/site/orivon-gate/: gate.js differs from the SDK's own copy: run orivon-sdk build again")
+    expect(rows(project({ site: 'web' }, 'web'))[0]?.detail).toBe(words.doctorVisitorSame('web/orivon-gate'))
+    const built = project({ build: { command: 'vite build', output: 'dist' } }, 'dist')
+    expect(rows(built)[0]?.detail).toBe(words.doctorVisitorSame('dist/orivon-gate'))
+    writeFileSync(join(built, 'dist', VISITOR_FOLDER, 'gate.js'), '')
+    expect(rows(built)[0]?.detail).toBe("dist/orivon-gate/: gate.js differs from the SDK's own copy: run orivon-sdk build again")
   })
 })

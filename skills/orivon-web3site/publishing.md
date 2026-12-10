@@ -6,7 +6,7 @@ This page holds for the Orivon this SDK version is synced to, and part of it is 
 
 ## What you do
 
-Run `orivon-sdk build` (a project with no build runs `orivon-sdk hash`), `orivon-sdk check` and `orivon-sdk pack`. `pack` refuses a folder `hash` has not declared as it stands, and a project `check` finds a problem in. It writes `<out>/<id>-<version>.car` and `<out>/pack.json`, and prints the `car` line, `CID <CID>` and `pkg-hash sha256:<64 hex>`. The same folder gives the same file and the same CID, and a changed byte gives another bundle hash and another CID. Read the CID from that output and copy it: never type one.
+Run `orivon-sdk build` (a project with no build runs `orivon-sdk hash`), `orivon-sdk check` and `orivon-sdk pack`. `pack` refuses a folder `hash` has not declared as it stands, and a project `check` finds a problem in. It writes `.orivon/<id>-<version>.car` and `.orivon/pack.json`, and prints the `car` line, `CID <CID>` and `pkg-hash sha256:<64 hex>`. The same folder gives the same file and the same CID, and a changed byte gives another bundle hash and another CID. Read the CID from that output and copy it: never type one.
 
 The Store lists integrations, not sites, so `orivon-sdk listing` has nothing to draft for a site. A Web3site is published as the folder `pack` writes, at the `ipfs://` address of the CID it prints.
 
@@ -20,7 +20,7 @@ The Store lists integrations, not sites, so `orivon-sdk listing` has nothing to 
 
 ## An update
 
-1. Change the site and raise `version` in the manifest source: the CAR file's name carries it.
+1. Change the site and raise `version` in `orivon.json`: the CAR file's name carries it.
 2. Run `build` (or `hash`), `check` and `pack`: a new bundle hash, a new CID, a new file.
 3. Pin the new file, then move the name: the ENS record is set again (a transaction the developer signs), or the IPNS key is published to the new CID.
 

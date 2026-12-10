@@ -1,6 +1,6 @@
 // One integration of the manifest, and the Orivon the checks are made against: the rules `check` reads an entry by, and the hints it gives.
 import { orList, shown } from './shared.ts'
-import { CONFIG_FILE } from './config.ts'
+import { PROJECT_FILE } from './project.ts'
 
 export const entryNotObject = (at: string, got: unknown): string => `${at} must be an object, got ${shown(got)}`
 export const typeMissing = (at: string, got: unknown): string => `${at}.type is required and must be a string, got ${shown(got)}`
@@ -89,6 +89,6 @@ export const hintAnyServer = (at: string, id: string): string =>
   `${at} (${id}) declares no net list, so its sockets reach any public server: a provider rates an integration that reaches servers of its own at Level 3 at most; list the servers in net to narrow it`
 export const hintMayReach = (at: string, id: string, type: string): string =>
   `${at} (${id}) is a ${type}, which can reach servers of its own: a provider rates one that relies on a server at Level 3 at most, and check cannot tell whether yours does`
-export const hintNoGit = (): string => `${CONFIG_FILE} has no listing.git: a provider reads the source from it, and an integration with none is rated Level 1 at most`
+export const hintNoGit = (): string => `${PROJECT_FILE} has no listing.git: a provider reads the source from it, and an integration with none is rated Level 1 at most`
 export const hintReachesNothing = (at: string, id: string): string => `${at} (${id}) reaches no server of its own: it is eligible for Level 4`
 export const HINT_NOT_A_RATING = 'These hints are not a rating: the level comes from a Web3 Score provider\'s own file, and the integration\'s declaration is never read for it. With no rating the integration reads "Integration not rated".'

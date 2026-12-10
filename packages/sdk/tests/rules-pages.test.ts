@@ -7,7 +7,7 @@ import { fitPage } from '../src/bundle/page.ts'
 import { fitTree } from '../src/bundle/tree.ts'
 import { loadCompat, nameOf } from '../src/compat.ts'
 import type { CompatEntry } from '../src/compat.ts'
-import type { Config } from '../src/config.ts'
+import type { ProjectSettings } from '../src/project.ts'
 import { hint, problem, warning } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
 import type { Context } from '../src/rules/context.ts'
@@ -20,13 +20,13 @@ import { CONFIG, FIXTURES, REAL, memorySite } from './support.ts'
 
 const OWN_FILES = ["'self'", "'unsafe-eval'", "'wasm-unsafe-eval'"]
 const TARGET: CompatEntry = { ...REAL, pagePolicy: { scriptSources: OWN_FILES } }
-const BUILT: Config = { ...CONFIG, build: { command: 'npm run build', output: 'dist' } }
+const BUILT: ProjectSettings = { ...CONFIG, build: { command: 'npm run build', output: 'dist' } }
 const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
 
-function over (site: Site, target: CompatEntry = TARGET, config: Config = CONFIG): Context {
+function over (site: Site, target: CompatEntry = TARGET, config: ProjectSettings = CONFIG): Context {
   return { manifest: {}, site, config, target, entries: [target], definedHere: new Set() }
 }
-const findings = (files: Record<string, string | Buffer>, target?: CompatEntry, config?: Config): Finding[] => pageRules(over(memorySite(files), target, config))
+const findings = (files: Record<string, string | Buffer>, target?: CompatEntry, config?: ProjectSettings): Finding[] => pageRules(over(memorySite(files), target, config))
 const page = (body: string, head = ''): string => `<!doctype html>\n<html>\n<head>\n<title>t</title>\n${LINK}\n${head}</head>\n<body>\n${body}</body>\n</html>\n`
 
 const inline = (line: number, start: string, built = false): Finding => problem('index.html', words.pageInlineScript(line, start, built))

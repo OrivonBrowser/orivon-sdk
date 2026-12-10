@@ -8,7 +8,7 @@
     { "key": "address", "label": "Address the verdicts are published at", "default": "https://example.com/score", "pattern": "^(?:https://[^\\s]+|ipfs://(?:b[a-z2-7]{20,200}|Qm[1-9A-HJ-NP-Za-km-z]{44})|(?:[a-z0-9-]{1,63}\\.)+eth)$", "hint": "an https address, an ipfs:// address or an ENS name such as scores.acme.eth" }
   ],
   "placeholders": [
-    "orivon-sdk.json",
+    "orivon.json",
     "README.md",
     "site/.well-known/orivon.json",
     "site/index.html",

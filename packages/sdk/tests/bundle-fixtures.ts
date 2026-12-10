@@ -42,9 +42,9 @@ export function writeFiles (root: string, files: Readonly<Record<string, string 
   return root
 }
 
-/** The project folder a spec hashes: `orivon-sdk.json` and a `site/` of `files` beside a manifest that does not list them yet. */
+/** The project folder a spec hashes: `orivon.json` and a `site/` of `files` beside a manifest that does not list them yet. */
 export function writeProject (root: string, files: Readonly<Record<string, string | Buffer>>, manifest: object = BASE_MANIFEST): string {
-  writeFiles(root, { 'orivon-sdk.json': '{"sdk": 1}\n' })
+  writeFiles(root, { 'orivon.json': '{"site": "site"}\n' })
   writeFiles(join(root, 'site'), { [MANIFEST]: `${JSON.stringify(manifest, null, 2)}\n`, ...files })
   return root
 }

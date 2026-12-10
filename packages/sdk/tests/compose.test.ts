@@ -1,0 +1,135 @@
+// `composeManifest`: the manifest a project serves, from the manifest keys of `orivon.json`, `package.json` and what detection
+// found, held to the rules of the manifest's root. The fences of the Web3sites page are its fixtures.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { Detection, PermissionRow } from '../src/detect/types.ts'
+import { problem, warning } from '../src/findings.ts'
+import { NO_DETECTION, composeManifest, detectionOf, manifestText } from '../src/manifest/compose.ts'
+import { loadProject } from '../src/project.ts'
+import type { Project } from '../src/project.ts'
+import * as words from '../src/words.ts'
+
+/** The `orivon.json` fences of the Web3sites page (docs/build/web3sites.mdx), as the page writes them. */
+const PAGE_FENCES = [
+  `{
+  "capabilities": {
+    "net": {
+      "tcp": { "connect": ["*:6697"] }
+    },
+    "fs": { "quotaBytes": 1073741824 }
+  }
+}`,
+  `{
+  "framework": "react",
+  "detectPermissions": false
+}`
+]
+
+const folders: string[] = []
+afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }) })
+
+/** The project of a folder named `name` that holds `orivon.json` and, when given, `package.json`. */
+function projectOf (orivon: unknown, pkg?: unknown, name = 'notes-app'): Project {
+  const parent = mkdtempSync(join(tmpdir(), 'orivon-sdk-compose-'))
+  folders.push(parent)
+  const folder = join(parent, name)
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'orivon.json'), typeof orivon === 'string' ? orivon : JSON.stringify(orivon))
+  if (pkg !== undefined) writeFileSync(join(folder, 'package.json'), JSON.stringify(pkg))
+  const loaded = loadProject(folder)
+  expect(loaded.findings).toEqual([])
+  return loaded.project as Project
+}
+
+const row = (permission: string, value: string | null, line = 3): PermissionRow => ({ permission, value, reads: 'what the person reads', file: 'src/App.tsx', line })
+const detection = (capabilities: Detection['capabilities'], rows: PermissionRow[] = []): Detection => ({ uses: [], rows, capabilities, warnings: [] })
+
+describe('the fields composeManifest fills', () => {
+  it('writes orivonApiVersion 0 and the entry index.html, and takes id, name and version from package.json', () => {
+    const { manifest, problems } = composeManifest(projectOf({}, { name: 'notes', version: '1.2.3' }), NO_DETECTION)
+    expect(manifest).toEqual({ orivonApiVersion: 0, id: 'notes', name: 'notes', version: '1.2.3', entry: 'index.html', capabilities: {} })
+    expect(problems).toEqual([])
+  })
+
+  it('takes what orivon.json writes over package.json', () => {
+    const { manifest } = composeManifest(projectOf({ id: 'com.acme.notes', name: 'Notes', version: '2.0.0', entry: 'app.html' }, { name: 'notes', version: '1.2.3' }), NO_DETECTION)
+    expect(manifest).toMatchObject({ id: 'com.acme.notes', name: 'Notes', version: '2.0.0', entry: 'app.html' })
+  })
+
+  it('takes the folder\'s name and 0.1.0 with no package.json, and never an id from the domain', () => {
+    const { manifest } = composeManifest(projectOf({ domain: 'notes.example.eth' }), NO_DETECTION)
+    expect(manifest).toMatchObject({ id: 'notes-app', name: 'notes-app', version: '0.1.0', domain: 'notes.example.eth' })
+  })
+
+  it('takes the first page of an electron block as the entry, unless orivon.json writes one', () => {
+    const electron = { main: 'src/main.js', page: ['dist/index.html', 'dist/worker.html'] }
+    expect(composeManifest(projectOf({ electron }), NO_DETECTION).manifest.entry).toBe('dist/index.html')
+    expect(composeManifest(projectOf({ electron: { main: 'm.js', page: 'static/main.html' } }), NO_DETECTION).manifest.entry).toBe('static/main.html')
+    expect(composeManifest(projectOf({ electron, entry: 'index.html' }), NO_DETECTION).manifest.entry).toBe('index.html')
+  })
+
+  it('writes none of the SDK keys', () => {
+    const { manifest } = composeManifest(projectOf({ framework: 'react', port: 4790, gate: 'off', name: 'Notes' }), NO_DETECTION)
+    expect(Object.keys(manifest)).toEqual(['orivonApiVersion', 'id', 'name', 'version', 'entry', 'capabilities'])
+  })
+})
+
+describe('the capabilities', () => {
+  it('are the detected ones merged with the file\'s: objects member by member, and the file\'s value at a leaf', () => {
+    const detected = detection({ fs: {}, net: { tcp: { listen: { local: ['8080'] }, connect: ['irc.example.com:6667'] } } })
+    const project = projectOf({ capabilities: { net: { tcp: { connect: ['*:6697'] } }, fs: { quotaBytes: 1073741824 } } })
+    expect(composeManifest(project, detected).manifest.capabilities).toEqual({ fs: { quotaBytes: 1073741824 }, net: { tcp: { listen: { local: ['8080'] }, connect: ['*:6697'] } } })
+  })
+
+  it('are the file\'s alone with detectPermissions false', () => {
+    const detected = detection({ fs: {}, secrets: {} })
+    expect(composeManifest(projectOf({ detectPermissions: false, capabilities: { fs: {} } }), detected).manifest.capabilities).toEqual({ fs: {} })
+    expect(composeManifest(projectOf({ detectPermissions: false }), detected).manifest.capabilities).toEqual({})
+  })
+
+  it('warn of each detected use the result does not cover, at its file and line', () => {
+    const rows = [row('net.tcp.connect', 'irc.example.com:6667', 7), row('net.tcp.listen.local', '8080', 14), row('fs', null, 3)]
+    const detected = detection({ fs: {}, net: { tcp: { connect: ['irc.example.com:6667'], listen: { local: ['8080'] } } } }, rows)
+    const replaced = projectOf({ capabilities: { net: { tcp: { connect: ['*:6697'], listen: { local: ['8000-8100'] } } } } })
+    expect(composeManifest(replaced, detected).problems).toEqual([warning('src/App.tsx:7', words.composeNotDeclared('net.tcp.connect', 'irc.example.com:6667'))])
+    const off = projectOf({ detectPermissions: false })
+    expect(composeManifest(off, detected).problems.map((found) => found.file)).toEqual(['src/App.tsx:7', 'src/App.tsx:14', 'src/App.tsx:3'])
+    expect(composeManifest(projectOf({}), detected).problems).toEqual([])
+  })
+
+  it('cover a server a wildcard pattern names', () => {
+    const detected = detection({ net: { https: { connect: ['api.example.com:443'] } } }, [row('net.https.connect', 'api.example.com:443')])
+    expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*:443'] } } } }), detected).problems).toEqual([])
+  })
+})
+
+describe('what is wrong with the result', () => {
+  it('is a problem about orivon.json, as the manifest\'s reader says it', () => {
+    expect(composeManifest(projectOf({ version: 'one' }), NO_DETECTION).problems).toEqual([problem('orivon.json', words.versionNotSemver('one'))])
+    expect(composeManifest(projectOf({ name: '  ' }), NO_DETECTION).problems).toEqual([problem('orivon.json', words.nameEmpty('  '))])
+    expect(composeManifest(projectOf({ capabilities: { colour: {} } }), NO_DETECTION).problems.map((found) => found.level)).toEqual(['problem'])
+  })
+})
+
+describe('the orivon.json fences of the Web3sites page', () => {
+  it.each(PAGE_FENCES)('load and compose a valid manifest: %s', (fence) => {
+    const project = projectOf(fence, { name: 'my-web3site', version: '0.1.0' })
+    const { manifest, problems } = composeManifest(project, NO_DETECTION)
+    expect(problems).toEqual([])
+    expect(manifest).toMatchObject({ orivonApiVersion: 0, id: 'my-web3site', name: 'my-web3site', version: '0.1.0', entry: 'index.html' })
+    expect(JSON.parse(manifestText(manifest))).toEqual(manifest)
+  })
+
+  it('keep what the first one declares, which detection then merges with', () => {
+    const { manifest } = composeManifest(projectOf(PAGE_FENCES[0] as string), NO_DETECTION)
+    expect(manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:6697'] } }, fs: { quotaBytes: 1073741824 } })
+  })
+})
+
+describe('detectionOf', () => {
+  it('is the one detection start and build compose from, which reads no source', async () => {
+    expect(await detectionOf(projectOf({}))).toEqual(NO_DETECTION)
+  })
+})

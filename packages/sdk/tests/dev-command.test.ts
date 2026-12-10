@@ -72,7 +72,7 @@ describe('dev --no-watch in an Orivon that has Unpacked integrations', () => {
   })
 
   it('ends with the problems, exit 1, when the folder cannot be hashed', async () => {
-    expect(await runDev(temporary(), ['--no-watch'], { table: [WITH_MODE] })).toEqual({ code: 1, out: [`problem orivon-sdk.json: ${words.configMissing()}`], err: [] })
+    expect(await runDev(temporary(), ['--no-watch'], { table: [WITH_MODE] })).toEqual({ code: 1, out: [`problem orivon.json: ${words.projectNoFile}`], err: [] })
     const root = project({ 'index.html': 'x', 'bad:name.js': 'x' }, WITH_INTEGRATION)
     const ran = await runDev(root, ['--no-watch'], { table: [WITH_MODE] })
     expect(ran.code).toBe(1)
@@ -81,10 +81,10 @@ describe('dev --no-watch in an Orivon that has Unpacked integrations', () => {
 
   it('names a target the project file asks for and the table lacks', async () => {
     const root = pagesCopy()
-    writeFileSync(join(root, 'orivon-sdk.json'), '{"sdk": 1, "orivon": "v9.9.9"}\n')
+    writeFileSync(join(root, 'orivon.json'), '{"site": "site", "orivon": "v9.9.9"}\n')
     const ran = await runDev(root, ['--no-watch'], { table: [WITH_MODE] })
     expect(ran.code).toBe(1)
-    expect(ran.out.at(-1)).toBe(`problem orivon-sdk.json: ${words.configOrivon('v9.9.9', knownTargets([WITH_MODE]))}`)
+    expect(ran.out.at(-1)).toBe(`problem orivon.json: ${words.projectOrivon('v9.9.9', knownTargets([WITH_MODE]))}`)
   })
 })
 

@@ -9,7 +9,7 @@
     { "key": "suggest", "label": "Suggestions address", "default": "https://example.com/suggest?q=%s", "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/[^\\s%]*%s[^\\s%]*$", "hint": "an https address with %s where the text typed so far goes, such as https://example.com/suggest?q=%s" }
   ],
   "placeholders": [
-    "orivon-sdk.json",
+    "orivon.json",
     "README.md",
     "site/.well-known/orivon.json",
     "site/index.html",

@@ -107,7 +107,7 @@ describe('preview, when the file asked below a route is one build wrote', () => 
 
   it('says it for the file a build moved a script into, once, in place of the note for the page\'s own files, in a project with a build', async () => {
     const { root } = await built()
-    const moved = treeOf(root, 'out/site').map((file) => file.slice('out/site/'.length)).find((file) => /\.inline\.[0-9a-f]{12}\.js$/.test(file)) as string
+    const moved = treeOf(root, 'dist').map((file) => file.slice('dist/'.length)).find((file) => /\.inline\.[0-9a-f]{12}\.js$/.test(file)) as string
     const started = await start(root)
     const port = started.at?.port as number
     await ask(port, `/inbox/${moved}`)
@@ -124,7 +124,7 @@ describe('preview, when the file asked below a route is one build wrote', () => 
   it('says it for the early file the same way: a file build wrote, never one of the page\'s own', async () => {
     const root = handBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>x</title>\n</head>\n<body><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" onerror="e()"></body>\n</html>\n' })
     expect((await run(root, ENV, 'build', '--no-run')).code).toBe(0)
-    const early = treeOf(root, 'out/site').map((file) => file.slice('out/site/'.length)).find((file) => /\.early\.[0-9a-f]{12}\.js$/.test(file)) as string
+    const early = treeOf(root, 'dist').map((file) => file.slice('dist/'.length)).find((file) => /\.early\.[0-9a-f]{12}\.js$/.test(file)) as string
     const started = await start(root)
     const port = started.at?.port as number
     await ask(port, `/inbox/${early}`)
@@ -166,7 +166,7 @@ describe('preview, when the file asked below a route is one build wrote', () => 
 
   it('says the note for a page\'s own file when that is the first asked, and nothing of the built files after it', async () => {
     const { root } = await built()
-    const moved = treeOf(root, 'out/site').map((file) => file.slice('out/site/'.length)).find((file) => /\.inline\.[0-9a-f]{12}\.js$/.test(file)) as string
+    const moved = treeOf(root, 'dist').map((file) => file.slice('dist/'.length)).find((file) => /\.inline\.[0-9a-f]{12}\.js$/.test(file)) as string
     const started = await start(root)
     const port = started.at?.port as number
     await ask(port, '/inbox/favicon.svg')

@@ -6,12 +6,12 @@ import type { CommandSpec, Parsed } from '../args.ts'
 import { prepare } from '../bundle/prepare.ts'
 import type { Prepared } from '../bundle/prepare.ts'
 import { checkGate } from '../check-gate.ts'
-import { siteNameOf } from '../config.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { buildListingDraft, gitFindings, pictureSources } from '../listing.ts'
 import type { PackSummary } from '../listing.ts'
 import type { Io } from '../main.ts'
+import { STATE_FOLDER } from '../project-settings.ts'
 import { declaredIntegrations } from '../manifest-read.ts'
 import { diskSite, pathProblem } from '../site.ts'
 import { parseAddress } from '../synced-store/address.js'
@@ -46,10 +46,10 @@ function readPack (path: string, shown: string): { pack: PackSummary } | { findi
 function pictureFindings (prepared: Prepared): Finding[] {
   const site = diskSite(prepared.siteDir)
   const found: Finding[] = []
-  for (const { field, value } of pictureSources(prepared.config, prepared.manifest)) {
+  for (const { field, value } of pictureSources(prepared.project.settings, prepared.manifest)) {
     if (parseAddress(value) !== null) continue
-    if (pathProblem(value) !== undefined) found.push(problem(`${siteNameOf(prepared.config)}/${value}`, words.listingPictureUnreadable(field, value)))
-    else if (site.read(value) === undefined) found.push(problem(`${siteNameOf(prepared.config)}/${value}`, words.listingPictureFile(field, value)))
+    if (pathProblem(value) !== undefined) found.push(problem(`${prepared.site.name}/${value}`, words.listingPictureUnreadable(field, value)))
+    else if (site.read(value) === undefined) found.push(problem(`${prepared.site.name}/${value}`, words.listingPictureFile(field, value)))
   }
   return found
 }
@@ -58,7 +58,7 @@ function pictureFindings (prepared: Prepared): Finding[] {
 function fileNameFindings (prepared: Prepared, cid: string): Finding[] {
   const refused = prepared.declaration.files.map((file) => file.relative).filter((relative) => parseAddress(`ipfs://${cid}/${relative}`) === null)
   const shown = refused.slice(0, NAMES_SHOWN).map((relative) => warning(relative, words.listingFileName(relative)))
-  return refused.length > NAMES_SHOWN ? [...shown, warning(siteNameOf(prepared.config), words.listingFileNameMore(refused.length - NAMES_SHOWN))] : shown
+  return refused.length > NAMES_SHOWN ? [...shown, warning(prepared.site.name, words.listingFileNameMore(refused.length - NAMES_SHOWN))] : shown
 }
 
 function interactionsIdOf (given: string | undefined): number | undefined | 'refused' {
@@ -88,9 +88,10 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     for (const finding of gate) io.out(words.findingLine(finding))
     return 1
   }
-  const { root, config, declaration } = prepared
-  const packFile = `${config.out}/${words.PACK_FILE}`
-  const read = readPack(join(root, packFile), packFile)
+  const { project, declaration } = prepared
+  const config = project.settings
+  const packFile = `${STATE_FOLDER}/${words.PACK_FILE}`
+  const read = readPack(join(project.dir, packFile), packFile)
   if ('finding' in read) {
     io.out(words.findingLine(read.finding))
     return 1
@@ -104,13 +105,13 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     return 1
   }
   for (const finding of [...fileNameFindings(prepared, pack.cid), ...gitFindings(config)]) io.out(words.findingLine(finding))
-  if (chosen === undefined) io.out(words.findingLine(warning(`${config.out}/${words.LISTING_DRAFT_FILE}`, words.listingInteractionsDefault)))
+  if (chosen === undefined) io.out(words.findingLine(warning(`${STATE_FOLDER}/${words.LISTING_DRAFT_FILE}`, words.listingInteractionsDefault)))
   const draft = buildListingDraft({ config, manifest: prepared.manifest, pack, interactionsId: chosen ?? 1, sdkVersion: SDK_VERSION })
   const text = JSON.stringify(draft)
-  const draftFile = `${config.out}/${words.LISTING_DRAFT_FILE}`
+  const draftFile = `${STATE_FOLDER}/${words.LISTING_DRAFT_FILE}`
   try {
-    mkdirSync(join(root, config.out), { recursive: true })
-    writeFileSync(join(root, draftFile), `${JSON.stringify(draft, null, 2)}\n`)
+    mkdirSync(project.stateDir, { recursive: true })
+    writeFileSync(join(project.dir, draftFile), `${JSON.stringify(draft, null, 2)}\n`)
   } catch (error) {
     io.out(words.findingLine(problem(draftFile, words.cannotWrite(draftFile, (error as Error).message))))
     return 1
@@ -122,7 +123,7 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     return 1
   }
   io.out(words.listingAccepted)
-  io.out(words.listingPublish(siteNameOf(config), pack.cid))
+  io.out(words.listingPublish(prepared.site.name, pack.cid))
   io.out(words.KEEP_REMINDER)
   return 0
 }

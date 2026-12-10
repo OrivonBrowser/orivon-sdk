@@ -14,7 +14,7 @@ private storage. Its id is `{{id}}`. Plain JavaScript, small enough to read in f
 | `site/vendor/orivon-site.js` | the runtime of `@orivon/site`, copied in by `init` and never edited; `orivon-sdk doctor` says when it differs from the SDK's own |
 | `site/orivon-gate/` | the visitor page of `@orivon/site`, five files copied in by `init` and never edited; `orivon-sdk doctor` says when one differs from the SDK's own |
 | `test/app.test.js` | the test of `app.js` against a fake `window.orivon` |
-| `orivon-sdk.json` | the project file: where the site is (`site`) and where `pack` writes (`out`) |
+| `orivon.json` | the project file: where the site is (`site`) |
 
 Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them.
 
@@ -26,7 +26,7 @@ A site Orivon has registered is served under a policy that runs no inline script
 ## What a visitor without Orivon sees
 
 `site/index.html` starts with the visitor page: two script tags, the second carrying its settings (mode `page`, and no address yet), and a `<noscript>` text, which tell a visitor in another browser what this site needs. Add `data-address="yourname.eth"` to the second tag, a `.eth` name, `ipfs://<name>` or `ipns://<name>` that Orivon opens the site at; `data-mode="card"` lets the site run with a card in a corner, and `data-mode="off"` shows nothing.
-A page you add takes the same two tags, with `../` before `orivon-gate` for each folder it stands in. To drop the visitor page, remove the tags, the text and `site/orivon-gate/`, and put `"gate": "off"` in `orivon-sdk.json`, or `orivon-sdk check` hints at every page.
+A page you add takes the same two tags, with `../` before `orivon-gate` for each folder it stands in. To drop the visitor page, remove the tags, the text and `site/orivon-gate/`, and put `"gate": "off"` in `orivon.json`, or `orivon-sdk check` hints at every page.
 
 ## Open it in Orivon from this computer
 
@@ -68,7 +68,7 @@ orivon-sdk check      # the manifest and the files, as the browser reads them, a
 orivon-sdk test       # says this site has no integration to test; the test of app.js is run by vitest, below
 orivon-sdk dev        # says how to serve this folder and open it in Orivon
 orivon-sdk hash       # after an edit to anything under site/: writes assets[] and the ddoc, prints the bundle hash
-orivon-sdk pack       # out/{{id}}-<version>.car, the CID and the package hash
+orivon-sdk pack       # .orivon/{{id}}-<version>.car, the CID and the package hash
 ```
 
 `check` warns about a file `assets[]` lacks, and `pack` refuses a folder `hash` has not declared as it stands. The Store lists

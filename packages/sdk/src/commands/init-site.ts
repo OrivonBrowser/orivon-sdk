@@ -1,22 +1,23 @@
-// `orivon-sdk init` with no template, in a folder that already holds a project: it detects the framework, writes the project
-// file and the manifest source, and prints what makes the framework write a static site, one sentence about addresses and the
-// framework's routing caveat. It edits no file the framework owns: the two files are new, and the only line it adds to an existing
-// file is the output folder in `.gitignore`.
+// `orivon-sdk init` with no template, in a folder that already holds a project: it detects the framework, writes `orivon.json`
+// (and, for a site that is files already, its manifest in the site folder), and prints what makes the framework write a static
+// site, one sentence about addresses and the framework's routing caveat. It edits no file the framework owns: what it writes is
+// new, and the only lines it adds to an existing file are the out folder and `.orivon/` in `.gitignore`.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { Parsed } from '../args.ts'
 import { VISITOR_FOLDER, visitorFolderTaken, visitorTags, writeVisitorFiles } from '../bundle/visitor.ts'
-import { parseConfig } from '../config.ts'
 import { detect, detectedBy } from '../framework-detect.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Framework } from '../frameworks.ts'
 import type { Io } from '../main.ts'
+import { parseProjectText } from '../project.ts'
+import { STATE_FOLDER } from '../project-settings.ts'
 import { USUAL_BUILD, USUAL_DEV, packageManagerOf, runScript, scriptRunning } from '../project-scripts.ts'
 import type { PackageManager } from '../project-scripts.ts'
 import { ASKS } from '../scaffold.ts'
 import { MANIFEST_PATH } from '../site.ts'
-import { configTextOf, devPortFor, factsOf, fillRow, manifestTextOf, outFolderFor } from '../site-project.ts'
+import { factsOf, fillRow, manifestTextOf, outFolderFor, projectTextOf, startPortFor } from '../site-project.ts'
 import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
 import type { OwnScript } from '../words.ts'
@@ -24,7 +25,6 @@ import type { OwnScript } from '../words.ts'
 /** The flags `init` takes in a project, each the answer to one question asked when a framework is not recognised. */
 export const SITE_FLAGS: readonly string[] = ['build', 'output', 'dev', 'dev-url']
 
-const MANIFEST_SOURCE = 'orivon.json'
 const PACKAGE_FILE = 'package.json'
 const INDEX_PAGE = 'index.html'
 const SKIPPED_FOLDERS = ['node_modules']
@@ -102,7 +102,7 @@ async function askPlan (parsed: Parsed, pkg: Fields, manager: PackageManager, io
   const missing = [...(command === '' ? ['--build'] : []), ...(output === '' ? ['--output'] : [])]
   if (missing.length > 0) return usage(io, words.initNeedsAnswers(missing))
   if ((dev === '') !== (url === '')) return usage(io, words.initDevPair)
-  return { build: { command, output }, ...(dev === '' ? {} : { dev: { command: dev, url } }) }
+  return { build: { command, output }, ...(dev === '' ? {} : { start: { command: dev, url } }) }
 }
 
 /** What the project runs for the command a row gives: a flag's value, else the project's script that runs `command` through its package manager, else `command`. */
@@ -128,16 +128,16 @@ function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], fact
   const dev = parsed.values['dev'] !== undefined || row.dev !== undefined ? commandFor(parsed.values['dev'], fillRow(row.dev?.command ?? '', facts), USUAL_DEV, project) : undefined
   const url = parsed.values['dev-url'] ?? row.dev?.url
   if ((dev === undefined) !== (url === undefined)) return usage(io, words.initDevPair)
-  const served = dev === undefined || url === undefined ? {} : { dev: { command: dev.command, url } }
+  const served = dev === undefined || url === undefined ? {} : { start: { command: dev.command, url } }
   if (row.build === undefined) {
     const site = row.site?.find((folder) => files.includes(`${folder}/index.html`))
-    if (site !== undefined) return { site, ...served }
+    if (site !== undefined) return { framework: row.id, site, ...served }
     io.out(words.findingLine(problem(INDEX_PAGE, words.initSiteAtRoot)))
     return 1
   }
   const build = commandFor(parsed.values['build'], fillRow(row.build.command, facts), USUAL_BUILD, project)
-  const scripts = { ...(build.script === undefined ? {} : { build: build.script }), ...(dev?.script === undefined ? {} : { dev: dev.script }) }
-  return { build: { command: build.command, output: parsed.values['output'] ?? fillRow(row.build.output, facts) }, ...served, ...(Object.keys(scripts).length === 0 ? {} : { scripts }) }
+  const scripts = { ...(build.script === undefined ? {} : { build: build.script }), ...(dev?.script === undefined ? {} : { start: dev.script }) }
+  return { framework: row.id, build: { command: build.command, output: parsed.values['output'] ?? fillRow(row.build.output, facts) }, ...served, ...(Object.keys(scripts).length === 0 ? {} : { scripts }) }
 }
 
 /** Says that init will not overwrite `file`; the exit code. */
@@ -151,15 +151,15 @@ function usage (io: Io, message: string): number {
   return 2
 }
 
-/** Adds `<out>/` to the project's .gitignore when it has one that does not name it; whether it did. */
-function ignoreOut (root: string, out: string): boolean {
+/** Adds each of `folders` to the project's .gitignore, as `<folder>/`, when it has one that does not name it; the folders it added. */
+function ignoreFolders (root: string, folders: readonly string[]): string[] {
   const path = join(root, '.gitignore')
-  if (!existsSync(path)) return false
+  if (!existsSync(path)) return []
   const text = readFileSync(path, 'utf8')
-  const named = [out, `/${out}`, `${out}/`, `/${out}/`]
-  if (text.split(/\r?\n/).some((line) => named.includes(line.trim()))) return false
-  appendFileSync(path, `${text === '' || text.endsWith('\n') ? '' : '\n'}${out}/\n`)
-  return true
+  const lines = text.split(/\r?\n/).map((line) => line.trim())
+  const added = folders.filter((folder) => ![folder, `/${folder}`, `${folder}/`, `/${folder}/`].some((named) => lines.includes(named)))
+  if (added.length > 0) appendFileSync(path, `${text === '' || text.endsWith('\n') ? '' : '\n'}${added.map((folder) => `${folder}/\n`).join('')}`)
+  return added
 }
 
 /** `init` with no template and no folder, in `io.cwd`; `known` are the templates, for the sentence that says what init needs when nothing is here. */
@@ -174,7 +174,7 @@ export async function initInPlace (parsed: Parsed, io: Io, known: readonly strin
     return 1
   }
   const { pkg } = read
-  if (existsSync(join(root, words.CONFIG_FILE))) return exists(io, words.CONFIG_FILE)
+  if (existsSync(join(root, words.PROJECT_FILE))) return exists(io, words.PROJECT_FILE)
   const files = listProject(root)
   const found = detect(files, pkg)
   // A project that says how it builds is not plain HTML, whatever its folders hold.
@@ -183,14 +183,14 @@ export async function initInPlace (parsed: Parsed, io: Io, known: readonly strin
   const manager = packageManagerOf(pkg, files)
   const plan = row === 'unknown' ? await askPlan(parsed, pkg, manager, io) : rowPlan(row, parsed, files, facts, { pkg, manager }, io)
   if (typeof plan === 'number') return plan
-  const config = configTextOf(plan)
-  const invalid = parseConfig(config).findings
+  const text = projectTextOf(plan)
+  const invalid = parseProjectText(text).findings
   if (invalid.length > 0) {
     for (const finding of invalid) io.out(words.findingLine(finding))
     return 1
   }
-  const manifestFile = plan.build === undefined ? `${plan.site as string}/${MANIFEST_PATH}` : MANIFEST_SOURCE
-  if (existsSync(join(root, manifestFile))) return exists(io, manifestFile)
+  const manifestFile = plan.build === undefined ? `${plan.site as string}/${MANIFEST_PATH}` : undefined
+  if (manifestFile !== undefined && existsSync(join(root, manifestFile))) return exists(io, manifestFile)
   // A plain HTML site is not built, so its pages carry the visitor page only when its files are in the site folder.
   const gateFolder = row !== 'unknown' && row.id === 'plain' && plan.site !== undefined ? `${plan.site}/${VISITOR_FOLDER}` : undefined
   if (gateFolder !== undefined && visitorFolderTaken(join(root, plan.site as string))) {
@@ -198,21 +198,23 @@ export async function initInPlace (parsed: Parsed, io: Io, known: readonly strin
     return 1
   }
   try {
-    mkdirSync(dirname(join(root, manifestFile)), { recursive: true })
-    writeFileSync(join(root, words.CONFIG_FILE), config, { flag: 'wx' })
-    writeFileSync(join(root, manifestFile), manifestTextOf(pkg, basename(root), INDEX_PAGE), { flag: 'wx' })
+    writeFileSync(join(root, words.PROJECT_FILE), text, { flag: 'wx' })
+    if (manifestFile !== undefined) {
+      mkdirSync(dirname(join(root, manifestFile)), { recursive: true })
+      writeFileSync(join(root, manifestFile), manifestTextOf(pkg, basename(root), INDEX_PAGE), { flag: 'wx' })
+    }
     if (gateFolder !== undefined) writeVisitorFiles(join(root, plan.site as string))
   } catch (error) {
     io.out(words.findingLine(problem(root, words.initCannotWrite((error as Error).message))))
     return 1
   }
   const lines = row === 'unknown' ? [words.initNoFramework] : [words.initDetected(row.name, detectedBy(row, files, pkg))]
-  lines.push(words.initWroteSite([words.CONFIG_FILE, manifestFile]))
+  lines.push(words.initWroteSite([words.PROJECT_FILE, ...(manifestFile === undefined ? [] : [manifestFile])]))
   if (plan.build !== undefined) lines.push(words.initBuildLine(plan.build.command, plan.build.output, plan.scripts?.build))
-  if (plan.dev !== undefined) lines.push(words.initDevLine(plan.dev.command, plan.dev.url, plan.scripts?.dev), words.initDevServes(devPortFor(plan.dev.url)))
+  if (plan.start !== undefined) lines.push(words.initDevLine(plan.start.command, plan.start.url, plan.scripts?.start), words.initDevServes(startPortFor(plan.start.url)))
   if (row !== 'unknown') lines.push(...advice(row))
-  const out = outFolderFor(plan.build?.output)
-  if (ignoreOut(root, out)) lines.push(words.initIgnored(out))
+  const ignored = ignoreFolders(root, plan.build === undefined ? [STATE_FOLDER] : [outFolderFor(plan.build.output), STATE_FOLDER])
+  if (ignored.length > 0) lines.push(words.initIgnored(ignored))
   if (gateFolder !== undefined) lines.push(words.initVisitorCopied(gateFolder), ...words.initVisitorTags(plan.site as string, visitorTags('', { mode: 'page' })))
   for (const line of [...lines, ...words.initNextSite(plan.build !== undefined)]) io.out(line)
   return 0

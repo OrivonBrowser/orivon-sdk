@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { reachRules } from '../src/rules/reach.ts'
 import { scriptServers } from '../src/rules/reach-net.ts'
 import type { CompatEntry } from '../src/compat.ts'
-import type { Config } from '../src/config.ts'
+import type { ProjectSettings } from '../src/project.ts'
 import { hint, warning } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
 import { MANIFEST_PATH, diskSite } from '../src/site.ts'
@@ -25,7 +25,7 @@ const NO_POLICY: CompatEntry = ((): CompatEntry => {
   return older
 })()
 
-function over (site: Site, capabilities?: Record<string, unknown>, target: CompatEntry = REAL, config: Config = CONFIG): Finding[] {
+function over (site: Site, capabilities?: Record<string, unknown>, target: CompatEntry = REAL, config: ProjectSettings = CONFIG): Finding[] {
   const manifest = capabilities === undefined ? { ...MANIFEST } : { ...MANIFEST, capabilities }
   return reachRules({ manifest, site, config, target, entries: TABLE, definedHere: new Set<string>() })
 }
@@ -147,9 +147,9 @@ describe('addresses from the root', () => {
 })
 
 describe('an entry page whose own files are named by relative addresses', () => {
-  const BUILD: Config = { ...CONFIG, build: { command: 'vite build', output: 'dist' } }
+  const BUILD: ProjectSettings = { ...CONFIG, build: { command: 'vite build', output: 'dist' } }
   const entry = (...more: string[]): string => `<!doctype html>\n<html>\n<head>\n<script type="module" src="./assets/app.js"></script>\n<link rel="stylesheet" href="assets/app.css">\n${more.join('\n')}\n</head>\n<body></body>\n</html>\n`
-  const built = (files: Record<string, string>, config: Config = BUILD): Finding[] => reachRules({ manifest: { ...MANIFEST }, site: memorySite({ 'assets/app.js': '', 'assets/app.css': '', ...files }), config, target: REAL, entries: TABLE, definedHere: new Set<string>() })
+  const built = (files: Record<string, string>, config: ProjectSettings = BUILD): Finding[] => reachRules({ manifest: { ...MANIFEST }, site: memorySite({ 'assets/app.js': '', 'assets/app.css': '', ...files }), config, target: REAL, entries: TABLE, definedHere: new Set<string>() })
 
   it('is one hint in a project with a build: the first relative address of a script or a style sheet, with its line, and where the docs say why', () => {
     expect(built({ 'index.html': entry() })).toEqual([hint('index.html', words.reachEntryRelative('./assets/app.js', 4))])
@@ -537,7 +537,7 @@ describe('check', () => {
     const root = temporary()
     cpSync(`${FIXTURES}good`, root, { recursive: true })
     writeFileSync(`${root}/site/extra.html`, page('<img src="/a.png">'))
-    const ran = await run(root, {}, 'check', '--config', 'orivon-sdk.json')
+    const ran = await run(root, {}, 'check', '--config', 'orivon.json')
     expect(ran.out).toContain(`hint extra.html: ${words.reachFromRoot('/a.png', 7)}`)
     expect(ran.out.filter((line) => line.startsWith('problem'))).toEqual([])
   })
