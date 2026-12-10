@@ -284,6 +284,8 @@ describe('the examples', () => {
 
   /** The framework templates `init` can write today, as `<framework>/<language>`. */
   const TEMPLATES_BUILT = new Set(['react/ts'])
+  /** The frameworks whose files detection reads where the framework starts: a detection row holds once its template is written too. */
+  const DETECTION_READS = new Set(['react', 'vue', 'svelte', 'next'])
   for (const fence of variants) {
     const variant = fence.variant
     if (variant === null) continue
@@ -291,8 +293,10 @@ describe('the examples', () => {
     const wanted = (EXPECTED[variant.example] ?? []).map(([permission, needle]) => `${permission} ${variant.file}:${String(fence.body.split('\n').findIndex((line) => line.includes(needle)) + 1)}`)
     // The templates that exist: the rows of the others stay expected to fail until their template is written.
     const mark = TEMPLATES_BUILT.has(`${variant.framework}/${variant.lang ?? 'ts'}`) ? holds : fails
-    mark(`${at(fence)} ${name} written to ${variant.file} of its template: detection finds ${wanted.length === 0 ? 'no permission' : 'each permission at its line'}`, async () => {
+    const detectionMark = mark === holds && DETECTION_READS.has(variant.framework) ? holds : fails
+    detectionMark(`${at(fence)} ${name} written to ${variant.file} of its template: detection finds ${wanted.length === 0 ? 'no permission' : 'each permission at its line'}`, async () => {
       const found = await detect(projectOf(templateWith(variant.framework, variant.lang, variant.file, fence.body)))
+      expect(found.uses.filter((use) => use.file === variant.file).length, `detection reads ${variant.file}, which imports a Node or Electron module`).toBeGreaterThan(0)
       expect(found.rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)).toEqual(wanted)
     })
     mark(`${at(fence)} ${name} written to ${variant.file} of its template: it compiles`, async () => {

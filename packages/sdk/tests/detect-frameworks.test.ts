@@ -107,7 +107,8 @@ describe('each example of the pages, in each framework and language', () => {
       const found = await detect(projectOf(dir))
       expect(rowsOf(found)).toEqual(wanted.map(({ permission, line }) => `${permission} ${one.file}:${String(line)}`))
       expect(found.warnings).toEqual([])
-      expect(new Set(found.uses.map((use) => `${use.file} ${use.role} ${String(use.own)}`))).toEqual(new Set(found.uses.length === 0 ? [] : [`${one.file} page true`]))
+      expect(found.uses.length, 'the variant imports a Node or Electron module, so its file is read').toBeGreaterThan(0)
+      expect(new Set(found.uses.map((use) => `${use.file} ${use.role} ${String(use.own)}`))).toEqual(new Set([`${one.file} page true`]))
       if (one.example === 'NodeModules') {
         const block = (printed?.body ?? '').split('\n').map((line, index) => (index === 0 ? line : line.replace(/src\/App\.tsx:\d+$/, `${one.file}:${String(wanted[index - 1]?.line)}`)))
         expect(permissionsBlock(found.rows)).toEqual(block)
