@@ -51,7 +51,10 @@ export const staticAdapter: Adapter = {
       return changed.length
     }
     await pass()
-    const served = await servePages({ root: pages.out, entry: entryOf(ctx.project, pages.dir), log: (line) => { ctx.log(line) } })
+    const served = await servePages({ root: pages.out, entry: entryOf(ctx.project, pages.dir), log: (line) => { ctx.log(line) } }).catch(async (error: unknown) => {
+      await pages.close()
+      throw error
+    })
     let closed = false
     let timer: NodeJS.Timeout | undefined
     let running: Promise<void> = Promise.resolve()
