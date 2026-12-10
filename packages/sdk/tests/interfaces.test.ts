@@ -2,7 +2,7 @@
 // pages show them, and the functions that are not built yet. A function not built throws its own "not built" error;
 // the step that builds one deletes its line below, so this list is what is still a stub.
 import { describe, expect, it } from 'vitest'
-import { ADAPTER_ROWS, adapterFor } from '../src/adapters/index.ts'
+import { ADAPTER_ROWS } from '../src/adapters/index.ts'
 import type { Adapter, AdapterContext } from '../src/adapters/types.ts'
 import { commandAdapter } from '../src/adapters/command.ts'
 import { esbuildAdapter } from '../src/adapters/esbuild.ts'
@@ -68,9 +68,6 @@ const BUNDLER: OwnBundler = { bundle: (input: OwnBundleInput) => Promise.reject(
 
 /** Every function of these files that is not built, with the call that proves it and the error it throws. */
 const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
-  ['adapterFor: not built', () => adapterFor(PROJECT)],
-  ['vite adapter: not built', () => viteAdapter.start(CONTEXT)],
-  ['vite adapter: not built', () => viteAdapter.build(CONTEXT)],
   ['next adapter: not built', () => nextAdapter.start(CONTEXT)],
   ['next adapter: not built', () => nextAdapter.build(CONTEXT)],
   ['webpack adapter: not built', () => webpackAdapter.start(CONTEXT)],
@@ -79,8 +76,6 @@ const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
   ['esbuild adapter: not built', () => esbuildAdapter.build(CONTEXT)],
   ['static adapter: not built', () => staticAdapter.start(CONTEXT)],
   ['static adapter: not built', () => staticAdapter.build(CONTEXT)],
-  ['command adapter: not built', () => commandAdapter.start(CONTEXT)],
-  ['command adapter: not built', () => commandAdapter.build(CONTEXT)],
   ['ownBundler: not built', () => ownBundler(PROJECT, '/shim')],
   ['assemblePort: not built', () => assemblePort({ project: PROJECT, rawDir: '/work/site/.orivon/raw', bundle: BUNDLER })],
   ['supportReport: not built', () => supportReport([USE], SUPPORT)]

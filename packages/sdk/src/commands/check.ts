@@ -33,6 +33,8 @@ export interface CheckInput {
   manifest: Fields
   site: Site
   config: ProjectSettings
+  /** Whether `build` makes the site; left out, a `build` in `config` says so. */
+  built?: boolean
   entries: readonly CompatEntry[]
   target: CompatEntry
   scoreHints: boolean
@@ -60,7 +62,7 @@ function codesOf (manifest: Fields, entries: readonly Fields[]): string[] {
 /** Every finding about a manifest that parsed to an object, with what the summary line counts. Pure: the files are read through `site`. */
 export async function checkManifest (input: CheckInput): Promise<CheckResult> {
   const { manifest } = input
-  const ctx: Context = { manifest, site: input.site, config: input.config, target: input.target, entries: input.entries, definedHere: definedBy(manifest) }
+  const ctx: Context = { manifest, site: input.site, config: input.config, ...(input.built === undefined ? {} : { built: input.built }), target: input.target, entries: input.entries, definedHere: definedBy(manifest) }
   const findings: Finding[] = [...rootShapeRule(ctx), ...ROOT_RULES.flatMap((rule) => rule(ctx)), ...pageRules(ctx)]
   const declared = declaredIntegrations(manifest)
   const seenIds = new Set<string>()
@@ -127,6 +129,6 @@ export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry
   const read = readManifest(site, located.site.name)
   if (!isFields(read.manifest)) return report(io, read.problems)
   const scoreHints = parsed.switches.has('score-hints')
-  const result = await checkManifest({ manifest: read.manifest, site, config: settings, entries, target, scoreHints })
+  const result = await checkManifest({ manifest: read.manifest, site, config: settings, built: located.site.maker !== undefined, entries, target, scoreHints })
   return report(io, [...read.problems, ...result.findings], { result, developerMode: target.developerMode === true, scoreHints })
 }

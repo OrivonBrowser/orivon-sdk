@@ -1,10 +1,16 @@
-// `orivon-sdk dev` in a project with a build and a `start` section: the project's own dev server started, and in front of it the
-// proxy of `src/dev/` on the port Orivon keeps a site's grant for, so the pages the dev server writes run under the policy Orivon
-// serves an installed site with. It says the one address to open, and ends both on Ctrl+C or when the dev server ends.
+// `orivon-sdk start` in a project whose site is made: the project served, and in front of it the proxy of `src/dev/` on the port
+// Orivon keeps a site's grant for, so the pages run under the policy Orivon serves an installed site with, beside the manifest
+// composed from `orivon.json` and what the source needs. A project a command serves has that command started as its dev server;
+// any other is started by the adapter of its framework, with the Permissions block printed first and again when an edit changes
+// it. It says the one address to open, and ends everything on Ctrl+C, or when the command's dev server ends.
+import { watch } from 'node:fs'
+import { failureFindings } from '../adapters/failure.ts'
+import { adapterFor } from '../adapters/index.ts'
+import type { Adapter } from '../adapters/types.ts'
 import type { Parsed } from '../args.ts'
 import { sourceOf } from '../bundle/build-source.ts'
 import type { Source } from '../bundle/build-source.ts'
-import { problem } from '../findings.ts'
+import { problem, warning } from '../findings.ts'
 import { startDevProxy } from '../dev/proxy.ts'
 import type { DevProxy } from '../dev/proxy.ts'
 import { startServer } from '../dev/server-process.ts'
@@ -15,12 +21,22 @@ import { interrupts } from '../interrupt.ts'
 import type { Io } from '../main.ts'
 import type { Detection } from '../detect/types.ts'
 import { detectionOf } from '../manifest/compose.ts'
-import { readProject } from '../project.ts'
+import { loadProject, makingOf, readProject } from '../project.ts'
 import type { Project, Start } from '../project.ts'
+import { STATE_FOLDER } from '../project-settings.ts'
+import { shimRoot } from '../shim-location.ts'
 import * as words from '../words.ts'
+import { siteReport } from './site-report.ts'
 
 /** The switches of the folder flow, which a project with a build has no use for. */
 const FOLDER_SWITCHES = ['no-watch', 'recipe']
+/** The switch of a project whose own command is its dev server. */
+const COMMAND_SWITCH = 'no-run'
+/** How long the project's folder is quiet before an edit is read, in milliseconds. */
+const QUIET_MS = 100
+const LOOPBACK = '127.0.0.1'
+/** The folders of a project an edit in which changes nothing `start` reads. */
+const UNREAD_FOLDERS = ['node_modules', '.git', STATE_FOLDER]
 
 export interface DevSiteOptions {
   /** Ends the command: the watch of a folder, or the proxy and the dev server; by default Ctrl+C and a termination request do. */
@@ -37,6 +53,10 @@ export interface DevSiteOptions {
   output?: number
   /** Starts the dev server's shell command; Node's `spawn` by default. */
   spawn?: Spawner
+  /** The adapter of a project its framework serves, in place of the one `adapterFor` gives. */
+  adapter?: Adapter
+  /** How long the project's folder is quiet before an edit is read; a tenth of a second by default. */
+  quietMs?: number
 }
 
 /** The project as `dev` reads it when it has a build, and its file as a finding names it. */
@@ -60,9 +80,8 @@ function endingOf (ended: Ended): { code: number, said: string | undefined } {
 }
 
 /** The command, once the proxy listens and the dev server (unless `--no-run`) is started: waits for the address, says where to open, and holds until it is told to stop or the dev server ends. */
-async function hold (io: Io, project: SiteProject, proxy: DevProxy, server: ServerProcess | undefined, stop: AbortSignal, options: DevSiteOptions): Promise<number> {
+async function hold (io: Io, project: SiteProject, dev: Start, proxy: DevProxy, server: ServerProcess | undefined, stop: AbortSignal, options: DevSiteOptions): Promise<number> {
   const { file } = project
-  const dev = project.project.settings.start as Start
   const waiting = new AbortController()
   const answered = waitForAddress(new URL(dev.url), {
     signal: AbortSignal.any([stop, waiting.signal]),
@@ -85,7 +104,7 @@ async function hold (io: Io, project: SiteProject, proxy: DevProxy, server: Serv
   }
   if (first.result === 'aborted') return 0
   io.out(words.devAnswersAt(dev.url))
-  io.out(words.devOpen(`http://127.0.0.1:${String(proxy.port)}`, server !== undefined))
+  io.out(words.devOpen(`http://${LOOPBACK}:${String(proxy.port)}`, server !== undefined))
   const stopped = new Promise<'stopped'>((done) => {
     if (stop.aborted) done('stopped')
     else stop.addEventListener('abort', () => { done('stopped') }, { once: true })
@@ -97,12 +116,132 @@ async function hold (io: Io, project: SiteProject, proxy: DevProxy, server: Serv
   return code
 }
 
+/** Settles when `signal` aborts. */
+function aborted (signal: AbortSignal): Promise<void> {
+  return new Promise((done) => {
+    if (signal.aborted) done()
+    else signal.addEventListener('abort', () => { done() }, { once: true })
+  })
+}
+
+/**
+ * Calls `changed` once the folder of `project` has been quiet for `quietMs` after an edit, one call at a time, until the returned
+ * function is called; an edit under `node_modules`, `.git`, `.orivon` or the out folder is none. Says so once when the folder
+ * cannot be watched.
+ */
+function watchProject (project: Project, quietMs: number, changed: () => Promise<void>, say: (line: string) => void): () => void {
+  const unread = [...UNREAD_FOLDERS, project.settings.out]
+  let timer: NodeJS.Timeout | undefined
+  let running = false
+  let again = false
+  const settle = async (): Promise<void> => {
+    if (running) {
+      again = true
+      return
+    }
+    running = true
+    do {
+      again = false
+      await changed().catch(() => undefined)
+    } while (again)
+    running = false
+  }
+  try {
+    const watcher = watch(project.dir, { recursive: true }, (_event, name) => {
+      const first = typeof name === 'string' ? name.split(/[\\/]/)[0] as string : ''
+      if (unread.includes(first)) return
+      clearTimeout(timer)
+      timer = setTimeout(() => { void settle() }, quietMs)
+    })
+    watcher.on('error', () => undefined)
+    return () => {
+      clearTimeout(timer)
+      watcher.close()
+    }
+  } catch (error) {
+    say(words.findingLine(warning(words.PROJECT_FILE, words.startWatchFailed((error as Error).message))))
+    return () => undefined
+  }
+}
+
+/**
+ * `start` in a project its framework serves: what the source needs said first, the project started by its adapter, the proxy put
+ * in front of it with the manifest composed from the file and the source, and the one line that says where to open it. Every edit
+ * is read again: the manifest served is the one the project gives now (none while its file is refused), and what the source needs
+ * is said again when it changed. Holds until it is told to stop.
+ */
+async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevSiteOptions): Promise<number> {
+  const { file, project } = site
+  for (const name of [...FOLDER_SWITCHES, COMMAND_SWITCH]) {
+    if (parsed.switches.has(name)) {
+      io.err(words.usageError(name === COMMAND_SWITCH ? words.startFlagNotHere(`--${name}`) : words.devFlagWithBuild(`--${name}`)))
+      return 2
+    }
+  }
+  const say = (lines: readonly string[]): void => { for (const line of lines) io.out(line) }
+  /** What `project` as it is now serves and says of itself. */
+  const read = async (now: Project): Promise<{ manifest: Buffer | undefined, lines: string[] }> => {
+    const detected = await detectionOf(now)
+    const source = sourceOf(now, detected)
+    return { manifest: source.source?.bytes, lines: [...siteReport(detected), ...source.findings.map(words.findingLine)] }
+  }
+  const first = await read(project)
+  say(first.lines)
+  if (first.manifest === undefined) return 1
+  let manifest: Buffer | undefined = first.manifest
+  let said = first.lines.join('\n')
+  const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }
+  const closing: (() => Promise<void> | void)[] = [ending.release]
+  try {
+    let upstream: string
+    try {
+      const adapter = options.adapter ?? await adapterFor(project)
+      const started = await adapter.start({ project, mode: 'start', shim: shimRoot(io.env), log: (line) => { io.out(line) } })
+      closing.push(started.close)
+      upstream = started.upstream
+    } catch (error) {
+      say(failureFindings(error).map(words.findingLine))
+      return 1
+    }
+    const wanted = options.port ?? project.settings.port
+    let proxy: DevProxy
+    try {
+      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) } })
+    } catch (error) {
+      const failed = error as NodeJS.ErrnoException
+      io.out(words.findingLine(problem(file, failed.code === 'EADDRINUSE' ? words.devPortInUse(wanted) : words.devListenFailed(wanted, failed.message))))
+      return 1
+    }
+    closing.push(proxy.close)
+    options.listening?.({ port: proxy.port })
+    io.out(words.startReady(`http://${LOOPBACK}:${String(proxy.port)}`))
+    closing.push(watchProject(project, options.quietMs ?? QUIET_MS, async () => {
+      const loaded = loadProject(project.dir)
+      if (loaded.project === undefined) {
+        manifest = undefined
+        return
+      }
+      const now = await read(loaded.project)
+      manifest = now.manifest
+      if (now.lines.join('\n') === said) return
+      said = now.lines.join('\n')
+      say(now.lines)
+    }, io.out))
+    await aborted(ending.signal)
+    return 0
+  } finally {
+    for (const close of closing.reverse()) await close()
+  }
+}
+
 export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, options: DevSiteOptions): Promise<number> {
   // Every line this command prints carries a value of the project's own file (the command, the address, the folder): what a terminal acts on is shown as its code point.
   const io: Io = { ...shell, out: (line) => { shell.out(words.withCodePoints(line)) } }
   const { file } = project
   const { dir: root, settings } = project.project
-  const dev = settings.start
+  const making = makingOf(project.project)
+  if (making !== undefined && making.maker !== 'command' && making.start === undefined) return runMade(parsed, io, project, options)
+  const dev = making?.start
   if (dev === undefined) {
     io.out(words.findingLine(problem(file, words.devNoDevSection)))
     return 1
@@ -151,7 +290,7 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
         return 1
       }
     }
-    return await hold(io, project, proxy, server, ending.signal, options)
+    return await hold(io, project, dev, proxy, server, ending.signal, options)
   } finally {
     await proxy.close()
     await server?.stop()

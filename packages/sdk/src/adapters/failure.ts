@@ -13,8 +13,8 @@ export class AdapterFailure extends Error {
   }
 }
 
-/** The findings of what an adapter rejected with: its own, or the one that names `tool` and what it threw. */
-export function failureFindings (error: unknown, tool: string): Finding[] {
+/** The findings of what an adapter rejected with: its own, or one of the project file that carries what was thrown. */
+export function failureFindings (error: unknown): Finding[] {
   if (error instanceof AdapterFailure) return error.findings
-  return [problem(words.PROJECT_FILE, words.adaptersFailed(tool, error instanceof Error ? error.message : String(error)))]
+  return [problem(words.PROJECT_FILE, error instanceof Error ? error.message : String(error))]
 }

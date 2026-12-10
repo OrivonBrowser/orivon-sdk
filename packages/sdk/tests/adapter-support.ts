@@ -1,6 +1,6 @@
 // What the tests of the adapters share: a small shim folder shaped as the real package is (its `exports`, its table of
 // names, its compiled files), the real shim when the environment names one that is built, and a project in a new folder.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll } from 'vitest'
@@ -42,7 +42,16 @@ const SMALL_EXPORTS = {
 }
 
 const SMALL_NODE = ['fs', 'fs/promises', 'http', 'path', 'events', 'sqlite']
-const moduleText = (name: string): string => `import { mark } from '${name.includes('/') ? '../../' : '../'}chunks/chunk-SMALL.js'\nexport const name = mark('${name}')\nexport const join = (...parts) => parts.join('/')\nexport default { name, join }\n`
+/** A module of the small shim: its name marked, and the few members the tests' pages call, which do nothing. */
+const moduleText = (name: string): string => [
+  `import { mark } from '${name.includes('/') ? '../../' : '../'}chunks/chunk-SMALL.js'`,
+  `export const name = mark('${name}')`,
+  "export const join = (...parts) => parts.join('/')",
+  'export const writeFile = async () => undefined',
+  'export const createServer = () => ({ listen: () => undefined, close: () => undefined })',
+  'export default { name, join, writeFile, createServer }',
+  ''
+].join('\n')
 
 /** A folder shaped as the shim package: six Node modules, `electron`, a table that names them and three built-ins it has no module for. */
 export function smallShim (): string {
@@ -71,9 +80,23 @@ export function builtShim (): string | undefined {
   return named !== undefined && named !== '' && existsSync(join(named, 'dist', 'aliases.json')) ? realpathSync(named) : undefined
 }
 
-/** A copy of `source` in a new temporary folder, with `node_modules` of the copy a link to `modules` when one is given. */
-export function copyOf (source: string): string {
+/** The variable that names a `node_modules` folder holding what the React project of the tests installs: react, react-dom, vite and @vitejs/plugin-react. */
+export const FIXTURE_MODULES_VARIABLE = 'ORIVON_SDK_FIXTURE_MODULES'
+const REACT_PACKAGES = ['react', 'react-dom', 'vite', '@vitejs/plugin-react']
+
+/** That folder, when the environment names one that holds every package; undefined otherwise. */
+export function fixtureModules (): string | undefined {
+  const named = process.env[FIXTURE_MODULES_VARIABLE]
+  return named !== undefined && named !== '' && REACT_PACKAGES.every((name) => existsSync(join(named, name, 'package.json'))) ? realpathSync(named) : undefined
+}
+
+/** A copy of the folder `source` in a new temporary folder, with each of the React project's packages linked into its own `node_modules` from `modules`. */
+export function reactCopy (source: string, modules: string): string {
   const root = folderOf({})
   cpSync(source, root, { recursive: true })
+  for (const name of REACT_PACKAGES) {
+    mkdirSync(dirname(join(root, 'node_modules', name)), { recursive: true })
+    symlinkSync(join(modules, name), join(root, 'node_modules', name), 'dir')
+  }
   return root
 }

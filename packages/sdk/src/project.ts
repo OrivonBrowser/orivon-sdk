@@ -4,13 +4,13 @@
 import { readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { Manifest } from '@orivon/contracts'
-import { listProject } from './commands/init-site.ts'
 import { isFields, problem, warning } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
 import { detect as detectFramework } from './framework-detect.ts'
 import { FRAMEWORKS } from './frameworks.ts'
 import type { Framework } from './frameworks.ts'
 import { locate } from './json-position.ts'
+import { listProject } from './project-files.ts'
 import { DEFAULTS, GATES, MANIFEST_KEYS, SDK_KEYS, STATE_FOLDER, nearestOf, readSettings } from './project-settings.ts'
 import type { Gate } from './project-settings.ts'
 import { factsOf, fillRow } from './site-project.ts'
@@ -240,32 +240,39 @@ export function gateOf (settings: ProjectSettings): ResolvedGate {
   return { mode: given.mode ?? DEFAULTS.gate, ...(given.address === undefined ? {} : { address: given.address }), ...(given.mount === undefined ? {} : { mount: given.mount }) }
 }
 
-/** What makes a project's pages when `build` makes them: the project's own Vite, the SDK from a folder of pages, or a command. */
+/** What makes a project's site when `build` makes it: the project's own Vite, the SDK from a folder of pages, or a command. */
 export type Maker = 'vite' | 'static' | 'command'
 
 /** How `build` and `start` make and serve a project's site. */
 export interface Making {
   maker: Maker
-  /** The command that makes the site and the folder it writes: the file's own, else the one of a framework the SDK only wraps. With none, the maker builds. */
+  /** The command that makes the site and the folder it writes, when a command does: the file's own, else the one of a framework the SDK only wraps. */
   build?: Build
-  /** The command that serves the project and where it answers: the file's own, else the one of a framework the SDK only wraps. With none, the maker serves. */
+  /** The command that serves the project and where it answers, when a command does: the file's own, else the one of a framework the SDK only wraps. */
   start?: Start
-  /** The folder the project's framework writes when it is run by itself, which `build` may replace as its own. */
+  /** The folder the project's framework writes when it is run by itself, which `build` may replace with its own. */
   output?: string
 }
 
 /** The names of `framework` whose project is built through its own Vite, and those of a folder of pages. */
 const VITE_FRAMEWORKS = ['vite', 'react', 'vue', 'svelte']
 const PAGES_FRAMEWORKS = ['html', 'plain']
+const ROOT_PAGE = 'index.html'
 
 const rowOf = (id: string): Framework | undefined => FRAMEWORKS.find((row) => row.id === id)
 
-/** The framework of `project`: the one `orivon.json` names, else the one its folder shows. A folder of pages is one only when the file says so. */
+/**
+ * The framework of `project`: the one `orivon.json` names, else the one its folder shows. A folder with no `orivon.json` is
+ * never read as a folder of pages, and one with the file is when a page stands at its root.
+ */
 export function frameworkOf (project: Project): string | undefined {
   if (project.settings.framework !== undefined) return project.settings.framework
   try {
-    const found = detectFramework(listProject(project.dir), project.packageJson ?? {})
-    return found === 'unknown' || PAGES_FRAMEWORKS.includes(found.id) ? undefined : found.id
+    const files = listProject(project.dir)
+    const found = detectFramework(files, project.packageJson ?? {})
+    if (found === 'unknown') return undefined
+    if (!PAGES_FRAMEWORKS.includes(found.id)) return found.id
+    return project.file !== null && files.includes(ROOT_PAGE) ? found.id : undefined
   } catch {
     return undefined
   }
@@ -281,7 +288,7 @@ function angularOf (dir: string): Fields | undefined {
   }
 }
 
-/** The build and the dev server of a framework's row, for a framework the SDK wraps by its commands: each `{project}` and `{entry}` filled from the folder. */
+/** The build and the dev server of a framework's row, each `{project}` and `{entry}` filled from the folder. */
 function rowCommands (project: Project, row: Framework): { build?: Build, start?: Start } {
   const fill = (text: string): string => (text.includes('{') ? fillRow(text, factsOf(listProject(project.dir), project.packageJson ?? {}, basename(project.dir), angularOf(project.dir))) : text)
   return {
@@ -292,20 +299,23 @@ function rowCommands (project: Project, row: Framework): { build?: Build, start?
 
 /**
  * How the site of `project` is made, or undefined for a site that is files already and for a project that names nothing to make
- * one from. A `build` or a `start` the file writes is the developer's own command and runs as written. What the file leaves out
- * comes from the framework: a Vite project is built and served through its own Vite, a folder of pages by the SDK, and any other
- * framework by the commands of its row. This is the one reading of `framework`.
+ * one from. A `build` the file writes is the developer's own command, and the project is made by it. Otherwise the framework
+ * says: a Vite project is built and served through its own Vite, a folder of pages by the SDK, and any other framework by the
+ * commands of its row. A `start` the file writes serves the project in place of what its framework would. This is the one
+ * reading of `framework` that decides how a project is made.
  */
 export function makingOf (project: Project): Making | undefined {
   const { settings } = project
   if (settings.site !== undefined) return undefined
-  const written = { ...(settings.build === undefined ? {} : { build: settings.build }), ...(settings.start === undefined ? {} : { start: settings.start }) }
+  const start = settings.start === undefined ? {} : { start: settings.start }
+  if (settings.build !== undefined) return { maker: 'command', build: settings.build, ...start, output: settings.build.output }
   const framework = frameworkOf(project)
-  if (framework !== undefined && VITE_FRAMEWORKS.includes(framework)) return { maker: 'vite', ...written, output: settings.build?.output ?? rowOf('vite')?.build?.output ?? DEFAULTS.out }
-  if (framework !== undefined && PAGES_FRAMEWORKS.includes(framework)) return { maker: 'static', ...written, ...(settings.build === undefined ? {} : { output: settings.build.output }) }
-  const row = framework === undefined ? undefined : rowOf(framework)
-  const commands = { ...(row === undefined || (settings.build !== undefined && settings.start !== undefined) ? {} : rowCommands(project, row)), ...written }
-  return commands.build === undefined ? undefined : { maker: 'command', ...commands, output: commands.build.output }
+  if (framework === undefined) return undefined
+  if (VITE_FRAMEWORKS.includes(framework)) return { maker: 'vite', ...start, output: rowOf('vite')?.build?.output ?? DEFAULTS.out }
+  if (PAGES_FRAMEWORKS.includes(framework)) return { maker: 'static', ...start }
+  const row = rowOf(framework)
+  const commands = row === undefined ? {} : rowCommands(project, row)
+  return commands.build === undefined ? undefined : { maker: 'command', ...commands, ...start, output: commands.build.output }
 }
 
 /** The site folder the commands read, how a developer types it from the project, and what makes it when `build` does. */

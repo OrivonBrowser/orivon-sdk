@@ -72,8 +72,8 @@ function rootFinding (readings: readonly FileReading[]): Finding[] {
  * wrote into the page is relative where no such `<base>` reaches it: the same loss, for the SDK's files. What `build` wrote (`pageReferences` leaves it out)
  * is the SDK's, not the page's own.
  */
-function entryFinding (readings: readonly FileReading[], config: ProjectSettings, entry: string): Finding[] {
-  const reading = config.build === undefined ? undefined : readings.find(({ file }) => file === entry)?.reading
+function entryFinding (readings: readonly FileReading[], built: boolean, entry: string): Finding[] {
+  const reading = built ? readings.find(({ file }) => file === entry)?.reading : undefined
   if (reading === undefined) return []
   const deciding = reading.deciding ?? []
   const lost = deciding.find(({ kind, reached }) => kind === 'relative' && !reached)
@@ -146,7 +146,7 @@ export function reachRules (ctx: Context): Finding[] {
     }
   }
   const entry = entryOf(manifest)
-  const found = [...rootFinding(readings), ...entryFinding(readings, ctx.config, entry)]
+  const found = [...rootFinding(readings), ...entryFinding(readings, ctx.built ?? ctx.config.build !== undefined, entry)]
   found.push(...folderFindings(all, files, sizes, entry), ...serverFindings(servers, declaredServers(manifest)))
   const names = [...scriptNames.keys()]
   const firstFile = scriptNames.get(names[0] ?? '')

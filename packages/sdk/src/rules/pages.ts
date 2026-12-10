@@ -163,7 +163,7 @@ export function pageRules (ctx: Context): Finding[] {
   if (pages.length === 0) return []
   const policy = ctx.target.pagePolicy
   if (policy === undefined) return [hint('.', words.pagePolicyNotRecorded(nameOf(ctx.target)))]
-  const built = ctx.config.build !== undefined
+  const built = ctx.built ?? ctx.config.build !== undefined
   // Orivon finds a site's manifest by the link in a page; an integration's folder is added from the browser's own screens.
   const askedForLink = !built && declaredIntegrations(ctx.manifest).length === 0
   const otherHostsRefused = refusesOtherHostScripts(ctx.target)

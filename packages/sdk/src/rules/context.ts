@@ -8,6 +8,8 @@ export interface Context {
   manifest: Fields
   site: Site
   config: ProjectSettings
+  /** Whether `build` makes the site, by a command or by the project's framework; left out, a `build` in `config` says so. */
+  built?: boolean
   target: CompatEntry
   /** Every entry of the compatibility table, the target among them. */
   entries: readonly CompatEntry[]
