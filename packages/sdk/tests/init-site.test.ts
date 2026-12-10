@@ -101,7 +101,7 @@ describe('init in a project, with a framework it knows', () => {
     ])
     expect(words.initNextSite(true)).toEqual(['Next:', '  orivon-sdk build', '  orivon-sdk check', '  orivon-sdk dev'])
     expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({
-      framework: 'vite',
+      framework: 'react',
       build: { command: 'vite build', output: 'dist' },
       start: { command: 'vite', url: 'http://localhost:5173' }
     }, null, 2)}\n`)
@@ -238,7 +238,7 @@ describe('init in a project, with plain HTML', () => {
     const root = copyOf('plain')
     const ran = await init(root)
     expect(ran.code).toBe(0)
-    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'plain', site: 'public' }, null, 2)}\n`)
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'html', site: 'public' }, null, 2)}\n`)
     expect(json(root, 'public/.well-known/orivon.json')).toMatchObject({ orivonApiVersion: 0, name: 'plain-site', entry: 'index.html' })
     expect(ran.out).toContain(words.initWroteSite(['orivon.json', 'public/.well-known/orivon.json']))
     expect(ran.out.slice(-4)).toEqual(words.initNextSite(false))
@@ -297,13 +297,14 @@ describe('init in a project, with plain HTML', () => {
     expect(existsSync(join(root, 'public', 'orivon-gate'))).toBe(false)
   })
 
-  it('will not make the project folder the site: its package.json and node_modules would go into the bundle', async () => {
+  it('takes pages at the root of the project as they are: orivon.json names html, and nothing else is written or changed', async () => {
     const root = copyOf('plain-at-root')
     const before = snapshot(root)
     const ran = await init(root)
-    expect(ran.code).toBe(1)
-    expect(ran.out).toEqual([words.findingLine({ level: 'problem', file: 'index.html', what: words.initSiteAtRoot })])
-    expect(snapshot(root)).toEqual(before)
+    expect(ran.code).toBe(0)
+    expect(configOf(root).framework).toBe('html')
+    expect(snapshot(root)).toEqual({ ...before, 'orivon.json': `${JSON.stringify({ framework: 'html' }, null, 2)}\n` })
+    expect(ran.out.at(-4)).toBe('Next:')
   })
 
   it('does not overwrite a manifest the site already holds', async () => {
@@ -327,13 +328,18 @@ describe('init in a project, with plain HTML', () => {
 
 describe('init in a project, with a framework it does not know', () => {
   it('needs the build command and the folder it writes as flags when nobody can be asked, and writes nothing without them', async () => {
+    // A build script of the project's own, or a flag of these four, says it is built some way; with neither it gets a new project.
     const root = copyOf('nothing')
     const before = snapshot(root)
-    const ran = await init(root)
+    const ran = await init(root, ['--dev', 'serve', '--dev-url', 'http://localhost:4000'])
     expect(ran).toMatchObject({ code: 2, out: [], err: [words.usageError(words.initNeedsAnswers(['--build', '--output']))] })
     expect((await init(root, ['--build', 'make'])).err).toEqual([words.usageError(words.initNeedsAnswers(['--output']))])
-    expect((await init(root, [], { scripted: true })).err).toEqual([words.usageError(words.initNeedsAnswers(['--build', '--output']))])
     expect(snapshot(root)).toEqual(before)
+    const scripted = copyOf('lookalike-build-script')
+    const kept = snapshot(scripted)
+    expect((await init(scripted)).err).toEqual([words.usageError(words.initNeedsAnswers(['--output']))])
+    expect((await init(scripted, [], { scripted: true })).err).toEqual([words.usageError(words.initNeedsAnswers(['--output']))])
+    expect(snapshot(scripted)).toEqual(kept)
   })
 
   it('writes what the flags say, with no dev server unless it is given a command and an address', async () => {
@@ -390,17 +396,17 @@ describe('init in a project, with a framework it does not know', () => {
   })
 
   it('asks the build command, the folder and the dev command, one question each, and the address only for a dev command', async () => {
-    const root = copyOf('nothing')
+    const root = copyOf('lookalike-build-script')
     const ran = await init(root, [], { answers: ['make site', 'web', ''] })
     expect(ran.code).toBe(0)
     expect(ran.questions).toEqual([
-      words.initPrompt(words.initAskBuild, ''),
+      words.initPrompt(words.initAskBuild, 'npm run build'),
       words.initPrompt(words.initAskOutput, ''),
       words.initPrompt(words.initAskDev, '')
     ])
     expect(configOf(root).build).toEqual({ command: 'make site', output: 'web' })
     expect(configOf(root).start).toBeUndefined()
-    const served = copyOf('nothing')
+    const served = copyOf('lookalike-build-script')
     const second = await init(served, [], { answers: ['make site', 'web', 'make serve', 'http://localhost:4000'] })
     expect(second.questions.at(-1)).toBe(words.initPrompt(words.initAskDevUrl, ''))
     expect(configOf(served).start).toEqual({ command: 'make serve', url: 'http://localhost:4000' })
@@ -428,7 +434,7 @@ describe('init in a project, with a framework it does not know', () => {
   })
 
   it('ends with a finding when the person closes the input before the questions are answered', async () => {
-    const root = copyOf('nothing')
+    const root = copyOf('lookalike-build-script')
     const ran = await init(root, [], { answers: [] })
     expect(ran.code).toBe(1)
     expect(ran.out).toEqual([words.findingLine({ level: 'problem', file: 'build', what: words.initNoAnswer('build') })])
@@ -455,9 +461,9 @@ describe('init in a folder where it cannot or should not go on', () => {
     expect(ran).toMatchObject({ code: 1, out: [words.findingLine({ level: 'problem', file: 'orivon.json', what: words.initFileExists })], questions: [] })
   })
 
-  it('says what it needs when the folder holds no package.json, and when the package.json cannot be read', async () => {
+  it('says what it needs to write a new project when the folder holds nothing, and stops when the package.json cannot be read', async () => {
     const empty = temporary()
-    expect(await init(empty)).toMatchObject({ code: 2, out: [], err: [words.usageError(words.initNothingHere(listTemplates()))] })
+    expect(await init(empty)).toMatchObject({ code: 2, out: [], err: [words.usageError(words.initScaffoldNeedsChoice)] })
     const broken = temporary()
     writeFileSync(join(broken, 'package.json'), '{ "name": ')
     const ran = await init(broken)

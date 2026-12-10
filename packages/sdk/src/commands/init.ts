@@ -18,8 +18,8 @@ import { initInPlace } from './init-site.ts'
 
 /**
  * `--template` and `--yes` are the command's own; every other flag is the key of a prompt the template holds, which `open` lets
- * through to be checked against it. With no folder and no template, `init` adds Orivon to the project in the current folder
- * instead (`init-site.ts`), where the other flags are `--build`, `--output`, `--dev` and `--dev-url`.
+ * through to be checked against it. With no folder and no template, `init` works in the current folder instead (`init-site.ts`),
+ * where the other flags are `--framework` and `--lang` for a new project, and `--build`, `--output`, `--dev` and `--dev-url`.
  */
 export const spec: CommandSpec = { ...INIT_FLAGS, positional: ['dir'], required: 0, open: true }
 
@@ -79,7 +79,7 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
   const known = listTemplates(templatesRoot)
   const wanted = parsed.values['template']
   const dir = parsed.positional[0]
-  if (wanted === undefined && dir === undefined) return initInPlace(parsed, io, known)
+  if (wanted === undefined && dir === undefined) return initInPlace(parsed, io, templatesRoot)
   if (dir === undefined) {
     io.err(words.usageError(words.missingArgument('init', 'dir')))
     return 2

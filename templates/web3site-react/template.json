@@ -1,0 +1,11 @@
+{
+  "name": "web3site-react",
+  "kind": "web3site",
+  "description": "A Web3site in React on Vite, with the hash router: what init writes in a folder that holds no project yet.",
+  "framework": "react",
+  "lang": "ts",
+  "page": "src/App.tsx",
+  "smoke": {
+    "cid": "bafybeibsqgqrwhplh3zdstbvbqfeap6strwlxdeiy3z4d7w4m3grmbswaq"
+  }
+}

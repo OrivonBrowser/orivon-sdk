@@ -16,10 +16,7 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | [`dev`](#dev) | The older name for `start` | What `hash` writes |
 | [`preview`](cli-site.md#preview) | Serve the built site as Orivon answers an installed one | Nothing |
 
-Where to look for more:
-
-- **What each command checks, writes and prints:** [`packages/sdk/commands.md`](../packages/sdk/commands.md).
-- **The project file's keys:** [`packages/sdk/README.md`](../packages/sdk/README.md).
+What each command checks, writes and prints: [`packages/sdk/commands.md`](../packages/sdk/commands.md). The project file's keys: [`packages/sdk/README.md`](../packages/sdk/README.md).
 
 ## How a command line reads
 
@@ -57,7 +54,13 @@ orivon-sdk init [--build <command>] [--output <folder>] [--dev <command>] [--dev
 
 > add Orivon to the project in this folder: detect its framework and write orivon.json
 
-With no `<dir>` and no `--template`, in a folder that holds a `package.json`. It prints what the framework needs, edits no file the framework owns and never overwrites one (exit 1). A framework it does not know takes `--build` and `--output`, required without a terminal (exit 2). More: [templates.md](templates.md#init-in-a-project).
+```
+orivon-sdk init [--framework <name>] [--lang <ts|js>] [--yes]
+```
+
+> in a folder that holds no project, write a new Web3site from a framework template and install it
+
+With no `<dir>` and no `--template`: in a project it overwrites nothing (exit 1), and a `build` script no row knows needs `--build` and `--output` without a terminal (exit 2); with no project it writes React. More: [templates.md](templates.md#init-in-a-project).
 
 ## `check`
 
@@ -96,7 +99,7 @@ orivon-sdk hash [--check] [--config <path>]
 - **Writes:** `assets[]` and each entry's `hash` into the manifest, and `.well-known/orivon-ddoc.json`. It prints the bundle hash.
 - **`--check`:** writes nothing, for CI, and names each member that is stale: `assets`, a `hash`, the ddoc.
 - **Exit 1:** a folder that cannot be hashed as a bundle, and with `--check` a stale file.
-- **An edit you save while it runs is kept:** `hash` reads the manifest again right before it writes, and if you changed it meanwhile it reads the folder again with your edit, not writing over it. `dev` does the same.
+- **An edit saved while it runs is kept:** `hash`, and `dev`, read the manifest again right before writing, and the folder again with your edit.
 
 ## `pack`
 

@@ -62,6 +62,7 @@ jobs:
       - run: npm run check:version
       - run: npm run check:licence-files
       - run: npm run check:orivon-sdk
+      - run: npm run check:templates
       - run: npm run check:synced
       - run: npm run check:pure
       - run: npm run check:ambient

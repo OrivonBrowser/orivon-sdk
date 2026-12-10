@@ -18,6 +18,8 @@ const TEMPLATES = (await readdir(join(REPO_ROOT, 'templates'), { withFileTypes: 
 const KINDS = new Map(await Promise.all(TEMPLATES.map(async (name): Promise<[string, unknown]> => [name, (JSON.parse(await read(`templates/${name}/template.json`)) as { kind?: unknown }).kind])))
 const INTEGRATION_TEMPLATES = TEMPLATES.filter((name) => KINDS.get(name) === 'integration')
 const SITE_TEMPLATES = TEMPLATES.filter((name) => KINDS.get(name) === 'site')
+/** The framework templates: `init` writes one in a folder that holds no project, and their README stays in this repository. */
+const WEB3SITE_TEMPLATES = TEMPLATES.filter((name) => KINDS.get(name) === 'web3site')
 
 /** The section of a page that starts at `## <title>`, up to the next `## `. */
 function section (text: string, title: string): string {
@@ -28,10 +30,11 @@ function section (text: string, title: string): string {
 }
 
 describe('the template READMEs', () => {
-  it('are the eight integration templates and the one site template, and each says which it is', () => {
+  it('are the eight integration templates, the one site template and the two React ones, and each says which it is', () => {
     expect(INTEGRATION_TEMPLATES).toEqual(['catalogue', 'component-rust', 'name-resolution', 'network-node', 'protocol', 'search', 'tunnel', 'web3-score'])
     expect(SITE_TEMPLATES).toEqual(['site'])
-    expect(INTEGRATION_TEMPLATES.length + SITE_TEMPLATES.length).toBe(TEMPLATES.length)
+    expect(WEB3SITE_TEMPLATES).toEqual(['web3site-react', 'web3site-react-js'])
+    expect(INTEGRATION_TEMPLATES.length + SITE_TEMPLATES.length + WEB3SITE_TEMPLATES.length).toBe(TEMPLATES.length)
   })
 
   describe.each(TEMPLATES)('%s, of any kind', (name) => {

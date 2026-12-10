@@ -13,8 +13,7 @@ node packages/sdk/bin/orivon-sdk.js check --config path/to/orivon.json
 ```
 
 Every other command runs the same way. `npm link --workspace @orivon/sdk` puts `orivon-sdk` on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
-are, by stripping their types, with no flag: every file the command line loads, the synced standards package included,
-is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is required: `bin/orivon-sdk.js`, which every
+are, stripping their types: every file the command line loads is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is required: `bin/orivon-sdk.js`, which every
 way of running the command goes through, says so in one line and exits 1 on an older Node.
 
 ## Commands
@@ -23,6 +22,7 @@ way of running the command goes through, says so in one line and exits 1 on an o
 |---|---|
 | `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template under `templates/`, asking the questions the flags leave open (none with `--yes`), copies the page runtime in, declares the bundle and prints the next three commands. |
 | `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [templates.md](../../docs/templates.md#init-in-a-project). |
+| `init [--framework <name>] [--lang <ts\|js>] [--yes]` | A new Web3site where there is no project ([templates.md](../../docs/templates.md#init-in-a-new-folder)). |
 | `build [--no-run] [--config <path>]` | Runs the project's `build.command`, copies its output to `<out>`, fits its pages and gives them the visitor page, writes the manifest `orivon.json` composes and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
@@ -74,8 +74,7 @@ Any other key is a problem that names the key it resembles.
 Besides the four workspace packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, whose test host
 `test` runs, and `@orivon/site`, whose file `init` copies into a site), the command line has ten dependencies, five for `pack`, one for `check` and `init`, one for fitting pages, one that reads a project's source, one that bundles it and one that is the Node and Electron modules a site imports. Each is pure JavaScript (WebAssembly counts) under a
 permissive licence. Before a dependency is added here, it and everything it installs are
-checked for `install` scripts and native binaries: none of these has either (`npm run check:natives` is not a guard of
-this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
+checked by hand for `install` scripts and native binaries: none of these has either. `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
 
 | Dependency | Why | Licence |
 |---|---|---|
@@ -102,7 +101,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |
 | `src/check-gate.ts`, `src/engine-first.ts` | what `pack` and `listing` ask of `check`, and whether the browser installs a namespace's resolver below its engine row |
 | `src/rules/` | each rule its own small function, grouped as root, capabilities, entry, types, codes, compat, score hints and pages |
-| `src/commands/` | `init.ts`, `init-site.ts`, `build.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
+| `src/commands/` | `init.ts`, `init-site.ts`, `init-scaffold.ts`, `build.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
 | `src/frameworks.ts`, `src/framework-detect.ts`, `src/project-scripts.ts`, `src/site-project.ts` | the table of frameworks `init` knows, its choice of a row, a package manager and a script, and the text of the two files it writes |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
 | `src/dev/` | what `dev` does in a project with a build: the proxy in front of your dev server (`proxy.ts`, with `proxy-guard.ts` for who may use it, `proxy-headers.ts`, `proxy-upstream.ts` for how it reaches the dev server, `proxy-upgrade.ts` for the hot-reload socket, `proxy-body.ts` for a request's body, `proxy-store.ts` and `proxy-log.ts`), the fitting of its pages (`proxy-fit.ts`), the dev server as a process (`server-process.ts`, with `tree-end.ts` to end what it started on Windows) and the wait for its address (`wait.ts`) |

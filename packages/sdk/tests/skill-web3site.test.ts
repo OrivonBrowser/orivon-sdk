@@ -139,10 +139,11 @@ describe('first-run.md, what each command prints', () => {
   })
 
   it('says a framework init does not know is asked for its build command and folder, as flags, and that a missing one is exit 2 without a terminal', async () => {
-    const other = folder({ 'package.json': JSON.stringify({ name: 'odd', version: '0.1.0' }) })
+    const other = folder({ 'package.json': JSON.stringify({ name: 'odd', version: '0.1.0', scripts: { build: 'make' } }) })
     const ran = await run(other, 'init', '--yes')
     expect(ran.code).toBe(2)
-    expect(ran.err.join('\n')).toContain(words.initNeedsAnswers(['--build', '--output']))
+    expect(ran.err.join('\n')).toContain(words.initNeedsAnswers(['--output']))
+    expect(page).toContain('A folder with no framework, no pages and no `build` script gets a new project instead')
     expect(words.initSiteFlagUnknown('x')).toContain('--build, --output, --dev and --dev-url')
     expect(words.initDevPair).toContain('--dev and --dev-url together')
     expect(words.initUnconfirmed('Angular')).toContain('check it there before you rely on it')

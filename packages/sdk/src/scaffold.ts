@@ -74,10 +74,23 @@ function promptOf (raw: unknown): TemplatePrompt | undefined {
   return { key: raw['key'], label: raw['label'], default: raw['default'], hint: raw['hint'], ...(isText(raw['pattern']) ? { pattern: raw['pattern'] } : {}) }
 }
 
-/** The names of the templates under `root`: each folder that holds a `template.json`, in order. */
+/** What `kind` a framework template's template.json says: `init` writes one in a folder with no project, never by `--template`. */
+const FRAMEWORK_KIND = 'web3site'
+
+/** Whether the template.json at `path` says it is a framework template. */
+function isFrameworkTemplate (path: string): boolean {
+  try {
+    const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
+    return isFields(raw) && raw['kind'] === FRAMEWORK_KIND
+  } catch {
+    return false
+  }
+}
+
+/** The names of the templates `--template` takes under `root`: each folder that holds a `template.json` and is no framework template, in order. */
 export function listTemplates (root: string = TEMPLATES_ROOT): string[] {
   try {
-    return readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, TEMPLATE_FILE))).map((entry) => entry.name).sort()
+    return readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, TEMPLATE_FILE)) && !isFrameworkTemplate(join(root, entry.name, TEMPLATE_FILE))).map((entry) => entry.name).sort()
   } catch {
     return []
   }

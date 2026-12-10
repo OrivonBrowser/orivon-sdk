@@ -1,0 +1,46 @@
+# web3site-react
+
+What `orivon-sdk init` writes in a folder that holds no project yet, when the answer is React: a Web3site on Vite.
+`web3site-react` is the project in TypeScript. `web3site-react-js` is the same project in JavaScript, which `npm run
+generate:templates` makes from the first by taking the types out (`.jsx` files, and no `tsconfig.json`): edit `web3site-react`,
+never the twin, and `npm run check:templates` fails on a twin that is not what it makes.
+
+## What init writes
+
+| File | What it holds |
+|---|---|
+| `index.html` | The one page, which loads `src/main.tsx` |
+| `src/main.tsx` | Mounts the app in Strict Mode behind a hash router (`createHashRouter`), so a route opens the same way in Orivon, on a static host and through a gateway |
+| `src/App.tsx` | The page's component, which a developer replaces with their own: a clock whose effect closes, in its cleanup, the timer it opens |
+| `vite.config.ts` | Vite with the React plugin, and no other setting |
+| `tsconfig.json` | Strict TypeScript for the page, with Node's types (a component may import `node:http`) and Vite's |
+| `orivon.json` | `{"framework": "react"}`, the one setting that is not a default |
+| `package.json` | Merged into the folder's own: init adds each script and dependency the file lacks, keeps every key it already has, and says what it added; it adds `orivon-sdk` too, at its own version, when no dependency list names it |
+| `.gitignore` | `node_modules/`, `dist/` and `.orivon/`, added to the folder's own when it has one |
+
+`template.json`, `smoke.test.ts`, `smoke.lock.json`, this README and `LICENSE` stay here. `smoke.lock.json` is the lock
+`npm run smoke` installs from, so the CID `template.json` freezes holds: after a change of a version, write it again with
+`node scripts/smoke-templates.ts --lock web3site-react`. Init writes nothing over a file the folder holds: it names
+each one it would have written and writes nothing at all. Then it runs the install of the package manager the folder already
+uses (npm when it shows none).
+
+## Pinned versions
+
+Every dependency is one exact version, so a project written today installs the same code tomorrow.
+
+| Package | Version | Why |
+|---|---|---|
+| `react`, `react-dom` | 19.3.1 | The current React |
+| `react-router` | 8.5.4 | `createHashRouter` and `RouterProvider`, the hash router. It asks for Node 22.22 or newer, and npm warns on an older one |
+| `vite` | 8.4.2 | The current Vite, on Rolldown, which bundles a page's own `require()` with nothing set |
+| `@vitejs/plugin-react` | 6.3.1 | The React plugin for Vite 8: JSX, and Fast Refresh while you edit |
+| `typescript` | 5.9.3 | The version `orivon-sdk` reads a project's source with, so `tsc` and the SDK read the code the same way |
+| `@types/node` | 24.19.5 | Node 24's types, for the Node modules a component imports: the Node a Web3site's page gets is Node 24's |
+| `@types/react` | 19.3.3 | React 19's types |
+| `@types/react-dom` | 19.3.0 | React DOM 19's types |
+
+The JavaScript twin has no `typescript`, no `@types/` package and no `tsconfig.json`.
+
+## Licence
+
+The files of this template are under the MIT licence in `LICENSE`.
