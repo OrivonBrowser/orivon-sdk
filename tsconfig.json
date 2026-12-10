@@ -9,5 +9,5 @@
     "packages/*/tests/**/*.ts",
     "templates/*/smoke.test.ts"
   ],
-  "exclude": ["**/node_modules", "out", "dist", "scripts/sync/compat-inputs", "packages/standards", "packages/integration", "packages/site", "packages/sdk"]
+  "exclude": ["**/node_modules", "out", "dist", "scripts/sync/compat-inputs", "packages/standards", "packages/integration", "packages/site", "packages/sdk", "packages/orivon-sdk"]
 }

@@ -1,0 +1,79 @@
+{
+  "name": "orivon-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Build a Web3site: the orivon-sdk command, the page library that finds window.orivon, and the plugins and types a project builds with",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "orivon-sdk": "./bin/orivon-sdk.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./globals": {
+      "types": "./globals.d.ts"
+    },
+    "./types/electron": {
+      "types": "./types/electron.d.ts"
+    },
+    "./vite": {
+      "types": "./vite.d.ts",
+      "default": "./vite.js"
+    },
+    "./next": {
+      "types": "./next.d.ts",
+      "default": "./next.js"
+    },
+    "./webpack": {
+      "types": "./webpack.d.ts",
+      "default": "./webpack.js"
+    },
+    "./esbuild": {
+      "types": "./esbuild.d.ts",
+      "default": "./esbuild.js"
+    },
+    "./electron": {
+      "browser": { "import": "./electron.js", "require": "./electron.cjs" },
+      "node": { "import": "./electron.js", "require": "./electron.cjs" },
+      "default": { "import": "./electron.js", "require": "./electron.cjs" }
+    },
+    "./node/*": {
+      "import": "./node/*.js",
+      "require": "./node/*.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "index.js",
+    "index.d.ts",
+    "globals.d.ts",
+    "vite.js",
+    "vite.d.ts",
+    "next.js",
+    "next.d.ts",
+    "webpack.js",
+    "webpack.d.ts",
+    "esbuild.js",
+    "esbuild.d.ts",
+    "electron.js",
+    "electron.cjs",
+    "node",
+    "types",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dependencies": {
+    "@orivon/contracts": "0.0.0",
+    "@orivon/sdk": "0.0.0",
+    "@orivon/shim": "0.1.4",
+    "@orivon/site": "0.0.0"
+  }
+}
