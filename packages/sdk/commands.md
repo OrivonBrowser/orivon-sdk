@@ -146,7 +146,7 @@ names · NAMES_0_3: 1 vector passed, 1 skipped
 
 ## `dev`
 
-`dev [--no-watch] [--recipe]` does the work of `hash` and keeps it fresh while the site folder changes: it writes
+`dev [--no-watch] [--recipe]`, also named `start`, does the work of `hash` and keeps it fresh while the site folder changes: it writes
 `assets[]`, the module hashes and the ddoc where stale, names each file it wrote, and prints the bundle hash and the steps that load
 the folder into Orivon, a `Bundle sha256:<64 hex>` line and four more ([getting-started.md](../../docs/getting-started.md#5-load-it-in-orivon)).
 

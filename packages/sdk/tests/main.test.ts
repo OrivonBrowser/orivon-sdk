@@ -39,7 +39,7 @@ describe('main', () => {
   })
 
   it('lists a line for each command in the help (two for init), and the exit codes', () => {
-    expect([...new Set(words.HELP.split('\n').filter((line) => /^ {2}\w/.test(line)).map((line) => line.trim().split(' ')[0]))]).toEqual(['init', 'build', 'check', 'doctor', 'hash', 'pack', 'listing', 'test', 'dev', 'preview'])
+    expect([...new Set(words.HELP.split('\n').filter((line) => /^ {2}\w/.test(line)).map((line) => line.trim().split(' ')[0]))]).toEqual(['init', 'build', 'check', 'doctor', 'hash', 'pack', 'listing', 'test', 'start', 'dev', 'preview'])
     expect(words.HELP).toContain('exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong')
   })
 
@@ -52,6 +52,14 @@ describe('main', () => {
   it('exits 2 for an option the command does not take', async () => {
     expect(await run('check', '--nope')).toEqual({ code: 2, out: [], err: [words.usageError(words.unknownOption('check', '--nope'))] })
     expect(await run('doctor', '--score-hints')).toMatchObject({ code: 2 })
+  })
+
+  it('runs start as dev: one module behind both names, so the same options and the same answers', async () => {
+    expect(await run('start', '--nope')).toEqual({ code: 2, out: [], err: [words.usageError(words.unknownOption('start', '--nope'))] })
+    expect(await run('dev', '--nope')).toEqual({ code: 2, out: [], err: [words.usageError(words.unknownOption('dev', '--nope'))] })
+    const started = await run('start', '--config', 'nothing-here.json')
+    expect(started.code).toBe(1)
+    expect(started).toEqual(await run('dev', '--config', 'nothing-here.json'))
   })
 
   it('runs a command and gives back its exit code: 0 for the good site, 1 for the bad one', async () => {
