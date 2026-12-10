@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
-import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes, visitorNoscript, visitorOptions, visitorTags } from '../src/bundle/visitor.ts'
+import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes, visitorNoscript, visitorOptions, visitorTags, waitsForGrant } from '../src/bundle/visitor.ts'
+import { NO_DETECTION } from '../src/manifest/compose.ts'
 import { GATES, parseProjectText } from '../src/project.ts'
 import * as words from '../src/words.ts'
 
@@ -22,14 +23,14 @@ interface View { heading: string, line: string, hint: string, actions: Array<{ i
 interface Core {
   WAIT_MS: number
   WORDS: Record<string, string | ((name: string) => string)>
-  decide: (facts: { framed: boolean, inOrivon: boolean, mode: string, state: string | undefined }) => string
+  decide: (facts: { framed: boolean, inOrivon: boolean, mode: string, state: string | undefined, wait?: boolean, node?: boolean }) => string
   targetOf: (place: Place, config: { address?: string, mount?: string }) => string | undefined
   linkFor: (target: string) => string | undefined
   downloadFor: (link: string | undefined) => string
   mountOf: (place: Place, config: { address?: string, mount?: string }) => string
   createMemory: (env: { storage: () => Storage, history: { state: unknown, replaceState: (state: unknown, title: string) => void }, mount: string }) => { read: () => string | undefined, write: (value: string) => boolean }
   reduce: (state: string, event: { type: string, focused?: boolean, row?: string }) => { state: string, effect?: string }
-  viewOf: (state: string, facts: { link: string | undefined, name: string, phone?: boolean, copied?: boolean }) => View
+  viewOf: (state: string, facts: { link: string | undefined, name: string, phone?: boolean, copied?: boolean, wait?: boolean }) => View
 }
 
 /** The functions of the package's `core.js`, handed over as the second script receives them. */
@@ -159,6 +160,47 @@ describe('visitor-page.md, the modes', () => {
   })
 })
 
+describe('visitor-page.md, in Orivon before the grant', () => {
+  const inOrivon = { framed: false, inOrivon: true, mode: 'page', state: undefined }
+
+  it('quotes the words of the page that waits as core.js writes them, and the mark build writes for it', async () => {
+    const text = await page()
+    for (const key of ['waiting', 'needs']) expect(text, key).toContain(`"${word(key)}"`)
+    expect(core.viewOf('idle', { link: LINK, name: '', wait: true })).toEqual({ heading: word('waiting'), line: word('needs'), hint: '', actions: [] })
+    expect(visitorTags('', { mode: 'page', wait: true })).toContain(' data-wait="grant"></script>')
+    expect(text).toContain('`build` adds `data-wait="grant"` to the second tag')
+    expect(text).toContain('## In Orivon, before the grant')
+    expect(text).toContain('and inside Orivon it only [waits](#in-orivon-before-the-grant).')
+  })
+
+  it('has the page wait in Orivon for a marked site while the tab has no process, and nowhere else, as decide answers', () => {
+    expect(core.decide({ ...inOrivon, wait: true, node: false })).toBe('wait')
+    expect(core.decide({ ...inOrivon, wait: true, node: true })).toBe('none')
+    expect(core.decide({ ...inOrivon, wait: false, node: false })).toBe('none')
+    expect(core.decide({ ...inOrivon, inOrivon: false, wait: true, node: false })).toBe('page')
+  })
+
+  it('says what makes a site wait, as build decides it', async () => {
+    expect(waitsForGrant({ fs: {} }, NO_DETECTION)).toBe(true)
+    expect(waitsForGrant({}, { ...NO_DETECTION, uses: [{ module: 'path', member: null, args: [], file: 'a.js', line: 1, column: 1, own: true, package: null, role: 'page' }] })).toBe(true)
+    expect(waitsForGrant({}, NO_DETECTION)).toBe(false)
+    expect(await page()).toContain('Where the manifest declares a capability or the site imports Node or `electron`')
+  })
+
+  it('says off places nothing, so nothing waits and the scripts throw before the grant', async () => {
+    expect(visitorOptions({ mode: 'off', wait: true })).toEqual({})
+    expect(core.decide({ ...inOrivon, mode: 'off', wait: true, node: false })).toBe('none')
+    const text = await page()
+    expect(text).toContain('| **`off`** | Nothing: no tag, no file, and no wait in Orivon |')
+    expect(text).toContain('With `off` nothing waits: your scripts throw before the grant.')
+  })
+
+  it('is provisional, and the tests\' page names what no test measures of it', async () => {
+    expect(await page()).toContain('*Provisional*: not run in Orivon.')
+    expect(await read('packages/site/tests/README.md')).toContain('Whether Orivon reads the link to the manifest while the page waits for the grant.')
+  })
+})
+
 /** The visitor's address, what `gate` holds, and the address the visitor page hands Orivon, as the page writes the three. */
 const EXAMPLES: ReadonlyArray<{ kind: string, on: string, gate: object, shown: string }> = [
   { kind: 'On a gateway', on: `https://ipfs.io/ipfs/${CID}/docs/`, gate: {}, shown: '' },
@@ -242,13 +284,16 @@ describe('visitor-page.md, what build writes', () => {
     }
   })
 
-  it('places the tags ahead of the first script and stylesheet of a page and the text first in its body, and changes no other byte', () => {
+  it('places the tags ahead of the first script and stylesheet of a page, with the link to the manifest before them, and the text first in its body, and changes no other byte', async () => {
     const source = '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>t</title>\n<link rel="stylesheet" href="a.css">\n</head>\n<body>\n<p>x</p>\n</body>\n</html>\n'
     const placed = fitPage(source, 'index.html', visitorOptions({ mode: 'page' })).text
     const tags = visitorTags('', { mode: 'page' })
-    expect(placed.replace(`${tags}\n`, '').replace(visitorNoscript(), '')).toBe(fitPage(source, 'index.html').text)
+    const link = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
+    expect(placed.replace(`${link}\n${tags}\n`, '').replace(visitorNoscript(), '')).toBe(fitPage(source, 'index.html').text.replace(`${link}\n`, ''))
     expect(placed.indexOf(tags)).toBeLessThan(placed.indexOf('<link rel="stylesheet"'))
-    expect(placed.indexOf(tags)).toBeGreaterThan(placed.indexOf('<title>'))
+    expect(placed.indexOf(link)).toBe(placed.indexOf(tags) - link.length - 1)
+    expect(placed.indexOf(link)).toBeGreaterThan(placed.indexOf('<title>'))
+    expect(await page()).toContain('It writes two script tags ahead of the first script or stylesheet of every page, with the link to the manifest before them,')
     expect(placed.indexOf(visitorNoscript())).toBe(placed.indexOf('<body>') + '<body>'.length)
   })
 })
