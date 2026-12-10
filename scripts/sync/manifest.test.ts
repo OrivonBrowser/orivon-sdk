@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CAPABILITY_SOURCES } from './compat-capabilities.ts'
-import { COMPAT_INPUTS_DIR, MANIFEST, NOT_SYNCED, STORE_READER_DIR, entriesOf, globPattern, isGlob, manifestProblems, manifestYields, packageOf, packageOfPath, plainTargets, syncedDirectories } from './manifest.ts'
+import { COMPAT_INPUTS_DIR, DOCS_DIR, MANIFEST, NOT_SYNCED, STORE_READER_DIR, entriesOf, globPattern, isGlob, manifestProblems, manifestYields, packageOf, packageOfPath, plainTargets, syncedDirectories } from './manifest.ts'
 
 describe('MANIFEST', () => {
   it('lists the contracts, their surface snapshot and the WIT file', () => {
@@ -44,7 +44,20 @@ describe('MANIFEST', () => {
     expect(store.map((entry) => [entry.from, entry.to])).toEqual(['listing-schema', 'rules', 'address'].map((name) => [`apps/store/site/${name}.js`, STORE_READER_DIR]))
     for (const entry of store) expect(entry, entry.from).toMatchObject({ source: 'store', transforms: [] })
     expect(entriesOf(MANIFEST, 'orivon').some((entry) => entry.to === STORE_READER_DIR)).toBe(false)
-    expect(entriesOf(MANIFEST, 'orivon').length + store.length).toBe(MANIFEST.length)
+    expect(entriesOf(MANIFEST, 'orivon').length + store.length + entriesOf(MANIFEST, 'docs').length).toBe(MANIFEST.length)
+  })
+
+  it('takes the five pages of the build section, the three example files they import and the support table, unchanged, from the docs checkout, under the paths they have there', () => {
+    const docs = entriesOf(MANIFEST, 'docs')
+    expect(docs.map((entry) => [entry.from, entry.to])).toEqual([
+      ...['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions'].map((name) => [`docs/build/${name}.mdx`, `${DOCS_DIR}docs/build/`]),
+      ...['first-app', 'node-modules', 'electron-modules'].map((name) => [`docs/build/_examples/${name}.mdx`, `${DOCS_DIR}docs/build/_examples/`]),
+      ['src/components/NodeSupport/data.js', `${DOCS_DIR}src/components/NodeSupport/`]
+    ])
+    for (const entry of docs) expect(entry, entry.from).toMatchObject({ source: 'docs', transforms: [] })
+    expect(DOCS_DIR).toBe('packages/sdk/tests/synced-docs/')
+    expect(plainTargets('f'.repeat(40))).toContain(`${DOCS_DIR}docs/build/_examples/first-app.mdx`)
+    expect(manifestYields(`${DOCS_DIR}src/components/NodeSupport/data.js`)).toBe(true)
   })
 
   it('records the twenty-six sources the compatibility table is read from, per commit, outside any package', () => {
@@ -91,6 +104,9 @@ describe('MANIFEST', () => {
       'packages/contracts/src/',
       'packages/sdk/src/synced-store/',
       'packages/sdk/src/synced/',
+      'packages/sdk/tests/synced-docs/docs/build/',
+      'packages/sdk/tests/synced-docs/docs/build/_examples/',
+      'packages/sdk/tests/synced-docs/src/components/NodeSupport/',
       'packages/standards/src/',
       'packages/standards/src/decoders/',
       'packages/standards/src/official/',

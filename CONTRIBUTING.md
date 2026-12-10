@@ -82,6 +82,7 @@ npm run sync -- <orivon checkout> --commit <sha>
 | Option | What it does |
 |---|---|
 | `--store <store checkout> --store-commit <sha>` | Also copies the Store site's listing reader into `packages/sdk/src/synced-store/`, recorded under `store` |
+| `--docs <docs checkout> --docs-commit <sha>` | Also copies the pages of the build section of the documentation, their examples and the support table into `packages/sdk/tests/synced-docs/`, recorded under `docs`; the conformance tests of `packages/sdk/tests/docs-pages-*.test.ts` read them |
 | `--allow-unpublished` | Copies a commit the public Orivon main does not hold, for development; `SOURCE.json` then says `published: false` |
 | `--public-remote <name>` | The remote that holds the public Orivon main, `origin` by default |
 
@@ -92,7 +93,7 @@ request or an issue. A hand edit lasts until the next sync, and `check:synced` f
 names is shown as `Orivon at <short sha> (no release)`. The answer depends on the tags the checkout has fetched.
 
 **Checking a sync.** `node scripts/check-synced.ts --against <orivon checkout>` rebuilds every copy from the recorded commit
-and compares each byte; `--against-store <store checkout>` does the same for the Store's reader.
+and compares each byte; `--against-store <store checkout>` does the same for the Store's reader and `--against-docs <docs checkout>` for the documentation pages.
 
 ## Releasing
 

@@ -1,0 +1,203 @@
+<Variant framework="react" file="src/App.tsx">
+
+```tsx
+import { useEffect, useState } from 'react'
+import http from 'node:http'
+
+export default function App() {
+  const [url, setUrl] = useState('')
+
+  useEffect(() => {
+    const server = http.createServer((request, response) => {
+      response.end(`Hello from my Web3site. You asked for ${request.url}`)
+    })
+    server.listen(8080, '127.0.0.1', () => setUrl('http://127.0.0.1:8080'))
+
+    return () => {
+      server.close()
+    }
+  }, [])
+
+  if (!url) return <p>Starting the server…</p>
+
+  return (
+    <p>
+      Your server is running.
+      Open <a href={url} target="_blank">{url}</a> to see it.
+    </p>
+  )
+}
+```
+
+</Variant>
+
+<Variant framework="next" file="app/page.tsx">
+
+```tsx
+'use client'
+
+import { useEffect, useState } from 'react'
+import http from 'node:http'
+
+export default function Page() {
+  const [url, setUrl] = useState('')
+
+  useEffect(() => {
+    const server = http.createServer((request, response) => {
+      response.end(`Hello from my Web3site. You asked for ${request.url}`)
+    })
+    server.listen(8080, '127.0.0.1', () => setUrl('http://127.0.0.1:8080'))
+
+    return () => {
+      server.close()
+    }
+  }, [])
+
+  if (!url) return <p>Starting the server…</p>
+
+  return (
+    <p>
+      Your server is running.
+      Open <a href={url} target="_blank">{url}</a> to see it.
+    </p>
+  )
+}
+```
+
+</Variant>
+
+<Variant framework="vue" lang="ts" file="src/App.vue">
+
+```html
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue'
+import http from 'node:http'
+
+const url = ref('')
+
+const server = http.createServer((request, response) => {
+  response.end(`Hello from my Web3site. You asked for ${request.url}`)
+})
+
+onMounted(() => {
+  server.listen(8080, '127.0.0.1', () => {
+    url.value = 'http://127.0.0.1:8080'
+  })
+})
+
+onUnmounted(() => {
+  server.close()
+})
+</script>
+
+<template>
+  <p v-if="url">
+    Your server is running.
+    Open <a :href="url" target="_blank">{{ url }}</a> to see it.
+  </p>
+  <p v-else>Starting the server…</p>
+</template>
+```
+
+</Variant>
+
+<Variant framework="vue" lang="js" file="src/App.vue">
+
+```html
+<script setup>
+import { onMounted, onUnmounted, ref } from 'vue'
+import http from 'node:http'
+
+const url = ref('')
+
+const server = http.createServer((request, response) => {
+  response.end(`Hello from my Web3site. You asked for ${request.url}`)
+})
+
+onMounted(() => {
+  server.listen(8080, '127.0.0.1', () => {
+    url.value = 'http://127.0.0.1:8080'
+  })
+})
+
+onUnmounted(() => {
+  server.close()
+})
+</script>
+
+<template>
+  <p v-if="url">
+    Your server is running.
+    Open <a :href="url" target="_blank">{{ url }}</a> to see it.
+  </p>
+  <p v-else>Starting the server…</p>
+</template>
+```
+
+</Variant>
+
+<Variant framework="svelte" lang="ts" file="src/App.svelte">
+
+```html
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import http from 'node:http'
+
+  let url = $state('')
+
+  onMount(() => {
+    const server = http.createServer((request, response) => {
+      response.end(`Hello from my Web3site. You asked for ${request.url}`)
+    })
+    server.listen(8080, '127.0.0.1', () => {
+      url = 'http://127.0.0.1:8080'
+    })
+
+    return () => server.close()
+  })
+</script>
+
+{#if url}
+  <p>
+    Your server is running.
+    Open <a href={url} target="_blank">{url}</a> to see it.
+  </p>
+{:else}
+  <p>Starting the server…</p>
+{/if}
+```
+
+</Variant>
+
+<Variant framework="svelte" lang="js" file="src/App.svelte">
+
+```html
+<script>
+  import { onMount } from 'svelte'
+  import http from 'node:http'
+
+  let url = $state('')
+
+  onMount(() => {
+    const server = http.createServer((request, response) => {
+      response.end(`Hello from my Web3site. You asked for ${request.url}`)
+    })
+    server.listen(8080, '127.0.0.1', () => {
+      url = 'http://127.0.0.1:8080'
+    })
+
+    return () => server.close()
+  })
+</script>
+
+{#if url}
+  <p>
+    Your server is running.
+    Open <a href={url} target="_blank">{url}</a> to see it.
+  </p>
+{:else}
+  <p>Starting the server…</p>
+{/if}
+```
+
+</Variant>

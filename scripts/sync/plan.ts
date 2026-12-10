@@ -24,7 +24,8 @@ export function archivePaths (manifest: readonly SyncEntry[], source: SyncSource
   return [...new Set(entriesOf(manifest, source).map((entry) => (isGlob(entry.from) ? dirname(entry.from) : entry.from)))]
 }
 
-const checkoutOf = (entry: SyncEntry): string => ((entry.source ?? 'orivon') === 'store' ? 'Store site' : 'Orivon')
+const CHECKOUTS = { orivon: 'Orivon', store: 'Store site', docs: 'docs checkout' } as const
+const checkoutOf = (entry: SyncEntry): string => CHECKOUTS[entry.source ?? 'orivon']
 
 function expandEntry (entry: SyncEntry, files: ReadonlyMap<string, Buffer>, commit: string | undefined): { from: string, to: string }[] {
   if (!isGlob(entry.from)) {

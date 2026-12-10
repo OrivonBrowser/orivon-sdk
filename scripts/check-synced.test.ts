@@ -10,7 +10,7 @@ import { runSync } from './sync-from-orivon.ts'
 import { COMPAT_FILE, parseCompat } from './sync/gen-compat.ts'
 import { MANIFEST_SCHEMA_FILE } from './sync/gen-manifest-schema.ts'
 import { commitFiles, git, makeCheckout, setPublic } from './sync/git-fixture.ts'
-import { orivonTree, storeTree } from './sync/orivon-fixture.ts'
+import { docsTree, orivonTree, storeTree } from './sync/orivon-fixture.ts'
 import { serializeSourceFile, sha256 } from './sync/source-file.ts'
 import type { SourceFile } from './sync/source-file.ts'
 
@@ -31,7 +31,7 @@ describe('checkSynced', () => {
 
   it('fails on one byte of this repository\'s own copies, tried on a temporary copy of them', async () => {
     const root = await makeTree({})
-    for (const path of ['SOURCE.json', 'packages/contracts/src', 'packages/contracts/manifest.schema.json', 'packages/contracts/surface.txt', 'packages/contracts/wit', 'packages/sdk/src/synced', 'packages/sdk/src/synced-store', 'packages/standards/src', 'packages/standards/generated', 'scripts/sync/compat-inputs']) {
+    for (const path of ['SOURCE.json', 'packages/contracts/src', 'packages/contracts/manifest.schema.json', 'packages/contracts/surface.txt', 'packages/contracts/wit', 'packages/sdk/src/synced', 'packages/sdk/src/synced-store', 'packages/sdk/tests/synced-docs', 'packages/standards/src', 'packages/standards/generated', 'scripts/sync/compat-inputs']) {
       await cp(join(REPO_ROOT, path), join(root, path), { recursive: true })
     }
     expect(await checkSynced(root)).toEqual([])
@@ -320,12 +320,13 @@ describe('checkAgainst', () => {
 describe('checkSynced and checkAgainst: the Store site', () => {
   const RULES = 'packages/sdk/src/synced-store/rules.js'
 
-  async function synced (): Promise<{ checkout: string, store: string, root: string }> {
+  async function synced (): Promise<{ checkout: string, store: string, docs: string, root: string }> {
     const { root: checkout } = await makeCheckout(ORIVON)
     const { root: store } = await makeCheckout(storeTree())
+    const { root: docs } = await makeCheckout(docsTree())
     const root = await makeTree({})
-    await runSync({ checkout, root, store, compatPages: [] })
-    return { checkout, store, root }
+    await runSync({ checkout, root, store, docs, compatPages: [] })
+    return { checkout, store, docs, root }
   }
 
   it('accepts what the sync wrote, and names a Store copy edited by hand', async () => {
@@ -349,45 +350,116 @@ describe('checkSynced and checkAgainst: the Store site', () => {
   })
 
   it('rebuilds the Store copies from the recorded commit, whatever the checkout holds since', async () => {
-    const { checkout, store, root } = await synced()
+    const { checkout, store, docs, root } = await synced()
     await commitFiles(store, { 'apps/store/site/rules.js': 'export const INTEGRATION_TYPES = []\n' })
-    expect(await checkAgainst(root, checkout, { storeCheckout: store })).toEqual([])
+    expect(await checkAgainst(root, checkout, { storeCheckout: store, docsCheckout: docs })).toEqual([])
   })
 
   it('asks for the Store checkout when the record names the Store site and none is given', async () => {
     const { checkout, root } = await synced()
-    expect(await checkAgainst(root, checkout)).toEqual([{ file: 'SOURCE.json', what: expect.stringContaining('records the Store site at ') }])
+    expect(await checkAgainst(root, checkout)).toEqual([
+      { file: 'SOURCE.json', what: expect.stringContaining('records the Store site at ') },
+      { file: 'SOURCE.json', what: expect.stringContaining('records the docs checkout at ') }
+    ])
   })
 
   it('names a Store copy that is not what the commit becomes, even when SOURCE.json was edited to match it', async () => {
-    const { checkout, store, root } = await synced()
+    const { checkout, store, docs, root } = await synced()
     const edited = 'export const INTEGRATION_TYPES = []\n'
     await writeFile(join(root, RULES), edited)
     const parsed = JSON.parse(await readFile(join(root, 'SOURCE.json'), 'utf8')) as SourceFile
     const entry = parsed.store!.files[RULES]!
     const files = { ...parsed.store!.files, [RULES]: { ...entry, here: sha256(edited) } }
     await writeFile(join(root, 'SOURCE.json'), serializeSourceFile({ ...parsed, store: { ...parsed.store!, files } }))
-    expect(await checkAgainst(root, checkout, { storeCheckout: store })).toEqual([
+    expect(await checkAgainst(root, checkout, { storeCheckout: store, docsCheckout: docs })).toEqual([
       { file: RULES, what: expect.stringContaining('is recorded differently from apps/store/site/rules.js at ') },
       { file: RULES, what: expect.stringContaining('is not byte for byte what apps/store/site/rules.js at ') }
     ])
   })
 
   it('names a published flag that no longer matches what the Store checkout knows', async () => {
-    const { checkout, store, root } = await synced()
+    const { checkout, store, docs, root } = await synced()
     git(store, 'update-ref', '-d', 'refs/remotes/origin/main')
-    expect(await checkAgainst(root, checkout, { storeCheckout: store })).toEqual([
+    expect(await checkAgainst(root, checkout, { storeCheckout: store, docsCheckout: docs })).toEqual([
       { file: 'SOURCE.json', what: expect.stringContaining('store published is true but the checkout says ') }
     ])
   })
 
   it('says so when the Store checkout lacks the recorded commit', async () => {
-    const { checkout, root } = await synced()
+    const { checkout, docs, root } = await synced()
     const { root: other } = await makeCheckout({ ...storeTree(), 'apps/store/other.md': 'different history\n' })
-    expect(await checkAgainst(root, checkout, { storeCheckout: other })).toEqual([{ file: 'SOURCE.json', what: expect.stringContaining('cannot be checked against') }])
+    expect(await checkAgainst(root, checkout, { storeCheckout: other, docsCheckout: docs })).toEqual([{ file: 'SOURCE.json', what: expect.stringContaining('cannot be checked against') }])
   })
 })
 
+
+describe('checkSynced and checkAgainst: the documentation', () => {
+  const PAGE = 'packages/sdk/tests/synced-docs/docs/build/web3sites.mdx'
+
+  async function synced (): Promise<{ checkout: string, store: string, docs: string, root: string }> {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: store } = await makeCheckout(storeTree())
+    const { root: docs } = await makeCheckout(docsTree())
+    const root = await makeTree({})
+    await runSync({ checkout, root, store, docs, compatPages: [] })
+    return { checkout, store, docs, root }
+  }
+
+  it('accepts what the sync wrote, and names a page edited by hand', async () => {
+    const { root } = await synced()
+    expect(await checkSynced(root)).toEqual([])
+    await writeFile(join(root, PAGE), `${await readFile(join(root, PAGE), 'utf8')}edited\n`)
+    expect(await checkSynced(root)).toEqual([{ file: PAGE, what: expect.stringContaining('differs from SOURCE.json: a synced file is never edited by hand') }])
+  })
+
+  it('names a file in a docs directory that the sync did not write, and a page the manifest does not take', async () => {
+    const { root } = await synced()
+    await writeFile(join(root, 'packages/sdk/tests/synced-docs/docs/build/extra.mdx'), '# extra\n')
+    await writeFile(join(root, 'packages/sdk/tests/synced-docs/src/components/NodeSupport/extra.js'), 'export {}\n')
+    expect((await checkSynced(root)).map((problem) => problem.file)).toEqual([
+      'packages/sdk/tests/synced-docs/docs/build/extra.mdx',
+      'packages/sdk/tests/synced-docs/src/components/NodeSupport/extra.js'
+    ])
+  })
+
+  it('names a docs commit that is not a sha', async () => {
+    const { root } = await synced()
+    const parsed = JSON.parse(await readFile(join(root, 'SOURCE.json'), 'utf8')) as SourceFile
+    await writeFile(join(root, 'SOURCE.json'), serializeSourceFile({ ...parsed, docs: { ...parsed.docs!, commit: 'main' } }))
+    expect(await checkSynced(root)).toContainEqual({ file: 'SOURCE.json', what: expect.stringContaining('docs commit "main" is not a 40-hex sha') })
+  })
+
+  it('rebuilds the pages from the recorded commit, whatever the checkout holds since', async () => {
+    const { checkout, store, docs, root } = await synced()
+    await commitFiles(docs, { 'docs/build/web3sites.mdx': '# later\n' })
+    expect(await checkAgainst(root, checkout, { storeCheckout: store, docsCheckout: docs })).toEqual([])
+  })
+
+  it('asks for the docs checkout when the record names it and none is given', async () => {
+    const { checkout, store, root } = await synced()
+    expect(await checkAgainst(root, checkout, { storeCheckout: store })).toEqual([{ file: 'SOURCE.json', what: expect.stringContaining('pass --against-docs <docs checkout>') }])
+  })
+
+  it('names a page that is not what the commit becomes, even when SOURCE.json was edited to match it', async () => {
+    const { checkout, store, docs, root } = await synced()
+    await writeFile(join(root, PAGE), '# edited\n')
+    const parsed = JSON.parse(await readFile(join(root, 'SOURCE.json'), 'utf8')) as SourceFile
+    const entry = parsed.docs!.files[PAGE]!
+    await writeFile(join(root, 'SOURCE.json'), serializeSourceFile({ ...parsed, docs: { ...parsed.docs!, files: { ...parsed.docs!.files, [PAGE]: { ...entry, here: sha256('# edited\n') } } } }))
+    expect(await checkAgainst(root, checkout, { storeCheckout: store, docsCheckout: docs })).toEqual([
+      { file: PAGE, what: expect.stringContaining('is recorded differently from docs/build/web3sites.mdx at ') },
+      { file: PAGE, what: expect.stringContaining('is not byte for byte what docs/build/web3sites.mdx at ') }
+    ])
+  })
+
+  it('names a published flag that no longer matches what the docs checkout knows', async () => {
+    const { checkout, store, docs, root } = await synced()
+    git(docs, 'update-ref', '-d', 'refs/remotes/origin/main')
+    expect(await checkAgainst(root, checkout, { storeCheckout: store, docsCheckout: docs })).toEqual([
+      { file: 'SOURCE.json', what: expect.stringContaining('docs published is true but the checkout says ') }
+    ])
+  })
+})
 
 describe('the command', () => {
   const run = promisify(execFile)
@@ -396,31 +468,38 @@ describe('the command', () => {
   it('prints ok and exits 0 for a clean tree, with and without --against', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const { root: store } = await makeCheckout(storeTree())
+    const { root: docs } = await makeCheckout(docsTree())
     const root = await makeTree({ 'package.json': '{}' })
-    await runSync({ checkout, root, store, compatPages: [] })
+    await runSync({ checkout, root, store, docs, compatPages: [] })
     expect((await run(process.execPath, [script, root])).stdout).toBe('check:synced: ok\n')
-    expect((await run(process.execPath, [script, root, '--against', checkout, '--against-store', store])).stdout).toBe('check:synced: ok\n')
-    expect((await run(process.execPath, [script, '--against-store', store, '--against', checkout, root])).stdout).toBe('check:synced: ok\n')
+    expect((await run(process.execPath, [script, root, '--against', checkout, '--against-store', store, '--against-docs', docs])).stdout).toBe('check:synced: ok\n')
+    expect((await run(process.execPath, [script, '--against-store', store, '--against-docs', docs, '--against', checkout, root])).stdout).toBe('check:synced: ok\n')
   })
 
   it('asks for the Store checkout when --against is given and SOURCE.json records the Store site, and refuses the flag without a value', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const { root: store } = await makeCheckout(storeTree())
+    const { root: docs } = await makeCheckout(docsTree())
     const root = await makeTree({ 'package.json': '{}' })
-    await runSync({ checkout, root, store, compatPages: [] })
-    const missing = await run(process.execPath, [script, root, '--against', checkout]).catch((error: { code: number, stderr: string }) => error)
+    await runSync({ checkout, root, store, docs, compatPages: [] })
+    const missing = await run(process.execPath, [script, root, '--against', checkout, '--against-docs', docs]).catch((error: { code: number, stderr: string }) => error)
     expect(missing).toMatchObject({ code: 1, stderr: expect.stringContaining('pass --against-store <store checkout>') })
     const bare = await run(process.execPath, [script, root, '--against-store']).catch((error: { code: number, stderr: string }) => error)
     expect(bare).toMatchObject({ code: 1, stderr: expect.stringContaining('--against-store needs a checkout of the Store site') })
+    const noDocs = await run(process.execPath, [script, root, '--against', checkout, '--against-store', store]).catch((error: { code: number, stderr: string }) => error)
+    expect(noDocs).toMatchObject({ code: 1, stderr: expect.stringContaining('pass --against-docs <docs checkout>') })
+    const bareDocs = await run(process.execPath, [script, root, '--against-docs']).catch((error: { code: number, stderr: string }) => error)
+    expect(bareDocs).toMatchObject({ code: 1, stderr: expect.stringContaining('--against-docs needs a checkout of the documentation') })
   })
 
   it('exits 1 when --against finds a difference, and when it has no checkout', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const { root: store } = await makeCheckout(storeTree())
+    const { root: docs } = await makeCheckout(docsTree())
     const root = await makeTree({ 'package.json': '{}' })
-    await runSync({ checkout, root, store, compatPages: [] })
+    await runSync({ checkout, root, store, docs, compatPages: [] })
     await writeFile(join(root, 'packages/contracts/surface.txt'), 'edited\n')
-    const failed = await run(process.execPath, [script, root, '--against', checkout, '--against-store', store]).catch((error: { code: number, stderr: string }) => error)
+    const failed = await run(process.execPath, [script, root, '--against', checkout, '--against-store', store, '--against-docs', docs]).catch((error: { code: number, stderr: string }) => error)
     expect(failed).toMatchObject({ code: 1, stderr: expect.stringContaining('packages/contracts/surface.txt') })
     const bare = await run(process.execPath, [script, root, '--against']).catch((error: { code: number, stderr: string }) => error)
     expect(bare).toMatchObject({ code: 1, stderr: expect.stringContaining('--against needs an Orivon checkout') })
@@ -431,10 +510,12 @@ describe('the command', () => {
     setPublic(checkout, commit, 'upstream')
     const { root: store, commit: storeCommit } = await makeCheckout(storeTree(), { published: false })
     setPublic(store, storeCommit, 'upstream')
+    const { root: docs, commit: docsCommit } = await makeCheckout(docsTree(), { published: false })
+    setPublic(docs, docsCommit, 'upstream')
     const root = await makeTree({ 'package.json': '{}' })
-    await runSync({ checkout, root, store, compatPages: [], publicRemote: 'upstream' })
-    expect((await run(process.execPath, [script, root, '--against', checkout, '--against-store', store, '--public-remote', 'upstream'])).stdout).toBe('check:synced: ok\n')
-    const wrong = await run(process.execPath, [script, root, '--against', checkout, '--against-store', store]).catch((error: { code: number, stderr: string }) => error)
+    await runSync({ checkout, root, store, docs, compatPages: [], publicRemote: 'upstream' })
+    expect((await run(process.execPath, [script, root, '--against', checkout, '--against-store', store, '--against-docs', docs, '--public-remote', 'upstream'])).stdout).toBe('check:synced: ok\n')
+    const wrong = await run(process.execPath, [script, root, '--against', checkout, '--against-store', store, '--against-docs', docs]).catch((error: { code: number, stderr: string }) => error)
     expect(wrong).toMatchObject({ code: 1, stderr: expect.stringContaining('published is true but the checkout says') })
     const bare = await run(process.execPath, [script, root, '--public-remote']).catch((error: { code: number, stderr: string }) => error)
     expect(bare).toMatchObject({ code: 1, stderr: expect.stringContaining('--public-remote needs a remote name') })

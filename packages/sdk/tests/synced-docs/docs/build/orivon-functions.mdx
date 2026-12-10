@@ -1,0 +1,312 @@
+---
+title: Orivon functions
+sidebar_label: Orivon functions
+sidebar_position: 3
+description: The functions window.orivon adds beside Node's and Electron's modules. Load any address, resolve names, and ask for the person's addresses.
+---
+
+Beside Node's and Electron's modules, `window.orivon` adds more functions of its own  
+They let a Web3site use what the browser already has: fetching, resolving, protocols, wallet, etc...
+
+| Function | What it does |
+|---|---|
+| [`orivon.fetch(url)`](#fetch) | Loads any address the browser can open |
+| [`orivon.resolve(domain)`](#resolve) | Reads the records of a name |
+| [`orivon.askCrypto()`](#askcrypto) | Says which crypto standards the person's wallet supports |
+| [`orivon.askAddress(standards)`](#askaddress) | Gets one address to use on your site |
+| [`orivon.askAddresses(standards)`](#askaddresses) | Gets every address available to your site |
+| [`orivon.getStandards()`](#getstandards) | Lists the standards the browser supports |
+
+`orivon` is already in the page: there is nothing to import, and orivon-sdk brings its TypeScript types. Every function returns a promise.
+
+## orivon.fetch(url) {/* #fetch */}
+
+Loads any address through the browser, the way that person's own settings would load it in a tab.
+
+You do not need to care whether the address is a `.eth` name, `ipfs://`, `web3://`, `bzz://` or a `.com`. If it opens in that person's browser, it loads here. The page's standard `fetch()` does the same, so a library that calls `fetch` works unchanged.
+
+```ts
+// A name, whichever protocol it points to
+const page = await orivon.fetch('docs.orivonstack.eth')
+console.log(await page.text())
+
+// A file by its content address
+const file = await orivon.fetch(`ipfs://${cid}/metadata.json`)
+const metadata = await file.json()
+
+// The fetch you already use goes the same way
+const feed = await fetch('https://example.com/feed.xml')
+```
+
+The answer is a standard `Response`, with one property added. `checked` is `true` when Orivon checked every byte against the content address the name or the scheme named, as it does for `ipfs://` and for a `.eth` name. It is `false` for an ordinary website, where there is nothing to check against.
+
+```ts
+if (!file.checked) showWarning('This content was not verified')
+```
+
+- **It reads.** The method is `GET` or `HEAD`, and no cookies or credentials are sent.
+- **It follows the person's settings.** If they load Swarm before IPFS, so does this call.
+- **An address nothing in their browser can open** rejects with the code `unavailable`.
+- **It needs the `fetch` permission,** which orivon-sdk adds for you when it sees the call.
+
+## orivon.resolve(domain) {/* #resolve */}
+
+Resolves a domain to its records, through the resolvers that person's browser uses: DNS for a `.com`, Ethereum for a `.eth`.
+
+```ts
+const records = await orivon.resolve('freetube.orivonstack.eth')
+// [{ type: 'ipfs', value: 'bafybei…', proven: true }]
+
+const servers = await orivon.resolve('example.com')
+// [
+//   { type: 'ipv4', value: '93.184.216.34', proven: false },
+//   { type: 'ipv6', value: '2606:2800:220:1::248', proven: false }
+// ]
+```
+
+| Field | What it holds |
+|---|---|
+| `type` | What the record points to: `ipv4` or `ipv6` for a server, `ipfs`, `bzz`, `arw`, `ethfs` or `magnet` for content, `web3` for a contract that serves the site, `https` or `http` for another address |
+| `value` | The address, in the form its protocol writes it |
+| `proven` | `true` when the browser proved the answer on the person's machine, as its light client does for a `.eth` name. `false` when it took a server's word, as with ordinary DNS |
+
+A name with no records resolves to an empty array.
+
+The first call asks the person.
+
+## orivon.askCrypto() {/* #askcrypto */}
+
+Asks which crypto standards the person's browser supports with the wallet account connected  
+Returns an array of crypto standards.
+
+```ts
+const standards = await orivon.askCrypto()
+// ['BTC_0_1', 'ETH_0_1']
+
+if (!standards.includes('ETH_0_1')) {
+  showMessage('This site needs an Ethereum account')
+}
+```
+
+A crypto standard is a code: the name of a cryptocurrency and the version of the interface the browser speaks for it.
+
+| Crypto standard | What it covers |
+|---|---|
+| `BTC_0_1` | Bitcoin addresses, payments and signatures |
+| `ETH_0_1` | Ethereum addresses, and signatures of messages, typed data and transactions |
+| `NOSTR_0_1` | A Nostr public key, signed events and encrypted messages |
+
+The first call asks the person, because the answer can tell them apart from other people. If they decline, the array is empty.
+
+## orivon.askAddress(standards) {/* #askaddress */}
+
+Gets one address your site may use. Pass the crypto standards you can work with, in the order you prefer. The person chooses the account, and you get one address back.
+
+```ts
+const account = await orivon.askAddress(['ETH_0_1', 'BTC_0_1'])
+// { standard: 'ETH_0_1', address: '0x…' }
+
+if (account === null) {
+  showMessage('No account was shared')
+}
+```
+
+It resolves `null` when the person declines, or has no account for any of those standards. An address your site was given stays the same on later visits.
+
+## orivon.askAddresses(standards) {/* #askaddresses */}
+
+The same question, for every address available to your site.
+
+```ts
+const accounts = await orivon.askAddresses(['ETH_0_1', 'BTC_0_1'])
+// [
+//   { standard: 'ETH_0_1', address: '0x…' },
+//   { standard: 'BTC_0_1', address: 'bc1q…' },
+//   { standard: 'BTC_0_1', address: 'bc1q…' }
+// ]
+```
+
+It resolves an empty array when the person shares none.
+
+{/*## orivon.pay(request) {/* #pay *\/}
+
+Asks the browser to start a payment, a transaction or a signature. You say what you want. The browser shows the person the ways they can do it, they pick one, and the browser does the rest.
+
+### A payment
+
+Give the price, and every way you can be paid. The more ways you list, the more routes the browser can find: someone who holds only bitcoin can still pay a price set in dollars when you list a Bitcoin address.
+
+```ts
+const payment = await orivon.pay({
+  amount: { value: '12.00', unit: 'USD' },
+  accepts: [
+    { code: 'ETH_0_1', asset: 'USDC', to: SHOP_ETH_ADDRESS },
+    { code: 'ETH_0_1', to: SHOP_ETH_ADDRESS },
+    { code: 'BTC_0_1', to: SHOP_BTC_ADDRESS, lightning: invoice },
+  ],
+  reference: 'order-1042',
+})
+
+const receipt = await payment.done
+// { accepted: 0, txid: '0x…' }
+```
+
+| Field | What it holds |
+|---|---|
+| `amount` | The price. `value` is a decimal string, never a number, so nothing is rounded on the way. `unit` is a currency or an asset: `'USD'`, `'EUR'`, `'BTC'`, `'ETH'`, `'USDC'` |
+| `accepts` | One entry for each way you can be paid, 8 at most. `code` is the crypto standard that receives the money and `to` the address. `asset` names a token, `chain` a network other than the main one, and `lightning` a Lightning invoice for the same payment |
+| `reference` | Your own label for the payment. The person sees it |
+| `deadline` | When you stop accepting the payment, as an ISO 8601 time in UTC |
+
+`orivon.pay` returns as soon as the browser has taken the request, before the person has answered. `payment.done` resolves with the receipt once you have been paid: `accepted` is the index of the entry that was used, with the `txid` of the transaction, or the `preimage` of a Lightning payment. It rejects when the person declines.
+
+### A transaction
+
+A call to a contract that the person signs and sends.
+
+```ts
+const sent = await orivon.pay({
+  transaction: {
+    code: 'ETH_0_1',
+    to: CONTRACT_ADDRESS,
+    data: calldata,
+    value: '0x0',
+  },
+  reference: 'Mint ticket 7',
+})
+
+const { txid } = await sent.done
+```
+
+### A signature
+
+Nothing moves. The person signs a message with the address your site was given, for a sign-in or a vote.
+
+```ts
+const signed = await orivon.pay({
+  signature: {
+    code: 'ETH_0_1',
+    message: 'Sign in to example.eth, 8 December 2026',
+  },
+})
+
+const { signature, address } = await signed.done
+```
+
+### What holds for all three
+
+- **Call it from a click or a key press.** The browser opens its sheet only in answer to one.
+- **The first call from a site asks the person** whether the site may make requests at all.
+- **Your site learns the outcome, never the reasons.** Not what the person holds, and not which routes they could have used.*/}
+
+## orivon.getStandards() {/* #getstandards */}
+
+Lists the standards the person's browser supports: the protocols and services it speaks, built in or installed.
+
+```ts
+const standards = await orivon.getStandards()
+// ['IPFS_0_3', 'NAMES_0_3', 'ETH_NET_0_1', 'SWARM_0_3', …]
+
+const hasSwarm = standards.some((code) => code.startsWith('SWARM_'))
+```
+
+A standard code is `NAME_MAJOR_MINOR`: the name of a protocol and the version of its interface. `IPFS_0_3` reads and keeps files on IPFS. `NAMES_0_3` looks up what a name points to.
+
+It needs the `integrations` permission in the manifest, because the list says what this person has installed, which can tell them apart from other people:
+
+```json title="orivon.json"
+{
+  "capabilities": {
+    "integrations": { "list": true }
+  }
+}
+```
+
+{/*
+  HIDDEN ON PURPOSE. Everything from here to the end of this comment is written for the future
+  and is not built yet: orivon.integrate, orivon.unplug, orivon.use and the Integrations section.
+
+  To publish it:
+  1. Delete the first and the last line of this comment.
+  2. Give each of its four headings an id, written as the headings above have it:
+     integrate, unplug, use, integrations.
+  3. Add these rows to the table at the top of the page:
+
+  | [`orivon.integrate(integration, code)`](#integrate) | Makes your site's own implementation answer for a standard |
+  | [`orivon.unplug(code)`](#unplug) | Takes that implementation out again |
+  | [`orivon.use(code)`](#use) | Uses a standard, whoever implements it |
+
+## orivon.integrate(integration, code)
+
+Implements a standard inside your Web3site and puts it in the place of the browser's own, for your site only.
+
+From then on, wherever your site would have reached the browser's implementation of that standard code, it reaches yours:
+
+- `orivon.fetch()` and `orivon.resolve()` go through it.
+- `orivon.use()` answers with it, for that standard code only.
+- `orivon.pay()`, `orivon.askCrypto()`, `orivon.askAddress()` and `orivon.askAddresses()` can be affected too, when the code is one they rely on.
+
+The replacement works at the level of the standard code and no further. The person's settings still decide the order: if they load Swarm before IPFS and you replace IPFS, Swarm is still tried first, with your IPFS as the fallback.
+
+If the browser already had that standard code, your site gets yours in its place. So decide first whether to replace it:
+
+```ts
+const standards = await orivon.getStandards()
+
+// Bring our own Tor only when the browser has none
+if (!standards.includes('TOR_0_1')) {
+  await orivon.integrate(torIntegration, 'TOR_0_1')
+}
+
+// A .onion address now loads either way
+const page = await orivon.fetch(onionAddress)
+```
+
+`integration` is an object with one function for each function of the standard. An integration may need permissions of its own, a Tor client needs sockets for example, so keep the manifest in step with every integration your site brings.
+
+## orivon.unplug(code)
+
+Removes an implementation your site put in with `orivon.integrate()`.
+
+```ts
+await orivon.unplug('TOR_0_1')
+```
+
+If it had taken the place of the browser's own implementation, the browser's one answers again. If your site had not integrated that code, nothing happens.
+
+## orivon.use(code)
+
+Uses a standard by its code, whoever implements it: the browser, an integration the person installed, or your own page through `orivon.integrate()`.
+
+```ts
+const ipfs = await orivon.use('IPFS_0_3')
+
+if (ipfs !== null) {
+  const bytes = await ipfs.cat(cid)
+}
+```
+
+IPFS comes with Orivon, so here the browser's own implementation answers. `orivon.use` resolves `null` when nothing in that person's browser implements the code.
+
+## Integrations
+
+An integration takes one capability out of a Web3site and makes it a part the whole browser can use, with one purpose and one standard code.
+
+Say you write a Web3site that connects to Tor and lets a person open `.onion` sites. The work is done, so you can offer it as an integration under `TOR_0_1`. A person who installs it can then open `.onion` addresses straight from the address bar, and every other Web3site can reach Tor through `orivon.use('TOR_0_1')` without shipping a Tor client of its own.
+
+Not every protocol is in every browser. IPFS comes with Orivon. Tor does not, so a `.onion` address loads only for a person who installed a Tor integration.
+
+If your site needs `.onion` addresses to work, bring the integration along and plug it in on the fly:
+
+```ts
+import { tor } from 'orivon-tor'
+
+const standards = await orivon.getStandards()
+
+if (!standards.includes('TOR_0_1')) {
+  await orivon.integrate(tor, 'TOR_0_1')
+}
+```
+
+For a person who has the Tor integration, `.onion` addresses load through the browser's. For everyone else they load through the one running in your page. Your code is the same either way: `orivon.fetch(url)`.
+*/}

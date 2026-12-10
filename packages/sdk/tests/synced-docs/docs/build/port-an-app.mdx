@@ -1,0 +1,191 @@
+---
+title: Port an app
+sidebar_label: Port an app
+description: Bring an existing Electron app to Orivon from its own repository. Add orivon-sdk, start it, and change only the lines its report names.
+---
+
+An Electron app runs in Orivon as a Web3site, straight from its own repository  
+You use the same commands as for a [new Web3site](./web3sites), and change only the lines orivon-sdk names
+
+This page ports FreeTube, a private YouTube client. Any other Electron app goes the same way.
+
+## Add orivon-sdk
+
+Clone the app, install it as its README says, then add orivon-sdk:
+
+```bash
+git clone https://github.com/FreeTubeApp/FreeTube.git
+cd FreeTube
+pnpm install
+pnpm add orivon-sdk
+npx orivon-sdk init
+```
+
+FreeTube uses pnpm, so these commands do too  
+Use the package manager the app already uses.
+
+`init` finds the parts of the app and says where the Web3site will go:
+
+```text
+Electron app found
+  main      src/main/index.js     28 ipcMain handlers
+  preload   src/preload/main.js   window.ftElectron
+  page      dist/index.html
+  build     pnpm run pack
+  start     none found
+  output    dist-orivon/          dist/ belongs to the desktop build
+Wrote orivon.json
+```
+
+`init` writes `orivon.json` and changes nothing else, so the app still builds as a desktop app.
+
+`main` and `preload` are read from the app itself  
+`page`, `build` and `start` are a best guess: check them in `orivon.json`
+
+```json title="orivon.json"
+{
+  "electron": {
+    "main": "src/main/index.js",
+    "preload": "src/preload/main.js",
+    "page": "dist/index.html",
+    "build": "pnpm run pack"
+  }
+}
+```
+
+| Key | What it names |
+|---|---|
+| `main` | The file the main process starts from, in the source |
+| `preload` | The preload of the app's window, in the source. An app without one leaves it out |
+| `page` | The page that window loads, where `build` writes it |
+| `build` | The command that builds the page of the desktop app, not of a web version |
+| `start` | A command that serves the page alone, with live reload and without opening Electron. Optional, some Apps has none |
+
+Paths start at the folder that holds `orivon.json`, so they can sit in different packages of one repository
+
+## Start it
+
+```bash
+npx orivon-sdk start
+```
+
+```text
+Web3site ready: open http://127.0.0.1:4780 in Orivon
+```
+
+Open the address and test the port
+
+On each edit orivon-sdk runs `build` again and reloads the page  
+With a `start` command, edits show live, as in any Web3site
+
+### Default porting behavior
+
+orivon-sdk puts the whole app in one page, in this order:
+
+1. **`build` makes the page.** The app's own command runs, so the page is the one the desktop app loads.
+2. **`main` runs first.** It runs in the page, and its `ipcMain` handlers answer the page directly.
+3. **`preload` runs next.** `contextBridge.exposeInMainWorld` puts its API on `window`, so FreeTube's page finds `window.ftElectron` as it does on the desktop. An app without a preload leaves it out.
+4. **`page` runs last**, with both already in place. All three share one world, bounded by the Web3site's permissions.
+5. **The first window is the tab.** Its `loadURL` and `loadFile` answer the page already open. Another window throws an error that names it, unless `page` [lists its page](#apps-with-more-parts).
+6. **Desktop setup does nothing.** A menu bar, a tray icon, a single-instance lock or a scheme for the app's own files has no place in a tab, so the call does nothing and the report lists it.
+
+Each of these is a default  
+`orivon.json` changes a file or a command, and `isOrivon()` changes what the app does in Orivon, as [the report](#read-the-report) shows next
+
+## Read the report
+
+`start` and `build` print the same two reports as for any Web3site: the [permissions](./web3sites#permissions) the Web3site needs, and the Node and Electron functions to look at. Among the lines they print for FreeTube:
+
+```text
+Node and Electron support
+  ✕ unsupported   electron.session.setProxy   src/main/index.js:553            the route is Orivon's own setting
+  ◐ partial       child_process.spawn         src/main/externalPlayer.js:193   runs WebAssembly programs, not one installed on the computer
+  ◐ partial       electron.BrowserWindow      src/main/index.js:1011           the first window is the tab, another one throws
+  ≠ different     electron.protocol.handle    src/main/index.js:673            does nothing: imagecache:// is not served
+  ≠ different     electron.Tray               src/main/index.js:1091           does nothing: a tab has no tray icon
+```
+
+None of these lines stops FreeTube from starting  
+Each one says what will be missing in Orivon:
+
+| Level | What it means for the port |
+|---|---|
+| Different or partial | The call runs. Its note says what changes: FreeTube's cached images, loaded through `imagecache://`, will not show |
+| Unsupported | The call fails, and only when it runs. FreeTube's proxy runs when someone turns its setting on |
+
+An unsupported call that runs when the app starts is the one to act on, because the app stops there
+
+### Change what the app does in Orivon
+
+`isOrivon()` answers `true` in Orivon and `false` in the desktop app
+
+Use it to run an unsupported operation on the desktop only, such as FreeTube's proxy:
+
+```js
+import { isOrivon } from 'orivon-sdk'
+
+if (!isOrivon()) {
+  session.defaultSession.setProxy({ proxyRules: proxyUrl })
+}
+```
+
+## Permissions
+
+Detection reads `main.js` and the preload as well as the page.  
+What it cannot see, you add in `orivon.json`, as for [any Web3site](./web3sites#add-permissions-yourself).
+
+An App that lets the person choose the server it loads videos from, so that address is not in the code:
+
+```json title="orivon.json"
+{
+  "capabilities": {
+    "net": { "https": { "connect": ["*:443"] } }
+  }
+}
+```
+
+## Build it
+
+```bash
+npx orivon-sdk build
+```
+
+`build` writes the Web3site into `dist-orivon/`, beside the desktop build in `dist/`.
+
+The [five rules](./frameworks#five-rules-for-any-framework) for any framework hold for a port as well.
+
+## Apps with more parts
+
+Most apps need nothing more. For one that does, `electron` takes three more keys:
+
+| The app | Add to `electron` | What orivon-sdk does |
+|---|---|---|
+| Opens a hidden window that works beside the main one, as WebTorrent does | `"page": ["static/main.html", "static/webtorrent.html"]` | The first page is the tab. The others run hidden beside it |
+| Starts a process of its own, as Actual Budget does with `utilityProcess.fork` | `"processes": ["packages/desktop-electron/server.ts"]` | Bundles each file and runs it as a Worker |
+| Reads files from its own install folder while it runs | `"files": ["packages/loot-core/migrations"]` | Ships them with the Web3site, where the app looks for them |
+
+`init` cannot find these, so you add them yourself  
+A page that calls `require()` itself needs no key: orivon-sdk bundles its scripts
+
+## What stays behind
+
+A tab cannot do everything a desktop program does:
+
+- **Native addons / programs without a WebAssembly build.**
+- **A second window you can see.**
+- **Running while Orivon is closed**, or starting at login.
+- **A server on a port below 1024.**
+- **Events that never fire in a tab**, such as `before-quit` or a window's `close`.
+
+When the app's main job needs one of these, it is not a good fit.
+
+## Someone else's app
+
+- **Its licence comes with it.** A Web3site built from someone else's app is a copy of that app, under its licence.
+- **Your changes can go back.** Changes behind `isOrivon()` leave the desktop app as it was, so the app's maintainers can take them into their own repository.
+
+## Next
+
+- [Web3sites](./web3sites#permissions): every permission an app can declare.
+- [Supported functions](./supported-functions): every Node and Electron function, and how well it works.
+- [Frontend frameworks](./frameworks): the settings that keep a site fast and reliable, for a port too.

@@ -1,0 +1,167 @@
+<Variant framework="react" file="src/App.tsx">
+
+```tsx
+import { useState } from 'react'
+// highlight-next-line
+import { clipboard, dialog } from 'electron'
+import { readFile } from 'node:fs/promises'
+
+export default function App() {
+  const [text, setText] = useState('')
+
+  async function open() {
+    // highlight-next-line
+    const picked = await dialog.showOpenDialog({ properties: ['openFile'] })
+    if (!picked.canceled) setText(await readFile(picked.filePaths[0], 'utf8'))
+  }
+
+  return (
+    <>
+      <button onClick={open}>Open a file</button>
+      {/* highlight-next-line */}
+      <button onClick={() => clipboard.writeText(text)}>Copy</button>
+      <pre>{text}</pre>
+    </>
+  )
+}
+```
+
+</Variant>
+
+<Variant framework="next" file="app/page.tsx">
+
+```tsx
+'use client'
+
+import { useState } from 'react'
+// highlight-next-line
+import { clipboard, dialog } from 'electron'
+import { readFile } from 'node:fs/promises'
+
+export default function Page() {
+  const [text, setText] = useState('')
+
+  async function open() {
+    // highlight-next-line
+    const picked = await dialog.showOpenDialog({ properties: ['openFile'] })
+    if (!picked.canceled) setText(await readFile(picked.filePaths[0], 'utf8'))
+  }
+
+  return (
+    <>
+      <button onClick={open}>Open a file</button>
+      {/* highlight-next-line */}
+      <button onClick={() => clipboard.writeText(text)}>Copy</button>
+      <pre>{text}</pre>
+    </>
+  )
+}
+```
+
+</Variant>
+
+<Variant framework="vue" lang="ts" file="src/App.vue">
+
+```html
+<script setup lang="ts">
+import { ref } from 'vue'
+// highlight-next-line
+import { clipboard, dialog } from 'electron'
+import { readFile } from 'node:fs/promises'
+
+const text = ref('')
+
+async function open() {
+  // highlight-next-line
+  const picked = await dialog.showOpenDialog({ properties: ['openFile'] })
+  if (!picked.canceled) text.value = await readFile(picked.filePaths[0], 'utf8')
+}
+</script>
+
+<template>
+  <button @click="open">Open a file</button>
+  <!-- highlight-next-line -->
+  <button @click="clipboard.writeText(text)">Copy</button>
+  <pre>{{ text }}</pre>
+</template>
+```
+
+</Variant>
+
+<Variant framework="vue" lang="js" file="src/App.vue">
+
+```html
+<script setup>
+import { ref } from 'vue'
+// highlight-next-line
+import { clipboard, dialog } from 'electron'
+import { readFile } from 'node:fs/promises'
+
+const text = ref('')
+
+async function open() {
+  // highlight-next-line
+  const picked = await dialog.showOpenDialog({ properties: ['openFile'] })
+  if (!picked.canceled) text.value = await readFile(picked.filePaths[0], 'utf8')
+}
+</script>
+
+<template>
+  <button @click="open">Open a file</button>
+  <!-- highlight-next-line -->
+  <button @click="clipboard.writeText(text)">Copy</button>
+  <pre>{{ text }}</pre>
+</template>
+```
+
+</Variant>
+
+<Variant framework="svelte" lang="ts" file="src/App.svelte">
+
+```html
+<script lang="ts">
+  // highlight-next-line
+  import { clipboard, dialog } from 'electron'
+  import { readFile } from 'node:fs/promises'
+
+  let text = $state('')
+
+  async function open() {
+    // highlight-next-line
+    const picked = await dialog.showOpenDialog({ properties: ['openFile'] })
+    if (!picked.canceled) text = await readFile(picked.filePaths[0], 'utf8')
+  }
+</script>
+
+<button onclick={open}>Open a file</button>
+<!-- highlight-next-line -->
+<button onclick={() => clipboard.writeText(text)}>Copy</button>
+<pre>{text}</pre>
+```
+
+</Variant>
+
+<Variant framework="svelte" lang="js" file="src/App.svelte">
+
+```html
+<script>
+  // highlight-next-line
+  import { clipboard, dialog } from 'electron'
+  import { readFile } from 'node:fs/promises'
+
+  let text = $state('')
+
+  async function open() {
+    // highlight-next-line
+    const picked = await dialog.showOpenDialog({ properties: ['openFile'] })
+    if (!picked.canceled) text = await readFile(picked.filePaths[0], 'utf8')
+  }
+</script>
+
+<button onclick={open}>Open a file</button>
+<!-- highlight-next-line -->
+<button onclick={() => clipboard.writeText(text)}>Copy</button>
+<pre>{text}</pre>
+```
+
+</Variant>

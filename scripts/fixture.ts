@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { generate } from './sync/generate.ts'
 import { MANIFEST } from './sync/manifest.ts'
-import { PUBLIC_SUFFIX_VERSION, orivonTree, storeTree } from './sync/orivon-fixture.ts'
+import { PUBLIC_SUFFIX_VERSION, docsTree, orivonTree, storeTree } from './sync/orivon-fixture.ts'
 import { buildPlan } from './sync/plan.ts'
 import { compatLine } from './sync/readme-line.ts'
 import { REPOSITORY, serializeSourceFile, sha256 } from './sync/source-file.ts'
@@ -35,7 +35,9 @@ export function lines (count: number, text = 'x'): string {
 
 export const FIXTURE_COMMIT = 'a'.repeat(40)
 export const FIXTURE_STORE_COMMIT = 'b'.repeat(40)
+export const FIXTURE_DOCS_COMMIT = 'c'.repeat(40)
 export const FIXTURE_STORE_REPOSITORY = 'https://example.com/orivon/store-site.git'
+export const FIXTURE_DOCS_REPOSITORY = 'https://example.com/orivon/docs.git'
 export const FIXTURE_ORIVON_VERSION = '1.2.3'
 export const FIXTURE_SYNCED_AT = '2026-01-01T00:00:00.000Z'
 
@@ -50,6 +52,7 @@ const entriesOf = (plan: readonly { from: string, to: string, upstreamHash: stri
 function build (published: boolean): Record<string, string> {
   const planned = buildPlan(bytesOf(orivonTree()), MANIFEST, FIXTURE_COMMIT)
   const storePlanned = buildPlan(bytesOf(storeTree()), MANIFEST, FIXTURE_STORE_COMMIT, 'store')
+  const docsPlanned = buildPlan(bytesOf(docsTree()), MANIFEST, FIXTURE_DOCS_COMMIT, 'docs')
   const generated = generate(new Map(planned.map((file) => [file.to, file.here])), { commit: FIXTURE_COMMIT, orivonVersion: FIXTURE_ORIVON_VERSION, published, syncedAt: FIXTURE_SYNCED_AT, publicSuffixVersion: PUBLIC_SUFFIX_VERSION }, undefined)
   const source = {
     repository: REPOSITORY,
@@ -59,10 +62,11 @@ function build (published: boolean): Record<string, string> {
     syncedAt: FIXTURE_SYNCED_AT,
     files: entriesOf(planned),
     generated: Object.fromEntries(generated.map((file) => [file.path, sha256(file.text)])),
-    store: { repository: FIXTURE_STORE_REPOSITORY, commit: FIXTURE_STORE_COMMIT, published, files: entriesOf(storePlanned) }
+    store: { repository: FIXTURE_STORE_REPOSITORY, commit: FIXTURE_STORE_COMMIT, published, files: entriesOf(storePlanned) },
+    docs: { repository: FIXTURE_DOCS_REPOSITORY, commit: FIXTURE_DOCS_COMMIT, published, files: entriesOf(docsPlanned) }
   }
   return {
-    ...Object.fromEntries([...planned, ...storePlanned].map((file) => [file.to, file.here.toString('utf8')])),
+    ...Object.fromEntries([...planned, ...storePlanned, ...docsPlanned].map((file) => [file.to, file.here.toString('utf8')])),
     ...Object.fromEntries(generated.map((file) => [file.path, file.text])),
     'packages/contracts/globals.d.ts': GLOBALS,
     'SOURCE.json': serializeSourceFile(source)

@@ -1,5 +1,5 @@
-// What the sync tool copies from Orivon and from the Orivon Store site, and where each
-// file lands. One entry per source; a file Orivon has and this repository does not take
+// What the sync tool copies from Orivon, from the Orivon Store site and from the documentation, and where
+// each file lands. One entry per source; a file Orivon has and this repository does not take
 // is listed in NOT_SYNCED with the reason.
 
 import { posix } from 'node:path'
@@ -7,8 +7,8 @@ import { shortSha } from './source-file.ts'
 
 export type TransformName = 'tsSpecifiers' | 'jsonAttributes' | 'contractsPackage' | 'standardCodeSibling' | 'policySibling'
 
-/** The checkout an entry is read from: Orivon's, or the Store site's. */
-export type SyncSource = 'orivon' | 'store'
+/** The checkout an entry is read from: Orivon's, the Store site's, or the documentation's. */
+export type SyncSource = 'orivon' | 'store' | 'docs'
 
 export interface SyncEntry {
   /** The checkout `from` is a path in; Orivon's when absent. */
@@ -30,6 +30,13 @@ export interface SyncEntry {
 
 /** Where the Store site's listing reader lands: plain JavaScript that imports only its siblings. */
 export const STORE_READER_DIR = 'packages/sdk/src/synced-store/'
+
+/** Where the documentation pages land, under the paths they have in the docs checkout so that a page's own imports hold: the tests of `docs-pages-*` read them. */
+export const DOCS_DIR = 'packages/sdk/tests/synced-docs/'
+
+/** The pages of the build section of the documentation, and the three example files they import. */
+const DOCS_PAGES = ['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions']
+const DOCS_EXAMPLES = ['first-app', 'node-modules', 'electron-modules']
 
 /** Where the generators' recorded Orivon sources land, one directory per synced commit. */
 export const COMPAT_INPUTS_DIR = 'scripts/sync/compat-inputs/'
@@ -95,7 +102,10 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/integrations/unpacked-origin.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/main/integration-host/channel-failure-log.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/serve/csp.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
-  ...STORE_READER.map((name): SyncEntry => ({ source: 'store', from: `apps/store/site/${name}.js`, to: STORE_READER_DIR, transforms: [] }))
+  ...STORE_READER.map((name): SyncEntry => ({ source: 'store', from: `apps/store/site/${name}.js`, to: STORE_READER_DIR, transforms: [] })),
+  ...DOCS_PAGES.map((name): SyncEntry => ({ source: 'docs', from: `docs/build/${name}.mdx`, to: `${DOCS_DIR}docs/build/`, transforms: [] })),
+  ...DOCS_EXAMPLES.map((name): SyncEntry => ({ source: 'docs', from: `docs/build/_examples/${name}.mdx`, to: `${DOCS_DIR}docs/build/_examples/`, transforms: [] })),
+  { source: 'docs', from: 'src/components/NodeSupport/data.js', to: `${DOCS_DIR}src/components/NodeSupport/`, transforms: [] }
 ]
 
 /** The entries of `manifest` read from `source`. */
