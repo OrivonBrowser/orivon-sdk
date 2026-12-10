@@ -10,7 +10,6 @@ import { nextAdapter } from '../src/adapters/next.ts'
 import { staticAdapter } from '../src/adapters/static.ts'
 import { viteAdapter } from '../src/adapters/vite.ts'
 import { webpackAdapter } from '../src/adapters/webpack.ts'
-import { ownBundler } from '../src/bundle/own-bundler.ts'
 import type { OwnBundleInput, OwnBundler } from '../src/bundle/own-bundler.ts'
 import { detect } from '../src/detect/index.ts'
 import type { Detection, Use } from '../src/detect/types.ts'
@@ -77,11 +76,8 @@ const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
   ['webpack adapter: not built', () => webpackAdapter.build(CONTEXT)],
   ['esbuild adapter: not built', () => esbuildAdapter.start(CONTEXT)],
   ['esbuild adapter: not built', () => esbuildAdapter.build(CONTEXT)],
-  ['static adapter: not built', () => staticAdapter.start(CONTEXT)],
-  ['static adapter: not built', () => staticAdapter.build(CONTEXT)],
   ['command adapter: not built', () => commandAdapter.start(CONTEXT)],
   ['command adapter: not built', () => commandAdapter.build(CONTEXT)],
-  ['ownBundler: not built', () => ownBundler(PROJECT, '/shim')],
   ['assemblePort: not built', () => assemblePort({ project: PROJECT, rawDir: '/work/site/.orivon/raw', bundle: BUNDLER })],
   ['supportReport: not built', () => supportReport([USE], SUPPORT)]
 ]

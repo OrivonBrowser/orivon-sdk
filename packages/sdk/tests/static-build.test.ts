@@ -1,0 +1,115 @@
+// The static adapter's `build`: a folder of pages copied into the project's state folder, with each script that loads a Node
+// module, `electron` or calls `require()` bundled beside it and its tag pointed at the bundle, and every other byte as written.
+import { readFileSync, readdirSync, symlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import { staticAdapter } from '../src/adapters/static.ts'
+import { pagesFolder } from '../src/adapters/static-pages.ts'
+import { scriptScan } from '../src/adapters/static-scan.ts'
+import * as words from '../src/words.ts'
+import { PAGES, contextOf, projectOf, read } from './own-bundler-support.ts'
+
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
+
+/** Every file below `dir`, from it, sorted. */
+const filesIn = (dir: string): string[] =>
+  readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1)).sort()
+const unhashed = (path: string): string => path.replace(/\.[0-9a-f]{8}\.js$/, '.<hash>.js')
+
+describe('the static adapter builds', () => {
+  it('a folder of pages: every file copied, the scripts that load a Node module or call require bundled beside it, and the tags pointed at the bundles', async () => {
+    const project = projectOf(PAGES)
+    const lines: string[] = []
+    const { rawDir } = await staticAdapter.build(contextOf(project, 'build', lines))
+    expect(rawDir).toBe(join(project.stateDir, 'raw'))
+    expect(lines).toEqual([])
+    const files = filesIn(rawDir)
+    expect(files.map(unhashed)).toEqual([
+      '.well-known/security.txt', 'about/index.html', 'index.html', 'index.script1.<hash>.js', 'js/app.<hash>.js', 'js/app.js', 'js/dep.mjs',
+      'js/mod.<hash>.js', 'js/mod.mjs', 'js/plain.js', 'js/umd.js', 'lib/label.js', 'style.css'
+    ])
+    const named = (pattern: string): string => files.find((file) => unhashed(file) === pattern) ?? 'none'
+
+    const page = read(rawDir, 'index.html').split('\n')
+    const written = PAGES['index.html'].split('\n')
+    expect(page[7]).toBe(`<script src="${named('js/app.<hash>.js')}" defer></script>`)
+    expect(page[11]).toBe(`<script src="${named('index.script1.<hash>.js')}" type="module"></script>`)
+    expect([...page.slice(0, 7), ...page.slice(8, 11)], 'the lines above the scripts that were bundled, a script that asks for require first among them').toEqual([...written.slice(0, 7), ...written.slice(8, 11)])
+    expect(page.slice(12), 'the lines below, a script that loads nothing among them').toEqual(written.slice(16))
+    expect(read(rawDir, 'about/index.html')).toBe(PAGES['about/index.html'].replace('../js/mod.mjs?v=2', `../${named('js/mod.<hash>.js')}?v=2`))
+
+    const module = read(rawDir, named('index.script1.<hash>.js'))
+    expect(module).toContain('// node_modules/@orivon/shim/src/shim/fs/promises.ts')
+    expect(module).toContain('// lib/label.js')
+    expect(module).toMatch(/^document\.title = label\(await readFile\("\/notes\.txt", "utf8"\)\);$/m)
+    expect(read(rawDir, named('js/app.<hash>.js')).startsWith('(() => {')).toBe(true)
+    expect(read(rawDir, named('js/mod.<hash>.js'))).toContain('// js/dep.mjs')
+    for (const file of ['js/app.js', 'js/mod.mjs', 'js/dep.mjs', 'js/umd.js', 'lib/label.js', 'style.css']) expect(read(rawDir, file), file).toBe(PAGES[file as keyof typeof PAGES])
+    for (const file of files) expect(read(rawDir, file).includes('orivon-start'), `${file} has nothing of the reload script`).toBe(false)
+
+    const first = new Map(files.map((file) => [file, readFileSync(join(rawDir, file))]))
+    const again = await staticAdapter.build(contextOf(project, 'build', lines))
+    expect(filesIn(again.rawDir)).toEqual(files)
+    for (const file of files) expect(readFileSync(join(rawDir, file)).equals(first.get(file) as Buffer), `${file} is the same bytes`).toBe(true)
+  })
+
+  it('refuses a page whose script loads a Node module the shim has none for, by the page and the line, and one that links elsewhere', async () => {
+    const project = projectOf({ 'orivon.json': '{ "name": "Notes" }\n', 'index.html': '<!doctype html>\n<title>Notes</title>\n<script>\n  require(\'node:cluster\').fork()\n</script>\n' })
+    symlinkSync(join(project.dir, 'index.html'), join(project.dir, 'home.html'))
+    const lines: string[] = []
+    await expect(staticAdapter.build(contextOf(project, 'build', lines))).rejects.toThrow(words.staticNotBuilt(2))
+    expect(lines).toEqual([
+      `problem home.html: ${words.walkSymlink}`,
+      'problem index.html:4: \'node:cluster\' is a Node builtin the Orivon shim has no module for'
+    ])
+  })
+
+  it('reads the folder "site" names, and leaves a script written in a page whose <base> leads elsewhere as it is, with a warning', async () => {
+    const page = '<!doctype html>\n<base href="/assets/">\n<script>\n  window.joined = require(\'node:path\').join(\'a\', \'b\')\n</script>\n'
+    const project = projectOf({ 'orivon.json': '{ "site": "web" }\n', 'web/index.html': page, 'web/assets/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n', 'index.html': 'not the site\n' })
+    const lines: string[] = []
+    const { rawDir } = await staticAdapter.build(contextOf(project, 'build', lines))
+    expect(filesIn(rawDir)).toEqual(['assets/logo.svg', 'index.html'])
+    expect(read(rawDir, 'index.html')).toBe(page)
+    expect(lines).toEqual([`warning web/index.html: ${words.staticInlineUnderBase(3)}`])
+  })
+
+  it('says which folders it looked in when none holds an index page', async () => {
+    const project = projectOf({ 'orivon.json': '{ "name": "Notes" }\n', 'pages/index.html': '<!doctype html>\n' })
+    const found = pagesFolder(project)
+    expect(found).toEqual({ tried: ['.', ...('tried' in found ? found.tried.slice(1) : [])] })
+    await expect(staticAdapter.build(contextOf(project, 'build'))).rejects.toThrow(words.staticNoPages('tried' in found ? found.tried : []))
+    await expect(staticAdapter.start(contextOf(project, 'start'))).rejects.toThrow(words.staticNoPages('tried' in found ? found.tried : []))
+  })
+})
+
+describe('the scripts the static adapter bundles', () => {
+  const dir = projectOf({
+    'orivon.json': '{}\n',
+    'os.mjs': 'import os from \'node:os\'\nexport default os\n',
+    'through.mjs': 'export { default } from \'./os.mjs\'\n',
+    'plain.mjs': 'export const one = 1\n'
+  }).dir
+  const scan = scriptScan(new Set(['buffer']))
+  const page = join(dir, 'index.html')
+
+  it('are those that load a Node module or electron, or call require for a file or a package', () => {
+    expect(scan.needs('const { ipcRenderer } = require(\'electron\')', page, 'classic')).toBe(true)
+    expect(scan.needs('const fs = window.require(\'fs\')', page, 'classic')).toBe(true)
+    expect(scan.needs('const util = require(\'./util.js\')', page, 'classic')).toBe(true)
+    expect(scan.needs('import { join } from \'node:path\'', page, 'module')).toBe(true)
+    expect(scan.needs('import os from \'./through.mjs\'', page, 'module'), 'through the files it imports').toBe(true)
+    expect(scan.needs('import os from \'./through\'', page, 'module'), 'an import with no extension').toBe(true)
+    expect(scan.needs('import { Buffer } from \'buffer\'', join(dir, 'x.mjs'), 'module'), 'a package the project depends on is no Node module').toBe(false)
+    expect(scriptScan(new Set()).needs('import { Buffer } from \'buffer\'', join(dir, 'x.mjs'), 'module')).toBe(true)
+  })
+
+  it('are not those that load nothing, load files a browser loads itself, or ask whether require is there first', () => {
+    expect(scan.needs('document.title = \'require nothing\'', page, 'classic')).toBe(false)
+    expect(scan.needs('import(\'./plain.mjs\').then(console.log)', page, 'classic')).toBe(false)
+    expect(scan.needs('import { one } from \'./plain.mjs\'\nimport lit from \'lit\'', page, 'module')).toBe(false)
+    expect(scan.needs('import x from \'./missing.mjs\'', page, 'module')).toBe(false)
+    expect(scan.needs('if (typeof require === \'function\') require(\'fs\')', page, 'classic')).toBe(false)
+    expect(scan.needs('var fs = typeof module !== \'undefined\' ? require(\'fs\') : null', page, 'classic')).toBe(false)
+  })
+})
