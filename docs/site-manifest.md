@@ -90,6 +90,7 @@ Scripts, style sheets and frames from another server are refused whatever the ma
 | Export | What it does |
 |---|---|
 | `getOrivon()` | The page's `window.orivon`, or `null`: Orivon gives it to the top frame of a tab only |
+| `isOrivon()` | `true` when the page is open in Orivon, which is when `getOrivon()` finds an object; `false` in any other browser, in a server render, in a test and in the main process of an Electron app |
 | `siteState()` | Which of four things the page is, below |
 | `grants` | The grants as a store: `get()`, `subscribe(listener)`, `refresh()` and `request({ capability })`, which may ask the person and then reads again |
 | `onOpenUrl(listener)` | Hears each link sent to the site, once; a link that arrived before any listener is given to the first one added |

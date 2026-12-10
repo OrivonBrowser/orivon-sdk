@@ -44,6 +44,9 @@ export interface Explained {
 /** The `window.orivon` the browser gave this page, or null. */
 export function getOrivon (): Orivon | null
 
+/** Whether this page is open in Orivon, which is whether `getOrivon()` finds the page's `window.orivon`. False wherever there is none: in Chrome, in a frame, in a server render, in a test, in the main process of an Electron app. */
+export function isOrivon (): boolean
+
 /** Which of four things this page is to the browser. Rejects for a failure no state describes (a `timeout`, a `limit` that outlasts the retries). */
 export function siteState (): Promise<SiteState>
 

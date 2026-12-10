@@ -1,5 +1,5 @@
 // Compiled by `npm run typecheck` and never run: what a developer's editor says about the module.
-import { explain, getOrivon, grants, onOpenUrl, retryOnLimit, siteState } from '../src/index.js'
+import { explain, getOrivon, grants, isOrivon, onOpenUrl, retryOnLimit, siteState } from '../src/index.js'
 import type { GrantsSnapshot, SiteState } from '../src/index.js'
 
 // The store has the two functions React's `useSyncExternalStore` takes, and Vue and Svelte read the same two.
@@ -28,3 +28,6 @@ export async function words (): Promise<string> {
   void impossible
   return `${String(found)} ${said.words}`
 }
+
+// The answer is a plain boolean: it narrows nothing, since `getOrivon()` is the call that hands over the object.
+export const inOrivon: boolean = isOrivon()

@@ -63,6 +63,16 @@ export function getOrivon () {
 }
 
 /**
+ * Whether this page is open in Orivon: `getOrivon() !== null`. False in Chrome, in a frame, in a server-rendering pass, in a unit
+ * test and in the main process of an Electron app, which has no window to hold `orivon`; so code that must work in more than one of
+ * them asks here before it calls `window.orivon`.
+ * @returns {boolean}
+ */
+export function isOrivon () {
+  return getOrivon() !== null
+}
+
+/**
  * Which of four things this page is to the browser. `absent`: there is no `orivon`. `registered`: the browser knows this site's
  * manifest. `unregistered`: it does not (a website, a Web3site not yet added): it rejects `app.manifest()` as `internal`. `refused`:
  * it rejects as `denied`, which is the fail-closed surface it falls back to, or a document it will not speak for. Any other failure
