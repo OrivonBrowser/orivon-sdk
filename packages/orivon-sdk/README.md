@@ -21,7 +21,8 @@ In this repository today the package is not published. Its dependencies are `@or
 | `orivon-sdk/globals` | Types only: `window.orivon`, `window.orivonIntegration` and the global `orivon`, as the contracts declare them. `import ... from 'orivon-sdk'` brings them too, so installing the package is all a project does to have `window.orivon` typed |
 | `orivon-sdk/types/electron` | An ambient `declare module 'electron'` for a project that does not install Electron, below |
 | `orivon-sdk/vite` | `orivon()`, the Vite plugin: `plugins: [orivon()]` in `vite.config` sends every Node built-in and `electron` a page imports to the shim's modules, in a Vite you run yourself. `orivon-sdk start` and `build` add the same plugin to a Vite project that has none of that name. Re-exported from `@orivon/sdk` without a copy |
-| `orivon-sdk/next`, `/webpack`, `/esbuild` | The module of `@orivon/sdk` that holds the adapter for that bundler, re-exported without a copy |
+| `orivon-sdk/next` | The module of `@orivon/sdk` that holds the adapter for Next, re-exported without a copy |
+| `orivon-sdk/webpack`, `/esbuild` | `orivon()`, the plugin of that bundler: `plugins: [orivon()]` in `webpack.config`, or in the options of an esbuild build, does for a page what the Vite plugin does. A build for Node keeps Node's own modules and gets the shim's stand-in for `electron`. The SDK runs neither bundler: `build` and `start` in `orivon.json` name the project's own commands. Re-exported from `@orivon/sdk` without a copy |
 | `orivon-sdk/node/<module>` | The shim's module of that name, for `fs`, `fs/promises`, `http`, and every other module the shim rebuilds. For `import` and for `require` |
 | `orivon-sdk/electron` | The shim's Electron module, with the `browser`, `node` and `default` conditions the shim's own has |
 

@@ -1,12 +1,74 @@
-// The esbuild adapter: builds a project through its own esbuild, and serves what it writes.
-import type { Adapter } from './types.ts'
+// What `orivon-sdk/esbuild` gives a project esbuild builds: `orivon()`, the one line of its build options, `plugins: [orivon()]`.
+// For a page (every platform but `node`) it is the shim's own esbuild plugin, which sends every Node built-in and `electron` to
+// the shim's modules and stops on a built-in the shim has none for, with the options of a page: the modules in the bundle, the
+// page's own `process`. A build asked for no legal comment keeps them at the end of each file, since the shim's licence asks
+// for its notice in every copy. For Node (`platform: 'node'`) it sends only `electron`, to the shim's stand-in. The project
+// stays built by its own commands (`build` and `start` in orivon.json): the SDK runs no esbuild of the project's.
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { isFields } from '../findings.ts'
+import { shimRoot } from '../shim-location.ts'
+import * as words from '../words.ts'
+import { shimModules } from './shim-modules.ts'
 
-export const esbuildAdapter: Adapter = {
-  id: 'esbuild',
-  start () {
-    throw new Error('esbuild adapter: not built')
-  },
-  build () {
-    throw new Error('esbuild adapter: not built')
+export interface OrivonOptions {
+  /** The folder of the shim package, in place of the installed one. */
+  shim?: string
+}
+
+/** What esbuild hands a plugin's `setup`, as far as this plugin and the shim's read it. */
+export interface EsbuildBuild {
+  initialOptions: { platform?: string | undefined, legalComments?: string | undefined }
+  onResolve (options: { filter: RegExp }, callback: (args: { path: string }) => { path: string } | undefined): void
+}
+
+export interface OrivonEsbuildPlugin {
+  name: 'orivon'
+  setup (build: EsbuildBuild): Promise<void>
+}
+
+/** The shim's plugin, as its main export makes it. */
+interface ShimPlugin {
+  setup (build: EsbuildBuild): void | Promise<void>
+}
+
+type ShimPluginOf = (options: { modules: 'bundled', role: 'page' }) => ShimPlugin
+
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+
+/** The shim's own plugin for a page, from its folder: its main export, as Node resolves the package's own name there. */
+async function pagePlugin (shim: string): Promise<ShimPlugin> {
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(join(shim, 'package.json'), 'utf8'))
+    const name = isFields(manifest) && typeof manifest['name'] === 'string' ? manifest['name'] : ''
+    const loaded: unknown = await import(pathToFileURL(createRequire(join(shim, 'package.json')).resolve(name)).href)
+    if (isFields(loaded) && typeof loaded['orivonShimPlugin'] === 'function') return (loaded['orivonShimPlugin'] as ShimPluginOf)({ modules: 'bundled', role: 'page' })
+  } catch {
+    // No package.json, no main export or one that does not load: said below, by the folder.
+  }
+  throw new Error(words.bundleShimNoPlugin(shim))
+}
+
+/** The esbuild plugin: `plugins: [orivon()]` in the options of a build. */
+export function orivon (options: OrivonOptions = {}): OrivonEsbuildPlugin {
+  return {
+    name: 'orivon',
+    async setup (build) {
+      const shim = options.shim ?? shimRoot()
+      if (build.initialOptions.platform !== 'node') {
+        if (build.initialOptions.legalComments === 'none') build.initialOptions.legalComments = 'eof'
+        await (await pagePlugin(shim)).setup(build)
+        return
+      }
+      const modules = shimModules(shim)
+      const served = modules.specifiers.filter((specifier) => modules.fileOf(specifier, 'server') !== undefined)
+      if (served.length === 0) return
+      build.onResolve({ filter: new RegExp(`^(?:${served.map(escaped).join('|')})$`) }, (args) => {
+        const file = modules.fileOf(args.path, 'server')
+        return file === undefined ? undefined : { path: file }
+      })
+    }
   }
 }

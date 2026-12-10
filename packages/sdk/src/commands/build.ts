@@ -1,5 +1,6 @@
 // `orivon-sdk build`: what the project's source needs said first (the Permissions block), then the project built, by its own
-// build command or by the adapter of its framework, the folder that wrote staged in `.orivon/`, that folder's pages fitted
+// build command or by the adapter of its framework (what a command wrote read first for a page script with a Node built-in left
+// in it, which its bundler's config lacks the SDK's plugin for), the folder that wrote staged in `.orivon/`, that folder's pages fitted
 // to the policy Orivon serves a site under and given the visitor page, the manifest composed from `orivon.json` and what the
 // source needs written into it, the folder put in place as the out folder (`dist/`) and declared as `hash` declares it, with
 // `.orivon/build.json` saying what it was built from. A command whose own output is the out folder has it moved to `.orivon/raw`
@@ -10,6 +11,7 @@ import { dirname, join } from 'node:path'
 import { clearOwnOut, isFolder, rawOf, runCommand } from '../adapters/command.ts'
 import { failureFindings } from '../adapters/failure.ts'
 import { adapterFor } from '../adapters/index.ts'
+import { pluginFinding } from '../adapters/left-builtins.ts'
 import { RAW, rawDirOf } from '../adapters/raw.ts'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { RECORD_FILE, RECORD_PATH, digestOfFiles, gateRecord, outIsBuilt, outputDigest, recordText, unfinishedRecord } from '../bundle/build-record.ts'
@@ -52,6 +54,8 @@ const isEmptyFolder = (path: string): boolean => !isFolder(path) || readdirSync(
 interface Made {
   output: string
   raw: () => { dir?: string, findings: Finding[] }
+  /** Whether the project's own command wrote it, with a bundler's config the SDK does not see, so its page scripts are read for a built-in left in them. */
+  byCommand: boolean
 }
 
 /** The files of the folder the site is staged from, as the bundle would hold them, or the findings that say why it cannot be: what the walk refuses, or no entry page. */
@@ -143,7 +147,9 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
     return 1
   }
   const { source } = composed
-  show(io, composed.findings)
+  const left = made.byCommand ? pluginFinding(project, made.output, output.files) : undefined
+  show(io, [...composed.findings, ...(left === undefined ? [] : [left])])
+  if (left?.level === 'problem') return 1
   const gate = gateOf(project.settings)
   const taken = gate.mode === 'off' ? [] : visitorTaken(made.output, output.files)
   if (taken.length > 0) {
@@ -194,17 +200,17 @@ function byCommand (io: Io, project: Project, build: Build, shown: string, noRun
       return { status: failed.status }
     }
   }
-  return { output: build.output, raw: () => rawOf(project, build, noRun) }
+  return { output: build.output, raw: () => rawOf(project, build, noRun), byCommand: true }
 }
 
 /** The project built by the adapter of its framework into `.orivon/raw` (the last one it built there, with `--no-run`); the exit code to end in when it could not be. */
 async function byAdapter (io: Io, project: Project, noRun: boolean): Promise<Made | { status: number }> {
   const output = `${STATE_FOLDER}/${RAW}`
-  if (noRun) return { output, raw: () => (isFolder(rawDirOf(project)) ? { dir: rawDirOf(project), findings: [] } : { findings: [problem(output, words.buildNoOutputNoRun)] }) }
+  if (noRun) return { output, raw: () => (isFolder(rawDirOf(project)) ? { dir: rawDirOf(project), findings: [] } : { findings: [problem(output, words.buildNoOutputNoRun)] }), byCommand: false }
   try {
     const adapter = await adapterFor(project)
     const { rawDir } = await adapter.build({ project, mode: 'build', shim: shimRoot(io.env), log: (line) => { io.out(line) } })
-    return { output, raw: () => ({ dir: rawDir, findings: [] }) }
+    return { output, raw: () => ({ dir: rawDir, findings: [] }), byCommand: false }
   } catch (error) {
     show(io, failureFindings(error))
     return { status: 1 }
