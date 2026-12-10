@@ -57,7 +57,7 @@ interface ModuleFactory {
 
 /** A webpack compiler, as far as the plugin reads it. */
 interface WebpackCompiler {
-  options: { resolve?: { alias?: unknown }, externalsPresets?: { node?: boolean | undefined } }
+  options: { resolve?: { alias?: unknown, fallback?: unknown }, externalsPresets?: { node?: boolean | undefined } }
   platform?: { node?: boolean | null | undefined }
   hooks: {
     normalModuleFactory: { tap (name: string, run: (factory: ModuleFactory) => void): void }
@@ -86,7 +86,13 @@ function sideOf (compiler: WebpackCompiler): Side {
   return node === true ? 'server' : 'page'
 }
 
-/** The names the project's own `resolve.alias` gives a module for, each without the `$` that makes it exact: those are the project's to answer. */
+/** The names the project answers itself: those its `resolve.alias` gives a module for, and those its `resolve.fallback` gives one for when nothing else resolves. */
+export interface ProjectNames {
+  alias: ReadonlySet<string>
+  fallback: ReadonlySet<string>
+}
+
+/** The names a map of webpack's `resolve` (`alias` or `fallback`, an object or a list) gives a module for, each without the `$` that makes it exact. */
 export function aliasedNames (alias: unknown): Set<string> {
   const entries = Array.isArray(alias) ? alias.map((entry) => (isFields(entry) ? entry['name'] : undefined)) : isFields(alias) ? Object.keys(alias) : []
   return new Set(entries.filter((name): name is string => typeof name === 'string').map((name) => name.replace(/\$$/, '')))
@@ -130,15 +136,16 @@ export function twinsOf (modules: ShimModules): Twins {
 
 /**
  * What the plugin answers a request for `request` from `issuer`: the file to load in its place, an error that names a built-in
- * the shim has no module for, or undefined to leave it to webpack. A name the project aliases itself is left to it, and so is a
- * bare name the project installs a package of.
+ * the shim has no module for, or undefined to leave it to webpack. A name the project aliases is left to it; so is a built-in the
+ * shim has no module for that the project's fallback names (webpack reads a fallback when nothing resolves, and the shim's module
+ * resolves first), and a bare name the project installs a package of.
  */
-export function requestFor (modules: ShimModules, twins: Twins, asked: { request: string, issuer: string, kind: Kind, side: Side }, aliased: ReadonlySet<string>): string | Error | undefined {
+export function requestFor (modules: ShimModules, twins: Twins, asked: { request: string, issuer: string, kind: Kind, side: Side }, own: ProjectNames): string | Error | undefined {
   const { request, issuer, kind, side } = asked
-  if (aliased.has(request)) return undefined
+  if (own.alias.has(request)) return undefined
   const file = modules.fileOf(request, side)
   if (file !== undefined) return side === 'page' && kind === 'require' ? twins(request, file) ?? file : file
-  if (side === 'server' || issuer === '' || !modules.isUnmapped(request)) return undefined
+  if (side === 'server' || issuer === '' || !modules.isUnmapped(request) || own.fallback.has(request)) return undefined
   if (!request.startsWith('node:') && installed(request.split('/')[0] as string, issuer)) return undefined
   return new Error(words.adaptersUnmapped(request))
 }
@@ -183,10 +190,10 @@ export function pluginFor (settings: PluginSettings): OrivonWebpackPlugin {
       const compiler = given as WebpackCompiler
       compiler.hooks.normalModuleFactory.tap(NAME, (factory) => {
         const side = sideOf(compiler)
-        const aliased = aliasedNames(compiler.options.resolve?.alias)
+        const own = { alias: aliasedNames(compiler.options.resolve?.alias), fallback: aliasedNames(compiler.options.resolve?.fallback) }
         factory.hooks.beforeResolve.tap(NAME, (data) => {
           const kind: Kind = data.dependencyType === 'commonjs' ? 'require' : 'import'
-          const answer = requestFor(modules, twins, { request: data.request, issuer: data.contextInfo.issuer, kind, side }, aliased)
+          const answer = requestFor(modules, twins, { request: data.request, issuer: data.contextInfo.issuer, kind, side }, own)
           if (answer instanceof Error) throw answer
           if (answer !== undefined) data.request = answer
           return undefined

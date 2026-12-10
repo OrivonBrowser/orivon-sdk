@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { orivon } from '../src/adapters/webpack.ts'
 import { aliasedNames, pluginFor, requestFor, twinsOf } from '../src/adapters/webpack-plugin.ts'
-import type { Kind } from '../src/adapters/webpack-plugin.ts'
+import type { Kind, ProjectNames } from '../src/adapters/webpack-plugin.ts'
 import { shimModules } from '../src/adapters/shim-modules.ts'
 import type { Side } from '../src/adapters/shim-modules.ts'
 import * as words from '../src/words.ts'
@@ -11,10 +11,10 @@ import { folderOf, smallShim } from './adapter-support.ts'
 const shim = smallShim()
 const modules = shimModules(shim)
 const twins = twinsOf(modules)
-const NONE: ReadonlySet<string> = new Set()
+const NONE: ProjectNames = { alias: new Set(), fallback: new Set() }
 
-const ask = (request: string, issuer: string, kind: Kind = 'import', side: Side = 'page', aliased = NONE): string | Error | undefined =>
-  requestFor(modules, twins, { request, issuer, kind, side }, aliased)
+const ask = (request: string, issuer: string, kind: Kind = 'import', side: Side = 'page', own = NONE): string | Error | undefined =>
+  requestFor(modules, twins, { request, issuer, kind, side }, own)
 
 describe('the plugin a webpack project builds with', () => {
   it('is one plugin named orivon, made by orivon() from orivon-sdk/webpack', () => {
@@ -56,9 +56,15 @@ describe('where a page build sends a module', () => {
     const site = folderOf({ 'src/main.js': '', 'node_modules/punycode/package.json': '{ "name": "punycode" }' })
     expect(ask('punycode', join(site, 'src/main.js'))).toBeUndefined()
     expect(ask('node:punycode', join(site, 'src/main.js'))).toEqual(new Error(words.adaptersUnmapped('node:punycode')))
-    expect(ask('fs', '/site/src/main.js', 'import', 'page', new Set(['fs']))).toBeUndefined()
-    expect(ask('cluster', '/site/src/main.js', 'import', 'page', new Set(['cluster']))).toBeUndefined()
+    expect(ask('fs', '/site/src/main.js', 'import', 'page', { alias: new Set(['fs']), fallback: new Set() })).toBeUndefined()
+    expect(ask('cluster', '/site/src/main.js', 'import', 'page', { alias: new Set(['cluster']), fallback: new Set() })).toBeUndefined()
     expect(ask('node:cluster', '')).toBeUndefined()
+  })
+
+  it('leaves to the project\'s fallback a built-in the shim has none for, and sends one it has to the shim all the same', () => {
+    const own = { alias: new Set<string>(), fallback: new Set(['cluster', 'fs']) }
+    expect(ask('cluster', '/site/node_modules/pkg/index.js', 'require', 'page', own)).toBeUndefined()
+    expect(ask('fs', '/site/node_modules/pkg/index.js', 'import', 'page', own)).toBe(join(shim, 'dist/node/fs.js'))
   })
 })
 
@@ -72,8 +78,8 @@ describe('where a build for Node sends a module', () => {
   })
 })
 
-describe('the names a project aliases itself', () => {
-  it('are the keys of resolve.alias, or the names of its list, without the $ that makes one exact', () => {
+describe('the names a project answers itself', () => {
+  it('are the keys of resolve.alias or resolve.fallback, or the names of a list, without the $ that makes one exact', () => {
     expect(aliasedNames({ fs$: './my-fs.js', events: 'eventemitter3' })).toEqual(new Set(['fs', 'events']))
     expect(aliasedNames([{ name: 'path', alias: 'path-browserify' }, { name: 'os$', alias: false }])).toEqual(new Set(['path', 'os']))
     expect(aliasedNames(undefined)).toEqual(new Set())
