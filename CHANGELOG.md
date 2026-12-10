@@ -8,6 +8,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `orivon-sdk start` is the command `dev` is, under the name the pages use; `dev` stays as its older name. `@orivon/sdk` has three more
+  runtime dependencies, each with its reason in `packages/sdk/README.md`: `typescript`, which reads a project's source, `esbuild-wasm`, its own
+  bundler for a project with no `esbuild`, and `@orivon/shim`, the Node and Electron modules a site imports. None has an install script or a
+  native binary, and the shim's `esbuild` peer is optional and not installed. `src/detect.ts`, which says which framework a folder is, is
+  `src/framework-detect.ts`.
 - The Claude Code skill `skills/orivon-web3site/` (`SKILL.md`, `first-run.md`, `traps.md`, `publishing.md` and a README that says to copy the folder into
   `.claude/skills/`), for the coding agent of a developer who takes a framework project to Orivon as a Web3site: the model in one screen, the commands in
   order, the first run with the lines each command prints, and the traps a real project met, each with what to do. `@orivon/sdk` ships it beside

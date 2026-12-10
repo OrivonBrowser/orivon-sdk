@@ -22,12 +22,15 @@
     "@ipld/dag-pb": "^4.2.0",
     "@orivon/contracts": "0.0.0",
     "@orivon/integration": "0.0.0",
+    "@orivon/shim": "0.1.4",
     "@orivon/site": "0.0.0",
     "@orivon/standards": "0.0.0",
     "blockstore-core": "^7.0.1",
+    "esbuild-wasm": "0.28.2",
     "ipfs-unixfs-importer": "^17.1.1",
     "multiformats": "^14.0.6",
     "parse5": "8.1.1",
-    "tldts": "7.4.16"
+    "tldts": "7.4.16",
+    "typescript": "5.9.3"
   }
 }

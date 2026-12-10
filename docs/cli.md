@@ -12,7 +12,8 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | [`pack`](#pack) | Build the CAR file, its CID and package hash | `<out>/<package>-<version>.car`, `<out>/pack.json` |
 | [`listing`](#listing) | Draft the Store listing | `<out>/listing.draft.json` |
 | [`test`](#test) | Run the official vectors in Node | Nothing |
-| [`dev`](#dev) | Load the folder in Orivon, or proxy your dev server | What `hash` writes |
+| [`start`](#start) | Load the folder in Orivon, or proxy your dev server | What `hash` writes |
+| [`dev`](#dev) | The older name for `start` | What `hash` writes |
 | [`preview`](cli-site.md#preview) | Serve the built site as Orivon answers an installed one | Nothing |
 
 Where to look for more:
@@ -133,13 +134,23 @@ orivon-sdk test [--live] [--code <CODE>] [--entry <id>] [--config <path>]
 - **Exit 1:** a failed vector, or an entry whose scripts throw ([testing.md](testing.md)).
 - **Exit 2:** `--code` or `--entry` names a code or an integration the manifest does not have.
 
+## `start`
+
+```
+orivon-sdk start [--no-watch] [--recipe] [--no-run] [--config <path>]
+```
+
+> keep the hash fresh and say where to load the folder in Orivon, or proxy your dev server
+
+The command [`dev`](#dev) describes, under its newer name.
+
 ## `dev`
 
 ```
 orivon-sdk dev [--no-watch] [--recipe] [--no-run] [--config <path>]
 ```
 
-> keep the hash fresh and say where to load the folder in Orivon, or proxy your dev server
+> the older name for start
 
 - **Does:** the work of `hash`, prints the bundle hash and the steps that load the folder in Orivon, and then watches the site folder until Ctrl-C. A site with no integration is told how to serve it.
 - **`--no-watch`:** exits after the steps.

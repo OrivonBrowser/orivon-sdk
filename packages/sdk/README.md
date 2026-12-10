@@ -2,9 +2,9 @@
 
 For a developer who writes an integration for Orivon, this page says what the `orivon-sdk` command line does, how its project file is written and what its exit codes mean.
 
-The `orivon-sdk` command line: init, build, check, doctor, hash, pack, listing, test, dev and preview.
+The `orivon-sdk` command line: init, build, check, doctor, hash, pack, listing, test, start, dev and preview.
 
-**In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `listing`, `test`, `dev` and `preview`.** The
+**In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `listing`, `test`, `start`, `dev` and `preview`.** The
 package is not published. Run it from a clone, after `npm ci`:
 
 ```bash
@@ -29,7 +29,8 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | `hash [--check] [--config <path>]` | Writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash. With `--check` it writes nothing and fails when either file is stale. |
 | `pack [--kubo] [--config <path>]` | Writes the site folder as a CAR file in the out folder and prints its CID and the package hash. With `--kubo` it asks Kubo for the CID too. It stops, saying to run `check`, when `check` finds a problem. |
 | `test [--live] [--code <CODE>] [--entry <id>] [--config <path>]` | Runs the official vectors of each code a page-hosted integration declares, through the browser's own host and runner, in Node. |
-| `dev [--no-watch] [--recipe] [--no-run] [--config <path>]` | Keeps the bundle hash fresh while the site folder changes and says where to load the folder in Orivon; with `--recipe`, prints how to run it from source. In a project with a `build`, runs your dev server behind a proxy that makes its pages run as an installed site's do, and `--no-run` leaves starting that server to you ([site-dev.md](../../docs/site-dev.md)). |
+| `start [--no-watch] [--recipe] [--no-run] [--config <path>]` | Keeps the bundle hash fresh while the site folder changes and says where to load the folder in Orivon; with `--recipe`, prints how to run it from source. In a project with a `build`, runs your dev server behind a proxy that makes its pages run as an installed site's do, and `--no-run` leaves starting that server to you ([site-dev.md](../../docs/site-dev.md)). |
+| `dev [--no-watch] [--recipe] [--no-run] [--config <path>]` | The older name for `start`: the same command. |
 | `preview [--port <n>] [--quiet] [--config <path>]` | Serves the site folder on 127.0.0.1 and answers each path the way Orivon answers an installed site ([cli-site.md](../../docs/cli-site.md#preview)). |
 | `listing [--interactions-id <n>] [--config <path>]` | Writes `out/listing.draft.json`, the fields of the Store's publish page, from the manifest, `out/pack.json` and the project file, and says whether the Store's own reader accepts it. It stops, saying to run `check`, when `check` finds a problem. |
 
@@ -72,7 +73,7 @@ A key not in the table is a problem; a missing file is a problem that says how t
 ## Dependencies
 
 Besides the four workspace packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, whose test host
-`test` runs, and `@orivon/site`, whose file `init` copies into a site), the command line has seven dependencies, five for `pack`, one for `check` and `init` and one for fitting pages. Each is pure JavaScript (WebAssembly counts) under a
+`test` runs, and `@orivon/site`, whose file `init` copies into a site), the command line has ten dependencies, five for `pack`, one for `check` and `init`, one for fitting pages, one that reads a project's source, one that bundles it and one that is the Node and Electron modules a site imports. Each is pure JavaScript (WebAssembly counts) under a
 permissive licence. Before a dependency is added here, it and everything it installs are
 checked for `install` scripts and native binaries: none of these has either (`npm run check:natives` is not a guard of
 this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
@@ -86,6 +87,9 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `multiformats` | The CID type: reads Kubo's answer and prints the root. | Apache-2.0 OR MIT |
 | `parse5` | Reads a page as the HTML standard builds its tree and says where each tag is written, so `src/bundle/page.ts` edits by splices and every other byte stays. Pinned: the splices rely on its offsets. | MIT |
 | `tldts` | The public suffix list the browser asks which top-level domains the internet's DNS answers, so `check` warns of a namespace such as `.box` as the browser would treat it. Pinned to the version the synced Orivon pins. | MIT |
+| `typescript` | Reads a project's source with its parser at run time, to see which modules it imports and with which arguments. Pinned, so the source is parsed the same way on every machine. | Apache-2.0 |
+| `esbuild-wasm` | The SDK's own bundler for a project that has no `esbuild` of its own. WebAssembly, so no native module. Pinned: a bundle's bytes depend on it. | MIT |
+| `@orivon/shim` | The Node and Electron modules a site imports, as pages. Its `esbuild` peer is optional and is not installed. Pinned to one version, the one this SDK is tested with. | MIT |
 
 ## Layout
 
@@ -100,7 +104,7 @@ this repository). `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chun
 | `src/check-gate.ts`, `src/engine-first.ts` | what `pack` and `listing` ask of `check`, and whether the browser installs a namespace's resolver below its engine row |
 | `src/rules/` | each rule its own small function, grouped as root, capabilities, entry, types, codes, compat, score hints and pages |
 | `src/commands/` | `init.ts`, `init-site.ts`, `build.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
-| `src/frameworks.ts`, `src/detect.ts`, `src/project-scripts.ts`, `src/site-project.ts` | the table of frameworks `init` knows, its choice of a row, a package manager and a script, and the text of the two files it writes |
+| `src/frameworks.ts`, `src/framework-detect.ts`, `src/project-scripts.ts`, `src/site-project.ts` | the table of frameworks `init` knows, its choice of a row, a package manager and a script, and the text of the two files it writes |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
 | `src/dev/` | what `dev` does in a project with a build: the proxy in front of your dev server (`proxy.ts`, with `proxy-guard.ts` for who may use it, `proxy-headers.ts`, `proxy-upstream.ts` for how it reaches the dev server, `proxy-upgrade.ts` for the hot-reload socket, `proxy-body.ts` for a request's body, `proxy-store.ts` and `proxy-log.ts`), the fitting of its pages (`proxy-fit.ts`), the dev server as a process (`server-process.ts`, with `tree-end.ts` to end what it started on Windows) and the wait for its address (`wait.ts`) |
 | `src/preview/` | what `preview` does: which file answers a path (`answer.ts`, the browser's own decision over the files the folder holds) and the server on loopback (`serve.ts`) |
