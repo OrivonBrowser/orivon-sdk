@@ -11,7 +11,7 @@ title: A page
 
 import Example from './_examples/e.mdx';
 
-Intro with \`npx orivon-sdk start\` inline.
+Intro with \`npx orivon-sdk start\` inline, see [the rows](#rows) and [another page](./other#part).
 
 ## Run it {/* #run */}
 
@@ -21,7 +21,7 @@ npx orivon-sdk init
 
 <Example />
 
-{/* Hidden for later.
+{/* Hidden for later, [a link](#hidden).
 
 ## Hidden heading
 
@@ -86,6 +86,10 @@ describe('readPage', () => {
   it('reads the inline code spans with their heading, and none of a block\'s', () => {
     expect(page.inlineCode).toEqual([{ text: 'npx orivon-sdk start', heading: '', file: 'p.mdx', line: 7 }])
   })
+
+  it('reads the links to a heading or to another page of the section, with their lines, and none of a hidden section', () => {
+    expect(page.links).toEqual([{ target: '#rows', file: 'p.mdx', line: 7 }, { target: './other#part', file: 'p.mdx', line: 7 }])
+  })
 })
 
 describe('the pages of the documentation, as synced', () => {
@@ -112,5 +116,6 @@ describe('the pages of the documentation, as synced', () => {
     expect(page.headings.map((heading) => heading.id).filter((id) => id !== null)).toEqual(['fetch', 'resolve', 'askcrypto', 'askaddress', 'askaddresses', 'getstandards'])
     expect(page.fences.map((fence) => fence.body).join('\n')).not.toContain('orivon.pay')
     expect(page.fences.map((fence) => fence.body).join('\n')).not.toContain('integrate')
+    expect(page.links.map((link) => link.target)).toEqual(['#fetch', '#resolve', '#askcrypto', '#askaddress', '#askaddresses', '#getstandards'])
   })
 })

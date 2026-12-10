@@ -62,12 +62,20 @@ export interface InlineCode {
   line: number
 }
 
+/** A link to another page of the section (`./web3sites#permissions`) or to a heading of this one (`#fetch`), as written. */
+export interface Link {
+  target: string
+  file: string
+  line: number
+}
+
 export interface Page {
   name: string
   headings: Heading[]
   fences: Fence[]
   tables: Table[]
   inlineCode: InlineCode[]
+  links: Link[]
 }
 
 const COMMENT_OPEN = '{/*'
@@ -78,6 +86,7 @@ const FENCE_OPEN = /^```([\w-]*)(?:\s+title="([^"]*)")?\s*$/
 const VARIANT_OPEN = /^<Variant\s+(.*)>\s*$/
 const IMPORT = /^import\s+(\w+)\s+from\s+'(\.\/_examples\/[\w-]+\.mdx)';?\s*$/
 const USE = /^<(\w+)\s*\/>\s*$/
+const LINK = /\]\((\.\/[^)\s]+|#[^)\s]+)\)/g
 
 /** The lines with the page's own comments cut out, and the id each heading's trailing comment gave it, by line index. */
 function withoutComments (lines: readonly string[]): { lines: string[], ids: Map<number, string> } {
@@ -149,7 +158,7 @@ function variantOf (line: string, example: string): VariantRef | undefined {
 
 /** What `text`, the page `name`, holds; `examples` maps the name an example file is imported under to its text. */
 export function readPage (name: string, text: string, examples: Readonly<Record<string, string>> = {}): Page {
-  const page: Page = { name, headings: [], fences: [], tables: [], inlineCode: [] }
+  const page: Page = { name, headings: [], fences: [], tables: [], inlineCode: [], links: [] }
   const body = text.replace(/^---\n[\s\S]*?\n---\n/, (front) => '\n'.repeat(front.split('\n').length - 1))
   const imports = new Map<string, string>()
   walk(`${name}.mdx`, body.split('\n'), page, examples, imports, null)
@@ -190,6 +199,7 @@ function walk (file: string, source: readonly string[], page: Page, examples: Re
       page.fences.push({ lang: fence[1] as string, title: fence[2] ?? null, heading: heading?.text ?? '', headingId: heading?.id ?? null, file, line: start + 1, body: block.join('\n'), variant })
       continue
     }
+    for (const match of line.matchAll(LINK)) page.links.push({ target: match[1] as string, file, line: number })
     const title = /^(#{1,6})\s+(.*?)\s*$/.exec(line)
     if (title !== null) {
       heading = { level: (title[1] as string).length, text: title[2] as string, id: ids.get(at) ?? null, file, line: number }
