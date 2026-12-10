@@ -1,4 +1,4 @@
-// Every line `dev` prints in a project with a build that carries a value of orivon-sdk.json (the command, the address) shows what is not
+// Every line `dev` prints in a project with a build that carries a value of orivon.json (the command, the address) shows what is not
 // printable ASCII as its code point, as the proxy's log on the same terminal does: the file is the developer's, but a checkout of someone
 // else's project is not, and a terminal acts on an escape sequence, a C1 control or a right-to-left override wherever it reads one. The
 // steps of a project with no build name the site folder as it is: a developer copies that path into Orivon.
@@ -17,7 +17,7 @@ const ESCAPES = '\u001b]0;title\u0007\u009b2J‮'
 const printable = (lines: readonly string[]): void => { for (const line of lines) expect(line).toBe(words.withCodePoints(line)) }
 const CODES = ['<U+001B>', '<U+0007>', '<U+009B>', '<U+202E>']
 
-describe('dev in a project with a build, whose orivon-sdk.json holds characters a terminal acts on', () => {
+describe('dev in a project with a build, whose orivon.json holds characters a terminal acts on', () => {
   it('prints the command it starts and says it waits for it with the command and the address as code points', async () => {
     const port = await unusedPort()
     const command = `${fakeCommand(port, '--no-listen')} # ${ESCAPES}`
@@ -71,7 +71,7 @@ describe('dev --no-watch in a project with no build, whose site folder is named 
     const root = temporary()
     cpSync(`${FIXTURES}pages`, root, { recursive: true })
     renameSync(join(root, 'site'), join(root, 'sité'))
-    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, site: 'sité' }))
+    writeFileSync(join(root, 'orivon.json'), JSON.stringify({ site: 'sité' }))
     const parsed = parseArgs('dev', ['--no-watch'], spec)
     if (!parsed.ok) throw new Error(parsed.message)
     const out: string[] = []

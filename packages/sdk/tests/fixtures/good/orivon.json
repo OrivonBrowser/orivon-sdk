@@ -1,5 +1,5 @@
 {
-  "sdk": 1,
+  "site": "site",
   "listing": {
     "title": "Acme names",
     "description": "Resolves .acme names.",

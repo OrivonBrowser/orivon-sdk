@@ -7,7 +7,7 @@
     { "key": "name", "label": "Display name", "default": "Acme catalogue", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" }
   ],
   "placeholders": [
-    "orivon-sdk.json",
+    "orivon.json",
     "README.md",
     "site/.well-known/orivon.json",
     "site/index.html",

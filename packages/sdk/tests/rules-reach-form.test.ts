@@ -6,7 +6,7 @@ import { fitPage } from '../src/bundle/page.ts'
 import type { FittedPage } from '../src/bundle/page.ts'
 import { baseFolder, folderOf } from '../src/bundle/page-head.ts'
 import { visitorOptions } from '../src/bundle/visitor.ts'
-import type { Config } from '../src/config.ts'
+import type { ProjectSettings } from '../src/project.ts'
 import type { Finding } from '../src/findings.ts'
 import { reachRules } from '../src/rules/reach.ts'
 import { pageReferences } from '../src/rules/reach-refs.ts'
@@ -16,7 +16,7 @@ import type { Row } from './page-form-rows.ts'
 import { CONFIG, REAL, TABLE, memorySite } from './support.ts'
 
 const OPTIONS = visitorOptions({ mode: 'page', address: 'mysite.eth' })
-const BUILD: Config = { ...CONFIG, build: { command: 'vite build', output: 'dist' } }
+const BUILD: ProjectSettings = { ...CONFIG, build: { command: 'vite build', output: 'dist' } }
 /** An address of more than one part a router writes, deeper than any folder a page stands in here. */
 const ROUTE = '/inbox/a/b/c/d'
 const VISITOR_FILES = { 'orivon-gate/core.js': '', 'orivon-gate/gate.js': '', '.well-known/orivon.json': '{}' }

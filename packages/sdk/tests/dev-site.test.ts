@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { devPortOf } from '../src/config.ts'
+import { DEFAULT_SETTINGS } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { DEV_PAGE_TEXT, ENV, fakeCommand, fakeProject, handClock, hasIpv6Loopback, holdPort, serve, siteProject, spyingSpawn, start, unusedPort } from './dev-site-support.ts'
@@ -94,7 +94,7 @@ describe('dev in a project with a build and a dev section: starting', () => {
     expect(started.port).toBe(proxy)
     expect(started.out.at(-1)).toBe(words.devOpen(`http://127.0.0.1:${String(proxy)}`, true))
     await started.stop()
-    expect(devPortOf({ sdk: 1, site: 'site', out: 'out' })).toBe(4780)
+    expect(DEFAULT_SETTINGS.port).toBe(4780)
   })
 })
 
@@ -162,7 +162,7 @@ describe('dev in a project with a build: something already answers at dev.url', 
     const root = fakeProject(dev, '--record record.json')
     const started = await start(root, [], { spawn: spawned.spawn })
     expect(await started.done).toBe(1)
-    expect(started.out).toEqual([`problem orivon-sdk.json: ${words.devAddressTaken(URL_OF(dev))}`])
+    expect(started.out).toEqual([`problem orivon.json: ${words.devAddressTaken(URL_OF(dev))}`])
     expect(started.err).toEqual([])
     expect(started.port).toBeUndefined()
     expect(spawned.calls).toEqual([])
@@ -183,7 +183,7 @@ describe('dev in a project with a build: something already answers at dev.url', 
     const spawned = spyingSpawn()
     const started = await start(fakeProject(dev), [], { spawn: spawned.spawn })
     expect(await started.done).toBe(1)
-    expect(started.out).toEqual([`problem orivon-sdk.json: ${words.devAddressTaken(URL_OF(dev))}`])
+    expect(started.out).toEqual([`problem orivon.json: ${words.devAddressTaken(URL_OF(dev))}`])
     expect(spawned.calls).toEqual([])
   })
 
@@ -209,7 +209,7 @@ describe('dev in a project with a build: something already answers at dev.url', 
 })
 
 describe('dev in a project with a build: what stops it before anything is started', () => {
-  it('names a manifest source that is not there, and listens on nothing and starts nothing', async () => {
+  it('names an orivon.json that is not JSON, and listens on nothing and starts nothing', async () => {
     const dev = await unusedPort()
     const root = fakeProject(dev)
     const spawned = spyingSpawn()
@@ -222,14 +222,14 @@ describe('dev in a project with a build: what stops it before anything is starte
     expect(spawned.calls).toEqual([])
   })
 
-  it('names a manifest source that does not exist', async () => {
+  it('names a manifest the browser would refuse, from orivon.json, and never starts the dev command', async () => {
     const dev = await unusedPort()
     const root = fakeProject(dev)
     const spawned = spyingSpawn()
-    writeFileSync(join(root, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, build: { command: 'x', output: 'dist' }, manifest: 'missing.json', dev: { command: `node fake-dev.mjs --port ${String(dev)}`, url: URL_OF(dev) } }))
+    writeFileSync(join(root, 'orivon.json'), JSON.stringify({ build: { command: 'x', output: 'build' }, version: 'one', start: { command: `node fake-dev.mjs --port ${String(dev)}`, url: URL_OF(dev) } }))
     const started = await start(root, [], { spawn: spawned.spawn })
     expect(await started.done).toBe(1)
-    expect(started.out).toEqual([`problem missing.json: ${words.buildSourceMissing}`])
+    expect(started.out).toEqual([`problem orivon.json: ${words.versionNotSemver('one')}`])
     expect(spawned.calls).toEqual([])
   })
 
@@ -239,24 +239,24 @@ describe('dev in a project with a build: what stops it before anything is starte
     const spawned = spyingSpawn()
     const started = await start(fakeProject(dev), [], { port: taken, spawn: spawned.spawn })
     expect(await started.done).toBe(1)
-    expect(started.out).toEqual([`problem orivon-sdk.json: ${words.devPortInUse(taken)}`])
+    expect(started.out).toEqual([`problem orivon.json: ${words.devPortInUse(taken)}`])
     expect(spawned.calls).toEqual([])
   })
 
   it('names the two keys to add to a project with a build and no dev section, writes nothing and exits 1', async () => {
     const root = siteProject(undefined)
     const ran = await run(root, ENV, 'dev')
-    expect(ran).toEqual({ code: 1, out: [`problem orivon-sdk.json: ${words.devNoDevSection}`], err: [] })
-    expect(words.devNoDevSection).toContain('dev.command')
-    expect(words.devNoDevSection).toContain('dev.url')
+    expect(ran).toEqual({ code: 1, out: [`problem orivon.json: ${words.devNoDevSection}`], err: [] })
+    expect(words.devNoDevSection).toContain('start.command')
+    expect(words.devNoDevSection).toContain('start.url')
     expect(words.devNoDevSection).toContain('orivon-sdk init')
     expect(words.devNoDevSection).toContain('orivon-sdk preview')
-    expect(existsSync(join(root, 'out'))).toBe(false)
+    expect(existsSync(join(root, 'dist'))).toBe(false)
   })
 
   it('does the same for a project with a build and no dev section whatever flag it is given', async () => {
     const root = siteProject(undefined)
-    for (const flag of ['--no-watch', '--no-run']) expect((await run(root, ENV, 'dev', flag)).out, flag).toEqual([`problem orivon-sdk.json: ${words.devNoDevSection}`])
+    for (const flag of ['--no-watch', '--no-run']) expect((await run(root, ENV, 'dev', flag)).out, flag).toEqual([`problem orivon.json: ${words.devNoDevSection}`])
   })
 
   it('refuses the two switches of the folder flow, and --no-run in a project with no build, as a wrong command line', async () => {
@@ -264,7 +264,7 @@ describe('dev in a project with a build: what stops it before anything is starte
     const root = fakeProject(dev)
     for (const flag of ['--no-watch', '--recipe']) expect(await run(root, ENV, 'dev', flag), flag).toEqual({ code: 2, out: [], err: [words.usageError(words.devFlagWithBuild(flag))] })
     const plain = siteProject(undefined)
-    writeFileSync(join(plain, 'orivon-sdk.json'), JSON.stringify({ sdk: 1, site: 'site' }))
+    writeFileSync(join(plain, 'orivon.json'), JSON.stringify({ site: 'site' }))
     expect(await run(plain, ENV, 'dev', '--no-run')).toEqual({ code: 2, out: [], err: [words.usageError(words.devFlagNeedsBuild('--no-run'))] })
   })
 })

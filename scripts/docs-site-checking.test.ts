@@ -17,12 +17,12 @@ import type { Ran } from './docs-site-support.ts'
 // Each scenario starts the executable, so a loaded machine needs more than the default wait.
 vi.setConfig({ testTimeout: 60_000 })
 
-const BUILD = { sdk: 1, gate: 'off', build: { command: 'vite build', output: 'dist' } }
+const BUILD = { gate: 'off', build: { command: 'vite build', output: 'build' } }
 const OTHER_HOST_PAGE = '<!doctype html>\n<html>\n<head>\n<link rel="orivon-manifest" href="../.well-known/orivon.json">\n<script type="module" src="./assets/app.js"></script>\n</head>\n<body></body>\n</html>\n'
 const digest = (text: string): string => `sha256:${createHash('sha256').update(text).digest('hex')}`
-/** The record `build` leaves in `out/`, as one that no longer matches the manifest source, and as one written before a build finished. */
-const STALE_RECORD = JSON.stringify({ sdk: SDK_VERSION, manifest: digest('another source'), output: digest(''), gate: { mode: 'off' }, site: `sha256:${'0'.repeat(64)}` })
-const UNFINISHED_RECORD = JSON.stringify({ unfinished: true })
+/** The record `build` leaves in `.orivon/`, as one that no longer matches the manifest, and as one written before a build finished. */
+const STALE_RECORD = JSON.stringify({ sdk: SDK_VERSION, out: 'dist', manifest: digest('another manifest'), output: digest(''), gate: { mode: 'off' }, site: `sha256:${'0'.repeat(64)}`, written: digest('') })
+const UNFINISHED_RECORD = JSON.stringify({ unfinished: true, out: 'dist' })
 
 /** Every small site the page speaks of, run once: what `check` prints for it is what the page may print. */
 const ran: Record<string, Ran> = {}
@@ -42,10 +42,10 @@ beforeAll(async () => {
   start('servers', runCheck({ 'index.html': sitePage(fonts, image), ...fetches }))
   start('declared', runCheck({ 'index.html': sitePage(fonts, image), ...fetches }, { capabilities: { net: { https: { connect: ['img.acme.dev:443'] } } } }))
   start('folder', runCheck({ 'index.html': sitePage(), 'about/index.html': OTHER_HOST_PAGE }))
-  start('visitor', runCheck({ 'index.html': sitePage() }, { config: { sdk: 1 } }))
+  start('visitor', runCheck({ 'index.html': sitePage() }, { config: { site: 'site' } }))
   start('missingRecord', runCheck({ 'index.html': sitePage() }, { config: BUILD }))
-  start('changed', runCheck({ 'index.html': sitePage(), '/orivon.json': '{}', '/out/build.json': STALE_RECORD }, { config: BUILD }))
-  start('unfinished', runCheck({ 'index.html': sitePage(), '/orivon.json': '{}', '/out/build.json': UNFINISHED_RECORD }, { config: BUILD }))
+  start('changed', runCheck({ 'index.html': sitePage(), '/.orivon/build.json': STALE_RECORD }, { config: BUILD }))
+  start('unfinished', runCheck({ 'index.html': sitePage(), '/.orivon/build.json': UNFINISHED_RECORD }, { config: BUILD }))
   start('noLink', runCheck({ 'index.html': '<!doctype html>\n<title>x</title>\n<p>hi\n' }))
   start('other', runCheck({ 'index.html': sitePage('', '<img src="/a.png">'), '_redirects': '/ /index.html', 'CNAME': 'example.com', 'x.js': 'a', 'x.js.gz': 'b', 'm.js': 'c', 'm.js.map': 'd'.repeat(400) }))
   const icon = '<img src="/a.png">'
@@ -55,12 +55,12 @@ beforeAll(async () => {
   start('warned', runCheck({ 'index.html': sitePage('<script type="speculationrules">{}</script>', '<a href="javascript:void(0)">x</a>') }))
   start('unchecked', runCheck({ 'index.html': sitePage('', '<img src="./nothing.png"><img src="wss://live.acme.dev/a.png">') }))
   const gateTags = '<script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>'
-  start('carrier', runCheck({ 'index.html': sitePage(gateTags), 'orivon-gate/core.js': 'a', 'orivon-gate/gate.js': 'b' }, { config: { sdk: 1 } }))
+  start('carrier', runCheck({ 'index.html': sitePage(gateTags), 'orivon-gate/core.js': 'a', 'orivon-gate/gate.js': 'b' }, { config: { site: 'site' } }))
   const made = runBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>x</title>\n<script>window.cart = []</script>\n<script>window.total = 0</script>\n</head>\n<body></body>\n</html>\n' })
   jobs.push(made.then((one) => { built = one.built; ran['built'] = one.checked }))
   const relativeEntry = runBuilt({ 'index.html': sitePage('<script type="module" src="./assets/app.js"></script>'), 'assets/app.js': 'a' })
   jobs.push(relativeEntry.then((one) => { ran['relativeEntry'] = one.checked }))
-  start('integration', runCheck({ 'index.html': sitePage() }, { config: { sdk: 1 }, manifest: { integrations: [{ type: 'search', id: 'engine', name: 'Engine', url: 'https://search.acme.dev/?q=%s' }] } }))
+  start('integration', runCheck({ 'index.html': sitePage() }, { config: { site: 'site' }, manifest: { integrations: [{ type: 'search', id: 'engine', name: 'Engine', url: 'https://search.acme.dev/?q=%s' }] } }))
   await Promise.all(jobs)
 }, 120_000)
 
@@ -96,9 +96,9 @@ describe('site-checking.md, the lines it prints', () => {
       ['servers', /^hint app\.js: scripts of this site hold addresses at the start of a string \(api\.acme\.dev\)/],
       ['folder', /^warning about\/index\.html: line 5: this page loads "\.\/assets\/app\.js", which is "about\/assets\/app\.js"/],
       ['visitor', /^hint index\.html: has no visitor page/],
-      ['missingRecord', /^problem out\/build\.json: is missing/],
-      ['changed', /^problem out\/build\.json: the manifest source orivon\.json changed/],
-      ['unfinished', /^problem out\/build\.json: says the last orivon-sdk build/]
+      ['missingRecord', /^problem \.orivon\/build\.json: is missing/],
+      ['changed', /^problem \.orivon\/build\.json: the manifest from orivon\.json and package\.json changed/],
+      ['unfinished', /^problem \.orivon\/build\.json: says the last orivon-sdk build/]
     ]
     for (const [name, pattern] of kinds) expect(text, String(pattern)).toContain(lineOf(name, pattern))
   })
@@ -126,14 +126,14 @@ describe('site-checking.md, what each section says', () => {
   it('names, in its first table, the words of the line each section is about', async () => {
     const text = await page('site-checking')
     const table = rows(text)
-    const lineWords: [string, string][] = [['is not a key', 'clipboard'], ['will not run in Orivon', 'scripts'], ['loads from the server', 'servers'], ['no such file is there', 'folder'], ['has no visitor page', 'visitor'], ['out/build.json', 'missingRecord']]
+    const lineWords: [string, string][] = [['is not a key', 'clipboard'], ['will not run in Orivon', 'scripts'], ['loads from the server', 'servers'], ['no such file is there', 'folder'], ['has no visitor page', 'visitor'], ['.orivon/build.json', 'missingRecord']]
     expect(table.map((row) => code(row[1]))).toEqual(lineWords.map(([phrase]) => phrase))
     for (const [phrase, name] of lineWords) expect(lines(name).some((line) => line.includes(phrase)), phrase).toBe(true)
     expect(table.map((row) => /\(#([a-z-]+)\)/.exec(row[0] as string)?.[1])).toEqual(anchorsOf(text).slice(1, 7))
   })
 
   it('reads the site folder of the project, and says for a page it does not check what it does not read', async () => {
-    expect(await page('cli-site')).toContain('(`<out>/site` for a project with a `build`, else `site`)')
+    expect(await page('cli-site')).toContain('(`<out>` for a project with a `build`, else `site`)')
     expect(lines('unchecked').filter((line) => /^(?:problem|warning)/.test(line))).toEqual([])
     expect(serverOf('wss://live.acme.dev/')).toBeUndefined()
     const text = section(await page('site-checking'), 'A file a page loads that the folder lacks')
@@ -210,7 +210,7 @@ describe('site-checking.md, levels and exit codes', () => {
       'A page in a folder, such as `about/index.html`': [['folder', /1 page stands in a folder/]],
       'A file of the folder that `assets` does not list: run `orivon-sdk hash`': [['unlisted', /x\.js is in the site folder but not in assets: run orivon-sdk hash/]],
       'A page that loads the visitor page while a file of its five is not in the folder: copy it again from `@orivon/site`': [['carrier', /^warning index\.html: loads the visitor page, whose five files are copied together from the gate\/ folder of @orivon\/site, and orivon-gate\/gate\.css is not in the site folder/]],
-      'A project with a `build` whose `gate` names no `address`, so a visitor on an ordinary domain is never offered "Open in Orivon"': [['built', /^hint orivon-sdk\.json: gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon/]],
+      'A project with a `build` whose `gate` names no `address`, so a visitor on an ordinary domain is never offered "Open in Orivon"': [['built', /^hint orivon\.json: gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon/]],
       'A file written for another host (`netlify.toml`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle': [['other', /^hint CNAME: /], ['other', /^hint x\.js\.gz: /], ['other', /source maps \(\.map files\)/]],
       '`_redirects`, which Orivon does not read': [['other', /^hint _redirects: _redirects is not read by Orivon/]]
     }

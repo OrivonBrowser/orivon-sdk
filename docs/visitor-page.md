@@ -5,7 +5,7 @@ For a developer whose Web3site may be opened in a browser that is not Orivon: wh
 A Web3site opened in a browser that is not Orivon cannot work there, so `build` gives every page a visitor page, from `@orivon/site`: it says what the site is, offers to open it in Orivon or to download Orivon, and lets the visitor go on. It is on unless `gate` says otherwise. It is part of your bundle, so a site keeps the visitor page of the SDK version that built it. This page holds for the `@orivon/site` of this SDK version and, for what the link does in Orivon, for the Orivon it is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)). What no test holds is marked *provisional*.
 
 ```json
-{ "sdk": 1, "build": { "command": "vite build", "output": "dist" }, "gate": { "mode": "page", "address": "mysite.eth" } }
+{ "build": { "command": "vite build", "output": "dist" }, "gate": { "mode": "page", "address": "mysite.eth" } }
 ```
 
 ## What a visitor sees
@@ -51,7 +51,7 @@ The visitor page hands Orivon the address the visitor is on when it maps to one 
 | On an ordinary domain, under a path | `https://user.github.io/repo/about` | `"address": "mysite.eth", "mount": "/repo"` | `mysite.eth/about` |
 
 ```json
-{ "sdk": 1, "build": { "command": "vite build", "output": "dist" }, "gate": { "address": "mysite.eth", "mount": "/repo" } }
+{ "build": { "command": "vite build", "output": "dist" }, "gate": { "address": "mysite.eth", "mount": "/repo" } }
 ```
 
 - **`address`** is a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name. An `https://` address, or a path after the name, is refused. Name it with a name, not a CID, since it is part of the bundle ([site-publishing.md](site-publishing.md#the-address-of-the-visitor-page)). With none on an ordinary domain the page offers the download and a copy of the address, and `check` hints when a project with a build names none.
@@ -61,7 +61,7 @@ The visitor page hands Orivon the address the visitor is on when it maps to one 
 
 ## What `build` writes
 
-- It copies the five files of `@orivon/site`'s `gate/` folder, `core.js`, `gate.js`, `gate.css`, `orivon-mark.png` and `noscript.html`, into `<out>/site/orivon-gate/`. It writes two script tags ahead of the first script or stylesheet of every page and the text of `noscript.html` first in `<body>`, changes no other byte of a page, and says "Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs". For a page at the root:
+- It copies the five files of `@orivon/site`'s `gate/` folder, `core.js`, `gate.js`, `gate.css`, `orivon-mark.png` and `noscript.html`, into `<out>/orivon-gate/`. It writes two script tags ahead of the first script or stylesheet of every page and the text of `noscript.html` first in `<body>`, changes no other byte of a page, and says "Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs". For a page at the root:
 
 ```html
 <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js" data-address="mysite.eth"></script>

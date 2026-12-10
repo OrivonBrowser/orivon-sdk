@@ -1,19 +1,24 @@
-// `<out>/build.json`: what `build` made the site folder from, as digests, and the check that a command which reads the
-// built site makes first, so a tree built from an older manifest or output never passes for the one that is there now.
+// `.orivon/build.json`: what `build` made the out folder from, as digests, and the check that a command which reads the
+// built site makes first, so a site built from an older `orivon.json` or output never passes for the one that is there now.
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULTS, gateOf, loadConfig } from '../config.ts'
-import type { Config, ResolvedGate } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
+import { gateOf, projectAt } from '../project.ts'
+import type { Build, Project, ResolvedGate } from '../project.ts'
+import { STATE_FOLDER } from '../project-settings.ts'
 import * as words from '../words.ts'
+import { sourceDigest } from './build-source.ts'
 import { VISITOR_FILES, visitorBytes } from './visitor.ts'
 import { walkSite } from './walk.ts'
 import type { BundleFile } from './walk.ts'
 
 export const RECORD_FILE = 'build.json'
+
+/** The record as a developer types its path from the project. */
+export const RECORD_PATH = `${STATE_FOLDER}/${RECORD_FILE}`
 
 /** What the visitor page was placed from: the settings, and the package's files when it was placed. */
 export interface GateRecord {
@@ -26,23 +31,24 @@ export interface GateRecord {
 
 export interface BuildRecord {
   sdk: string
-  /** The digest of the manifest source's bytes. */
+  /** The out folder the build wrote: the mark that says that folder is a build's, which `build` alone replaces. */
+  out: string
+  /** The digest of the manifest `orivon.json` and `package.json` give: see `sourceDigest`. */
   manifest: string
-  /** The digest of the output folder: see `outputDigest`. */
+  /** The digest of the build's output folder as the framework wrote it: see `outputDigest`. */
   output: string
   /** What the visitor page was made from. */
   gate: GateRecord
-  /** The bundle hash of the site folder. */
+  /** The bundle hash of the out folder. */
   site: string
+  /** The digest of the out folder as the build left it. */
+  written: string
 }
 
 const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex')
 
 /** The digest of `bytes`, as the record writes it. */
 export const digestOf = (bytes: Buffer): string => `sha256:${sha256(bytes)}`
-
-/** The manifest source of a project with a `build`: the file `manifest` names, `orivon.json` when it names none. */
-export const sourceNameOf = (config: Config): string => config.manifest ?? DEFAULTS.manifest
 
 /** The digest of `files`: each as its path and the hash of its content on a line of their own, in the order given (the order of their canonical paths). */
 export const digestOfFiles = (files: readonly BundleFile[]): string => digestOf(Buffer.from(files.map((file) => `${file.relative}\0${sha256(readFileSync(file.absolute))}\n`).join(''), 'utf8'))
@@ -53,7 +59,7 @@ export const visitorDigest = (): string => digestOf(Buffer.from([...VISITOR_FILE
 /** What the record holds of the visitor page for `gate`: its settings, and the digest of the package's files unless the gate is off. */
 export const gateRecord = (gate: ResolvedGate): GateRecord => ({ ...gate, ...(gate.mode === 'off' ? {} : { files: visitorDigest() }) })
 
-/** The digest of the output folder at `folder`: of each file the bundle would hold. Undefined when `folder` is no folder. */
+/** The digest of the folder at `folder`: of each file the bundle would hold. Undefined when `folder` is no folder. */
 export function outputDigest (folder: string): string | undefined {
   try {
     return statSync(folder).isDirectory() ? digestOfFiles(walkSite(folder).files) : undefined
@@ -62,20 +68,25 @@ export function outputDigest (folder: string): string | undefined {
   }
 }
 
+/** Whether the build's output folder is the out folder itself, as a framework whose own output is `dist` has it. */
+export const writesOut = (project: Project, build: Build): boolean => build.output.toLowerCase() === project.settings.out.toLowerCase()
+
 /** The text `build.json` holds: the same bytes for the same record, with no time and no machine path. */
 export const recordText = (record: BuildRecord): string => `${JSON.stringify(record, null, 2)}\n`
 
 /**
- * What the record holds from the moment `build` puts a site folder in place until that folder is declared: the folder is a
+ * What the record holds from the moment `build` puts the out folder in place until that folder is declared: the folder is a
  * build's, and no command reads it yet.
  */
-export const UNFINISHED_RECORD = `${JSON.stringify({ unfinished: true }, null, 2)}\n`
+export const unfinishedRecord = (out: string): string => `${JSON.stringify({ unfinished: true, out }, null, 2)}\n`
 
-/** The record at `path`, that it marks a build that did not finish, or why it is none. */
-function readRecord (path: string): { record: { manifest: string, output: string, gate: GateRecord } } | { unfinished: true } | { why: string } | undefined {
+type Read = { record: Pick<BuildRecord, 'out' | 'manifest' | 'output' | 'gate' | 'written'> } | { unfinished: true, out: unknown } | { why: string } | undefined
+
+/** The record of `project`, that it marks a build that did not finish, or why it is none. */
+function readRecord (project: Project): Read {
   let text: string
   try {
-    text = readFileSync(path, 'utf8')
+    text = readFileSync(join(project.stateDir, RECORD_FILE), 'utf8')
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : { why: (error as Error).message }
   }
@@ -85,12 +96,24 @@ function readRecord (path: string): { record: { manifest: string, output: string
   } catch {
     return { why: 'it is not JSON' }
   }
-  if (isFields(raw) && raw['unfinished'] === true) return { unfinished: true }
-  if (!isFields(raw) || typeof raw['manifest'] !== 'string' || typeof raw['output'] !== 'string') return { why: 'it holds no manifest and output digest' }
+  if (isFields(raw) && raw['unfinished'] === true) return { unfinished: true, out: raw['out'] }
+  if (!isFields(raw) || typeof raw['manifest'] !== 'string' || typeof raw['output'] !== 'string' || typeof raw['out'] !== 'string' || typeof raw['written'] !== 'string') return { why: 'it holds no out folder and digests' }
   const gate = raw['gate']
   if (!isFields(gate) || typeof gate['mode'] !== 'string') return { why: 'it holds no gate record' }
   const members = (key: 'address' | 'mount' | 'files'): { [name in typeof key]?: string } => (typeof gate[key] === 'string' ? { [key]: gate[key] } : {})
-  return { record: { manifest: raw['manifest'], output: raw['output'], gate: { mode: gate['mode'], ...members('address'), ...members('mount'), ...members('files') } } }
+  return { record: { out: raw['out'], manifest: raw['manifest'], output: raw['output'], written: raw['written'], gate: { mode: gate['mode'], ...members('address'), ...members('mount'), ...members('files') } } }
+}
+
+/** Whether a build wrote the out folder of `project` as it is named now: the record says so, finished or not. */
+export function outIsBuilt (project: Project): boolean {
+  const read = readRecord(project)
+  return read !== undefined && ('record' in read ? read.record.out === project.settings.out : 'unfinished' in read && read.out === project.settings.out)
+}
+
+/** Whether the out folder is the one the last finished build left, unchanged since. */
+export function outUnchanged (project: Project): boolean {
+  const read = readRecord(project)
+  return read !== undefined && 'record' in read && read.record.out === project.settings.out && outputDigest(project.outDir) === read.record.written
 }
 
 /** The phrases for what of the visitor page changed since `was` was recorded: the mode, the address, the mount and, when both placed it, the package's files. */
@@ -104,37 +127,32 @@ function gateChanges (was: GateRecord, now: GateRecord): string[] {
 }
 
 /**
- * What stops a command that reads the site folder `build` made: no record of a build, one of a build that did not finish, one that is not a record, or a manifest
- * source, output folder or visitor page that is not what the record says the site was built from. An output folder that is gone is not
- * stale (a job that kept only `out/`). Nothing for a project with no `build`.
+ * What stops a command that reads the out folder `build` made: no record of a build, one of a build that did not finish, one that is
+ * not a record, or a manifest, output folder or visitor page that is not what the record says the site was built from. An output
+ * folder beside the out folder that is gone is not stale (a job that kept only the out folder); an output that is the out folder
+ * itself is held to what the build left there. Nothing for a project with no `build`.
  */
-export function staleBuild (root: string, config: Config): Finding[] {
-  if (config.build === undefined) return []
-  const file = `${config.out}/${RECORD_FILE}`
-  const read = readRecord(join(root, config.out, RECORD_FILE))
-  if (read === undefined) return [problem(file, words.buildFirst)]
-  if ('unfinished' in read) return [problem(file, words.buildUnfinished)]
-  if ('why' in read) return [problem(file, words.buildRecordUnreadable(read.why))]
-  const name = sourceNameOf(config)
-  let source: string | undefined
-  try {
-    source = digestOf(readFileSync(join(root, name)))
-  } catch {
-    source = undefined
-  }
-  const output = outputDigest(join(root, config.build.output))
+export function staleBuild (project: Project): Finding[] {
+  const { build } = project.settings
+  if (build === undefined) return []
+  const read = readRecord(project)
+  if (read === undefined) return [problem(RECORD_PATH, words.buildFirst)]
+  if ('unfinished' in read) return [problem(RECORD_PATH, words.buildUnfinished)]
+  if ('why' in read) return [problem(RECORD_PATH, words.buildRecordUnreadable(read.why))]
+  const own = writesOut(project, build)
+  const output = outputDigest(own ? project.outDir : join(project.dir, build.output))
   const changed = [
-    ...(source === read.record.manifest ? [] : [words.buildManifestSource(name)]),
-    ...(output === undefined || output === read.record.output ? [] : [words.buildOutputFolder(config.build.output)]),
-    ...gateChanges(read.record.gate, gateRecord(gateOf(config)))
+    ...(sourceDigest(project) === read.record.manifest ? [] : [words.buildManifestSource]),
+    ...(output === undefined || output === (own ? read.record.written : read.record.output) ? [] : [words.buildOutputFolder(build.output)]),
+    ...gateChanges(read.record.gate, gateRecord(gateOf(project.settings)))
   ]
-  return changed.length === 0 ? [] : [problem(file, words.buildChanged(changed))]
+  return changed.length === 0 ? [] : [problem(RECORD_PATH, words.buildChanged(changed))]
 }
 
-/** Prints what `staleBuild` finds for the project file at `path` (or in the current folder) and says whether there was any: the one call a command makes before it reads the site. */
+/** Prints what `staleBuild` finds for the project at `path` (or in the current folder) and says whether there was any: the one call a command makes before it reads the site. */
 export function refuseStale (io: Io, path?: string): boolean {
-  const loaded = loadConfig(io.cwd, path)
-  const found = loaded.config === undefined ? [] : staleBuild(loaded.root, loaded.config)
+  const { project } = projectAt(io.cwd, path)
+  const found = project === undefined ? [] : staleBuild(project)
   for (const finding of found) io.out(words.findingLine(finding))
   return found.length > 0
 }

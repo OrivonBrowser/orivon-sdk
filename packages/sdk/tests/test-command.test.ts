@@ -78,7 +78,7 @@ describe('test on a project that passes', () => {
   })
 
   it('takes the project file from --config, and says nothing about skipped vectors when --live runs them', async () => {
-    const ran = await run(temporary(), NO_ENV, 'test', '--config', `${PAGES}/orivon-sdk.json`)
+    const ran = await run(temporary(), NO_ENV, 'test', '--config', `${PAGES}/orivon.json`)
     expect(ran.code).toBe(0)
     expect(ran.out[0]).toMatch(/^acme-names · NAMES_0_3: \d+ vectors? passed, \d+ skipped$/)
   })
@@ -209,7 +209,7 @@ describe('test on entries that have no page to run', () => {
 
   it('has nothing to test in a manifest that declares no integrations, which is no failure, and fails a project that is not one', async () => {
     expect(await run(project({ 'index.html': 'x' }), NO_ENV, 'test')).toEqual({ code: 0, out: [words.testNoIntegrations], err: [] })
-    expect(await run(temporary(), NO_ENV, 'test')).toEqual({ code: 1, out: [`problem orivon-sdk.json: ${words.configMissing()}`], err: [] })
+    expect(await run(temporary(), NO_ENV, 'test')).toEqual({ code: 1, out: [`problem orivon.json: ${words.projectNoFile}`], err: [] })
   })
 })
 

@@ -4,13 +4,13 @@ import { createHash } from 'node:crypto'
 import { accessSync, constants, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { delimiter, dirname, join } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes } from '../bundle/visitor.ts'
 import { compareVersions, labelOf, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
-import { configFile, loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import type { Io } from '../main.ts'
+import { projectAt, siteOf } from '../project.ts'
 import { RUNTIME_COPY, SITE_RUNTIME_COPY, SITE_RUNTIME_FILE } from '../scaffold.ts'
 import * as words from '../words.ts'
 
@@ -212,21 +212,35 @@ function visitorChecks (siteDir: string, siteName: string, built: boolean): Chec
   return [differ.length + missing.length === 0 ? ok(words.doctorVisitor, words.doctorVisitorSame(shown)) : warn(words.doctorVisitor, words.doctorVisitorDiffers(shown, differ, missing, built))]
 }
 
-function projectChecks (input: DoctorInput): Check[] {
-  const { full, display } = configFile(input.cwd, input.configPath)
-  if (!existsSync(full)) return [ok(words.doctorProject, words.doctorNoProject(display))]
-  const loaded = loadConfig(input.cwd, input.configPath)
-  if (loaded.config === undefined) return [fail(words.doctorProject, loaded.findings.map((finding) => finding.what).join('; '))]
-  const checks = [ok(words.doctorProject, words.doctorProjectAt(loaded.root))]
-  const siteDir = siteDirOf(loaded.root, loaded.config)
-  checks.push(...runtimeChecks(siteDir, siteNameOf(loaded.config), input.runtimes ?? vendoredRuntimes()))
-  checks.push(...visitorChecks(siteDir, siteNameOf(loaded.config), loaded.config.build !== undefined))
-  const out = join(loaded.root, loaded.config.out)
+/** The `orivon.json` that `--config` names, or the one in the folder, as a path on disk and as the finding names it. */
+function projectFile (cwd: string, path: string | undefined): { full: string, shown: string } {
+  const given = path ?? words.PROJECT_FILE
+  const full = resolve(cwd, given)
   try {
-    accessSync(existsSync(out) ? out : dirname(out), constants.W_OK)
-    checks.push(ok(words.doctorOut, words.doctorOutOk(out)))
+    if (statSync(full).isDirectory()) return { full: join(full, words.PROJECT_FILE), shown: join(given, words.PROJECT_FILE) }
+  } catch {
+    // Nothing there: the row says there is no project file.
+  }
+  return { full, shown: given }
+}
+
+function projectChecks (input: DoctorInput): Check[] {
+  const { full, shown } = projectFile(input.cwd, input.configPath)
+  if (!existsSync(full)) return [ok(words.doctorProject, words.doctorNoProject(shown))]
+  const loaded = projectAt(input.cwd, input.configPath)
+  const located = loaded.project === undefined ? undefined : siteOf(loaded.project, loaded.shown)
+  if (loaded.project === undefined || located?.site === undefined) return [fail(words.doctorProject, (located?.findings ?? loaded.findings).map((finding) => finding.what).join('; '))]
+  const { project } = loaded
+  const { site } = located
+  const checks = [ok(words.doctorProject, words.doctorProjectAt(project.dir))]
+  checks.push(...runtimeChecks(site.dir, site.name, input.runtimes ?? vendoredRuntimes()))
+  checks.push(...visitorChecks(site.dir, site.name, site.build !== undefined))
+  const state = project.stateDir
+  try {
+    accessSync(existsSync(state) ? state : dirname(state), constants.W_OK)
+    checks.push(ok(words.doctorOut, words.doctorOutOk(state)))
   } catch (error) {
-    checks.push(fail(words.doctorOut, words.doctorOutFail(out, (error as Error).message)))
+    checks.push(fail(words.doctorOut, words.doctorOutFail(state, (error as Error).message)))
   }
   return checks
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseConfig } from '../src/config.ts'
+import { DEFAULT_SETTINGS, parseProjectText } from '../src/project.ts'
 import { hint, problem } from '../src/findings.ts'
 import { scoreHints } from '../src/rules/score-hints.ts'
 import { MANIFEST_PATH } from '../src/site.ts'
@@ -70,10 +70,10 @@ describe('the hint for what an entry reaches', () => {
 describe('the hint for a listing with no git', () => {
   it('stays, beside the entry hints, and an empty listing.git is still a problem of the project file', () => {
     const ec = withEntry((entry) => { entry['namespaces'] = ['.acme'] })
-    const bare = { ...ec.ctx, config: { sdk: 1 as const, site: 'site', out: 'out' } }
-    expect(scoreHints(bare, [{ ...ec, ctx: bare }])).toEqual([hint('orivon-sdk.json', words.hintNoGit()), hint(MANIFEST_PATH, words.hintReachesNothing(AT, 'acme-names'))])
+    const bare = { ...ec.ctx, config: { ...DEFAULT_SETTINGS, site: 'site' } }
+    expect(scoreHints(bare, [{ ...ec, ctx: bare }])).toEqual([hint('orivon.json', words.hintNoGit()), hint(MANIFEST_PATH, words.hintReachesNothing(AT, 'acme-names'))])
     expect(scoreHints(ec.ctx, [ec])).toEqual([hint(MANIFEST_PATH, words.hintReachesNothing(AT, 'acme-names'))])
     expect(CONFIG.listing?.git).toBeDefined()
-    expect(parseConfig(JSON.stringify({ sdk: 1, listing: { git: '' } })).findings).toEqual([problem(words.CONFIG_FILE, words.configText('listing.git', ''))])
+    expect(parseProjectText(JSON.stringify({ listing: { git: '' } })).findings).toEqual([problem(words.PROJECT_FILE, words.projectText('listing.git', ''))])
   })
 })

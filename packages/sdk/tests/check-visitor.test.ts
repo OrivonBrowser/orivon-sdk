@@ -6,12 +6,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes } from '../src/bundle/visitor.ts'
 import { checkManifest } from '../src/commands/check.ts'
 import { loadCompat } from '../src/compat.ts'
-import { parseConfig } from '../src/config.ts'
-import type { Config } from '../src/config.ts'
 import { hint } from '../src/findings.ts'
 import { pageRules } from '../src/rules/pages.ts'
 import { missingFileFindings } from '../src/rules/reach-missing.ts'
 import { diskSite } from '../src/site.ts'
+import { parseProjectText } from '../src/project.ts'
+import type { ProjectSettings } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { ENV, built, pagesBuilt } from './build-support.ts'
@@ -19,10 +19,10 @@ import { CONFIG, REAL, goodManifest, memorySite } from './support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
-const HINT = `hint orivon-sdk.json: ${words.reachVisitorNoAddress}`
+const HINT = `hint orivon.json: ${words.reachVisitorNoAddress}`
 const BUILD = { command: 'vite build', output: 'dist' }
-const configOf = (project: Record<string, unknown>): Config => parseConfig(JSON.stringify({ sdk: 1, ...project })).config as Config
-const findingsFor = async (config: Config): Promise<string[]> => (await checkManifest({ manifest: goodManifest(), site: memorySite({}), config, entries: loadCompat(), target: REAL, scoreHints: false })).findings.map((found) => found.what)
+const configOf = (project: Record<string, unknown>): ProjectSettings => parseProjectText(JSON.stringify(project)).settings as ProjectSettings
+const findingsFor = async (config: ProjectSettings): Promise<string[]> => (await checkManifest({ manifest: goodManifest(), site: memorySite({}), config, entries: loadCompat(), target: REAL, scoreHints: false })).findings.map((found) => found.what)
 
 describe('the hint that a visitor on an ordinary domain has no address to be sent to', () => {
   it('is said once for a project with a build and the visitor page, whatever its mode, when it names no address', async () => {
@@ -33,7 +33,7 @@ describe('the hint that a visitor on an ordinary domain has no address to be sen
 
   it('is a hint, in the project file, and never a warning or a problem', async () => {
     const found = (await checkManifest({ manifest: goodManifest(), site: memorySite({}), config: configOf({ build: BUILD }), entries: loadCompat(), target: REAL, scoreHints: false })).findings
-    expect(found.filter((one) => one.what === words.reachVisitorNoAddress)).toEqual([hint('orivon-sdk.json', words.reachVisitorNoAddress)])
+    expect(found.filter((one) => one.what === words.reachVisitorNoAddress)).toEqual([hint('orivon.json', words.reachVisitorNoAddress)])
   })
 
   it('is not said when an address is named, when the gate is off, or when the project has no build', async () => {
@@ -76,7 +76,7 @@ describe('what check says of a tree that holds the visitor page', () => {
 
   it('still reads a script of the project\'s own that names a server, beside the visitor page\'s files', async () => {
     const { root } = await pagesBuilt({ address: 'mysite.eth' })
-    writeFileSync(join(root, 'dist/app.js'), 'fetch("https://api.example.com/x")\n')
+    writeFileSync(join(root, 'build/app.js'), 'fetch("https://api.example.com/x")\n')
     await run(root, ENV, 'build', '--no-run')
     const ran = await run(root, ENV, 'check')
     expect(ran.out.join('\n')).toContain('api.example.com')
@@ -85,7 +85,7 @@ describe('what check says of a tree that holds the visitor page', () => {
 
   it('has two tags on every page that lead to files of the site folder, which the rule for a file a page loads and the site lacks would say if they did not', async () => {
     const { root } = await pagesBuilt({ address: 'mysite.eth' })
-    const site = diskSite(join(root, 'out/site'))
+    const site = diskSite(join(root, 'dist'))
     const files = site.files()
     expect(files).toContain('orivon-gate/core.js')
     expect(missingFileFindings(site, files)).toEqual([])

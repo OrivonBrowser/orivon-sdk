@@ -9,7 +9,7 @@
     { "key": "codes", "label": "Code to provide", "default": "NAMES_0_3", "pattern": "^NAMES_[0-9]+_[0-9]+$", "hint": "a names code such as NAMES_0_3" }
   ],
   "placeholders": [
-    "orivon-sdk.json",
+    "orivon.json",
     "README.md",
     "site/.well-known/orivon.json",
     "site/index.html",

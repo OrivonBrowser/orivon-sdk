@@ -88,10 +88,10 @@ beforeAll(async () => {
   packed = await run(project, 'pack')
 }, 60_000)
 
-/** What `init` wrote into the project file of the project the first run is made in. */
-interface ProjectFile { build: { command: string, output: string }, dev: { command: string, url: string } }
+/** What `init` wrote into the `orivon.json` of the project the first run is made in. */
+interface ProjectFile { build: { command: string, output: string }, start: { command: string, url: string } }
 function projectFile (): ProjectFile {
-  return JSON.parse(readFileSync(join(project, 'orivon-sdk.json'), 'utf8')) as ProjectFile
+  return JSON.parse(readFileSync(join(project, 'orivon.json'), 'utf8')) as ProjectFile
 }
 
 describe('first-run.md, what each command prints', () => {
@@ -101,16 +101,16 @@ describe('first-run.md, what each command prints', () => {
     const quoted = blockUnder(page, '2. `orivon-sdk init`')
     const vite = FRAMEWORKS.find((row) => row.id === 'vite') as (typeof FRAMEWORKS)[number]
     const config = projectFile()
-    expect([config.build.command, config.dev.command]).toEqual(['npm run build', 'npm run dev'])
+    expect([config.build.command, config.start.command]).toEqual(['npm run build', 'npm run dev'])
     expect(quoted).toEqual([
       words.initDetected(vite.name, words.initByDependency('vite')),
-      words.initWroteSite(['orivon-sdk.json', 'orivon.json']),
+      words.initWroteSite(['orivon.json']),
       words.initBuildLine(config.build.command, config.build.output, { name: 'build', runs: 'vite build' }),
-      words.initDevLine(config.dev.command, config.dev.url, { name: 'dev', runs: 'vite' }),
+      words.initDevLine(config.start.command, config.start.url, { name: 'dev', runs: 'vite' }),
       words.initDevServes(4780),
       words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(vite.routing),
-      words.initIgnored('out')
+      words.initIgnored(['dist', '.orivon'])
     ])
     expect(init.code).toBe(0)
     expect(init.out.slice(0, quoted.length)).toEqual(quoted)
@@ -118,11 +118,11 @@ describe('first-run.md, what each command prints', () => {
     expect(vite.confirmed).toBe(true)
   })
 
-  it('says init writes the project file and the manifest source from package.json, and adds out/ to the .gitignore it finds, and stops with exit 1 when either file is there', () => {
-    const manifest = JSON.parse(readFileSync(join(project, 'orivon.json'), 'utf8')) as Record<string, unknown>
+  it('says init writes orivon.json, whose manifest takes its id, name and version from package.json, adds .orivon/ to the .gitignore it finds, and stops with exit 1 when orivon.json is there', () => {
+    const manifest = JSON.parse(readFileSync(join(project, 'dist/.well-known/orivon.json'), 'utf8')) as Record<string, unknown>
     expect([manifest['id'], manifest['name'], manifest['version']]).toEqual(['my-shop', 'my-shop', '1.2.3'])
-    expect(readFileSync(join(project, '.gitignore'), 'utf8')).toContain('out/')
-    expect(Object.keys(JSON.parse(readFileSync(join(project, 'orivon-sdk.json'), 'utf8')) as object)).toEqual(['sdk', 'build', 'dev', 'manifest', 'out'])
+    expect(readFileSync(join(project, '.gitignore'), 'utf8')).toContain('.orivon/')
+    expect(Object.keys(projectFile())).toEqual(['framework', 'build', 'start'])
     expect(again.code).toBe(1)
     expect([...again.out, ...again.err].join('\n')).toContain(words.initFileExists)
   })
@@ -152,16 +152,16 @@ describe('first-run.md, what each command prints', () => {
 
   it('quotes the lines of dev: the command, where it answers and the address to open, with the dev server between', () => {
     const quoted = blockUnder(page, '4. `orivon-sdk dev`, while you edit')
-    expect(quoted).toEqual([words.devStarting(projectFile().dev.command), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.devOpen('http://127.0.0.1:4780', true)])
+    expect(quoted).toEqual([words.devStarting(projectFile().start.command), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.devOpen('http://127.0.0.1:4780', true)])
     expect(words.devOpen('http://127.0.0.1:4780', false)).toContain('leaves your dev server running')
-    expect(page).toContain('`orivon-sdk dev --no-run` expects it at `dev.url` and starts nothing')
+    expect(page).toContain('`orivon-sdk dev --no-run` expects it at `start.url` and starts nothing')
   })
 
   it('quotes the lines of build, which a real build over two inline scripts prints in the same shape', () => {
     const quoted = blockUnder(page, '5. `orivon-sdk build`')
     expect(built.code).toBe(0)
     expect(quoted[0]).toBe(words.buildRunning(projectFile().build.command))
-    expect(quoted[1]).toBe(words.buildCopied('dist', 'out/site', 14))
+    expect(quoted[1]).toBe(words.buildCopied('dist', 'dist', 14))
     expect(quoted[2]).toBe(words.buildPrepared(1, 2, 0))
     expect(quoted[3]).toBe(words.buildVisitor(1, 'page'))
     expect(quoted[4]).toMatch(new RegExp(`^${words.ORIVON_CARD_HASH_LABEL} sha256:<64 hex> · \\d+ files · \\d+ bytes$`))
@@ -180,7 +180,7 @@ describe('first-run.md, what each command prints', () => {
   it('quotes the lines of preview as the words print them, and says what a page load and a script get for the two routes', () => {
     const quoted = blockUnder(page, '7. `orivon-sdk preview`, before you publish')
     expect(quoted).toEqual([
-      words.previewServing('out/site', 'http://127.0.0.1:4781', '<the Orivon>'),
+      words.previewServing('dist', 'http://127.0.0.1:4781', '<the Orivon>'),
       words.previewOpen,
       words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot),
       words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute),
@@ -217,12 +217,12 @@ describe('SKILL.md', () => {
     await run(root, 'init')
     write(root, { 'dist/index.html': BUILT_PAGE })
     expect((await run(root, 'build', '--no-run')).code).toBe(0)
-    write(root, { 'orivon.json': JSON.stringify({ orivonApiVersion: 0, id: 'my-shop', name: 'Renamed', version: '1.2.3', entry: 'index.html', capabilities: {} }) })
-    const stale = words.buildChanged(['manifest source orivon.json'])
+    write(root, { 'orivon.json': JSON.stringify({ ...JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as object, name: 'Renamed' }) })
+    const stale = words.buildChanged([words.buildManifestSource])
     for (const command of ['check', 'hash', 'pack', 'preview']) {
       const ran = await run(root, command)
       expect(ran.code, command).toBe(1)
-      expect([...ran.out, ...ran.err].join('\n'), command).toContain('changed since orivon-sdk build made the site folder: run orivon-sdk build again')
+      expect([...ran.out, ...ran.err].join('\n'), command).toContain('changed since orivon-sdk build made the out folder: run orivon-sdk build again')
     }
     expect(stale).toContain('run orivon-sdk build again')
     rule('`check`, `hash`, `pack` and `preview` refuse a site folder that is not the build of the project as it stands')
@@ -261,16 +261,16 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
     ['traps.md', 'capabilities.net.https.connect', 'reachUndeclaredServer', words.reachUndeclaredServer('img.acme.dev:443', 8)],
     ['traps.md', 'it is an ordinary web page', 'pageNoManifestLink', words.pageNoManifestLink('<link rel="orivon-manifest" href=".well-known/orivon.json">')],
     ['traps.md', 'holds no "index.html", the entry page the manifest names', 'buildNoEntry', words.buildNoEntry('index.html')],
-    ['traps.md', 'exists and no orivon-sdk build made it', 'buildSiteNotBuilt', words.buildSiteNotBuilt('out/build.json')],
-    ['traps.md', 'has assets, which orivon-sdk build writes', 'buildSourceAssets', words.buildSourceAssets],
-    ['traps.md', 'was replaced by orivon.json at the root of the project', 'buildManifestReplaced', words.buildManifestReplaced('orivon.json')],
-    ['traps.md', 'changed since orivon-sdk build made the site folder: run orivon-sdk build again', 'buildChanged', words.buildChanged(['manifest source orivon.json'])],
+    ['traps.md', 'holds files and no orivon-sdk build made it', 'buildSiteNotBuilt', words.buildSiteNotBuilt('.orivon/build.json')],
+    ['traps.md', 'has assets, which orivon-sdk hash writes', 'projectAssets', words.projectAssets],
+    ['traps.md', 'was replaced by the manifest orivon-sdk build composes from orivon.json', 'buildManifestReplaced', words.buildManifestReplaced],
+    ['traps.md', 'changed since orivon-sdk build made the out folder: run orivon-sdk build again', 'buildChanged', words.buildChanged([words.buildManifestSource])],
     ['traps.md', 'is not an http address', 'devProxyNotHttp', words.devProxyNotHttp('https://localhost:3000')],
     ['traps.md', 'run the dev server without https', 'devProxyNotHttp', words.devProxyNotHttp('https://localhost:3000')],
     ['traps.md', 'something already answers at', 'devAddressTaken', words.devAddressTaken('http://localhost:5173')],
     ['traps.md', 'so nothing was started: stop it, or run orivon-sdk dev --no-run when it is your own dev server', 'devAddressTaken', words.devAddressTaken('http://localhost:5173')],
     ['traps.md', 'Still waiting for a dev server at', 'devWaiting', words.devWaiting('http://localhost:5173')],
-    ['traps.md', 'Still waiting for dev.command', 'devWaitingForCommand', words.devWaitingForCommand('vite', 'http://localhost:5173')],
+    ['traps.md', 'Still waiting for start.command', 'devWaitingForCommand', words.devWaitingForCommand('vite', 'http://localhost:5173')],
     ['traps.md', 'to listen at', 'devWaitingForCommand', words.devWaitingForCommand('vite', 'http://localhost:5173')],
     ['traps.md', 'port 4780 on 127.0.0.1 is in use, so nothing was started', 'devPortInUse', words.devPortInUse(4780)],
     ['traps.md', "Orivon keeps a site's grant for its address, so a changed port asks again", 'devPortInUse', words.devPortInUse(4780)],
@@ -360,12 +360,12 @@ describe('publishing.md, what pack writes', () => {
 
   it('has pack write the CAR file and pack.json named from the id and version, and print the car line, the CID and the package hash', () => {
     expect(packed.code, packed.err.join('\n')).toBe(0)
-    expect(packed.out.some((line) => /^car out\/my-shop-1\.2\.3\.car · \d+ files · \d+ blocks · \d+ bytes$/.test(line))).toBe(true)
+    expect(packed.out.some((line) => /^car \.orivon\/my-shop-1\.2\.3\.car · \d+ files · \d+ blocks · \d+ bytes$/.test(line))).toBe(true)
     expect(packed.out.some((line) => /^CID \S+$/.test(line))).toBe(true)
     expect(packed.out.some((line) => /^pkg-hash sha256:[0-9a-f]{64}$/.test(line))).toBe(true)
-    expect(existsSync(join(project, 'out', 'my-shop-1.2.3.car'))).toBe(true)
-    expect(existsSync(join(project, 'out', 'pack.json'))).toBe(true)
-    for (const part of ['`<out>/<id>-<version>.car` and `<out>/pack.json`', 'the `car` line, `CID <CID>` and `pkg-hash sha256:<64 hex>`']) expect(page).toContain(part)
+    expect(existsSync(join(project, '.orivon', 'my-shop-1.2.3.car'))).toBe(true)
+    expect(existsSync(join(project, '.orivon', 'pack.json'))).toBe(true)
+    for (const part of ['`.orivon/<id>-<version>.car` and `.orivon/pack.json`', 'the `car` line, `CID <CID>` and `pkg-hash sha256:<64 hex>`']) expect(page).toContain(part)
   })
 
   it('says what the page it follows says of a name, a pin and an update, in the same words', () => {
@@ -582,7 +582,7 @@ describe('traps.md, the rows of an on...= attribute written again, of one on a l
     write(root, { 'dist/index.html': `${HEAD}${body}` })
     const ran = await run(root, 'build', '--no-run')
     expect(ran.code, ran.err.join('\n')).toBe(0)
-    return { out: ran.out.join('\n'), page: readFileSync(join(root, 'out', 'site', 'index.html'), 'utf8') }
+    return { out: ran.out.join('\n'), page: readFileSync(join(root, 'dist', 'index.html'), 'utf8') }
   }
 
   it('has the three rows, in the section Scripts and pages, after the six it held', () => {

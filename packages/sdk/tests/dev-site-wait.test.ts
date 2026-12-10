@@ -24,7 +24,7 @@ function page (port: number): Promise<string> {
 }
 
 describe('dev after ten seconds without an answer, with the command it started still running', () => {
-  it('says once that it waits for that command to listen at dev.url, and names dev.url only as what to change when the command serves elsewhere', async () => {
+  it('says once that it waits for that command to listen at start.url, and names start.url only as what to change when the command serves elsewhere', async () => {
     const dev = await unusedPort()
     const clock = handClock()
     const command = fakeCommand(dev, '--no-listen')
@@ -37,10 +37,10 @@ describe('dev after ten seconds without an answer, with the command it started s
     await started.line((line) => line === said)
     clock.fire()
     expect(started.out).toEqual([words.devStarting(command), said])
-    expect(said).toContain(`dev.command ${JSON.stringify(command)} to listen at ${URL_OF(dev)}`)
+    expect(said).toContain(`start.command ${JSON.stringify(command)} to listen at ${URL_OF(dev)}`)
     expect(said).toContain('still running')
-    expect(said).toContain('set dev.url in orivon-sdk.json to that address')
-    expect(said).not.toContain('dev.url must name where it does')
+    expect(said).toContain('set start.url in orivon.json to that address')
+    expect(said).not.toContain('start.url must name where it does')
     expect(said).not.toContain('names that address')
     expect(started.out.filter((line) => line.startsWith('Still waiting'))).toHaveLength(1)
     await started.stop()

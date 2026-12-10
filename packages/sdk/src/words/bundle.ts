@@ -11,7 +11,6 @@ export const ddocMissing = 'is missing: run orivon-sdk hash'
 export const ddocStale = 'does not match the files of the site folder: run orivon-sdk hash'
 export const entryNotBundled = (value: string): string => `entry names ${shown(value)}, which the bundle leaves out: a file or folder whose name starts with a dot is skipped, except .well-known/`
 export const bundleRefused = (reason: string): string => `the files cannot be hashed as a bundle: ${reason}`
-export const outInsideSite = (out: string, site: string): string => `out is ${shown(out)}, inside the site folder ${shown(site)}: the bundle would hold its own output. Set out to a folder beside the site`
 export const walkUnreadable = (reason: string): string => `cannot be read: ${reason}`
 export const walkSymlink = 'is a symbolic link, which a static host serves as its target or not at all: copy the file it points to into the site folder'
 export const walkSpecial = 'is neither a file nor a folder, which a static host cannot serve'

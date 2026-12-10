@@ -15,7 +15,7 @@ network, such as a local Tor or SOCKS entry, fails every connection with `ERR_TU
 |---|---|
 | `site/relay.js` | the opener: what happens for each connection the browser routes through the tunnel |
 | `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `kinds` and, if you want it, `onTheFly` |
-| `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
+| `orivon.json` | the site folder and the Store listing's fields only you can write: `listing.git` first, then `description` and the rest |
 | `test/relay.test.ts` | the assertions about the opener, with a scripted `net` |
 
 Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. `site/vendor/orivon-integration.js` is the
@@ -144,8 +144,8 @@ orivon-sdk check      # the manifest as the browser reads it
 orivon-sdk test       # a tunnel provides no code: it says the page loads and has nothing to test
 orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
 orivon-sdk hash       # after an edit to anything under site/
-orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
-orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
+orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
+orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
 `test/relay.test.ts` runs with vitest and the SDK's test host, which hands the page a `net` you script. Set it up in this order:

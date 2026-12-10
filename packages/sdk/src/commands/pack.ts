@@ -1,5 +1,5 @@
 // `orivon-sdk pack`: the site folder as the immutable IPFS address the Store lists and the browser installs from, a
-// CAR file and its CID, once `hash` has declared the folder.
+// CAR file and its CID, once `hash` has declared the folder. Both are written to `.orivon/`, beside the site, never in it.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
@@ -12,6 +12,7 @@ import type { PackedFile } from '../car.ts'
 import { problem, warning } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { kuboCid } from '../kubo.ts'
+import { STATE_FOLDER } from '../project-settings.ts'
 import type { Io } from '../main.ts'
 import { CAR_NAME, MANIFEST_PATH } from '../site.ts'
 import { SDK_VERSION } from '../version.ts'
@@ -57,7 +58,7 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     for (const finding of refused) io.out(words.findingLine(finding))
     return 1
   }
-  const { declaration, config, root, manifest } = prepared
+  const { declaration, project, manifest } = prepared
   const packed = await packFolder(declaration.files)
   const lines = [words.packCid(packed.cid), words.packPkgHash(declaration.bundleHash)]
   if (parsed.switches.has('kubo')) {
@@ -66,13 +67,13 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     if (finding?.level === 'problem') return 1
     if (line !== undefined) lines.push(line)
   }
-  const car = `${config.out}/${String(manifest['id'])}-${String(manifest['version'])}.car`
+  const car = `${STATE_FOLDER}/${String(manifest['id'])}-${String(manifest['version'])}.car`
   const bytes = declaration.files.reduce((total, file) => total + file.size, 0)
   try {
-    mkdirSync(join(root, config.out), { recursive: true })
-    writeFileSync(join(root, car), packed.car)
+    mkdirSync(project.stateDir, { recursive: true })
+    writeFileSync(join(project.dir, car), packed.car)
     const summary = { cid: packed.cid, car, bundleHash: declaration.bundleHash, files: declaration.files.length, bytes, sdk: SDK_VERSION }
-    writeFileSync(join(root, config.out, 'pack.json'), `${JSON.stringify(summary, null, 2)}\n`)
+    writeFileSync(join(project.stateDir, words.PACK_FILE), `${JSON.stringify(summary, null, 2)}\n`)
   } catch (error) {
     io.out(words.findingLine(problem(car, words.cannotWrite(car, (error as Error).message))))
     return 1

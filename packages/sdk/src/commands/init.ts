@@ -3,12 +3,12 @@ import { fileURLToPath } from 'node:url'
 import { basename, join, resolve } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { findTarget, loadCompat } from '../compat.ts'
-import { loadConfig, siteDirOf, siteNameOf } from '../config.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { readManifest } from '../manifest-read.ts'
 import { manifestPlaceholders } from '../rules/placeholder.ts'
 import { diskSite } from '../site.ts'
+import { readProject, siteOf } from '../project.ts'
 import type { Io } from '../main.ts'
 import { ASKS, INIT_FLAGS, RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFiles, isEmptyFolder, listTemplates, readTemplate, templateProblems, writeProject } from '../scaffold.ts'
 import type { Answers, ReservedNamespaces, Template, TemplatePrompt } from '../scaffold.ts'
@@ -66,10 +66,11 @@ async function collect (template: Template, flags: Record<string, string>, yes: 
 }
 
 /** The addresses the answers left at a placeholder, which `check` warns of too: said here, where a flag skipped the question that would have shown them. */
-function placeholdersOf (project: string): Finding[] {
-  const loaded = loadConfig(project)
-  if (loaded.config === undefined) return []
-  const read = readManifest(diskSite(siteDirOf(loaded.root, loaded.config)), siteNameOf(loaded.config))
+function placeholdersOf (folder: string): Finding[] {
+  const { project } = readProject(folder)
+  const site = project === undefined ? undefined : siteOf(project).site
+  if (site === undefined) return []
+  const read = readManifest(diskSite(site.dir), site.name)
   return isFields(read.manifest) ? manifestPlaceholders(read.manifest) : []
 }
 

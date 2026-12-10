@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
 import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
 import { VISITOR_FOLDER } from '../packages/sdk/src/bundle/visitor.ts'
-import { DEFAULTS, GATES, parseConfig } from '../packages/sdk/src/config.ts'
+import { DEFAULT_SETTINGS, GATES, parseProjectText } from '../packages/sdk/src/project.ts'
 import { GRACE_MS } from '../packages/sdk/src/dev/server-process.ts'
 import { NOTICE_MS } from '../packages/sdk/src/dev/wait.ts'
 import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL } from '../packages/sdk/src/git-address.ts'
@@ -83,10 +83,10 @@ describe('cli.md and cli-site.md', () => {
 describe('cli-site.md', () => {
   it('shows the lines `build` prints, as its words write them, and what `build.json` holds', async () => {
     const text = await page('cli-site')
-    for (const line of [words.buildRunning('vite build'), words.buildCopied('dist', 'out/site', 14), words.buildPrepared(1, 2, 0), words.buildVisitor(1, 'page'), words.hashLine('sha256:<64 hex>', 22, 243113)]) expect(text, line).toContain(line)
+    for (const line of [words.buildRunning('vite build'), words.buildCopied('dist', 'dist', 14), words.buildPrepared(1, 2, 0), words.buildVisitor(1, 'page'), words.hashLine('sha256:<64 hex>', 22, 243113)]) expect(text, line).toContain(line)
     const record = /```json\n(\{\n {2}"sdk"[\s\S]*?\n\})\n```/.exec(text)?.[1]
     const parsed = JSON.parse(record as string) as { gate: object }
-    expect(Object.keys(parsed)).toEqual(['sdk', 'manifest', 'output', 'gate', 'site'])
+    expect(Object.keys(parsed)).toEqual(['sdk', 'out', 'manifest', 'output', 'gate', 'site', 'written'])
     expect(Object.keys(parsed.gate)).toEqual(['mode', 'address', 'files'])
     expect(text).toContain('they say to run `orivon-sdk build` first')
     expect(text).toContain('and say to run `orivon-sdk build` again')
@@ -96,7 +96,7 @@ describe('cli-site.md', () => {
     const text = await page('cli-site')
     const orivon = 'Orivon at 7b536ff42 (no release)'
     const lines = [
-      words.previewServing('out/site', 'http://127.0.0.1:4781', orivon), words.previewOpen, words.previewNot,
+      words.previewServing('dist', 'http://127.0.0.1:4781', orivon), words.previewOpen, words.previewNot,
       words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot),
       words.previewRequest('GET', '/inbox/42', 200, 'index.html', words.previewWhyRoute),
       words.previewRequest('GET', '/about/', 200, 'about/index.html', words.previewWhyFolder),
@@ -109,23 +109,23 @@ describe('cli-site.md', () => {
     expect(text).toContain('is answered by the Orivon this SDK is synced to and by no release of Orivon yet')
   })
 
-  it('names the project file keys that make a site, and the project example parses with no finding', async () => {
-    const example = /```json\n(\{ "sdk": 1, "build"[^\n]*\})\n```/.exec(await page('cli-site'))?.[1]
-    const { config, findings } = parseConfig(example as string)
+  it('names the keys of orivon.json that make a site, and the project example parses with no finding', async () => {
+    const example = /```json\n(\{ "build"[^\n]*\})\n```/.exec(await page('cli-site'))?.[1]
+    const { settings, manifestSource, findings } = parseProjectText(example as string)
     expect(findings.map((finding) => finding.what)).toEqual([])
-    expect(config?.build).toEqual({ command: 'vite build', output: 'dist' })
-    expect(config?.dev).toEqual({ command: 'vite', url: 'http://localhost:5173' })
-    expect(config?.manifest).toBe('orivon.json')
+    expect(settings?.build).toEqual({ command: 'vite build', output: 'dist' })
+    expect(settings?.start).toEqual({ command: 'vite', url: 'http://localhost:5173' })
+    expect(manifestSource).toEqual({ name: 'My site' })
   })
 })
 
 describe('site-dev.md', () => {
   it('shows the lines `dev` prints in a project with a build, as its words write them, and the times and the port its constants hold', async () => {
     const section = await page('site-dev')
-    for (const line of [words.devStarting('vite'), words.devAnswersAt('http://localhost:5173'), words.devOpen(`http://127.0.0.1:${String(DEFAULTS.devPort)}`, true)]) expect(section, line).toContain(line)
-    expect(section).toContain(`(${String(DEFAULTS.devPort)} when left out)`)
+    for (const line of [words.devStarting('vite'), words.devAnswersAt('http://localhost:5173'), words.devOpen(`http://127.0.0.1:${String(DEFAULT_SETTINGS.port)}`, true)]) expect(section, line).toContain(line)
+    expect(section).toContain(`(${String(DEFAULT_SETTINGS.port)} when left out)`)
     expect([NOTICE_MS, GRACE_MS]).toEqual([10000, 5000])
-    expect(section).toContain('After ten seconds it says it is still waiting, for your command to listen at `dev.url`')
+    expect(section).toContain('After ten seconds it says it is still waiting, for your command to listen at `start.url`')
     expect(section).toContain('with `--no-run`, for a server there')
     expect(section).toContain('after five seconds, ended')
     expect(section).toContain('Orivon asks its question once for that address in each launch')
@@ -136,12 +136,12 @@ describe('site-dev.md', () => {
 describe('visitor-page.md', () => {
   it('shows a project file that parses with no finding, and names the three modes, the folder the files go to and the contract', async () => {
     const section = await page('visitor-page')
-    const example = /```json\n(\{ "sdk": 1, "build"[^\n]*\})\n```/.exec(section)?.[1]
-    const { config, findings } = parseConfig(example as string)
+    const example = /```json\n(\{ "build"[^\n]*\})\n```/.exec(section)?.[1]
+    const { settings, findings } = parseProjectText(example as string)
     expect(findings.map((finding) => finding.what)).toEqual([])
-    expect(config?.gate).toEqual({ mode: 'page', address: 'mysite.eth' })
+    expect(settings?.gate).toEqual({ mode: 'page', address: 'mysite.eth' })
     for (const mode of GATES) expect(section, mode).toContain(`**\`${mode}\`**`)
-    expect(section).toContain(`<out>/site/${VISITOR_FOLDER}/`)
+    expect(section).toContain(`<out>/${VISITOR_FOLDER}/`)
     expect(section).toContain('(../packages/site/gate/README.md)')
   })
 })
@@ -199,9 +199,9 @@ describe('the project file example', () => {
   it.each(['docs/cli.md', 'packages/sdk/README.md'])('in %s is a file the command line accepts, and its orivon names a target the table holds, if it has one', async (file) => {
     const example = /```json\n([\s\S]*?)\n```/.exec(await read(file))?.[1]
     expect(example, file).toBeDefined()
-    const { config, findings } = parseConfig(example as string)
+    const { settings, findings } = parseProjectText(example as string)
     expect(findings.map((finding) => finding.what), file).toEqual([])
-    if (config?.orivon !== undefined) expect(findTarget(loadCompat(), config.orivon), `${file}: orivon ${config.orivon}`).toBeDefined()
+    if (settings?.orivon !== undefined) expect(findTarget(loadCompat(), settings.orivon), `${file}: orivon ${settings.orivon}`).toBeDefined()
   })
 
   it.each([['docs/cli.md', '`orivon` is optional and sets the default `--target`'], ['packages/sdk/README.md', '| `orivon` | Optional. What `check` targets by default']])('is described in %s with orivon as optional', async (file, words) => {

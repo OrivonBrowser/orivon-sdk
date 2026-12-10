@@ -1,9 +1,7 @@
 {
-  "$schema": "./node_modules/@orivon/contracts/manifest.schema.json",
-  "orivonApiVersion": 0,
+  "build": { "command": "node make-site.mjs", "output": "build" },
   "id": "built-pages",
   "name": "Built pages",
   "version": "1.0.0",
-  "entry": "index.html",
   "capabilities": {}
 }

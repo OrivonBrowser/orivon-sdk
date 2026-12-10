@@ -1,9 +1,60 @@
 // The project the command line works on: the folder, its `orivon.json` and `package.json`, and what the file asks of the
 // SDK as distinct from what it says to the browser. `loadProject` reads a folder into one and never throws: what is wrong
-// is a list of findings, as it is for the project file.
+// is a list of findings, as it is for every file the SDK reads. Every key of `orivon.json` is optional, and so is the file.
+import { readFileSync, statSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
 import type { Manifest } from '@orivon/contracts'
-import type { Build, Gate, Listing } from './config.ts'
-import type { Finding } from './findings.ts'
+import { isFields, problem, warning } from './findings.ts'
+import type { Fields, Finding } from './findings.ts'
+import { locate } from './json-position.ts'
+import { DEFAULTS, GATES, MANIFEST_KEYS, SDK_KEYS, STATE_FOLDER, nearestOf, readSettings } from './project-settings.ts'
+import type { Gate } from './project-settings.ts'
+import * as words from './words.ts'
+
+export type { Gate }
+
+/** The Store listing's fields that only the publisher can write, for an integration. */
+export interface Listing {
+  title?: string
+  description?: string
+  git?: string
+  reproduce?: string
+  license?: string
+  changelog?: string
+  /** The Swarm address of the bundle (`bzz://` and 64 hex digits), when the publisher keeps one beside the IPFS one. */
+  bzz?: string
+  /** An address, or a file of the site folder: the Store reads it from the bundle. */
+  picture?: string
+  screenshots?: string[]
+}
+
+/** The command that makes the site, and the folder it writes it to. */
+export interface Build {
+  command: string
+  output: string
+}
+
+/** The command that serves the project while it is edited, and the loopback address that server answers at. */
+export interface Start {
+  command: string
+  url: string
+}
+
+/** The visitor page, as `orivon.json` spells it out: each member is optional. */
+export interface GateSettings {
+  mode?: Gate
+  /** The `.eth` name, or `ipfs://` or `ipns://` address, the visitor page hands to Orivon when the site is opened on an ordinary domain. */
+  address?: string
+  /** The path the site is served under on an ordinary host, such as `/repo`. */
+  mount?: string
+}
+
+/** The visitor page as `build` places it: the mode with its default taken, and the address and mount where the project names them. */
+export interface ResolvedGate {
+  mode: Gate
+  address?: string
+  mount?: string
+}
 
 /** The `electron` block of `orivon.json`: an Electron app's source and the commands that build and start it. Every path starts at the folder that holds `orivon.json`. */
 export interface ElectronSettings {
@@ -11,13 +62,13 @@ export interface ElectronSettings {
   main: string
   /** The preload script, as source. */
   preload?: string
-  /** The built HTML page, or the pages: the first is the tab. */
+  /** The built HTML page, or the pages: the first is the tab, and the manifest's `entry`. */
   page: string | string[]
-  /** The command that builds the app. */
-  build: string
+  /** The command that builds the app; an app with no build has none. */
+  build?: string
   /** The command that starts the app's own server, when it has one. */
   start?: string
-  /** The sources of the app's utility processes. */
+  /** Every file the app starts as a process or loads at run time by path. */
   processes?: string[]
   /** Files the app reads at run time, carried with the site. */
   files?: string[]
@@ -35,18 +86,20 @@ export interface ProjectSettings {
   electron?: ElectronSettings
   /** Replaces the build command and output folder of the framework's row. Left out: the row's own. */
   build?: Build
-  /** Replaces the command that serves the project and the address it answers at (the `dev` key of `orivon-sdk.json`). Left out: the row's own. */
-  start?: { command: string, url: string }
-  /** Where `start` listens. Default `4780`. */
+  /** Replaces the command that serves the project and the address it answers at. Left out: the row's own. */
+  start?: Start
+  /** Where `start` listens, at 127.0.0.1. Default `4780`. */
   port: number
   /** The output folder. Default `dist`, or `dist-orivon` with an `electron` block. */
   out: string
-  /** The visitor page. Default `page`. */
-  gate: Gate
+  /** The visitor page: a mode, or the mode with the address and mount it hands to Orivon. Default `page`. */
+  gate: Gate | GateSettings
   /** The folder that holds `.well-known/orivon.json`, for a site with no build. */
   site?: string
   /** The Store listing's fields, for an integration. */
   listing?: Listing
+  /** The Orivon the project is checked against, as a release or a commit of the compatibility table. Default: the newest. */
+  orivon?: string
 }
 
 export interface Project {
@@ -71,7 +124,135 @@ export interface ProjectResult {
   findings: Finding[]
 }
 
+const PACKAGE_FILE = 'package.json'
+
+/** Every setting at its default: the settings of a folder with no `orivon.json`. */
+export const DEFAULT_SETTINGS: ProjectSettings = { detectPermissions: true, identifyAsElectron: true, port: DEFAULTS.port, out: DEFAULTS.out, gate: DEFAULTS.gate }
+
+/** The text of the file at `path`, undefined when there is none, or why it cannot be read. */
+function readText (path: string): { text?: string } | { why: string } {
+  try {
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(path)) }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
+    return { why: error instanceof TypeError ? words.NOT_UTF8 : (error as Error).message }
+  }
+}
+
+/** `package.json` as an object, null when there is none, with a warning when there is one that does not read. */
+function readPackage (dir: string, findings: Finding[]): Fields | null {
+  const read = readText(join(dir, PACKAGE_FILE))
+  if ('why' in read || read.text === undefined) {
+    if ('why' in read) findings.push(warning(PACKAGE_FILE, words.projectPackageUnreadable(read.why)))
+    return null
+  }
+  try {
+    const parsed: unknown = JSON.parse(read.text)
+    if (isFields(parsed)) return parsed
+    findings.push(warning(PACKAGE_FILE, words.projectPackageUnreadable(words.projectNotObject(parsed))))
+  } catch (error) {
+    findings.push(warning(PACKAGE_FILE, words.projectPackageUnreadable((error as Error).message)))
+  }
+  return null
+}
+
+const isSdkKey = (key: string): boolean => (SDK_KEYS as readonly string[]).includes(key)
+const isManifestKey = (key: string): boolean => (MANIFEST_KEYS as readonly string[]).includes(key)
+
+/** The settings and the manifest keys of the text of `orivon.json` (none: the file is absent), or the findings that say what is wrong with it. */
+export function parseProjectText (text: string | undefined, shown: string = words.PROJECT_FILE): { settings?: ProjectSettings, manifestSource: Fields, findings: Finding[] } {
+  const manifestSource: Fields = {}
+  let raw: unknown = {}
+  if (text !== undefined) {
+    try {
+      raw = JSON.parse(text)
+    } catch (error) {
+      const at = locate(text, error)
+      return { manifestSource, findings: [problem(shown, words.projectSyntax(at.line, at.column, at.reason))] }
+    }
+  }
+  if (!isFields(raw)) return { manifestSource, findings: [problem(shown, words.projectNotObject(raw))] }
+  const findings: Finding[] = []
+  const sdk: Fields = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === '$schema') continue
+    if (isSdkKey(key)) sdk[key] = value
+    else if (isManifestKey(key)) manifestSource[key] = value
+    else if (key === 'assets') findings.push(problem(shown, words.projectAssets))
+    else findings.push(problem(shown, words.projectExtraKey('', key, nearestOf(key, [...SDK_KEYS, ...MANIFEST_KEYS]))))
+  }
+  const settings = readSettings(sdk, shown, findings)
+  return { ...(settings === undefined || findings.length > 0 ? {} : { settings }), manifestSource, findings }
+}
+
+/** The project `dir` holds, its findings named after `shown`, the way the developer reaches the file. */
+export function readProject (dir: string, shown: string = words.PROJECT_FILE): ProjectResult {
+  const path = join(dir, words.PROJECT_FILE)
+  const read = readText(path)
+  if ('why' in read) return { findings: [problem(shown, words.projectUnreadable(read.why))] }
+  const { settings, manifestSource, findings } = parseProjectText(read.text, shown)
+  if (settings === undefined) return { findings }
+  const packageJson = readPackage(dir, findings)
+  return {
+    project: { dir, file: read.text === undefined ? null : path, settings, manifestSource: manifestSource as Partial<Manifest>, packageJson, stateDir: join(dir, STATE_FOLDER), outDir: join(dir, settings.out) },
+    findings
+  }
+}
+
 /** The project that `dir` holds. */
 export function loadProject (dir: string): ProjectResult {
-  throw new Error('loadProject: not built')
+  return readProject(dir)
 }
+
+/**
+ * The project a command works on: the one in `cwd`, or the one `--config` names, as the folder that holds `orivon.json` or as
+ * the path of that file. A folder with no `orivon.json` is a project at its defaults; a file `--config` names must be there.
+ * `shown` is the file as a finding names it: the way the developer reaches it from `cwd`.
+ */
+export function projectAt (cwd: string, path?: string): ProjectResult & { shown: string } {
+  if (path === undefined) return { ...readProject(cwd), shown: words.PROJECT_FILE }
+  const full = resolve(cwd, path)
+  let folder = false
+  try {
+    folder = statSync(full).isDirectory()
+  } catch {
+    // Nothing there: named as a file, it is said to be missing below.
+  }
+  if (folder) {
+    const shown = join(path, words.PROJECT_FILE)
+    return { ...readProject(full, shown), shown }
+  }
+  if (basename(full) !== words.PROJECT_FILE) return { findings: [problem(path, words.projectPathNamed)], shown: path }
+  const read = readText(full)
+  if (!('why' in read) && read.text === undefined) return { findings: [problem(path, words.projectMissing)], shown: path }
+  return { ...readProject(dirname(full), path), shown: path }
+}
+
+/** The visitor page `build` places for this project: the mode (`page` when none is written) and the address and mount it names. */
+export function gateOf (settings: ProjectSettings): ResolvedGate {
+  const { gate } = settings
+  const given: GateSettings = typeof gate === 'string' ? { mode: gate } : gate
+  return { mode: given.mode ?? DEFAULTS.gate, ...(given.address === undefined ? {} : { address: given.address }), ...(given.mount === undefined ? {} : { mount: given.mount }) }
+}
+
+/** The site folder the commands read, how a developer types it from the project, and the build that makes it when one does. */
+export interface ProjectSite {
+  name: string
+  dir: string
+  build?: Build
+}
+
+/**
+ * Where the project's site is: the output folder `build` writes, for a project with a build; the folder `site` names, for a site
+ * that is files already, whose manifest is the one in that folder; or a problem when the file names neither.
+ */
+export function siteOf (project: Project, shown: string = words.PROJECT_FILE): { site?: ProjectSite, findings: Finding[] } {
+  const { settings } = project
+  if (settings.build !== undefined) return { site: { name: settings.out, dir: project.outDir, build: settings.build }, findings: [] }
+  if (settings.site === undefined) return { findings: [problem(shown, project.file === null ? words.projectNoFile : words.projectNoSite)] }
+  const written = Object.keys(project.manifestSource)
+  if (written.length > 0) return { findings: [problem(shown, words.projectManifestWithSite(written, settings.site))] }
+  return { site: { name: settings.site, dir: join(project.dir, settings.site) }, findings: [] }
+}
+
+export { GATES }

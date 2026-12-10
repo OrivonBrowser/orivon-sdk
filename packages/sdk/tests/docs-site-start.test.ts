@@ -7,9 +7,9 @@ import { join } from 'node:path'
 import { createFakeOrivon } from '@orivon/site/testing'
 import * as site from '@orivon/site'
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULTS } from '../src/config.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import { SITE_FLAGS } from '../src/commands/init-site.ts'
+import { DEFAULT_SETTINGS } from '../src/project.ts'
 import { readTemplate } from '../src/scaffold.ts'
 import * as words from '../src/words.ts'
 import { anchorsOf, fences, page, read, section } from '../../../scripts/docs-site-support.ts'
@@ -84,33 +84,34 @@ describe('site-getting-started.md, init', () => {
     const vite = FRAMEWORKS.find((one) => one.id === 'vite') as (typeof FRAMEWORKS)[number]
     expect(ran.out).toEqual([
       words.initDetected('Vite', words.initByDependency('vite')),
-      words.initWroteSite(['orivon-sdk.json', 'orivon.json']),
+      words.initWroteSite(['orivon.json']),
       words.initBuildLine('npm run build', 'dist', { name: 'build', runs: 'vite build' }),
       words.initDevLine('npm run dev', 'http://localhost:5173', { name: 'dev', runs: 'vite' }),
-      words.initDevServes(DEFAULTS.devPort),
+      words.initDevServes(DEFAULT_SETTINGS.port),
       words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(vite.routing),
-      words.initIgnored('out'),
+      words.initIgnored(['.orivon']),
       ...words.initNextSite(true)
     ])
   })
 
-  it('writes the two files the page shows, adds the one line to .gitignore, and changes nothing else; it stops when either file is there', async () => {
+  it('writes the orivon.json the page shows, adds the one line to .gitignore, and changes nothing else; it stops when orivon.json is there', async () => {
     const root = viteProject()
     const before = snapshot(root)
     await run(root, ENV, 'init')
     const after = snapshot(root)
-    expect(Object.keys(after).sort()).toEqual([...Object.keys(before), 'orivon-sdk.json', 'orivon.json'].sort())
+    expect(Object.keys(after).sort()).toEqual([...Object.keys(before), 'orivon.json'].sort())
     expect(Object.keys(before).filter((name) => after[name] !== before[name])).toEqual(['.gitignore'])
-    expect(after['.gitignore']).toBe(`${before['.gitignore']}out/\n`)
-    const [project, manifest] = fences(await read(PAGE)).filter((one) => one.lang === 'json').map((one) => JSON.parse(one.body) as object)
-    expect(project).toEqual(JSON.parse(after['orivon-sdk.json'] as string))
-    expect(manifest).toEqual(JSON.parse(after['orivon.json'] as string))
+    expect(after['.gitignore']).toBe(`${before['.gitignore']}.orivon/\n`)
+    const [project, ...more] = fences(await read(PAGE)).filter((one) => one.lang === 'json').map((one) => JSON.parse(one.body) as object)
+    expect(more).toEqual([])
+    expect(project).toEqual(JSON.parse(after['orivon.json'] as string))
     const again = await run(root, ENV, 'init')
     expect(again.code).toBe(1)
-    expect(again.out).toEqual([words.findingLine({ level: 'problem', file: 'orivon-sdk.json', what: words.initFileExists })])
+    expect(again.out).toEqual([words.findingLine({ level: 'problem', file: 'orivon.json', what: words.initFileExists })])
     const text = await read(PAGE)
-    expect(text).toContain('It writes two files and adds one line to your `.gitignore`; it edits nothing else, and it stops when either file exists.')
+    expect(text).toContain('It writes one file, `orivon.json`, and adds `.orivon/`, where the SDK keeps its own files, to your `.gitignore`; it edits nothing else, and it stops when `orivon.json` exists.')
+    expect(text).toContain('`id`, `name` and `version` come from your `package.json` until you write them in `orivon.json`')
   })
 
   it('says what the line of addresses and the line of a static site are for, links the part that says how to open under a path, and names the line of routing and the table that names the framework', async () => {
@@ -126,7 +127,7 @@ describe('site-getting-started.md, init', () => {
     expect(FRAMEWORKS.filter((one) => one.staticSite !== undefined).map((one) => one.name)).toEqual(['Next.js', 'Nuxt', 'SvelteKit', 'React Router'])
     expect(text).toContain('For Next.js, Nuxt, SvelteKit and React Router a line that starts `For a static site` comes first, and says what makes the framework write one, which you do apply.')
     expect(text).toContain('Read the line that starts `Routing` too.')
-    expect(text).toContain('| 1 | `orivon-sdk init` | `orivon-sdk.json` and `orivon.json`, and what makes your framework write a static site |')
+    expect(text).toContain('| 1 | `orivon-sdk init` | `orivon.json`, and what makes your framework write a static site |')
     expect(text).toContain('[site-frameworks.md](site-frameworks.md) has the table')
     expect(text).toContain('A dependency such as `vite` or a file such as `next.config.mjs` names the framework')
     const found = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
@@ -138,13 +139,13 @@ describe('site-getting-started.md, init', () => {
 describe('site-getting-started.md, the lines of each command', () => {
   it('shows what `dev` prints in a project with a build, as its words write it', async () => {
     const text = await read(PAGE)
-    const lines = [words.devStarting('npm run dev'), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.devOpen(`http://127.0.0.1:${String(DEFAULTS.devPort)}`, true)]
+    const lines = [words.devStarting('npm run dev'), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.devOpen(`http://127.0.0.1:${String(DEFAULT_SETTINGS.port)}`, true)]
     expect(blockWith(text, 'Starting your dev server')).toEqual(lines)
-    expect(DEFAULTS.devPort).toBe(4780)
+    expect(DEFAULT_SETTINGS.port).toBe(4780)
     expect(await read('docs/site-dev.md')).toContain('Orivon asks its question once for that address in each launch')
-    expect(text).toContain('Orivon asks its question once for that address in each launch, and a new port asks again, so leave `dev.port` as it is.')
+    expect(text).toContain('Orivon asks its question once for that address in each launch, and a new port asks again, so leave `port` as it is.')
     expect(words.devPortInUse(4780)).toContain('so a changed port asks again')
-    expect(await read('docs/site-dev.md')).toContain('answers `/.well-known/orivon.json` from the manifest source')
+    expect(await read('docs/site-dev.md')).toContain('answers `/.well-known/orivon.json` with the manifest composed from `orivon.json`')
     expect(await read('docs/site-dev.md')).toContain('passes the rest through, the hot-reload socket included')
     expect(anchorsOf(text)).toContain('what-dev-showed')
     expect(text).toContain('([below](#what-dev-showed) says what each did)')
@@ -165,26 +166,26 @@ describe('site-getting-started.md, the lines of each command', () => {
 
   it('shows what `build` prints, and a real build of a project prints those lines in that order, with its own counts', async () => {
     const text = await read(PAGE)
-    const shown = blockWith(text, 'Copied dist to out/site')
-    expect(shown).toEqual([words.buildRunning('npm run build'), words.buildCopied('dist', 'out/site', 14), words.buildPrepared(1, 2, 0), words.buildVisitor(1, 'page'), words.hashLine('sha256:<64 hex>', 22, 243113)])
+    const shown = blockWith(text, 'Copied dist to dist')
+    expect(shown).toEqual([words.buildRunning('npm run build'), words.buildCopied('dist', 'dist', 14), words.buildPrepared(1, 2, 0), words.buildVisitor(1, 'page'), words.hashLine('sha256:<64 hex>', 22, 243113)])
     const root = viteProject()
     await run(root, ENV, 'init')
     mkdirSync(join(root, 'dist'))
     writeFileSync(join(root, 'dist', 'index.html'), '<!doctype html>\n<html>\n<head>\n<title>x</title>\n<script>window.a = 1</script>\n<script type="module">window.b = 2</script>\n</head>\n<body></body>\n</html>\n')
     const built = await run(root, ENV, 'build', '--no-run')
     expect(built.code).toBe(0)
-    expect(built.out).toEqual([words.buildCopied('dist', 'out/site', 1), words.buildPrepared(1, 2, 0), words.buildVisitor(1, 'page'), expect.stringMatching(/^Bundle sha256:[0-9a-f]{64} · \d+ files · \d+ bytes$/)])
-    expect(text).toContain('It runs your build command, copies the output to `out/site`, moves each inline script into a file')
+    expect(built.out).toEqual([words.buildCopied('dist', 'dist', 1), words.buildPrepared(1, 2, 0), words.buildVisitor(1, 'page'), expect.stringMatching(/^Bundle sha256:[0-9a-f]{64} · \d+ files · \d+ bytes$/)])
+    expect(text).toContain('It runs your build command, moves its output to `.orivon/raw` and writes the site to `dist`, moves each inline script into a file')
     expect(await read('docs/cli-site.md')).toContain('an inline script moves into a file beside the page')
     expect(await read('docs/site-checking.md')).toContain("a registered site's pages under a policy whose scripts come from the site's own files")
   })
 
   it('shows what `preview` prints, and the one thing it says of the Orivon, which the page leaves for the reader to fill from `--version`', async () => {
     const lines = [
-      words.previewServing('out/site', 'http://127.0.0.1:4781', '<the Orivon this SDK is synced to>'), words.previewOpen, words.previewNot,
+      words.previewServing('dist', 'http://127.0.0.1:4781', '<the Orivon this SDK is synced to>'), words.previewOpen, words.previewNot,
       words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot)
     ]
-    expect(blockWith(await read(PAGE), 'Serving out/site')).toEqual(lines)
+    expect(blockWith(await read(PAGE), 'Serving dist')).toEqual(lines)
     const text = await read(PAGE)
     expect(text).toContain('It reads the folder once, so start it again after a build.')
     expect(await read('docs/cli-site.md')).toContain('so start it again after a build')
@@ -268,9 +269,9 @@ describe('site-getting-started.md, the two other ways in', () => {
     expect(dev.code).toBe(1)
     expect(dev.out.join('\n')).toContain(words.devNoDevSection)
     expect(text).toContain('with no terminal to ask, `init` names the missing ones and exits 2')
-    expect(text).toContain('A project with a build and no `dev` section is refused by `dev`, which says which two keys to add; `build` and `preview` need none.')
-    expect(words.devNoDevSection).toContain('add dev.command')
-    expect(words.devNoDevSection).toContain('and dev.url')
+    expect(text).toContain('A project with a build and no `start` section is refused by `dev`, which says which two keys to add; `build` and `preview` need none.')
+    expect(words.devNoDevSection).toContain('add start.command')
+    expect(words.devNoDevSection).toContain('and start.url')
   })
 })
 

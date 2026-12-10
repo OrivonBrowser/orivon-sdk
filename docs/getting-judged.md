@@ -55,7 +55,7 @@ The bundle hash is the one `orivon-sdk hash` prints and `pkg-hash` lists. An ins
 | A protocol that lists `net` servers | A provider rates an integration that reaches servers of its own at Level 3 at most |
 | A protocol with no `net`: its sockets reach any public server | The same cap, and `net` can narrow it |
 | A network node, a tunnel, a data gatherer, or a type that acts as a site does (an extension, a dashboard, a search) | The same cap: `check` cannot tell whether yours relies on a server |
-| A project with no `listing.git` in `orivon-sdk.json` | A provider reads the source from it, and an integration with none is rated Level 1 at most |
+| A project with no `listing.git` in `orivon.json` | A provider reads the source from it, and an integration with none is rated Level 1 at most |
 
 The Level 1 hint needs `listing.git` to be absent. A placeholder address (`https://example.com/...`, the templates' own) is a warning instead and the hint stays unsaid until you replace it, and `"git": ""` is a problem (`listing.git must be a non-empty string`), never a cap.
 

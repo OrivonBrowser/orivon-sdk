@@ -42,8 +42,8 @@ describe('the three pages stay under the size of a page', () => {
 describe('docs/cli.md, dev', () => {
   const dev = section(read(CLI), '`dev`')
 
-  it('lists --no-run in the words cli-site.md uses, for a project with a build and a dev section, and says any other project is exit 2', async () => {
-    const said = 'starts nothing: a dev server you started is expected at `dev.url`, and Ctrl+C closes the proxy only'
+  it('lists --no-run in the words cli-site.md uses, for a project with a build and a start section, and says any other project is exit 2', async () => {
+    const said = 'starts nothing: a dev server you started is expected at `start.url`, and Ctrl+C closes the proxy only'
     expect(dev).toContain(`**\`--no-run\`:** ${said}`)
     expect(read('docs/site-dev.md')).toContain(said)
     expect(dev).toContain('[site-dev.md](site-dev.md)')
@@ -150,6 +150,6 @@ describe('packages/sdk/README.md', () => {
     expect(read(CLI)).toContain('(templates.md#init-in-a-project)')
     expect(hasHeading('docs/templates.md', 'init-in-a-project')).toBe(true)
     const moved = section(read('docs/templates.md'), '`init` in a project').replace(/\s+/g, ' ')
-    for (const part of ['the first row that matches by a dependency or a config file at the root', '`orivon-sdk.json` (`sdk`, `build`, `dev` with the dev server\'s `url` and the `port` that `orivon-sdk dev` serves on, 4780 or the next of 4782 and 4783 when the dev server holds it, `manifest`, `out`)', 'the manifest source `orivon.json`', 'the one line it adds to an existing file is the `out` folder in `.gitignore`', '**Plain HTML** is an `index.html` in `site/`, `public/`, `www/` or `docs/`', 'A site at the project root is refused', '**A framework no row matches** is asked three things', '**Exit 1:** `orivon-sdk.json` or the manifest source already there']) expect(moved, part).toContain(part)
+    for (const part of ['the first row that matches by a dependency or a config file at the root', 'It writes `orivon.json` (`framework`, the row\'s id; `build`; `start` with the dev server\'s `url`; `port`, the one `orivon-sdk start` serves on, only when the dev server holds 4780, as the next of 4782 and 4783', 'the lines it adds to an existing file are `.orivon/` and an `out` it wrote, in `.gitignore`', '**Plain HTML** is an `index.html` in `site/`, `public/`, `www/` or `docs/`', 'A site at the project root is refused', '**A framework no row matches** is asked three things', '**Exit 1:** `orivon.json` or the site\'s manifest already there']) expect(moved, part).toContain(part)
   })
 })

@@ -1,10 +1,9 @@
-// `orivon-sdk dev` in a project with a build and a `dev` section: the project's own dev server started, and in front of it the
+// `orivon-sdk dev` in a project with a build and a `start` section: the project's own dev server started, and in front of it the
 // proxy of `src/dev/` on the port Orivon keeps a site's grant for, so the pages the dev server writes run under the policy Orivon
 // serves an installed site with. It says the one address to open, and ends both on Ctrl+C or when the dev server ends.
 import type { Parsed } from '../args.ts'
-import { readSource } from '../bundle/build-source.ts'
-import { devPortOf } from '../config.ts'
-import type { Config } from '../config.ts'
+import { sourceOf } from '../bundle/build-source.ts'
+import type { Source } from '../bundle/build-source.ts'
 import { problem } from '../findings.ts'
 import { startDevProxy } from '../dev/proxy.ts'
 import type { DevProxy } from '../dev/proxy.ts'
@@ -14,6 +13,10 @@ import { accepts, waitForAddress } from '../dev/wait.ts'
 import type { Clock } from '../dev/wait.ts'
 import { interrupts } from '../interrupt.ts'
 import type { Io } from '../main.ts'
+import type { Detection } from '../detect/types.ts'
+import { detectionOf } from '../manifest/compose.ts'
+import { readProject } from '../project.ts'
+import type { Project, Start } from '../project.ts'
 import * as words from '../words.ts'
 
 /** The switches of the folder flow, which a project with a build has no use for. */
@@ -22,7 +25,7 @@ const FOLDER_SWITCHES = ['no-watch', 'recipe']
 export interface DevSiteOptions {
   /** Ends the command: the watch of a folder, or the proxy and the dev server; by default Ctrl+C and a termination request do. */
   signal?: AbortSignal
-  /** The port of the proxy, in place of the project's `dev.port` and the default; 0 asks the system for a free one. */
+  /** The port of the proxy, in place of the project's `port`; 0 asks the system for a free one. */
   port?: number
   /** Called once the proxy listens, with where. */
   listening?: (at: { port: number }) => void
@@ -36,11 +39,16 @@ export interface DevSiteOptions {
   spawn?: Spawner
 }
 
-/** The project as `dev` reads it when it has a build: the folder and the file its settings come from. */
+/** The project as `dev` reads it when it has a build, and its file as a finding names it. */
 export interface SiteProject {
-  config: Config
-  root: string
+  project: Project
   file: string
+}
+
+/** The manifest the proxy serves, composed again from `orivon.json` as it is now, so an edit there shows on the next request; none while the file is refused. */
+function servedManifest (dir: string, detected: Detection): Source['bytes'] | undefined {
+  const { project } = readProject(dir)
+  return project === undefined ? undefined : sourceOf(project, detected).source?.bytes
 }
 
 type Outcome = { kind: 'wait', result: 'answered' | 'aborted' } | { kind: 'ended', ended: Ended }
@@ -53,8 +61,8 @@ function endingOf (ended: Ended): { code: number, said: string | undefined } {
 
 /** The command, once the proxy listens and the dev server (unless `--no-run`) is started: waits for the address, says where to open, and holds until it is told to stop or the dev server ends. */
 async function hold (io: Io, project: SiteProject, proxy: DevProxy, server: ServerProcess | undefined, stop: AbortSignal, options: DevSiteOptions): Promise<number> {
-  const { config, file } = project
-  const dev = config.dev as NonNullable<Config['dev']>
+  const { file } = project
+  const dev = project.project.settings.start as Start
   const waiting = new AbortController()
   const answered = waitForAddress(new URL(dev.url), {
     signal: AbortSignal.any([stop, waiting.signal]),
@@ -92,8 +100,10 @@ async function hold (io: Io, project: SiteProject, proxy: DevProxy, server: Serv
 export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, options: DevSiteOptions): Promise<number> {
   // Every line this command prints carries a value of the project's own file (the command, the address, the folder): what a terminal acts on is shown as its code point.
   const io: Io = { ...shell, out: (line) => { shell.out(words.withCodePoints(line)) } }
-  const { config, root, file } = project
-  if (config.dev === undefined) {
+  const { file } = project
+  const { dir: root, settings } = project.project
+  const dev = settings.start
+  if (dev === undefined) {
     io.out(words.findingLine(problem(file, words.devNoDevSection)))
     return 1
   }
@@ -103,25 +113,24 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
       return 2
     }
   }
-  const source = readSource(root, config)
-  if (source.source === undefined) {
-    for (const finding of source.findings) io.out(words.findingLine(finding))
-    return 1
-  }
+  const detected = await detectionOf(project.project)
+  const source = sourceOf(project.project, detected)
+  for (const finding of source.findings) io.out(words.findingLine(finding))
+  if (source.source === undefined) return 1
   const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }
   // A dev server started where another program answers moves to the next port, and the proxy would serve that program as the site.
-  if (!parsed.switches.has('no-run') && (await accepts(new URL(config.dev.url), ending.signal)) !== undefined) {
+  if (!parsed.switches.has('no-run') && (await accepts(new URL(dev.url), ending.signal)) !== undefined) {
     ending.release()
-    io.out(words.findingLine(problem(file, words.devAddressTaken(config.dev.url))))
+    io.out(words.findingLine(problem(file, words.devAddressTaken(dev.url))))
     return 1
   }
-  const wanted = options.port ?? devPortOf(config)
+  const wanted = options.port ?? settings.port
   let proxy: DevProxy
   try {
     proxy = await startDevProxy({
-      upstream: new URL(config.dev.url),
+      upstream: new URL(dev.url),
       port: wanted,
-      manifest: () => readSource(root, config).source?.site,
+      manifest: () => servedManifest(root, detected),
       log: (line) => { io.out(line) }
     })
   } catch (error) {
@@ -134,11 +143,11 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
   let server: ServerProcess | undefined
   try {
     if (!parsed.switches.has('no-run')) {
-      io.out(words.devStarting(config.dev.command))
+      io.out(words.devStarting(dev.command))
       try {
-        server = startServer({ command: config.dev.command, root, env: io.env, output: options.output ?? 'inherit', ...(options.spawn === undefined ? {} : { spawn: options.spawn }), ...(options.graceMs === undefined ? {} : { graceMs: options.graceMs }) })
+        server = startServer({ command: dev.command, root, env: io.env, output: options.output ?? 'inherit', ...(options.spawn === undefined ? {} : { spawn: options.spawn }), ...(options.graceMs === undefined ? {} : { graceMs: options.graceMs }) })
       } catch (error) {
-        io.out(words.findingLine(problem(file, words.devServerNotStarted(config.dev.command, (error as Error).message))))
+        io.out(words.findingLine(problem(file, words.devServerNotStarted(dev.command, (error as Error).message))))
         return 1
       }
     }

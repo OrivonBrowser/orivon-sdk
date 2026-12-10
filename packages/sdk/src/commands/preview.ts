@@ -1,16 +1,16 @@
 // `orivon-sdk preview`: the site folder served on 127.0.0.1 as an installed site is answered, so the address can be opened in
-// Orivon before the site is published. For a project with a `build`, the folder is the one the last build made, and a build
+// Orivon before the site is published. For a project with a `build`, the folder is the out folder the last build made, and a build
 // that is stale is refused before a port is opened. Nothing is written, fitted or rewritten: the folder is served byte for byte.
 import type { CommandSpec, Parsed } from '../args.ts'
 import { refuseStale } from '../bundle/build-record.ts'
 import { prepare } from '../bundle/prepare.ts'
 import { loadCompat } from '../compat.ts'
-import { PORT_RANGE, siteNameOf } from '../config.ts'
 import { problem } from '../findings.ts'
 import { interrupts } from '../interrupt.ts'
 import type { Io } from '../main.ts'
 import { holdSite } from '../preview/answer.ts'
 import { listen } from '../preview/serve.ts'
+import { PORT_RANGE } from '../project-settings.ts'
 import * as words from '../words.ts'
 
 export const spec: CommandSpec = { values: ['port', 'config'], switches: ['quiet'] }
@@ -55,7 +55,7 @@ export async function run (parsed: Parsed, io: Io, options: PreviewOptions = {})
     held: holdSite(prepared.declaration.files, prepared.manifest['entry']),
     root: prepared.siteDir,
     port: wanted,
-    built: prepared.config.build !== undefined,
+    built: prepared.site.build !== undefined,
     ...(parsed.switches.has('quiet') ? {} : { onRequest: (line: string) => { io.out(line) } })
   })
   if ('failed' in listened) {
@@ -65,7 +65,7 @@ export async function run (parsed: Parsed, io: Io, options: PreviewOptions = {})
   }
   const { running } = listened
   const newest = loadCompat().at(-1)
-  io.out(words.previewServing(siteNameOf(prepared.config), `http://${running.address}:${String(running.port)}`, newest === undefined ? words.doctorSyncedNone : words.doctorSyncedAt(newest.commit, newest.orivonVersion)))
+  io.out(words.previewServing(prepared.site.name, `http://${running.address}:${String(running.port)}`, newest === undefined ? words.doctorSyncedNone : words.doctorSyncedAt(newest.commit, newest.orivonVersion)))
   io.out(words.previewOpen)
   io.out(words.previewNot)
   options.listening?.({ address: running.address, port: running.port })

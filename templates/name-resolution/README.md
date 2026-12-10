@@ -11,7 +11,7 @@ page the browser runs when a site asks for one of those names. The package is `{
 | `site/resolver.js` | the answer: the name check, the `progress` line, the refusal for what is not a name |
 | `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name` and `namespaces`, and `onTheFly` only if you add it ([what it would do](#what-onthefly-would-do)) |
 | `sample-site/` | a one-page site for `shop{{namespace}}` to open once you serve it ([below](#serve-the-sample-site)); it is not part of the bundle |
-| `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
+| `orivon.json` | the site folder and the Store listing's fields only you can write: `listing.git` first, then `description` and the rest |
 | `test/resolver.test.ts` | the assertions about your table |
 
 Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. `site/vendor/orivon-integration.js` is the
@@ -80,8 +80,8 @@ orivon-sdk check      # the manifest as the browser reads it
 orivon-sdk test       # the official vectors of {{codes}}, run through the browser's own host
 orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
 orivon-sdk hash       # after an edit to anything under site/
-orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
-orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
+orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
+orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
 `test/resolver.test.ts` adds the assertions about your own table, and runs with vitest and the SDK's test host. Set it up in this order:

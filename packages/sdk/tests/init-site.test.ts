@@ -1,15 +1,16 @@
-// `init` with no `--template`, in a project that already has a package.json: the framework it detects, the two files it
+// `init` with no `--template`, in a project that already has a package.json: the framework it detects, the `orivon.json` it
 // writes, what it prints, and what it never touches.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { VISITOR_FILES, visitorBytes, visitorTags } from '../src/bundle/visitor.ts'
-import { parseConfig } from '../src/config.ts'
-import type { Config } from '../src/config.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import { main } from '../src/main.ts'
 import type { Io } from '../src/main.ts'
+import { NO_DETECTION, composeManifest } from '../src/manifest/compose.ts'
+import { DEFAULT_SETTINGS, loadProject, parseProjectText } from '../src/project.ts'
+import type { Project, ProjectSettings } from '../src/project.ts'
 import { capabilitiesRule } from '../src/rules/capabilities.ts'
 import { apiVersionRule, entryRule, idRule, nameRule, versionRule } from '../src/rules/root.ts'
 import { listTemplates } from '../src/scaffold.ts'
@@ -54,10 +55,13 @@ async function init (cwd: string, argv: string[] = [], options: { answers?: stri
 
 const json = (root: string, file: string): Record<string, unknown> => JSON.parse(readFileSync(join(root, file), 'utf8')) as Record<string, unknown>
 
-function configOf (root: string): Config {
-  const parsed = parseConfig(readFileSync(join(root, 'orivon-sdk.json'), 'utf8'))
+/** The manifest `build` composes for the project at `root`, from its `orivon.json` and `package.json`. */
+const composedOf = (root: string): Record<string, unknown> => composeManifest(loadProject(root).project as Project, NO_DETECTION).manifest as unknown as Record<string, unknown>
+
+function configOf (root: string): ProjectSettings {
+  const parsed = parseProjectText(readFileSync(join(root, 'orivon.json'), 'utf8'))
   expect(parsed.findings).toEqual([])
-  return parsed.config as Config
+  return parsed.settings as ProjectSettings
 }
 
 /** Every file under `root` with its bytes, so a run can be compared with what was there before it. */
@@ -80,14 +84,14 @@ function rootFindings (manifest: Record<string, unknown>): string[] {
 const row = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
 
 describe('init in a project, with a framework it knows', () => {
-  it('writes the project file and the manifest source, and says what it found, what it wrote, the two lines of advice and the next three commands', async () => {
+  it('writes orivon.json, and says what it found, what it wrote, the two lines of advice and the next three commands', async () => {
     const root = copyOf('vite')
     const ran = await init(root)
     expect(ran.err).toEqual([])
     expect(ran.code).toBe(0)
     expect(ran.out).toEqual([
       words.initDetected('Vite', words.initByDependency('vite')),
-      words.initWroteSite(['orivon-sdk.json', 'orivon.json']),
+      words.initWroteSite(['orivon.json']),
       words.initBuildLine('vite build', 'dist'),
       words.initDevLine('vite', 'http://localhost:5173'),
       words.initDevServes(4780),
@@ -96,23 +100,21 @@ describe('init in a project, with a framework it knows', () => {
       ...words.initNextSite(true)
     ])
     expect(words.initNextSite(true)).toEqual(['Next:', '  orivon-sdk build', '  orivon-sdk check', '  orivon-sdk dev'])
-    expect(readFileSync(join(root, 'orivon-sdk.json'), 'utf8')).toBe(`${JSON.stringify({
-      sdk: 1,
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({
+      framework: 'vite',
       build: { command: 'vite build', output: 'dist' },
-      dev: { command: 'vite', url: 'http://localhost:5173', port: 4780 },
-      manifest: 'orivon.json',
-      out: 'out'
+      start: { command: 'vite', url: 'http://localhost:5173' }
     }, null, 2)}\n`)
-    expect(json(root, 'orivon.json')).toMatchObject({ orivonApiVersion: 0, name: 'shop-site', version: '1.2.0', entry: 'index.html', capabilities: {} })
+    expect(composedOf(root)).toMatchObject({ orivonApiVersion: 0, name: 'shop-site', version: '1.2.0', entry: 'index.html', capabilities: {} })
   })
 
-  it('writes a project file that the reader accepts and a manifest the root rules accept, for each row with a tree', async () => {
+  it('writes an orivon.json that the reader accepts and that composes a manifest the root rules accept, for each row with a tree', async () => {
     for (const one of FRAMEWORKS) {
       const root = copyOf(one.id)
       const ran = await init(root)
       expect([one.id, ran.err, ran.code]).toEqual([one.id, [], 0])
       const config = configOf(root)
-      const manifest = one.build === undefined ? json(root, `${config.site}/.well-known/orivon.json`) : json(root, 'orivon.json')
+      const manifest = one.build === undefined ? json(root, `${config.site}/.well-known/orivon.json`) : composedOf(root)
       expect([one.id, rootFindings(manifest)]).toEqual([one.id, []])
       expect([one.id, schemaProblems(SCHEMA, manifest)]).toEqual([one.id, []])
       expect(ran.out[0]?.startsWith(words.initDetected(one.name, '').replace(/\)$/, '')), `${one.id} says which row it took`).toBe(true)
@@ -141,47 +143,50 @@ describe('init in a project, with a framework it knows', () => {
     const angular = copyOf('angular')
     await init(angular)
     expect(configOf(angular).build).toEqual({ command: 'ng build', output: 'dist/demo-app/browser' })
-    expect(configOf(angular).dev).toEqual({ command: 'ng serve', url: 'http://localhost:4200', port: 4780 })
+    expect(configOf(angular).start).toEqual({ command: 'ng serve', url: 'http://localhost:4200' })
     const parcel = copyOf('parcel')
     await init(parcel)
     expect(configOf(parcel).build).toEqual({ command: 'parcel build src/index.html', output: 'dist' })
-    expect(configOf(parcel).dev?.port).toBe(4780)
+    expect(configOf(parcel).port).toBe(4780)
   })
 
-  it('moves out aside when the framework writes its own output there, as Next does', async () => {
-    const root = copyOf('next')
+  it('moves out aside when the framework writes its own output inside dist, as Angular does, and keeps dist for one that writes dist itself', async () => {
+    const root = copyOf('angular')
     writeFileSync(join(root, '.gitignore'), 'node_modules\n')
     const ran = await init(root)
     expect(ran.code).toBe(0)
-    expect(configOf(root)).toMatchObject({ build: { command: 'next build', output: 'out' }, out: 'orivon-out' })
-    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('node_modules\norivon-out/\n')
-    expect(ran.out).toContain(words.initIgnored('orivon-out'))
+    expect(configOf(root)).toMatchObject({ build: { command: 'ng build', output: 'dist/demo-app/browser' }, out: 'dist-orivon' })
+    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('node_modules\ndist-orivon/\n.orivon/\n')
+    expect(ran.out).toContain(words.initIgnored(['dist-orivon', '.orivon']))
+    const next = copyOf('next')
+    await init(next)
+    expect(configOf(next)).toMatchObject({ build: { command: 'next build', output: 'out' }, out: 'dist' })
   })
 
-  it('adds the output folder to a .gitignore the project has, once, and makes none the project lacks', async () => {
+  it('adds the out folder and .orivon to a .gitignore the project has, each once, and makes none the project lacks', async () => {
     const without = copyOf('vite')
     await init(without)
     expect(existsSync(join(without, '.gitignore'))).toBe(false)
     const plain = copyOf('vite')
     writeFileSync(join(plain, '.gitignore'), 'node_modules\ndist')
     const first = await init(plain)
-    expect(readFileSync(join(plain, '.gitignore'), 'utf8')).toBe('node_modules\ndist\nout/\n')
-    expect(first.out).toContain(words.initIgnored('out'))
+    expect(readFileSync(join(plain, '.gitignore'), 'utf8')).toBe('node_modules\ndist\n.orivon/\n')
+    expect(first.out).toContain(words.initIgnored(['.orivon']))
     const listed = copyOf('vite')
-    writeFileSync(join(listed, '.gitignore'), 'dist\n/out\n')
+    writeFileSync(join(listed, '.gitignore'), 'dist\n/.orivon\n')
     const second = await init(listed)
-    expect(readFileSync(join(listed, '.gitignore'), 'utf8')).toBe('dist\n/out\n')
-    expect(second.out).not.toContain(words.initIgnored('out'))
+    expect(readFileSync(join(listed, '.gitignore'), 'utf8')).toBe('dist\n/.orivon\n')
+    expect(second.out.some((line) => line.startsWith('added '))).toBe(false)
   })
 
-  it('changes no file of the project: it adds the two files and the line of .gitignore, nothing else', async () => {
+  it('changes no file of the project: it adds orivon.json and the lines of .gitignore, nothing else', async () => {
     for (const id of ['vite', 'next', 'sveltekit', 'angular']) {
       const root = copyOf(id)
       writeFileSync(join(root, '.gitignore'), 'node_modules\n')
       const before = snapshot(root)
       await init(root)
       const after = snapshot(root)
-      expect(Object.keys(after).filter((path) => before[path] === undefined).sort(), id).toEqual(['orivon-sdk.json', 'orivon.json'])
+      expect(Object.keys(after).filter((path) => before[path] === undefined).sort(), id).toEqual(['orivon.json'])
       expect(Object.keys(before).filter((path) => before[path] !== after[path]), id).toEqual(['.gitignore'])
     }
   })
@@ -190,12 +195,12 @@ describe('init in a project, with a framework it knows', () => {
     const scoped = temporary()
     writeFileSync(join(scoped, 'package.json'), JSON.stringify({ name: '@Acme/shop', version: '3.4.5', devDependencies: { vite: '1' } }))
     await init(scoped)
-    expect(json(scoped, 'orivon.json')).toMatchObject({ id: 'acme.shop', name: '@Acme/shop', version: '3.4.5' })
-    expect(rootFindings(json(scoped, 'orivon.json'))).toEqual([])
+    expect(composedOf(scoped)).toMatchObject({ id: 'acme.shop', name: '@Acme/shop', version: '3.4.5' })
+    expect(rootFindings(composedOf(scoped))).toEqual([])
     const odd = temporary()
     writeFileSync(join(odd, 'package.json'), JSON.stringify({ version: 'latest', devDependencies: { vite: '1' } }))
     await init(odd)
-    const manifest = json(odd, 'orivon.json')
+    const manifest = composedOf(odd)
     expect(manifest['version']).toBe('0.1.0')
     expect(String(manifest['id'])).toMatch(/^orivon-sdk-test-[a-z0-9]+$/i)
     expect(manifest['name']).toMatch(/^orivon-sdk-test-/)
@@ -224,7 +229,7 @@ describe('init in a project, with a framework it knows', () => {
     const root = copyOf('vite')
     const ran = await init(root, ['--output', 'build', '--build', 'npm run build', '--dev', 'npm run dev', '--dev-url', 'http://127.0.0.1:3100'])
     expect(ran.code).toBe(0)
-    expect(configOf(root)).toMatchObject({ build: { command: 'npm run build', output: 'build' }, dev: { command: 'npm run dev', url: 'http://127.0.0.1:3100', port: 4780 } })
+    expect(configOf(root)).toMatchObject({ build: { command: 'npm run build', output: 'build' }, start: { command: 'npm run dev', url: 'http://127.0.0.1:3100' }, port: 4780 })
   })
 })
 
@@ -233,13 +238,12 @@ describe('init in a project, with plain HTML', () => {
     const root = copyOf('plain')
     const ran = await init(root)
     expect(ran.code).toBe(0)
-    expect(readFileSync(join(root, 'orivon-sdk.json'), 'utf8')).toBe(`${JSON.stringify({ sdk: 1, site: 'public', out: 'out' }, null, 2)}\n`)
-    expect(existsSync(join(root, 'orivon.json'))).toBe(false)
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'plain', site: 'public' }, null, 2)}\n`)
     expect(json(root, 'public/.well-known/orivon.json')).toMatchObject({ orivonApiVersion: 0, name: 'plain-site', entry: 'index.html' })
-    expect(ran.out).toContain(words.initWroteSite(['orivon-sdk.json', 'public/.well-known/orivon.json']))
+    expect(ran.out).toContain(words.initWroteSite(['orivon.json', 'public/.well-known/orivon.json']))
     expect(ran.out.slice(-4)).toEqual(words.initNextSite(false))
     expect(words.initNextSite(false)).toEqual(['Next:', '  orivon-sdk hash', '  orivon-sdk check', '  orivon-sdk dev'])
-    expect(ran.out.some((line) => line.startsWith('build:') || line.startsWith('dev:'))).toBe(false)
+    expect(ran.out.some((line) => line.startsWith('build:') || line.startsWith('start:'))).toBe(false)
   })
 
   it('copies the five files of the visitor page into the site folder, says how to add the two tags to a page and the text first in its body, and edits no page', async () => {
@@ -251,7 +255,7 @@ describe('init in a project, with plain HTML', () => {
     for (const name of VISITOR_FILES) expect(readFileSync(join(root, 'public/orivon-gate', name)).equals(visitorBytes(name)), name).toBe(true)
     const after = snapshot(root)
     for (const page of ['public/index.html', 'public/style.css', 'package.json']) expect(after[page], page).toBe(before[page])
-    expect(Object.keys(after).filter((path) => !(path in before)).sort()).toEqual(['orivon-sdk.json', 'public/.well-known/orivon.json', ...VISITOR_FILES.map((name) => `public/orivon-gate/${name}`)].sort())
+    expect(Object.keys(after).filter((path) => !(path in before)).sort()).toEqual(['orivon.json', 'public/.well-known/orivon.json', ...VISITOR_FILES.map((name) => `public/orivon-gate/${name}`)].sort())
     const lines = words.initVisitorTags('public', visitorTags('', { mode: 'page' }))
     expect(lines[1]).toBe('  <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>')
     expect(ran.out.slice(ran.out.indexOf(words.initVisitorCopied('public/orivon-gate')))).toEqual([words.initVisitorCopied('public/orivon-gate'), ...lines, ...words.initNextSite(false)])
@@ -309,7 +313,7 @@ describe('init in a project, with plain HTML', () => {
     const ran = await init(root)
     expect(ran.code).toBe(1)
     expect(ran.out).toEqual([words.findingLine({ level: 'problem', file: 'public/.well-known/orivon.json', what: words.initFileExists })])
-    expect(existsSync(join(root, 'orivon-sdk.json'))).toBe(false)
+    expect(existsSync(join(root, 'orivon.json'))).toBe(false)
     expect(readFileSync(join(root, 'public', '.well-known', 'orivon.json'), 'utf8')).toBe('{"mine":true}\n')
   })
 
@@ -337,11 +341,11 @@ describe('init in a project, with a framework it does not know', () => {
     const ran = await init(root, ['--build', 'make site', '--output', 'web'])
     expect(ran.code).toBe(0)
     expect(ran.out[0]).toBe(words.initNoFramework)
-    expect(configOf(root)).toEqual({ sdk: 1, site: 'site', out: 'out', build: { command: 'make site', output: 'web' }, manifest: 'orivon.json' })
+    expect(configOf(root)).toEqual({ ...DEFAULT_SETTINGS, build: { command: 'make site', output: 'web' } })
     expect(ran.out.some((line) => line.startsWith('For a static site') || line.startsWith('Addresses') || line.startsWith('Routing'))).toBe(false)
     const served = copyOf('nothing')
     await init(served, ['--build', 'make site', '--output', 'web', '--dev', 'make serve', '--dev-url', 'http://localhost:4000'])
-    expect(configOf(served).dev).toEqual({ command: 'make serve', url: 'http://localhost:4000', port: 4780 })
+    expect(configOf(served).start).toEqual({ command: 'make serve', url: 'http://localhost:4000' })
   })
 
   it('wants the dev command and its address together, and an address on this computer, with or without a port', async () => {
@@ -350,11 +354,11 @@ describe('init in a project, with a framework it does not know', () => {
     expect((await init(root, ['--build', 'x', '--output', 'web', '--dev-url', 'http://localhost:4000'])).err).toEqual([words.usageError(words.initDevPair)])
     const remote = await init(root, ['--build', 'x', '--output', 'web', '--dev', 'serve', '--dev-url', 'http://example.com:4000'])
     expect(remote.code).toBe(1)
-    expect(remote.out).toEqual([words.findingLine({ level: 'problem', file: 'orivon-sdk.json', what: words.configDevUrl('http://example.com:4000') })])
-    expect(existsSync(join(root, 'orivon-sdk.json'))).toBe(false)
+    expect(remote.out).toEqual([words.findingLine({ level: 'problem', file: 'orivon.json', what: words.projectStartUrl('http://example.com:4000') })])
+    expect(existsSync(join(root, 'orivon.json'))).toBe(false)
     const noPort = await init(root, ['--build', 'x', '--output', 'web', '--dev', 'serve', '--dev-url', 'http://localhost'])
     expect(noPort.code).toBe(0)
-    expect(configOf(root).dev).toEqual({ command: 'serve', url: 'http://localhost', port: 4780 })
+    expect(configOf(root)).toMatchObject({ start: { command: 'serve', url: 'http://localhost' }, port: 4780 })
   })
 
   it('serves on 4780, or on the next free port of 4782 and 4783 when the dev server is on one of them, never on the dev server\'s own and never on 4781', async () => {
@@ -363,25 +367,25 @@ describe('init in a project, with a framework it does not know', () => {
       const root = copyOf('nothing')
       const ran = await init(root, ['--build', 'x', '--output', 'web', '--dev', 'serve', '--dev-url', url])
       expect([url, ran.code]).toEqual([url, 0])
-      expect([url, configOf(root).dev?.port]).toEqual([url, port])
+      expect([url, configOf(root).port]).toEqual([url, port])
       expect(ran.out).toContain(words.initDevServes(port))
     }
-    expect(words.initDevServes(4782)).toBe('orivon-sdk dev will serve the site for Orivon at http://127.0.0.1:4782')
+    expect(words.initDevServes(4782)).toBe('orivon-sdk start will serve the site for Orivon at http://127.0.0.1:4782')
   })
 
-  it('says where orivon-sdk dev serves right after the dev server\'s own line, and only when there is a dev server', async () => {
+  it('says where orivon-sdk start serves right after the dev server\'s own line, and only when there is a dev server', async () => {
     const root = copyOf('vite')
     const ran = await init(root)
     expect(ran.out.indexOf(words.initDevServes(4780))).toBe(ran.out.indexOf(words.initDevLine('vite', 'http://localhost:5173')) + 1)
     const plain = copyOf('plain')
-    expect((await init(plain)).out.some((line) => line.startsWith('orivon-sdk dev will serve'))).toBe(false)
+    expect((await init(plain)).out.some((line) => line.startsWith('orivon-sdk start will serve'))).toBe(false)
   })
 
   it('refuses a folder the config refuses, naming the config key, and writes nothing', async () => {
     const root = copyOf('nothing')
     const ran = await init(root, ['--build', 'x', '--output', 'node_modules/site'])
     expect(ran.code).toBe(1)
-    expect(ran.out).toEqual([words.findingLine({ level: 'problem', file: 'orivon-sdk.json', what: words.configOutputNodeModules('node_modules/site') })])
+    expect(ran.out).toEqual([words.findingLine({ level: 'problem', file: 'orivon.json', what: words.projectOutputNodeModules('node_modules/site') })])
     expect(existsSync(join(root, 'orivon.json'))).toBe(false)
   })
 
@@ -395,11 +399,11 @@ describe('init in a project, with a framework it does not know', () => {
       words.initPrompt(words.initAskDev, '')
     ])
     expect(configOf(root).build).toEqual({ command: 'make site', output: 'web' })
-    expect(configOf(root).dev).toBeUndefined()
+    expect(configOf(root).start).toBeUndefined()
     const served = copyOf('nothing')
     const second = await init(served, [], { answers: ['make site', 'web', 'make serve', 'http://localhost:4000'] })
     expect(second.questions.at(-1)).toBe(words.initPrompt(words.initAskDevUrl, ''))
-    expect(configOf(served).dev).toEqual({ command: 'make serve', url: 'http://localhost:4000', port: 4780 })
+    expect(configOf(served).start).toEqual({ command: 'make serve', url: 'http://localhost:4000' })
   })
 
   it('asks only what a flag did not answer, and asks again for a build command or a folder left empty', async () => {
@@ -432,8 +436,8 @@ describe('init in a project, with a framework it does not know', () => {
 })
 
 describe('init in a folder where it cannot or should not go on', () => {
-  it('refuses to overwrite the project file or the manifest source, and writes neither when one is there', async () => {
-    for (const taken of ['orivon-sdk.json', 'orivon.json']) {
+  it('refuses to overwrite orivon.json, and writes nothing when it is there', async () => {
+    for (const taken of ['orivon.json']) {
       const root = copyOf('vite')
       writeFileSync(join(root, taken), '{"mine":true}\n')
       const before = snapshot(root)
@@ -446,9 +450,9 @@ describe('init in a folder where it cannot or should not go on', () => {
 
   it('says the project file is there before it asks anything, so a second run is told so and not asked for answers', async () => {
     const root = copyOf('nothing')
-    writeFileSync(join(root, 'orivon-sdk.json'), '{"sdk":1}\n')
+    writeFileSync(join(root, 'orivon.json'), '{}\n')
     const ran = await init(root, [], { answers: [] })
-    expect(ran).toMatchObject({ code: 1, out: [words.findingLine({ level: 'problem', file: 'orivon-sdk.json', what: words.initFileExists })], questions: [] })
+    expect(ran).toMatchObject({ code: 1, out: [words.findingLine({ level: 'problem', file: 'orivon.json', what: words.initFileExists })], questions: [] })
   })
 
   it('says what it needs when the folder holds no package.json, and when the package.json cannot be read', async () => {

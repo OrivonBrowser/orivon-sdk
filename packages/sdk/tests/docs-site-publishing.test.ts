@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CarReader } from '@ipld/car'
 import { describe, expect, it, vi } from 'vitest'
-import { parseConfig } from '../src/config.ts'
+import { parseProjectText } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { ENV, handBuilt, pagesBuilt } from './build-support.ts'
 import { anchorsOf, section } from '../../../scripts/docs-site-support.ts'
@@ -44,27 +44,27 @@ describe('site-publishing.md, what pack prints and writes', () => {
     expect(await page()).toContain('the value `build` and `hash` print last, after `Bundle`')
   })
 
-  it('writes out/<id>-<version>.car and out/pack.json with the six keys the page names, for a folder `hash` declared', async () => {
+  it('writes .orivon/<id>-<version>.car and .orivon/pack.json with the six keys the page names, for a folder `hash` declared', async () => {
     const root = frozenCopy()
     const ran = await run(root, NO_KUBO, 'pack')
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(existsSync(join(root, 'out', 'com.example.frozen-1.0.0.car'))).toBe(true)
-    const keys = Object.keys(JSON.parse(readFileSync(join(root, 'out', 'pack.json'), 'utf8')) as object)
+    expect(existsSync(join(root, '.orivon', 'com.example.frozen-1.0.0.car'))).toBe(true)
+    const keys = Object.keys(JSON.parse(readFileSync(join(root, '.orivon', 'pack.json'), 'utf8')) as object)
     expect(keys).toEqual(['cid', 'car', 'bundleHash', 'files', 'bytes', 'sdk'])
     const text = await page()
-    expect(text).toContain('`<out>/<id>-<version>.car`')
+    expect(text).toContain('`.orivon/<id>-<version>.car`')
     expect(text).toContain('`cid`, `car`, `bundleHash`, `files`, `bytes` and `sdk`')
   })
 
   it('writes a CAR whose only root is the CID it printed, and the same CAR and CID for the same folder', async () => {
     const root = frozenCopy()
     const first = await run(root, NO_KUBO, 'pack')
-    const car = readFileSync(join(root, 'out', 'com.example.frozen-1.0.0.car'))
+    const car = readFileSync(join(root, '.orivon', 'com.example.frozen-1.0.0.car'))
     const reader = await CarReader.fromBytes(car)
     expect((await reader.getRoots()).map((cid) => cid.toString())).toEqual([printed(first.out).cid])
     const second = await run(root, NO_KUBO, 'pack')
     expect(printed(second.out)).toEqual(printed(first.out))
-    expect(readFileSync(join(root, 'out', 'com.example.frozen-1.0.0.car')).equals(car)).toBe(true)
+    expect(readFileSync(join(root, '.orivon', 'com.example.frozen-1.0.0.car')).equals(car)).toBe(true)
     expect(await page()).toContain('the same folder gives the same file and the same CID')
   })
 
@@ -100,7 +100,7 @@ describe('site-publishing.md, what pack prints and writes', () => {
 
 describe('site-publishing.md, the address of the visitor page', () => {
   const given = (address: string): { accepted: boolean, config: unknown } => {
-    const { config, findings } = parseConfig(JSON.stringify({ sdk: 1, build: { command: 'vite build', output: 'dist' }, gate: { address } }))
+    const { settings: config, findings } = parseProjectText(JSON.stringify({ build: { command: 'vite build', output: 'dist' }, gate: { address } }))
     return { accepted: findings.length === 0, config: config?.gate }
   }
 
@@ -111,7 +111,7 @@ describe('site-publishing.md, the address of the visitor page', () => {
 
   it('says so in the words the project file is refused with, and names the three forms and the two it refuses', async () => {
     const text = await page()
-    expect(words.configGateAddress('x')).toContain('must be a .eth name, ipfs://<name> or ipns://<name>, with nothing after the name')
+    expect(words.projectGateAddress('x')).toContain('must be a .eth name, ipfs://<name> or ipns://<name>, with nothing after the name')
     expect(text).toContain('a `.eth` name, `ipfs://<name>` or `ipns://<name>`, with nothing after the name')
     expect(text).toContain('An `https://` address, or a path after the name, makes the project file refused')
   })
@@ -195,7 +195,7 @@ describe('site-publishing.md, deep links in another browser', () => {
     expect(await hashOf({ 'index.html': entry, '_redirects': '/* /index.html 200\n' })).not.toBe(without)
     const root = handBuilt({ 'index.html': entry })
     expect((await run(root, ENV, 'build', '--no-run')).code).toBe(0)
-    expect(existsSync(join(root, 'out', 'site', '_redirects'))).toBe(false)
+    expect(existsSync(join(root, '.orivon', 'site', '_redirects'))).toBe(false)
   })
 })
 

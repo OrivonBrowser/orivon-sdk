@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Config } from '../src/config.ts'
+import { DEFAULT_SETTINGS } from '../src/project.ts'
+import type { ProjectSettings } from '../src/project.ts'
 import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL, isPlaceholderGit } from '../src/git-address.ts'
 import { addressesOf, buildListingDraft, gitFindings, grantsOf, pictureSources } from '../src/listing.ts'
 import type { DraftInput } from '../src/listing.ts'
@@ -11,8 +12,8 @@ const CID = 'bafybeifw6mcwovz5xt3mwlypdavypoevacb6hrtc3hxps2z3vq3q7r2gbq'
 const HASH = `sha256:${'ab'.repeat(32)}`
 const LISTING = { title: 'Acme names', description: 'Resolves .acme names.', git: 'https://github.com/acme-names/names.git', license: 'MIT' }
 
-function input (config: Partial<Config> = {}, manifest = goodManifest()): DraftInput {
-  return { config: { sdk: 1, site: 'site', out: 'out', listing: LISTING, ...config }, manifest, pack: { cid: CID, bundleHash: HASH }, interactionsId: 1, sdkVersion: '1.2.3' }
+function input (config: Partial<ProjectSettings> = {}, manifest = goodManifest()): DraftInput {
+  return { config: { ...DEFAULT_SETTINGS, site: 'site', listing: LISTING, ...config }, manifest, pack: { cid: CID, bundleHash: HASH }, interactionsId: 1, sdkVersion: '1.2.3' }
 }
 
 describe('grantsOf', () => {
@@ -163,8 +164,8 @@ describe('isPlaceholderGit', () => {
   })
 
   it('warns, naming the file and the address, for a project whose listing.git is one, and for no other', () => {
-    const config = (git?: string): Config => ({ sdk: 1, site: 'site', out: 'out', ...(git === undefined ? {} : { listing: { git } }) })
-    expect(gitFindings(config('https://example.com/replace-with-your-repository.git'))).toEqual([{ level: 'warning', file: 'orivon-sdk.json', what: words.gitPlaceholder('https://example.com/replace-with-your-repository.git') }])
+    const config = (git?: string): ProjectSettings => ({ ...DEFAULT_SETTINGS, site: 'site', ...(git === undefined ? {} : { listing: { git } }) })
+    expect(gitFindings(config('https://example.com/replace-with-your-repository.git'))).toEqual([{ level: 'warning', file: 'orivon.json', what: words.gitPlaceholder('https://example.com/replace-with-your-repository.git') }])
     expect(gitFindings(config(LISTING.git))).toEqual([])
     expect(gitFindings(config())).toEqual([])
   })
@@ -181,15 +182,15 @@ describe('isPlaceholderGit', () => {
 })
 
 describe('gitFindings for an ssh address', () => {
-  const config = (git: string): Config => ({ sdk: 1, site: 'site', out: 'out', listing: { git } })
+  const config = (git: string): ProjectSettings => ({ ...DEFAULT_SETTINGS, site: 'site', listing: { git } })
 
   it('warns that only someone the host knows can clone it, for the scp form and for an ssh URL', () => {
     for (const git of ['git@github.com:acme/names.git', 'ssh://git@github.com/acme/names.git', 'git+ssh://git@github.com/acme/names.git', 'github.com:acme/names.git'])
-      expect(gitFindings(config(git)), git).toEqual([{ level: 'warning', file: 'orivon-sdk.json', what: words.gitSsh(git) }])
+      expect(gitFindings(config(git)), git).toEqual([{ level: 'warning', file: 'orivon.json', what: words.gitSsh(git) }])
   })
 
   it('says the address is a placeholder, and no more, when an ssh address is also one', () => {
-    expect(gitFindings(config('git@example.org:acme/names.git'))).toEqual([{ level: 'warning', file: 'orivon-sdk.json', what: words.gitPlaceholder('git@example.org:acme/names.git') }])
+    expect(gitFindings(config('git@example.org:acme/names.git'))).toEqual([{ level: 'warning', file: 'orivon.json', what: words.gitPlaceholder('git@example.org:acme/names.git') }])
   })
 
   it('says nothing about an https address of a real host', () => {

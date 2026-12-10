@@ -10,7 +10,7 @@ browser calls when the person opens one. The package is `{{package}}`. Plain Jav
 | `site/pages.js` | the table: each name under `{{scheme}}://`, and its pages by path |
 | `site/protocol.js` | the three functions of `PROTOCOL_0_1`: `canonical`, `mount` and `read` |
 | `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `schemes`, `loadingScreen`, `net` and `onTheFly` |
-| `orivon-sdk.json` | the fields of the Store listing only you can write: `listing.git` first, then `description` and the rest |
+| `orivon.json` | the site folder and the Store listing's fields only you can write: `listing.git` first, then `description` and the rest |
 | `test/protocol.test.ts` | the assertions about your table |
 
 Leave `assets[]` and `site/.well-known/orivon-ddoc.json` alone: `orivon-sdk hash` writes them. `site/vendor/orivon-integration.js` is the
@@ -52,8 +52,8 @@ orivon-sdk check      # the manifest as the browser reads it
 orivon-sdk test       # the official vectors of PROTOCOL_0_1, run through the browser's own host
 orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
 orivon-sdk hash       # after an edit to anything under site/
-orivon-sdk pack       # out/{{package}}-<version>.car, the CID and the pkg-hash
-orivon-sdk listing    # out/listing.draft.json, judged by the Store's own reader
+orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
+orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
 `test/protocol.test.ts` runs with vitest and the SDK's test host. Set it up in this order:

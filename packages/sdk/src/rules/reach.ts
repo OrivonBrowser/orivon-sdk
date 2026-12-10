@@ -7,7 +7,7 @@ import { isVisitorFile } from '../bundle/visitor.ts'
 import { isBundled } from '../bundle/walk.ts'
 import { hint, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
-import type { Config } from '../config.ts'
+import type { ProjectSettings } from '../project.ts'
 import { DDOC_PATH, MANIFEST_PATH, fileName } from '../site.ts'
 import { MAX_ASSET_BYTES, MAX_BUNDLE_BYTES } from '../synced/bundle-hash.ts'
 import * as words from '../words.ts'
@@ -72,7 +72,7 @@ function rootFinding (readings: readonly FileReading[]): Finding[] {
  * wrote into the page is relative where no such `<base>` reaches it: the same loss, for the SDK's files. What `build` wrote (`pageReferences` leaves it out)
  * is the SDK's, not the page's own.
  */
-function entryFinding (readings: readonly FileReading[], config: Config, entry: string): Finding[] {
+function entryFinding (readings: readonly FileReading[], config: ProjectSettings, entry: string): Finding[] {
   const reading = config.build === undefined ? undefined : readings.find(({ file }) => file === entry)?.reading
   if (reading === undefined) return []
   const deciding = reading.deciding ?? []

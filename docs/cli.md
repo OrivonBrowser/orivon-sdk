@@ -5,12 +5,12 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | Command | Use it to | Writes |
 |---|---|---|
 | [`init`](#init) | Start a project from a template | The project folder |
-| [`build`](cli-site.md#build) | Build a framework's site | `<out>/site`, `<out>/build.json` |
+| [`build`](cli-site.md#build) | Build a framework's site | `<out>`, `.orivon/build.json` |
 | [`check`](#check) | Read the manifest as the browser does | Nothing |
 | [`doctor`](#doctor) | See what your computer is missing | Nothing |
 | [`hash`](#hash) | Declare the bundle and print its hash | `assets[]`, each module's `hash`, the ddoc |
-| [`pack`](#pack) | Build the CAR file, its CID and package hash | `<out>/<package>-<version>.car`, `<out>/pack.json` |
-| [`listing`](#listing) | Draft the Store listing | `<out>/listing.draft.json` |
+| [`pack`](#pack) | Build the CAR file, its CID and package hash | `.orivon/<package>-<version>.car`, `.orivon/pack.json` |
+| [`listing`](#listing) | Draft the Store listing | `.orivon/listing.draft.json` |
 | [`test`](#test) | Run the official vectors in Node | Nothing |
 | [`start`](#start) | Load the folder in Orivon, or proxy your dev server | What `hash` writes |
 | [`dev`](#dev) | The older name for `start` | What `hash` writes |
@@ -25,7 +25,7 @@ Where to look for more:
 
 - **Options.** An option takes its value as `--option value` or `--option=value`. A switch takes none.
 - **Usage errors.** An unknown command or option, a missing value, an unexpected argument or an option given twice is a usage error.
-- **`--config`.** A command that takes it reads `orivon-sdk.json` from the current folder, or from the path `--config` names: that file, or a folder that holds one. Folders it names are relative to that file.
+- **`--config`.** A command that takes it reads `orivon.json` from the current folder, or from the path `--config` names: that file, or the folder that holds it. Folders it names are relative to that file.
 - **Help.** `orivon-sdk help`, `--help` and `-h` (anywhere on the line) print the list and exit 0. No command at all prints it and exits 2.
 - **Version.** `orivon-sdk --version` and `-v` print this SDK's version and the Orivon it is synced to, such as `orivon-sdk 0.0.0 · Orivon at 53b541ee7 (no release)`, and exit 0.
 
@@ -55,7 +55,7 @@ orivon-sdk init <dir> --template <name> [--<question> <answer>]... [--yes]
 orivon-sdk init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]
 ```
 
-> add Orivon to the project in this folder: detect its framework and write orivon-sdk.json and orivon.json
+> add Orivon to the project in this folder: detect its framework and write orivon.json
 
 With no `<dir>` and no `--template`, in a folder that holds a `package.json`. It prints what the framework needs, edits no file the framework owns and never overwrites one (exit 1). A framework it does not know takes `--build` and `--output`, required without a terminal (exit 2). More: [templates.md](templates.md#init-in-a-project).
 
@@ -80,7 +80,7 @@ orivon-sdk doctor [--config <path>]
 
 > check this computer and this project folder
 
-- **Rows:** one per check. Node, whether Node runs a `.ts` file, git, Kubo, Orivon, Unpacked integrations and the synced Orivon. In a project folder also the project, its vendored runtime, its visitor page and the `out folder`, the folder `pack` and `listing` write to.
+- **Rows:** one per check. Node, whether Node runs a `.ts` file, git, Kubo, Orivon, Unpacked integrations and the synced Orivon. In a project folder also the project, its vendored runtime, its visitor page and the `working folder`, `.orivon/`, where `pack` and `listing` write.
 - **Finding Orivon:** through `ORIVON_APP`, the PATH or `ORIVON_MVP_ROOT`.
 - **Writes:** nothing.
 - **Exit 1:** only for a `fail` row.
@@ -106,7 +106,7 @@ orivon-sdk pack [--kubo] [--config <path>]
 
 > write the site folder as a CAR file and print its CID and pkg-hash
 
-- **Writes:** `<out>/<package>-<version>.car` and `<out>/pack.json`. It prints the CID and the package hash.
+- **Writes:** `.orivon/<package>-<version>.car` and `.orivon/pack.json`. It prints the CID and the package hash.
 - **`--kubo`:** also asks Kubo for the CID.
 - **Exit 1:** `hash --check` would fail, `check` finds a problem in the project (the line says to run it), or Kubo computes another CID (nothing is written).
 
@@ -118,7 +118,7 @@ orivon-sdk listing [--interactions-id <n>] [--config <path>]
 
 > write the Store listing draft for the packed bundle and say whether the Store's reader accepts it
 
-- **Writes:** `<out>/listing.draft.json`, from the manifest, `<out>/pack.json` and `listing` of the project file.
+- **Writes:** `.orivon/listing.draft.json`, from the manifest, `.orivon/pack.json` and `listing` of `orivon.json`.
 - **Exit 1:** `check` finds a problem in the project (the line says to run it), the Store's reader refuses the draft (the draft stays), or `pack.json` is of another state of the folder.
 
 ## `test`
@@ -156,23 +156,22 @@ orivon-sdk dev [--no-watch] [--recipe] [--no-run] [--config <path>]
 - **`--no-watch`:** exits after the steps.
 - **The steps** are for the Orivon `dev` targets. The one this SDK is synced to loads a folder: turn on "Unpacked integrations" in Settings > Developer, then press `Add folder...` in Integrations > Unpacked; for an older one `dev` prints the from-source steps instead.
 - **`--recipe`:** writes nothing and prints the from-source recipe in place of the steps. Orivon's ports tool takes the recipe as it is, saved as `apps/<id>/recipe.json` beside a copy (never a link) of your site folder at `apps/<id>/site/` ([getting-started.md](getting-started.md#if-your-orivon-cannot-load-a-folder), which lists its fields).
-- **`--no-run`:** starts nothing: a dev server you started is expected at `dev.url`, and Ctrl+C closes the proxy only. It is for a project with a `build` and a `dev` section ([site-dev.md](site-dev.md)); any other project is exit 2.
+- **`--no-run`:** starts nothing: a dev server you started is expected at `start.url`, and Ctrl+C closes the proxy only. It is for a project with a `build` and a `start` section ([site-dev.md](site-dev.md)); any other project is exit 2.
 
 ## The project file
 
-`orivon-sdk.json` holds the folders and the words only you can write:
+`orivon.json`, at the project's root, holds the SDK's settings and the manifest's keys, each optional:
 
 ```json
-{ "sdk": 1, "site": "site", "out": "out", "listing": { "git": "https://example.com/acme/names.git" } }
+{ "site": "site", "listing": { "git": "https://example.com/acme/names.git" } }
 ```
 
-- `sdk` is exactly `1`.
 - `site` is the folder holding `.well-known/orivon.json`.
-- `out` is where `pack` writes, and it must lie outside `site`.
+- `out` is where `build` writes the site (`dist`); `.orivon/` holds the SDK's own files.
 - `orivon` is optional and sets the default `--target`: a commit prefix that the compatibility table lists (or a release version, for an entry that records one: none does yet), or the newest entry when it is left out.
 - `listing` holds the fields of the Store listing that are yours.
-- `build`, `manifest`, `dev` and `gate` are for a site a build makes: [cli-site.md](cli-site.md#the-build-section).
-- A key not in that list is a problem.
+- `build`, `start`, `port`, `gate` and the manifest's keys (`name`, `capabilities`, all but `assets`) are for a site a build makes: [cli-site.md](cli-site.md#the-build-section).
+- Any other key is a problem, naming the key it resembles.
 
 The table of keys: the [package page](../packages/sdk/README.md).
 
@@ -183,7 +182,7 @@ The table of keys: the [package page](../packages/sdk/README.md).
 | An `https://` repository address, such as `https://github.com/acme/names.git` | Accepts it |
 | A placeholder: `replace-with-your-repository` anywhere in it (the templates' address), `example.com`, `example.net`, `example.org`, or a host ending in `.example`, `.invalid` or `.test` (and any host under `example.com`, `example.net` or `example.org`) | Warns; the listing draft is still written |
 | An ssh address, `git@github.com:acme/names.git` or `ssh://...`, which only someone the host knows can clone | Warns; the listing draft is still written |
-| Anything else: no address, a bare host, `http://` or `git://`, a local path, a space, a password in the address | A problem in `orivon-sdk.json`, from every command that reads it |
+| Anything else: no address, a bare host, `http://` or `git://`, a local path, a space, a password in the address | A problem in `orivon.json`, from every command that reads it |
 
 In Orivon's docs: [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/bundle-hash.md), how `hash` and `pack` identify a folder.
 

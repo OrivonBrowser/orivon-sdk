@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, relative, sep } from 'node:path'
-import type { Gate } from '../config.ts'
+import type { Gate } from '../project.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'

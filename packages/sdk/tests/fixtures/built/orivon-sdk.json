@@ -1,5 +1,0 @@
-{
-  "sdk": 1,
-  "build": { "command": "node make-site.mjs", "output": "dist" },
-  "gate": "off"
-}
