@@ -4,8 +4,10 @@
 //
 // Outside Orivon, in the top frame, with no remembered Continue, it keeps the site from starting and draws the page; after Continue
 // the site starts as it would have and a card in a corner offers Orivon. A page that cannot be held (a tag the parser did not write)
-// shows the card too. The site is never harmed by the gate: everything that is built is built before anything is held or inserted, and a
-// throw anywhere leaves the site loading as if the gate were absent.
+// shows the card too. In Orivon, a site whose tag says it waits for its permissions (`data-wait="grant"`) is held the same way while the tab
+// has no Node `process`, under a page that says so; the grant reloads the tab, and nothing on that page starts the site. The site is never
+// harmed by the gate: everything that is built is built before anything is held or inserted, and a throw anywhere leaves the site loading
+// as if the gate were absent.
 //
 // A site that carries the gate is never rebuilt, so this is a classic script: no import, no inline code or style, no markup written
 // as text, nothing left on the window, no request to any host. The two addresses it can reach are core.js's.
@@ -143,15 +145,17 @@
     const { WORDS } = core
     const config = core.configOf(tag.dataset)
     const memory = core.createMemory({ storage: () => window.sessionStorage, history: window.history, mount: core.mountOf(window.location, config) })
-    const mode = core.decide({ framed: core.isFramed(window), inOrivon: core.inOrivon(window), mode: config.mode, state: memory.read() })
+    const mode = core.decide({ framed: core.isFramed(window), inOrivon: core.inOrivon(window), mode: config.mode, state: memory.read(), wait: config.wait, node: typeof process !== 'undefined' })
     if (mode === 'none') return
+    /** Whether the page waits for the site's permissions in Orivon: it is held and drawn as the page is, and nothing starts the site but the grant's reload. */
+    const waits = mode === 'wait'
 
     const target = core.targetOf(window.location, config)
     const link = target === undefined ? undefined : core.linkFor(target)
-    const facts = { link, name: core.nameOf(target), phone: isPhone(), copied: false }
+    const facts = { link, name: core.nameOf(target), phone: isPhone(), copied: false, wait: waits }
     const asset = (file) => new URL(file, String(tag.src)).href
     /** Whether the page is what shows: a page that cannot be held shows the card. */
-    let isPage = mode === 'page'
+    let isPage = mode === 'page' || waits
     /** Whether the card can be closed for the tab's session; a card after Continue stays. */
     const closable = config.mode === 'card'
     let note = ''
@@ -162,7 +166,7 @@
     let closed = false
 
     const host = el('orivon-gate')
-    host.setAttribute('data-mode', mode)
+    host.setAttribute('data-mode', isPage ? 'page' : 'card')
     host.setAttribute('dir', 'ltr')
     host.setAttribute('lang', 'en')
     const root = host.attachShadow({ mode: 'open' })
@@ -281,7 +285,7 @@
 
     function render () {
       const view = core.viewOf(machine.state, facts)
-      ui.box.setAttribute('data-state', machine.state)
+      ui.box.setAttribute('data-state', waits ? 'wait' : machine.state)
       line.textContent = !isPage && machine.state === 'idle' ? WORDS.card : view.line
       hint.textContent = note !== '' ? note : view.hint
       const at = root.activeElement
@@ -313,7 +317,7 @@
       box.setAttribute('aria-labelledby', 'title')
       const brand = el('div', 'brand')
       brand.append(mark(36), el('span', 'word', 'Orivon'))
-      const heading = el('h1', 'title', WORDS.title)
+      const heading = el('h1', 'title', waits ? WORDS.waiting : WORDS.title)
       heading.setAttribute('id', 'title')
       heading.setAttribute('tabindex', '-1')
       const stack = el('div', 'stack')
@@ -367,10 +371,12 @@
     let ui = isPage ? buildPage() : buildCard()
     render()
 
-    // ---- Nothing above touched the document or the window. From here the site is held, and every step must end in the site starting. ----
+    // ---- Nothing above touched the document or the window. From here the site is held, and every step must end in the site starting, ----
+    // ---- but on the page that waits for the grant, which leaves that to the grant's reload. ----
 
     const how = isPage ? hold() : 'free'
-    if (how === 'refused') return
+    // A page that waits and cannot be held leaves the site to run, as if the gate were absent.
+    if (how === 'refused' || (waits && how !== 'held')) return
     held = how === 'held'
     if (isPage && !held) {
       // The site runs and cannot be held: it gets the card a site in card mode gets, which stays unless the visitor folds it.
@@ -383,10 +389,10 @@
      * Where the page cannot be shown, the site starts: Continue's choice is recorded and the document is loaded again, once, and only
      * where the choice was kept and this load is known not to be a reload that came back here. Otherwise (the choice is not kept, the load
      * is a reload, or the browser cannot say) a visitor who cannot be shown the page and cannot have the site started sees a blank page,
-     * which does less harm than a reload that never ends.
+     * which does less harm than a reload that never ends. A page that waits for the grant releases nothing: before it the site's code throws.
      */
     const release = () => {
-      if (!held || released) return
+      if (!held || released || waits) return
       released = true
       if (memory.write('continue') && reloaded() === false) window.location.reload()
     }

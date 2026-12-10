@@ -1,6 +1,7 @@
-// The Orivon gate, first of its two scripts. A visitor whose browser is not Orivon is shown a page in place of a Web3site. This
-// file holds everything that page decides and nothing that touches the page: what shows, the link that hands the address to
-// Orivon, the download address, the states, the words and what a tab remembers. The second script builds the page from these.
+// The Orivon gate, first of its two scripts. A visitor whose browser is not Orivon is shown a page in place of a Web3site, and in
+// Orivon a site that needs its permissions to run waits for them. This file holds everything that page decides and nothing that
+// touches the page: what shows, the link that hands the address to Orivon, the download address, the states, the words and what a
+// tab remembers. The second script builds the page from these.
 //
 // A site that carries the gate is never rebuilt, so this is a classic script: no import, no inline code, nothing left on the
 // window, no request to any host. It holds two fixed forms and nothing that moves with a release: the link
@@ -215,18 +216,22 @@
     try { return win.top !== win.self } catch (error) { return true }
   }
 
-  /** What a script tag's data attributes say: the mode (`page`, `card` or `off`), the declared address and the mount. */
+  /** What a script tag's data attributes say: the mode (`page`, `card` or `off`), the declared address and the mount, and `wait` where the site waits for its permissions in Orivon (`data-wait="grant"`). */
   function configOf (data) {
     const found = typeof data === 'object' && data !== null ? data : {}
-    return { mode: found.mode === 'card' || found.mode === 'off' ? found.mode : 'page', address: text(found.address), mount: text(found.mount) }
+    const config = { mode: found.mode === 'card' || found.mode === 'off' ? found.mode : 'page', address: text(found.address), mount: text(found.mount) }
+    return found.wait === 'grant' ? { ...config, wait: true } : config
   }
 
   /**
-   * What shows: nothing, the page or the card. `state` is what this tab's session remembers: `continue` once the visitor went on
-   * to the site, `closed` once a card was closed. Only Continue takes the page away; closing a card never does.
+   * What shows: nothing, the page, the card, or in Orivon the page that waits. `state` is what this tab's session remembers: `continue`
+   * once the visitor went on to the site, `closed` once a card was closed. Only Continue takes the page away; closing a card never does.
+   * In Orivon a site's tab has Node's `process` once the person has granted the site its permissions, and the grant reloads the tab: a
+   * site that waits for them (`wait`) waits while the page is known to have none (`node` is false).
    */
   function decide (facts) {
-    if (facts.framed || facts.inOrivon || facts.mode === 'off') return 'none'
+    if (facts.framed || facts.mode === 'off') return 'none'
+    if (facts.inOrivon) return facts.wait === true && facts.node === false ? 'wait' : 'none'
     if (facts.mode === 'card') return facts.state === 'closed' ? 'none' : 'card'
     return facts.state === 'continue' ? 'card' : 'page'
   }
@@ -306,20 +311,24 @@
     opening: 'Opening Orivon\u2026',
     opened: (name) => `Orivon is opening ${name === '' ? 'this Web3site' : name}. You can close this tab.`,
     notInstalled: 'Orivon is not installed. Starting the download\u2026',
-    unsure: 'Did Orivon open?'
+    unsure: 'Did Orivon open?',
+    waiting: 'This Web3site is waiting for its permissions',
+    needs: 'It needs them to run. If you declined them, reload this page to be asked again.'
   })
 
   /**
    * What the page shows in `state`: a heading, a line, a hint that goes before the download and the actions, each `open`, `again`,
    * `download`, `copy` or `continue` with its label and whether it is held down. `facts` is the `link` (undefined where there is
-   * none), the `name` of what is opening, `phone` (true on a phone or a tablet, which offers the download in place of Open in Orivon) and
-   * `copied` (true once the address was copied, where there is no link).
+   * none), the `name` of what is opening, `phone` (true on a phone or a tablet, which offers the download in place of Open in Orivon),
+   * `copied` (true once the address was copied, where there is no link) and `wait` (true for the page that waits for the grant in Orivon,
+   * which says so in any state and offers nothing to press).
    */
   function viewOf (state, facts) {
     const link = facts?.link
     const act = (id, label, disabled) => ({ id, label, disabled: disabled === true })
     const view = (hint, line, actions) => ({ heading: WORDS.title, line, hint, actions })
     const way = [act('download', WORDS.download), ...(link === undefined ? [] : [act('again', WORDS.again)]), act('continue', WORDS.continueShort)]
+    if (facts?.wait === true) return { heading: WORDS.waiting, line: WORDS.needs, hint: '', actions: [] }
     switch (state) {
       case 'opening': return view('', WORDS.opening, [...(link === undefined ? [] : [act('open', WORDS.open, true)]), act('continue', WORDS.continueShort)])
       case 'opened': return view(WORDS.nothing, WORDS.opened(text(facts?.name)), way)
