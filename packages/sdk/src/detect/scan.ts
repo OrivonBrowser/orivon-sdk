@@ -31,9 +31,12 @@ export interface ScannedImport { specifier: string, line: number, column: number
 
 export interface FileScan { uses: ScannedUse[], imports: ScannedImport[] }
 
+/** The bare names of built-ins that mean a package of the same name where the file stands, as a set answers. */
+export interface PackageNames { has: (specifier: string) => boolean }
+
 export interface ScanOptions {
-  /** The packages the project depends on: a bare `buffer` among them is that package, not Node's module. */
-  packages?: ReadonlySet<string>
+  /** The names that mean a package: a bare `buffer` among them is that package, not Node's module. */
+  packages?: PackageNames
   /** The literal a module of the project exports under `name`: a constant one import away. */
   imported?: (specifier: string, name: string) => Literal | undefined
 }
@@ -75,7 +78,7 @@ const MADE: Readonly<Record<string, string>> = {
 }
 
 /** The module a use names for a specifier: Node's without `node:` (`fs`, `fs/promises`), `electron` for each of Electron's, undefined for anything else. */
-export function moduleOf (specifier: string, packages: ReadonlySet<string>): string | undefined {
+export function moduleOf (specifier: string, packages: PackageNames): string | undefined {
   if (specifier.startsWith('node:')) return specifier.slice('node:'.length)
   if (ELECTRON.test(specifier)) return 'electron'
   return NODE_BUILTINS.has(specifier) && !specifier.startsWith('_') && !packages.has(specifier) ? specifier : undefined

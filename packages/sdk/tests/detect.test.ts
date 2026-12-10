@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { ENTRY_RULES } from '../src/detect/entries.ts'
 import { detect } from '../src/detect/index.ts'
 import { permissionsBlock } from '../src/detect/table.ts'
@@ -16,15 +16,21 @@ import * as words from '../src/words.ts'
 const FIXTURES = fileURLToPath(new URL('./fixtures/detect/', import.meta.url))
 const SRC = fileURLToPath(new URL('../src/', import.meta.url))
 
+const states: string[] = []
+afterAll(() => { for (const folder of states.splice(0)) rmSync(folder, { recursive: true, force: true }) })
+
+/** The project in `dir`, its state folder (where detection keeps its cache) in a new folder of its own, so a fixture's folder is never written. */
 function projectIn (dir: string, settings: Partial<ProjectSettings> = {}): Project {
   const packageFile = join(dir, 'package.json')
+  const stateDir = mkdtempSync(join(tmpdir(), 'orivon-detect-state-'))
+  states.push(stateDir)
   return {
     dir,
     file: null,
     settings: { detectPermissions: true, identifyAsElectron: true, port: 4780, out: 'dist', gate: 'page', ...settings },
     manifestSource: {},
     packageJson: existsSync(packageFile) ? JSON.parse(readFileSync(packageFile, 'utf8')) as Record<string, unknown> : null,
-    stateDir: join(dir, '.orivon'),
+    stateDir,
     outDir: join(dir, 'dist')
   }
 }

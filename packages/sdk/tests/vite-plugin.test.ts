@@ -42,6 +42,15 @@ describe('the plugin a Vite project builds with', () => {
     expect(words.adaptersUnmapped('node:cluster')).toBe("'node:cluster' is a Node builtin the Orivon shim has no module for")
   })
 
+  it('names the line of the project\'s file that loads such a built-in', () => {
+    const found: Finding[] = []
+    const site = folderOf({ 'src/main.js': "import fs from 'node:fs'\nconst later = () => import(\n  'node:cluster'\n)\n" })
+    const plugin = pluginFor({ shim, report: (finding) => { found.push(finding) } })
+    plugin.configResolved?.({ root: site })
+    expect(() => plugin.resolveId.call(undefined, 'node:cluster', join(site, 'src/main.js'), {})).toThrow(words.adaptersUnmapped('node:cluster'))
+    expect(found).toEqual([{ level: 'problem', file: 'src/main.js:3', what: words.adaptersUnmapped('node:cluster') }])
+  })
+
   it('leaves such a built-in alone in a package, and a bare name the project has a package for', () => {
     const plugin = orivon({ shim })
     const site = folderOf({ 'src/main.js': '', 'node_modules/punycode/package.json': '{ "name": "punycode" }' })

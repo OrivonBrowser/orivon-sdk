@@ -1,14 +1,17 @@
 // The plugin a Vite project is built with, and the one `orivon-sdk/vite` gives a developer who runs Vite themselves. It sends
 // every Node built-in and `electron` a page imports to the shim's compiled files, keeps those names out of Vite's dependency
 // optimizer so a pre-bundled package and the project's own code load the same module, gives each worker a plugin of its own,
-// and puts the shim's notice back into what a minified build writes. It is written against the shape of Vite's hooks, with no
-// import of Vite: the project's own Vite calls it.
-import { existsSync } from 'node:fs'
-import { dirname, join, relative, sep } from 'node:path'
+// and puts the shim's notice back into what a minified build writes. A built-in of the project's own code that the shim has
+// no module for stops it, named at the line that loads it. It is written against the shape of Vite's hooks, with no import
+// of Vite: the project's own Vite calls it.
+import { readFileSync } from 'node:fs'
+import { dirname, relative, sep } from 'node:path'
+import { loadsIn } from '../detect/loads.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { shimRoot } from '../shim-location.ts'
 import * as words from '../words.ts'
+import { meansPackage } from './builtin-or-package.ts'
 import { shimModules } from './shim-modules.ts'
 import type { ShimModules } from './shim-modules.ts'
 
@@ -77,12 +80,17 @@ function onServer (context: unknown, options: { ssr?: boolean | undefined } | un
   return environment?.config?.consumer === 'server'
 }
 
-/** Whether a package named `name` is installed where `importer` would find it. */
-function installed (name: string, importer: string): boolean {
-  for (let folder = dirname(importer); ; folder = dirname(folder)) {
-    if (existsSync(join(folder, 'node_modules', name, 'package.json'))) return true
-    if (dirname(folder) === folder) return false
+/** Where `importer` loads `source`: its file from `root`, and the line where the file can be read. */
+function placeOf (root: string, importer: string, source: string): string {
+  const file = importer.split('?')[0] as string
+  const shown = relative(root, file).split(sep).join('/')
+  let line: number | undefined
+  try {
+    line = loadsIn(readFileSync(file, 'utf8')).find((load) => load.specifier === source)?.line
+  } catch {
+    line = undefined
   }
+  return line === undefined ? shown : `${shown}:${String(line)}`
 }
 
 /** `code` with `notices` after it, and the line that names its source map still the last. */
@@ -108,9 +116,9 @@ function plugin (modules: ShimModules, settings: PluginSettings, inWorker: boole
       const file = modules.fileOf(source, server ? 'server' : 'page')
       if (file !== undefined) return file
       if (server || importer === undefined || !modules.isUnmapped(source) || IN_PACKAGE.test(importer)) return null
-      if (!source.startsWith('node:') && installed(source.split('/')[0] as string, importer)) return null
+      if (meansPackage(source, importer, (name) => modules.fileOf(name, 'page') !== undefined)) return null
       const sentence = words.adaptersUnmapped(source)
-      settings.report?.(problem(relative(root ?? dirname(importer), importer.split('?')[0] as string).split(sep).join('/'), sentence))
+      settings.report?.(problem(placeOf(root ?? dirname(importer), importer, source), sentence))
       throw new Error(sentence)
     },
     generateBundle (_options, bundle) {

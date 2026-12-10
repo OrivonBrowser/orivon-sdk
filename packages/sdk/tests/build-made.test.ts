@@ -79,7 +79,7 @@ describe.skipIf(!existsSync(VITE))('build in a project its framework builds', ()
     const root = viteProject({ ...FILES, 'src/main.js': "import cluster from 'node:cluster'\nconsole.log(cluster)\n" })
     const built = await run(root, env, 'build')
     expect(built.code).toBe(1)
-    expect(built.out).toContain("problem src/main.js: 'node:cluster' is a Node builtin the Orivon shim has no module for")
+    expect(built.out).toContain("problem src/main.js:1: 'node:cluster' is a Node builtin the Orivon shim has no module for")
     expect(existsSync(join(root, 'dist'))).toBe(false)
   }, 60_000)
 

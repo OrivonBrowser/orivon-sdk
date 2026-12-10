@@ -178,7 +178,9 @@ describe('what the Web3sites page says detection cannot see', () => {
 describe('the Electron example of the page', () => {
   it('declares no permission: the file the person picks is the permission, for that file alone', async () => {
     const dir = fileURLToPath(new URL('./fixtures/detect/react-electron/', import.meta.url))
-    const found = await detect({ ...(loadProject(dir).project as Project) })
+    const stateDir = mkdtempSync(join(tmpdir(), 'orivon-detect-page-state-'))
+    folders.push(stateDir)
+    const found = await detect({ ...(loadProject(dir).project as Project), stateDir })
     expect(found.rows).toEqual([])
     expect(found.warnings).toEqual([])
     expect(found.uses.filter((use) => use.member !== null).map((use) => `${use.module}.${use.member ?? ''}:${String(use.line)}`)).toEqual([
