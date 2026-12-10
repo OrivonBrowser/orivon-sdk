@@ -436,6 +436,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` through the Vite adapter is a production build whatever `NODE_ENV` the shell has. Vite reads the variable before its own mode, so a shell or a test runner that sets `test` got a
+  development bundle: React's, with its warnings, and not the site a production build gives. The adapter sets `production` for the build and puts the variable back as it was. `start` is not changed. `scripts/smoke-web3site.ts` no longer clears `NODE_ENV` for its commands, so the template smoke run under vitest proves it, and no longer names a build of its own
+  when `build` takes the framework alone from `orivon.json`; the frozen CID of both React templates is unchanged.
 - `orivon-sdk init` in a project of a framework the SDK builds itself, a Vite project and React, Vue and Svelte on it, writes `{"framework": ...}` and no `build` or `start`: `start` and `build`
   run that project through its own Vite, and a written `build` made it a project built by its commands, whose Node imports get no shim. A framework built by its commands (Next.js, Nuxt,
   SvelteKit, Astro, Angular and the rest) keeps its `build` and `start`, and so does a project given `--build`, `--output`, `--dev` or `--dev-url`. It still adds the out folder and `.orivon/` to

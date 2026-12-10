@@ -100,3 +100,18 @@ export function reactCopy (source: string, modules: string): string {
   }
   return root
 }
+
+/** Runs `task` with `NODE_ENV` as `value` (removed when `undefined`), the way a shell or a test runner gives it, and puts it back as it was. */
+export async function withNodeEnv<T> (value: string | undefined, task: () => Promise<T>): Promise<T> {
+  const was = process.env['NODE_ENV']
+  const put = (to: string | undefined): void => {
+    if (to === undefined) delete process.env['NODE_ENV']
+    else process.env['NODE_ENV'] = to
+  }
+  put(value)
+  try {
+    return await task()
+  } finally {
+    put(was)
+  }
+}

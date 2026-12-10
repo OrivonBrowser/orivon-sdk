@@ -9,7 +9,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { SDK_VERSION } from '../packages/sdk/src/version.ts'
-import { projectNoSite } from '../packages/sdk/src/words.ts'
 import { REPO_ROOT } from './lib.ts'
 
 const CLI = join(REPO_ROOT, 'packages', 'sdk', 'src', 'cli.ts')
@@ -19,8 +18,6 @@ const PROJECT = 'web3site'
 const STAND_IN = 'orivon-sdk'
 /** What `npm install` is told: the cache first, and no audit, funding note or update check, which reach the network. */
 const NPM_QUIET = { npm_config_prefer_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false', npm_config_update_notifier: 'false' }
-/** The build `orivon.json` names while `build` takes no framework from it alone: the template's own Vite. */
-const VITE_BUILD = { command: 'vite build', output: 'dist' }
 
 /** The part of the SDK's own detection the smoke reads: loaded by its path, since the SDK's sources are not of this program. */
 interface Detecting {
@@ -80,10 +77,9 @@ function metaOf (name: string): Meta {
   return { framework: raw.framework, lang: raw.lang, page: raw.page, ...(raw.smoke?.cid === undefined || raw.smoke.cid === '' ? {} : { cid: raw.smoke.cid }) }
 }
 
-/** The environment a developer's shell gives: no `NODE_ENV`, which a test runner sets and which makes Vite bundle React's development build. */
+/** The environment of every command: this process's own, `NODE_ENV` as a test runner sets it (`test`) among it, since `build` makes a production build whatever it holds. */
 function shellEnv (): NodeJS.ProcessEnv {
-  const { NODE_ENV: _test, ...env } = process.env
-  return { ...env, ...NPM_QUIET, NODE_OPTIONS: '' }
+  return { ...process.env, ...NPM_QUIET, NODE_OPTIONS: '' }
 }
 
 function run (cwd: string, argv: string[]): { status: number | null, text: string } {
@@ -100,15 +96,10 @@ function versionsOf (text: string): Record<string, string> {
   return Object.fromEntries(Object.entries(lock.packages ?? {}).filter(([path]) => path.startsWith('node_modules/') && path !== `node_modules/${STAND_IN}`).map(([path, entry]) => [path, entry.version ?? '']))
 }
 
-/** `build` as a developer runs it; while `build` reads no framework from `orivon.json` alone, again with the template's own Vite named there. */
+/** `build` as a developer runs it. */
 function build (project: string): string | undefined {
-  const first = run(project, ['build'])
-  if (first.status === 0) return undefined
-  if (!first.text.includes(projectNoSite)) return ended(['build'], first.status, first.text)
-  const file = join(project, 'orivon.json')
-  writeFileSync(file, `${JSON.stringify({ ...(JSON.parse(readFileSync(file, 'utf8')) as object), build: VITE_BUILD }, null, 2)}\n`)
-  const second = run(project, ['build'])
-  return second.status === 0 ? undefined : ended(['build'], second.status, second.text)
+  const built = run(project, ['build'])
+  return built.status === 0 ? undefined : ended(['build'], built.status, built.text)
 }
 
 /** The page's first example in the page file of the project: it type-checks in TypeScript, builds, and detection finds its server. */
