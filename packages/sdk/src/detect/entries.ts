@@ -5,10 +5,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { readPage } from '../bundle/page-read.ts'
-import { listProject } from '../commands/init-site.ts'
-import { detect as frameworkOf } from '../framework-detect.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
 import type { Framework } from '../frameworks.ts'
+import { frameworkOf } from '../project.ts'
 import type { Project } from '../project.ts'
 import type { ScannedUse } from './scan.ts'
 import type { Use } from './types.ts'
@@ -60,12 +59,8 @@ const SKIPPED = new Set(['node_modules'])
 const SCRIPT_TYPE = /^(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script)$/i
 const OTHER_HOST = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
 
-/** The framework `orivon.json` names, else the one the folder shows. */
-function frameworkIdOf (project: Project): string | undefined {
-  if (project.settings.framework !== undefined) return project.settings.framework
-  const found = frameworkOf(listProject(project.dir), project.packageJson ?? {})
-  return found === 'unknown' ? undefined : found.id
-}
+/** The framework whose entries are read: the one `frameworkOf` gives, which decides how `start` and `build` make the project, and `html` for a project that names a folder of files in `site`. */
+const entriesFrameworkOf = (project: Project): string | undefined => frameworkOf(project) ?? (project.settings.site === undefined ? undefined : 'html')
 
 /** The line of `text` that first holds `needle`, from 1; 1 when none does. */
 const lineOf = (text: string, needle: string): number => Math.max(1, text.split('\n').findIndex((line) => line.includes(needle)) + 1)
@@ -138,7 +133,7 @@ function siteFolder (project: Project): string | undefined {
 
 /** The entries of `project`, by its framework's row; none for a framework whose entries are not read, which is then named. */
 export function entriesOf (project: Project): Entries {
-  const id = frameworkIdOf(project)
+  const id = entriesFrameworkOf(project)
   const rule = id === undefined ? null : ENTRY_RULES[id] ?? null
   if (rule === null) {
     const row = FRAMEWORKS.find((framework) => framework.id === id)

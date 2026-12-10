@@ -6,7 +6,7 @@
 // Svelte on it) gets `"framework"` alone, and one built by its commands gets its `build` and `start` beside it. It edits no file
 // the framework owns: what it writes is new, and the only lines it adds to an existing file are the out folder and `.orivon/` in
 // `.gitignore`.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { Parsed } from '../args.ts'
 import { VISITOR_FOLDER, visitorFolderTaken, visitorTags, writeVisitorFiles } from '../bundle/visitor.ts'
@@ -16,6 +16,7 @@ import type { Fields } from '../findings.ts'
 import type { Framework } from '../frameworks.ts'
 import type { Io } from '../main.ts'
 import { DEFAULT_SETTINGS, makingOf, parseProjectText } from '../project.ts'
+import { listProject } from '../project-files.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
 import { USUAL_BUILD, USUAL_DEV, packageManagerOf, runScript, scriptRunning } from '../project-scripts.ts'
 import type { PackageManager } from '../project-scripts.ts'
@@ -35,22 +36,8 @@ const VITE_LIBRARIES = ['react', 'vue', 'svelte'] as const
 
 const PACKAGE_FILE = 'package.json'
 const INDEX_PAGE = 'index.html'
-const SKIPPED_FOLDERS = ['node_modules']
 /** The name `orivon.json` gives a folder of pages. */
 const PAGES = 'html'
-
-/** The names in `root`, and the names inside each folder of it, as forward-slash paths: enough to tell a framework by its config files and a site by its index page. */
-export function listProject (root: string): string[] {
-  const found: string[] = []
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory()) {
-      found.push(entry.name)
-    } else if (!entry.name.startsWith('.') && !SKIPPED_FOLDERS.includes(entry.name)) {
-      for (const inner of readdirSync(join(root, entry.name), { withFileTypes: true })) if (!inner.isDirectory()) found.push(`${entry.name}/${inner.name}`)
-    }
-  }
-  return found.sort()
-}
 
 /** The parsed package.json of the project at `root`, or why it is not one. */
 export function readPackage (root: string): { pkg: Fields } | { reason: string, missing: boolean } {

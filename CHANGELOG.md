@@ -436,6 +436,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `listProject`, the names in a project folder and in each folder of it, is defined once, in `src/project-files.ts`, and `init` and the detection of permissions import it from there. The detection of permissions
+  reads `framework` as `start` and `build` do (`frameworkOf`): the name `orivon.json` gives, else the one the folder shows, and a folder of pages only when the project has an `orivon.json` and a page at its
+  root. A folder with no `orivon.json` is no longer read as pages by `detect`, and a project whose `orivon.json` names no framework reads the pages of a folder only when `site` names it.
 - `build` through the Vite adapter is a production build whatever `NODE_ENV` the shell has. Vite reads the variable before its own mode, so a shell or a test runner that sets `test` got a
   development bundle: React's, with its warnings, and not the site a production build gives. The adapter sets `production` for the build and puts the variable back as it was. `start` is not changed. `scripts/smoke-web3site.ts` no longer clears `NODE_ENV` for its commands, so the template smoke run under vitest proves it, and no longer names a build of its own
   when `build` takes the framework alone from `orivon.json`; the frozen CID of both React templates is unchanged.
