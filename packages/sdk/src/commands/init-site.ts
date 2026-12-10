@@ -152,7 +152,7 @@ function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], fact
 const frameworkName = (row: Framework, pkg: Fields): string => (row.id === 'vite' ? VITE_LIBRARIES.find((library) => hasDependency(pkg, library)) : undefined) ?? row.id
 
 /** What `init` does with an Electron app (`init-electron.ts`): the exit code, or undefined for a project that is not one. */
-function electronApp (root: string, pkg: Fields, files: readonly string[], io: Io): number | undefined {
+function electronApp (root: string, pkg: Fields, files: readonly string[], io: Io): Promise<number> | undefined {
   return initElectron(root, pkg, files, io)
 }
 
