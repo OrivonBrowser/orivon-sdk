@@ -437,7 +437,7 @@ describe('site-policy.md, what no tool says, and what runs', () => {
     expect(opening).toBe("For a developer whose Web3site is made by a framework's own build, this page says what `orivon-sdk dev` runs for it, what it prints, what it does not protect and what no tool says of a page that runs.")
     expect(text.indexOf('\n## What no tool says\n')).toBeGreaterThan(text.indexOf('- **No `dev` section** in a project with a build'))
     expect(text.indexOf('\n## What no tool says\n')).toBeLessThan(text.indexOf('\n---\n'))
-    expect([...text.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual(['What no tool says'])
+    expect([...text.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual(['A project started through its framework', 'What no tool says'])
     expect(text).toContain('Previous: [<- The commands of a site](cli-site.md) · See also: [The policy a page runs under](site-policy.md#the-policy)')
     expect(anchorsOf(await page('site-policy'))).toContain('the-policy')
   })

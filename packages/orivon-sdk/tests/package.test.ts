@@ -89,6 +89,12 @@ describe('the import', () => {
     expect(Object.keys(ours as object).sort()).toEqual(Object.keys(adapter as object).sort())
     for (const key of Object.keys(adapter as object)) expect((ours as Record<string, unknown>)[key], key).toBe((adapter as Record<string, unknown>)[key])
   })
+
+  it('gives the Vite plugin from ./vite, beside the adapter that adds it', async () => {
+    const vite = await import('../vite.js') as Record<string, unknown>
+    expect(Object.keys(vite).sort()).toEqual(['orivon', 'viteAdapter'])
+    expect(typeof vite['orivon']).toBe('function')
+  })
 })
 
 /** What plain Node (no bundler, no test runner) answers from inside the package, which names itself by its own specifiers. */

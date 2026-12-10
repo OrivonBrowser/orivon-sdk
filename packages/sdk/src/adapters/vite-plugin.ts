@@ -27,9 +27,14 @@ interface ViteConfig {
   worker?: { plugins?: unknown }
 }
 
+/** A plugin as far as a list of them is typed here: the project's own worker plugins are passed on as they are. */
+interface Named {
+  name: string
+}
+
 interface ConfigPatch {
   optimizeDeps: { exclude: string[] }
-  worker: { plugins: () => unknown[] }
+  worker: { plugins: () => Named[] }
 }
 
 /** One file of what Vite is about to write. */
@@ -45,7 +50,7 @@ export interface OrivonPlugin {
   enforce: 'pre'
   config?: (config: ViteConfig) => Promise<ConfigPatch | undefined>
   configResolved?: (config: { root: string }) => void
-  resolveId: (this: unknown, source: string, importer: string | undefined, options?: { ssr?: boolean }) => string | null
+  resolveId: (this: unknown, source: string, importer: string | undefined, options?: { ssr?: boolean | undefined }) => string | null
   generateBundle: (this: unknown, options: unknown, bundle: Record<string, Written>) => void
 }
 
@@ -66,7 +71,7 @@ async function flat (plugins: unknown): Promise<unknown[]> {
 const isNamed = (plugin: unknown): boolean => (plugin as { name?: unknown }).name === NAME
 
 /** Whether the code that asks runs on a server: an SSR build or an environment Node runs. */
-function onServer (context: unknown, options: { ssr?: boolean } | undefined): boolean {
+function onServer (context: unknown, options: { ssr?: boolean | undefined } | undefined): boolean {
   if (options?.ssr === true) return true
   const environment = (context as { environment?: { config?: { consumer?: unknown } } } | undefined)?.environment
   return environment?.config?.consumer === 'server'
@@ -126,7 +131,7 @@ function plugin (modules: ShimModules, settings: PluginSettings, inWorker: boole
     const before = config.worker?.plugins
     return {
       optimizeDeps: { exclude: [...modules.specifiers] },
-      worker: { plugins: () => [...(typeof before === 'function' ? before() as unknown[] : []), plugin(modules, settings, true)] }
+      worker: { plugins: () => [...(typeof before === 'function' ? before() as Named[] : []), plugin(modules, settings, true)] }
     }
   }
   return own

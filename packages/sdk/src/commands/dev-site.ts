@@ -4,6 +4,7 @@
 // any other is started by the adapter of its framework, with the Permissions block printed first and again when an edit changes
 // it. It says the one address to open, and ends everything on Ctrl+C, or when the command's dev server ends.
 import { watch } from 'node:fs'
+import { sep } from 'node:path'
 import { failureFindings } from '../adapters/failure.ts'
 import { adapterFor } from '../adapters/index.ts'
 import type { Adapter } from '../adapters/types.ts'
@@ -131,6 +132,7 @@ function aborted (signal: AbortSignal): Promise<void> {
  */
 function watchProject (project: Project, quietMs: number, changed: () => Promise<void>, say: (line: string) => void): () => void {
   const unread = [...UNREAD_FOLDERS, project.settings.out]
+  const isUnread = (name: string): boolean => unread.some((folder) => name === folder || name.startsWith(`${folder}/`))
   let timer: NodeJS.Timeout | undefined
   let running = false
   let again = false
@@ -148,8 +150,7 @@ function watchProject (project: Project, quietMs: number, changed: () => Promise
   }
   try {
     const watcher = watch(project.dir, { recursive: true }, (_event, name) => {
-      const first = typeof name === 'string' ? name.split(/[\\/]/)[0] as string : ''
-      if (unread.includes(first)) return
+      if (typeof name === 'string' && isUnread(name.split(sep).join('/'))) return
       clearTimeout(timer)
       timer = setTimeout(() => { void settle() }, quietMs)
     })
@@ -197,7 +198,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
     try {
       const adapter = options.adapter ?? await adapterFor(project)
       const started = await adapter.start({ project, mode: 'start', shim: shimRoot(io.env), log: (line) => { io.out(line) } })
-      closing.push(started.close)
+      closing.push(() => started.close())
       upstream = started.upstream
     } catch (error) {
       say(failureFindings(error).map(words.findingLine))
@@ -212,7 +213,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
       io.out(words.findingLine(problem(file, failed.code === 'EADDRINUSE' ? words.devPortInUse(wanted) : words.devListenFailed(wanted, failed.message))))
       return 1
     }
-    closing.push(proxy.close)
+    closing.push(() => proxy.close())
     options.listening?.({ port: proxy.port })
     io.out(words.startReady(`http://${LOOPBACK}:${String(proxy.port)}`))
     closing.push(watchProject(project, options.quietMs ?? QUIET_MS, async () => {
@@ -254,6 +255,7 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
   }
   const detected = await detectionOf(project.project)
   const source = sourceOf(project.project, detected)
+  for (const line of siteReport(detected)) io.out(line)
   for (const finding of source.findings) io.out(words.findingLine(finding))
   if (source.source === undefined) return 1
   const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }
