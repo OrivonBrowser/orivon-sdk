@@ -45,10 +45,10 @@ Synced from Orivon at 7b536ff42 (no release)
 <tr>
 <td valign="top">
 
-### 📦 Eleven templates
+### 📦 Fifteen templates
 
-A working project for each common kind of integration, and three for a Web3site: plain pages, and React in TypeScript or
-JavaScript. All MIT. You never start from zero.
+A working project for each common kind of integration, and seven for a Web3site: plain pages, and React, Vue or Svelte in
+TypeScript or JavaScript. All MIT.
 
 </td>
 <td valign="top">
@@ -126,10 +126,16 @@ flowchart LR
 | `search` | A search engine for the address bar, as data |
 | `component-rust` | A `NAMES_0_3` resolver in Rust, built to a WebAssembly component |
 | `site` | A Web3site with no build: one page that saves a note in the site's private storage |
-| `web3site-react` | A Web3site in React and TypeScript on Vite |
-| `web3site-react-js` | The same in JavaScript |
 
-`orivon-sdk init <folder> --template <name>` writes one. [Templates](docs/templates.md) says what each needs;
+A Web3site built by Vite:
+
+| Framework | TypeScript | JavaScript |
+|---|---|---|
+| React | `web3site-react` | `web3site-react-js` |
+| Vue | `web3site-vue` | `web3site-vue-js` |
+| Svelte | `web3site-svelte` | `web3site-svelte-js` |
+
+`orivon-sdk init` writes one: [Templates](docs/templates.md) says how, and what each needs;
 [types and codes](docs/types-and-codes.md) lists every integration type, templated or not.
 
 ## Documentation
@@ -142,12 +148,12 @@ These are the twenty-five developer pages, each true for the Orivon named at the
 | | [Templates](docs/templates.md) | Pick a starting point |
 | | [Getting started with a site](docs/site-getting-started.md) | Go from a framework project to a site open in Orivon |
 | **Write** | [The manifest](docs/manifest.md) | Know which fields of `orivon.json` you write and which the SDK writes |
-| | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, which capabilities a page asks for and how `@orivon/site` follows them |
+| | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, what a page asks for and how `@orivon/site` follows it |
 | | [Types and codes](docs/types-and-codes.md) | See every integration type and official code |
 | | [Name resolvers](docs/name-resolvers.md) | Know what the browser keeps of a resolver's answer |
 | | [Own codes](docs/own-codes.md) | Define a code of your own, end to end |
 | | [Hosting](docs/hosting.md) | Choose page, component or data, and what each cannot do |
-| | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for an address of an installed site |
+| | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for each address of a site |
 | **Test** | [Testing](docs/testing.md) | Run the official test vectors in Node |
 | | [Debugging](docs/debugging.md) | Read the browser's log lines and `orivon://report` |
 | | [Checking a site](docs/site-checking.md), [what a page runs](docs/site-policy.md) | Read what `check` says of a site and fix it |
@@ -168,13 +174,13 @@ These are the twenty-five developer pages, each true for the Orivon named at the
 |---|---|
 | [Orivon's README](https://github.com/OrivonBrowser/orivon-mvp#readme) | What Orivon is, and how to run it |
 | [Architecture][o-arch] | How Orivon's pieces fit, in five minutes |
-| [Integrations][o-int] | The rules for integration types, entries and grants, which these pages follow |
+| [Integrations][o-int] | The rules for integration types, entries and grants |
 | [Integration hosting][o-host] | How a page, a component and data are hosted and sealed |
 | [Bundle hash][o-hash] | How a bundle is hashed, and the file names it may not hold |
 | [Standard modules][o-std] | What an official code is, and where its boundary sits |
 | [Web3 Score providers][o-score] | What a provider rates, and how a level caps a page |
 | [The capability API][o-api] | Every `orivon.*` member, as TypeScript types |
-| [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Real apps ported to Orivon, as examples |
+| [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Real apps ported to Orivon |
 
 [o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/ARCHITECTURE.md
 [o-int]: https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/integrations.md
