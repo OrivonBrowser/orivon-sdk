@@ -1,0 +1,251 @@
+<Variant framework="react" file="src/App.tsx">
+
+```tsx
+import { useEffect, useState } from 'react'
+import http from 'node:http'
+// highlight-next-line
+import { readFile, writeFile } from 'node:fs/promises'
+
+export default function App() {
+  const [url, setUrl] = useState('')
+  const [note, setNote] = useState('')
+
+  useEffect(() => {
+    const server = http.createServer(async (_request, response) => {
+      // highlight-next-line
+      const saved = await readFile('note.txt', 'utf8').catch(() => 'Empty')
+      response.end(saved)
+    })
+    server.listen(8080, '127.0.0.1', () => setUrl('http://127.0.0.1:8080'))
+
+    return () => {
+      server.close()
+    }
+  }, [])
+
+  return (
+    <>
+      <textarea
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+      />
+      {/* highlight-next-line */}
+      <button onClick={() => writeFile('note.txt', note)}>Save</button>
+      {url && (
+        <p>
+          Open <a href={url} target="_blank">{url}</a> to read your note.
+        </p>
+      )}
+    </>
+  )
+}
+```
+
+</Variant>
+
+<Variant framework="next" file="app/page.tsx">
+
+```tsx
+'use client'
+
+import { useEffect, useState } from 'react'
+import http from 'node:http'
+// highlight-next-line
+import { readFile, writeFile } from 'node:fs/promises'
+
+export default function Page() {
+  const [url, setUrl] = useState('')
+  const [note, setNote] = useState('')
+
+  useEffect(() => {
+    const server = http.createServer(async (_request, response) => {
+      // highlight-next-line
+      const saved = await readFile('note.txt', 'utf8').catch(() => 'Empty')
+      response.end(saved)
+    })
+    server.listen(8080, '127.0.0.1', () => setUrl('http://127.0.0.1:8080'))
+
+    return () => {
+      server.close()
+    }
+  }, [])
+
+  return (
+    <>
+      <textarea
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+      />
+      {/* highlight-next-line */}
+      <button onClick={() => writeFile('note.txt', note)}>Save</button>
+      {url && (
+        <p>
+          Open <a href={url} target="_blank">{url}</a> to read your note.
+        </p>
+      )}
+    </>
+  )
+}
+```
+
+</Variant>
+
+<Variant framework="vue" lang="ts" file="src/App.vue">
+
+```html
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue'
+import http from 'node:http'
+// highlight-next-line
+import { readFile, writeFile } from 'node:fs/promises'
+
+const url = ref('')
+const note = ref('')
+
+const server = http.createServer(async (_request, response) => {
+  // highlight-next-line
+  const saved = await readFile('note.txt', 'utf8').catch(() => 'Empty')
+  response.end(saved)
+})
+
+onMounted(() => {
+  server.listen(8080, '127.0.0.1', () => {
+    url.value = 'http://127.0.0.1:8080'
+  })
+})
+
+onUnmounted(() => {
+  server.close()
+})
+</script>
+
+<template>
+  <textarea v-model="note" />
+  <!-- highlight-next-line -->
+  <button @click="writeFile('note.txt', note)">Save</button>
+  <p v-if="url">
+    Open <a :href="url" target="_blank">{{ url }}</a> to read your note.
+  </p>
+</template>
+```
+
+</Variant>
+
+<Variant framework="vue" lang="js" file="src/App.vue">
+
+```html
+<script setup>
+import { onMounted, onUnmounted, ref } from 'vue'
+import http from 'node:http'
+// highlight-next-line
+import { readFile, writeFile } from 'node:fs/promises'
+
+const url = ref('')
+const note = ref('')
+
+const server = http.createServer(async (_request, response) => {
+  // highlight-next-line
+  const saved = await readFile('note.txt', 'utf8').catch(() => 'Empty')
+  response.end(saved)
+})
+
+onMounted(() => {
+  server.listen(8080, '127.0.0.1', () => {
+    url.value = 'http://127.0.0.1:8080'
+  })
+})
+
+onUnmounted(() => {
+  server.close()
+})
+</script>
+
+<template>
+  <textarea v-model="note" />
+  <!-- highlight-next-line -->
+  <button @click="writeFile('note.txt', note)">Save</button>
+  <p v-if="url">
+    Open <a :href="url" target="_blank">{{ url }}</a> to read your note.
+  </p>
+</template>
+```
+
+</Variant>
+
+<Variant framework="svelte" lang="ts" file="src/App.svelte">
+
+```html
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import http from 'node:http'
+  // highlight-next-line
+  import { readFile, writeFile } from 'node:fs/promises'
+
+  let url = $state('')
+  let note = $state('')
+
+  onMount(() => {
+    const server = http.createServer(async (_request, response) => {
+      // highlight-next-line
+      const saved = await readFile('note.txt', 'utf8').catch(() => 'Empty')
+      response.end(saved)
+    })
+    server.listen(8080, '127.0.0.1', () => {
+      url = 'http://127.0.0.1:8080'
+    })
+
+    return () => server.close()
+  })
+</script>
+
+<textarea bind:value={note}></textarea>
+<!-- highlight-next-line -->
+<button onclick={() => writeFile('note.txt', note)}>Save</button>
+
+{#if url}
+  <p>
+    Open <a href={url} target="_blank">{url}</a> to read your note.
+  </p>
+{/if}
+```
+
+</Variant>
+
+<Variant framework="svelte" lang="js" file="src/App.svelte">
+
+```html
+<script>
+  import { onMount } from 'svelte'
+  import http from 'node:http'
+  // highlight-next-line
+  import { readFile, writeFile } from 'node:fs/promises'
+
+  let url = $state('')
+  let note = $state('')
+
+  onMount(() => {
+    const server = http.createServer(async (_request, response) => {
+      // highlight-next-line
+      const saved = await readFile('note.txt', 'utf8').catch(() => 'Empty')
+      response.end(saved)
+    })
+    server.listen(8080, '127.0.0.1', () => {
+      url = 'http://127.0.0.1:8080'
+    })
+
+    return () => server.close()
+  })
+</script>
+
+<textarea bind:value={note}></textarea>
+<!-- highlight-next-line -->
+<button onclick={() => writeFile('note.txt', note)}>Save</button>
+
+{#if url}
+  <p>
+    Open <a href={url} target="_blank">{url}</a> to read your note.
+  </p>
+{/if}
+```
+
+</Variant>

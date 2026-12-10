@@ -17,10 +17,12 @@ describe('checkPublished', () => {
     expect(found).toEqual([
       { file: 'SOURCE.json', what: expect.stringContaining(`records published: false: ${'a'.repeat(40)} is not in the public Orivon repository`) },
       { file: 'SOURCE.json', what: expect.stringContaining(`records store published: false: ${'b'.repeat(40)} is not in a public repository`) },
+      { file: 'SOURCE.json', what: expect.stringContaining(`records docs published: false: ${'c'.repeat(40)} is not in a public repository`) },
       { file: COMPAT_FILE, what: expect.stringContaining(`holds an entry for ${'a'.repeat(40)}, which is not published`) }
     ])
     expect(found[0]?.what).toContain('npm run sync')
     expect(found[1]?.what).toContain('--store <store checkout>')
+    expect(found[2]?.what).toContain('--docs <docs checkout>')
   })
 
   it('fails while the page for the time before the release is still in the tree', async () => {
@@ -35,6 +37,15 @@ describe('checkPublished', () => {
     const record = serializeSourceFile({ ...parsed, store: { ...parsed.store!, repository: null } })
     expect(await checkPublished(await makeTree({ ...files, 'SOURCE.json': record }))).toEqual([
       { file: 'SOURCE.json', what: expect.stringContaining('records store repository: null') }
+    ])
+  })
+
+  it('fails on a documentation checkout with no public repository recorded, even when its commit is flagged published', async () => {
+    const files = cleanFiles()
+    const parsed = JSON.parse(files['SOURCE.json'] as string) as SourceFile
+    const record = serializeSourceFile({ ...parsed, docs: { ...parsed.docs!, repository: null } })
+    expect(await checkPublished(await makeTree({ ...files, 'SOURCE.json': record }))).toEqual([
+      { file: 'SOURCE.json', what: expect.stringContaining('records docs repository: null') }
     ])
   })
 

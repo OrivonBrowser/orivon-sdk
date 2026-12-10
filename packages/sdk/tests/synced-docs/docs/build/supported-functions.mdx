@@ -1,0 +1,30 @@
+---
+title: Supported functions
+sidebar_label: Supported functions
+sidebar_position: 4
+description: Every function of Node's modules and every export of Electron, and how well each works in a Web3site, as full, partial, different, security or unsupported.
+---
+
+Every function of Node 24's modules and every export of Electron 44, and how well each works in a Web3site. `start` and `build` check your site against this table each time they run, so you rarely need to read it top to bottom: come here when their report names a function.
+
+<NodeSupport />
+
+## What holds for every function
+
+- **A permission comes first.** A call that reaches a file or the network also needs its [permission](./web3sites#permissions). Without it the call is refused, whatever its level here.
+- **Files live in one folder.** Paths resolve inside the site's private folder, which Node code sees as `/orivon/app`. `process.cwd()`, `os.homedir()` and `os.tmpdir()` all answer inside it.
+- **Nothing runs as machine code.** A child process is a Web Worker or a WebAssembly program, and a native addon loads as its WebAssembly build.
+- **A missing function fails by name.** Most are still there as functions that throw an error naming themselves when called, so a check such as `if (crypto.scrypt)` passes: wrap the call in `try` to find out. A few read `undefined`, and the table says which.
+- **The `node:` form is the same module.** `node:fs` and `fs` have the same support.
+
+## What holds for Electron
+
+- **A name is written as it reads off the module.** `electron.app.getPath` is `app.getPath` after `import { app } from 'electron'`.
+- **One page does both jobs.** The main process and the preload run in the page, before its own code. `ipcMain` and `ipcRenderer` are the same page, so a handler answers its caller directly.
+- **The tab is the window.** The first `BrowserWindow` is the tab, and a second one throws an error that names it. A call that only sets up the desktop app, such as a menu bar, a tray icon or a scheme for its own files, does nothing.
+- **`@electron/remote` is the same module.** The main process is already in the page, so what it hands back is `electron` itself.
+- **A page that calls `require()` works.** orivon-sdk bundles the scripts of a page written for `nodeIntegration`.
+- **An export works in part or not at all.** Where one works in part, the table names its functions. Where none does, the export is one line under `electron`.
+- **A site that imports `electron` reads as Electron.** orivon-sdk sets `process.type` to `'renderer'` and `process.versions.electron` to the version of `electron` your project installs, or the one this table follows when it installs none. It also adds an `Electron/` token to `navigator.userAgent` as the page reads it. Code that asks whether it runs in Electron takes its Electron branch.
+- **Servers still see Chrome.** The `User-Agent` the browser sends carries no `Electron/` token, whatever the page reads.
+- **`identifyAsElectron: false` in `orivon.json` turns that off.** The page then reads as Node, as a site that never imports `electron` does: `process.type` and `process.versions.electron` are `undefined`.

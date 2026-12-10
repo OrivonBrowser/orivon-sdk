@@ -1,0 +1,271 @@
+---
+title: Build a Web3site
+sidebar_label: Web3sites
+sidebar_position: 1
+description: A Web3site is a web page that runs Node.js and Electron code. Start one with orivon-sdk, run a server from a component, and declare what the site may do.
+---
+
+import FirstApp from './_examples/first-app.mdx';
+import NodeModules from './_examples/node-modules.mdx';
+import ElectronModules from './_examples/electron-modules.mdx';
+
+Web3sites at Orivon are able to run seamlessly Node.js code  
+Orivon gives the page what a browser normally withholds, such as sockets, files, a server of its own and child processes, through `window.orivon`, once the person who opened it has agreed
+
+**Electron** functions are supported as well, allowing you to write an application that runs both as an Orivon Web3site as well as a separate Desktop App
+
+[Supported functions](./supported-functions) lists every Node/Electron function and how well it works.
+
+You build one the way you build any site, with React, Next.js, Vue, Svelte or another framework  
+The difference is that Node's and Electron's own modules can be imported and used
+
+[Frontend frameworks](./frameworks) has some settings that keep each framework fast and reliable as a Web3site.
+
+The examples are written in React and TypeScript  
+These buttons switch every example to your framework, or to JavaScript
+
+<StackPicker />
+
+## Your first Web3site
+
+In your new Web3site project folder run:
+
+```bash
+npm install orivon-sdk
+npx orivon-sdk init
+```
+
+Now run a web server from the page. Put this in <AppFile />:
+
+<FirstApp />
+
+Start it:
+
+```bash
+npx orivon-sdk start
+```
+
+`start` already knows your framework from `init`. It serves the site, reloads the page as you edit, and prints the address to open in Orivon:
+
+```text
+Web3site ready: open http://127.0.0.1:4780 in Orivon
+```
+
+Orivon asks once: "Accept connections from other programs on this device on port 8080"  
+Accept and the page shows a link to a server that runs on your own computer, started by a web page.
+
+To build it:
+
+```bash
+npx orivon-sdk build
+```
+
+`build` compiles the site into `dist/`, which is a build optimized for Orivon development, such as generating as few files as possible (optimizing IPFS loading), permissions manifest and hash tree for files verification from Orivon clients
+
+
+## Node in your components
+
+As previously cited, a <Framework /> component can import any Node module directly: `fs`, `net`, `http`, `child_process`  
+There is no backend to hand the work to, in Orivon everything runs in the page, with the permissions the person granted
+
+Saving a note to a file and serving it:
+
+<NodeModules />
+
+`note.txt` is written to a folder on the person's computer that belongs to your site alone.
+
+**Note:** if you expect your page to run arbitrary external scripts/code, always run untrusted code within Orivon-supported sandbox components: `<iframe sandbox>` or `<webview>`
+
+## Electron in your components
+
+The `electron` module is imported the same way  
+A <Framework /> component can call `dialog`, `clipboard`, `shell` or `safeStorage` beside Node's modules.
+
+Opening a file the person picks, and copying its text:
+
+<ElectronModules />
+
+`showOpenDialog` opens Orivon's file picker. The path it answers stands for the file the person picked until the page reloads, and `fs` reads and writes it like any other path.  
+This example declares no permission: the pick is the permission, for that file alone.
+
+**Note:** If you are planning to make your Web3site also available as a Desktop App use `npx orivon-sdk init --desktop`  
+It also writes the build settings Electron needs to run components such as [Node in your components](#node-in-your-components) as they are
+
+### One page, not two processes
+
+An Electron app is two programs: a main process that owns the window and reaches the system, and a page that asks it for things over `ipcMain` and `ipcRenderer`
+
+A Web3site instead runs both halves in one page
+
+- **`main.js` runs in the page.** It runs first, and its `ipcMain` handlers answer the page directly.
+- **Tab is the window.** The first `BrowserWindow` is the tab, and a second one throws an error that names it. `Menu` and `Tray` do nothing: a tab has neither.
+- **The preload runs as well.** `contextBridge.exposeInMainWorld` puts its API on `window` before the page's own code runs.
+- **Page assumes Electron.** When your site imports `electron`, orivon-sdk makes it answer the way an Electron page does: `process.type` is `'renderer'`, `process.versions.electron` is your electron version and `navigator.userAgent` carries an `Electron/` token
+
+To force read as Node instead, set `identifyAsElectron` to `false` in `orivon.json`  
+A site that never imports `electron` reads as Node either way.
+
+## Permissions
+
+What a Web3site may do is declared in its manifest built and served at `/.well-known/orivon.json`
+
+Orivon Browser's reads it before any of your code runs and asks the person once, in plain words  
+What the manifest does not declare, the site can never get.
+
+You rarely write the manifest by hand  
+Each time you run `start` or `build`, orivon-sdk reads your code, works out the permissions it needs and writes the manifest for you
+
+For the React example in [Node in your components](#node-in-your-components) it prints:
+
+```text
+Permissions
+  fs                          keep files in a private folder      src/App.tsx:3
+  net.tcp.listen.local 8080   accept connections on this device   src/App.tsx:14
+```
+
+### What detection cannot see
+
+orivon-sdk reads your code, but it does not run it  
+
+These are some examples where orivon-sdk won't generate autonomously a complete manifest:
+
+| In your code | Why it is missed |
+|---|---|
+| `net.connect(port, host)`, with a host the person types in | The host is not in the code |
+| A port read from a settings file | The port is not in the code |
+| An address a package builds from parts | There is no whole address to read |
+| A server the local network should reach | Detection always picks the narrower reach, this device only |
+| A `<webview>` that shows an address the person types in | The site is not in the code |
+| A set amount of disk space | A size is your decision |
+
+When `start` or `build` meets one of these, it warns and names the line. You add those permissions yourself.
+
+### Add permissions yourself
+
+Open `orivon.json` at the root of your project and declare what detection missed. In the manifest, permissions go under `capabilities`:
+
+```json title="orivon.json"
+{
+  "capabilities": {
+    "net": {
+      "tcp": { "connect": ["*:6697"] }
+    },
+    "fs": { "quotaBytes": 1073741824 }
+  }
+}
+```
+
+orivon-sdk merges this file with what it detects, and `start` and `build` print the result. Where both name the same permission, your file wins.
+
+### Turn detection off
+
+Set `detectPermissions` to `false` in `orivon.json`, the settings file that `init` wrote:
+
+```json title="orivon.json"
+{
+  "framework": "react",
+  "detectPermissions": false
+}
+```
+
+The manifest then holds exactly what `orivon.json` declares. `start` and `build` still warn when your code uses something the file does not declare.
+
+### The permissions you can declare
+
+| Permission | Written as | What it allows | Detected |
+|---|---|---|---|
+| `net.https.connect` | `["api.example.com:443"]` | `fetch`, `https` and `tls` connections to the hosts listed | When the address is written in your code |
+| `net.tcp.connect` | `["irc.libera.chat:6667"]` | Plain TCP connections, with `net.connect` | When the host and port are written in your code |
+| `net.tcp.listen` | `{ "local": ["8080"] }` | A server on the ports listed: `http.createServer`, `net.createServer` | When the port is a number, and always as `local` |
+| `net.udp.bind` | `{ "local": ["6881-6889"] }` | UDP sockets on the ports listed, with `dgram` | When the port is a number, and always as `local` |
+| `net.udp.send` | `["*:*"]` | The hosts a UDP socket may send to | When the host and port are written in your code |
+| `fs` | `{ "quotaBytes": 104857600 }` | Files in a folder that belongs to the site alone. A file elsewhere is reachable only when the person picks it, as through Electron's `dialog` | Yes. Add `quotaBytes` yourself to ask for a set amount of space |
+| `secrets` | `{}` | Encrypting the site's own data with a key the system keyring protects, with Electron's `safeStorage` | Yes |
+| `fetch` | `{}` | Any address the browser can open, with [`orivon.fetch`](./orivon-functions#fetch) | Yes |
+| `web.embed` | `{ "origins": ["https://example.com"] }` | Showing the sites listed inside your page, in Electron's `<webview>` tag | When the address is written in your code |
+| `media` | `{ "camera": true, "microphone": true, "screen": true }` | The web's own `getUserMedia` and `getDisplayMedia`, and Electron's `desktopCapturer` | Yes |
+| `integrations` | `{ "list": true }` | The standards the browser supports, with [`orivon.getStandards`](./orivon-functions#getstandards) | Yes |
+| `devices` | `{ "hid": [{ "vendorId": 4660 }] }` | USB HID devices that match a filter, through `navigator.hid` | No |
+| `protocols` | `["magnet"]` | Being offered links of a scheme, as Electron's `open-url` event delivers them. The person chooses which site opens them | When the scheme is written in your code |
+
+A network pattern is `host:port`:
+
+- **The host** is a name, an address or `*` for any host. `*.example.com` is refused.
+- **The port** is one number, a range such as `6660-6699`, or `*`.
+- **A wildcard has limits.** It never reaches a private or loopback address, or a reserved port such as mail or DNS. Name the address or the port to reach it: `127.0.0.1:6697`.
+- **A server listens on port 1024 or higher.** Under `local` only programs on the same computer reach it. Under `network` the local network does too.
+
+Ask for as little as the site needs. The person reads each permission before granting it, and a narrow one reads better:
+
+| Declared | The person reads |
+|---|---|
+| `"https": { "connect": ["irc.libera.chat:6697"] }` | Connect to irc.libera.chat |
+| `"tcp": { "connect": ["*:*"] }` | ⚠ Unlimited network access: this app can connect to any computer on the internet, not just specific ones. |
+| `"fs": { "quotaBytes": 1073741824 }` | Store files in a private folder for this app on this device |
+
+### Manifest metadata
+
+`orivon.json` also sets what the site is called and how it behaves  
+Everything here is optional: what you leave out comes from your `package.json`.
+
+| Field | What it sets |
+|---|---|
+| `name` | The name people read. The prompt shows it as claimed, under the site's address |
+| `version` | Raise it every time you publish. Orivon refuses an update below the version a person already has |
+| `domain` | The one name the site calls home, such as `freetube.orivonstack.eth` |
+| `consentGranularity` | The person always gets one switch per permission. `"per-capability"` removes the warning that turning one off may break the site. Use it when your code works without one of them |
+| `crossOriginIsolated` | `true` turns on what threaded WebAssembly needs. Some Node functions need it, and [Supported functions](./supported-functions) says which |
+| `identifyAsElectron` | `false` forces orivon-sdk to hide Electron detection so that the scripts will build assuming its off
+
+## What start and build tell you
+
+Not every Node or Electron function works in a page the way it does in Node or Electron. So `start` and `build` check every one your site reaches, in your own code and in the packages you import, and list the ones to look at:
+
+```text
+Node and Electron support
+  ✕ unsupported   electron.globalShortcut   src/keys.ts:8       a tab cannot take keys from other apps
+  ◐ partial       fs.readFileSync           src/settings.ts:4   a read over 2 MiB is refused
+  ≠ different     os.hostname               src/About.tsx:9     answers a fixed placeholder
+  ! security      tls.connect               src/mail.ts:21      minVersion is dropped: the browser negotiates TLS
+
+1 unsupported, 3 to review
+```
+
+| Level | Meaning |
+|---|---|
+| Unsupported | The function is missing. Calling it throws an error that names it |
+| Partial | It works, with a limit you will hit |
+| Different | It runs without an error, but not the way Node or Electron does it |
+| Security | It works, but something other than your code does the sensitive part, such as the browser negotiating TLS. Check that your assumptions still hold |
+
+You learn before anyone opens the site which imported package may fail, which of your own calls may, and why.  
+The report never stops a build, a package often carries a function it never calls
+
+[Supported functions](./supported-functions) contains the full table.
+
+## Brainstorming
+
+That was just the introduction  
+From here on, it is the same work as any site, with more to build from
+
+Some ideas that could run already at Orivon are listed here, feel free to stimulate you ideas and projects inspired from here
+
+- **Telegram bot** that runs in its owner's tab: `https` to reach Telegram, `fs` to remember, no server to rent, and the token never leaves their computer.
+- **Tor in a tab**: [torsocks.eth.limo](https://torsocks.eth.limo).
+- **Webtorrent client:**: [webtorrent.orivon.eth.limo](https://webtorrent.eth.limo), with `net` and `dgram` for peers and `fs` for the files.
+- **Web3 Node:** Bitcoin node, Lightning Network client, Monero node etc... running in a tab
+- **Local file drop:** `http.createServer` under the `network` reach, and every phone on the same Wi-Fi can open the page and send a file.
+- **P2P Chat client:** IRC, Matrix or Nostr over `tls`, with no relay or CORS proxy in between.
+- **Mail client.** IMAP and SMTP over `tls`, with the mailbox kept in `fs`.
+- **Command-line tool with a face.** `child_process.spawn` runs a program compiled to WebAssembly: an image converter, a compiler, a linter.
+- **Desktop app from a link.** An Electron app's own page, opened from a name with nothing to install, as `freetube.orivonstack.eth` and `element.orivonstack.eth` already are. [Port an app](./port-an-app) shows how.
+- **Notes app with a real database.** `node:sqlite` in the site's private folder, with nothing in the cloud.
+- **Dashboard for the devices at home.** Name their addresses in the manifest and talk to them directly.
+- **Inbox for webhooks.** A local server that shows what other programs on the computer send it.
+
+## Next
+
+- [Port an app](./port-an-app): an existing Electron app, from its own repository.
+- [Frontend frameworks](./frameworks): the settings for React, Next.js, Vue and Svelte.
+- [Orivon functions](./orivon-functions): load any address, resolve names, and ask for addresses.
+- [Supported functions](./supported-functions): every Node and Electron function and how well it works.

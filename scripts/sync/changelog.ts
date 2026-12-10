@@ -15,6 +15,11 @@ export function storeSyncedLine (commit: string): string {
   return `- Synced the listing reader from the Store site at ${shortSha(commit)}`
 }
 
+/** The line for a sync of the documentation pages the conformance tests read, which no release tag names. */
+export function docsSyncedLine (commit: string): string {
+  return `- Synced the documentation pages the conformance tests read from the docs checkout at ${shortSha(commit)}`
+}
+
 /**
  * `changelog` with `line` last under the heading, which is created at the end
  * of `[Unreleased]` when absent. A line already there is not added twice.

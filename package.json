@@ -16,6 +16,7 @@
     "sync": "node scripts/sync-from-orivon.ts",
     "generate:orivon-sdk": "node scripts/gen-orivon-sdk.ts",
     "smoke": "node scripts/smoke-templates.ts",
+    "docs:rows": "node scripts/docs-rows.ts",
     "build:packages": "node scripts/build-packages.ts",
     "stage:packages": "node scripts/stage-packages.ts",
     "verify:packed": "node scripts/verify-packed.ts",

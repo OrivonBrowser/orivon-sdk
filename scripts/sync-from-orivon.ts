@@ -1,13 +1,14 @@
-// Copies the files Orivon owns from one of its commits, and with --store the Store site's listing reader from one of
-// its commits, as scripts/sync/manifest.ts lists them, and records what it copied in SOURCE.json.
+// Copies the files Orivon owns from one of its commits, with --store the Store site's listing reader from one of
+// its commits, and with --docs the documentation pages the conformance tests read from one of its commits, as
+// scripts/sync/manifest.ts lists them, and records what it copied in SOURCE.json.
 //
-//   npm run sync -- <orivon checkout> [--commit <sha>] [--store <store checkout> [--store-commit <sha>]] [--dry-run]
-//                   [--allow-unpublished] [--public-remote <name>]
+//   npm run sync -- <orivon checkout> [--commit <sha>] [--store <store checkout> [--store-commit <sha>]]
+//                   [--docs <docs checkout> [--docs-commit <sha>]] [--dry-run] [--allow-unpublished] [--public-remote <name>]
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
 import { isInvokedDirectly, REPO_ROOT, walk } from './lib.ts'
 import { archiveFiles, isPublished, orivonVersionOf, PUBLIC_REMOTE, resolveCommit } from './sync/archive.ts'
-import { addSyncedLine, storeSyncedLine, syncedLine } from './sync/changelog.ts'
+import { addSyncedLine, docsSyncedLine, storeSyncedLine, syncedLine } from './sync/changelog.ts'
 import { COMPAT_FILE, DEVELOPER_MODE_DIR } from './sync/gen-compat.ts'
 import { generate, publicSuffixPackage } from './sync/generate.ts'
 import type { GeneratedFile } from './sync/generate.ts'
@@ -19,9 +20,9 @@ import { archivePaths, buildPlan, planViolations } from './sync/plan.ts'
 import type { PlannedFile } from './sync/plan.ts'
 import { COMPAT_PAGES, compatLine, withCompatLine } from './sync/readme-line.ts'
 import { parseSourceFile, readSourceText, REPOSITORY, serializeSourceFile, sha256, shortSha, SOURCE_FILE } from './sync/source-file.ts'
-import type { SourceFile, StoreSource } from './sync/source-file.ts'
+import type { PinnedSource, SourceFile } from './sync/source-file.ts'
 import { PURITY_ADVICE, describeViolation } from './sync/purity.ts'
-import { planStore } from './sync/store-source.ts'
+import { planDocs, planStore } from './sync/pinned-source.ts'
 import { SyncError } from './sync/sync-error.ts'
 
 export interface SyncOptions {
@@ -36,6 +37,10 @@ export interface SyncOptions {
   store?: string
   /** The Store commit to copy; the Store checkout's HEAD, which must be clean, by default. */
   storeCommit?: string
+  /** A checkout of the documentation, to copy the pages the conformance tests read from. Without it the copy and the record of it stay as they are. */
+  docs?: string
+  /** The docs commit to copy; the docs checkout's HEAD, which must be clean, by default. */
+  docsCommit?: string
   /** The repository to write into; this one by default. */
   root?: string
   manifest?: readonly SyncEntry[]
@@ -55,18 +60,25 @@ export interface SyncResult {
   /** The Store commit, when `store` was given. */
   storeCommit?: string
   storePublished?: boolean
+  /** The copies of the documentation pages, when `docs` was given. */
+  docsFiles: { to: string, status: 'new' | 'changed' | 'same' }[]
+  /** The docs commit, when `docs` was given. */
+  docsCommit?: string
+  docsPublished?: boolean
   generated: { to: string, status: 'new' | 'changed' | 'same' }[]
   removed: string[]
   dryRun: boolean
 }
 
-const USAGE = 'usage: npm run sync -- <orivon checkout> [--commit <sha>] [--store <store checkout> [--store-commit <sha>]] [--dry-run] [--allow-unpublished] [--public-remote <name>]'
+const USAGE = 'usage: npm run sync -- <orivon checkout> [--commit <sha>] [--store <store checkout> [--store-commit <sha>]] [--docs <docs checkout> [--docs-commit <sha>]] [--dry-run] [--allow-unpublished] [--public-remote <name>]'
 
 export function parseArgs (args: readonly string[]): SyncOptions {
   let checkout: string | undefined
   let commit: string | undefined
   let store: string | undefined
   let storeCommit: string | undefined
+  let docs: string | undefined
+  let docsCommit: string | undefined
   let publicRemote: string | undefined
   let dryRun = false
   let allowUnpublished = false
@@ -92,6 +104,14 @@ export function parseArgs (args: readonly string[]): SyncOptions {
       storeCommit = args[at + 1]
       if (storeCommit === undefined || storeCommit.startsWith('--')) throw new SyncError(`--store-commit needs a sha\n${USAGE}`)
       at += 1
+    } else if (arg === '--docs') {
+      docs = args[at + 1]
+      if (docs === undefined || docs.startsWith('--')) throw new SyncError(`--docs needs a checkout of the documentation\n${USAGE}`)
+      at += 1
+    } else if (arg === '--docs-commit') {
+      docsCommit = args[at + 1]
+      if (docsCommit === undefined || docsCommit.startsWith('--')) throw new SyncError(`--docs-commit needs a sha\n${USAGE}`)
+      at += 1
     } else if (arg.startsWith('--')) {
       throw new SyncError(`unknown flag ${arg}\n${USAGE}`)
     } else if (checkout === undefined) {
@@ -102,11 +122,14 @@ export function parseArgs (args: readonly string[]): SyncOptions {
   }
   if (checkout === undefined) throw new SyncError(USAGE)
   if (storeCommit !== undefined && store === undefined) throw new SyncError(`--store-commit needs --store, the checkout it is a commit of\n${USAGE}`)
+  if (docsCommit !== undefined && docs === undefined) throw new SyncError(`--docs-commit needs --docs, the checkout it is a commit of\n${USAGE}`)
   return {
     checkout: resolve(checkout),
     ...(commit === undefined ? {} : { commit }),
     ...(store === undefined ? {} : { store: resolve(store) }),
     ...(storeCommit === undefined ? {} : { storeCommit }),
+    ...(docs === undefined ? {} : { docs: resolve(docs) }),
+    ...(docsCommit === undefined ? {} : { docsCommit }),
     ...(publicRemote === undefined ? {} : { publicRemote }),
     dryRun,
     allowUnpublished
@@ -174,6 +197,10 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
     ? undefined
     : await planStore({ checkout: options.store, manifest, remote, allowUnpublished: options.allowUnpublished === true, ...(options.storeCommit === undefined ? {} : { commit: options.storeCommit }) })
 
+  const docs = options.docs === undefined
+    ? undefined
+    : await planDocs({ checkout: options.docs, manifest, remote, allowUnpublished: options.allowUnpublished === true, ...(options.docsCommit === undefined ? {} : { commit: options.docsCommit }) })
+
   const before = await previousSource(root)
   const statusesOf = async (plan: readonly PlannedFile[]): Promise<SyncResult['files']> => {
     const statuses: SyncResult['files'] = []
@@ -182,8 +209,13 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
   }
   const files = await statusesOf(planned)
   const storeFiles = await statusesOf(store?.planned ?? [])
-  const kept = new Set([...planned, ...(store?.planned ?? [])].map((file) => file.to))
-  const removed = [...Object.keys(before?.files ?? {}), ...(store === undefined ? [] : Object.keys(before?.store?.files ?? {}))].filter((path) => !kept.has(path)).sort()
+  const docsFiles = await statusesOf(docs?.planned ?? [])
+  const kept = new Set([...planned, ...(store?.planned ?? []), ...(docs?.planned ?? [])].map((file) => file.to))
+  const removed = [
+    ...Object.keys(before?.files ?? {}),
+    ...(store === undefined ? [] : Object.keys(before?.store?.files ?? {})),
+    ...(docs === undefined ? [] : Object.keys(before?.docs?.files ?? {}))
+  ].filter((path) => !kept.has(path)).sort()
 
   const previousCompat = options.generated === false ? undefined : (await readBytes(inside(root, COMPAT_FILE)))?.toString('utf8')
   const developerMode = options.generated === false ? false : await hasDirectory(options.checkout, commit, DEVELOPER_MODE_DIR)
@@ -193,9 +225,11 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
     ? []
     : generate(plannedFiles, { commit, orivonVersion, published, syncedAt, developerMode, ...(publicSuffixVersion === undefined ? {} : { publicSuffixVersion }) }, previousCompat))
   const entriesOfPlan = (plan: readonly PlannedFile[]): SourceFile['files'] => Object.fromEntries(plan.map((file) => [file.to, { from: file.from, upstream: file.upstreamHash, here: file.hereHash }]))
-  const storeRecord: StoreSource | undefined = store === undefined
-    ? before?.store
-    : { repository: before?.store?.repository ?? null, commit: store.commit, published: store.published, files: entriesOfPlan(store.planned) }
+  const recordOf = (plan: { commit: string, published: boolean, planned: readonly PlannedFile[] } | undefined, earlier: PinnedSource | undefined): PinnedSource | undefined => (plan === undefined
+    ? earlier
+    : { repository: earlier?.repository ?? null, commit: plan.commit, published: plan.published, files: entriesOfPlan(plan.planned) })
+  const storeRecord = recordOf(store, before?.store)
+  const docsRecord = recordOf(docs, before?.docs)
   const sourceFor = (syncedAt: string, generated: readonly GeneratedFile[]): SourceFile => ({
     repository: REPOSITORY,
     commit,
@@ -204,15 +238,16 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
     syncedAt,
     files: entriesOfPlan(planned),
     generated: Object.fromEntries(generated.map((file) => [file.path, sha256(file.text)])),
-    ...(storeRecord === undefined ? {} : { store: storeRecord })
+    ...(storeRecord === undefined ? {} : { store: storeRecord }),
+    ...(docsRecord === undefined ? {} : { docs: docsRecord })
   })
 
   // The time moves only with the content of Orivon's copies, so syncing twice leaves one diff, and a sync that only
-  // moves the Store site's copies leaves the compat entry alone. The compat entry holds the time too, so the content
+  // moves the Store site's or the docs checkout's copies leaves the compat entry alone. The compat entry holds the time too, so the content
   // is tried with the earlier time first.
   const now = (options.now?.() ?? new Date()).toISOString()
   const orivonPart = (file: SourceFile): string => {
-    const { store: _store, ...rest } = file
+    const { store: _store, docs: _docs, ...rest } = file
     return serializeSourceFile(rest)
   }
   let generated = generatedFor(now)
@@ -231,12 +266,17 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
     generatedStatus.push({ to: file.path, status: statusOf(current, Buffer.from(file.text)) })
   }
   const result: SyncResult = {
-    commit, orivonVersion, published, files, storeFiles, generated: generatedStatus, removed, dryRun,
-    ...(store === undefined ? {} : { storeCommit: store.commit, storePublished: store.published })
+    commit, orivonVersion, published, files, storeFiles, docsFiles, generated: generatedStatus, removed, dryRun,
+    ...(store === undefined ? {} : { storeCommit: store.commit, storePublished: store.published }),
+    ...(docs === undefined ? {} : { docsCommit: docs.commit, docsPublished: docs.published })
   }
   if (dryRun) return result
 
-  const copies = [...planned.map((file, index) => ({ file, status: files[index]?.status })), ...(store?.planned ?? []).map((file, index) => ({ file, status: storeFiles[index]?.status }))]
+  const copies = [
+    ...planned.map((file, index) => ({ file, status: files[index]?.status })),
+    ...(store?.planned ?? []).map((file, index) => ({ file, status: storeFiles[index]?.status })),
+    ...(docs?.planned ?? []).map((file, index) => ({ file, status: docsFiles[index]?.status }))
+  ]
   for (const { file, status } of copies) {
     const target = inside(root, file.to)
     await mkdir(dirname(target), { recursive: true })
@@ -256,6 +296,7 @@ export async function runSync (options: SyncOptions): Promise<SyncResult> {
   const changed = (entries: SyncResult['files']): boolean => entries.some((entry) => entry.status !== 'same')
   if (removed.length > 0 || changed(files)) await updateText(join(root, 'CHANGELOG.md'), (text) => addSyncedLine(text, syncedLine(commit, orivonVersion)))
   if (store !== undefined && changed(storeFiles)) await updateText(join(root, 'CHANGELOG.md'), (text) => addSyncedLine(text, storeSyncedLine(store.commit)))
+  if (docs !== undefined && changed(docsFiles)) await updateText(join(root, 'CHANGELOG.md'), (text) => addSyncedLine(text, docsSyncedLine(docs.commit)))
   return result
 }
 
@@ -265,12 +306,17 @@ export function summarize (result: SyncResult): string {
     ? ''
     : `; ${String(result.storeFiles.length)} files from the Store site ${shortSha(result.storeCommit)} (${result.storePublished === true ? 'published' : 'unpublished'}), ` +
       `${String(result.storeFiles.filter((entry) => entry.status !== 'same').length)} of them written`
+  const docsHead = result.docsCommit === undefined
+    ? ''
+    : `; ${String(result.docsFiles.length)} files from the docs checkout ${shortSha(result.docsCommit)} (${result.docsPublished === true ? 'published' : 'unpublished'}), ` +
+      `${String(result.docsFiles.filter((entry) => entry.status !== 'same').length)} of them written`
   const head = `${result.dryRun ? 'Dry run, nothing written: would sync' : 'Synced'} ${String(result.files.length)} files from Orivon ${shortSha(result.commit)} (${result.orivonVersion ?? 'no release'}, ${result.published ? 'published' : 'unpublished'}): ` +
     `${String(count('new'))} new, ${String(count('changed'))} changed, ${String(count('same'))} unchanged, ${String(result.removed.length)} removed; ` +
-    `${String(result.generated.filter((entry) => entry.status !== 'same').length)} of ${String(result.generated.length)} generated files rewritten${storeHead}`
+    `${String(result.generated.filter((entry) => entry.status !== 'same').length)} of ${String(result.generated.length)} generated files rewritten${storeHead}${docsHead}`
   const rows = [
     ...result.files.filter((entry) => entry.status !== 'same').map((entry) => `  ${entry.status}: ${entry.to}`),
     ...result.storeFiles.filter((entry) => entry.status !== 'same').map((entry) => `  ${entry.status}: ${entry.to}`),
+    ...result.docsFiles.filter((entry) => entry.status !== 'same').map((entry) => `  ${entry.status}: ${entry.to}`),
     ...result.generated.filter((entry) => entry.status !== 'same').map((entry) => `  generated ${entry.status}: ${entry.to}`),
     ...result.removed.map((path) => `  removed: ${path}`)
   ]

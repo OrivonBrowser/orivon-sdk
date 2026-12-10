@@ -1,0 +1,139 @@
+---
+title: Frontend frameworks
+sidebar_label: Frontend frameworks
+sidebar_position: 2
+description: The settings that keep a React, Next.js, Vue or Svelte project fast and reliable as a Web3site, and the five rules behind them.
+---
+
+`orivon-sdk init` applies these settings when it writes a new project. This page says what they are and why, for a project that existed before `init`, or one you set up by hand.
+
+## Five rules for any framework
+
+**1. Build to static files.** A Web3site is a folder of files with no server behind it. Whatever a framework would do on a server has nowhere to run: rendering on each request, API routes, server actions, an image optimiser. Your Node and Electron code runs in the page.
+
+**2. Open things once.** A component can render many times, and a hot reload runs it again. A server or a socket must open once and close when its component goes. Open it in the framework's mount hook and close it in the cleanup, as the examples do. Otherwise the second run fails:
+
+```text
+Error: listen EADDRINUSE: address already in use 127.0.0.1:8080
+```
+
+**3. Route with the hash.** An address such as `/#/inbox/42` keeps its route after the `#`, which is never sent to a server, so it opens the same way in Orivon, on a static host and through a gateway. A route written as a path (`/inbox/42`) opens in Orivon, and fails wherever the host looks for a file by that name.
+
+**4. Ship few files, as they are.** `build` merges what it can. Help it: split off a chunk only when it is large and rarely needed. Do not ship pre-compressed files (`.gz`, `.br`), because an IPFS gateway hands bytes back unchanged and the page would receive them still compressed.
+
+**5. Keep your code in the site.** Orivon refuses a script, a style sheet or a frame loaded from another server, whatever the manifest declares. Install the package and bundle it; do not link a CDN.
+
+## React
+
+`init` writes a Vite project.
+
+| Setting | Why |
+|---|---|
+| `createHashRouter` in place of `createBrowserRouter` | Rule 3 |
+| A cleanup in every effect that opens something | Rule 2. Strict Mode mounts each component twice while you develop, so a missing cleanup shows at once |
+
+```tsx title="src/main.tsx"
+import { createHashRouter, RouterProvider } from 'react-router'
+
+const router = createHashRouter([
+  { path: '/', element: <Home /> },
+  { path: '/inbox/:id', element: <Message /> },
+])
+
+createRoot(document.getElementById('root')!).render(
+  <RouterProvider router={router} />,
+)
+```
+
+What the whole app shares, one server or one connection, is simpler outside any component. A module runs once:
+
+```ts title="src/server.ts"
+import http from 'node:http'
+
+export const server = http.createServer((_request, response) => {
+  response.end('Hello from my Web3site')
+})
+
+server.listen(8080, '127.0.0.1')
+
+// Close it before a hot reload runs this file again
+import.meta.hot?.dispose(() => server.close())
+```
+
+## Next.js
+
+| Setting | Why |
+|---|---|
+| `output: 'export'` | Rule 1: Next writes a static site |
+| `images: { unoptimized: true }` | `next/image` otherwise expects an optimiser on a server |
+| `generateBuildId` returning your commit | Next puts a random id in every build. With a fixed one, the same source builds to the same bytes and keeps its IPFS address |
+| `withOrivon(...)` around the config | Next's build otherwise stops at an import of a Node or Electron module |
+| `'use client'` at the top of a file that imports a Node or Electron module | See below |
+
+```ts title="next.config.ts"
+import { execSync } from 'node:child_process'
+import type { NextConfig } from 'next'
+import { withOrivon } from 'orivon-sdk/next'
+
+const nextConfig: NextConfig = {
+  output: 'export',
+  images: { unoptimized: true },
+  generateBuildId: () => execSync('git rev-parse HEAD').toString().trim(),
+}
+
+export default withOrivon(nextConfig)
+```
+
+**A Server Component runs on your computer, not the visitor's.** In a static export it runs once, during `build`. An `fs.readFile` there reads your own disk and freezes the answer into the page. Code that must run for the person who opens the site goes in a Client Component.
+
+Route handlers (`app/api`), server actions, middleware, `cookies()` and `headers()` need a server, so the export refuses them or leaves them out.
+
+Next has no hash router. It exports one file for each route instead, which opens anywhere. A dynamic route (`/post/[id]`) needs `generateStaticParams`, or its parameter in the query string (`/post?id=42`).
+
+## Vue
+
+`init` writes a Vite project.
+
+| Setting | Why |
+|---|---|
+| `createWebHashHistory()` in place of `createWebHistory()` | Rule 3 |
+| `onMounted` to open, `onUnmounted` to close | Rule 2 |
+| A plain variable or `shallowRef` for a server or a socket, never `ref` or `reactive` | Vue wraps what `ref` holds in a proxy, deep down. A socket behind a proxy is slower and can break |
+
+```ts title="src/router.ts"
+import { createRouter, createWebHashHistory } from 'vue-router'
+
+export const router = createRouter({
+  history: createWebHashHistory(),
+  routes: [
+    { path: '/', component: Home },
+    { path: '/inbox/:id', component: Message },
+  ],
+})
+```
+
+## Svelte
+
+`init` writes a Svelte project on Vite, with no settings to change. Open things in `onMount` and return the cleanup from it (rule 2).
+
+With SvelteKit:
+
+| Setting | Why |
+|---|---|
+| `@sveltejs/adapter-static` in place of `adapter-auto` | Rule 1 |
+| `export const prerender = true` in `src/routes/+layout.ts` | The static adapter stops the build without it |
+| `router: { type: 'hash' }` | Rule 3 |
+| `version: { name }` set to your commit | SvelteKit stamps each build with the time. With a fixed name, the same source builds to the same bytes |
+
+Node and Electron code belongs in `onMount`, which never runs while the site is built. Code at the top of a component's `<script>` runs during prerendering too, on your computer.
+
+## Other frameworks
+
+Anything that builds to a folder of static files can be a Web3site. The five rules are the whole requirement. Importing a Node or Electron module needs a build with Vite, Next, webpack or esbuild.
+
+| Framework | What to set |
+|---|---|
+| Nuxt | Build with `nuxt generate`, and set `experimental: { entryImportMap: false }`: Orivon refuses the inline import map Nuxt writes by default |
+| Astro | Nothing |
+| Angular | `withHashLocation()` in `provideRouter(...)`, for rule 3 |
+| Plain HTML | Nothing. `init` takes a folder of pages as it is |

@@ -10,7 +10,7 @@ import { REPO_ROOT, walk } from './lib.ts'
 import { parseArgs, runSync, summarize } from './sync-from-orivon.ts'
 import { COMPAT_FILE, parseCompat } from './sync/gen-compat.ts'
 import { git, commitFiles, makeCheckout, setPublic } from './sync/git-fixture.ts'
-import { orivonTree, storeTree } from './sync/orivon-fixture.ts'
+import { docsTree, orivonTree, storeTree } from './sync/orivon-fixture.ts'
 import { parseSourceFile, serializeSourceFile, sha256 } from './sync/source-file.ts'
 import type { SourceFile } from './sync/source-file.ts'
 import { SyncError } from './sync/sync-error.ts'
@@ -254,13 +254,14 @@ describe('runSync', () => {
   it('records whether the commit has Developer mode, and a check from the repository alone keeps what was recorded', async () => {
     const { root: checkout, commit: first } = await makeCheckout(ORIVON)
     const { root: store } = await makeCheckout(storeTree())
+    const { root: docs } = await makeCheckout(docsTree())
     const root = await makeTree({})
-    await runSync({ checkout, root, store, compatPages: [], now: NOW })
+    await runSync({ checkout, root, store, docs, compatPages: [], now: NOW })
     const entries = async (): Promise<[string, boolean][]> => parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.developerMode])
     expect(await entries()).toEqual([[first, false]])
     const next = await commitFiles(checkout, { 'src/main/unpacked/unpacked-install.ts': 'export const UNPACKED = 1\n' })
     setPublic(checkout, next)
-    await runSync({ checkout, root, store, compatPages: [], now: LATER })
+    await runSync({ checkout, root, store, docs, compatPages: [], now: LATER })
     expect(await entries()).toEqual([[first, false], [next, true]])
     expect(await checkSynced(root)).toEqual([])
   })
@@ -429,8 +430,9 @@ describe('runSync: the Store site', () => {
   it('copies the three files unchanged, records the commit and the files under "store" with no repository, and adds one changelog line', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const { root: store, commit } = await makeCheckout(storeTree())
+    const { root: docs } = await makeCheckout(docsTree())
     const root = await makeTree(SDK)
-    const result = await runSync({ checkout, root, store, now: NOW })
+    const result = await runSync({ checkout, root, store, docs, now: NOW })
     expect(result).toMatchObject({ storeCommit: commit, storePublished: true })
     expect(result.storeFiles).toEqual(STORE_COPIES.map((to) => ({ to, status: 'new' })))
     for (const [name, text] of Object.entries(storeTree())) expect(await readFile(join(root, `packages/sdk/src/synced-store/${name.split('/').pop()}`), 'utf8')).toBe(text)
@@ -466,12 +468,13 @@ describe('runSync: the Store site', () => {
   it('moves only the Store site\'s record when only its commit moved: the time and the compat entry of Orivon stay', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const { root: store } = await makeCheckout(storeTree())
+    const { root: docs } = await makeCheckout(docsTree())
     const root = await makeTree(SDK)
-    await runSync({ checkout, root, store, now: NOW })
+    await runSync({ checkout, root, store, docs, now: NOW })
     const compat = await readFile(join(root, COMPAT_FILE), 'utf8')
     const next = await commitFiles(store, { 'apps/store/site/rules.js': "export const INTEGRATION_TYPES = ['search']\n" })
     setPublic(store, next)
-    const result = await runSync({ checkout, root, store, now: LATER })
+    const result = await runSync({ checkout, root, store, docs, now: LATER })
     expect(result.storeFiles.filter((entry) => entry.status !== 'same').map((entry) => entry.to)).toEqual(['packages/sdk/src/synced-store/rules.js'])
     expect([...result.files, ...result.generated].every((entry) => entry.status === 'same')).toBe(true)
     expect(await readFile(join(root, COMPAT_FILE), 'utf8')).toBe(compat)
@@ -483,8 +486,9 @@ describe('runSync: the Store site', () => {
   it('keeps the copies and the record as they are when asked for no Store checkout, and the repository once it was named', async () => {
     const { root: checkout } = await makeCheckout(ORIVON)
     const { root: store, commit } = await makeCheckout(storeTree())
+    const { root: docs } = await makeCheckout(docsTree())
     const root = await makeTree(SDK)
-    await runSync({ checkout, root, store, now: NOW })
+    await runSync({ checkout, root, store, docs, now: NOW })
     const named = { ...(await sourceOf(root)), store: { ...(await sourceOf(root)).store!, repository: 'https://example.test/store.git' } }
     await writeFile(join(root, 'SOURCE.json'), serializeSourceFile(named))
     const next = await commitFiles(checkout, { 'docs/unrelated.md': 'x\n' })
@@ -495,7 +499,7 @@ describe('runSync: the Store site', () => {
     expect((await sourceOf(root)).store).toEqual(named.store)
     expect((await sourceOf(root)).store?.commit).toBe(commit)
     expect(await checkSynced(root)).toEqual([])
-    await runSync({ checkout, root, store, now: LATER })
+    await runSync({ checkout, root, store, docs, now: LATER })
     expect((await sourceOf(root)).store?.repository).toBe('https://example.test/store.git')
   })
 
@@ -550,6 +554,94 @@ describe('runSync: the Store site', () => {
     const result = await runSync({ checkout, root, store, dryRun: true })
     expect(result.storeFiles.map((entry) => entry.status)).toEqual(['new', 'new', 'new'])
     expect((await walk(root)).sort()).toEqual(PAGES)
+  })
+})
+
+describe('runSync: the documentation', () => {
+  const DOCS_COPIES = [
+    ...['first-app', 'node-modules', 'electron-modules'].map((name) => `docs/build/_examples/${name}.mdx`),
+    ...['frameworks', 'orivon-functions', 'port-an-app', 'supported-functions', 'web3sites'].map((name) => `docs/build/${name}.mdx`),
+    'src/components/NodeSupport/data.js'
+  ].map((path) => `packages/sdk/tests/synced-docs/${path}`).sort()
+
+  it('copies the pages and the table unchanged under their own paths, records the commit and the files under "docs" with no repository, and adds one changelog line', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: docs, commit } = await makeCheckout(docsTree())
+    const root = await makeTree(SDK)
+    const result = await runSync({ checkout, root, docs, now: NOW })
+    expect(result).toMatchObject({ docsCommit: commit, docsPublished: true })
+    expect(result.docsFiles.map((entry) => entry.to).sort()).toEqual(DOCS_COPIES)
+    expect(result.docsFiles.every((entry) => entry.status === 'new')).toBe(true)
+    for (const to of DOCS_COPIES) expect(await readFile(join(root, to), 'utf8'), to).toBe(docsTree()[to.replace('packages/sdk/tests/synced-docs/', '')])
+    const source = await sourceOf(root)
+    expect(Object.keys(source.docs?.files ?? {}).sort()).toEqual(DOCS_COPIES)
+    expect(source.docs).toMatchObject({ repository: null, commit, published: true })
+    expect(Object.keys(source.files).filter((path) => path.includes('synced-docs'))).toEqual([])
+    expect(await readFile(join(root, 'SOURCE.json'), 'utf8')).toContain('"note": "The documentation has no public repository named here yet')
+    expect(await readFile(join(root, 'CHANGELOG.md'), 'utf8')).toContain(`- Synced the documentation pages the conformance tests read from the docs checkout at ${commit.slice(0, 9)}\n`)
+    expect(await walk(join(root, 'packages/sdk/tests/synced-docs/docs'))).not.toContain('intro.mdx')
+    expect(summarize(result)).toContain(`; 9 files from the docs checkout ${commit.slice(0, 9)} (published), 9 of them written`)
+  })
+
+  it('leaves every byte alone when synced again, and keeps the record when asked for no docs checkout', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: docs } = await makeCheckout(docsTree())
+    const root = await makeTree(SDK)
+    await runSync({ checkout, root, docs, now: NOW })
+    const watched = ['SOURCE.json', 'CHANGELOG.md', ...DOCS_COPIES]
+    const before = await Promise.all(watched.map((file) => readFile(join(root, file), 'utf8')))
+    const again = await runSync({ checkout, root, docs, now: LATER })
+    expect([...again.files, ...again.docsFiles, ...again.generated].every((entry) => entry.status === 'same')).toBe(true)
+    expect(await Promise.all(watched.map((file) => readFile(join(root, file), 'utf8')))).toEqual(before)
+    const without = await runSync({ checkout, root, now: LATER })
+    expect(without.docsFiles).toEqual([])
+    expect(without.removed).toEqual([])
+    expect(await Promise.all(watched.map((file) => readFile(join(root, file), 'utf8')))).toEqual(before)
+  })
+
+  it('moves only the docs record when only its commit moved', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: store } = await makeCheckout(storeTree())
+    const { root: docs } = await makeCheckout(docsTree())
+    const root = await makeTree(SDK)
+    await runSync({ checkout, root, store, docs, now: NOW })
+    const next = await commitFiles(docs, { 'docs/build/web3sites.mdx': '# changed\n' })
+    setPublic(docs, next)
+    const result = await runSync({ checkout, root, store, docs, now: LATER })
+    expect(result.docsFiles.filter((entry) => entry.status !== 'same').map((entry) => entry.to)).toEqual(['packages/sdk/tests/synced-docs/docs/build/web3sites.mdx'])
+    expect(await sourceOf(root)).toMatchObject({ syncedAt: '2026-03-04T05:06:07.000Z', docs: { commit: next } })
+    expect(await checkSynced(root)).toEqual([])
+  })
+
+  it('refuses a docs commit the public repository does not hold, writing nothing, and takes --allow-unpublished', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: docs, commit } = await makeCheckout(docsTree(), { published: false })
+    const root = await makeTree(SDK)
+    const failure = await runSync({ checkout, root, docs }).then(() => undefined, (error: unknown) => error as Error)
+    expect(failure).toBeInstanceOf(SyncError)
+    expect(failure?.message).toContain(`the docs commit ${commit} is not reachable from origin/main`)
+    expect((await walk(root)).sort()).toEqual(PAGES)
+    const result = await runSync({ checkout, root, docs, allowUnpublished: true, now: NOW })
+    expect(result).toMatchObject({ published: true, docsPublished: false })
+    expect((await sourceOf(root)).docs).toMatchObject({ commit, published: false })
+  })
+
+  it('says a page the manifest takes is not in the docs commit, writing nothing, and does not copy in a dry run', async () => {
+    const { root: checkout } = await makeCheckout(ORIVON)
+    const { root: bare } = await makeCheckout({ 'docs/build/web3sites.mdx': '# x\n' })
+    const root = await makeTree(SDK)
+    await expect(runSync({ checkout, root, docs: bare })).rejects.toThrow("pathspec 'docs/build/frameworks.mdx' did not match")
+    const { root: docs } = await makeCheckout(docsTree())
+    const result = await runSync({ checkout, root, docs, dryRun: true })
+    expect(result.docsFiles.map((entry) => entry.status)).toEqual(Array(9).fill('new'))
+    expect((await walk(root)).sort()).toEqual(PAGES)
+  })
+
+  it('reads --docs and --docs-commit, and refuses the commit with no checkout and either without its value', () => {
+    expect(parseArgs(['/x/orivon', '--docs', '/x/docs', '--docs-commit', 'abc1234'])).toEqual({ checkout: '/x/orivon', docs: '/x/docs', docsCommit: 'abc1234', dryRun: false, allowUnpublished: false })
+    expect(() => parseArgs(['/x', '--docs-commit', 'abc1234'])).toThrow(/--docs-commit needs --docs/)
+    expect(() => parseArgs(['/x', '--docs'])).toThrow(/--docs needs a checkout of the documentation/)
+    expect(() => parseArgs(['/x', '--docs', '/y', '--docs-commit'])).toThrow(/--docs-commit needs a sha/)
   })
 })
 

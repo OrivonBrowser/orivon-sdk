@@ -440,3 +440,10 @@ export function storeTree (): Record<string, string> {
     'apps/store/site/listing-schema.js': "import { VERIFIABLE } from './address.js'\nimport { INTEGRATION_TYPES } from './rules.js'\n\nexport const SCHEMA = [VERIFIABLE, INTEGRATION_TYPES]\n"
   }
 }
+
+/** The documentation's build pages, their examples and the support table in the smallest form that has their paths. */
+export function docsTree (): Record<string, string> {
+  const pages = ['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions'].map((name): [string, string] => [`docs/build/${name}.mdx`, `# ${name}\n`])
+  const examples = ['first-app', 'node-modules', 'electron-modules'].map((name): [string, string] => [`docs/build/_examples/${name}.mdx`, `<Variant framework="react" file="src/App.tsx">\n\n\`\`\`tsx\nexport {}\n\`\`\`\n\n</Variant>\n`])
+  return Object.fromEntries([...pages, ...examples, ['src/components/NodeSupport/data.js', "export const NODE_VERSION = '24.11.1'\n"], ['docs/intro.mdx', 'not copied\n']])
+}

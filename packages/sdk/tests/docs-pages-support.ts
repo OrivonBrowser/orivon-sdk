@@ -1,0 +1,276 @@
+// What the tests of `docs-pages-*` share. The five pages of the build section are the specification of this SDK: each test
+// holds one promise a page makes (a command line, a block, a table row, a sentence about what a command does) to the code.
+//
+// A row is `holds` when the code keeps the promise today and `fails` when it does not yet. A `fails` row runs as vitest's
+// `it.fails`: the run is green while it fails, and red the moment it starts passing, until its mark is changed to `holds`.
+// `ORIVON_DOCS_ROWS=live` runs every `fails` row as a plain test, to read why each one fails.
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterAll, it, vi } from 'vitest'
+import type { TestContext } from 'vitest'
+import { readPageFrom } from '../../../scripts/docs-page-extract.ts'
+import type { Page } from '../../../scripts/docs-page-extract.ts'
+import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { detect } from '../src/detect/index.ts'
+import type { Detection } from '../src/detect/types.ts'
+import { composeManifest } from '../src/manifest/compose.ts'
+import { loadProject } from '../src/project.ts'
+import type { Project } from '../src/project.ts'
+
+export const SYNCED_DOCS = join(REPO_ROOT, 'packages/sdk/tests/synced-docs')
+export const EXPECTED_TO_FAIL = '(expected to fail)'
+
+export type Body = (context: TestContext) => unknown
+
+/** A row the code keeps today. */
+export function holds (title: string, body: Body): void {
+  it(title, body)
+}
+
+/** A row the code does not keep yet: green while it fails. Change this call to `holds` when the row starts passing. */
+export function fails (title: string, body: Body): void {
+  if (process.env['ORIVON_DOCS_ROWS'] === 'live') it(`${EXPECTED_TO_FAIL} ${title}`, body)
+  else it.fails(`${EXPECTED_TO_FAIL} ${title}`, body)
+}
+
+const pages = new Map<string, Promise<Page>>()
+
+/** The page `name` of the synced documentation. */
+export function pageOf (name: string): Promise<Page> {
+  let held = pages.get(name)
+  if (held === undefined) {
+    held = readPageFrom(SYNCED_DOCS, name)
+    pages.set(name, held)
+  }
+  return held
+}
+
+/** `file:line`, as a row is named. */
+export const at = (place: { file: string, line: number }): string => `${place.file}:${String(place.line)}`
+
+/** `file:line` of the row at `index` of a table. */
+export const rowAt = (table: { file: string, lines: readonly number[] }, index: number): string => `${table.file}:${String(table.lines[index])}`
+
+const folders: string[] = []
+afterAll(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
+})
+
+/** Writes `files` (relative path to text) into a new temporary folder and returns it. */
+export function writeFolder (files: Readonly<Record<string, string>>): string {
+  const root = mkdtempSync(join(tmpdir(), 'orivon-sdk-docs-pages-'))
+  folders.push(root)
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), text)
+  }
+  return root
+}
+
+/** The project a folder holds, or the sentence of the finding that says why there is none. */
+export function projectOf (dir: string): Project {
+  const loaded = loadProject(dir)
+  if (loaded.project === undefined) throw new Error(`no project in ${dir}: ${loaded.findings.map((finding) => finding.what).join('; ')}`)
+  return loaded.project
+}
+
+/** What detection finds in the project of `files`. */
+export async function detected (files: Readonly<Record<string, string>>): Promise<Detection> {
+  return detect(projectOf(writeFolder(files)))
+}
+
+export const NO_DETECTION: Detection = { uses: [], rows: [], capabilities: {}, warnings: [] }
+
+/** The manifest the project of `files` serves when detection finds nothing, and what is wrong with it. */
+export function composed (files: Readonly<Record<string, string>>): ReturnType<typeof composeManifest> & { project: Project } {
+  const project = projectOf(writeFolder(files))
+  return { project, ...composeManifest(project, NO_DETECTION) }
+}
+
+/** A small plain-HTML project whose one script is `code`, the shape every fixture of a permission row has. */
+export function plainSite (code: string, script = 'main.js', extra: Readonly<Record<string, string>> = {}): Record<string, string> {
+  return {
+    'orivon.json': '{ "framework": "html" }\n',
+    'package.json': '{ "name": "acme-shop", "version": "1.0.0" }\n',
+    'index.html': `<!doctype html>\n<html><body><script type="module" src="./${script}"></script></body></html>\n`,
+    [script]: code,
+    ...extra
+  }
+}
+
+const COMMANDS = join(import.meta.dirname, '..', 'src', 'commands')
+type CommandLine = (argv: readonly string[]) => Promise<{ ok: boolean, message: string }>
+let table: Promise<CommandLine> | undefined
+
+/** Whether the command line is one the command table takes: the real table, with each command's own `run` made to answer 0. */
+export function commandTable (): Promise<CommandLine> {
+  table ??= (async () => {
+    for (const file of readdirSync(COMMANDS).filter((name) => name.endsWith('.ts'))) {
+      vi.doMock(join(COMMANDS, file), async (original: () => Promise<object>) => ({ ...(await original()), run: () => Promise.resolve(0) }))
+    }
+    const { main } = await import('../src/main.ts')
+    return async (argv) => {
+      const err: string[] = []
+      const code = await main(argv, { cwd: tmpdir(), env: {}, out: () => undefined, err: (line) => err.push(line) })
+      return { ok: code === 0, message: err.join('\n') }
+    }
+  })()
+  return table
+}
+
+const EXECUTABLE = join(REPO_ROOT, 'packages/sdk/bin/orivon-sdk.js')
+
+/** The lines the command line prints, standard output first, and its exit code. `until` ends the run (and kills it) at the first line it matches. */
+export function runCli (cwd: string, argv: readonly string[], until?: RegExp): Promise<{ code: number | null, lines: string[], text: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [EXECUTABLE, ...argv], { cwd, env: { ...process.env, NO_COLOR: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
+    let text = ''
+    const lines = (): string[] => text.split('\n').filter((line) => line !== '')
+    const finish = (code: number | null): void => {
+      clearTimeout(timer)
+      resolve({ code, lines: lines(), text })
+    }
+    const timer = setTimeout(() => { child.kill('SIGKILL') }, 20_000)
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.on('data', (chunk: Buffer) => {
+        text += chunk.toString()
+        if (until !== undefined && lines().some((line) => until.test(line))) child.kill('SIGTERM')
+      })
+    }
+    child.on('error', reject)
+    child.on('close', finish)
+  })
+}
+
+/** A port nothing listens on. */
+export function freePort (): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer()
+    probe.on('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as { port: number }
+      probe.close(() => resolve(port))
+    })
+  })
+}
+
+/** What `start` prints in the project of `files`: its `orivon.json` takes a free `port`, and the run ends at the ready line. The port is returned for the page's `4780`. */
+export async function startOutput (files: Readonly<Record<string, string>>): Promise<{ lines: string[], text: string, port: number }> {
+  const port = await freePort()
+  const settings = JSON.parse(files['orivon.json'] ?? '{}') as Record<string, unknown>
+  const dir = writeFolder({ ...files, 'orivon.json': JSON.stringify({ ...settings, port }) })
+  return { ...await runCli(dir, ['start'], /^Web3site ready/), port }
+}
+
+/** The block of a printed text that starts at the line `header`: that line, the indented lines after it, and a summary line after one blank line. */
+export function blockAfter (text: string, header: string): string {
+  const lines = text.split('\n')
+  const start = lines.indexOf(header)
+  if (start === -1) return ''
+  let end = start + 1
+  while (lines[end]?.startsWith('  ') === true) end += 1
+  if (lines[end] === '' && /^\d+ \w/.test(lines[end + 1] ?? '')) end += 2
+  return lines.slice(start, end).join('\n')
+}
+
+/** The page's block with its `4780` the port the run listened on. */
+export const atPort = (block: string, port: number): string => block.replace(/\b4780\b/g, String(port))
+
+/** The text of a file of `lines`, each at the line number its key gives and the lines between empty. */
+export function placed (lines: Readonly<Record<number, string>>): string {
+  const last = Math.max(...Object.keys(lines).map(Number))
+  return `${Array.from({ length: last }, (_none, index) => lines[index + 1] ?? '').join('\n')}\n`
+}
+
+/** The folder of the template for `framework` in `language`: `templates/web3site-<framework>`, and `-js` for the JavaScript twin. */
+export function templateDir (framework: string, language: string | null): string {
+  return join(REPO_ROOT, 'templates', `web3site-${framework}${language === 'js' ? '-js' : ''}`)
+}
+
+/** A copy of the template's files in a new folder with `file` written as `text`; throws when the template does not exist. */
+export function templateWith (framework: string, language: string | null, file: string, text: string): string {
+  const source = templateDir(framework, language)
+  if (!existsSync(source)) throw new Error(`there is no template at ${source}`)
+  const files: Record<string, string> = {}
+  const visit = (relative: string): void => {
+    for (const entry of readdirSync(join(source, relative), { withFileTypes: true })) {
+      if (entry.name === 'node_modules') continue
+      const path = join(relative, entry.name)
+      if (entry.isDirectory()) visit(path)
+      else files[path] = readFileSync(join(source, path), 'utf8')
+    }
+  }
+  visit('')
+  return writeFolder({ ...files, [file]: text })
+}
+
+/** The text of `file` in the template for `framework`; throws when the template or the file is not there. */
+export function templateText (framework: string, file: string): string {
+  const path = join(templateDir(framework, null), file)
+  if (!existsSync(path)) throw new Error(`the template for ${framework} has no ${file} (looked at ${path})`)
+  return readFileSync(path, 'utf8')
+}
+
+/** Every file under `dir` as its path from `dir` to its text, leaving out `node_modules` and the SDK's own `.orivon` folder. */
+export function treeOf (dir: string): Record<string, string> {
+  const files: Record<string, string> = {}
+  const visit = (relative: string): void => {
+    for (const entry of readdirSync(join(dir, relative), { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name === '.orivon') continue
+      const path = relative === '' ? entry.name : `${relative}/${entry.name}`
+      if (entry.isDirectory()) visit(path)
+      else files[path] = readFileSync(join(dir, path), 'utf8')
+    }
+  }
+  visit('')
+  return files
+}
+
+/** What `build` makes of the project of `files`: its exit code, what it printed, and the files under the folder `out` as paths from it. */
+export async function built (files: Readonly<Record<string, string>>, out: string): Promise<{ code: number | null, text: string, files: Record<string, string> }> {
+  const dir = writeFolder(files)
+  const result = await runCli(dir, ['build'])
+  const folder = join(dir, out)
+  const tree = existsSync(folder) ? treeOf(folder) : {}
+  return { code: result.code, text: result.text, files: tree }
+}
+
+/** The configuration the boot script of a built Electron app calls `__orivonElectronBoot` with; throws when the build wrote no boot script. */
+export function bootConfigOf (files: Readonly<Record<string, string>>): Record<string, unknown> {
+  const name = Object.keys(files).find((path) => /^orivon-electron\/boot\.[^/]+\.js$/.test(path))
+  if (name === undefined) throw new Error(`the build wrote no orivon-electron/boot.<hash>.js (it wrote ${Object.keys(files).join(', ') || 'nothing'})`)
+  const call = /__orivonElectronBoot\((\{[\s\S]*\})\)\s*;?\s*$/.exec(files[name] as string)
+  if (call === null) throw new Error(`${name} does not end with a call of __orivonElectronBoot`)
+  return JSON.parse(call[1] as string) as Record<string, unknown>
+}
+
+/** What the running `start` answers at `path`: the project of `files` takes a free port, and the run ends once it has answered. */
+export async function servedAt (files: Readonly<Record<string, string>>, path: string): Promise<{ status: number, text: string }> {
+  const port = await freePort()
+  const settings = JSON.parse(files['orivon.json'] ?? '{}') as Record<string, unknown>
+  const dir = writeFolder({ ...files, 'orivon.json': JSON.stringify({ ...settings, port }) })
+  const child = spawn(process.execPath, [EXECUTABLE, 'start'], { cwd: dir, env: { ...process.env, NO_COLOR: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let text = ''
+      const timer = setTimeout(() => { reject(new Error(`start printed no ready line in 20 s: ${text}`)) }, 20_000)
+      const take = (chunk: Buffer): void => {
+        text += chunk.toString()
+        if (/^Web3site ready/m.test(text)) {
+          clearTimeout(timer)
+          resolve()
+        }
+      }
+      child.stdout.on('data', take)
+      child.stderr.on('data', take)
+      child.on('close', () => { clearTimeout(timer); reject(new Error(`start ended before it was ready: ${text}`)) })
+    })
+    const response = await fetch(`http://127.0.0.1:${String(port)}${path}`)
+    return { status: response.status, text: await response.text() }
+  } finally {
+    child.kill('SIGTERM')
+  }
+}

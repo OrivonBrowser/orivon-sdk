@@ -64,6 +64,15 @@ Two guards need more than the tree:
   reason. `--against <orivon checkout>` asks that checkout whether each path exists at that commit. A template's README and
   a skill are copied out of this repository, so they link its pages by their address in `main`.
 
+## The pages of the build section
+
+The five pages under `packages/sdk/tests/synced-docs/docs/build/` say what the SDK does, and `packages/sdk/tests/docs-pages-<page>.test.ts`
+holds each promise of a page to the code: a command line, an `orivon.json` block, a printed block, a table row. One promise is one
+`it`, named `<page>.mdx:<line> <what it says>`. A row the code keeps is written `holds(...)`. A row it does not keep yet is written
+`fails(...)`, which runs as `it.fails`: the run stays green while it fails and turns red the moment it passes, and the way out is to
+change that call to `holds`. `ORIVON_DOCS_ROWS=live` runs every `fails` row as a plain test, to read why it fails.
+`npm run docs:rows` prints how many rows each page has, how many still expect to fail, and which.
+
 ## The sync
 
 The SDK copies what it takes from Orivon, never rewrites it, so its answers are the browser's. The README's section
@@ -82,6 +91,7 @@ npm run sync -- <orivon checkout> --commit <sha>
 | Option | What it does |
 |---|---|
 | `--store <store checkout> --store-commit <sha>` | Also copies the Store site's listing reader into `packages/sdk/src/synced-store/`, recorded under `store` |
+| `--docs <docs checkout> --docs-commit <sha>` | Also copies the pages of the build section of the documentation, their examples and the support table into `packages/sdk/tests/synced-docs/`, recorded under `docs`; the conformance tests of `packages/sdk/tests/docs-pages-*.test.ts` read them |
 | `--allow-unpublished` | Copies a commit the public Orivon main does not hold, for development; `SOURCE.json` then says `published: false` |
 | `--public-remote <name>` | The remote that holds the public Orivon main, `origin` by default |
 
@@ -92,7 +102,7 @@ request or an issue. A hand edit lasts until the next sync, and `check:synced` f
 names is shown as `Orivon at <short sha> (no release)`. The answer depends on the tags the checkout has fetched.
 
 **Checking a sync.** `node scripts/check-synced.ts --against <orivon checkout>` rebuilds every copy from the recorded commit
-and compares each byte; `--against-store <store checkout>` does the same for the Store's reader.
+and compares each byte; `--against-store <store checkout>` does the same for the Store's reader and `--against-docs <docs checkout>` for the documentation pages.
 
 ## Releasing
 

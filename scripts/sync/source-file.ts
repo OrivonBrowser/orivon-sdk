@@ -1,7 +1,7 @@
 // SOURCE.json: which Orivon commit the copies came from and the hash of every
 // copied file, as Orivon had it and as it is written here; and, when the Store
-// site's listing reader is copied too, the same for its commit. It is what
-// check:synced reads, so its key order and bytes are fixed.
+// site's listing reader or the documentation pages are copied too, the same for
+// their commits. It is what check:synced reads, so its key order and bytes are fixed.
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -15,9 +15,9 @@ export interface SourceEntry {
   here: string
 }
 
-/** The Store site's listing reader, copied from one commit of the Store site. */
-export interface StoreSource {
-  /** The public repository the commit is in, or null until the Store site has one. */
+/** What a source other than Orivon is recorded as: one commit of its own checkout and the copies made from it. */
+export interface PinnedSource {
+  /** The public repository the commit is in, or null until the source has one. */
   repository: string | null
   commit: string
   /** Whether the commit is reachable from the public main of the Store checkout's public remote, as the checkout knew it when the sync ran. */
@@ -25,8 +25,17 @@ export interface StoreSource {
   files: Record<string, SourceEntry>
 }
 
+/** The Store site's listing reader, copied from one commit of the Store site. */
+export type StoreSource = PinnedSource
+
+/** The documentation pages the conformance tests read, copied from one commit of the docs checkout. */
+export type DocsSource = PinnedSource
+
 /** What SOURCE.json says while the Store site has no public repository to name. */
 export const STORE_REPOSITORY_NOTE = 'The Store site has no public repository yet: repository is filled in when it has one, at release.'
+
+/** What SOURCE.json says while the documentation has no public repository to name. */
+export const DOCS_REPOSITORY_NOTE = 'The documentation has no public repository named here yet: repository is filled in when it has one, at release.'
 
 export interface SourceFile {
   repository: string
@@ -39,6 +48,7 @@ export interface SourceFile {
   files: Record<string, SourceEntry>
   generated: Record<string, string>
   store?: StoreSource
+  docs?: DocsSource
 }
 
 const HASH = /^sha256:[0-9a-f]{64}$/
@@ -68,10 +78,12 @@ function orderedEntries (files: Record<string, SourceEntry>): Record<string, Sou
 export function serializeSourceFile (source: SourceFile): string {
   const generated: Record<string, string> = {}
   for (const path of sortedKeys(source.generated)) generated[path] = source.generated[path] as string
-  const store = source.store === undefined
-    ? {}
-    : { store: { repository: source.store.repository, ...(source.store.repository === null ? { note: STORE_REPOSITORY_NOTE } : {}), commit: source.store.commit, published: source.store.published, files: orderedEntries(source.store.files) } }
-  const ordered = { repository: source.repository, commit: source.commit, orivonVersion: source.orivonVersion, published: source.published, syncedAt: source.syncedAt, files: orderedEntries(source.files), generated, ...store }
+  const pinned = (name: 'store' | 'docs', note: string): object => {
+    const record = source[name]
+    if (record === undefined) return {}
+    return { [name]: { repository: record.repository, ...(record.repository === null ? { note } : {}), commit: record.commit, published: record.published, files: orderedEntries(record.files) } }
+  }
+  const ordered = { repository: source.repository, commit: source.commit, orivonVersion: source.orivonVersion, published: source.published, syncedAt: source.syncedAt, files: orderedEntries(source.files), generated, ...pinned('store', STORE_REPOSITORY_NOTE), ...pinned('docs', DOCS_REPOSITORY_NOTE) }
   return `${JSON.stringify(ordered, null, 2)}\n`
 }
 
@@ -92,13 +104,14 @@ function parseEntries (value: unknown, where: string): Record<string, SourceEntr
   return files
 }
 
-function parseStore (value: unknown): StoreSource | string {
-  if (!isRecord(value)) return '"store" is not an object'
-  if (typeof value['repository'] !== 'string' && value['repository'] !== null) return '"store" needs "repository" to be a string, or null while the Store site has no public repository'
-  if (typeof value['commit'] !== 'string') return '"store" needs a string "commit"'
-  if (typeof value['published'] !== 'boolean') return '"store" needs a boolean "published"'
-  if (!isRecord(value['files'])) return '"store" needs a "files" object'
-  const files = parseEntries(value['files'], 'store.files')
+/** A record of a source other than Orivon: `name` is its key, `owner` what its sentences call the checkout. */
+function parsePinned (value: unknown, name: string, owner: string): PinnedSource | string {
+  if (!isRecord(value)) return `"${name}" is not an object`
+  if (typeof value['repository'] !== 'string' && value['repository'] !== null) return `"${name}" needs "repository" to be a string, or null while ${owner} has no public repository`
+  if (typeof value['commit'] !== 'string') return `"${name}" needs a string "commit"`
+  if (typeof value['published'] !== 'boolean') return `"${name}" needs a boolean "published"`
+  if (!isRecord(value['files'])) return `"${name}" needs a "files" object`
+  const files = parseEntries(value['files'], `${name}.files`)
   return typeof files === 'string' ? files : { repository: value['repository'], commit: value['commit'], published: value['published'], files }
 }
 
@@ -130,8 +143,10 @@ export function parseSourceFile (text: string, options: ParseOptions = {}): { so
     if (typeof hash !== 'string' || !HASH.test(hash)) return { problem: `"generated" entry "${path}" needs a sha256:<64 hex> hash` }
     generated[path] = hash
   }
-  const store = data['store'] === undefined ? undefined : parseStore(data['store'])
+  const store = data['store'] === undefined ? undefined : parsePinned(data['store'], 'store', 'the Store site')
   if (typeof store === 'string') return { problem: store }
+  const docs = data['docs'] === undefined ? undefined : parsePinned(data['docs'], 'docs', 'the docs checkout')
+  if (typeof docs === 'string') return { problem: docs }
   return {
     source: {
       repository: data['repository'] as string,
@@ -141,7 +156,8 @@ export function parseSourceFile (text: string, options: ParseOptions = {}): { so
       syncedAt: data['syncedAt'] as string,
       files,
       generated,
-      ...(store === undefined ? {} : { store })
+      ...(store === undefined ? {} : { store }),
+      ...(docs === undefined ? {} : { docs })
     }
   }
 }
@@ -151,9 +167,9 @@ export async function readSourceText (root: string): Promise<string | undefined>
   return readFile(join(root, SOURCE_FILE), 'utf8').catch(() => undefined)
 }
 
-/** The repository paths SOURCE.json lists, the copies of Orivon and of the Store site and the generated files alike; none when it is missing or unreadable, which check:synced reports. */
+/** The repository paths SOURCE.json lists, the copies of Orivon, of the Store site and of the docs checkout and the generated files alike; none when it is missing or unreadable, which check:synced reports. */
 export async function recordedPaths (root: string): Promise<Set<string>> {
   const text = await readSourceText(root)
   const parsed = text === undefined ? undefined : parseSourceFile(text)
-  return new Set(parsed !== undefined && 'source' in parsed ? [...Object.keys(parsed.source.files), ...Object.keys(parsed.source.store?.files ?? {}), ...Object.keys(parsed.source.generated)] : [])
+  return new Set(parsed !== undefined && 'source' in parsed ? [...Object.keys(parsed.source.files), ...Object.keys(parsed.source.store?.files ?? {}), ...Object.keys(parsed.source.docs?.files ?? {}), ...Object.keys(parsed.source.generated)] : [])
 }
