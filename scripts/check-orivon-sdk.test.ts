@@ -1,9 +1,14 @@
+import { execFile } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkOrivonSdk } from './check-orivon-sdk.ts'
 import { makeTree, removeTrees } from './fixture.ts'
 import { generateOrivonSdk } from './gen-orivon-sdk.ts'
+import { REPO_ROOT } from './lib.ts'
+
+const run = promisify(execFile)
 
 afterEach(removeTrees)
 
@@ -49,5 +54,29 @@ describe('checkOrivonSdk', () => {
     const { root } = await generated()
     const none = await makeTree({ 'package.json': JSON.stringify({ name: '@orivon/shim' }) })
     expect(await checkOrivonSdk(root, none)).toEqual([{ file: 'packages/orivon-sdk', what: expect.stringContaining('aliases.json') }])
+  })
+})
+
+describe('npm run check:orivon-sdk', () => {
+  /** The guard as a process, with the shim `shimRoot()` finds: the installed one, unless the environment names another. */
+  async function exitOf (root: string): Promise<{ code: number, out: string }> {
+    try {
+      const { stdout } = await run(process.execPath, [join(REPO_ROOT, 'scripts', 'check-orivon-sdk.ts'), root])
+      return { code: 0, out: stdout }
+    } catch (error) {
+      const failed = error as { code?: number, stderr?: string }
+      return { code: failed.code ?? -1, out: failed.stderr ?? '' }
+    }
+  }
+
+  it('exits 0 on the files generated from the shim, 1 naming the file when one is edited, and 1 when the root is not a repository', async () => {
+    const root = await makeTree({ 'package.json': '{}' })
+    generateOrivonSdk(root)
+    expect(await exitOf(root)).toEqual({ code: 0, out: 'check:orivon-sdk: ok\n' })
+    writeFileSync(join(root, 'packages/orivon-sdk/node/fs.js'), 'edited\n')
+    const bad = await exitOf(root)
+    expect(bad.code).toBe(1)
+    expect(bad.out).toContain('packages/orivon-sdk/node/fs.js')
+    expect((await exitOf(join(root, 'nonexistent'))).code).toBe(1)
   })
 })
