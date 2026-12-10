@@ -44,8 +44,8 @@ export interface Crawled {
 /** What a file must end with to be read as code. */
 const CODE = new Set(['.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.mts', '.cts'])
 const NODE_MODULES = /[\\/]node_modules[\\/]/
-/** What makes a package's file worth a parse beyond what it loads: a name of the page's functions that a rule reads. */
-const PAGE_WORDS = /\bfetch\b|UserMedia|DisplayMedia|orivon|Orivon|webview/
+/** What makes a package's file worth a parse beyond what it loads: a call of `fetch`, a `<webview>` tag, or a name of the page's other functions that a rule reads. */
+const PAGE_WORDS = /\bfetch\s*\(|<webview|UserMedia|DisplayMedia|orivon|Orivon/
 
 /** The side the code of `role` runs on. */
 export const sideOf = (role: Use['role']): Side => (role === 'page' ? 'browser' : 'node')
@@ -93,14 +93,15 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
 
   /** What `entry` uses and loads on `side`: from this run, from the cache, or read now. */
   const scanOf = (entry: Entry, side: Side): FileScan => {
-    const key = `${side}\0${entry.file}`
+    const inPackage = entry.package !== null
+    const reading = inPackage ? `${side} package` : side
+    const key = `${reading}\0${entry.file}`
     const done = scans.get(key)
     if (done !== undefined) return done
-    const inPackage = entry.package !== null
     const packages = { has: (specifier: string): boolean => (inPackage && side === 'browser' && resolver.swapsName(specifier, entry.file)) || builtins(specifier, entry.file, side) }
     const valid = (kept: Kept): boolean => kept.asked.every(([specifier, answer]) => packages.has(specifier) === answer) &&
       kept.deps.every(([file, hash]) => cache.hashOf(fromKey(dir, file)) === hash)
-    let scan = cache.kept(entry.file, side, entry.text, valid)
+    let scan = cache.kept(entry.file, reading, entry.text, valid)
     if (scan === undefined) {
       const asked = new Map<string, boolean>()
       const deps = new Map<string, string>()
@@ -109,7 +110,7 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
       const read = inPackage ? packageScan(text, entry.file, asking) : { scan: scanSource(text, entry.file, { packages: asking, imported: importedFrom(entry.file, deps) }), parsed: true }
       if (read.parsed) parsed.push(entry.file)
       scan = read.scan
-      cache.keep(entry.file, side, entry.text, { scan, asked: [...asked], deps: [...deps] })
+      cache.keep(entry.file, reading, entry.text, { scan, asked: [...asked], deps: [...deps] })
     }
     scans.set(key, scan)
     return scan

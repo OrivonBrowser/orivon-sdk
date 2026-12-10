@@ -23,6 +23,7 @@ const CONDITIONS: Readonly<Record<Side, readonly string[]>> = { browser: ['brows
 const ENTRY_FIELDS: Readonly<Record<Side, readonly string[]>> = { browser: ['browser', 'module', 'main'], node: ['main', 'module'] }
 const EXTENSIONS = ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.mts', '.cts', '.json']
 const NODE_MODULES = `${sep}node_modules${sep}`
+const MAX_SWAPS = 8
 
 type Fields = Record<string, unknown>
 
@@ -129,12 +130,23 @@ export function packageResolver (): PackageResolver {
 
   const named = (file: string): Resolved => ({ kind: 'package', name: packageOf(file)?.name ?? basename(dirname(file)), file })
 
+  /** How many swaps for another package are being followed: a package that swaps its own entry for its own name would never end. */
+  let following = 0
+
   /** What `value`, a swap of the package at `root`, leads to: a file of the package or another package. */
   const swappedFor = (value: string | false, root: string, side: Side): Resolved => {
     if (value === false) return { kind: 'empty' }
-    if (!isRelative(value)) return resolveName(value, join(root, 'package.json'), side)
-    const file = fileAt(join(root, value), side)
-    return file === undefined ? { kind: 'missing' } : named(realOf(file))
+    if (isRelative(value)) {
+      const file = fileAt(join(root, value), side)
+      return file === undefined ? { kind: 'missing' } : named(realOf(file))
+    }
+    if (following > MAX_SWAPS) return { kind: 'missing' }
+    following += 1
+    try {
+      return resolveName(value, join(root, 'package.json'), side)
+    } finally {
+      following -= 1
+    }
   }
 
   /** `file`, or what the browser field of its package swaps it for on a page; `asked` is the path as the import names it. */

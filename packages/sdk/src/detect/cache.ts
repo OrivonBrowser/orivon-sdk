@@ -1,5 +1,5 @@
 // What detection read of each file, kept between runs in `detect.json` of the project's cache folder. A file's record holds
-// its size, its time, the hash of its bytes, what each side's reading of it gave and the constants it exports. A file whose
+// its size, its time, the hash of its bytes, what each reading of it gave and the constants it exports. A file whose
 // size and time are its record's is not read again, unless its time is so close to when the cache was written that an
 // edit could have left both as they were (`RACY_MS`, the coarsest step of a file system's clock); any other file is read,
 // and a record whose hash differs is a new file's. A cache that another build of the SDK wrote (its version, the code of
@@ -11,14 +11,13 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isFields } from '../findings.ts'
 import { SDK_VERSION } from '../version.ts'
-import type { Side } from './packages.ts'
 import type { FileScan } from './scan.ts'
 import type { Literal } from './types.ts'
 
 export const CACHE_FILE = 'detect.json'
 const RACY_MS = 2000
 
-/** What one side's reading of a file gave, and what that reading depended on beyond the file's bytes. */
+/** What one reading of a file gave, and what that reading depended on beyond the file's bytes. */
 export interface Kept {
   scan: FileScan
   /** Each bare name of a built-in the reading asked about, and whether it meant a package. */
@@ -31,7 +30,8 @@ interface FileRecord {
   size: number
   mtimeMs: number
   hash: string
-  sides?: Partial<Record<Side, Kept>>
+  /** By the reading: the side the file's code runs on, and whether it is read as a package's. */
+  readings?: Record<string, Kept>
   exports?: Record<string, Literal>
 }
 
@@ -42,9 +42,9 @@ export interface DetectionCache {
   hashOf (file: string, given?: string): string | undefined
   /** The text of `file`, read at most once a run. */
   textOf (file: string, given?: string): string
-  /** What `side`'s reading of `file` gave, when the file is as it was read and `valid` holds of what the reading depended on. */
-  kept (file: string, side: Side, given: string | undefined, valid: (kept: Kept) => boolean): FileScan | undefined
-  keep (file: string, side: Side, given: string | undefined, kept: Kept): void
+  /** What the `reading` of `file` gave, when the file is as it was read and `valid` holds of what the reading depended on. */
+  kept (file: string, reading: string, given: string | undefined, valid: (kept: Kept) => boolean): FileScan | undefined
+  keep (file: string, reading: string, given: string | undefined, kept: Kept): void
   /** The constants `file` exports, and the hash of the bytes they were read from. */
   exportsOf (file: string, read: (text: string) => ReadonlyMap<string, Literal>): { exports: ReadonlyMap<string, Literal>, hash: string }
   /** The files this run read. */
@@ -59,8 +59,10 @@ let version: string | undefined
 export function cacheVersion (): string {
   if (version === undefined) {
     const here = dirname(fileURLToPath(import.meta.url))
-    const digest = createHash('sha256').update(SDK_VERSION).update('\0').update(String(createRequire(import.meta.url)('typescript/package.json').version))
-    for (const name of readdirSync(here).sort()) digest.update('\0').update(name).update('\0').update(readFileSync(join(here, name)))
+    const typescript = createRequire(import.meta.url)('typescript') as { version: string }
+    const digest = createHash('sha256').update(SDK_VERSION).update('\0').update(typescript.version)
+    const files = readdirSync(here, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name).sort()
+    for (const name of files) digest.update('\0').update(name).update('\0').update(readFileSync(join(here, name)))
     version = digest.digest('hex').slice(0, 32)
   }
   return version
@@ -144,16 +146,16 @@ export function openCache (folder: string | undefined, dir: string): DetectionCa
     hashOf,
     textOf,
     read,
-    kept (path, side, given, valid) {
+    kept (path, reading, given, valid) {
       if (hashOf(path, given) === undefined) return undefined
-      const kept = fresh.get(keyOf(path))?.sides?.[side]
+      const kept = fresh.get(keyOf(path))?.readings?.[reading]
       return kept !== undefined && valid(kept) ? kept.scan : undefined
     },
-    keep (path, side, given, kept) {
+    keep (path, reading, given, kept) {
       const hash = hashOf(path, given)
       const record = fresh.get(keyOf(path))
       if (hash === undefined || record === undefined) return
-      fresh.set(keyOf(path), { ...record, sides: { ...record.sides, [side]: kept } })
+      fresh.set(keyOf(path), { ...record, readings: { ...record.readings, [reading]: kept } })
       changed = true
     },
     exportsOf (path, readExports) {

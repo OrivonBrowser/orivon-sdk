@@ -187,3 +187,16 @@ describe('a package file', () => {
     expect(whereOf(found.uses)).toEqual(['web.fetch node_modules/plain/later.js:1'])
   })
 })
+
+describe('the Web3sites page\'s package that calls an Electron function', () => {
+  it('gives the support report the call at the file and line of the package', async () => {
+    const found = await detect(projectOf({
+      ...BUILT_ADDRESS,
+      'src/main.js': "import 'pkg'\n",
+      'node_modules/pkg/package.json': '{ "name": "pkg", "version": "1.0.0", "main": "index.js" }\n',
+      'node_modules/pkg/index.js': "const { globalShortcut } = require('electron')\nglobalShortcut.register('X', () => undefined)\n"
+    }))
+    expect(whereOf(found.uses)).toEqual(['electron node_modules/pkg/index.js:1', 'electron.globalShortcut.register node_modules/pkg/index.js:2'])
+    expect(found.uses.every((use) => !use.own && use.package === 'pkg')).toBe(true)
+  })
+})

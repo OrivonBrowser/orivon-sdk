@@ -111,3 +111,14 @@ describe('an import of a package', () => {
     expect(shown(dir, resolve('./sub', kit, { inPackage: true }))).toBe('package @scope/kit node_modules/@scope/kit/sub/index.js')
   })
 })
+
+describe('a browser field that swaps a package\'s entry for its own name', () => {
+  it('leads nowhere, and ends', () => {
+    const dir = folderOf({
+      'src/main.js': '',
+      'node_modules/self/package.json': '{ "name": "self", "main": "index.js", "browser": { "./index.js": "self" } }\n',
+      'node_modules/self/index.js': ''
+    })
+    expect(shown(dir, projectResolver(dir).resolve('self', join(dir, 'src/main.js')))).toBe('missing')
+  })
+})
