@@ -6,7 +6,7 @@ Everything here holds for the Orivon this SDK version is synced to ([versioning.
 
 ## The rows
 
-`init` tries the rows in this order and takes the first that matches, so a framework built on another comes first. It writes the row's `framework`, `build` and `start` into `orivon.json` or, where a script of your `package.json` runs that command, the script's run (`npm run build`) and its name in the line it prints. It edits no file of the framework: the settings a row needs are printed for you to apply.
+`init` tries the rows in this order and takes the first that matches, so a framework built on another comes first. It writes the row's `framework`, `build` and `start` into `orivon.json` (Vite: `framework` alone) or, where a script of your `package.json` runs that command, the script's run (`npm run build`) and its name in the line it prints. It edits no file of the framework: the settings a row needs are printed for you to apply.
 
 <!-- frameworks-table:begin -->
 | Framework | Detected by | `build` runs, and writes | `dev` runs, and answers at | Seen | Confirmed |
@@ -28,7 +28,7 @@ Everything here holds for the Orivon this SDK version is synced to ([versioning.
 
 ## Vite
 
-Vite writes a static site with no setting. Seen with vite 8.4.0, a React 19 and a Vue 3 project from `create-vite`: `build` fitted one page and moved nothing; `preview` answered every request 200; the bundle hash was the same on every build. The React project's own `build` script is `tsc -b && vite build`, so `init` writes `npm run build` and the type check runs before `build` copies. `dev` updated the open page in place on a source change, in both.
+Vite writes a static site with no setting. Seen with vite 8.4.0, a React 19 and a Vue 3 project from `create-vite`: `build` fitted one page and moved nothing; `preview` answered every request 200; the bundle hash was the same on every build. `build` runs Vite, not your `build` script (`tsc -b && vite build` in the React template), so run the type check yourself. `dev` updated the open page in place on a source change, in both.
 
 ## Next.js
 

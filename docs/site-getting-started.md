@@ -25,14 +25,11 @@ In the folder of your project, which holds its `package.json`:
 orivon-sdk init
 ```
 
-A dependency such as `vite` or a file such as `next.config.mjs` names the framework: [site-frameworks.md](site-frameworks.md) has the table. For a Vite project whose scripts are the template's it prints:
+A dependency such as `vite` or a file such as `next.config.mjs` names the framework: [site-frameworks.md](site-frameworks.md) has the table. For a Vite project it prints:
 
 ```
 detected Vite (dependency "vite")
 wrote orivon.json
-build: npm run build writes dist (your package.json script "build", which runs vite build)
-start: npm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)
-orivon-sdk start will serve the site for Orivon at http://127.0.0.1:4780
 Addresses: Orivon, a name and a subdomain gateway serve a site at the root of an address, where addresses written from the root (/assets/app.js) find their files at every depth; to open the site under a path such as a gateway's /ipfs/<cid>/ as well, see section Opening under a path of docs/site-frameworks.md of the SDK.
 Routing: Vite chooses no router: history routing (/inbox/42) loads on a typed address and on a reload in Orivon, installed and through orivon-sdk preview, when the site's addresses are written from the root, and with relative addresses only for a route of one part (/about); under a gateway's /ipfs/<cid>/ no history router showed a route with either kind of address; hash routing (/#/inbox/42) keeps its route after the #, which no server is sent, so it needs no rule anywhere.
 added .orivon/ to .gitignore
@@ -45,8 +42,10 @@ Next:
 It writes one file, `orivon.json`, and adds `.orivon/`, where the SDK keeps its own files, to your `.gitignore`; it edits nothing else, and it stops when `orivon.json` exists. The file says how your site is built and served:
 
 ```json
-{ "framework": "vite", "build": { "command": "npm run build", "output": "dist" }, "start": { "command": "npm run dev", "url": "http://localhost:5173" } }
+{ "framework": "vite" }
 ```
+
+The SDK builds and starts a Vite project, and React, Vue and Svelte on it, through its own Vite, so the file names the framework and no command, and none of your `package.json` scripts is run. A project built by its commands (Next.js, Nuxt, SvelteKit, Astro, Angular and the other rows of the table) gets its `build` and `start` beside `framework`, with your `package.json` script run by your package manager where one runs the framework's command, and so does any project given `--build`, `--output`, `--dev` or `--dev-url`.
 
 The manifest, the file that says what the site is, is composed from it: `id`, `name` and `version` come from your `package.json` until you write them in `orivon.json` ([site-manifest.md](site-manifest.md)).
 
@@ -58,7 +57,7 @@ The line that starts `Addresses` says where Orivon serves a site and that addres
 orivon-sdk dev
 ```
 
-It starts your dev server and prints:
+For a project whose file holds `framework` alone, the SDK starts the project's own Vite and prints what [site-dev.md](site-dev.md#a-project-started-through-its-framework) shows. What follows is a project built by its commands. It starts your dev server and prints:
 
 ```
 Starting your dev server: npm run dev
@@ -78,6 +77,8 @@ Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Or
 ```
 orivon-sdk build
 ```
+
+For a project whose file holds `framework` alone, `build` runs the project's own Vite, with no command of yours ([site-dev.md](site-dev.md#a-project-started-through-its-framework)). What follows is a project built by its commands.
 
 ```
 > npm run build

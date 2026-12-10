@@ -31,6 +31,9 @@ function viteProject (): string {
   return root
 }
 
+/** The flag that makes `init` write the project's own build script as its build, so the project is built by that command and not through Vite, which these runs of `build` have no installed copy of. */
+const OWN_BUILD = ['--build', 'npm run build']
+
 /** Every file under `root` with its bytes. */
 function snapshot (root: string, at = ''): Record<string, string> {
   const found: Record<string, string> = {}
@@ -85,9 +88,6 @@ describe('site-getting-started.md, init', () => {
     expect(ran.out).toEqual([
       words.initDetected('Vite', words.initByDependency('vite')),
       words.initWroteSite(['orivon.json']),
-      words.initBuildLine('npm run build', 'dist', { name: 'build', runs: 'vite build' }),
-      words.initDevLine('npm run dev', 'http://localhost:5173', { name: 'dev', runs: 'vite' }),
-      words.initDevServes(DEFAULT_SETTINGS.port),
       words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(vite.routing),
       words.initIgnored(['.orivon']),
@@ -106,12 +106,24 @@ describe('site-getting-started.md, init', () => {
     const [project, ...more] = fences(await read(PAGE)).filter((one) => one.lang === 'json').map((one) => JSON.parse(one.body) as object)
     expect(more).toEqual([])
     expect(project).toEqual(JSON.parse(after['orivon.json'] as string))
+    expect(project).toEqual({ framework: 'vite' })
     const again = await run(root, ENV, 'init')
     expect(again.code).toBe(1)
     expect(again.out).toEqual([words.findingLine({ level: 'problem', file: 'orivon.json', what: words.initFileExists })])
     const text = await read(PAGE)
     expect(text).toContain('It writes one file, `orivon.json`, and adds `.orivon/`, where the SDK keeps its own files, to your `.gitignore`; it edits nothing else, and it stops when `orivon.json` exists.')
     expect(text).toContain('`id`, `name` and `version` come from your `package.json` until you write them in `orivon.json`')
+    expect(text).toContain('The SDK builds and starts a Vite project, and React, Vue and Svelte on it, through its own Vite, so the file names the framework and no command, and none of your `package.json` scripts is run.')
+    expect(text).toContain('A project built by its commands (Next.js, Nuxt, SvelteKit, Astro, Angular and the other rows of the table) gets its `build` and `start` beside `framework`')
+    expect(text).toContain('and so does any project given `--build`, `--output`, `--dev` or `--dev-url`')
+  })
+
+  it('says what `dev` and `build` do for a file that holds the framework alone, and the page it points at has that part', async () => {
+    const text = await read(PAGE)
+    expect(text.match(/For a project whose file holds `framework` alone/g)).toHaveLength(2)
+    expect(text).toContain('the SDK starts the project\'s own Vite and prints what [site-dev.md](site-dev.md#a-project-started-through-its-framework) shows')
+    expect(text).toContain('`build` runs the project\'s own Vite, with no command of yours ([site-dev.md](site-dev.md#a-project-started-through-its-framework))')
+    expect(anchorsOf(await read('docs/site-dev.md'))).toContain('a-project-started-through-its-framework')
   })
 
   it('says what the line of addresses and the line of a static site are for, links the part that says how to open under a path, and names the line of routing and the table that names the framework', async () => {
@@ -169,7 +181,7 @@ describe('site-getting-started.md, the lines of each command', () => {
     const shown = blockWith(text, 'Copied dist to dist')
     expect(shown).toEqual([words.buildRunning('npm run build'), words.buildCopied('dist', 'dist', 14), words.buildPrepared(1, 2, 0), words.buildVisitor(1, 'page'), words.hashLine('sha256:<64 hex>', 22, 243113)])
     const root = viteProject()
-    await run(root, ENV, 'init')
+    await run(root, ENV, 'init', ...OWN_BUILD)
     mkdirSync(join(root, 'dist'))
     writeFileSync(join(root, 'dist', 'index.html'), '<!doctype html>\n<html>\n<head>\n<title>x</title>\n<script>window.a = 1</script>\n<script type="module">window.b = 2</script>\n</head>\n<body></body>\n</html>\n')
     const built = await run(root, ENV, 'build', '--no-run')
@@ -196,7 +208,7 @@ describe('site-getting-started.md, the lines of each command', () => {
     expect(blockWith(text, 'checked · 0 problems')).toEqual([words.siteSummary([], 0, 0), words.SITE_CLOSING])
     expect(blockWith(text, 'car out/')).toEqual([words.packCarLine('out/com.acme.shop-1.2.0.car', 14, 17, 243113), words.packCid('<CID>'), words.packPkgHash('sha256:<64 hex>'), words.KEEP_REMINDER])
     const root = viteProject()
-    await run(root, ENV, 'init')
+    await run(root, ENV, 'init', ...OWN_BUILD)
     mkdirSync(join(root, 'dist'))
     writeFileSync(join(root, 'dist', 'index.html'), '<!doctype html>\n<html>\n<head>\n<title>x</title>\n</head>\n<body>x</body>\n</html>\n')
     expect((await run(root, ENV, 'build', '--no-run')).code).toBe(0)

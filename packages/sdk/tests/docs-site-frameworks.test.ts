@@ -87,21 +87,21 @@ describe('site-frameworks.md, the table', () => {
     expect(text).toContain('Each section says which settings the build had, those of [Opening under a path](#opening-under-a-path) or not.')
   })
 
-  it('says init tries the rows in the order of the table, and that a script of the project is written in place of the row\'s command, with its name', async () => {
+  it('says init tries the rows in the order of the table, and that a script of the project is written in place of the row\'s command, with its name, for a framework built by its commands', async () => {
     const text = await read(PAGE)
     expect(text).toContain('`init` tries the rows in this order and takes the first that matches, so a framework built on another comes first.')
     const root = temporary()
-    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'app', devDependencies: { vite: '1' }, scripts: { dev: 'vite', build: 'tsc -b && vite build' } }))
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'app', dependencies: { astro: '5' }, scripts: { dev: 'astro dev', build: 'astro check && astro build' } }))
     const ran = await run(root, ENV, 'init')
-    expect(ran.out).toContain(words.initBuildLine('npm run build', 'dist', { name: 'build', runs: 'vite build' }))
-    expect(text).toContain("the script's run (`npm run build`) and its name in the line it prints")
+    expect(ran.out).toContain(words.initBuildLine('npm run build', 'dist', { name: 'build', runs: 'astro build' }))
+    expect(text).toContain("It writes the row's `framework`, `build` and `start` into `orivon.json` (Vite: `framework` alone) or, where a script of your `package.json` runs that command, the script's run (`npm run build`) and its name in the line it prints.")
     expect(text).toContain('It edits no file of the framework: the settings a row needs are printed for you to apply.')
     expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toContain('"command": "npm run build"')
   })
 })
 
 describe('site-frameworks.md, Vite', () => {
-  it('names the setting the row prints in the part about opening under a path only, and the script the React template builds with, which init writes in place of the bare command', async () => {
+  it('names the setting the row prints in the part about opening under a path only, and the script the React template builds with', async () => {
     const text = await heading('Vite')
     expect(row('vite').underPath).toContain("set base: './' in vite.config.* (in the object defineConfig takes)")
     expect(await under('Vite')).toContain("`base: './'` in `vite.config.*`, in the object `defineConfig` takes")
@@ -133,12 +133,14 @@ describe('site-frameworks.md, Vite', () => {
     expect(await heading('Vite')).not.toContain('A React Router project built with no `base`')
   })
 
-  it('writes the React template\'s script and no other, as the page says: a project whose scripts name no row command gets the row\'s own', async () => {
+  it('writes the framework alone for the React template\'s project, whose build script runs a type check before Vite, and says build runs Vite and not that script', async () => {
     const root = temporary()
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'app', devDependencies: { vite: '1' }, scripts: { build: 'tsc -b && vite build' } }))
     const ran = await run(root, ENV, 'init')
-    expect(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')).build).toEqual({ command: 'npm run build', output: 'dist' })
-    expect(ran.out.filter((line) => line.startsWith('build: '))).toEqual(['build: npm run build writes dist (your package.json script "build", which runs vite build)'])
+    expect(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8'))).toEqual({ framework: 'vite' })
+    expect(ran.out.filter((line) => line.startsWith('build: '))).toEqual([])
+    const text = await heading('Vite')
+    expect(text).toContain('`build` runs Vite, not your `build` script (`tsc -b && vite build` in the React template), so run the type check yourself.')
   })
 })
 

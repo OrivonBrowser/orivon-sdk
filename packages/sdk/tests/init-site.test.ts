@@ -85,26 +85,40 @@ const row = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) =
 
 describe('init in a project, with a framework it knows', () => {
   it('writes orivon.json, and says what it found, what it wrote, the two lines of advice and the next three commands', async () => {
-    const root = copyOf('vite')
+    const root = copyOf('astro')
     const ran = await init(root)
     expect(ran.err).toEqual([])
     expect(ran.code).toBe(0)
     expect(ran.out).toEqual([
-      words.initDetected('Vite', words.initByDependency('vite')),
+      words.initDetected('Astro', words.initByDependency('astro')),
       words.initWroteSite(['orivon.json']),
-      words.initBuildLine('vite build', 'dist'),
-      words.initDevLine('vite', 'http://localhost:5173'),
+      words.initBuildLine('astro build', 'dist'),
+      words.initDevLine('astro dev', 'http://localhost:4321'),
       words.initDevServes(4780),
       words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
-      words.initRoutingLine(words.fwViteRouting),
+      words.initRoutingLine(row('astro').routing),
       ...words.initNextSite(true)
     ])
     expect(words.initNextSite(true)).toEqual(['Next:', '  orivon-sdk build', '  orivon-sdk check', '  orivon-sdk dev'])
     expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({
-      framework: 'react',
-      build: { command: 'vite build', output: 'dist' },
-      start: { command: 'vite', url: 'http://localhost:5173' }
+      framework: 'astro',
+      build: { command: 'astro build', output: 'dist' },
+      start: { command: 'astro dev', url: 'http://localhost:4321' }
     }, null, 2)}\n`)
+    expect(composedOf(root)).toMatchObject({ orivonApiVersion: 0, name: 'astro-app', version: '0.0.1', entry: 'index.html', capabilities: {} })
+  })
+
+  it('writes the framework alone for a Vite project, which the SDK builds itself, and the manifest still composes from package.json', async () => {
+    const root = copyOf('vite')
+    const ran = await init(root)
+    expect(ran.out).toEqual([
+      words.initDetected('Vite', words.initByDependency('vite')),
+      words.initWroteSite(['orivon.json']),
+      words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
+      words.initRoutingLine(words.fwViteRouting),
+      ...words.initNextSite(true)
+    ])
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'react' }, null, 2)}\n`)
     expect(composedOf(root)).toMatchObject({ orivonApiVersion: 0, name: 'shop-site', version: '1.2.0', entry: 'index.html', capabilities: {} })
   })
 
@@ -380,11 +394,10 @@ describe('init in a project, with a framework it does not know', () => {
   })
 
   it('says where orivon-sdk start serves right after the dev server\'s own line, and only when there is a dev server', async () => {
-    const root = copyOf('vite')
+    const root = copyOf('astro')
     const ran = await init(root)
-    expect(ran.out.indexOf(words.initDevServes(4780))).toBe(ran.out.indexOf(words.initDevLine('vite', 'http://localhost:5173')) + 1)
-    const plain = copyOf('plain')
-    expect((await init(plain)).out.some((line) => line.startsWith('orivon-sdk start will serve'))).toBe(false)
+    expect(ran.out.indexOf(words.initDevServes(4780))).toBe(ran.out.indexOf(words.initDevLine('astro dev', 'http://localhost:4321')) + 1)
+    for (const id of ['plain', 'vite']) expect((await init(copyOf(id))).out.some((line) => line.startsWith('orivon-sdk start will serve')), id).toBe(false)
   })
 
   it('refuses a folder the config refuses, naming the config key, and writes nothing', async () => {

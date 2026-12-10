@@ -19,7 +19,7 @@ Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops 
 - **What it does not protect:** `dev` fits every page your dev server answers, so an injection your own server reflects into a page runs there with the session's grant, which an installed site's policy would refuse. `dev` is for your own code.
 - **`--no-run`** starts nothing: a dev server you started is expected at `start.url`, and Ctrl+C closes the proxy only.
 - **It ends** on Ctrl+C or a termination request: the proxy closes, the dev server and all it started are asked to end and, after five seconds, ended; exit 0 once both are gone. When the dev server ends by itself the proxy closes and the exit code is the server's own (1 for a signal); one that ends before it answers is a problem with its code.
-- **No `dev` section** in a project with a build is a problem (exit 1) that names the two keys to add; `init` writes them for the framework it detects. `build` then `preview` need no dev server.
+- **No `dev` section** in a project with a build is a problem (exit 1) that names the two keys to add; `init` writes them for a framework built by its commands. `build` then `preview` need no dev server.
 
 ## A project started through its framework
 

@@ -94,7 +94,7 @@ GET /missing.js  404
 - The manifest keys beside it (`name` here, `capabilities` and the rest) are the site's manifest. With `build`, `site` is not set: the site folder is `<out>`.
 - `gate` is what a visitor whose browser is not Orivon is shown: [the visitor page](visitor-page.md).
 - `start` and `port` are for `orivon-sdk start`: [Your dev server](site-dev.md).
-- [`init`](site-frameworks.md) in a project with a framework writes them, with your `package.json` script run by your package manager where one runs the framework's command, and adds `.orivon/` to the `.gitignore` it finds.
+- [`init`](site-frameworks.md) writes them for a framework built by its commands (not for Vite), with your `package.json` script run by your package manager where one runs it, and adds `.orivon/` to the `.gitignore` it finds.
 
 ## Your dev server
 

@@ -436,6 +436,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `orivon-sdk init` in a project of a framework the SDK builds itself, a Vite project and React, Vue and Svelte on it, writes `{"framework": ...}` and no `build` or `start`: `start` and `build`
+  run that project through its own Vite, and a written `build` made it a project built by its commands, whose Node imports get no shim. A framework built by its commands (Next.js, Nuxt,
+  SvelteKit, Astro, Angular and the rest) keeps its `build` and `start`, and so does a project given `--build`, `--output`, `--dev` or `--dev-url`. It still adds the out folder and `.orivon/` to
+  the `.gitignore` it finds. A Vite project's own `build` script (the React template's `tsc -b && vite build`) is no longer what `build` runs, so its type check is the developer's to run.
+  `docs/site-getting-started.md`, the skill's first-run page, `docs/site-frameworks.md`, `docs/templates.md` and `docs/cli-site.md` say so.
 - The page on what Orivon runs in a page of a site lists the warning for a script whose tag writes `async`, `defer`, `integrity` or `nonce` more than once, and says what `check` gives on a
   page `build` cannot fit. `docs/site-policy.md` was at 12,284 of the 12,288 bytes a page may have, so the row waited in the list of warnings the page's test leaves out; its section "What
   no tool says" moves whole, word for word, to `docs/site-dev.md` (6,259 bytes before), the page that already says what `dev` does not protect, where it is the last section, and the policy
