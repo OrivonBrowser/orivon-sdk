@@ -195,6 +195,18 @@ describe('main', () => {
     expect(row(ran.out, 'main')).toEqual(['main', 'src/main/index.js', words.electronHandlers(28)])
   })
 
+  it('is read from webpack.config.js with webpack\'s own output folder, and from a path.join whose path no line requires', async () => {
+    const root = writeFolder({
+      'package.json': pkg({ main: 'dist/main.js', devDependencies: ELECTRON, scripts: { build: 'webpack --mode production' } }),
+      'webpack.config.js': "module.exports = { target: 'electron-main', entry: { main: path.join(__dirname, 'src/main.js') } }\n",
+      'src/main.js': "const { BrowserWindow } = require('electron')\nnew BrowserWindow({}).loadFile('static/index.html')\n",
+      'static/index.html': '<!doctype html>\n'
+    })
+    const ran = await init(root)
+    expect(ran.code, ran.out.join('\n')).toBe(0)
+    expect(written(root)).toEqual({ electron: { main: 'src/main.js', page: 'static/index.html', build: 'npm run build' } })
+  })
+
   it('is package.json\'s main itself when no config builds it and it is in the project', async () => {
     const root = writeFolder(plainApp(`${PLAIN_MAIN}require('electron').ipcMain.handle('one', () => 1)\n`, { 'preload.js': PRELOAD }))
     const ran = await init(root)
@@ -309,15 +321,34 @@ describe('build', () => {
     expect(row(ran.out, 'build')).toEqual(['build', 'pnpm run pack'])
   })
 
-  it('climbs through run-p and npm run, and stops below a script that starts Electron', async () => {
+  it('climbs through run-p and npm run, and stops below a script that starts Electron or keeps running', async () => {
     const files = tubeApp()
     files['package.json'] = pkg({
       main: './dist/main.js',
-      scripts: { all: 'npm run pack', pack: 'run-p pack:*', 'pack:main': 'webpack --config _scripts/webpack.main.config.js', 'pack:renderer': 'webpack --config=_scripts/webpack.renderer.config.js', start: 'npm run all && electron .' },
+      scripts: {
+        all: 'npm run pack',
+        pack: 'run-p pack:*',
+        'pack:main': 'webpack --config _scripts/webpack.main.config.js',
+        'pack:renderer': 'webpack --config=_scripts/webpack.renderer.config.js',
+        start: 'npm run all && electron .',
+        preview: 'npm run all && http-server dist',
+        watch: 'npm run all && npm run watch:renderer',
+        'watch:renderer': 'webpack --watch --config _scripts/webpack.renderer.config.js'
+      },
       devDependencies: { ...ELECTRON, 'npm-run-all': '4.1.5' }
     })
     const ran = await init(writeFolder(files))
     expect(row(ran.out, 'build')).toEqual(['build', 'pnpm run all'])
+  })
+
+  it('is the script that builds the preload when the page is in the source and main is not built', async () => {
+    const root = writeFolder(plainApp(PLAIN_MAIN.replace("'preload.js'", "'dist/preload.js'"), {
+      'webpack.preload.config.js': "const path = require('path')\nmodule.exports = { entry: { preload: './src/preload.js' }, target: 'electron-preload' }\n",
+      'src/preload.js': PRELOAD
+    }, { scripts: { 'build:preload': 'webpack --config webpack.preload.config.js', build: 'npm run build:preload && electron-builder' } }))
+    const ran = await init(root)
+    expect(written(root)).toEqual({ electron: { main: 'main.js', preload: 'src/preload.js', page: 'index.html', build: 'npm run build:preload' } })
+    expect(row(ran.out, 'output')).toEqual(['output', 'dist-orivon/', words.electronOutBeside])
   })
 
   it('is the project\'s own build script when no config it reads writes a page or main and that script packages nothing', async () => {

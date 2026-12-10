@@ -33,7 +33,8 @@ interface Found {
   /** package.json's `main`, from the project's folder. */
   named: string
   main?: { path: string, handlers: number }
-  preload?: { path: string, exposed: string[] }
+  /** The preload's source, and the file the desktop build writes from it when that is another. */
+  preload?: { path: string, built?: string, exposed: string[] }
   /** Where main sets a preload init cannot tell the source of. */
   preloadUnread?: { file: string, line: number }
   page?: string
@@ -51,7 +52,14 @@ const packagesOf = (pkg: Fields): Set<string> => new Set(DEPENDENCY_LISTS.flatMa
 /** The project-relative file a path a window or a preload setting names stands for: a `file://` address read as its path, a relative path from the app's folder. */
 function fileNamed (root: string, value: string, kind: 'file' | 'url'): string | undefined {
   if (kind === 'url' && !value.startsWith('file://')) return undefined
-  const path = kind === 'url' ? decodeURI(value.slice('file://'.length).replace(/^\/(?=[A-Za-z]:)/, '')) : value
+  let path = value
+  if (kind === 'url') {
+    try {
+      path = decodeURI(value.slice('file://'.length).replace(/^\/(?=[A-Za-z]:)/, ''))
+    } catch {
+      return undefined
+    }
+  }
   return inProject(root, isAbsolute(path) ? path : resolve(root, path))
 }
 
@@ -59,7 +67,8 @@ function findElectron (root: string, pkg: Fields, files: readonly string[]): Fou
   const scripts = scriptsOf(pkg)
   const configs = readConfigs(root, files, namedConfigs(scripts))
   const packages = packagesOf(pkg)
-  const named = inProject(root, String(pkg['main']).trim()) ?? String(pkg['main']).trim()
+  const given = String(pkg['main']).trim()
+  const named = inProject(root, given) ?? given
   const sourceOf = (path: string): string | undefined => builtFrom(configs, path)?.source ?? (isFile(join(root, path)) ? path : undefined)
   const mainFrom = builtFrom(configs, named)
   const mainPath = mainFrom?.source ?? (isFile(join(root, named)) ? named : undefined)
@@ -73,9 +82,13 @@ function findElectron (root: string, pkg: Fields, files: readonly string[]): Fou
   }
   const read = readMain(root, join(root, mainPath), dirnameOf, packages)
   found.main = { path: mainPath, handlers: read.handlers }
-  const setting = read.preloads.map((one) => ({ ...one, source: one.values.map((value) => fileNamed(root, value, 'file')).map((path) => (path === undefined ? undefined : sourceOf(path))).find((path) => path !== undefined) }))
-  const preload = setting.find((one) => one.source !== undefined)?.source ?? (setting.length > 0 ? undefined : configs.flatMap((config) => config.entries).find((entry) => entry.preload)?.source)
-  if (preload !== undefined) found.preload = { path: preload, exposed: exposedBy(root, join(root, preload), packages) }
+  const builtAndSource = (path: string | undefined): { built: string, source: string } | undefined => {
+    const source = path === undefined ? undefined : sourceOf(path)
+    return path === undefined || source === undefined ? undefined : { built: path, source }
+  }
+  const setting = read.preloads.map((one) => ({ ...one, found: one.values.map((value) => builtAndSource(fileNamed(root, value, 'file'))).find((path) => path !== undefined) }))
+  const preload = setting.find((one) => one.found !== undefined)?.found ?? (setting.length > 0 ? undefined : configs.flatMap((config) => config.entries).find((entry) => entry.preload))
+  if (preload !== undefined) found.preload = { path: preload.source, ...(preload.built === preload.source ? {} : { built: preload.built }), exposed: exposedBy(root, join(root, preload.source), packages) }
   else if (setting[0] !== undefined) found.preloadUnread = { file: setting[0].file, line: setting[0].line }
   const loaded = read.loads.flatMap((load) => load.values.map((value) => fileNamed(root, value, load.kind))).find((path) => path !== undefined && HTML.test(path))
   return withPage(found, root, configs, scripts, pkg, files, loaded)
@@ -89,7 +102,8 @@ function withPage (found: Found, root: string, configs: readonly Config[], scrip
   const producers = page === undefined ? [] : configs.filter((config) => config.pages.includes(page))
   const reader = scriptsReader(root, scripts)
   // With no config that writes the page, the configs that build main or the preload are what the build runs.
-  const builders = producers.length > 0 ? producers : configs.filter((config) => [found.named, found.preload?.path].some((path) => path !== undefined && builtFrom([config], path) !== undefined))
+  const buildsPreload = (config: Config): boolean => found.preload !== undefined && (config.entries.some((entry) => entry.source === found.preload?.path) || config.builtDirOf?.(found.preload.path) !== undefined)
+  const builders = producers.length > 0 ? producers : configs.filter((config) => builtFrom([config], found.named) !== undefined || buildsPreload(config))
   const manager = packageManagerOf(pkg, files)
   const build = reader.build(builders)
   const start = reader.start(producers.filter((config) => config.tool !== 'tsc'))
@@ -106,7 +120,7 @@ function withPage (found: Found, root: string, configs: readonly Config[], scrip
 function rowsOf (found: Found): string[][] {
   const none = words.electronNoneFound
   const rows = words.ELECTRON_ROWS
-  const inDist = [found.named, found.page].some((path) => path !== undefined && (path === DESKTOP_OUT || path.startsWith(`${DESKTOP_OUT}/`)))
+  const inDist = [found.named, found.preload?.built, found.page].some((path) => path !== undefined && (path === DESKTOP_OUT || path.startsWith(`${DESKTOP_OUT}/`)))
   return [
     found.main === undefined ? [rows.main, none, words.electronMainByHand(found.named)] : [rows.main, found.main.path, ...(found.main.handlers === 0 ? [] : [words.electronHandlers(found.main.handlers)])],
     found.preload !== undefined ? [rows.preload, found.preload.path, ...(found.preload.exposed.length === 0 ? [] : [words.electronExposed(found.preload.exposed)])]

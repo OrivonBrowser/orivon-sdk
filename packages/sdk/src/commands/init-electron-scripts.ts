@@ -1,9 +1,10 @@
 // The scripts of an Electron app's package.json, read for the two commands of the `electron` block. `build` is the widest
-// script that builds the page and packages nothing: from a script that runs the config writing the page, up through each
-// script that runs it, as long as that one starts no Electron and packages no app (`pack`, not `pack:renderer`, and not a
-// `build` that ends in electron-builder). `start` is a script that serves the page with its tool's dev server and starts
-// no Electron, with the address it serves. A script's text is read as the shell splits it into commands and words; a
-// script that runs a file with node is read with detection's scanner, for whether that file starts Electron or packages.
+// script that builds the page and does nothing more: from a script that runs the config writing the page, up through each
+// script that runs it, as long as that one starts no Electron, packages no app and keeps nothing running (`pack`, not
+// `pack:renderer`, and not a `build` that ends in electron-builder). `start` is a script that serves the page with its
+// tool's dev server and starts no Electron, with the address it serves. A script's text is read as the shell splits it
+// into commands and words; a file a script runs with node is read with detection's scanner, for whether it starts
+// Electron or packages the app.
 import { readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { isFields } from '../findings.ts'
@@ -26,6 +27,8 @@ const PREFIXES = new Set(['npx', 'pnpx', 'bunx', 'cross-env', 'cross-env-shell']
 const MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun'])
 const RUN_ALL = new Set(['run-p', 'run-s', 'npm-run-all'])
 const NODE = new Set(['node', 'tsx', 'ts-node'])
+/** Programs that keep running until they are stopped. */
+const LASTING = new Set(['nodemon', 'serve', 'http-server', 'live-server', 'browser-sync', 'chokidar', 'watch'])
 /** The flags that take the next word as their value, of the bundlers and of the package managers. */
 const TOOL_VALUES = new Set(['--config', '-c', '--mode', '-m', '--port', '--host', '--base', '--project', '-p', '--env', '--config-name', '--entry', '--output-path', '-o'])
 const MANAGER_VALUES = new Set(['--filter', '-F', '--prefix', '-C', '--dir', '--workspace', '-w', '--cwd'])
@@ -203,7 +206,6 @@ export interface Scripts {
 export function scriptsReader (root: string, scripts: Readonly<Record<string, string>>): Scripts {
   const names = Object.keys(scripts).filter((name) => PLAIN_NAME.test(name))
   const stepsOfScript = (name: string): Step[] => stepsOf(scripts[name] ?? '').flatMap(commandsIn)
-  const shipped = new Map<string, boolean>()
   const nodeShips = (step: Step): boolean => {
     const [program, ...args] = commandOf(step)
     const file = program !== undefined && NODE.has(program) ? positionals(args, new Set(['--require', '-r', '--import', '--loader'])).at(0) : undefined
@@ -211,27 +213,38 @@ export function scriptsReader (root: string, scripts: Readonly<Record<string, st
     const scan = scanSource(readFileSync(join(root, file), 'utf8'), file)
     return scan.uses.some((use) => use.module === 'electron') || scan.imports.some((loaded) => SHIPPING_PACKAGE.test(loaded.specifier))
   }
-  /** Whether a script, or one it runs, starts Electron or packages the app. */
-  const ships = (name: string): boolean => {
-    const known = shipped.get(name)
+  /** Whether a step keeps running: a dev server, a watch, or a program made to. */
+  const lastingStep = (step: Step): boolean => {
+    const [program, ...args] = commandOf(step)
+    return toolRunOf(step)?.serves === true || (program !== undefined && (LASTING.has(program) || (!MANAGERS.has(program) && (args.includes('--watch') || args.includes('-w')))))
+  }
+  const shippingStep = (step: Step): boolean => SHIPPING.has(commandOf(step)[0] ?? '') || nodeShips(step)
+  /** Whether a script, or one it runs, has a step `test` holds for; `memo` keeps each script's answer. */
+  const reaches = (name: string, test: (step: Step) => boolean, memo: Map<string, boolean>): boolean => {
+    const known = memo.get(name)
     if (known !== undefined) return known
-    shipped.set(name, false)
-    const found = stepsOfScript(name).some((step) => SHIPPING.has(commandOf(step)[0] ?? '') || nodeShips(step) || callsOf(step, scripts).some(ships))
-    shipped.set(name, found)
+    memo.set(name, false)
+    const found = stepsOfScript(name).some((step) => test(step) || callsOf(step, scripts).some((called) => reaches(called, test, memo)))
+    memo.set(name, found)
     return found
   }
+  const shipped = new Map<string, boolean>()
+  const lasted = new Map<string, boolean>()
+  /** Whether a script starts Electron or packages the app; and whether it does that or keeps running, which a build never does. */
+  const ships = (name: string): boolean => reaches(name, shippingStep, shipped)
+  const buildsOnly = (name: string): boolean => !ships(name) && !reaches(name, lastingStep, lasted)
   const pick = (found: readonly string[], usual: readonly string[]): string | undefined => usual.find((name) => found.includes(name)) ?? found[0]
   const runs = (name: string, producers: readonly Config[], wanted: 'builds' | 'serves'): ToolRun | undefined => stepsOfScript(name).map(toolRunOf)
     .find((run) => run !== undefined && run[wanted] && producers.some((config) => runsConfig(run, config)))
 
   return {
     build (producers) {
-      let at = pick(names.filter((name) => !ships(name) && runs(name, producers, 'builds') !== undefined), USUAL_BUILD)
-      if (at === undefined) return pick(names.filter((name) => USUAL_BUILD.includes(name) && !ships(name)), USUAL_BUILD)
+      let at = pick(names.filter((name) => buildsOnly(name) && runs(name, producers, 'builds') !== undefined), USUAL_BUILD)
+      if (at === undefined) return pick(names.filter((name) => USUAL_BUILD.includes(name) && buildsOnly(name)), USUAL_BUILD)
       const climbed = new Set([at])
       for (;;) {
         const from: string = at
-        const parents = names.filter((name) => !climbed.has(name) && !ships(name) && stepsOfScript(name).some((step) => callsOf(step, scripts).includes(from)))
+        const parents = names.filter((name) => !climbed.has(name) && buildsOnly(name) && stepsOfScript(name).some((step) => callsOf(step, scripts).includes(from)))
         const next = pick(parents, USUAL_BUILD)
         if (next === undefined) return at
         climbed.add(next)

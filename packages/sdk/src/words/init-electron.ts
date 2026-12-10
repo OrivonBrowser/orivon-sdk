@@ -16,6 +16,6 @@ export const electronWrote = `Wrote ${PROJECT_FILE}`
 // What to write by hand, for a key init did not find: the third cell of its row.
 const byHand = (key: string, why: string): string => `${why}: write electron.${key} in ${PROJECT_FILE} by hand`
 export const electronMainByHand = (named: string): string => byHand('main', `package.json names ${named}, and no file or config init reads says what it is built from`)
-export const electronPreloadByHand = (file: string, line: number): string => byHand('preload', `${file}:${String(line)} sets webPreferences.preload to a path init cannot read`)
+export const electronPreloadByHand = (file: string, line: number): string => byHand('preload', `init cannot tell the source of the file ${file}:${String(line)} sets as webPreferences.preload`)
 export const electronPageByHand = byHand('page', 'main loads no page init can read, and no config says which page it writes')
 export const electronBuildByHand = (page: string): string => byHand('build', `no script init reads builds ${page}`)

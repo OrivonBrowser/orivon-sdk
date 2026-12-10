@@ -24,7 +24,7 @@ const PATH_MODULES = new Set(['path', 'node:path', 'path/posix', 'node:path/posi
 export function boundModule (name: ts.Identifier, scopes: Scopes): { specifier: string, member?: string } | undefined {
   const declaration = scopes.declarationOf(name)
   if (declaration === undefined) return undefined
-  const from = (node: ts.ImportDeclaration): string | undefined => (ts.isStringLiteral(node.moduleSpecifier) ? node.moduleSpecifier.text : undefined)
+  const from = (node: ts.ImportDeclaration | ts.JSDocImportTag): string | undefined => (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) ? node.moduleSpecifier.text : undefined)
   let specifier: string | undefined
   let member: string | undefined
   if (ts.isImportClause(declaration)) specifier = from(declaration.parent)

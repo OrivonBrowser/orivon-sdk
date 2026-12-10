@@ -31,7 +31,7 @@ function crawled (root: string, file: string, role: Use['role'], packages: Reado
 }
 
 /** Whether `property` is the `preload` of a `webPreferences` object. */
-function isPreloadSetting (property: ts.ObjectLiteralElementLike): property is ts.PropertyAssignment | ts.ShorthandPropertyAssignment {
+function isPreloadSetting (property: ts.Node): property is ts.PropertyAssignment | ts.ShorthandPropertyAssignment {
   if (!(ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) || keyOf(property.name) !== 'preload') return false
   const owner = property.parent.parent
   return ts.isPropertyAssignment(owner) && keyOf(owner.name) === 'webPreferences'
@@ -51,7 +51,7 @@ export function readMain (root: string, main: string, dirnameOf: (file: string) 
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && Object.hasOwn(LOADS, node.expression.name.text) && node.arguments[0] !== undefined) {
         loads.push({ kind: LOADS[node.expression.name.text] as 'file' | 'url', values: pathsOf(node.arguments[0], ctx) })
-      } else if (ts.isObjectLiteralElement(node) && ts.isObjectLiteralExpression(node.parent) && isPreloadSetting(node)) {
+      } else if (isPreloadSetting(node)) {
         const value = ts.isPropertyAssignment(node) ? node.initializer : node.name
         const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1
         preloads.push({ file: relative(root, file).split(sep).join('/'), line, values: pathsOf(value, ctx) })
