@@ -70,7 +70,13 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
    Every value `init` asks for is a `{{placeholder}}` in a file `template.json` lists, with a default that meets its own
    pattern; `npm run smoke` and `packages/sdk/tests/scaffold.test.ts` fail on a placeholder no prompt answers or a file
    not listed. The one exception to plain JavaScript and no build is `templates/component-rust/`: Rust, built into a WebAssembly
-   component by the developer's own toolchain, as its README says; `npm run smoke` skips that build.
+   component by the developer's own toolchain, as its README says; `npm run smoke` skips that build. The second is the framework
+   templates (`template.json` kind `web3site`, `templates/web3site-<framework>/`): a Web3site is built by its framework, so each is
+   that framework's project in TypeScript, with its build and its dependencies, each pinned to one exact version with its reason in
+   the template's README, so a project written today installs the same code tomorrow. Its JavaScript twin (`-js`) is generated
+   from it by `npm run generate:templates` and held by `npm run check:templates`, never edited. `init` writes one in a folder that
+   holds no project and runs the folder's package manager to install it: a new project needs its framework installed before
+   `start`, and this install is the one thing `init` fetches from the network.
 9. **A page says what the code does, and a test holds it.** A table or a number in `docs/` that a file of this repository
    defines is checked against that file (`scripts/docs.test.ts`); a link into Orivon's repository names a path the sync
    knows or one `scripts/doc-link-allowlist.json` explains (`npm run check:docs-links`); every page says which Orivon it
@@ -107,7 +113,10 @@ npm run typecheck && npm test && npm run check && npm run smoke
 answers, then `check`, `test`, `hash --check`, `pack` and `listing`, then the project's own vitest file) and compares the
 packed CID with `smoke.cid` in the template's `template.json`. A template or the page runtime that changes on purpose
 changes that CID: freeze the new one there. A template's own `smoke.test.ts` runs the same path, so a lone `vitest` run
-covers it. `scripts/verify-packed.test.ts` runs `npm run verify:packed` (which needs `tar` and `npm`, and no network) under `npm test`.
+covers it. A framework template takes the path of the Web3sites page instead (`scripts/smoke-web3site.ts`): `init` installs
+its dependencies from npm, or npm's cache, at the versions of its `smoke.lock.json`, then `build`, `check` and `pack` give the
+CID, and the page's first example is type-checked, built and detected; after a version changes, write the lock again with
+`node scripts/smoke-templates.ts --lock <name>`. `scripts/verify-packed.test.ts` runs `npm run verify:packed` (which needs `tar` and `npm`, and no network) under `npm test`.
 
 **A gate that has never failed is not a gate.** When you add a guard, write its test with a
 fixture that passes and one that fails, and watch it fail before you commit it. Never change a

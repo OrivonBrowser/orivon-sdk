@@ -1,6 +1,7 @@
-// How a project runs its own scripts: the package manager it shows, and which script of its package.json runs a command a row
-// of the table gives. `init` writes that script's run instead of the bare command, so the build and the dev server are the ones
-// the project's own team runs (a type check before the bundler, a flag the project's script adds). Nothing here reads a file.
+// How a project runs its own scripts: the package manager it shows, the command that installs with it, and which script of its
+// package.json runs a command a row of the table gives. `init` writes that script's run instead of the bare command, so the build
+// and the dev server are the ones the project's own team runs (a type check before the bundler, a flag the project's script adds).
+// Nothing here reads a file.
 import { isFields } from './findings.ts'
 import type { Fields } from './findings.ts'
 
@@ -24,6 +25,9 @@ export function packageManagerOf (pkg: Fields, files: readonly string[]): Packag
   const declared = MANAGERS.find((manager) => manager === named)
   return declared ?? LOCK_FILES.find(([file]) => files.includes(file))?.[1] ?? 'npm'
 }
+
+/** The command that installs what a project's package.json names, as the program and its arguments: the same form for the four managers. */
+export const installCommand = (manager: PackageManager): [string, string[]] => [manager, ['install']]
 
 /** The command that runs the script `name` of a project: the same form for the four managers. */
 export const runScript = (manager: PackageManager, name: string): string => `${manager} run ${name}`

@@ -32,7 +32,7 @@ export const SHIPPED: Readonly<Record<PackageName, readonly string[]>> = {
 }
 
 /** Names inside a template folder that a project written from it never holds. */
-const NOT_SHIPPED = new Set(['node_modules', 'out', 'smoke.test.ts'])
+const NOT_SHIPPED = new Set(['node_modules', 'out', 'smoke.test.ts', 'smoke.lock.json'])
 
 /** What `.npmignore` says in a staged folder: nothing, so that npm does not fall back to the repository's `.gitignore`. */
 const NPMIGNORE = '# the files list of package.json decides what is published\n'

@@ -45,10 +45,10 @@ Synced from Orivon at 7b536ff42 (no release)
 <tr>
 <td valign="top">
 
-### 📦 Nine templates
+### 📦 Eleven templates
 
-A working project for each common kind of integration and one for a Web3site, each with its test, README and MIT
-licence. You never start from zero.
+A working project for each common kind of integration, and three for a Web3site: plain pages, and React in TypeScript or
+JavaScript. All MIT. You never start from zero.
 
 </td>
 <td valign="top">
@@ -97,8 +97,7 @@ orivon-sdk pack              # the bundle as a CAR file, with its CID
 orivon-sdk listing           # the Store listing draft, checked by the Store's own reader
 ```
 
-From an empty folder to a draft listing takes about fifteen minutes. [Getting started](docs/getting-started.md) walks
-through each command and what it writes.
+[Getting started](docs/getting-started.md) walks through each command and what it writes.
 
 ## From folder to Store
 
@@ -127,6 +126,8 @@ flowchart LR
 | `search` | A search engine for the address bar, as data |
 | `component-rust` | A `NAMES_0_3` resolver in Rust, built to a WebAssembly component |
 | `site` | A Web3site with no build: one page that saves a note in the site's private storage |
+| `web3site-react` | A Web3site in React and TypeScript on Vite |
+| `web3site-react-js` | The same in JavaScript |
 
 `orivon-sdk init <folder> --template <name>` writes one. [Templates](docs/templates.md) says what each needs;
 [types and codes](docs/types-and-codes.md) lists every integration type, templated or not.
@@ -185,8 +186,7 @@ These are the twenty-five developer pages, each true for the Orivon named at the
 
 For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
 integration, and [`skills/orivon-web3site/`](skills/orivon-web3site/README.md) does the same for a Web3site built with a
-framework: copy the folder from this clone into your project's `.claude/skills/`. `npm link` (above), the install until the
-packages are on npm, puts no skill in global modules.
+framework: copy the folder from this clone into your project's `.claude/skills/`.
 
 ## Where the rules come from: the sync
 

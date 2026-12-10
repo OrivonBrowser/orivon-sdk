@@ -8,6 +8,7 @@
 // `test` ends with exit 0 for a project that declares no integration, so an integration template must also show at least one tested.
 // A site template (a Web3site, no integration) goes through init, check, test, hash and pack: the Store lists integrations, so there is no
 // listing to draft, and its own test file is the only test it has, so that must have run at least one case.
+// A framework template (kind `web3site`) goes through the first section of the Web3sites page instead (`smoke-web3site.ts`).
 // A template or the page runtime that changes on purpose changes the CID or the hash: freeze the new one in template.json.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
@@ -15,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
+import { smokeWeb3site } from './smoke-web3site.ts'
 import { checkFirst } from '../packages/sdk/src/words.ts'
 
 export const TEMPLATES = join(REPO_ROOT, 'templates')
@@ -147,6 +149,7 @@ function ownTests (name: string, project: string): string | undefined {
 
 /** One template through the path, in a folder of its own that goes away when everything passed. */
 export async function smokeTemplate (name: string): Promise<SmokeResult> {
+  if (kindOf(name) === 'web3site') return { template: name, ...await smokeWeb3site(name) }
   const parent = mkdtempSync(join(tmpdir(), 'orivon-sdk-smoke-'))
   const folder = folderOf(name)
   const project = join(parent, folder)
@@ -196,7 +199,12 @@ export async function smokeTemplate (name: string): Promise<SmokeResult> {
   return result
 }
 
-if (isInvokedDirectly(import.meta.url)) {
+if (isInvokedDirectly(import.meta.url) && process.argv[2] === '--lock') {
+  // `--lock <name>`: the framework template `name` installed with no lock, and the lock that install wrote kept as the template's.
+  const name = process.argv[3] ?? ''
+  const result = kindOf(name) === 'web3site' ? await smokeWeb3site(name, true) : { problems: [`${name} is no framework template, which alone has a lock`] }
+  process.stdout.write(`smoke ${name}: wrote templates/${name}/smoke.lock.json${result.problems.length === 0 ? '' : `; then ${result.problems.join('; ')}`}\n`)
+} else if (isInvokedDirectly(import.meta.url)) {
   const names = templateNames()
   let failed = names.length === 0
   if (names.length === 0) process.stderr.write('smoke: there is no template to run\n')

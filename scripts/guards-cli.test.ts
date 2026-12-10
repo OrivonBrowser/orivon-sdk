@@ -34,7 +34,8 @@ const BAD: readonly (readonly [string, Record<string, string>, string])[] = [
   ['check-pure', { 'packages/contracts/src/capability-api.ts': "import fs from 'node:fs'\n" }, 'packages/contracts/src/capability-api.ts:1'],
   ['check-docs-links', { 'docs/a.md': '# A\n\n[b](gone.md)\n' }, 'docs/a.md:3'],
   ['check-lock', { 'package-lock.json': JSON.stringify({ lockfileVersion: 3, packages: { '': {}, 'node_modules/a': { dependencies: { gone: '^1.0.0' } } } }, null, 2) }, 'package-lock.json:'],
-  ['check-ambient', { 'packages/contracts/globals.d.ts': "import type { Orivon } from './src/index.ts'\nexport type { Orivon }\n" }, 'packages/contracts/globals.d.ts']
+  ['check-ambient', { 'packages/contracts/globals.d.ts': "import type { Orivon } from './src/index.ts'\nexport type { Orivon }\n" }, 'packages/contracts/globals.d.ts'],
+  ['check-templates', { 'templates/x/template.json': JSON.stringify({ name: 'x', kind: 'web3site', lang: 'ts' }), 'templates/x/a.ts': 'export const a: number = 1\n' }, 'templates/x-js']
 ]
 
 // check-public-words reads the files git tracks, so its tree is a repository.

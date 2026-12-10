@@ -34,24 +34,24 @@ describe('React', () => {
   const table = rowsUnder('React')
   const main = block('src/main.tsx')
 
-  fails(`${rowAt(table, 0)} \`init\` writes a Vite project, and the template routes with createHashRouter, never createBrowserRouter`, () => {
+  holds(`${rowAt(table, 0)} \`init\` writes a Vite project, and the template routes with createHashRouter, never createBrowserRouter`, () => {
     expect(JSON.parse(templateText('react', 'package.json'))).toMatchObject({ devDependencies: { vite: expect.any(String) } })
     const router = templateText('react', 'src/main.tsx')
     expect(router).toContain('createHashRouter')
     expect(router).not.toContain('createBrowserRouter')
   })
 
-  fails(`${rowAt(table, 1)} every effect of the template that opens something has a cleanup`, () => {
+  holds(`${rowAt(table, 1)} every effect of the template that opens something has a cleanup`, () => {
     const files = treeOf(join(REPO_ROOT, 'templates/web3site-react'))
     expect(Object.keys(files).filter((path) => /\.tsx$/.test(path)).flatMap((path) => effectsWithoutCleanup(files[path] as string).map((effect) => `${path}: ${effect}`))).toEqual([])
     expect(files['src/App.tsx']).toContain('useEffect(')
   })
 
-  fails(`${rowAt(table, 1)} the template runs in Strict Mode, which mounts each component twice while you develop`, () => {
+  holds(`${rowAt(table, 1)} the template runs in Strict Mode, which mounts each component twice while you develop`, () => {
     expect(templateText('react', 'src/main.tsx')).toMatch(/<StrictMode>|<React\.StrictMode>/)
   })
 
-  fails(`${at(main)} the template's src/main.tsx holds the block's import, its router and its provider`, () => {
+  holds(`${at(main)} the template's src/main.tsx holds the block's import, its router and its provider`, () => {
     holdsLines(templateText('react', 'src/main.tsx'), [lines(main.body)[0] as string, 'const router = createHashRouter([', '<RouterProvider router={router} />'])
   })
 
@@ -161,7 +161,7 @@ describe('Other frameworks', () => {
     expect(FRAMEWORKS.map((framework) => framework.id)).toEqual(expect.arrayContaining(['astro', 'angular']))
   })
 
-  fails(`${rowAt(table, 3)} \`init\` takes a folder of pages as it is: it writes orivon.json with framework html and edits nothing else`, async () => {
+  holds(`${rowAt(table, 3)} \`init\` takes a folder of pages as it is: it writes orivon.json with framework html and edits nothing else`, async () => {
     const before = { 'index.html': '<!doctype html><title>a</title>\n', 'about.html': '<!doctype html><title>b</title>\n' }
     const dir = writeFolder(before)
     const run = await runCli(dir, ['init'])

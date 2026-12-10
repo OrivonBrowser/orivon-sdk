@@ -7,7 +7,8 @@ import * as words from './words.ts'
 
 const DEPENDENCY_LISTS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']
 
-function hasDependency (pkg: Fields, name: string): boolean {
+/** Whether any dependency list of `pkg` names `name`. */
+export function hasDependency (pkg: Fields, name: string): boolean {
   return DEPENDENCY_LISTS.some((list) => {
     const found = pkg[list]
     return isFields(found) && Object.hasOwn(found, name)

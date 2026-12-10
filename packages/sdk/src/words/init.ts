@@ -31,10 +31,9 @@ export const templatePromptKeyRefused = (key: string): string => `the prompt key
 export const templateDefaultRefused = (key: string, value: string): string => `the default of ${key}, ${shown(value)}, does not match its own pattern`
 
 // `init` in a project that already has one: what it found, what it wrote, what makes the framework write a static site, the one sentence about addresses, and the framework's routing caveat.
-export const initNothingHere = (known: readonly string[]): string => `init needs --template <name> and a folder, or a folder that holds a package.json to add Orivon to, and this one holds none; the templates are ${list(known, 'none')}`
 export const initPackageUnreadable = (reason: string): string => `is not a package.json init can read: ${reason}`
 export const initFileExists = 'already exists: init never overwrites a file, so move it or remove it first'
-export const initSiteFlagUnknown = (flag: string): string => `--${flag} answers no question of init in a project, which asks --build, --output, --dev and --dev-url`
+export const initSiteFlagUnknown = (flag: string): string => `--${flag} answers no question of init in this folder, which takes --framework and --lang for a new project, and asks --build, --output, --dev and --dev-url`
 export const initDetected = (name: string, by: string): string => `detected ${name} (${by})`
 export const initByDependency = (name: string): string => `dependency ${shown(name)}`
 export const initByFile = (file: string): string => `file ${file}`
@@ -45,7 +44,6 @@ export const initAskOutput = 'Folder the build writes'
 export const initAskDev = 'Command that serves it while you edit (empty for none)'
 export const initAskDevUrl = 'Address it answers at'
 export const initDevPair = 'init needs --dev and --dev-url together: the command that serves the site while you edit it, and the address it answers at'
-export const initSiteAtRoot = 'is at the root of this project, which cannot be the site folder (its package.json and node_modules would go into the bundle): move the site into a folder such as site/ and run init again'
 export const initWroteSite = (files: readonly string[]): string => `wrote ${files.join(' and ')}`
 /** A script of the project's package.json that runs the command of the framework's row: its name, and the command it runs. */
 export interface OwnScript {
@@ -73,6 +71,28 @@ export const initVisitorTags = (site: string, tags: string): string[] => [
 ]
 export const initVisitorTaken = 'has other content than the visitor page, which init copies into a folder of this name in the site and never over a file of yours: rename this folder, then run init again'
 export const initNextSite = (built: boolean): string[] => ['Next:', `  orivon-sdk ${built ? 'build' : 'hash'}`, '  orivon-sdk check', '  orivon-sdk dev']
+
+// `init` in a folder that holds no project yet: the two questions, the template it writes, what it adds to package.json, and the install.
+export const INIT_FRAMEWORKS: readonly string[] = ['react', 'next', 'vue', 'svelte']
+export const INIT_LANGS: readonly string[] = ['ts', 'js']
+export const initAskFramework = 'Framework (react, next, vue or svelte)'
+export const initAskLang = 'Language (ts for TypeScript, js for JavaScript)'
+export const initChoiceUnknown = (flag: string, value: string, choices: readonly string[]): string => `--${flag} ${shown(value)} is not one init knows: it takes ${list(choices, 'nothing')}`
+/** Said of a framework whose template this version does not hold yet. */
+export const initFrameworkNotYet = (name: string): string => `the ${name} template is not in this version of orivon-sdk yet: --framework react writes a React project`
+export const initScaffoldNeedsChoice = 'this folder holds no project, so init writes a new one, and nobody is at a terminal to choose it: pass --framework react and --lang ts or js, or --yes for React and TypeScript'
+export const initChoiceNotNew = (flag: string, found: string): string => `--${flag} chooses the template of a new project, and this folder already holds one (${found}): run init without it`
+/** What `initChoiceNotNew` names for a project with a build of its own that no row of the table knows. */
+export const initOwnBuild = 'a build script of its own'
+export const initScaffolding = (framework: string, lang: string): string => `no project in this folder: writing a new Web3site in ${framework} and ${lang}`
+export const initScaffoldClash = 'is already here: init writes a new project only where none of its files is, so it has written nothing; move this one, or run init in an empty folder'
+const joined = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`)
+export const initWroteProject = (files: readonly string[]): string => `wrote ${joined(files)}`
+export const initPackageAdded = (keys: readonly string[]): string => `added to package.json: ${keys.join(', ')}`
+export const initPackageKept = (keys: readonly string[]): string => `kept in package.json, where the template has another value: ${keys.join(', ')}`
+export const initInstalling = (command: string): string => `installing: ${command}`
+export const initInstallFailed = (command: string, reason: string): string => `${command} did not finish (${reason}): run it yourself, then npx orivon-sdk start`
+export const initNextNew = (page: string): string[] => ['Next:', `  put your page in ${page}`, '  npx orivon-sdk start']
 
 // What each framework of the table needs, as clauses `init` and the frameworks page are made of: what makes it write a static site at all (`Static`, which
 // `init` prints), what makes the site open under a path as well, with its cost (`Path`, which the frameworks page holds), its routing, and, for the three
