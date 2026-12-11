@@ -286,6 +286,7 @@ describe('site-electron.md', () => {
     for (const kind of ['classic', 'module']) expect(text).toContain(`<script type="${HELD_TYPE}" ${HELD_KIND}="${kind}" src="${kind}.js"></script>`)
     expect(text).toContain(`${IDENTITY_ATTRIBUTES.electron}="44.9.3" ${IDENTITY_ATTRIBUTES.chrome}=""`)
     expect(text).toContain(words.electronChanged)
+    expect(text).toContain(`\nhint build/webpack.main.config.js: ${words.electronHarvestDefine('main', 'APP_LABEL', '"Toy"')}\n`)
   })
 
   it('is where the page of a project started through its framework sends an Electron app', async () => {
