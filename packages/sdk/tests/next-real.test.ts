@@ -2,6 +2,8 @@
 // `node:http`, `node:fs/promises` and `node:events`, names the global `Buffer`, and imports a CommonJS package that requires
 // `events` and `path`. Under Turbopack (the SDK's `build` and `start`, which run Next's default) and under webpack (Next run
 // with `--webpack`), in a build and in the dev server: one copy of the shim, none of Next's own stand-ins, no `require()` left.
+// A page that imports every Node built-in of the shim builds under both, and one that imports `electron` has the shim's module
+// in the page and its stand-in on the server.
 // It runs where the environment names a shim that is built (`ORIVON_SHIM_ROOT`) and a `node_modules` that holds next, react
 // and react-dom (`ORIVON_SDK_FIXTURE_MODULES`), and is skipped elsewhere. Each project is made beside that `node_modules`,
 // because Turbopack reads no file outside the folder that holds it, and is removed when the tests end.
@@ -76,6 +78,30 @@ const EventEmitter = require('events')
 const path = require('path')
 module.exports = { join: (...parts) => path.join('${DEP_MARK}', ...parts), made: () => String(new EventEmitter() instanceof EventEmitter) }
 `
+// The Electron example of the Web3sites page, as its Next.js variant writes it.
+const ELECTRON_PAGE = `'use client'
+
+import { useState } from 'react'
+import { clipboard, dialog } from 'electron'
+import { readFile } from 'node:fs/promises'
+
+export default function Page() {
+  const [text, setText] = useState('')
+
+  async function open() {
+    const picked = await dialog.showOpenDialog({ properties: ['openFile'] })
+    if (!picked.canceled) setText(await readFile(picked.filePaths[0], 'utf8'))
+  }
+
+  return (
+    <>
+      <button onClick={open}>Open a file</button>
+      <button onClick={() => clipboard.writeText(text)}>Copy</button>
+      <pre>{text}</pre>
+    </>
+  )
+}
+`
 const FILES: Readonly<Record<string, string>> = {
   'orivon.json': '{ "framework": "next" }\n',
   'package.json': '{ "name": "next-fixture", "version": "1.0.0", "private": true }\n',
@@ -92,6 +118,12 @@ const EVENTS_MARK = 'Unhandled error.'
 const PATH_MARK = 'Path must be a string. Received'
 const SHIM_EVENTS = 'getEventListeners'
 const STAND_IN_HTTP = 'moz-chunked-arraybuffer'
+// A sentence only the shim's Electron module says, and one only its stand-in for a server render says. That module imports an
+// address it only knows when it runs: Turbopack builds it when the import carries the comment that leaves one alone, and
+// stops on it otherwise.
+const SHIM_ELECTRON = 'clipboard.writeText: the browser refused the copy'
+const SERVER_ELECTRON = 'this is a server render'
+const LEFT_ALONE = 'turbopackIgnore: true'
 const STAND_IN_PATHS = /next\/dist\/compiled\/(?:stream-http|events|path-browserify|buffer)\//
 const REQUIRE_LEFT = /\b(?:__)?require\(\\?["'](?:node:)?(?:fs|fs\/promises|http|events|path|buffer)\\?["']\)/
 
@@ -260,6 +292,48 @@ describe.skipIf(missing !== '')(`a Next.js project with the real shim (${missing
     expect(direct.code).toBe(1)
     expect(direct.text).toContain(words.adaptersUnmapped('node:cluster'))
     expect(direct.text).toContain('./app/page.jsx')
+  }, 300_000)
+
+  it('builds a page that imports every Node built-in the shim has a module for, under either bundler', async () => {
+    const names = shimModules(shim as string).specifiers.filter((name) => name.startsWith('node:'))
+    expect(names.length).toBeGreaterThan(30)
+    const every = `'use client'\n\nimport { useEffect, useState } from 'react'\n${names.map((name, at) => `import * as m${String(at)} from '${name}'`).join('\n')}\n\nconst all = [${names.map((_name, at) => `m${String(at)}`).join(', ')}]\n\nexport default function Page() {\n  const [said, setSaid] = useState('')\n  useEffect(() => { setSaid(String(all.map((one) => Object.keys(one).length))) }, [])\n  return <p>${PAGE_MARK} {said}</p>\n}\n`
+    const files = { ...FILES, 'app/page.jsx': every }
+    const built = await run(fixtureProject(files), env, 'build')
+    expect(built.code, built.out.join('\n')).toBe(0)
+    const direct = await next(fixtureProject(files), ['build', '--webpack'], 'production')
+    expect(direct.code, direct.text).toBe(0)
+  }, 300_000)
+
+  it('builds a page that imports electron: the shim\'s module in the page and its stand-in where Next.js renders the page on a server, under webpack, and under Turbopack when the shim marks the import Turbopack cannot follow', async () => {
+    const files = { ...FILES, 'app/page.jsx': ELECTRON_PAGE }
+    const module = readFileSync(join(shim as string, 'dist/electron/index.js'), 'utf8')
+    expect(module).toContain(SHIM_ELECTRON)
+    expect(readFileSync(join(shim as string, 'dist/ssr/electron.cjs'), 'utf8')).toContain(SERVER_ELECTRON)
+    const holds = (root: string, site: string, how: string): void => {
+      const inPage = scriptsUnder(join(root, site, '_next'))
+      const onServer = scriptsUnder(join(root, '.next/server'))
+      expect(inPage, `${how}: the page`).toContain(SHIM_ELECTRON)
+      expect(inPage, `${how}: the page`).not.toContain(SERVER_ELECTRON)
+      expect(onServer, `${how}: the server`).not.toContain(SHIM_ELECTRON)
+      expect(onServer, `${how}: the server`).toMatch(/this is a server render|ssr\/electron\.cjs/)
+    }
+
+    const other = fixtureProject(files)
+    const direct = await next(other, ['build', '--webpack'], 'production')
+    expect(direct.code, direct.text).toBe(0)
+    holds(other, 'out', 'webpack')
+
+    const root = fixtureProject(files)
+    const built = await run(root, env, 'build')
+    if (module.includes(LEFT_ALONE)) {
+      expect(built.code, built.out.join('\n')).toBe(0)
+      holds(root, 'dist', 'Turbopack')
+    } else {
+      expect(built.code).toBe(1)
+      expect(built.out.at(-1)).toContain(`problem ${LINKS_FOLDER}/shim/dist/electron/index.js: `)
+      expect(built.out.at(-1)).toContain('Can\'t resolve (<dynamic>')
+    }
   }, 300_000)
 
   it('ends a build with one finding for a route handler, which a static export has no server for', async () => {
