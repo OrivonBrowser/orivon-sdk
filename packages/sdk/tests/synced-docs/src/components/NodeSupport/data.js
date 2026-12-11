@@ -224,7 +224,7 @@ export const MODULES = [
     about: "Streams, from an older stream package",
     rows: [
       ["partial", "finished, pipeline", "Callback forms take streams only: a generator or async-function stage, or an options object such as `{ signal }`, throws. `finished` never calls back for a stream that has already ended."],
-      ["partial", "Readable, Writable, Duplex, Transform, PassThrough, Stream", "From an older stream package: no `map`, `toArray` or `closed`, and the default buffer is 16 KiB where Node's is 64 KiB."],
+      ["partial", "Readable, Writable, Duplex, Transform, PassThrough, Stream", "From an older stream package: no `map`, `toArray` or `closed`, and the default buffer is 16 KiB where Node's is 64 KiB. `Readable.from` takes an iterable, an async iterable, a string or a `Buffer`, as Node's does."],
       ["none", "compose, addAbortSignal, destroy, duplexPair, isReadable, isWritable, isErrored, isDestroyed, isDisturbed, getDefaultHighWaterMark, setDefaultHighWaterMark, _isArrayBufferView, _isUint8Array, _uint8ArrayToBuffer", "These read `undefined`."],
       ["none", "promises", "Reads `undefined`: use `stream/promises`."],
     ],
@@ -526,7 +526,8 @@ export const ELECTRON_MODULES = [
       ["partial", "on, once, addListener, removeListener, off, removeAllListeners", "`will-finish-launching`, `ready`, `web-contents-created`, `browser-window-created` and `open-url` fire. A listener for any other event is kept and never called: a tab has no dock and no second instance, and it closes without telling the page, so `window-all-closed`, `before-quit`, `will-quit` and `quit` never fire."],
       ["different", "getVersion, getName", "Answer before `ready`. `getVersion` is the version in the manifest. `getName` is `productName` or `name` of the app's `package.json`, else the name in the manifest, until `setName` gives another. In a page with no main, each throws an error that names it until `whenReady()` has resolved."],
       ["different", "getPath, setPath, setAppLogsPath, getAppPath", "Every name `getPath` has on Linux answers at once, before `ready` too, with a folder inside the site's private folder: `userData`, `appData`, `home` and `sessionData` are that folder, and `temp`, `desktop`, `documents`, `downloads`, `music`, `pictures`, `videos`, `logs` and `crashDumps` are folders in it. None is a folder of the person's computer. `setPath` keeps the path it is given, and `getAppPath` answers where the build installed the app's files."],
-      ["different", "isPackaged, getLocale, getSystemLocale, getPreferredSystemLanguages, getLocaleCountryCode", "`isPackaged` reads `true`. The locale members answer from the browser's languages (`navigator.language`, `navigator.languages`)."],
+      ["different", "isPackaged", "Reads `true`, as in a packaged app."],
+      ["different", "getLocale, getSystemLocale, getPreferredSystemLanguages, getLocaleCountryCode", "Answer from the browser's languages (`navigator.language`, `navigator.languages`)."],
       ["different", "requestSingleInstanceLock, hasSingleInstanceLock, releaseSingleInstanceLock", "`requestSingleInstanceLock` answers `true`: a tab is the one instance as far as the app can tell, and `second-instance` never fires."],
       ["different", "setAsDefaultProtocolClient, isDefaultProtocolClient, removeAsDefaultProtocolClient", "The person chooses which site opens a link. `setAsDefaultProtocolClient` asks them, after `ready`, after a click and for a scheme the manifest lists under `protocols`; it answers `true` only when the site already is the default, and before `ready` it answers `false` and asks nobody. `removeAsDefaultProtocolClient` answers `false`."],
       ["different", "commandLine.appendSwitch, commandLine.appendArgument, commandLine.hasSwitch, commandLine.getSwitchValue, commandLine.removeSwitch, userAgentFallback", "Kept and read back, and change nothing: there is no Chromium of the app's to pass a switch to, and the browser sends its own user agent."],
@@ -577,7 +578,7 @@ export const ELECTRON_MODULES = [
       ["different", "loadURL, loadFile", "Fetch nothing: the page is already there. The first load keeps the address, lets the page run and fires the load events. A later one moves the page to another path, query or hash under the same scheme and host, with `history.pushState` and a `popstate` event, and rejects with an error that names it for any other address."],
       ["different", "send, postMessage", "Reach the page's `ipcRenderer` listeners of the channel in a later task, queued until the page's `dom-ready`. In the tab the arguments arrive as the same objects, not copies."],
       ["different", "setWindowOpenHandler", "The windows the page asks for, with `window.open` or a link whose target is `_blank`, are put to the handler. `deny` opens nothing. `allow` leaves the window to the browser, which opens a tab: no `BrowserWindow` is made for it."],
-      ["different", "executeJavaScript, insertCSS, removeInsertedCSS", "`executeJavaScript` runs the code in the page with the page's own `eval`, once it has stopped loading: there is one world, so the code sees what the preload and the page defined. `insertCSS` adds a `style` element to the page."],
+      ["different", "executeJavaScript, insertCSS, removeInsertedCSS", "`executeJavaScript` runs the code in the page with the page's own `eval`, once it has stopped loading: there is one world, so the code sees what the preload and the page defined. `insertCSS` adds a `style` element to the page, and `removeInsertedCSS` removes it by the key `insertCSS` answered."],
       ["different", "getUserAgent, setUserAgent", "`setUserAgent` is kept and answered by `getUserAgent`; requests leave with the browser's own user agent."],
       ["different", "getZoomFactor, setZoomFactor, getZoomLevel, setZoomLevel", "Set and read a CSS zoom of the page, the one `webFrame` sets, apart from the zoom the person set for the tab. A level is the factor 1.2 raised to it, as in Electron."],
       ["different", "focus, reload", "`focus` focuses the page as far as a browser lets a page take focus. `reload` reloads the tab, which starts the app over, main included."],
@@ -807,6 +808,13 @@ export const ELECTRON_MODULES = [
     about: "A process of the app, run in a Worker of the page",
     rows: [
       ["different", "fork", "Runs the file in a Worker of the page, with Node's modules and `process.parentPort`; messages and ports pass both ways. The file is one listed under `electron.processes` in `orivon.json`: another path throws an error that says so."],
+    ],
+  },
+  {
+    name: "@electron/remote/main",
+    about: "The main side of `@electron/remote`, which here is the `electron` module itself, so there is no bridge to set up. No member but `initialize` and `enable` works.",
+    rows: [
+      ["different", "initialize, enable", "Do nothing: in Electron they let a page reach main's objects. Main and the page run in one realm here, so nothing crosses a process."],
     ],
   },
 ];
