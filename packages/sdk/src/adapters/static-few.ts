@@ -3,7 +3,9 @@
 // and each file that script imported; a script file two pages load stays one bundle that both name. A file is read as named by a
 // page when an element of the page as it is written out has it in its `src` or `href`, and as imported when a script imports it by
 // a relative address (`import`, `export ... from`, `import()`, `require()`); a script that only reaches it another way, such as
-// `importScripts()` in a worker, is not seen.
+// `importScripts()` in a worker, is not seen. The same rule leaves the desktop side of an Electron app out of its pages
+// (`unnamedFiles`), where a file is also kept when a page, style sheet or script that is shipped writes its path, since the app's
+// own code may build an address from it.
 import { isUtf8 } from 'node:buffer'
 import { readFileSync, realpathSync } from 'node:fs'
 import { baseFolder, folderOf } from '../bundle/page-head.ts'
