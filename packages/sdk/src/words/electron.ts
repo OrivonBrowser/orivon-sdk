@@ -65,6 +65,9 @@ const sizeOf = (bytes: number): string => {
   return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / 1024 / 1024).toFixed(1)} MiB`
 }
 /** The line of a build that packs files: how many, how large, in how many parts. */
+/** A file main, the preload or a process reads from the app's folder by a path the code writes out, which `electron.files` does not list. */
+export const electronUnlistedRead = (path: string): string =>
+  `reads ${shown(path)} from the app's folder, which electron.files does not list, so in Orivon that read finds no file: add "${path}" to electron.files in orivon.json`
 export const electronFilesPacked = (files: number, bytes: number, parts: number): string =>
   `electron.files: ${counted(files, 'file')}, ${sizeOf(bytes)} in ${counted(parts, 'part')}, written under the app's folder at its first start`
 /** A first start that writes for long: `perSecond` is how many files the boot writes in a second. */

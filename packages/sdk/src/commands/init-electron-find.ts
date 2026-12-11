@@ -2,6 +2,9 @@
 // (`init-electron-configs.ts`), the code of main and the preload (`init-electron-main.ts`) and the scripts
 // (`init-electron-scripts.ts`). It reads with TypeScript's parser, so `init-electron.ts` loads it only for an Electron app.
 import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { mainPlaceFor } from '../electron/app.ts'
+import { unlistedOf } from '../electron/file-reads.ts'
+import type { UnlistedRead } from '../electron/file-reads.ts'
 import type { Fields } from '../findings.ts'
 import { packageManagerOf, runScript } from '../project-scripts.ts'
 import { builtFrom, inProject, isFile, readConfigs } from './init-electron-configs.ts'
@@ -25,6 +28,8 @@ export interface Found {
   pageBuilt: boolean
   build?: string
   start?: { command: string, address: string }
+  /** The files of the project main and the preload read from the app's folder by a path their code writes out: none is in `electron.files` yet. */
+  unlisted: UnlistedRead[]
 }
 
 /** The project-relative file a path a window or a preload setting names stands for: a `file://` address read as its path, a relative path from the app's folder. */
@@ -50,7 +55,7 @@ export function findElectron (root: string, pkg: Fields, files: readonly string[
   const sourceOf = (path: string): string | undefined => builtFrom(configs, path)?.source ?? (isFile(join(root, path)) ? path : undefined)
   const mainFrom = builtFrom(configs, named)
   const mainPath = mainFrom?.source ?? (isFile(join(root, named)) ? named : undefined)
-  const found: Found = { named, pageBuilt: false }
+  const found: Found = { named, pageBuilt: false, unlisted: [] }
   if (mainPath === undefined) return withPage(found, root, configs, scripts, pkg, files, undefined)
   // `__dirname` in main's code is the folder of the file that runs: the built main for a bundle, each file's own for tsc.
   const dirnameOf = (file: string): string => {
@@ -66,8 +71,10 @@ export function findElectron (root: string, pkg: Fields, files: readonly string[
   }
   const setting = read.preloads.map((one) => ({ ...one, found: one.values.map((value) => builtAndSource(fileNamed(root, value, 'file'))).find((path) => path !== undefined) }))
   const preload = setting.find((one) => one.found !== undefined)?.found ?? (setting.length > 0 ? undefined : configs.flatMap((config) => config.entries).find((entry) => entry.preload))
-  if (preload !== undefined) found.preload = { path: preload.source, ...(preload.built === preload.source ? {} : { built: preload.built }), exposed: exposedBy(root, join(root, preload.source)) }
+  const exposed = preload === undefined ? undefined : exposedBy(root, join(root, preload.source))
+  if (preload !== undefined) found.preload = { path: preload.source, ...(preload.built === preload.source ? {} : { built: preload.built }), exposed: exposed?.names ?? [] }
   else if (setting[0] !== undefined) found.preloadUnread = { file: setting[0].file, line: setting[0].line }
+  found.unlisted = unlistedOf(root, [...read.reads, ...(exposed?.reads ?? [])], mainPlaceFor(pkg['main'], mainPath), [])
   const loaded = read.loads.flatMap((load) => load.values.map((value) => fileNamed(root, value, load.kind))).find((path) => path !== undefined && HTML.test(path))
   return withPage(found, root, configs, scripts, pkg, files, loaded)
 }

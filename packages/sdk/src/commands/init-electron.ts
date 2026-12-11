@@ -9,11 +9,12 @@
 //   bundler's dev server (`init-electron-scripts.ts`).
 // The reading is `init-electron-find.ts`, loaded only for an Electron app. This file prints the "Electron app found" block,
 // with a row that says what to write by hand for a key it cannot find, writes orivon.json with the `electron` block alone,
-// and edits no other file.
+// and edits no other file. A file main or the preload reads from the app's folder is then named, with the entry of
+// `electron.files` that ships it (`electron/file-reads.ts`).
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { columns } from '../detect/table.ts'
-import { problem } from '../findings.ts'
+import { hint, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import { hasDependency } from '../framework-detect.ts'
 import type { Io } from '../main.ts'
@@ -73,5 +74,6 @@ async function initApp (root: string, pkg: Fields, files: readonly string[], io:
     return 1
   }
   io.out(words.electronWrote)
+  for (const read of found.unlisted) io.out(words.findingLine(hint(`${read.file}:${String(read.line)}`, words.electronUnlistedRead(read.path))))
   return found.main === undefined || found.page === undefined ? 1 : 0
 }

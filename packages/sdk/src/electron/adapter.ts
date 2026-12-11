@@ -5,7 +5,9 @@
 // it has run. `start` does the same into a folder of its own, serves it, and makes the app again after each edit, which
 // reloads the open pages; an app whose page has a dev server of its own (`electron.start`) is started with it instead (`dev.ts`).
 // The folder the app's own command writes is read and never written: it belongs to the desktop build. The files of the app's
-// desktop side in its pages' folder (`desktop-files.ts`) are no files of the site: they reach the tab as bundles.
+// desktop side in its pages' folder (`desktop-files.ts`) are no files of the site: they reach the tab as bundles. `build` says,
+// as a hint, each file of the project main, the preload or a process reads from the app's folder that `electron.files` does not
+// list (`file-reads.ts`).
 import { spawn } from 'node:child_process'
 import { statSync, watch } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
@@ -21,7 +23,7 @@ import type { OwnBundler } from '../bundle/own-bundler.ts'
 import { commandEnv } from '../command-env.ts'
 import { startServer } from '../dev/server-process.ts'
 import type { ServerProcess } from '../dev/server-process.ts'
-import { countOf, problem } from '../findings.ts'
+import { countOf, hint, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { ElectronSettings } from '../project.ts'
 import { DEFAULTS, STATE_FOLDER } from '../project-settings.ts'
@@ -276,8 +278,10 @@ export const electronAdapter: Adapter = {
     const app = appOf(ctx, RAW)
     try {
       const made = await app.make()
-      for (const finding of made.findings) ctx.log(words.findingLine(finding))
       const problems = countOf(made.findings, 'problem')
+      const { unlistedReads } = await import('./file-reads.ts')
+      const reads = problems > 0 ? [] : unlistedReads(ctx.project, app.electron).map((read) => hint(`${read.file}:${String(read.line)}`, words.electronUnlistedRead(read.path)))
+      for (const finding of [...made.findings, ...reads]) ctx.log(words.findingLine(finding))
       if (problems > 0) throw new Error(words.electronNotBuilt(problems))
       ctx.log(assembledLine(app))
       return { rawDir: app.pages.out }

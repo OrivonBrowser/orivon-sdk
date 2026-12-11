@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `build` and `init` name each file an Electron app's main process, preload or process reads from the app's own folder that `electron.files`
+  does not list, once, as a hint at the line that reads it with the entry to add (`add "dist/static/map.json" to electron.files`): in Orivon
+  such a read finds no file and fails with an error that names none. A read is a `readFile`, `readFileSync` or `createReadStream` of `fs` (or
+  `readFile` of `fs/promises`) in the project's own code whose path is made of `__dirname`, `app.getAppPath()`, `process.cwd()` or
+  `process.resourcesPath` and literal parts, with `__dirname` as the bundle answers it and a `?:` on `process.env.NODE_ENV` read as
+  "production"; only a path with one value that is a file of the project is named.
 - `build` ships few files. Through Vite: one style sheet for a site of one page, a file under 16 KiB (not a script) put into what loads it, and
   the shim's modules a page loads after a dynamic import in one chunk (Rolldown's `output.codeSplitting`, Vite 8 and later); a setting the project's
   Vite configuration writes for one of the three is kept, and named in a line. `withOrivon` sets Turbopack's `experimental.turbopackChunking` on
