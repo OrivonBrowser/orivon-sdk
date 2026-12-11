@@ -313,6 +313,16 @@ describe('site-electron.md', () => {
     expect(Buffer.byteLength(text)).toBeLessThanOrEqual(12288)
   })
 
+  it('says a top-level start is a problem, and that detection reads main, the preload, each process and the scripts of each page, as their tests hold', async () => {
+    const text = await page('site-electron')
+    expect(text).toContain('It goes in this block: a top-level `start` is a problem |')
+    expect(words.electronTopStart).toContain('the command that serves an Electron app\'s page alone goes in electron.start')
+    expect(await read('packages/sdk/tests/electron-start-dev.test.ts')).toContain('toEqual([words.electronTopStart])')
+    expect(text).toContain("- **What the app asks of Orivon** is read from the main process, the preload, each process and the scripts of each page: a row of the Permissions block for each permission ([site-start.md](site-start.md)) and a key of the manifest's `capabilities`.")
+    const held = await read('packages/sdk/tests/detect-electron.test.ts')
+    for (const part of ['are main, the preload, each process and the scripts of each page, each with its role', 'is a row of the Permissions block and a capability of the Web3site, at its own file and line']) expect(held, part).toContain(part)
+  })
+
   it('says the line `build` prints for packed files as its words write it, and the count past which it warns, at the pace the boot writes', async () => {
     const text = await page('site-electron')
     expect(text).toContain(`\`${words.electronFilesPacked(62, 1258291, 1)}\``)
