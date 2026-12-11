@@ -251,8 +251,26 @@ describe('init chooses the template of a new project', () => {
     expect(ran.out.at(-2)).toBe('  put your page in src/App.jsx')
   })
 
-  it('answers Next.js, Vue and Svelte with the one sentence that says their template is not here yet, and writes nothing', async () => {
-    for (const [flag, name] of [['next', 'Next.js'], ['vue', 'Vue'], ['svelte', 'Svelte']] as const) {
+  it('writes the Next.js project for --framework next, in TypeScript and in JavaScript, with the configuration that calls withOrivon', async () => {
+    const root = temporary()
+    const ran = await init(root, ['--framework', 'next', '--yes'])
+    expect(ran.code, ran.out.join('\n')).toBe(0)
+    expect(Object.keys(snapshot(root)).sort()).toEqual(['.gitignore', 'app/layout.tsx', 'app/page.tsx', 'next.config.ts', 'orivon.json', 'package.json', 'tsconfig.json'])
+    expect(json(root, 'orivon.json')).toEqual({ framework: 'next' })
+    expect(snapshot(root)['next.config.ts']).toContain('export default withOrivon(nextConfig)')
+    expect(json(root, 'package.json')).toMatchObject({ type: 'module', scripts: { start: 'orivon-sdk start', build: 'orivon-sdk build' }, dependencies: { next: '16.5.1' }, devDependencies: { 'orivon-sdk': SDK_VERSION } })
+    expect(ran.out[0]).toBe(words.initScaffolding('Next.js', 'TypeScript'))
+    expect(ran.out.at(-2)).toBe('  put your page in app/page.tsx')
+
+    const twin = temporary()
+    const inJs = await init(twin, ['--framework', 'next', '--lang', 'js'])
+    expect(inJs.code, inJs.out.join('\n')).toBe(0)
+    expect(Object.keys(snapshot(twin)).sort()).toEqual(['.gitignore', 'app/layout.jsx', 'app/page.jsx', 'next.config.js', 'orivon.json', 'package.json'])
+    expect(Object.keys(json(twin, 'package.json')['devDependencies'] as object)).toEqual(['orivon-sdk'])
+  })
+
+  it('answers Vue and Svelte with the one sentence that says their template is not here yet, and writes nothing', async () => {
+    for (const [flag, name] of [['vue', 'Vue'], ['svelte', 'Svelte']] as const) {
       const root = temporary()
       const ran = await init(root, ['--framework', flag, '--yes'])
       expect(ran).toMatchObject({ code: 2, out: [], err: [words.usageError(words.initFrameworkNotYet(name))] })

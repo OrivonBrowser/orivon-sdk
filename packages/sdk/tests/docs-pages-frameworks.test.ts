@@ -76,7 +76,7 @@ describe('Next.js', () => {
 
   for (const [index, row] of table.rows.entries()) {
     if (index < 4) {
-      fails(`${rowAt(table, index)} the template's next.config.ts has \`${row[0]?.replace(/`/g, '') ?? ''}\``, () => {
+      holds(`${rowAt(table, index)} the template's next.config.ts has \`${row[0]?.replace(/`/g, '') ?? ''}\``, () => {
         expect(templateText('next', 'next.config.ts')).toContain(SETTINGS[index] as string)
       })
     } else {
@@ -89,7 +89,7 @@ describe('Next.js', () => {
     }
   }
 
-  fails(`${at(config)} the template's next.config.ts holds every line of the block`, () => {
+  holds(`${at(config)} the template's next.config.ts holds every line of the block`, () => {
     holdsLines(templateText('next', 'next.config.ts'), lines(config.body))
   })
 
@@ -97,7 +97,7 @@ describe('Next.js', () => {
     expect(await compilerIssues(writeFolder({}), 'next.config.ts', config.body)).toEqual([])
   })
 
-  fails(`${at(config)} orivon-sdk exports withOrivon from orivon-sdk/next`, async () => {
+  holds(`${at(config)} orivon-sdk exports withOrivon from orivon-sdk/next`, async () => {
     const next = await import(pathToFileURL(orivonSdkFile('./next')).href) as Record<string, unknown>
     expect(next['withOrivon']).toBeTypeOf('function')
   })

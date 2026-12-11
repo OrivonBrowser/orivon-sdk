@@ -23,7 +23,7 @@ Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops 
 
 ## A project started through its framework
 
-A project whose `orivon.json` writes no `build` is made by its framework: the one `framework` names, else the one the folder shows (a `vite` dependency, a `vite.config.*`). `react`, `vue`, `svelte` and `vite` are started and built through the project's own Vite; `html` (and a folder with an `orivon.json` and an `index.html` at its root) by the SDK itself; any other framework by the commands of its row, as above. A `start` the file writes is always your own dev server, as above. `orivon-sdk start` prints:
+A project whose `orivon.json` writes no `build` is made by its framework: the one `framework` names, else the one the folder shows (a `vite` dependency, a `vite.config.*`). `react`, `vue`, `svelte` and `vite` are started and built through the project's own Vite; `next` through the project's own Next.js (`next dev` and `next build`, with the bundler it runs by default), whose `next.config` sets `output: 'export'` and passes its configuration through `withOrivon` from `orivon-sdk/next`; `html` (and a folder with an `orivon.json` and an `index.html` at its root) by the SDK itself; any other framework by the commands of its row, as above. A `start` the file writes is always your own dev server, as above. `orivon-sdk start` prints:
 
 ```
 Permissions

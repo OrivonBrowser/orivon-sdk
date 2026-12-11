@@ -1,7 +1,9 @@
 // `npm run generate:templates`: the JavaScript twin of each framework template written in TypeScript. `templates/<name>/` is the
 // one a developer's choice of TypeScript writes and the one edited here; `templates/<name>-js/` is the same project in JavaScript,
 // made from it: each `.ts` and `.tsx` file with its types taken out (`strip-types.ts`), `index.html` loading the `.jsx` entry,
-// `package.json` without TypeScript and the type packages, no `tsconfig.json`. `npm run check:templates` holds the twins to it.
+// `package.json` without TypeScript and the type packages, no `tsconfig.json`. A twin freezes the CID of its template, or the one
+// the template names for it (`smoke.twinCid`) where a framework writes the names of the source files into what it builds.
+// `npm run check:templates` holds the twins to it.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
@@ -56,7 +58,9 @@ export function twinFile (name: string, path: string, text: string): { path: str
   if (path === 'template.json') {
     const meta = JSON.parse(text) as Record<string, unknown>
     const page = typeof meta['page'] === 'string' ? { page: javascriptName(meta['page']) } : {}
-    return { path, text: jsonText({ ...meta, name: `${name}${TWIN_SUFFIX}`, lang: 'js', ...page }) }
+    const { twinCid, ...frozen } = isRecord(meta['smoke']) ? meta['smoke'] : {}
+    const smoke = twinCid === undefined ? {} : { smoke: { ...frozen, cid: twinCid } }
+    return { path, text: jsonText({ ...meta, name: `${name}${TWIN_SUFFIX}`, lang: 'js', ...page, ...smoke }) }
   }
   if (path === 'smoke.test.ts') return { path, text: text.replaceAll(`'${name}'`, `'${name}${TWIN_SUFFIX}'`) }
   if (path === 'package.json') {

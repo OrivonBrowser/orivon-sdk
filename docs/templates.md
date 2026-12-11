@@ -19,16 +19,18 @@ For a developer choosing a starting point: what each template of this SDK versio
 | `site` | A Web3site with no build: one page, one stylesheet and one script that save a note in the site's private storage; no integration | no integration |
 | `web3site-react` | A Web3site in React and TypeScript on Vite, with the hash router | no integration |
 | `web3site-react-js` | The same in JavaScript, which `npm run generate:templates` makes from `web3site-react` | no integration |
+| `web3site-next` | A Web3site in Next.js and TypeScript, written as a static export | no integration |
+| `web3site-next-js` | The same in JavaScript, made from `web3site-next` the same way | no integration |
 
 What the hostings mean: [hosting.md](hosting.md). The integration types, templated or not: [types-and-codes.md](types-and-codes.md).
 
 ## What each one needs
 
-- **Every template but `component-rust` and the two React ones** is plain JavaScript or JSON. They have no build.
-- **`web3site-react` and `web3site-react-js`** are built by Vite and need the dependencies `init` installs, each pinned to one version, with the reason in the template's README. `npm run check:templates` holds the JavaScript one to what the generator makes.
+- **Every template but `component-rust` and the four `web3site-` ones** is plain JavaScript or JSON. They have no build.
+- **`web3site-react` and `web3site-next`, and the JavaScript twin of each,** are built by Vite and by Next.js and need the dependencies `init` installs, each pinned to one version, with the reason in the template's README. `npm run check:templates` holds a JavaScript one to what the generator makes.
 - **`component-rust`** needs a Rust toolchain and jco. Its README names them with their versions.
 - **`site`** declares no integration, so `test` has nothing to run, `listing` has nothing to draft and `dev` says how to serve the folder and open it in Orivon. Its own test runs with vitest. Its page carries the visitor page, the five files in `site/orivon-gate/`, which `doctor` holds to the package's own.
-- **`npm run smoke`** writes each React template with `init` in a folder that holds only `orivon-sdk`, installs and builds it, packs it to its frozen CID, and builds it again with the first example of the Web3sites page in its component. It skips the `component-rust` build and checks that `check` reports only the module the build would write, and that `pack` and `listing` refuse until it is built.
+- **`npm run smoke`** writes each of those four with `init` in a folder that holds only `orivon-sdk`, installs and builds it, packs it to its frozen CID, and builds it again with the first example of the Web3sites page in its component. It skips the `component-rust` build and checks that `check` reports only the module the build would write, and that `pack` and `listing` refuse until it is built.
 
 ## After `init`
 
@@ -72,7 +74,7 @@ In a folder that holds a `package.json`, `init` with no `<dir>` and no `--templa
 
 ## `init` in a new folder
 
-In a folder with no `orivon.json`, no framework of the table, no pages and no `build` script, `init` writes a new Web3site from a framework template. `--framework` chooses it (`react`; `next`, `vue` and `svelte` say their template is not in this version yet) and `--lang` its language (`ts` or `js`). At a terminal it asks each choice no flag makes, React and TypeScript by default, and `--yes` takes both defaults; without a terminal and without `--yes` a choice left open is exit 2.
+In a folder with no `orivon.json`, no framework of the table, no pages and no `build` script, `init` writes a new Web3site from a framework template. `--framework` chooses it (`react` or `next`; `vue` and `svelte` say their template is not in this version yet) and `--lang` its language (`ts` or `js`). At a terminal it asks each choice no flag makes, React and TypeScript by default, and `--yes` takes both defaults; without a terminal and without `--yes` a choice left open is exit 2.
 
 It writes the template's files and never one over a file that is there: such a file is named and nothing at all is written (exit 1). It merges the template's `package.json` into the folder's own: each key, script and dependency the file lacks is added and named, and a key it has keeps its value, named when the template's differs. A package any dependency list names is there already, so `npm install orivon-sdk` before `init` leaves it where it is; with no such line `init` adds `orivon-sdk` at its own version to `devDependencies`. It adds the lines of the template's `.gitignore` to the folder's, then runs `install` with the folder's package manager (its `packageManager`, else its lock file, else npm) and prints its lines. A failed install is exit 1, with what was written kept.
 

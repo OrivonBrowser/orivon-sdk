@@ -30,10 +30,10 @@ function section (text: string, title: string): string {
 }
 
 describe('the template READMEs', () => {
-  it('are the eight integration templates, the one site template and the two React ones, and each says which it is', () => {
+  it('are the eight integration templates, the one site template and the four framework ones, and each says which it is', () => {
     expect(INTEGRATION_TEMPLATES).toEqual(['catalogue', 'component-rust', 'name-resolution', 'network-node', 'protocol', 'search', 'tunnel', 'web3-score'])
     expect(SITE_TEMPLATES).toEqual(['site'])
-    expect(WEB3SITE_TEMPLATES).toEqual(['web3site-react', 'web3site-react-js'])
+    expect(WEB3SITE_TEMPLATES).toEqual(['web3site-next', 'web3site-next-js', 'web3site-react', 'web3site-react-js'])
     expect(INTEGRATION_TEMPLATES.length + SITE_TEMPLATES.length + WEB3SITE_TEMPLATES.length).toBe(TEMPLATES.length)
   })
 

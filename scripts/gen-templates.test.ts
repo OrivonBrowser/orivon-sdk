@@ -44,6 +44,11 @@ describe('the JavaScript twin of a framework template', () => {
     expect(files['README.md']).toBe('# x\n')
   })
 
+  it('freezes for the twin the CID its template names for it, where the two builds are not the same bytes', () => {
+    const meta = JSON.stringify({ name: 'web3site-x', kind: 'web3site', framework: 'x', lang: 'ts', page: 'app/page.tsx', smoke: { cid: 'bafy-ts', twinCid: 'bafy-js' } })
+    expect(JSON.parse(twinFile('web3site-x', 'template.json', meta)?.text ?? '')).toEqual({ name: 'web3site-x-js', kind: 'web3site', framework: 'x', lang: 'js', page: 'app/page.jsx', smoke: { cid: 'bafy-js' } })
+  })
+
   it('is made only for a template whose template.json says kind web3site and lang ts', () => {
     const root = tree({ ...TEMPLATE, 'templates/site/template.json': JSON.stringify({ kind: 'site' }), 'templates/web3site-x-js/template.json': JSON.stringify({ kind: 'web3site', lang: 'js' }), 'templates/broken/template.json': '{' })
     expect(typescriptTemplates(root)).toEqual(['web3site-x'])
@@ -68,7 +73,7 @@ describe('the JavaScript twin of a framework template', () => {
   })
 
   it('is what the generator writes for every template of this repository', () => {
-    expect(typescriptTemplates()).toEqual(['web3site-react'])
+    expect(typescriptTemplates()).toEqual(['web3site-next', 'web3site-react'])
     expect(checkTemplates(REPO_ROOT)).toEqual([])
   })
 })

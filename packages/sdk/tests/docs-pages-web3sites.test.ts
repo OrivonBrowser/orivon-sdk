@@ -283,7 +283,7 @@ describe('the examples', () => {
   })
 
   /** The framework templates `init` can write today, as `<framework>/<language>`. */
-  const TEMPLATES_BUILT = new Set(['react/ts'])
+  const TEMPLATES_BUILT = new Set(['react/ts', 'next/ts', 'next/js'])
   for (const fence of variants) {
     const variant = fence.variant
     if (variant === null) continue

@@ -2,10 +2,11 @@
 // orivon-sdk` (a local stand-in package of that name: it is not on npm yet, and the commands run from this repository), then
 // `orivon-sdk init --yes`, which writes the project and installs it from the template's frozen lock (`smoke.lock.json`, so the
 // same packages build the same bytes), then `build`, `check` and `pack`, whose CID the template freezes. Then the page's first
-// example goes into the page file: TypeScript checks it, `build` builds it, and detection finds the server it starts.
+// example goes into the page file: TypeScript checks it, `build` builds it, and detection finds the server it starts. A template
+// whose build id is the commit (Next.js) gets one first, the same one every time.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { devNull, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { SDK_VERSION } from '../packages/sdk/src/version.ts'
@@ -21,6 +22,14 @@ const STAND_IN = 'orivon-sdk'
 const NPM_QUIET = { npm_config_prefer_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false', npm_config_update_notifier: 'false' }
 /** The build `orivon.json` names while `build` takes no framework from it alone: the template's own Vite. */
 const VITE_BUILD = { command: 'vite build', output: 'dist' }
+/** What a template's configuration imports from the package, answered by the stand-in from this repository's sources. */
+const STAND_IN_EXPORTS = { './next': './next.js', './package.json': './package.json' }
+const WITH_ORIVON = join(REPO_ROOT, 'packages', 'sdk', 'src', 'adapters', 'next.ts')
+const WITH_ORIVON_TYPES = 'export declare function withOrivon<Config extends object> (config: Config, options?: { shim?: string, project?: string }): Config\n'
+/** The frameworks whose template reads its build id from the commit, and what makes the one commit their project gets the same every time. */
+const BUILT_FROM_COMMIT = new Set(['next'])
+const COMMIT_ENV = { GIT_AUTHOR_NAME: 'smoke', GIT_AUTHOR_EMAIL: 'smoke@example.com', GIT_AUTHOR_DATE: '2026-01-01T00:00:00Z', GIT_COMMITTER_NAME: 'smoke', GIT_COMMITTER_EMAIL: 'smoke@example.com', GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z', GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' }
+const COMMIT_COMMANDS = [['init', '--quiet', '--initial-branch', 'main'], ['-c', 'commit.gpgsign=false', 'commit', '--quiet', '--allow-empty', '--message', 'smoke']]
 
 /** The part of the SDK's own detection the smoke reads: loaded by its path, since the SDK's sources are not of this program. */
 interface Detecting {
@@ -63,10 +72,39 @@ export default function App() {
     </p>
   )
 }
+`,
+  next: `'use client'
+
+import { useEffect, useState } from 'react'
+import http from 'node:http'
+
+export default function Page() {
+  const [url, setUrl] = useState('')
+
+  useEffect(() => {
+    const server = http.createServer((request, response) => {
+      response.end(\`Hello from my Web3site. You asked for \${request.url}\`)
+    })
+    server.listen(8080, '127.0.0.1', () => setUrl('http://127.0.0.1:8080'))
+
+    return () => {
+      server.close()
+    }
+  }, [])
+
+  if (!url) return <p>Starting the server…</p>
+
+  return (
+    <p>
+      Your server is running.
+      Open <a href={url} target="_blank">{url}</a> to see it.
+    </p>
+  )
+}
 `
 }
-/** What detection finds in the first example, as `<permission> <value> <file>:<line>` with the page file's name for `<file>`. */
-export const FIRST_EXAMPLE_FINDS = (page: string): string[] => [`net.tcp.listen.local 8080 ${page}:11`]
+/** What detection finds in the first example `example`, as `<permission> <value> <file>:<line>` with the page file's name for `<file>`: the line it listens at. */
+export const FIRST_EXAMPLE_FINDS = (page: string, example: string): string[] => [`net.tcp.listen.local 8080 ${page}:${String(example.split('\n').findIndex((line) => line.includes('.listen(8080')) + 1)}`]
 
 interface Meta {
   framework: string
@@ -80,10 +118,23 @@ function metaOf (name: string): Meta {
   return { framework: raw.framework, lang: raw.lang, page: raw.page, ...(raw.smoke?.cid === undefined || raw.smoke.cid === '' ? {} : { cid: raw.smoke.cid }) }
 }
 
-/** The environment a developer's shell gives: no `NODE_ENV`, which a test runner sets and which makes Vite bundle React's development build. */
+/**
+ * The environment a developer's shell gives: no `NODE_ENV`, which a test runner sets and which makes Vite bundle React's
+ * development build, and none of git's variables, which a hook sets and which would answer for another repository than the
+ * project's. Next.js is told to send nothing of the run to its makers.
+ */
 function shellEnv (): NodeJS.ProcessEnv {
   const { NODE_ENV: _test, ...env } = process.env
-  return { ...env, ...NPM_QUIET, NODE_OPTIONS: '' }
+  return { ...Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith('GIT_'))), ...NPM_QUIET, NODE_OPTIONS: '', NEXT_TELEMETRY_DISABLED: '1' }
+}
+
+/** One commit in `project`, with nothing in it and the same name every time: what a build id read from the commit is then. */
+function commit (project: string): string | undefined {
+  for (const argv of COMMIT_COMMANDS) {
+    const ran = spawnSync('git', argv, { cwd: project, encoding: 'utf8', env: { ...shellEnv(), ...COMMIT_ENV } })
+    if (ran.status !== 0) return `git ${argv.join(' ')} ended with ${ran.status === null ? 'no exit code' : `exit ${String(ran.status)}`}: ${`${ran.stdout}${ran.stderr}`.trim()}`
+  }
+  return undefined
 }
 
 function run (cwd: string, argv: string[]): { status: number | null, text: string } {
@@ -128,7 +179,8 @@ async function firstExample (project: string, meta: Meta): Promise<string[]> {
   if (loaded.project === undefined) return [...problems, `the project does not load: ${loaded.findings.map((finding) => finding.what).join('; ')}`]
   const detection = await detect(loaded.project)
   const found = detection.rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)
-  if (JSON.stringify(found) !== JSON.stringify(FIRST_EXAMPLE_FINDS(meta.page))) problems.push(`detection found ${JSON.stringify(found)} in the first example, and the page's permission is ${JSON.stringify(FIRST_EXAMPLE_FINDS(meta.page))}`)
+  const wanted = FIRST_EXAMPLE_FINDS(meta.page, example)
+  if (JSON.stringify(found) !== JSON.stringify(wanted)) problems.push(`detection found ${JSON.stringify(found)} in the first example, and the page's permission is ${JSON.stringify(wanted)}`)
   const { manifest } = composeManifest(loaded.project, detection)
   const listen = (manifest.capabilities as { net?: { tcp?: { listen?: { local?: string[] } } } }).net?.tcp?.listen?.local
   if (JSON.stringify(listen) !== '["8080"]') problems.push(`the composed manifest declares ${JSON.stringify(manifest.capabilities)}, and the first example listens on 8080`)
@@ -142,7 +194,9 @@ export async function smokeWeb3site (name: string, lock = false): Promise<{ prob
   const project = join(parent, PROJECT)
   const frozen = join(REPO_ROOT, 'templates', name, LOCK_FILE)
   mkdirSync(join(parent, STAND_IN))
-  writeFileSync(join(parent, STAND_IN, 'package.json'), `${JSON.stringify({ name: STAND_IN, version: SDK_VERSION, private: true }, null, 2)}\n`)
+  writeFileSync(join(parent, STAND_IN, 'package.json'), `${JSON.stringify({ name: STAND_IN, version: SDK_VERSION, private: true, type: 'module', exports: STAND_IN_EXPORTS }, null, 2)}\n`)
+  writeFileSync(join(parent, STAND_IN, 'next.js'), `export * from ${JSON.stringify(pathToFileURL(WITH_ORIVON).href)}\n`)
+  writeFileSync(join(parent, STAND_IN, 'next.d.ts'), WITH_ORIVON_TYPES)
   mkdirSync(project)
   writeFileSync(join(project, 'package.json'), `${JSON.stringify({ dependencies: { [STAND_IN]: `file:../${STAND_IN}` } }, null, 2)}\n`)
   if (!lock && existsSync(frozen)) writeFileSync(join(project, 'package-lock.json'), readFileSync(frozen, 'utf8'))
@@ -159,6 +213,10 @@ export async function smokeWeb3site (name: string, lock = false): Promise<{ prob
       const moved = Object.entries(versionsOf(readFileSync(join(project, 'package-lock.json'), 'utf8'))).filter(([path, version]) => held[path] !== version).map(([path]) => path)
       if (moved.length > 0) problems.push(`the install took ${moved.join(', ')} at another version than templates/${name}/${LOCK_FILE}: after a change of a version, write it again with node scripts/smoke-templates.ts --lock ${name}`)
     }
+  }
+  if (problems.length === 0 && BUILT_FROM_COMMIT.has(meta.framework)) {
+    const committed = commit(project)
+    if (committed !== undefined) problems.push(committed)
   }
   if (problems.length === 0) {
     const built = build(project)

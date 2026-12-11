@@ -8,12 +8,19 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `orivon-sdk start` and `build` make a Next.js project through its own Next.js when `orivon.json` writes no `build` (`framework` `next`, else a folder
+  with a `next` dependency or a `next.config.*`): `start` runs `next dev` on `127.0.0.1` at a free port behind the proxy, and `build` runs `next build`
+  and takes the static export. `withOrivon` from `orivon-sdk/next`, one line around the configuration, sends a page's Node built-ins and `electron` to
+  the shim under Turbopack and under webpack and leaves every other setting. A project with no Next.js installed, a configuration that does not call
+  `withOrivon` or sets no `output: 'export'`, a built-in the shim has no module for, and a server-only feature a static export refuses each end with
+  one finding. `init --framework next` writes the template `web3site-next`, or its JavaScript twin `web3site-next-js`; a template names the CID of its
+  twin (`smoke.twinCid`) where the two builds are not the same bytes.
 - The tests of the five pages of the build section, one `it` for each promise a page makes, and `npm run docs:rows`, which prints how many rows each page has, how many still expect to fail, and which.
 - `orivon-sdk init` in a folder that holds no project writes a new Web3site in React on Vite, from the template `web3site-react` (TypeScript) or its
   JavaScript twin `web3site-react-js` (`--lang js`), which `npm run generate:templates` makes by taking the types out and `npm run check:templates`
   holds. It asks the framework and the language at a terminal (React and TypeScript by default, `--yes` takes both), writes no file over one that
   is there, merges the template's `package.json` into the folder's own (adding what it lacks and naming it, keeping every key it has) and installs
-  with the folder's package manager. `--framework next`, `vue` and `svelte` say their template is not in this version yet. In a project `init`
+  with the folder's package manager. `--framework vue` and `svelte` say their template is not in this version yet. In a project `init`
   decides in order: an `orivon.json` there stops it, a framework it knows is named in `orivon.json` (`react`, `vue` or `svelte` for a Vite project
   that depends on one), pages at the project's root are taken as they are (`"framework": "html"`, nothing else written), a `build` script it does
   not know is asked about as before, and anything else is a new project.
