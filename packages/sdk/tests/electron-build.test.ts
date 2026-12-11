@@ -88,7 +88,7 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has 
     const lines: string[] = []
     const { rawDir } = await electronAdapter.build(contextOf(project, 'build', lines))
     expect(lines).toEqual([words.buildRunning('node build.js'), words.electronAssembled(1, true, 0)])
-    expect(filesIn(rawDir).map(unhashed)).toEqual(['index.html', ...ELECTRON_FILES, 'plain.js', 'renderer.<hash>.js', 'renderer.js'])
+    expect(filesIn(rawDir).map(unhashed), 'the script the bundle replaced is not shipped beside it').toEqual(['index.html', ...ELECTRON_FILES, 'plain.js', 'renderer.<hash>.js'])
     const renderer = named(rawDir, 'renderer.<hash>.js')
     // The link that fetches the held script ahead of its release is held too when the shim's boot puts held links back.
     const boot = read(rawDir, named(rawDir, 'orivon-electron/boot.<hash>.js'))

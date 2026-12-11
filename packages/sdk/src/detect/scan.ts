@@ -104,6 +104,9 @@ export function moduleOf (specifier: string, packages: PackageNames): string | u
   return NODE_BUILTINS.has(specifier) && !specifier.startsWith('_') && !packages.has(specifier) ? specifier : undefined
 }
 
+/** The modules a use of the page's own functions names: a browser has them, so none needs the runtime of Node's modules. */
+export const PAGE_MODULES: ReadonlySet<string> = new Set(['web', 'orivon'])
+
 /** The use a read of a page global is: `web` for `fetch` and `navigator`'s members, `orivon` for `orivon`'s. */
 function pageMember (path: readonly string[]): { module: string, member: string } | undefined {
   const [root, ...rest] = path
@@ -183,7 +186,7 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   const packages = options.packages ?? new Set<string>()
   const template = options.template
   const tree = parseSource(text, file)
-  const scopes = scopesOf()
+  const scopes = scopesOf({ boundElsewhere: template !== undefined })
   const uses: ScannedUse[] = []
   const imports: ScannedImport[] = []
   const computed: { line: number, column: number }[] = []

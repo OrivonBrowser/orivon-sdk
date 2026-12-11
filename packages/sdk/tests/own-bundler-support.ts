@@ -1,9 +1,11 @@
 // What the specs of the SDK's own bundler and of the static adapter share: folders that last a whole file (a bundler is made
-// once for it, since the first bundle of `esbuild-wasm` is the slow one), a project in one, and stand-ins for the shim's package.
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+// once for it, since the first bundle of `esbuild-wasm` is the slow one), a project in one, stand-ins for the shim's package, and
+// a module a bundle wrote loaded as a browser loads one.
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll } from 'vitest'
 import type { AdapterContext } from '../src/adapters/types.ts'
 import type { OwnBundleInput } from '../src/bundle/own-bundler.ts'
@@ -42,6 +44,25 @@ export const pageInput = (entries: Record<string, string>, outDir: string, forma
   ({ entries, outDir, role: 'page', format, shimModules: 'bundled', define: {}, alias: {}, dirname: null })
 
 export const read = (dir: string, file: string | undefined): string => readFileSync(join(dir, file ?? 'no such file'), 'utf8')
+
+/** A module the test runner loads as Node does, rewriting nothing in it: its `import()` is Node's own. */
+const NODE_IMPORT = 'data:text/javascript,export default (url) => import(url)'
+
+/**
+ * What the module a bundle wrote at `file` exports, loaded by Node's own `import()` as a browser loads a module of a site: a name it
+ * reads bare is a global. Node reads a `.js` file as a module in a folder whose package.json says `"type": "module"`.
+ */
+export async function importBuilt (file: string): Promise<Record<string, unknown>> {
+  const { default: importFile } = await import(NODE_IMPORT) as { default: (url: string) => Promise<Record<string, unknown>> }
+  return await importFile(pathToFileURL(file).href)
+}
+
+/** A `fetch` that answers a `file:` address with the bytes of the file, as a site's server answers what lies beside a module; `asked` takes each file asked for. */
+export const fetchOfFiles = (asked: string[]) => (address: unknown): Promise<Response> => {
+  const file = fileURLToPath(String(address))
+  asked.push(file)
+  return Promise.resolve(existsSync(file) ? new Response(readFileSync(file), { headers: { 'content-type': 'application/wasm' } }) : new Response(null, { status: 404 }))
+}
 
 /** Where the SDK's own `esbuild-wasm` is, for a stand-in of a project's esbuild that runs it. */
 export const ESBUILD_WASM = createRequire(import.meta.url).resolve('esbuild-wasm')

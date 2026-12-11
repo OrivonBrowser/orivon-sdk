@@ -1,6 +1,7 @@
 // The walk from a project's entries through every module each file loads by a written name: the project's own files, and
-// from them the files of the packages they import, each on the side its code runs on (a page's as a browser build takes
-// them, the main process's and the preload's as Node does). Each file is read once and its uses kept with their place and
+// from them the files of the packages they import, each on the side its code is bundled for (a site's page's as a browser
+// build takes them; the main process's, the preload's and an Electron app's pages' as Node does, as the SDK bundles them),
+// which the files an entry loads keep. Each file is read once and its uses kept with their place and
 // role; a use in a package is not the project's own and names the package. A package's file is first read for what it
 // loads: one that loads no built-in and names none of the page's functions the rules read is not parsed, though what it
 // loads is followed. A component of Vue or Svelte is read as its scripts and its template's code in place, with its
@@ -33,6 +34,11 @@ export interface CrawlOptions {
   packages?: boolean
   /** Filled with the tree of each file of the project's own the walk parses, by its absolute path, for a caller that reads the code further. */
   trees?: Map<string, ts.SourceFile>
+  /**
+   * The folder of an Electron app's pages, absolute: the SDK bundles a script of a page there for Node over the app's one runtime,
+   * so a page entry inside it is read on Node's side. Left out, every page is read as a browser build takes it.
+   */
+  nodePages?: string
 }
 
 export interface Crawled {
@@ -56,9 +62,12 @@ const NODE_MODULES = /[\\/]node_modules[\\/]/
 /** What makes a package's file worth a parse beyond what it loads: a call of `fetch`, a `<webview>` tag, or a name of the page's other functions that a rule reads. */
 const PAGE_WORDS = /\bfetch\s*\(|<webview|UserMedia|DisplayMedia|orivon|Orivon/
 
-/** The side the code of `role` runs on. */
+/** The side the code of `role` runs on where nothing else says: a page's is a browser build's. */
 export const sideOf = (role: Use['role']): Side => (role === 'page' ? 'browser' : 'node')
 const otherSide = (side: Side): Side => (side === 'browser' ? 'node' : 'browser')
+
+/** An entry with the side it is read on, which every file it loads is read on too. */
+type Walk = Entry & { side: Side }
 
 /** What the scanner reads of a file: its text, the name it is parsed under (whose extension says how), the uses its markup holds, and how its template reads a name. */
 interface Source { text: string, parseAs: string, markup: ScannedUse[], template?: TemplateNames }
@@ -102,7 +111,9 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
   /** The readings whose uses are given, by file. */
   const given = new Map<string, Set<FileScan>>()
   const computed = new Map<string, { file: string, line: number }>()
-  const queue = [...entries]
+  const { nodePages } = options
+  const bundledForNode = (file: string): boolean => nodePages !== undefined && (file === nodePages || file.startsWith(nodePages.endsWith(sep) ? nodePages : `${nodePages}${sep}`))
+  const queue: Walk[] = entries.map((entry) => ({ ...entry, side: entry.role === 'page' && bundledForNode(entry.file) ? 'node' : sideOf(entry.role) }))
 
   /** `file` from the project folder, posix; a package's file is named by its real path, so it is written from the folder's. */
   const shown = (file: string): string => relative(file.startsWith(`${realDir}${sep}`) && !file.startsWith(`${dir}${sep}`) ? realDir : dir, file).split(sep).join('/')
@@ -159,12 +170,12 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
   }
 
   for (let at = 0; at < queue.length; at += 1) {
-    const entry = queue[at] as Entry
-    const key = `${entry.role}\0${entry.file}`
+    const entry = queue[at] as Walk
+    const { side } = entry
+    const key = `${entry.role}\0${side}\0${entry.file}`
     if (walked.has(key)) continue
     walked.add(key)
     if (!isCode(entry)) continue
-    const side = sideOf(entry.role)
     const scan = scanOf(entry, side)
     const file = shown(entry.file)
     files.add(file)
@@ -178,11 +189,12 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
         if (noted !== undefined) notes.set(use, noted)
       }
     }
-    if (entry.package === null && side === 'node') for (const { line } of scan.computed ?? []) computed.set(`${file}:${String(line)}`, { file, line })
+    // A page loads its own parts by names it computes; main, the preload and a process load a module so.
+    if (entry.package === null && entry.role !== 'page') for (const { line } of scan.computed ?? []) computed.set(`${file}:${String(line)}`, { file, line })
     for (const found of scan.imports) {
       const resolved = resolver.resolve(found.specifier, entry.file, { side, inPackage: entry.package !== null, packages: withPackages })
-      if (resolved.kind === 'own') queue.push({ file: resolved.file, role: entry.role, package: null })
-      else if (resolved.kind === 'package' && resolved.file !== null && withPackages) queue.push({ file: resolved.file, role: entry.role, package: resolved.name })
+      if (resolved.kind === 'own') queue.push({ file: resolved.file, role: entry.role, package: null, side })
+      else if (resolved.kind === 'package' && resolved.file !== null && withPackages) queue.push({ file: resolved.file, role: entry.role, package: resolved.name, side })
     }
   }
   cache.save()

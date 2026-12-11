@@ -1,6 +1,7 @@
 // An expression folded to the value it always has, when the code writes that value out: a number, a string, a template
-// whose holes fold, a string joined with `+`, `true`, `false`, `null`, a `const` of the file in scope or one a module of the
-// project exports, `new URL(...)` of strings, and arrays and objects of those. Anything else, a variable, a call or a sum of
+// whose holes fold, a string joined with `+`, `true`, `false`, `null`, a `const` of the file in scope (or a `let` or `var`
+// no code of the file assigns again, as a bundler writes a module's constant) or one a module of the project exports,
+// `new URL(...)` of strings, and arrays and objects of those. Anything else, a variable the code assigns, a call or a sum of
 // numbers, has no literal value.
 import ts from 'typescript'
 import type { Scopes } from './scope.ts'
@@ -28,13 +29,13 @@ export function keyOf (name: ts.PropertyName): string | undefined {
   return ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name) || ts.isPrivateIdentifier(name) ? name.text : undefined
 }
 
-/** The value of a constant `name` stands for: a `const` of the file, or a value bound by an import from a module of the project. */
+/** The value of a constant `name` stands for: a `const` of the file or a name it never assigns again, or a value bound by an import from a module of the project. */
 function constant (name: ts.Identifier, ctx: FoldContext, depth: number): Literal | undefined {
   const declaration = ctx.scopes.declarationOf(name)
   if (declaration === undefined) return undefined
   if (ts.isImportSpecifier(declaration) || ts.isImportClause(declaration)) return importedValue(declaration, ctx)
   if (!ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name) || declaration.initializer === undefined) return undefined
-  if ((declaration.parent.flags & ts.NodeFlags.Const) === 0) return undefined
+  if ((declaration.parent.flags & ts.NodeFlags.Const) === 0 && ctx.scopes.assignedAgain(declaration)) return undefined
   return folded(declaration.initializer, ctx, depth + 1)
 }
 

@@ -3,33 +3,24 @@
 // a call of the Worker's `require`, a process that awaits outside every function or holds the SQLite engine is an ES module and
 // then every listed process is one, each is keyed by its path as orivon.json writes it, and a process with the engine in an app
 // that is not cross-origin isolated is a warning that says what to set. Last, a built process runs through the shim's own
-// `utilityProcess.fork` in the Worker the shim's own tests use (`src/shim/child-process/tests/support/in-process-utility.ts`),
-// imported by path from the shim the specs build with; a shim without it skips that spec by name.
-import { existsSync, readFileSync } from 'node:fs'
+// `utilityProcess.fork` (`electron-processes-support.ts`).
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TestContext } from 'vitest'
-import { PROCESS_EXPORTS, ownBundler } from '../src/bundle/own-bundler.ts'
+import { PROCESS_EXPORTS } from '../src/bundle/own-bundler.ts'
 import { APP_PATH } from '../src/electron/app.ts'
 import { assemblePort } from '../src/electron/assemble.ts'
-import type { BootConfig, FilesIndex } from '../src/electron/boot-config.ts'
+import type { FilesIndex } from '../src/electron/boot-config.ts'
 import { problem, warning } from '../src/findings.ts'
-import type { Finding } from '../src/findings.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
-import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
-import { bootConfig, bootShim, copied, filesIn, named, needsBoot, recordingBundler, toyProject, unhashed } from './electron-support.ts'
-import { SHIM, folder } from './own-bundler-support.ts'
+import { PAGE_FILES, app, built, forkingPage, shimProcesses } from './electron-processes-support.ts'
+import { bootConfig, bootShim, copied, filesIn, named, recordingBundler, unhashed } from './electron-support.ts'
+import { folder } from './own-bundler-support.ts'
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 
-const PAGE_FILES = ['index.html', 'classic.js', 'module.js']
 const NO_DETECTION = { uses: [], rows: [], capabilities: {}, warnings: [] }
-
-/** The toy app with an `electron` block of `electron` beside main, preload and page, `manifest` keys at the top, and `extra` written in its folder. */
-const app = (electron: Readonly<Record<string, unknown>>, extra: Readonly<Record<string, string>> = {}, manifest: Readonly<Record<string, unknown>> = {}): Project =>
-  toyProject({ 'orivon.json': JSON.stringify({ ...manifest, electron: { main: 'main.js', preload: 'preload.js', page: 'index.html', ...electron } }), ...extra })
 
 const processesAsked = (asked: readonly { role: string, format: string, entries: Record<string, string> }[]): string[] =>
   asked.filter((input) => input.role === 'process').map((input) => `${(Object.keys(input.entries)[0] ?? '').replace('orivon-electron/', '')} ${input.format}`)
@@ -98,20 +89,6 @@ exports.migrationsPath = () => path.join(__dirname, 'migrations')
 }
 const ACTUAL_BLOCK = { processes: ['packages/desktop-electron/server.js', 'packages/loot-core/bundle.js'], files: ['packages/loot-core/migrations'] }
 
-/** The toy app with `electron` and `extra`, built through the real bundler and shim; its folder and its boot config. */
-async function built (context: TestContext, electron: Readonly<Record<string, unknown>>, extra: Readonly<Record<string, string>>): Promise<{ rawDir: string, config: BootConfig, problems: Finding[] }> {
-  needsBoot(context)
-  const project = app(electron, extra)
-  const rawDir = copied(project.dir, folder(), PAGE_FILES)
-  const bundle = await ownBundler(project, SHIM)
-  try {
-    const made = await assemblePort({ project, rawDir, bundle, shim: SHIM })
-    return { rawDir, config: bootConfig(rawDir), problems: made.problems }
-  } finally {
-    await bundle.close()
-  }
-}
-
 describe('the processes of an Electron app, bundled by the real bundler', () => {
   it('leave a classic script\'s exports at the global the Worker reads, and turn an import() of a path the build cannot read into a call of require', async (context) => {
     const { rawDir, config, problems } = await built(context, ACTUAL_BLOCK, ACTUAL)
@@ -132,39 +109,6 @@ describe('the processes of an Electron app, bundled by the real bundler', () => 
   })
 })
 
-const UTILITY_PAGE = 'src/shim/child-process/tests/utility-page.ts'
-const IN_PROCESS = 'src/shim/child-process/tests/support/in-process-utility.ts'
-const LAUNCH = 'src/shim/child-process/utility.ts'
-const FORK = 'src/shim-electron/utility-process.ts'
-const DISK = 'src/shim/tests/support/real-disk-fs.ts'
-
-interface Emitting { once: (event: string, listener: (...args: unknown[]) => void) => void, postMessage: (message: unknown) => void, kill: () => boolean, pid: number | undefined }
-interface ShimProcesses {
-  utilityPage: (config: BootConfig, href: string, orivon: unknown) => Promise<{ utilityProcess: { fork: (path: string, args?: unknown, options?: unknown) => Emitting } }>
-  endAll: (page: unknown) => Promise<void>
-  InProcessUtilityWorker: new (url: string, options: unknown) => unknown
-  scripts: Map<string, (scope: Record<string, unknown>) => unknown>
-  utilityWorkers: unknown[]
-  createUtilityLaunch: (create: (url: string, options: unknown) => unknown) => unknown
-  registerUtilityLaunch: (launch: unknown) => void
-  PROCESS_EXPORTS_GLOBAL: string
-  createRealDiskFs: () => Promise<{ orivon: unknown, cleanup: () => Promise<void> }>
-}
-
-async function shimProcesses (context: TestContext): Promise<ShimProcesses> {
-  const absent = [UTILITY_PAGE, IN_PROCESS, LAUNCH, FORK, DISK].find((file) => !existsSync(join(SHIM, file)))
-  if (absent !== undefined) context.skip(`the shim at ${SHIM} has no ${absent}: set ORIVON_SHIM_ROOT to a checkout of the shim that has it`)
-  const modules = await Promise.all([UTILITY_PAGE, IN_PROCESS, LAUNCH, FORK, DISK].map(async (file) => await import(pathToFileURL(join(SHIM, file)).href) as Record<string, unknown>))
-  return Object.assign({}, ...modules) as ShimProcesses
-}
-
-/** As `importScripts` runs a script in a classic Worker: in the Worker's global scope, where a `var` at its top is a global of the scope. */
-function runClassic (text: string, scope: Record<string, unknown>): void {
-  const run = new Function('globalThis', 'self', 'require', `${text}\nreturn typeof ${PROCESS_EXPORTS} === 'undefined' ? undefined : ${PROCESS_EXPORTS}`) as (...given: unknown[]) => unknown
-  const exported = run(scope, scope, scope['require'])
-  if (exported !== undefined) scope[PROCESS_EXPORTS] = exported
-}
-
 describe('a process the build bundled, forked through the shim', () => {
   const ended: (() => Promise<void> | void)[] = []
   afterEach(async () => {
@@ -173,24 +117,12 @@ describe('a process the build bundled, forked through the shim', () => {
   })
 
   it('answers a message, reaching a listed file by the path main hands it and the files of electron.files where its own folder says, and exits when told', async (context) => {
-    const { rawDir, config } = await built(context, ACTUAL_BLOCK, ACTUAL)
+    const made = await built(context, ACTUAL_BLOCK, ACTUAL)
+    const { rawDir, config } = made
     const shim = await shimProcesses(context)
     expect(PROCESS_EXPORTS).toBe(shim.PROCESS_EXPORTS_GLOBAL)
-
-    const disk = await shim.createRealDiskFs()
-    ended.push(() => disk.cleanup())
-    vi.stubGlobal('orivon', disk.orivon)
-    shim.registerUtilityLaunch(shim.createUtilityLaunch((url, options) => new shim.InProcessUtilityWorker(url, options)))
-    ended.push(() => { shim.registerUtilityLaunch(null); shim.scripts.clear(); shim.utilityWorkers.length = 0 })
-    const site = 'https://site.test/'
-    for (const bundle of Object.values(config.processes)) {
-      const text = readFileSync(join(rawDir, bundle.url), 'utf8')
-      shim.scripts.set(new URL(bundle.url, site).href, (scope) => { runClassic(text, scope) })
-    }
-
-    const page = await shim.utilityPage(config, `${site}index.html`, disk.orivon)
-    ended.push(() => shim.endAll(page))
-    const child = page.utilityProcess.fork(`${config.mainDirname}/packages/desktop-electron/server.js`, [], { env: { lootCoreScript: `${APP_PATH}/packages/loot-core/bundle.js` } })
+    const page = await forkingPage(shim, made, ended)
+    const child = page.fork(`${config.mainDirname}/packages/desktop-electron/server.js`, { env: { lootCoreScript: `${APP_PATH}/packages/loot-core/bundle.js` } })
     const answered = new Promise((resolve) => { child.once('message', resolve) })
     const exited = new Promise((resolve) => { child.once('exit', resolve) })
     child.postMessage('hello')

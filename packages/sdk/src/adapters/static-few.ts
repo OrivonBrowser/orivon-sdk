@@ -3,8 +3,8 @@
 // and each file that script imported; a script file two pages load stays one bundle that both name. A file is read as named by a
 // page when an element of the page as it is written out has it in its `src` or `href`, and as imported when a script imports it by
 // a relative address (`import`, `export ... from`, `import()`, `require()`); a script that only reaches it another way, such as
-// `importScripts()` in a worker, is not seen. The same rule leaves the desktop side of an Electron app out of its pages
-// (`unnamedFiles`), where a file is also kept when a page, style sheet or script that is shipped writes its path, since the app's
+// `importScripts()` in a worker, is not seen. In an Electron app the same rule also leaves the app's desktop side out of its pages
+// (`unnamedFiles`), and a file is also kept when a page, style sheet or script that is shipped writes its path, since the app's
 // own code may build an address from it.
 import { isUtf8 } from 'node:buffer'
 import { readFileSync, realpathSync } from 'node:fs'
@@ -98,8 +98,11 @@ export function unnamedFiles (listed: readonly SiteFile[], texts: ReadonlyMap<st
   return new Set(left.keys())
 }
 
+/** Whether `file` is a script that a bundle made from it holds: `inputs` are the files the bundles read, by real path. */
+export const isBundledSource = (file: SiteFile, inputs: ReadonlySet<string>): boolean => SCRIPT.test(file.relative) && inputs.has(realOf(file.absolute))
+
 /** The scripts of `listed` to leave out: each a bundle made from it (`inputs`, by real path) holds, and that `unnamedFiles` leaves out. */
 export function bundledSources (listed: readonly SiteFile[], texts: ReadonlyMap<string, string>, inputs: ReadonlySet<string>, fileIn: (address: string, folder: string) => string | undefined): Set<string> {
   if (inputs.size === 0) return new Set()
-  return unnamedFiles(listed, texts, (file) => SCRIPT.test(file.relative) && inputs.has(realOf(file.absolute)), fileIn)
+  return unnamedFiles(listed, texts, (file) => isBundledSource(file, inputs), fileIn)
 }

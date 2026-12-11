@@ -1,8 +1,8 @@
 // A folder of pages made ready to serve or to pack: each file copied as it is, and each script of a page that loads a Node
 // module, `electron` or calls `require()` bundled by the SDK's own bundler into a file beside it, with the page's tag pointed
-// at that file; outside an Electron app, the script files a bundle replaced are not copied, and in one, the files of its desktop
-// side (`static-few.ts`). One pass brings the output folder to what the pages folder holds now and writes only what changed, so
-// `start` runs it again after every edit.
+// at that file. The script files a bundle replaced are not copied where no page names them, and in an Electron app neither are
+// the files of its desktop side (`static-few.ts`). One pass brings the output folder to what the pages folder holds now and
+// writes only what changed, so `start` runs it again after every edit.
 import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -23,7 +23,7 @@ import { FRAMEWORKS } from '../frameworks.ts'
 import type { Project } from '../project.ts'
 import { DEFAULTS, STATE_FOLDER } from '../project-settings.ts'
 import * as words from '../words.ts'
-import { bundledSources, unnamedFiles } from './static-few.ts'
+import { bundledSources, isBundledSource, unnamedFiles } from './static-few.ts'
 import { scriptScan, stampOf } from './static-scan.ts'
 import type { AdapterContext } from './types.ts'
 
@@ -268,12 +268,13 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
       if (text !== undefined) texts.set(file.relative, text)
     }
     for (const key of [...kept.keys()]) if (!jobs.has(key)) kept.delete(key)
-    // An Electron app's pages keep every file but its desktop side's: the app may read one by its path as it runs.
-    const inputs = async (): Promise<Set<string>> => new Set((await Promise.all(jobs.values())).flatMap((result) => result?.inputs ?? []))
+    // An Electron app's pages leave out its desktop side as well, and keep a file whose path a shipped text writes: the app may
+    // read one by its path as it runs.
+    const inputs = new Set((await Promise.all(jobs.values())).flatMap((result) => result?.inputs ?? []))
     const ofDesktop = desktop?.()
     const left = project.settings.electron === undefined
-      ? bundledSources(listed, texts, await inputs(), fileIn)
-      : ofDesktop === undefined ? new Set<string>() : unnamedFiles(listed, texts, (file) => ofDesktop(file.absolute), fileIn, { written: true })
+      ? bundledSources(listed, texts, inputs, fileIn)
+      : unnamedFiles(listed, texts, (file) => isBundledSource(file, inputs) || ofDesktop?.(file.absolute) === true, fileIn, { written: true })
     for (const output of outputs) {
       if (wrote.get(output) !== 'bundle') changed.push(output)
       wrote.set(output, 'bundle')
