@@ -73,7 +73,9 @@ interface Ref { specifier: string | null, path: readonly string[], made: boolean
 
 const NODE_BUILTINS = new Set(builtinModules.map((name) => name.replace(/^node:/, '')))
 const PROMISES = new Set(['fs', 'dns', 'stream', 'timers', 'readline'])
-const ELECTRON = /^(?:electron(?:\/(?:main|renderer|common|utility))?|@electron\/remote(?:\/.*)?)$/
+const ELECTRON = /^(?:electron(?:\/(?:main|renderer|common|utility))?|@electron\/remote(?:\/(?!main$).*)?)$/
+/** The main side of `@electron/remote`, which is a module of its own: what it holds is not `electron`'s. */
+export const REMOTE_MAIN = '@electron/remote/main'
 const MEMBER_DEPTH = 4
 const MAX_DEPTH = 32
 /** The page's global objects, and the globals of the page read as uses. */
@@ -101,9 +103,13 @@ const MADE: Readonly<Record<string, string>> = {
   'dgram.Socket': 'Socket'
 }
 
-/** The module a use names for a specifier: Node's without `node:` (`fs`, `fs/promises`), `electron` for each of Electron's, undefined for anything else. */
+/**
+ * The module a use names for a specifier: Node's without `node:` (`fs`, `fs/promises`), `electron` for each of Electron's and
+ * for `@electron/remote`, `@electron/remote/main` as it is, undefined for anything else.
+ */
 export function moduleOf (specifier: string, packages: PackageNames): string | undefined {
   if (specifier.startsWith('node:')) return specifier.slice('node:'.length)
+  if (specifier === REMOTE_MAIN) return REMOTE_MAIN
   if (ELECTRON.test(specifier)) return 'electron'
   return NODE_BUILTINS.has(specifier) && !specifier.startsWith('_') && !packages.has(specifier) ? specifier : undefined
 }

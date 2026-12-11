@@ -1,6 +1,8 @@
 // How a use meets the support table: the row that speaks for it, and the name the report prints it under, which is
 // `<module>.<member>` as the table writes them. `fs` and `node:fs` are one module, so a use of `sqlite` finds `node:sqlite`.
-// Electron's exports with a module of their own are `electron.<export>`; the rest are members of `electron`.
+// Electron's exports with a module of their own are `electron.<export>`; the rest are members of `electron`, and what
+// `@electron/remote` adds to them is its `remote` row. `@electron/remote/main` is a module of the Electron half of its own.
+import { REMOTE_MAIN } from '../detect/scan.ts'
 import type { Use } from '../detect/types.ts'
 import * as words from '../words.ts'
 import type { SupportLevel, SupportRow, SupportTable } from './support-table.ts'
@@ -42,6 +44,9 @@ export function indexOf (table: SupportTable): TableIndex {
   }
 }
 
+/** What `@electron/remote` adds to the exports of `electron`, which here is the remote module itself: `electron`'s `remote` row speaks for them. */
+const REMOTE_MEMBERS: ReadonlySet<string> = new Set(['getCurrentWindow', 'getCurrentWebContents', 'getGlobal'])
+
 /** A row's verdict under `name`: none for a row that works in full. */
 const ofRow = (row: SupportRow, name: string): Verdict | undefined => (row.level === 'full' ? undefined : { level: row.level, name, note: row.report })
 
@@ -81,7 +86,11 @@ function electronVerdict (index: TableIndex, member: string | null): Verdict | u
   if (index.missingElectron.has(head)) return { level: 'unsupported', name: `electron.${head}`, note: words.SUPPORT_NO_EXPORT }
   const own = index.electron.get(`electron.${head}`)
   const whole = index.electron.get('electron')?.rows.get(head)
-  if (own === undefined) return whole === undefined ? unknown : ofRow(whole, `electron.${head}`)
+  if (own === undefined) {
+    if (whole !== undefined) return ofRow(whole, `electron.${head}`)
+    const remote = REMOTE_MEMBERS.has(head) ? index.electron.get('electron')?.rows.get('remote') : undefined
+    return remote === undefined ? unknown : ofRow(remote, 'electron.remote')
+  }
   if (path.length === 0) {
     const row = whole ?? own.rows.get('constructor')
     return row === undefined ? undefined : ofRow(row, `electron.${head}`)
@@ -93,7 +102,16 @@ function electronVerdict (index: TableIndex, member: string | null): Verdict | u
   return { ...unknown, name: `electron.${member}` }
 }
 
+/** A use of `@electron/remote/main`, while the table holds Electron's modules: its member's row, and a member with none is unknown. */
+function remoteMainVerdict (index: TableIndex, member: string | null): Verdict | undefined {
+  if (index.electron.size === 0 || member === null) return undefined
+  const row = index.electron.get(REMOTE_MAIN)?.rows.get(member)
+  const name = `${REMOTE_MAIN}.${member}`
+  return row === undefined ? { level: 'unknown', name, note: words.supportNoRow('Electron', index.versions.electron) } : ofRow(row, name)
+}
+
 /** What the report says of `use`, or nothing: a use of a module the table does not list (the page's own APIs, a package) has no line. */
 export function verdictOf (index: TableIndex, use: Use): Verdict | undefined {
-  return use.module === 'electron' ? electronVerdict(index, use.member) : nodeVerdict(index, use)
+  if (use.module === 'electron') return electronVerdict(index, use.member)
+  return use.module === REMOTE_MAIN ? remoteMainVerdict(index, use.member) : nodeVerdict(index, use)
 }
