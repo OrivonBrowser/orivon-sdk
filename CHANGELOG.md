@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `build` ships few files. Through Vite: one style sheet for a site of one page, a file under 16 KiB (not a script) put into what loads it, and
+  the shim's modules a page loads after a dynamic import in one chunk (Rolldown's `output.codeSplitting`, Vite 8 and later); a setting the project's
+  Vite configuration writes for one of the three is kept, and named in a line. `withOrivon` sets Turbopack's `experimental.turbopackChunking` on
+  Next.js 16.5 and later where the configuration has none. A folder of pages ships a bundled script without the files it was made from. No `.gz` or
+  `.br` file is shipped (an Electron app's files aside): one beside its plain file is counted in a warning, one alone is named.
+  `docs/site-publishing.md` has the section.
 - `window.orivon` is typed with the five members the synced Orivon adds: `getStandards()`, `resolve(domain)` (records of `ResolvedRecord`),
   `askCrypto()`, `askAddress(standards)` and `askAddresses(standards)` (addresses as `SharedAddress`). Detection gives `orivon.getStandards()`
   the `integrations.list` row and the page's `fetch()` of an `ipfs://` or `ipns://` address the `fetch` row, as the browser holds them; the

@@ -2,7 +2,7 @@
 
 For a developer whose site is built by Vite, Next.js, Nuxt, SvelteKit, Astro, Angular or another framework `orivon-sdk init` knows: how each is detected, what it needs to write a static site, and what was built and opened in Orivon with it.
 
-Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)). [site-getting-started.md](site-getting-started.md) is the start. A site opened at the root of an address needs no setting for relative addresses; [Opening under a path](#opening-under-a-path) says when one is worth its cost.
+Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)). [site-getting-started.md](site-getting-started.md) is the start, and [site-publishing.md](site-publishing.md#few-files) says what each framework's build does to ship few files.
 
 ## The rows
 

@@ -9,6 +9,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CarReader } from '@ipld/car'
 import { describe, expect, it, vi } from 'vitest'
+import { FIRST_NEXT } from '../src/adapters/next-output.ts'
+import { INLINE_LIMIT } from '../src/adapters/vite-output.ts'
 import { parseProjectText } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { ENV, handBuilt, pagesBuilt } from './build-support.ts'
@@ -223,5 +225,15 @@ describe('site-publishing.md, a service worker', () => {
     }
     expect(policy).toContain('(site-publishing.md#a-service-worker)')
     expect(policy, 'the policy page says the row the worker sentence rests on').toContain("| `worker-src` | `'self' blob:` |")
+  })
+})
+
+describe('site-publishing.md, few files', () => {
+  it('names the settings the Vite adapter and withOrivon add, with the limit and the first Next.js the code holds, and the line that names a setting kept', async () => {
+    const text = section(await page(), 'Few files')
+    for (const part of ['`build.cssCodeSplit`', '`build.assetsInlineLimit`', '`experimental.turbopackChunking`', `a file under ${String(INLINE_LIMIT / 1024)} KiB, but a script,`, `a small image or font under ${String(INLINE_LIMIT / 1024)} KiB`, `**Next.js** ${FIRST_NEXT.join('.')} and later`, 'no `.gz` or `.br` file']) expect(text, part).toContain(part)
+    expect(words.adaptersViteKept('build.cssCodeSplit', 'css')).toMatch(/^kept build\.cssCodeSplit /)
+    expect(await read('docs/site-frameworks.md')).toContain('(site-publishing.md#few-files)')
+    expect(anchorsOf(await page())).toContain('few-files')
   })
 })
