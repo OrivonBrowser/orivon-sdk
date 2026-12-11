@@ -14,7 +14,7 @@ import type { Entry } from './entries.ts'
 import { loadsIn } from './loads.ts'
 import type { Resolver, Side } from './resolve.ts'
 import { moduleOf, scanSource } from './scan.ts'
-import type { FileScan } from './scan.ts'
+import type { FileScan, ScannedUse } from './scan.ts'
 import { exportedConstants } from './source.ts'
 import type { Literal, Use } from './types.ts'
 
@@ -50,6 +50,13 @@ const PAGE_WORDS = /\bfetch\s*\(|<webview|UserMedia|DisplayMedia|orivon|Orivon/
 /** The side the code of `role` runs on. */
 export const sideOf = (role: Use['role']): Side => (role === 'page' ? 'browser' : 'node')
 
+/** What the scanner reads of a file: its text, the name it is parsed under (whose extension says how), and the uses its markup holds. */
+interface Source { text: string, parseAs: string, markup: ScannedUse[] }
+
+/** Whether `entry` is read as code: a text it carries, or a file whose extension is code's that is not a file of the project's own in node_modules. */
+const isCode = (entry: Entry): boolean =>
+  entry.text !== undefined || (CODE.has(extname(entry.file).toLowerCase()) && !(entry.package === null && NODE_MODULES.test(entry.file)))
+
 function realOf (path: string): string {
   try {
     return realpathSync(path)
@@ -59,9 +66,9 @@ function realOf (path: string): string {
 }
 
 /** A package's file read for what it loads first, and parsed only when it loads a built-in or names one of the page's functions. */
-function packageScan (text: string, file: string, packages: { has: (specifier: string) => boolean }): { scan: FileScan, parsed: boolean } {
-  const loads = loadsIn(text)
-  if (loads.some((load) => moduleOf(load.specifier, packages) !== undefined) || PAGE_WORDS.test(text)) return { scan: scanSource(text, file, { packages }), parsed: true }
+function packageScan (source: Source, packages: { has: (specifier: string) => boolean }): { scan: FileScan, parsed: boolean } {
+  const loads = loadsIn(source.text)
+  if (loads.some((load) => moduleOf(load.specifier, packages) !== undefined) || PAGE_WORDS.test(source.text)) return { scan: scanSource(source.text, source.parseAs, { packages }), parsed: true }
   return { scan: { uses: [], imports: loads }, parsed: false }
 }
 
@@ -91,6 +98,9 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     return exports.get(name)
   }
 
+  /** The one place a file's text is read and given to the scanner: an entry's own text, else the file's. */
+  const sourceOf = (entry: Entry): Source => ({ text: cache.textOf(entry.file, entry.text), parseAs: entry.file, markup: [] })
+
   /** What `entry` uses and loads on `side`: from this run, from the cache, or read now. */
   const scanOf = (entry: Entry, side: Side): FileScan => {
     const inPackage = entry.package !== null
@@ -106,10 +116,10 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
       const asked = new Map<string, boolean>()
       const deps = new Map<string, string>()
       const asking = { has: (specifier: string): boolean => { const answer = packages.has(specifier); asked.set(specifier, answer); return answer } }
-      const text = cache.textOf(entry.file, entry.text)
-      const read = inPackage ? packageScan(text, entry.file, asking) : { scan: scanSource(text, entry.file, { packages: asking, imported: importedFrom(entry.file, deps) }), parsed: true }
+      const source = sourceOf(entry)
+      const read = inPackage ? packageScan(source, asking) : { scan: scanSource(source.text, source.parseAs, { packages: asking, imported: importedFrom(entry.file, deps) }), parsed: true }
       if (read.parsed) parsed.push(entry.file)
-      scan = read.scan
+      scan = source.markup.length === 0 ? read.scan : { ...read.scan, uses: [...read.scan.uses, ...source.markup] }
       cache.keep(entry.file, reading, entry.text, { scan, asked: [...asked], deps: [...deps] })
     }
     scans.set(key, scan)
@@ -121,7 +131,7 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     const key = `${entry.role}\0${entry.file}`
     if (walked.has(key)) continue
     walked.add(key)
-    if (entry.text === undefined && (!CODE.has(extname(entry.file).toLowerCase()) || (entry.package === null && NODE_MODULES.test(entry.file)))) continue
+    if (!isCode(entry)) continue
     const side = sideOf(entry.role)
     const scan = scanOf(entry, side)
     const file = shown(entry.file)

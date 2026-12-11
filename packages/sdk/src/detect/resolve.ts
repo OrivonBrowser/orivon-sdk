@@ -1,8 +1,9 @@
 // Where an import leads. From the project's own code, by TypeScript's own resolver under a bundler's rules: a path with or
 // without its extension, a folder's index, `.js` files, and the `paths` of the project's tsconfig.json (or jsconfig.json),
-// read from the config whose files hold the importing file when the root config only lists references. A name the project's
-// own files do not answer is a package, and from a package's file every import is: both are read as `packages.ts` says,
-// by the side the code runs on.
+// read from the config whose files hold the importing file when the root config only lists references. A `paths` alias
+// also leads to a file TypeScript does not read (a `.vue` or `.svelte` component), and SvelteKit's `$lib` leads to
+// `src/lib` before SvelteKit has written the tsconfig that says so. A name the project's own files do not answer is a
+// package, and from a package's file every import is: both are read as `packages.ts` says, by the side the code runs on.
 import { existsSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import ts from 'typescript'
@@ -22,6 +23,8 @@ export interface Resolver {
 
 const CONFIG_FILES = ['tsconfig.json', 'jsconfig.json']
 const NODE_MODULES = /[\\/]node_modules[\\/]/
+/** The aliases a framework writes into a tsconfig it generates, from the project folder: they hold before it has generated one. */
+const GENERATED_PATHS: Readonly<Record<string, readonly string[]>> = { '$lib': ['./src/lib'], '$lib/*': ['./src/lib/*'] }
 
 /** What every resolution assumes, whatever the config says: a bundler's rules, which take `.js` files and a `.ts` extension written out. */
 const BUNDLER: ts.CompilerOptions = {
@@ -65,11 +68,39 @@ function runnable (file: string): string | undefined {
   return [`.${declaration[1] ?? ''}js`, '.js', '.jsx'].map((extension) => base + extension).find(isFile)
 }
 
+/** The paths a bare `specifier` may stand for by `paths`, relative to `base`: the exact key's, else those of the pattern with the longest text before its star. */
+function aliased (specifier: string, paths: Readonly<Record<string, readonly string[]>>, base: string): string[] {
+  if (Object.hasOwn(paths, specifier)) return (paths[specifier] ?? []).map((target) => resolve(base, target))
+  let best: { before: string, star: string, targets: readonly string[] } | undefined
+  for (const [key, targets] of Object.entries(paths)) {
+    const at = key.indexOf('*')
+    if (at === -1 || at !== key.lastIndexOf('*')) continue
+    const before = key.slice(0, at)
+    const after = key.slice(at + 1)
+    if (specifier.length < before.length + after.length || !specifier.startsWith(before) || !specifier.endsWith(after)) continue
+    if (best === undefined || before.length > best.before.length) best = { before, star: specifier.slice(before.length, specifier.length - after.length), targets }
+  }
+  return best === undefined ? [] : best.targets.map((target) => resolve(base, target.replace('*', best.star)))
+}
+
 /** The resolver of the project in `dir`, with its configs and each package.json read once. */
 export function projectResolver (dir: string): Resolver {
   const configs = configsOf(dir)
   const packages = packageResolver()
   const configFor = (from: string): Config => configs.slice(1).find((config) => config.files.has(posix(from))) ?? configs[0] as Config
+  /** The file of the project's own a bare `specifier` is by an alias, where TypeScript's resolver has not found it. */
+  const ownAlias = (specifier: string, from: string, config: Config): string | undefined => {
+    const written = config.options.paths
+    const base = config.options.baseUrl ?? (config.options as { pathsBasePath?: string }).pathsBasePath ?? dir
+    const candidates = written === undefined ? [] : aliased(specifier, written, base)
+    for (const path of candidates.length > 0 ? candidates : aliased(specifier, GENERATED_PATHS, dir)) {
+      if (isFile(path)) return path
+      const found = ts.resolveModuleName(path, from, config.options, ts.sys, config.cache).resolvedModule
+      const file = found === undefined || NODE_MODULES.test(found.resolvedFileName) ? undefined : runnable(found.resolvedFileName)
+      if (file !== undefined) return file
+    }
+    return undefined
+  }
   return {
     resolve (specifier, from, how = {}) {
       const side = how.side ?? 'browser'
@@ -81,6 +112,8 @@ export function projectResolver (dir: string): Resolver {
       const inPackage = found !== undefined && (found.isExternalLibraryImport === true || NODE_MODULES.test(found.resolvedFileName))
       const file = found === undefined || inPackage ? undefined : runnable(found.resolvedFileName)
       if (file !== undefined) return { kind: 'own', file }
+      const alias = bare && !inPackage ? ownAlias(specifier, from, config) : undefined
+      if (alias !== undefined) return { kind: 'own', file: alias }
       if (bare) return packages.resolveName(specifier, from, side)
       if (inPackage) return packages.resolveFrom(specifier, from, side)
       const path = resolve(dirname(from), specifier)

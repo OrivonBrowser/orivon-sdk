@@ -122,3 +122,33 @@ describe('a browser field that swaps a package\'s entry for its own name', () =>
     expect(shown(dir, projectResolver(dir).resolve('self', join(dir, 'src/main.js')))).toBe('missing')
   })
 })
+
+describe('an alias of the project\'s own files', () => {
+  it('leads to a file TypeScript does not read, such as a component, by the tsconfig paths', () => {
+    const dir = folderOf({
+      'tsconfig.json': '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }\n',
+      'src/main.ts': '',
+      'src/App.vue': '<script setup lang="ts"></script>\n',
+      'src/util.ts': ''
+    })
+    const { resolve } = projectResolver(dir)
+    const main = join(dir, 'src/main.ts')
+    expect(shown(dir, resolve('@/App.vue', main))).toBe('own src/App.vue')
+    expect(shown(dir, resolve('@/util', main))).toBe('own src/util.ts')
+    expect(shown(dir, resolve('@/Absent.vue', main))).toBe('package @/Absent.vue no file')
+  })
+
+  it('takes SvelteKit\'s $lib to src/lib before SvelteKit has written its tsconfig, and by the one it writes after', () => {
+    const files = { 'src/routes/+page.svelte': '', 'src/lib/util.ts': '', 'src/lib/Card.svelte': '' }
+    for (const written of [{}, {
+      'tsconfig.json': '{ "extends": "./.svelte-kit/tsconfig.json" }\n',
+      '.svelte-kit/tsconfig.json': '{ "compilerOptions": { "paths": { "$lib": ["../src/lib"], "$lib/*": ["../src/lib/*"] } } }\n'
+    }]) {
+      const dir = folderOf({ ...files, ...written })
+      const { resolve } = projectResolver(dir)
+      const page = join(dir, 'src/routes/+page.svelte')
+      expect(shown(dir, resolve('$lib/util', page))).toBe('own src/lib/util.ts')
+      expect(shown(dir, resolve('$lib/Card.svelte', page))).toBe('own src/lib/Card.svelte')
+    }
+  })
+})
