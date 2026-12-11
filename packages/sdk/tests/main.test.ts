@@ -38,6 +38,13 @@ describe('main', () => {
     expect(await run('--version', '--help')).toEqual({ code: 0, out: [words.HELP], err: [] })
   })
 
+  it('names init --desktop and its --dry-run in the help that help and init --help print', async () => {
+    const lines = words.HELP.split('\n').filter((line) => line.startsWith('  init --desktop '))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatch(/\[--dry-run\]/)
+    expect((await run('init', '--help')).out).toEqual([words.HELP])
+  })
+
   it('lists a line for each command in the help (two for init), and the exit codes', () => {
     expect([...new Set(words.HELP.split('\n').filter((line) => /^ {2}\w/.test(line)).map((line) => line.trim().split(' ')[0]))]).toEqual(['init', 'build', 'check', 'doctor', 'hash', 'pack', 'listing', 'test', 'start', 'dev', 'preview'])
     expect(words.HELP).toContain('exit codes: 0 nothing found, 1 problems found, 2 the command line was wrong')
