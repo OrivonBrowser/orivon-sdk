@@ -35,7 +35,7 @@ Copied .orivon/raw to dist-orivon: 9 files
 
 - **`electron.build` runs first**, in the project's folder, with `node_modules/.bin` on its `PATH`. A command that fails stops the build with its exit code named.
 - **The site is the folder of the first page.** For `dist/index.html` that is `dist/`: every file of it is copied, `index.html` is the manifest's `entry`, and every other page of the list must be in that folder too. The folder itself is only read. An app with no build of its own, whose page is at the project's root, has that root as its site, without `node_modules`, `package.json`, `orivon.json` and the folders the SDK writes.
-- **The main process, the preload and each process** are bundled from source into `orivon-electron/` of the site, each under the hash of its bytes: `main.<hash>.js`, `preload.<hash>.js`, `process-0.<hash>.js`. `require('electron')` and a Node built-in (`fs`, `node:path`) are not inside a bundle: each asks the one runtime of the page, `runtime.<hash>.js`, so the main process, the preload and the page share one `electron`. A part is a classic script, or an ES module when its code awaits outside every function or holds the SQLite engine.
+- **The main process, the preload and each process** are bundled from source into `orivon-electron/` of the site, each under the hash of its bytes: `main.<hash>.js`, `preload.<hash>.js`, `process-0.<hash>.js`. An app that lists a process also gets `process-runtime.<hash>.js`, the shim's script that a process starts from. `require('electron')` and a Node built-in (`fs`, `node:path`) are not inside a bundle: each asks the one runtime of the page, `runtime.<hash>.js`, so the main process, the preload and the page share one `electron`. A part is a classic script, or an ES module when its code awaits outside every function or holds the SQLite engine.
 - **A script of a page** that imports a Node module or `electron`, or calls `require()`, is bundled beside its file over the same runtime. A page whose own scripts call `require()` is given a `require` as a window with Node integration has.
 - **The boot script**, `boot.<hash>.js`, is the shim's boot followed by one call that hands it the configuration: where each bundle is, the pages, the app's path and the identity below.
 - **The out folder is `dist-orivon/`**, beside the desktop build in `dist/`, unless `out` names another. From there on the build is a site's: the pages are fitted, the visitor page placed, the manifest written, the folder hashed ([the commands of a site](cli-site.md)).
@@ -74,6 +74,7 @@ The boot script stands in the head ahead of every other code of the page, behind
 | The same in a package of `node_modules`, or a native addon | Warning: the package gets a module that throws when it is required, so the app runs until it needs it |
 | A page whose `<base>` leads outside the site | Problem: the boot script cannot be placed in it |
 | An `@orivon/shim` with no Electron boot | Problem: install the version this SDK names |
+| An `@orivon/shim` with no script for a process, in an app that lists one | Warning: the app runs until it starts one |
 
 With a problem nothing of a page is written: the pages stay as the app built them.
 
@@ -92,4 +93,4 @@ No page has both. The script is left out with `identifyAsElectron: false`, and w
 ## What is not carried yet
 
 - **`electron.files`** are not shipped with the site in this version: the configuration says that there are none.
-- **`electron.processes`** are bundled and named in the configuration, by the path `orivon.json` lists each by; what runs one is the shim's.
+- **`electron.processes`** are bundled and named in the configuration, by the path `orivon.json` lists each by, with the script a process starts from; what starts one at run time is the shim's.

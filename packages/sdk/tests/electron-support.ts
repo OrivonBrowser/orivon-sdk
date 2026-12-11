@@ -74,13 +74,20 @@ export function copied (from: string, to: string, files: readonly string[]): str
 
 export const BOOT_SCRIPT = 'globalThis.__orivonElectronBoot = (config) => { globalThis.__booted = config }\n'
 export const RUNTIME_SCRIPT = 'globalThis.__orivonElectron = { env: null, runtime: { require: () => ({}) } }\n'
+export const PROCESS_SCRIPT = 'globalThis.__orivonProcessStarted = true\n'
 
-/** A folder that holds a package named as the shim is, with the boot and the runtime script of an Electron app and the Electron version its table follows. */
-export function bootShim (): string {
+/**
+ * A folder that holds a package named as the shim is, with the boot and the runtime script of an Electron app, the script a
+ * process of one starts from, and the Electron version its table follows. `without` names exports to leave out, as an earlier
+ * shim has fewer.
+ */
+export function bootShim (without: readonly string[] = []): string {
+  const exports = { './electron/boot': './dist/electron/boot.js', './electron/runtime': './dist/electron/runtime.js', './electron/utility-process': './dist/electron/utility-process.js' }
   return writeFiles(folder(), {
-    'package.json': JSON.stringify({ name: '@orivon/shim', version: '0.0.0', type: 'module', exports: { './electron/boot': './dist/electron/boot.js', './electron/runtime': './dist/electron/runtime.js' } }),
+    'package.json': JSON.stringify({ name: '@orivon/shim', version: '0.0.0', type: 'module', exports: Object.fromEntries(Object.entries(exports).filter(([name]) => !without.includes(name))) }),
     'dist/electron/boot.js': BOOT_SCRIPT,
     'dist/electron/runtime.js': RUNTIME_SCRIPT,
+    'dist/electron/utility-process.js': PROCESS_SCRIPT,
     'src/shim-electron/generated/electron-exports.json': '{ "electronVersion": "44.9.3", "exports": [] }\n'
   })
 }

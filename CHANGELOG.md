@@ -37,7 +37,7 @@ All notable changes to this repository are recorded here. The format follows
   (`src/electron/`, the maker `electron` of `makingOf`). `electron.build` runs first. The folder of the first `electron.page` is the site, read and
   never written, and that page is the manifest's `entry`. The main process, the preload and each file of `electron.processes` are bundled from
   source over one shared runtime into `orivon-electron/`, each under the hash of its bytes, as a classic script or, where the code needs one, an ES
-  module. The shim's boot script is written there with the call that hands it its configuration (`src/electron/boot-config.ts`, which a test holds
+  module; an app that lists a process also gets the shim's script a process starts from, named in the configuration as `processRuntime`. The shim's boot script is written there with the call that hands it its configuration (`src/electron/boot-config.ts`, which a test holds
   equal to the shim's declaration), and each listed page has its scripts held (`type="orivon/held"`) behind the boot script until the main process
   has run, with a link that fetches each file meanwhile. The out folder is `dist-orivon/`. `start` makes the same in `.orivon/start` with `dev`
   set, serves it behind the proxy and makes it again when a file of the project changes; a problem after an edit leaves the pages as they were.

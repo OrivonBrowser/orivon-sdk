@@ -1,6 +1,7 @@
 // The scripts of an Electron app that the boot loads: the main process, the preload and each process, bundled from source by the
-// SDK's own bundler over the one shared runtime, and the shim's runtime script copied beside them. Each file's name carries the
-// hash of its bytes, so a build of the same source writes the same names.
+// SDK's own bundler over the one shared runtime, and the shim's runtime script copied beside them, with the script a process
+// starts from when the app lists one. Each file's name carries the hash of its bytes, so a build of the same source writes the
+// same names.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -16,7 +17,7 @@ import type { BundleRef } from './boot-config.ts'
 
 const HASH_LENGTH = 8
 /** The files of the site's Electron folder that a build writes and a later build may leave behind: each of these names, with a hash. */
-export const BUILT_FILE = /^(?:boot|runtime|main|preload|process-\d+)\.[0-9a-f]{8}\.js$/
+export const BUILT_FILE = /^(?:boot|runtime|main|preload|process-\d+|process-runtime)\.[0-9a-f]{8}\.js$/
 
 export const hashed = (name: string, bytes: string | Buffer): string => `${ELECTRON_FOLDER}/${name}.${createHash('sha256').update(bytes).digest('hex').slice(0, HASH_LENGTH)}.js`
 
@@ -29,6 +30,8 @@ export interface AppParts {
   preload: BundleRef | null
   /** By the path `orivon.json` lists each process by. */
   processes: Record<string, BundleRef>
+  /** The script a process starts from; left out for an app that lists no process, and where the shim has none. */
+  processRuntime?: string
 }
 
 export interface PartsResult {
@@ -56,13 +59,23 @@ function real (path: string): string {
   }
 }
 
-/** The two scripts of the shim at `shim` that a build places, as the shim's package exports them; undefined when it has neither. */
-function shimScripts (shim: string): { boot: string, runtime: string } | undefined {
+/**
+ * The scripts of the shim at `shim` that a build places, as the shim's package exports them: the boot and the runtime, and the
+ * one a process starts from where the shim has it. Undefined when it has no boot.
+ */
+function shimScripts (shim: string): { boot: string, runtime: string, process: string | undefined } | undefined {
+  let from: NodeJS.Require
+  let scripts: { boot: string, runtime: string }
   try {
-    const from = createRequire(join(shim, 'package.json'))
-    return { boot: from.resolve('@orivon/shim/electron/boot'), runtime: from.resolve('@orivon/shim/electron/runtime') }
+    from = createRequire(join(shim, 'package.json'))
+    scripts = { boot: from.resolve('@orivon/shim/electron/boot'), runtime: from.resolve('@orivon/shim/electron/runtime') }
   } catch {
     return undefined
+  }
+  try {
+    return { ...scripts, process: from.resolve('@orivon/shim/electron/utility-process') }
+  } catch {
+    return { ...scripts, process: undefined }
   }
 }
 
@@ -118,14 +131,22 @@ export async function bundleParts (input: { project: Project, electron: Electron
   const unfinished = Object.keys(processes).length !== (electron.processes ?? []).length || findings.some((finding) => finding.level === 'problem')
   if (main === undefined || preload === undefined || unfinished) return { findings, inputs: [...inputs].sort() }
 
-  try {
-    const bytes = readFileSync(scripts.runtime)
-    const runtime = hashed('runtime', bytes)
-    if (!existsSync(join(outDir, runtime))) {
+  /** A script of the shim copied beside the bundles under the hash of its bytes; its path from the site's root. */
+  const copied = (name: string, from: string): string => {
+    const bytes = readFileSync(from)
+    const file = hashed(name, bytes)
+    if (!existsSync(join(outDir, file))) {
       mkdirSync(join(outDir, ELECTRON_FOLDER), { recursive: true })
-      writeFileSync(join(outDir, runtime), bytes)
+      writeFileSync(join(outDir, file), bytes)
     }
-    return { parts: { bootText: readFileSync(scripts.boot, 'utf8'), runtime, main, preload, processes }, findings, inputs: [...inputs].sort() }
+    return file
+  }
+  try {
+    const runtime = copied('runtime', scripts.runtime)
+    const lists = Object.keys(processes).length > 0
+    if (lists && scripts.process === undefined) findings.push(warning(words.PROJECT_FILE, words.electronShimNoProcessRuntime(input.shim)))
+    const processRuntime = lists && scripts.process !== undefined ? { processRuntime: copied('process-runtime', scripts.process) } : {}
+    return { parts: { bootText: readFileSync(scripts.boot, 'utf8'), runtime, main, preload, processes, ...processRuntime }, findings, inputs: [...inputs].sort() }
   } catch (error) {
     return { findings: [...findings, problem(ELECTRON_FOLDER, words.cannotWrite(ELECTRON_FOLDER, (error as Error).message))], inputs: [...inputs].sort() }
   }

@@ -19,6 +19,8 @@ export interface BootConfig {
   pages: { path: string, hidden: boolean, require: boolean }[]
   /** Source path as `orivon.json` lists it, to its bundle. */
   processes: Record<string, BundleRef>
+  /** The script the Worker of every process starts from, `@orivon/shim/electron/utility-process`. A build that lists no process leaves it out. */
+  processRuntime?: string
   /** `true` while `start` serves the page: a main that opens no window is then shown in the page. */
   dev: boolean
   files: { index: string, stamp: string } | null

@@ -8,7 +8,7 @@ import { APP_PATH } from '../src/electron/app.ts'
 import { assemblePort } from '../src/electron/assemble.ts'
 import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
-import { BOOT_SCRIPT, RUNTIME_SCRIPT, bootConfig, bootShim, copied, filesIn, named, recordingBundler, toyProject, unhashed } from './electron-support.ts'
+import { BOOT_SCRIPT, PROCESS_SCRIPT, RUNTIME_SCRIPT, bootConfig, bootShim, copied, filesIn, named, recordingBundler, toyProject, unhashed } from './electron-support.ts'
 import { folder, shimFolder, SHIM_WITH_OPTIONS } from './own-bundler-support.ts'
 
 const PAGE_FILES = ['index.html', 'classic.js', 'module.js']
@@ -97,11 +97,31 @@ describe('the Electron stage of a build', () => {
       'server/sync.ts': { url: named(rawDir, 'orivon-electron/process-0.<hash>.js'), format: 'iife' },
       './jobs/index.js': { url: named(rawDir, 'orivon-electron/process-1.<hash>.js'), format: 'iife' }
     })
+    expect(config.processRuntime, 'the script a process starts from is the shim\'s, copied beside the bundles').toBe(named(rawDir, 'orivon-electron/process-runtime.<hash>.js'))
+    expect(read(rawDir, config.processRuntime ?? '')).toBe(PROCESS_SCRIPT)
+    expect(Object.keys(config)).toEqual(['schema', 'runtime', 'main', 'preload', 'pages', 'processes', 'processRuntime', 'dev', 'files', 'identity', 'appPath', 'mainDirname'])
     expect(config.pages).toEqual([{ path: 'index.html', hidden: false, require: true }, { path: 'windows/worker.html', hidden: true, require: false }])
     expect(config.identity).toEqual({ electron: '41.2.0', chrome: '', identify: false })
     expect(config.mainDirname).toBe(`${APP_PATH}/dist`)
     expect(read(rawDir, 'windows/worker.html')).toContain(`<script src="../${made.boot ?? ''}"></script>`)
     expect(filesIn(rawDir).some((file) => /^windows\/worker\.inline\.[0-9a-f]{12}\.js$/.test(file))).toBe(true)
+  })
+
+  it('names no script for a process where the app lists none, and warns where the shim has none for an app that does', async () => {
+    const plain = toyProject()
+    const plainDir = rawOf(plain)
+    await assemblePort({ project: plain, rawDir: plainDir, bundle: recordingBundler(), shim: bootShim() })
+    expect(Object.keys(bootConfig(plainDir))).not.toContain('processRuntime')
+    expect(filesIn(plainDir).filter((file) => file.includes('process'))).toEqual([])
+
+    const project = toyProject({ 'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'index.html', processes: ['server.js'] } }), 'server.js': '\n' })
+    const rawDir = rawOf(project)
+    const shim = bootShim(['./electron/utility-process'])
+    const made = await assemblePort({ project, rawDir, bundle: recordingBundler(), shim })
+    expect(made.problems).toEqual([{ level: 'warning', file: 'orivon.json', what: words.electronShimNoProcessRuntime(shim) }])
+    expect(made.boot).toBeDefined()
+    expect(bootConfig(rawDir).processes).toEqual({ 'server.js': { url: named(rawDir, 'orivon-electron/process-0.<hash>.js'), format: 'iife' } })
+    expect(Object.keys(bootConfig(rawDir))).not.toContain('processRuntime')
   })
 
   it('asks again for an ES module when the code awaits outside every function, or holds the SQLite engine', async () => {

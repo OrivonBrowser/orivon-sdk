@@ -102,6 +102,7 @@ function configOf (project: Project, layout: AppLayout, parts: AppParts, dev: bo
     preload: parts.preload,
     pages: layout.pages.map((page, index) => ({ path: page.path, hidden: index > 0, require: pageCallsRequire(pagesDir, page.path) })),
     processes: parts.processes,
+    ...(parts.processRuntime === undefined ? {} : { processRuntime: parts.processRuntime }),
     dev,
     files: null,
     identity: identityOf(project, shim),
@@ -181,7 +182,7 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
       mkdirSync(dirname(join(rawDir, path)), { recursive: true })
       writeFileSync(join(rawDir, path), text)
     }
-    const kept = new Set([boot, parts.runtime, parts.main.url, parts.preload?.url, ...Object.values(parts.processes).map((process) => process.url)])
+    const kept = new Set([boot, parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, ...Object.values(parts.processes).map((process) => process.url)])
     for (const name of readdirSync(join(rawDir, ELECTRON_FOLDER))) {
       if (BUILT_FILE.test(name) && !kept.has(`${ELECTRON_FOLDER}/${name}`)) rmSync(join(rawDir, ELECTRON_FOLDER, name), { force: true })
     }
