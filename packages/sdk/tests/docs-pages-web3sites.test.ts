@@ -238,7 +238,7 @@ describe('what start and build tell you', () => {
     expect(labels).toEqual(expect.arrayContaining(table.rows.map((row) => row[0] as string)))
   })
 
-  reportMemberRows(at(blockOf('text', 'What start and build tell you', 'Node and Electron support')), blockOf('text', 'What start and build tell you', 'Node and Electron support').body, new Set(['electron.globalShortcut']))
+  reportMemberRows(at(blockOf('text', 'What start and build tell you', 'Node and Electron support')), blockOf('text', 'What start and build tell you', 'Node and Electron support').body, new Set())
 
   fails(`${at(table)} the packages you import are checked too: a call inside node_modules is named with the file and line of the package`, async () => {
     const files = {

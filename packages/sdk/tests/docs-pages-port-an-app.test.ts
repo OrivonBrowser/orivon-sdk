@@ -120,7 +120,7 @@ describe('start', () => {
     expect(text).toContain(atPort(ready.body, port))
   })
 
-  reportMemberRows(at(report), report.body, new Set(['electron.session.setProxy', 'electron.BrowserWindow', 'electron.protocol.handle', 'electron.Tray']))
+  reportMemberRows(at(report), report.body, new Set())
 })
 
 describe('what build writes for an Electron app', () => {
