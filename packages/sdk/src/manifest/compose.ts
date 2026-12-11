@@ -38,6 +38,10 @@ function merged (detected: unknown, written: unknown): unknown {
   return out
 }
 
+/** The capabilities of the manifest of `project`: what detection found merged with what the file writes, or with `detectPermissions` off the file's alone. */
+export const capabilitiesOf = (project: Project, detected: Detection): unknown =>
+  project.settings.detectPermissions ? merged(detected.capabilities, project.manifestSource.capabilities) : project.manifestSource.capabilities ?? {}
+
 /** The value at a dotted `path` of `capabilities`, undefined where nothing is written. */
 function at (capabilities: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((node, key) => (isFields(node) ? node[key] : undefined), capabilities)
@@ -88,7 +92,7 @@ export function composeManifest (project: Project, detected: Detection): { manif
   const { manifestSource: source, settings } = project
   const fromPackage = packageFields(project.packageJson ?? {}, basename(project.dir))
   const entry = source.entry ?? (settings.electron === undefined ? undefined : entryOf(settings.electron)) ?? DEFAULT_ENTRY
-  const capabilities = settings.detectPermissions ? merged(detected.capabilities, source.capabilities) : source.capabilities ?? {}
+  const capabilities = capabilitiesOf(project, detected)
   const manifest = {
     orivonApiVersion: 0,
     id: source.id ?? fromPackage.id,

@@ -290,18 +290,19 @@ describe('init chooses the template of a new project', () => {
     expect(Object.keys(json(twin, 'package.json')['devDependencies'] as object)).toEqual(['orivon-sdk'])
   })
 
-  it('names orivon-sdk\'s types in each project in TypeScript, where its framework reads the types no file imports, so the global orivon is typed', async () => {
+  it('names orivon-sdk\'s types in each project in TypeScript, where its framework reads the types no file imports, so the global orivon and the electron module are typed', async () => {
     for (const framework of ['react', 'vue', 'svelte']) {
       const root = temporary()
       expect((await init(root, ['--framework', framework, '--lang', 'ts'])).code).toBe(0)
       const options = (json(root, 'tsconfig.json') as { compilerOptions: { types: string[] } }).compilerOptions
       expect(options.types, framework).toContain('orivon-sdk/globals')
+      expect(options.types, framework).toContain('orivon-sdk/types/electron')
       expect(options.types, framework).toContain('vite/client')
     }
     // Next.js writes next-env.d.ts again on each run and its tsconfig.json limits no types: a file of its own, which the tsconfig includes.
     const next = temporary()
     expect((await init(next, ['--framework', 'next', '--yes'])).code).toBe(0)
-    expect(readFileSync(join(next, 'orivon-env.d.ts'), 'utf8')).toMatch(/^\/\/\/ <reference types="orivon-sdk\/globals" \/>\n/)
+    expect(readFileSync(join(next, 'orivon-env.d.ts'), 'utf8')).toMatch(/^\/\/\/ <reference types="orivon-sdk\/globals" \/>\n\/\/\/ <reference types="orivon-sdk\/types\/electron" \/>\n/)
     const tsconfig = json(next, 'tsconfig.json') as { include: string[], compilerOptions: Record<string, unknown> }
     expect(tsconfig.include).toContain('**/*.ts')
     expect(tsconfig.compilerOptions['types']).toBeUndefined()

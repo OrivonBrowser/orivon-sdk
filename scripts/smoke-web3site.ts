@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url'
 import { SDK_VERSION } from '../packages/sdk/src/version.ts'
 import { readPageFrom } from './docs-page-extract.ts'
 import { REPO_ROOT } from './lib.ts'
-import { GLOBALS_EXPORT, orivonProblems, typeCheck } from './smoke-types.ts'
+import { TYPES_EXPORTS, orivonProblems, typeCheck } from './smoke-types.ts'
 
 const CLI = join(REPO_ROOT, 'packages', 'sdk', 'src', 'cli.ts')
 export const LOCK_FILE = 'smoke.lock.json'
@@ -29,7 +29,7 @@ const STAND_IN = 'orivon-sdk'
 /** What `npm install` is told: the cache first, and no audit, funding note or update check, which reach the network. */
 const NPM_QUIET = { npm_config_prefer_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false', npm_config_update_notifier: 'false' }
 /** What a template's configuration imports from the package, answered by the stand-in from this repository's sources. */
-const STAND_IN_EXPORTS = { './next': './next.js', './vite': './vite.js', ...GLOBALS_EXPORT, './package.json': './package.json' }
+const STAND_IN_EXPORTS = { './next': './next.js', './vite': './vite.js', ...TYPES_EXPORTS, './package.json': './package.json' }
 const WITH_ORIVON = join(REPO_ROOT, 'packages', 'sdk', 'src', 'adapters', 'next.ts')
 const VITE_PLUGIN = join(REPO_ROOT, 'packages', 'sdk', 'src', 'adapters', 'vite.ts')
 const WITH_ORIVON_TYPES = 'export declare function withOrivon<Config extends object> (config: Config, options?: { shim?: string, project?: string }): Config\n'

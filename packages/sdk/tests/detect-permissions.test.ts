@@ -247,9 +247,10 @@ describe('the permissions that are not about the network', () => {
     expect(found.capabilities).toEqual({ web: { embed: { origins: ['http://localhost:8080', 'https://example.com'] } } })
   })
 
-  it('read every permission a row prints in the words of the block', () => {
+  it('read every permission a row prints in the words of the block: detection\'s, and the ones of the page\'s table only orivon.json writes', () => {
     const printed = ['net.https.connect', 'net.tcp.connect', 'net.tcp.listen.local', 'net.udp.bind.local', 'net.udp.send', 'fs', 'secrets', 'fetch', 'web.embed', 'media.camera', 'media.microphone', 'media.screen', 'integrations.list', 'protocols']
-    expect(Object.keys(READS).sort()).toEqual([...printed].sort())
+    const written = ['net.tcp.listen.network', 'net.udp.bind.network', 'fs.quotaBytes', 'devices.hid']
+    expect(Object.keys(READS).sort()).toEqual([...printed, ...written].sort())
     expect(Object.values(READS).every((text) => /^[a-z]/.test(text))).toBe(true)
   })
 })

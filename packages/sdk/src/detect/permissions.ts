@@ -17,14 +17,17 @@ export type { Detected, PermissionRule } from './rule.ts'
 /** One rule for each row of the page's table, in the table's order: the network's rows come first. */
 export const PERMISSION_RULES: readonly PermissionRule[] = [...NET_RULES, ...PAGE_RULES]
 
-/** What each permission lets the site do, as its row of the block reads, by the path the row prints. */
+/** What each permission lets the site do, as its row of the block reads, by the path the row prints: detection's and the ones only orivon.json writes. */
 export const READS: Readonly<Record<string, string>> = {
   'net.https.connect': words.READS_HTTPS_CONNECT,
   'net.tcp.connect': words.READS_TCP_CONNECT,
   'net.tcp.listen.local': words.READS_TCP_LISTEN_LOCAL,
+  'net.tcp.listen.network': words.READS_TCP_LISTEN_NETWORK,
   'net.udp.bind.local': words.READS_UDP_BIND_LOCAL,
+  'net.udp.bind.network': words.READS_UDP_BIND_NETWORK,
   'net.udp.send': words.READS_UDP_SEND,
   fs: words.READS_FS,
+  'fs.quotaBytes': words.READS_FS_QUOTA,
   secrets: words.READS_SECRETS,
   fetch: words.READS_FETCH,
   'web.embed': words.READS_WEB_EMBED,
@@ -32,6 +35,7 @@ export const READS: Readonly<Record<string, string>> = {
   'media.microphone': words.READS_MICROPHONE,
   'media.screen': words.READS_SCREEN,
   'integrations.list': words.READS_INTEGRATIONS_LIST,
+  'devices.hid': words.READS_DEVICES_HID,
   protocols: words.READS_PROTOCOLS
 }
 
