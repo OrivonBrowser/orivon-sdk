@@ -63,7 +63,8 @@ function filesUnder (folder: string): string[] {
   return entries.flatMap((entry) => (entry.isDirectory() ? filesUnder(join(folder, entry.name)) : [join(folder, entry.name)]))
 }
 
-function write (file: string, text: string): void {
+/** `text` as the file `file`, put in place whole. */
+function place (file: string, text: string): void {
   mkdirSync(dirname(file), { recursive: true })
   const partial = `${file}.${String(process.pid)}.part`
   writeFileSync(partial, text)
@@ -114,13 +115,13 @@ export function linksOf (project: string, shim: string): Links {
     }
     modules = shimModules(root)
     const notice = join(dir, NOTICE)
-    write(notice, `${HEAD}module.exports = ${JSON.stringify(modules.noticesOf(filesUnder(join(root, COMPILED))))}\n`)
+    place(notice, `${HEAD}module.exports = ${JSON.stringify(modules.noticesOf(filesUnder(join(root, COMPILED))))}\n`)
     for (const target of new Set(targets.values())) {
       const file = join(dir, `${target.slice(2)}.cjs`)
       const module = exportTarget(exportsMap, target, AS_REQUIRE)
-      if (module !== undefined) write(file, `${HEAD}require('${asked(file, notice)}')\nmodule.exports = require('${asked(file, join(root, module))}')\n`)
+      if (module !== undefined) place(file, `${HEAD}require('${asked(file, notice)}')\nmodule.exports = require('${asked(file, join(root, module))}')\n`)
     }
-    write(join(dir, STAMP), stamp)
+    place(join(dir, STAMP), stamp)
   }
   const read = modules ?? shimModules(root)
   return {
