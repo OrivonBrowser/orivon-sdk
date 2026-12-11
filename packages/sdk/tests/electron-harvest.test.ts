@@ -6,11 +6,13 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { APP_PATH } from '../src/electron/app.ts'
+import { bundleParts } from '../src/electron/bundles.ts'
 import { harvestApp } from '../src/electron/harvest.ts'
 import type { Finding } from '../src/findings.ts'
 import type { ElectronSettings, Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
-import { projectOf } from './own-bundler-support.ts'
+import { bootShim, recordingBundler } from './electron-support.ts'
+import { folder, projectOf } from './own-bundler-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -325,5 +327,26 @@ describe('an app the SDK bundles as it is', () => {
     const { project, electron } = app({ 'webpack.config.js': config, 'dist/main.js': '\n' }, { pack: 'webpack' }, { main: 'dist/main.js', preload: undefined })
     expect(await harvestApp(project, electron)).toEqual({ main: { define: {}, alias: {} }, preload: { define: {}, alias: {} }, findings: [] })
     expect(existsSync(join(project.dir, 'config-ran.txt'))).toBe(false)
+  })
+})
+
+describe('the parts of an app that has such a config', () => {
+  it("are bundled with what it replaces, the SDK's own values over the config's, and a process as it is asked", async () => {
+    const config = [
+      "const webpack = require('webpack')",
+      "const part = (name) => ({ name, entry: `./src/${name}.js`, resolve: { alias: { '@lib': `${__dirname}/src/lib` } }, plugins: [new webpack.DefinePlugin({ PART: JSON.stringify(name), 'process.env.NODE_ENV': '\"development\"' })] })",
+      "module.exports = [part('main'), part('preload')]",
+      ''
+    ].join('\n')
+    const { project, electron } = app({ ...WEBPACK, 'webpack.config.js': config, 'src/worker.js': '\n' }, {}, { processes: ['src/worker.js'] })
+    const bundle = recordingBundler()
+    const made = await bundleParts({ project, electron, outDir: folder(), bundle, shim: bootShim() })
+    expect(made.findings.filter((finding) => finding.level === 'problem')).toEqual([])
+    const asked = Object.fromEntries(bundle.asked.map((input) => [input.role, { define: input.define, alias: input.alias }]))
+    expect(asked['main']).toEqual({ define: { PART: '"main"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': join(project.dir, 'src/lib') } })
+    expect(asked['preload']).toEqual({ define: { PART: '"preload"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': join(project.dir, 'src/lib') } })
+    expect(asked['process']).toEqual({ define: { 'process.env.NODE_ENV': '"production"' }, alias: {} })
+    expect(made.findings[0], 'what the config gave is said before anything of a bundle').toEqual({ level: 'hint', file: 'webpack.config.js', what: words.electronHarvestDefine('main', 'PART', '"main"') })
+    expect(bundle.asked).toHaveLength(3)
   })
 })

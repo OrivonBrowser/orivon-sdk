@@ -2,8 +2,8 @@
 // a constant the app's own build writes into the built file after its bundler ran; bundled from source it is still a bare name,
 // and reading it stops the app. The text is read with the SDK's parser and its reading of scopes (`detect/scope.ts`); the names
 // a page, a Worker and JavaScript itself have are the ones TypeScript's own library files declare, read once from the installed
-// package. A name the code asks about with `typeof`, assigns, or sets on the global object is the code's own business and is
-// left out.
+// package. A name the code asks about (with `typeof`, with `in`, or as a member of the global object) or assigns is the code's
+// own business and is left out.
 import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -56,6 +56,21 @@ function skipParens (node: ts.Node): ts.Node {
   return at
 }
 
+/** The names an assignment writes: its target, or each name of a target that takes a value apart. */
+function written (target: ts.Node, into: Set<string>): void {
+  const at = skipParens(target)
+  if (ts.isIdentifier(at)) into.add(at.text)
+  else if (ts.isArrayLiteralExpression(at)) for (const element of at.elements) written(ts.isSpreadElement(element) ? element.expression : element, into)
+  else if (ts.isBinaryExpression(at) && at.operatorToken.kind === ts.SyntaxKind.EqualsToken) written(at.left, into)
+  else if (ts.isObjectLiteralExpression(at)) {
+    for (const member of at.properties) {
+      if (ts.isShorthandPropertyAssignment(member)) into.add(member.name.text)
+      else if (ts.isPropertyAssignment(member)) written(member.initializer, into)
+      else if (ts.isSpreadAssignment(member)) written(member.expression, into)
+    }
+  }
+}
+
 /**
  * Each free name of `tree` to the offset it is first read at. A function declared in a block is known to the whole function
  * around it, as a script that is no module has it.
@@ -74,9 +89,11 @@ function freeReads (tree: ts.SourceFile): Map<string, number> {
       const asked = skipParens(node.expression)
       if (ts.isIdentifier(asked)) left.add(asked.text)
     } else if (ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
-      const target = skipParens(node.left)
-      if (ts.isIdentifier(target)) left.add(target.text)
-      else if (ts.isPropertyAccessExpression(target) && ts.isIdentifier(target.expression) && GLOBAL_OBJECTS.has(target.expression.text)) left.add(target.name.text)
+      written(node.left, left)
+    } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InKeyword && ts.isStringLiteralLike(node.left)) {
+      left.add(node.left.text)
+    } else if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && GLOBAL_OBJECTS.has(node.expression.text)) {
+      left.add(node.name.text)
     } else if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) && ASSIGNS.has(node.operator)) {
       const target = skipParens(node.operand)
       if (ts.isIdentifier(target)) left.add(target.text)

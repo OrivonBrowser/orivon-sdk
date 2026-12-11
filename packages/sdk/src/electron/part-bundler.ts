@@ -37,6 +37,8 @@ function real (path: string): string {
 const FAR = 2 ** 40
 const posix = (path: string): string => path.split(sep).join('/')
 const escaped = (name: string): string => name.replace(/[$]/g, '\\$&')
+/** A name the bundler takes a setting for as it is written. */
+const PLAIN_NAME = /^[A-Za-z_$][\w$]*$/
 
 /** The text of each file a bundle wrote; a file that cannot be read has none. */
 function textsOf (result: OwnBundleResult, outDir: string): string[] {
@@ -121,7 +123,7 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
       let result = await ask()
       let texts = textsOf(result, input.outDir)
       for (let pass = 1; pass < MAX_PASSES; pass += 1) {
-        const names = [...new Set(texts.flatMap((text) => freeNamesIn(text)))].filter((name) => !known.names.includes(name) && !taken(name))
+        const names = [...new Set(texts.flatMap((text) => freeNamesIn(text)))].filter((name) => PLAIN_NAME.test(name) && !known.names.includes(name) && !taken(name))
         const loaders = loadersIn(result.inputs).filter((loader) => !known.loaders.includes(loader) && !Object.hasOwn(app.alias, loader) && !Object.hasOwn(input.alias, loader))
         if (names.length === 0 && loaders.length === 0) break
         known.names.push(...names)

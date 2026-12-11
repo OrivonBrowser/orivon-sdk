@@ -44,6 +44,11 @@ describe('the free names of a bundle', () => {
     expect(names(text)).toEqual([])
   })
 
+  it('are not a name the code asks the global object about, nor one it writes by taking a value apart', () => {
+    const text = "if ('CAST' in window) use(CAST)\nif (window.PLAYER && PLAYER.ready) use(PLAYER)\nglobalThis.SET_HERE = 1\n;[FIRST, { SECOND, third: THIRD = 3 }] = use()\nuse(SET_HERE, FIRST, SECOND, THIRD, NEVER_ASKED)\nfunction use () { return [1, {}] }\n"
+    expect(names(text)).toEqual(['NEVER_ASKED'])
+  })
+
   it('are told apart from a name another function declares', () => {
     const text = 'function one () { const STAMP = 1; return STAMP }\nfunction two () { return STAMP }\nuse(one, two)\nfunction use () {}\n'
     expect(names(text)).toEqual(['STAMP'])
