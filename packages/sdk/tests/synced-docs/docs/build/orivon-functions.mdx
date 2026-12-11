@@ -38,7 +38,7 @@ const metadata = await file.json()
 const feed = await fetch('https://example.com/feed.xml')
 ```
 
-The answer is a standard `Response`, with one property added. `checked` is `true` when Orivon checked every byte against the content address the name or the scheme named, as it does for `ipfs://` and for a `.eth` name. It is `false` for an ordinary website, where there is nothing to check against.
+The answer is a standard `Response`, with one property added. `checked` is `true` only when every byte was checked against the content address the name or the scheme named, as Orivon does for `ipfs://` and for a `.eth` name. It is `false` for an ordinary website, where there is nothing to check against.
 
 ```ts
 if (!file.checked) showWarning('This content was not verified')

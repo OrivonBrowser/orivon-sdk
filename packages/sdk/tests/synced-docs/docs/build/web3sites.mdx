@@ -35,6 +35,9 @@ npm install orivon-sdk
 npx orivon-sdk init
 ```
 
+`init` asks for the framework and the language: press Enter for React and TypeScript.  
+With no terminal to ask at, pass `--framework` and `--lang`, or `--yes` for those two.
+
 Now run a web server from the page. Put this in <AppFile />:
 
 <FirstApp />
@@ -51,8 +54,8 @@ npx orivon-sdk start
 Web3site ready: open http://127.0.0.1:4780 in Orivon
 ```
 
-Orivon asks once: "Accept connections from other programs on this device on port 8080"  
-Accept and the page shows a link to a server that runs on your own computer, started by a web page.
+Orivon asks once: "⚠ Accept connections from other programs on this device on port 8080"  
+The permission is high risk, so **Grant all** takes two presses. Then the page shows a link to a server that runs on your own computer, started by a web page.
 
 To build it:
 
@@ -200,8 +203,8 @@ Ask for as little as the site needs. The person reads each permission before gra
 | Declared | The person reads |
 |---|---|
 | `"https": { "connect": ["irc.libera.chat:6697"] }` | Connect to irc.libera.chat |
-| `"tcp": { "connect": ["*:*"] }` | ⚠ Unlimited network access: this app can connect to any computer on the internet, not just specific ones. |
-| `"fs": { "quotaBytes": 1073741824 }` | Store files in a private folder for this app on this device |
+| `"tcp": { "connect": ["*:*"] }` | ⚠ Unlimited network access: open direct connections to any computer on the internet |
+| `"fs": { "quotaBytes": 1073741824 }` | Store files in a private folder for this site on this device |
 
 ### Manifest metadata
 
@@ -215,7 +218,7 @@ Everything here is optional: what you leave out comes from your `package.json`.
 | `domain` | The one name the site calls home, such as `freetube.orivonstack.eth` |
 | `consentGranularity` | The person always gets one switch per permission. `"per-capability"` removes the warning that turning one off may break the site. Use it when your code works without one of them |
 | `crossOriginIsolated` | `true` turns on what threaded WebAssembly needs. Some Node functions need it, and [Supported functions](./supported-functions) says which |
-| `identifyAsElectron` | `false` forces orivon-sdk to hide Electron detection so that the scripts will build assuming its off
+| `identifyAsElectron` | `false` forces orivon-sdk to hide Electron detection so that the scripts will build assuming it is off |
 
 ## What start and build tell you
 
@@ -252,7 +255,7 @@ Some ideas that could run already at Orivon are listed here, feel free to stimul
 
 - **Telegram bot** that runs in its owner's tab: `https` to reach Telegram, `fs` to remember, no server to rent, and the token never leaves their computer.
 - **Tor in a tab**: [torsocks.eth.limo](https://torsocks.eth.limo).
-- **Webtorrent client:**: [webtorrent.orivon.eth.limo](https://webtorrent.eth.limo), with `net` and `dgram` for peers and `fs` for the files.
+- **Webtorrent client:** [webtorrent.orivon.eth.limo](https://webtorrent.eth.limo), with `net` and `dgram` for peers and `fs` for the files.
 - **Web3 Node:** Bitcoin node, Lightning Network client, Monero node etc... running in a tab
 - **Local file drop:** `http.createServer` under the `network` reach, and every phone on the same Wi-Fi can open the page and send a file.
 - **P2P Chat client:** IRC, Matrix or Nostr over `tls`, with no relay or CORS proxy in between.

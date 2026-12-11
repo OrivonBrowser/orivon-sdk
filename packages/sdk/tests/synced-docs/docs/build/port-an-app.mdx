@@ -24,6 +24,8 @@ npx orivon-sdk init
 FreeTube uses pnpm, so these commands do too  
 Use the package manager the app already uses.
 
+In a repository of several packages, run `init` in the app's own package.
+
 `init` finds the parts of the app and says where the Web3site will go:
 
 ```text
@@ -40,7 +42,8 @@ Wrote orivon.json
 `init` writes `orivon.json` and changes nothing else, so the app still builds as a desktop app.
 
 `main` and `preload` are read from the app itself  
-`page`, `build` and `start` are a best guess: check them in `orivon.json`
+`page`, `build` and `start` are a best guess: check them in `orivon.json`  
+Where `init` finds no `main` or `page`, its row reads `none found` and says what to write by hand
 
 ```json title="orivon.json"
 {
@@ -57,9 +60,9 @@ Wrote orivon.json
 |---|---|
 | `main` | The file the main process starts from, in the source |
 | `preload` | The preload of the app's window, in the source. An app without one leaves it out |
-| `page` | The page that window loads, where `build` writes it |
-| `build` | The command that builds the page of the desktop app, not of a web version |
-| `start` | A command that serves the page alone, with live reload and without opening Electron. Optional, some Apps has none |
+| `page` | The page that window loads, where `build` writes it. An app that serves its page over a scheme of its own (`app://`) names it here by hand: `init` says so, with the file the scheme's handler names |
+| `build` | The command that builds the desktop app without packaging it or starting Electron, not a web version of it. In a repository of several packages, it builds the packages the app loads as well |
+| `start` | A command that serves the page alone, with live reload and without opening Electron. Optional: some apps have none |
 
 Paths start at the folder that holds `orivon.json`, so they can sit in different packages of one repository
 
@@ -86,8 +89,8 @@ orivon-sdk puts the whole app in one page, in this order:
 2. **`main` runs first.** It runs in the page, and its `ipcMain` handlers answer the page directly.
 3. **`preload` runs next.** `contextBridge.exposeInMainWorld` puts its API on `window`, so FreeTube's page finds `window.ftElectron` as it does on the desktop. An app without a preload leaves it out.
 4. **`page` runs last**, with both already in place. All three share one world, bounded by the Web3site's permissions.
-5. **The first window is the tab.** Its `loadURL` and `loadFile` answer the page already open. Another window throws an error that names it, unless `page` [lists its page](#apps-with-more-parts).
-6. **Desktop setup does nothing.** A menu bar, a tray icon, a single-instance lock or a scheme for the app's own files has no place in a tab, so the call does nothing and the report lists it.
+5. **The first window is the tab.** Its first `loadURL` or `loadFile` answers the page already open. A later one moves the page to another path under the same scheme and host, and rejects for any other address. Another window throws an error that names it, unless `page` [lists its page](#apps-with-more-parts).
+6. **Desktop setup does nothing.** A menu bar, a tray icon, a single-instance lock or a scheme the app serves with `protocol.handle` has no place in a tab, so the call does nothing and the report lists it.
 
 Each of these is a default  
 `orivon.json` changes a file or a command, and `isOrivon()` changes what the app does in Orivon, as [the report](#read-the-report) shows next
@@ -110,7 +113,7 @@ Each one says what will be missing in Orivon:
 
 | Level | What it means for the port |
 |---|---|
-| Different or partial | The call runs. Its note says what changes: FreeTube's cached images, loaded through `imagecache://`, will not show |
+| Different, partial or security | The call runs. Its note says what changes: FreeTube's cached images, loaded through `imagecache://`, will not show |
 | Unsupported | The call fails, and only when it runs. FreeTube's proxy runs when someone turns its setting on |
 
 An unsupported call that runs when the app starts is the one to act on, because the app stops there
@@ -132,9 +135,11 @@ if (!isOrivon()) {
 ## Permissions
 
 Detection reads `main.js` and the preload as well as the page.  
-What it cannot see, you add in `orivon.json`, as for [any Web3site](./web3sites#add-permissions-yourself).
+It reads the page as `build` bundles it, for Node, so a package that turns its sockets off for browsers still asks for them.  
+What it cannot see, you add in `orivon.json`, as for [any Web3site](./web3sites#add-permissions-yourself).  
+In Orivon, a listen, a bind or a connect your permissions do not cover fails with an error that names the key to add, and the port or the host it asked for.
 
-An App that lets the person choose the server it loads videos from, so that address is not in the code:
+An app that lets the person choose the server it loads videos from, so that address is not in the code:
 
 ```json title="orivon.json"
 {
@@ -156,15 +161,17 @@ The [five rules](./frameworks#five-rules-for-any-framework) for any framework ho
 
 ## Apps with more parts
 
-Most apps need nothing more. For one that does, `electron` takes three more keys:
+An app with more parts names them in three more keys of `electron`. FreeTube needs one of them, `files`, for its external player and its PO token:
 
 | The app | Add to `electron` | What orivon-sdk does |
 |---|---|---|
 | Opens a hidden window that works beside the main one, as WebTorrent does | `"page": ["static/main.html", "static/webtorrent.html"]` | The first page is the tab. The others run hidden beside it |
-| Starts a process of its own, as Actual Budget does with `utilityProcess.fork` | `"processes": ["packages/desktop-electron/server.ts"]` | Bundles each file and runs it as a Worker |
-| Reads files from its own install folder while it runs | `"files": ["packages/loot-core/migrations"]` | Ships them with the Web3site, where the app looks for them |
+| Starts a process of its own, as Actual Budget does with `utilityProcess.fork` | `"processes": ["server.ts", "build/loot-core/lib-dist/electron/bundle.desktop.js"]` | Bundles each file and runs it as a Worker. A file a process loads by a path its code builds is listed too, as Actual Budget's backend is. A process that opens a SQLite database needs `"crossOriginIsolated": true` at the top of `orivon.json` |
+| Reads files from its own install folder while it runs, as FreeTube does | `"files": ["dist/static/external-player-map.json", "dist/botGuardScript.js"]` | Ships them with the Web3site, where the app looks for them |
 
 `init` cannot find these, so you add them yourself  
+For `files`, `build` names each file main, the preload or a process reads by a path written in its own code, with the entry to add, as it names FreeTube's two  
+A file a page or a package reads, or one read by a path the code builds, is not named: WebTorrent lists `static` by hand, and Actual Budget `build/loot-core/default-db.sqlite` and `build/loot-core/migrations`  
 A page that calls `require()` itself needs no key: orivon-sdk bundles its scripts
 
 ## What stays behind

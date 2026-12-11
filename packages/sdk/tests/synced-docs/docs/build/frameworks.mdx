@@ -17,7 +17,7 @@ description: The settings that keep a React, Next.js, Vue or Svelte project fast
 Error: listen EADDRINUSE: address already in use 127.0.0.1:8080
 ```
 
-**3. Route with the hash.** An address such as `/#/inbox/42` keeps its route after the `#`, which is never sent to a server, so it opens the same way in Orivon, on a static host and through a gateway. A route written as a path (`/inbox/42`) opens in Orivon, and fails wherever the host looks for a file by that name.
+**3. Route with the hash.** An address such as `/#/inbox/42` keeps its route after the `#`, which is never sent to a server, so it opens the same way in Orivon, on a static host and through a gateway. A route written as a path (`/inbox/42`) opens in Orivon and under `orivon-sdk preview`, which answer a route that is no file with the site's first page. It fails on a host that only looks for a file by that name.
 
 **4. Ship few files, as they are.** `build` merges what it can. Help it: split off a chunk only when it is large and rarely needed. Do not ship pre-compressed files (`.gz`, `.br`), because an IPFS gateway hands bytes back unchanged and the page would receive them still compressed.
 
@@ -66,7 +66,7 @@ import.meta.hot?.dispose(() => server.close())
 |---|---|
 | `output: 'export'` | Rule 1: Next writes a static site |
 | `images: { unoptimized: true }` | `next/image` otherwise expects an optimiser on a server |
-| `generateBuildId` returning your commit | Next puts a random id in every build. With a fixed one, the same source builds to the same bytes and keeps its IPFS address |
+| `generateBuildId` returning your commit | Next puts a random id in every build. With a fixed one, the same source builds to the same bytes and keeps its IPFS address. Commit before you build: in a folder with no commit, `build` stops and says so |
 | `withOrivon(...)` around the config | Next's build otherwise stops at an import of a Node or Electron module |
 | `'use client'` at the top of a file that imports a Node or Electron module | See below |
 
