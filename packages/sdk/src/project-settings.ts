@@ -294,6 +294,8 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
   const port = isPort(portRaw) ? portRaw : DEFAULTS.port
   const build = raw['build'] === undefined ? undefined : readBuild(raw['build'], out, file, findings)
   const start = raw['start'] === undefined ? undefined : readStart(raw['start'], port, file, findings)
+  // An app's page is served by the command of its own block, whose address start reads: a site's dev server would serve no app.
+  if (raw['electron'] !== undefined && raw['start'] !== undefined) findings.push(problem(file, words.electronTopStart))
   const site = raw['site']
   if (site !== undefined) {
     const why = insideProblem('site', site)

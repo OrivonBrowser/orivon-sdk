@@ -1,0 +1,265 @@
+// `start` for an Electron app whose page has a dev server of its own (`electron.start`, a server of the page alone, such as Vite's).
+// The command is started as a site's dev server is, and the proxy is put in front of the address it prints (`dev-server.ts`). The
+// main process, the preload and each process are bundled as `build` bundles them, and the boot script is made with its config
+// (`dev: true`); each page of the list the dev server answers is held behind that boot as the proxy sends it (`holdPage`, through
+// the proxy's page hook), and the boot and the bundles are answered from memory beside it. Whether a page calls `require` is read
+// from the dev server, as `build` reads it from the built page: such a page is given `require` by the boot, and the scripts the dev
+// server serves are not bundled again, so a call of `require` in them is answered by the runtime when it runs. An edit of a file a
+// bundle was made from bundles the parts again and reloads the open pages; any other edit is the dev server's, whose own hot reload
+// goes on. `electron.build` is not run: the pages are the dev server's.
+import { readFileSync, realpathSync, rmSync, watch } from 'node:fs'
+import type { FSWatcher } from 'node:fs'
+import { join, resolve, sep } from 'node:path'
+import { AdapterFailure, failureFindings } from '../adapters/failure.ts'
+import { callsRequire } from '../adapters/static-scan.ts'
+import type { Adapter, AdapterContext } from '../adapters/types.ts'
+import { fitPage } from '../bundle/page.ts'
+import type { PageFile } from '../bundle/page.ts'
+import { readPage } from '../bundle/page-read.ts'
+import { scriptKind } from '../bundle/page-script.ts'
+import { ownBundler } from '../bundle/own-bundler.ts'
+import type { OwnBundler } from '../bundle/own-bundler.ts'
+import type { Ended } from '../dev/server-process.ts'
+import type { PageHook } from '../dev/proxy.ts'
+import { RELOAD_CODE, RELOAD_SCRIPT, RELOAD_TAG } from '../dev/proxy-reload.ts'
+import { NOTICE_MS } from '../dev/wait.ts'
+import { countOf, problem } from '../findings.ts'
+import type { Finding } from '../findings.ts'
+import { interrupts } from '../interrupt.ts'
+import type { ElectronSettings } from '../project.ts'
+import * as words from '../words.ts'
+import { ELECTRON_FOLDER, layoutOf } from './app.ts'
+import type { AppLayout } from './app.ts'
+import { bootScript } from './assemble.ts'
+import { bundleParts, partsRefused } from './bundles.ts'
+import type { AppParts } from './bundles.ts'
+import { reached, startDevServer } from './dev-server.ts'
+import { holdPage } from './page-hold.ts'
+
+/** How long after the last change of a file the parts are bundled again: an editor that saves writes more than once. */
+const SETTLE_MS = 100
+/** How long the dev server is given to answer a page or a script of it while the app is made. */
+const READ_MS = 30_000
+const RELOAD_FILE: PageFile = { path: RELOAD_SCRIPT, text: RELOAD_CODE }
+
+/** What one making leaves for the pages: the boot they are held behind, and every file the proxy answers beside them. */
+interface Made {
+  boot: string
+  files: PageFile[]
+}
+
+type Started = Awaited<ReturnType<Adapter['start']>>
+
+function real (path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+/** The files of the app's own folder that a making wrote and the pages load: the runtime, each bundle, the script a process starts from. */
+const partFiles = (parts: AppParts): string[] =>
+  [parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, ...Object.values(parts.processes).map((part) => part.url)].filter((path): path is string => path !== undefined)
+
+/** The text the dev server answers at `url`, or why it gave none. */
+async function fetched (url: URL, accept: string): Promise<{ status: number, type: string, text: string } | { failed: string }> {
+  try {
+    const answer = await fetch(url, { headers: { accept }, signal: AbortSignal.timeout(READ_MS) })
+    return { status: answer.status, type: answer.headers.get('content-type') ?? '', text: await answer.text() }
+  } catch (error) {
+    return { failed: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** Whether a script of the page `text`, which the dev server answered at `at`, calls `require` itself: one written in the page, or the file of one it names on the dev server. */
+async function callsRequireAt (text: string, at: URL): Promise<boolean> {
+  const page = readPage(text.replace(/^\uFEFF/, ''))
+  const base = page.elements.find((element) => element.html && element.name === 'base' && element.attrs.has('href'))
+  let from = at
+  try {
+    if (base !== undefined) from = new URL(base.attrs.get('href') ?? '', at)
+  } catch {
+    return false
+  }
+  for (const element of page.elements) {
+    const kind = scriptKind(element.attrs)
+    if (!element.html || element.name !== 'script' || (kind !== 'classic' && kind !== 'module')) continue
+    const address = element.attrs.get('src')
+    if (address === undefined) {
+      if (callsRequire(element.text ?? '')) return true
+      continue
+    }
+    let file: URL
+    try {
+      file = new URL(address, from)
+    } catch {
+      continue
+    }
+    if (file.origin !== at.origin) continue
+    const script = await fetched(file, '*/*')
+    if ('text' in script && script.status === 200 && callsRequire(script.text)) return true
+  }
+  return false
+}
+
+/** Whether each page of the list calls `require`, read from the dev server at `upstream`; a page it does not answer with HTML is a problem. */
+async function readPages (upstream: string, layout: AppLayout): Promise<{ requires: boolean[], findings: Finding[] }> {
+  const requires: boolean[] = []
+  const findings: Finding[] = []
+  for (const page of layout.pages) {
+    const url = new URL(page.path.split('/').map(encodeURIComponent).join('/'), `${upstream}/`)
+    const answer = await fetched(url, 'text/html')
+    if ('failed' in answer || answer.status !== 200 || !/^text\/html/i.test(answer.type)) {
+      findings.push(problem(words.PROJECT_FILE, words.electronStartNoPage(page.source, url.href, 'failed' in answer ? answer.failed : answer.status)))
+      continue
+    }
+    requires.push(await callsRequireAt(answer.text, url))
+  }
+  return { requires, findings }
+}
+
+/** What stops the start of the dev server, said of `orivon.json`. */
+function endedFirst (command: string, ended: Ended): Finding {
+  if ('failed' in ended) return problem(words.PROJECT_FILE, words.electronStartNotStarted(command, ended.failed))
+  if ('signal' in ended) return problem(words.PROJECT_FILE, words.electronStartSignal(command, ended.signal))
+  return problem(words.PROJECT_FILE, words.electronStartEnded(command, ended.code))
+}
+
+/**
+ * The app of `ctx` started with its own dev server `command`: the parts bundled into `out` (a folder of the project's state folder),
+ * the dev server started and reached, and the page hook the proxy holds each page with. Rejects with an `AdapterFailure` when the
+ * first making or the dev server fails, with everything it started ended.
+ */
+export async function startWithDevServer (ctx: AdapterContext, electron: ElectronSettings, command: string, out: string): Promise<Started> {
+  const { project, shim } = ctx
+  const layout = layoutOf(electron)
+  const before = [...layout.outside.map((page) => problem(words.PROJECT_FILE, words.electronPageOutside(page, layout.folder))), ...partsRefused(project, electron, shim)]
+  if (before.length > 0) throw new AdapterFailure(before)
+  const root = real(project.dir)
+  let bundler: Promise<OwnBundler> | undefined
+  /** The source files the last makings read: an edit of one of them makes the app again. */
+  let inputs = new Set<string>()
+
+  /** The parts bundled, the pages read from the dev server at `upstream`, and the boot made; nothing for the pages when there is a problem. */
+  async function make (upstream: string): Promise<{ made?: Made, findings: Finding[] }> {
+    bundler ??= ownBundler(project, shim)
+    const bundle = await bundler.catch((error: unknown) => {
+      bundler = undefined
+      throw error
+    })
+    rmSync(join(out, ELECTRON_FOLDER), { recursive: true, force: true })
+    const parts = await bundleParts({ project, electron, outDir: out, bundle, shim })
+    inputs = new Set([...inputs, ...parts.inputs.map(real)])
+    if (parts.parts === undefined) return { findings: parts.findings }
+    const read = await readPages(upstream, layout)
+    const findings = [...parts.findings, ...read.findings]
+    if (countOf(read.findings, 'problem') > 0) return { findings }
+    const boot = bootScript({ project, rawDir: out, dev: true, shim }, layout, parts.parts, read.requires)
+    const files = [boot, ...partFiles(parts.parts).map((path) => ({ path, text: readFileSync(join(out, path), 'utf8') }))]
+    inputs = new Set(parts.inputs.map(real))
+    return { made: { boot: boot.path, files }, findings }
+  }
+
+  const server = startDevServer(command, project.dir, process.env)
+  const letGo = async (): Promise<void> => {
+    await server.process.stop()
+    const made = bundler
+    bundler = undefined
+    if (made !== undefined) await made.then((one) => one.close(), () => undefined)
+  }
+  ctx.log(words.buildRunning(command))
+  let current: Made | undefined
+  let upstream: string
+  try {
+    const interrupted = interrupts()
+    const found = await reached(server, interrupted.signal, (address) => { ctx.log(words.electronStartWaiting(command, address)) }, NOTICE_MS).finally(() => { interrupted.release() })
+    if (found.kind === 'stopped') throw new AdapterFailure([])
+    if (found.kind === 'ended') throw new AdapterFailure([endedFirst(command, found.ended)])
+    if (found.kind === 'https') throw new AdapterFailure([problem(words.PROJECT_FILE, words.electronStartHttps(command, found.address))])
+    upstream = found.upstream
+    const first = await make(upstream)
+    if (first.made === undefined) throw new AdapterFailure(first.findings)
+    for (const finding of first.findings) ctx.log(words.findingLine(finding))
+    current = first.made
+  } catch (error) {
+    await letGo()
+    throw error
+  }
+  ctx.log(words.electronAssembled(layout.pages.length, electron.preload !== undefined, (electron.processes ?? []).length))
+
+  const listeners = new Set<() => void>()
+  /** The findings of the last making, as lines: one that is still there after an edit is not said again. */
+  let said = new Set<string>()
+  const say = (findings: readonly Finding[]): void => {
+    const lines = findings.map((finding) => words.findingLine(finding))
+    for (const line of new Set(lines)) if (!said.has(line)) ctx.log(line)
+    said = new Set(lines)
+  }
+  let closed = false
+  let timer: NodeJS.Timeout | undefined
+  let running: Promise<void> | undefined
+  let again = false
+  const remake = async (): Promise<void> => {
+    do {
+      again = false
+      try {
+        const next = await make(upstream)
+        if (closed) return
+        say(next.findings)
+        if (next.made !== undefined && next.made.boot !== current?.boot) {
+          current = next.made
+          ctx.log(words.electronStartChanged)
+          for (const listener of listeners) listener()
+        }
+      } catch (error) {
+        if (!closed) say(failureFindings(error))
+      }
+    } while (again && !closed)
+  }
+  const edited = (): void => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      if (running !== undefined) {
+        again = true
+        return
+      }
+      running = remake().finally(() => { running = undefined })
+    }, SETTLE_MS)
+  }
+  let watcher: FSWatcher | undefined
+  try {
+    watcher = watch(project.dir, { recursive: true }, (_event, name) => { if (name === null || inputs.has(join(root, name.split('/').join(sep)))) edited() })
+    watcher.on('error', (error) => { ctx.log(words.electronWatchFailed(project.dir, error.message)) })
+  } catch (error) {
+    ctx.log(words.electronWatchFailed(project.dir, (error as Error).message))
+  }
+
+  const pages: PageHook = {
+    change (text, path) {
+      const made = current
+      if (made === undefined || !layout.pages.some((page) => page.path === path)) return { text, files: [], findings: [] }
+      const held = holdPage(text, path, made.boot)
+      if (countOf(held.findings, 'problem') > 0) return { text, files: [], findings: held.findings }
+      const reloading = fitPage(held.text, path, { form: 'relative', aheadOfCode: RELOAD_TAG, placedScript: RELOAD_SCRIPT })
+      return { text: reloading.text, files: [...held.files, ...reloading.files, RELOAD_FILE, ...made.files], findings: [...held.findings, ...reloading.findings] }
+    },
+    watch (changed) {
+      listeners.add(changed)
+      return () => { listeners.delete(changed) }
+    }
+  }
+  return {
+    upstream,
+    pages,
+    async close () {
+      closed = true
+      clearTimeout(timer)
+      watcher?.close()
+      listeners.clear()
+      await server.process.stop()
+      await running
+      await letGo()
+    }
+  }
+}

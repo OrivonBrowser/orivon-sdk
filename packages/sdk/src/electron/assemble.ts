@@ -149,8 +149,7 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
   const layout = layoutOf(electron)
   const findings = [...made.findings]
 
-  const bootText = `${parts.bootText}${parts.bootText.endsWith('\n') ? '' : '\n'}__orivonElectronBoot(${JSON.stringify(configOf(project, layout, parts, input.dev === true, input.shim ?? shimRoot()))})\n`
-  const boot = hashed('boot', bootText)
+  const { path: boot, text: bootText } = bootScript(input, layout, parts)
   const writes = new Map<string, string>([[boot, bootText]])
   for (const page of layout.pages) {
     let bytes: Buffer
@@ -190,4 +189,16 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
     return { problems: [...findings, problem(ELECTRON_FOLDER, words.cannotWrite(ELECTRON_FOLDER, (error as Error).message))], inputs: made.inputs }
   }
   return { problems: findings, inputs: made.inputs, boot, pages: layout.pages.length }
+}
+
+/**
+ * The boot script of `parts` for the pages of `layout`: the shim's boot followed by the call that hands it the config, named by the
+ * hash of its bytes, from the site's root. `requires` says for each page whether its scripts call `require`, where the caller read
+ * the pages itself (`start` reads them from the app's own dev server); left out, each page is read where the app's own build writes it.
+ */
+export function bootScript (input: Omit<AssembleInput, 'bundle'>, layout: AppLayout, parts: AppParts, requires?: readonly boolean[]): { path: string, text: string } {
+  const config = configOf(input.project, layout, parts, input.dev === true, input.shim ?? shimRoot())
+  const read = requires === undefined ? config : { ...config, pages: config.pages.map((page, index) => ({ ...page, require: requires[index] ?? page.require })) }
+  const text = `${parts.bootText}${parts.bootText.endsWith('\n') ? '' : '\n'}__orivonElectronBoot(${JSON.stringify(read)})\n`
+  return { path: hashed('boot', text), text }
 }

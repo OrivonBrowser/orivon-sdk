@@ -41,3 +41,20 @@ export const electronAssembled = (pages: number, preload: boolean, processes: nu
 }
 export const electronChanged = 'a file of the project changed: the app was built again, and the open pages reload'
 export const electronWatchFailed = (folder: string, reason: string): string => `cannot watch ${shown(folder)} (${reason}): the app is served as it is now, and an edit needs start run again`
+
+/** What `start` says of an app's own dev server for its page (`electron.start`). */
+export const electronTopStart = 'start is the dev server of a site: the command that serves an Electron app\'s page alone goes in electron.start, and start reads the address it prints'
+export const electronStartWaiting = (command: string, address: string | undefined): string =>
+  address === undefined
+    ? `Still waiting for electron.start ${shown(command)} to print the address it serves at (an http:// address on localhost or 127.0.0.1): it is still running, and a first start can take a while. Ctrl+C stops.`
+    : `Still waiting for electron.start ${shown(command)} to answer at ${shown(address)}, the address it printed. Ctrl+C stops.`
+export const electronStartEnded = (command: string, code: number): string =>
+  `electron.start ${shown(command)} exited with ${String(code)} before it printed the address it serves at: fix what it printed above, then run start again`
+export const electronStartSignal = (command: string, signal: string): string => `electron.start ${shown(command)} was ended by ${signal} before it printed the address it serves at`
+export const electronStartNotStarted = (command: string, reason: string): string => `electron.start ${shown(command)} could not be started: ${reason}`
+export const electronStartHttps = (command: string, address: string): string =>
+  `electron.start ${shown(command)} serves at ${shown(address)}, and start puts its proxy in front of a dev server that answers over http: serve the page over http`
+/** `answered` is the status the dev server answered with, or why it could not be asked. */
+export const electronStartNoPage = (page: string, address: string, answered: number | string): string =>
+  `electron.page names ${shown(page)}, and the dev server electron.start started answers ${shown(address)} ${typeof answered === 'number' ? `with ${String(answered)}` : `with nothing (${answered})`}, not with the page: name the page by the path the dev server serves it at, from the folder of the first page`
+export const electronStartChanged = 'a file the main process, the preload or a process is made from changed: they were bundled again, and the open pages reload'
