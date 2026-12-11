@@ -100,14 +100,17 @@ export async function bundleParts (input: { project: Project, electron: Electron
   const findings: Finding[] = []
   const inputs = new Set<string>()
   const place = mainPlaceOf(project, electron)
+  /** The sources whose bundle holds the SQLite engine. */
+  const engines = new Set<string>()
 
-  async function part (name: string, source: string, role: OwnBundleInput['role'], dirname: OwnBundleInput['dirname']): Promise<BundleRef | undefined> {
+  async function part (name: string, source: string, role: OwnBundleInput['role'], dirname: OwnBundleInput['dirname'], first: BundleRef['format'] = 'iife'): Promise<BundleRef | undefined> {
     const entry = `${ELECTRON_FOLDER}/${name}`
     const ask = (format: OwnBundleInput['format']): Promise<OwnBundleResult> =>
       input.bundle.bundle({ entries: { [entry]: join(project.dir, source) }, outDir, role, format, shimModules: 'shared', define: { 'process.env.NODE_ENV': '"production"' }, alias: {}, dirname })
-    let format: BundleRef['format'] = 'iife'
+    let format: BundleRef['format'] = first
     let result = await ask(format)
-    if (result.topLevelAwait || result.problems.some((finding) => finding.what === words.bundleSqliteInScript)) {
+    if (result.problems.some((finding) => finding.what === words.bundleSqliteInScript)) engines.add(source)
+    if (format === 'iife' && (result.topLevelAwait || engines.has(source))) {
       format = 'esm'
       result = await ask(format)
     }
@@ -127,6 +130,28 @@ export async function bundleParts (input: { project: Project, electron: Electron
   for (const [index, path] of (electron.processes ?? []).entries()) {
     const made = await part(`process-${String(index)}`, path, 'process', 'source-folder')
     if (made !== undefined) processes[path] = made
+  }
+  // A process built as an ES module runs in a module Worker, which loads only listed files built as ES modules: when one process
+  // needs a module, each is bundled as one, and what a bundle asked twice said is said once.
+  if (Object.values(processes).some((made) => made.format === 'esm')) {
+    for (const [index, path] of (electron.processes ?? []).entries()) {
+      if (processes[path]?.format !== 'iife') continue
+      const made = await part(`process-${String(index)}`, path, 'process', 'source-folder', 'esm')
+      if (made === undefined) delete processes[path]
+      else processes[path] = made
+    }
+    const said = new Set<string>()
+    const once = findings.filter((finding) => {
+      const key = JSON.stringify(finding)
+      if (said.has(key)) return false
+      said.add(key)
+      return true
+    })
+    findings.splice(0, findings.length, ...once)
+  }
+  // A process opens a database file only in a cross-origin isolated app, which orivon.json asks for: a build never sets it.
+  for (const path of electron.processes ?? []) {
+    if (engines.has(path) && project.manifestSource.crossOriginIsolated !== true) findings.push(warning(words.PROJECT_FILE, words.electronProcessIsolation(path)))
   }
   const unfinished = Object.keys(processes).length !== (electron.processes ?? []).length || findings.some((finding) => finding.level === 'problem')
   if (main === undefined || preload === undefined || unfinished) return { findings, inputs: [...inputs].sort() }

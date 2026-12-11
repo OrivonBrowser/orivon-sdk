@@ -41,6 +41,10 @@ export const electronAssembled = (pages: number, preload: boolean, processes: nu
 }
 export const electronChanged = 'a file of the project changed: the app was built again, and the open pages reload'
 
+/** A process that holds the SQLite engine, in an app whose `orivon.json` does not ask for cross-origin isolation. */
+export const electronProcessIsolation = (path: string): string =>
+  `electron.processes lists ${shown(path)}, which holds the SQLite engine, and orivon.json does not set "crossOriginIsolated": true: a process opens a database file, or reads a file synchronously, only in an app that sets it, so set it in orivon.json if this one does (a build never sets it for you)`
+
 /** Said of an entry of `electron.files`, as `orivon.json` writes it. */
 export const electronFilesOutside = (entry: string): string =>
   `electron.files lists ${shown(entry)}, which leads outside the folder that holds orivon.json: the app's files are packed from that folder, so list a path inside it`

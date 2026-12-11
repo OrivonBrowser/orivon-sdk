@@ -82,6 +82,11 @@ interface ShimBundler {
   shimAssets?: () => readonly { name: string, path: string }[]
 }
 
+/**
+ * The global a classic bundle of a process leaves its exports at, where the Worker that runs it reads them: what `require` of
+ * the file answers there. It is the shim's `PROCESS_EXPORTS_GLOBAL` (`utility-process.ts`).
+ */
+export const PROCESS_EXPORTS = '__orivonElectronProcess'
 /** How a bundle built over the shared runtime asks it for a module: what tells a shim whose plugin has that mode from one that ignores the option. */
 const RUNTIME_REQUIRE = 'globalThis.__orivonElectron.runtime.require('
 /** The namespace of an entry whose text was handed in, and what its entry point is written as. */
@@ -184,12 +189,15 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
       platform: input.role === 'page' && input.shimModules === 'bundled' ? 'browser' : 'node',
       define: input.define,
       alias: input.alias,
-      plugins: [writtenPlugin(texts), bundler.orivonShimPlugin({ modules: input.shimModules, role: input.role, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })]
+      plugins: [writtenPlugin(texts), bundler.orivonShimPlugin({ modules: input.shimModules, role: input.role, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
+      // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
+      // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
+      ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {})
     }
     /** One build; `awaits` says whether an `await` outside every function is taken, and esbuild's own parser says where there is one when it is not. */
     const attempt = async (awaits: boolean): Promise<{ outputFiles: OutputFile[], metafile: Metafile, warnings: Message[] } | { errors: Message[], warnings: Message[] }> => {
       try {
-        const built = await engine.esbuild.build({ ...options, ...(awaits ? {} : { supported: { 'top-level-await': false } }) })
+        const built = await engine.esbuild.build({ ...options, ...(awaits ? {} : { supported: { ...options.supported, 'top-level-await': false } }) })
         return { outputFiles: built.outputFiles ?? [], metafile: built.metafile as Metafile, warnings: built.warnings }
       } catch (failure) {
         const { errors, warnings } = failure as Partial<BuildFailure>
