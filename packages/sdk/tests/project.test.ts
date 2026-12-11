@@ -140,7 +140,9 @@ describe('siteOf', () => {
     const react = project({ 'orivon.json': '{ "framework": "react" }' })
     expect(siteOf(react)).toEqual({ site: { name: 'dist', dir: react.outDir, maker: 'vite' }, findings: [] })
     const next = project({ 'package.json': '{ "name": "a", "dependencies": { "next": "16.0.0" } }' })
-    expect(siteOf(next)).toEqual({ site: { name: 'dist', dir: next.outDir, build: { command: 'next build', output: 'out' }, maker: 'command' }, findings: [] })
+    expect(siteOf(next)).toEqual({ site: { name: 'dist', dir: next.outDir, maker: 'next' }, findings: [] })
+    const nuxt = project({ 'package.json': '{ "name": "a", "dependencies": { "nuxt": "4.0.0" } }' })
+    expect(siteOf(nuxt).site).toMatchObject({ name: 'dist', maker: 'command', build: { command: 'nuxt generate' } })
   })
 
   it('is a problem when orivon.json is missing, or names nothing to make a site from, or writes manifest keys beside site, whose manifest is in its folder', () => {

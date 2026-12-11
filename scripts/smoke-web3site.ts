@@ -3,10 +3,11 @@
 // `orivon-sdk init --yes`, which writes the project and installs it from the template's frozen lock (`smoke.lock.json`, so the
 // same packages build the same bytes), then `build`, `check` and `pack`, whose CID the template freezes. Then the page's first
 // example, as the synced page holds it for the template's framework and language, goes into the page file: the framework's own
-// type check reads it, `build` builds it, and detection finds the server it starts.
+// type check reads it, `build` builds it, and detection finds the server it starts. A template whose build id
+// is the commit (Next.js) gets one first, the same one every time.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { devNull, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { SDK_VERSION } from '../packages/sdk/src/version.ts'
@@ -20,6 +21,14 @@ const PROJECT = 'web3site'
 const STAND_IN = 'orivon-sdk'
 /** What `npm install` is told: the cache first, and no audit, funding note or update check, which reach the network. */
 const NPM_QUIET = { npm_config_prefer_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false', npm_config_update_notifier: 'false' }
+/** What a template's configuration imports from the package, answered by the stand-in from this repository's sources. */
+const STAND_IN_EXPORTS = { './next': './next.js', './package.json': './package.json' }
+const WITH_ORIVON = join(REPO_ROOT, 'packages', 'sdk', 'src', 'adapters', 'next.ts')
+const WITH_ORIVON_TYPES = 'export declare function withOrivon<Config extends object> (config: Config, options?: { shim?: string, project?: string }): Config\n'
+/** The frameworks whose template reads its build id from the commit, and what makes the one commit their project gets the same every time. */
+const BUILT_FROM_COMMIT = new Set(['next'])
+const COMMIT_ENV = { GIT_AUTHOR_NAME: 'smoke', GIT_AUTHOR_EMAIL: 'smoke@example.com', GIT_AUTHOR_DATE: '2026-01-01T00:00:00Z', GIT_COMMITTER_NAME: 'smoke', GIT_COMMITTER_EMAIL: 'smoke@example.com', GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z', GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' }
+const COMMIT_COMMANDS = [['init', '--quiet', '--initial-branch', 'main'], ['-c', 'commit.gpgsign=false', 'commit', '--quiet', '--allow-empty', '--message', 'smoke']]
 
 /** The part of the SDK's own detection the smoke reads: loaded by its path, since the SDK's sources are not of this program. */
 interface Detecting {
@@ -69,9 +78,22 @@ function metaOf (name: string): Meta {
   return { framework: raw.framework, lang: raw.lang, page: raw.page, ...(raw.smoke?.cid === undefined || raw.smoke.cid === '' ? {} : { cid: raw.smoke.cid }) }
 }
 
-/** The environment of every command: this process's own, `NODE_ENV` as a test runner sets it (`test`) among it, since `build` makes a production build whatever it holds. */
+/**
+ * The environment of every command: this process's own, `NODE_ENV` as a test runner sets it (`test`) among it, since `build`
+ * makes a production build whatever it holds; without git's variables, which a hook sets and which would answer for another
+ * repository than the project's. Next.js is told to send nothing of the run to its makers.
+ */
 function shellEnv (): NodeJS.ProcessEnv {
-  return { ...process.env, ...NPM_QUIET, NODE_OPTIONS: '' }
+  return { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))), ...NPM_QUIET, NODE_OPTIONS: '', NEXT_TELEMETRY_DISABLED: '1' }
+}
+
+/** One commit in `project`, with nothing in it and the same name every time: what a build id read from the commit is then. */
+function commit (project: string): string | undefined {
+  for (const argv of COMMIT_COMMANDS) {
+    const ran = spawnSync('git', argv, { cwd: project, encoding: 'utf8', env: { ...shellEnv(), ...COMMIT_ENV } })
+    if (ran.status !== 0) return `git ${argv.join(' ')} ended with ${ran.status === null ? 'no exit code' : `exit ${String(ran.status)}`}: ${`${ran.stdout}${ran.stderr}`.trim()}`
+  }
+  return undefined
 }
 
 function run (cwd: string, argv: string[]): { status: number | null, text: string } {
@@ -127,7 +149,9 @@ export async function smokeWeb3site (name: string, lock = false): Promise<{ prob
   const project = join(parent, PROJECT)
   const frozen = join(REPO_ROOT, 'templates', name, LOCK_FILE)
   mkdirSync(join(parent, STAND_IN))
-  writeFileSync(join(parent, STAND_IN, 'package.json'), `${JSON.stringify({ name: STAND_IN, version: SDK_VERSION, private: true }, null, 2)}\n`)
+  writeFileSync(join(parent, STAND_IN, 'package.json'), `${JSON.stringify({ name: STAND_IN, version: SDK_VERSION, private: true, type: 'module', exports: STAND_IN_EXPORTS }, null, 2)}\n`)
+  writeFileSync(join(parent, STAND_IN, 'next.js'), `export * from ${JSON.stringify(pathToFileURL(WITH_ORIVON).href)}\n`)
+  writeFileSync(join(parent, STAND_IN, 'next.d.ts'), WITH_ORIVON_TYPES)
   mkdirSync(project)
   writeFileSync(join(project, 'package.json'), `${JSON.stringify({ dependencies: { [STAND_IN]: `file:../${STAND_IN}` } }, null, 2)}\n`)
   if (!lock && existsSync(frozen)) writeFileSync(join(project, 'package-lock.json'), readFileSync(frozen, 'utf8'))
@@ -144,6 +168,10 @@ export async function smokeWeb3site (name: string, lock = false): Promise<{ prob
       const moved = Object.entries(versionsOf(readFileSync(join(project, 'package-lock.json'), 'utf8'))).filter(([path, version]) => held[path] !== version).map(([path]) => path)
       if (moved.length > 0) problems.push(`the install took ${moved.join(', ')} at another version than templates/${name}/${LOCK_FILE}: after a change of a version, write it again with node scripts/smoke-templates.ts --lock ${name}`)
     }
+  }
+  if (problems.length === 0 && BUILT_FROM_COMMIT.has(meta.framework)) {
+    const committed = commit(project)
+    if (committed !== undefined) problems.push(committed)
   }
   if (problems.length === 0) {
     const built = build(project)

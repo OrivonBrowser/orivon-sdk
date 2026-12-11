@@ -1,0 +1,12 @@
+{
+  "name": "web3site-next",
+  "kind": "web3site",
+  "description": "A Web3site in Next.js, written as a static export: what init writes in a folder that holds no project yet.",
+  "framework": "next",
+  "lang": "ts",
+  "page": "app/page.tsx",
+  "smoke": {
+    "cid": "bafybeidjz2mjsgon7hhhfpnds2iwomjcjd534b4tixdf6nk3f6e2u2smpi",
+    "jsCid": "bafybeiex6t7x34pakafxlxrljpgzwwchefn6twi4cbmaq5xq2zrnsczqfy"
+  }
+}

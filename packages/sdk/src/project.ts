@@ -240,8 +240,8 @@ export function gateOf (settings: ProjectSettings): ResolvedGate {
   return { mode: given.mode ?? DEFAULTS.gate, ...(given.address === undefined ? {} : { address: given.address }), ...(given.mount === undefined ? {} : { mount: given.mount }) }
 }
 
-/** What makes a project's site when `build` makes it: the project's own Vite, the SDK from a folder of pages, a command, or the SDK from the parts of an Electron app. */
-export type Maker = 'vite' | 'static' | 'command' | 'electron'
+/** What makes a project's site when `build` makes it: the project's own Vite or Next.js, the SDK from a folder of pages, a command, or the SDK from the parts of an Electron app. */
+export type Maker = 'vite' | 'next' | 'static' | 'command' | 'electron'
 
 /** How `build` and `start` make and serve a project's site. */
 export interface Making {
@@ -257,6 +257,7 @@ export interface Making {
 /** The names of `framework` whose project is built through its own Vite, and those of a folder of pages. */
 const VITE_FRAMEWORKS = ['vite', 'react', 'vue', 'svelte']
 const PAGES_FRAMEWORKS = ['html', 'plain']
+const NEXT_FRAMEWORK = 'next'
 const ROOT_PAGE = 'index.html'
 
 const rowOf = (id: string): Framework | undefined => FRAMEWORKS.find((row) => row.id === id)
@@ -301,9 +302,9 @@ function rowCommands (project: Project, row: Framework): { build?: Build, start?
  * How the site of `project` is made, or undefined for a site that is files already and for a project that names nothing to make
  * one from. An `electron` block makes the project an Electron app, whatever else its folder shows: the SDK makes its site from the
  * parts the block names. A `build` the file writes is the developer's own command, and the project is made by it. Otherwise the framework
- * says: a Vite project is built and served through its own Vite, a folder of pages by the SDK, and any other framework by the
- * commands of its row. A `start` the file writes serves the project in place of what its framework would. This is the one
- * reading of `framework` that decides how a project is made.
+ * says: a Vite project is built and served through its own Vite, a Next.js project through its own Next.js, a folder of pages
+ * by the SDK, and any other framework by the commands of its row. A `start` the file writes serves the project in place of
+ * what its framework would. This is the one reading of `framework` that decides how a project is made.
  */
 export function makingOf (project: Project): Making | undefined {
   const { settings } = project
@@ -314,6 +315,7 @@ export function makingOf (project: Project): Making | undefined {
   const framework = frameworkOf(project)
   if (framework === undefined) return undefined
   if (VITE_FRAMEWORKS.includes(framework)) return { maker: 'vite', ...start, output: rowOf('vite')?.build?.output ?? DEFAULTS.out }
+  if (framework === NEXT_FRAMEWORK) return { maker: 'next', ...start, output: rowOf(NEXT_FRAMEWORK)?.build?.output ?? DEFAULTS.out }
   if (PAGES_FRAMEWORKS.includes(framework)) return { maker: 'static', ...start }
   const row = rowOf(framework)
   const commands = row === undefined ? {} : rowCommands(project, row)

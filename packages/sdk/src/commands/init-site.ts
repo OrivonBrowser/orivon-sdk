@@ -121,11 +121,15 @@ function advice (row: Framework): string[] {
   ]
 }
 
-/** Whether `build` and `start` make a project of `framework` through an adapter, not through commands: what `makingOf` says of a project that writes the framework and nothing else. */
+/**
+ * Whether `build` and `start` make a project of `framework` through an adapter, not through commands: what `makingOf` says of a
+ * project that writes the framework and nothing else. A Next.js project that exists is left to its commands: its adapter stops on a
+ * configuration that does not call `withOrivon`, which `init` writes in a new project and never into a configuration it did not write.
+ */
 function builtByAdapter (framework: string, root: string, pkg: Fields): boolean {
   const settings = { ...DEFAULT_SETTINGS, framework }
   const maker = makingOf({ dir: root, file: null, settings, manifestSource: {}, packageJson: pkg, stateDir: join(root, STATE_FOLDER), outDir: join(root, settings.out) })?.maker
-  return maker !== undefined && maker !== 'command'
+  return maker !== undefined && maker !== 'command' && maker !== 'next'
 }
 
 /**

@@ -86,7 +86,7 @@ describe('the JavaScript twin of a framework template', () => {
   })
 
   it('is what the generator writes for every template of this repository', () => {
-    expect(typescriptTemplates()).toEqual(['web3site-react', 'web3site-svelte', 'web3site-vue'])
+    expect(typescriptTemplates()).toEqual(['web3site-next', 'web3site-react', 'web3site-svelte', 'web3site-vue'])
     expect(checkTemplates(REPO_ROOT)).toEqual([])
   })
 })

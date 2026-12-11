@@ -14,8 +14,9 @@ export const ADAPTER_ROWS: Readonly<Record<Adapter['id'], () => Promise<Adapter>
 }
 
 /**
- * The adapter that starts and builds `project`: the electron adapter for an Electron app, the project's own Vite for a Vite project,
- * the SDK's own for a folder of pages and for a site that is files already, and its commands for any other. Rejects with what `siteOf` finds for a project that
+ * The adapter that starts and builds `project`: the electron adapter for an Electron app, the project's own Vite or Next.js for a
+ * project of either, the SDK's own for a folder of pages and for a site that is files already, and its commands for any other.
+ * Rejects with what `siteOf` finds for a project that
  * names nothing to make a site from.
  */
 export async function adapterFor (project: Project): Promise<Adapter> {

@@ -1,6 +1,5 @@
 // The files the build of a project stands on, each imported here: the types that pass between them, written as the
-// pages show them, and the functions that are not built yet. A function not built throws its own "not built" error;
-// the step that builds one deletes its line below, so this list is what is still a stub.
+// pages show them, and the one table of adapters.
 import { describe, expect, it } from 'vitest'
 import { ADAPTER_ROWS } from '../src/adapters/index.ts'
 import type { Adapter, AdapterContext } from '../src/adapters/types.ts'
@@ -60,18 +59,6 @@ const BOOT: BootConfig = {
 }
 
 const CONTEXT: AdapterContext = { project: PROJECT, mode: 'start', shim: '/shim', log: () => undefined }
-
-/** Every function of these files that is not built, with the call that proves it and the error it throws. */
-const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
-  ['next adapter: not built', () => nextAdapter.start(CONTEXT)],
-  ['next adapter: not built', () => nextAdapter.build(CONTEXT)]
-]
-
-describe('the functions not built yet', () => {
-  it.each(NOT_BUILT)('throws "%s"', (message, call) => {
-    expect(call).toThrow(new Error(message))
-  })
-})
 
 describe('the adapters', () => {
   const adapters: readonly Adapter[] = [viteAdapter, nextAdapter, staticAdapter, commandAdapter, electronAdapter]

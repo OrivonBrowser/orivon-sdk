@@ -45,10 +45,10 @@ Synced from Orivon at 7b536ff42 (no release)
 <tr>
 <td valign="top">
 
-### 📦 Fifteen templates
+### 📦 Seventeen templates
 
-A working project for each common kind of integration, and seven for a Web3site: plain pages, and React, Vue or Svelte in
-TypeScript or JavaScript. All MIT.
+A working project for each common kind of integration, and nine for a Web3site: plain pages, and React, Vue, Svelte or
+Next.js in TypeScript or JavaScript. All MIT.
 
 </td>
 <td valign="top">
@@ -127,16 +127,17 @@ flowchart LR
 | `component-rust` | A `NAMES_0_3` resolver in Rust, built to a WebAssembly component |
 | `site` | A Web3site with no build: one page that saves a note in the site's private storage |
 
-A Web3site on Vite:
+A Web3site:
 
 | Framework | TypeScript | JavaScript |
 |---|---|---|
 | React | `web3site-react` | `web3site-react-js` |
 | Vue | `web3site-vue` | `web3site-vue-js` |
 | Svelte | `web3site-svelte` | `web3site-svelte-js` |
+| Next.js | `web3site-next` | `web3site-next-js` |
 
 `orivon-sdk init` writes one: [Templates](docs/templates.md) says how, and what each needs;
-[types and codes](docs/types-and-codes.md) lists every integration type, templated or not.
+[types and codes](docs/types-and-codes.md) lists every integration type.
 
 ## Documentation
 
@@ -165,7 +166,7 @@ These are the twenty-six developer pages, each true for the Orivon named at the 
 | **Look up** | [The command line](docs/cli.md) | Find every command, flag and exit code |
 | | [The commands of a site](docs/cli-site.md) | Build with your framework into the folder Orivon runs |
 | | [The visitor page](docs/visitor-page.md) | Know what a visitor without Orivon sees, and set it |
-| | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row, its setting, and what was built and opened with it |
+| | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row and its setting |
 | | [Builds that repeat](docs/site-repeatable-builds.md) | Keep the `Bundle` line the same from build to build |
 
 ### In Orivon's own documentation

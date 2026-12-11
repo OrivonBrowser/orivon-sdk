@@ -10,3 +10,12 @@ export const adaptersBuilding = (tool: string, version: string): string => `> ${
 export const adaptersFailed = (tool: string, reason: string): string => `${tool} stopped: ${reason}`
 export const adaptersNoAddress = (tool: string): string => `${tool} started and names no port it listens on`
 export const adaptersNoCommand = (key: string): string => `orivon.json names no ${key} command for this project, and its framework has none the SDK runs`
+export const adaptersNoNext = 'this project is built with Next.js, and next is not installed in it: run npm install here, or add "build" and "start" commands to orivon.json'
+export const adaptersNextNotWrapped = 'the configuration is not passed through withOrivon, which sends a page\'s Node and Electron imports to the shim: import { withOrivon } from \'orivon-sdk/next\' and write export default withOrivon(nextConfig)'
+export const adaptersNextNoExport = 'does not set output: \'export\', so next build writes no static site: a Web3site is files, with no server of its own'
+export const adaptersNextNoCommit = 'generateBuildId reads the commit with git rev-parse HEAD, and this folder has none: run git init, commit once, then build again'
+export const adaptersNextNothingWritten = (folder: string): string => `it ended well and wrote no static export to ${shown(folder)}`
+export const adaptersEnded = (code: number): string => `it ended with code ${String(code)}`
+export const adaptersSignalled = (signal: string): string => `it was ended by ${signal}`
+/** Said once, after ten seconds with no answer, while the dev server the adapter started still runs. */
+export const adaptersStillStarting = (tool: string, address: string): string => `Still waiting for ${tool} to answer at ${address}: it is still running, and a first start can take a while. Ctrl+C stops.`

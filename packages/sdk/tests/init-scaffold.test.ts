@@ -272,13 +272,22 @@ describe('init chooses the template of a new project', () => {
     }
   })
 
-  it('answers Next.js with the one sentence that says its template is not here yet, and writes nothing', async () => {
-    for (const [flag, name] of [['next', 'Next.js']] as const) {
-      const root = temporary()
-      const ran = await init(root, ['--framework', flag, '--yes'])
-      expect(ran).toMatchObject({ code: 2, out: [], err: [words.usageError(words.initFrameworkNotYet(name))] })
-      expect(readdirSync(root)).toEqual([])
-    }
+  it('writes the Next.js project for --framework next, in TypeScript and in JavaScript, with the configuration that calls withOrivon', async () => {
+    const root = temporary()
+    const ran = await init(root, ['--framework', 'next', '--yes'])
+    expect(ran.code, ran.out.join('\n')).toBe(0)
+    expect(Object.keys(snapshot(root)).sort()).toEqual(['.gitignore', 'app/layout.tsx', 'app/page.tsx', 'next.config.ts', 'orivon.json', 'package.json', 'tsconfig.json'])
+    expect(json(root, 'orivon.json')).toEqual({ framework: 'next' })
+    expect(snapshot(root)['next.config.ts']).toContain('export default withOrivon(nextConfig)')
+    expect(json(root, 'package.json')).toMatchObject({ type: 'module', scripts: { start: 'orivon-sdk start', build: 'orivon-sdk build' }, dependencies: { next: '16.5.1' }, devDependencies: { 'orivon-sdk': SDK_VERSION } })
+    expect(ran.out[0]).toBe(words.initScaffolding('Next.js', 'TypeScript'))
+    expect(ran.out.at(-2)).toBe('  put your page in app/page.tsx')
+
+    const twin = temporary()
+    const inJs = await init(twin, ['--framework', 'next', '--lang', 'js'])
+    expect(inJs.code, inJs.out.join('\n')).toBe(0)
+    expect(Object.keys(snapshot(twin)).sort()).toEqual(['.gitignore', 'app/layout.jsx', 'app/page.jsx', 'next.config.js', 'orivon.json', 'package.json'])
+    expect(Object.keys(json(twin, 'package.json')['devDependencies'] as object)).toEqual(['orivon-sdk'])
   })
 
   it('refuses a framework or a language it does not know, naming the ones it takes', async () => {
@@ -299,11 +308,11 @@ describe('init chooses the template of a new project', () => {
 
   it('asks at a terminal, React and TypeScript when the answer is empty, and asks again after an answer it cannot take', async () => {
     const root = temporary()
-    const ran = await init(root, [], { answers: ['next', '', ''] })
+    const ran = await init(root, [], { answers: ['angular', '', ''] })
     expect(ran.code, ran.out.join('\n')).toBe(0)
     const framework = words.initPrompt(words.initAskFramework, 'react')
     expect(ran.questions).toEqual([framework, framework, words.initPrompt(words.initAskLang, 'ts')])
-    expect(ran.out[0]).toBe(words.findingLine({ level: 'problem', file: 'framework', what: words.initFrameworkNotYet('Next.js') }))
+    expect(ran.out[0]).toBe(words.findingLine({ level: 'problem', file: 'framework', what: words.initChoiceUnknown('framework', 'angular', words.INIT_FRAMEWORKS) }))
     expect(existsSync(join(root, 'src', 'App.tsx'))).toBe(true)
   })
 
