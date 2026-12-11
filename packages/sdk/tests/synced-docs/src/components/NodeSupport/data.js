@@ -537,6 +537,7 @@ export const ELECTRON_MODULES = [
       ["different", "setAppUserModelId, setLoginItemSettings, setAboutPanelOptions, showAboutPanel, focus, hide, show, addRecentDocument, clearRecentDocuments, setDesktopName, disableDomainBlockingFor3DAPIs", "Do nothing: each sets up the desktop app, and a tab has none of it."],
       ["different", "setBadgeCount, setUserTasks, isAccessibilitySupportEnabled, isEmojiPanelSupported", "Do nothing and answer `false`: a tab shows no badge and has no task list."],
       ["different", "getBadgeCount, badgeCount", "Answer `0`: a tab shows no badge."],
+      ["different", "isUnityRunning", "Answers `false`, as Electron did on a Linux desktop that is not Unity: a tab is in no desktop's launcher. Electron 44 has no such function; it is here for an app written for an older one."],
       ["different", "isHardwareAccelerationEnabled", "Answers `true`."],
       ["different", "getRecentDocuments", "Answers an empty list."],
       ["different", "getLoginItemSettings", "Answers that nothing opens the app at login."],
