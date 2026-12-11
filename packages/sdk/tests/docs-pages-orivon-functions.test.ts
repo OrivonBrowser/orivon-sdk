@@ -29,6 +29,10 @@ const tableOf = (header: string) => {
 }
 const place = tableOf('Function')
 const codes = (cell: string | undefined): string[] => [...(cell ?? '').matchAll(/`([^`]+)`/g)].map((match) => match[1] as string)
+/** The TypeScript blocks of each section, in the page's order: a section's blocks are read together, as a reader pastes them. */
+const bySection = new Map<string, Fence[]>()
+for (const fence of page.fences.filter((candidate) => candidate.lang === 'ts')) bySection.set(fence.headingId ?? '', [...(bySection.get(fence.headingId ?? '') ?? []), fence])
+const sectionCode = (blocks: readonly Fence[]): string => blocks.map((block) => block.body.replace(/^import .*\n+/gm, '')).join('\n\n')
 
 describe('the six functions', () => {
   const table = place
@@ -45,18 +49,18 @@ describe('the six functions', () => {
     })
   }
 
+  // The contracts declare the global as `Orivon | undefined`, and the page's examples call it unguarded: until orivon-sdk's types say it
+  // is always there, or the examples guard it, each call is an error under `strict`.
   fails(`${at(table)} orivon-sdk brings the types: with them every example of the page type-checks as written, \`orivon\` always there`, async () => {
-    const sections = page.fences.filter((fence) => fence.lang === 'ts').map((fence) => `{\n${fence.body.replace(/^import .*\n+/gm, '')}\n}`)
+    const sections = [...bySection.values()].map((blocks) => `{\n${sectionCode(blocks)}\n}`)
     expect(await snippetIssues(sections.join('\n'), { packageGlobals: true })).toEqual([])
   })
 })
 
 describe('the blocks of code', () => {
-  const byHeading = new Map<string, Fence[]>()
-  for (const fence of page.fences.filter((candidate) => candidate.lang === 'ts')) byHeading.set(fence.headingId ?? '', [...(byHeading.get(fence.headingId ?? '') ?? []), fence])
-  for (const [id, blocks] of byHeading) {
+  for (const [id, blocks] of bySection) {
     holds(`${at(blocks[0] ?? place)} the code of the section ${id} type-checks against the Orivon type`, async () => {
-      expect(await snippetIssues(blocks.map((block) => block.body.replace(/^import .*\n+/gm, '')).join('\n\n'))).toEqual([])
+      expect(await snippetIssues(sectionCode(blocks))).toEqual([])
     })
   }
 })

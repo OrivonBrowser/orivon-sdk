@@ -5,7 +5,7 @@
 // `it.fails`: the run is green while it fails, and red the moment it starts passing, until its mark is changed to `holds`.
 // `ORIVON_DOCS_ROWS=live` runs every `fails` row as a plain test, to read why each one fails.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -67,6 +67,14 @@ export function writeFolder (files: Readonly<Record<string, string>>): string {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text)
   }
+  return root
+}
+
+/** Writes `files` into a new temporary folder with this repository's own Vite linked into its `node_modules`, as a project that installs Vite has it. */
+export function writeFolderWithVite (files: Readonly<Record<string, string>>): string {
+  const root = writeFolder(files)
+  mkdirSync(join(root, 'node_modules'), { recursive: true })
+  symlinkSync(join(REPO_ROOT, 'node_modules/vite'), join(root, 'node_modules/vite'), 'dir')
   return root
 }
 

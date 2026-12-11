@@ -101,19 +101,20 @@ export async function compilerIssues (dir: string, file: string, text: string): 
 
 /**
  * What the compiler says about `code` as a module in which the names a page's examples leave to the reader are declared and `orivon` is
- * the contracts' `Orivon`, or, with `packageGlobals`, whatever the `orivon-sdk` package declares for it.
+ * the contracts' `Orivon`, or, with `packageGlobals`, whatever the `orivon-sdk` package declares for it. Each declaration ends with `;`,
+ * so code that starts with `{` is a block of its own and never the body of the declaration before it.
  */
 export async function snippetIssues (code: string, options: { packageGlobals?: boolean } = {}): Promise<string[]> {
   const ts: Typescript = (await import('typescript')).default
   const contracts = join(REPO_ROOT, 'packages/contracts/src/index.ts')
-  const head = options.packageGlobals === true ? [`/// <reference path="${orivonSdkFile('./globals')}" />`, 'export {}'] : [`import type { Orivon } from '${contracts}'`, 'declare const orivon: Orivon']
+  const head = options.packageGlobals === true ? [`/// <reference path="${orivonSdkFile('./globals')}" />`, 'export {};'] : [`import type { Orivon } from '${contracts}';`, 'declare const orivon: Orivon;']
   const prelude = [
     ...head,
-    'declare const cid: string',
-    'declare const onionAddress: string',
-    'declare const torIntegration: object',
-    'declare function showWarning (text: string): void',
-    'declare function showMessage (text: string): void',
+    'declare const cid: string;',
+    'declare const onionAddress: string;',
+    'declare const torIntegration: object;',
+    'declare function showWarning (text: string): void;',
+    'declare function showMessage (text: string): void;',
     ''
   ].join('\n')
   return checkedAs(join(REPO_ROOT, 'packages/sdk/tests/snippet.ts'), `${prelude}${code}\n`, { noEmit: true, strict: true, skipLibCheck: true, allowImportingTsExtensions: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022, lib: ['lib.es2022.d.ts', 'lib.dom.d.ts'], types: [] })

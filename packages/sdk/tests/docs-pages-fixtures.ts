@@ -1,5 +1,6 @@
 // The small projects the tests of the pages describe: one script that uses a permission, one that a permission cannot be
-// read from, the four calls of the support report a page prints, and a folder shaped like the Electron app the port page walks through.
+// read from, the four calls of the support report a page prints, the React project of the first section, and a folder shaped like the
+// Electron app the port page walks through.
 import { plainSite, placed } from './docs-pages-support.ts'
 
 export interface PermissionFixture {
@@ -50,6 +51,34 @@ export function reportSite (): Record<string, string> {
     'src/settings.ts': placed({ 1: "import { readFileSync } from 'node:fs'", 4: "readFileSync('settings.json', 'utf8')" }),
     'src/mail.ts': placed({ 1: "import tls from 'node:tls'", 21: "tls.connect({ host: 'mail.example.com', port: 993, minVersion: 'TLSv1.3' })" }),
     'src/About.tsx': placed({ 1: "import os from 'node:os'", 9: 'os.hostname()' })
+  }
+}
+
+/**
+ * `react` and `react-dom` as far as the React project below imports them: the names, each doing the least it can. `useEffect` runs its
+ * effect, as React does, so that a bundler keeps the effect's code rather than dropping it as never called.
+ */
+const REACT_STAND_IN: Readonly<Record<string, string>> = {
+  'node_modules/react/package.json': JSON.stringify({ name: 'react', version: '19.0.0', type: 'module', exports: { '.': './index.js', './jsx-runtime': './jsx-runtime.js' } }),
+  'node_modules/react/index.js': 'export const useState = (value) => [value, () => undefined]\nexport const useEffect = (effect) => { effect() }\n',
+  'node_modules/react/jsx-runtime.js': "export const Fragment = Symbol.for('react.fragment')\nexport const jsx = (type, props) => ({ type, props })\nexport const jsxs = jsx\n",
+  'node_modules/react-dom/package.json': JSON.stringify({ name: 'react-dom', version: '19.0.0', type: 'module', exports: { './client': './client.js' } }),
+  'node_modules/react-dom/client.js': 'export const createRoot = () => ({ render: () => undefined })\n'
+}
+
+/**
+ * The React project of the Web3sites page's first section as `init` leaves it (`orivon.json` names the framework), with `app` as its
+ * `src/App.tsx`. This repository installs no React, so `react` and `react-dom` are stand-ins that export what the entry and the example
+ * import: Vite compiles and bundles the project as it does a real one, and what React does in the page is part of no row.
+ */
+export function reactProject (app: string): Record<string, string> {
+  return {
+    'orivon.json': '{ "framework": "react" }\n',
+    'package.json': JSON.stringify({ name: 'acme-shop', version: '1.0.0', dependencies: { react: '19.0.0', 'react-dom': '19.0.0' } }),
+    'index.html': '<!doctype html>\n<html><head><title>Acme shop</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n',
+    'src/main.tsx': "import { createRoot } from 'react-dom/client'\nimport App from './App.tsx'\n\ncreateRoot(document.getElementById('root')!).render(<App />)\n",
+    'src/App.tsx': app,
+    ...REACT_STAND_IN
   }
 }
 
