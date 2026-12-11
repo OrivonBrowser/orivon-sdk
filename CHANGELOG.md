@@ -578,6 +578,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `init` in an Electron app whose page it cannot find says, on the `page` row, what the key takes and where its path starts: the path of the
+  HTML file main's window loads, where `electron.build` writes it, from the folder that holds `orivon.json`. It still writes `orivon.json`
+  with the keys it found and ends with 1.
 - `init` in an Electron app whose main loads an address of a scheme it serves itself (`protocol.handle('app', ...)`, then
   `loadURL('app://...')`) takes no page main loads as a file (a placeholder shown while it starts, or a page of development): the `page` row
   says the page is served over the app's own scheme and is written by hand, and names the file the handler's code writes out where it writes
