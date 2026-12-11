@@ -247,10 +247,23 @@ export function levelMap (table: SupportTable): Map<string, string> {
   return new Map(table.modules.flatMap((module) => module.rows.flatMap((row) => row.members.map((member) => [`${module.name}.${member}`, row.level] as const))))
 }
 
+/**
+ * The shim's table as the page shows it: an Electron export with no working function is one unsupported member of the module `electron`,
+ * whether the table's `missing.electron` names it or every row of its own module is unsupported.
+ */
+export function shimLevelsAsShown (): Map<string, string> {
+  const table = shimSupport()
+  const whole = (module: SupportTable['modules'][number]): boolean =>
+    module.runtime === 'electron' && module.name.startsWith('electron.') && module.rows.length > 0 && module.rows.every((row) => row.level === 'unsupported')
+  const shown = levelMap({ ...table, modules: table.modules.filter((module) => !whole(module)) })
+  for (const name of [...table.missing.electron, ...table.modules.filter(whole).map((module) => module.name.slice('electron.'.length))]) shown.set(`electron.${name}`, 'unsupported')
+  return shown
+}
+
 /** The members of the table of the page that the shim's table gives another level, or none; and the members the shim has that the page has not. */
 export async function tableMismatches (): Promise<string[]> {
   const page = levelMap(await tableFromData())
-  const shim = levelMap(shimSupport())
+  const shim = shimLevelsAsShown()
   const names = new Set([...page.keys(), ...shim.keys()])
   return [...names].filter((name) => page.get(name) !== shim.get(name)).map((name) => `${name}: page ${page.get(name) ?? 'none'}, shim ${shim.get(name) ?? 'none'}`)
 }

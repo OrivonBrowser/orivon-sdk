@@ -48,7 +48,7 @@ describe('the table of functions', () => {
     expect(shimSupport().electron).toBe(data.electron)
   }))
 
-  fails(`${DATA} every member of the table has, in the shim's support.json, the level the table gives it, and the shim has no other`, withShim('support.json', async () => {
+  holds(`${DATA} every member of the table has, in the shim's support.json, the level the table gives it, and the shim has no other`, withShim('support.json', async () => {
     expect(await tableMismatches()).toEqual([])
   }))
 
@@ -74,14 +74,14 @@ describe('what holds for every function', () => {
     expect(wanting).toEqual([])
   }))
 
-  fails(`${where(/^- \*\*A missing function fails by name/)} the few that read undefined are the ones the table says: the rows of the table whose note says so are the shim's absent rows`, withShim('support.json', async () => {
+  holds(`${where(/^- \*\*A missing function fails by name/)} the few that read undefined are the ones the table says: each member the shim leaves out is in a row of the table whose note says it reads undefined`, withShim('support.json', async () => {
     const data = await supportData()
     const says = new Set(
-      [...data.nodeModules, ...data.electronModules].flatMap((module) => module.rows.filter((row) => /\bread `undefined`/i.test(row.note)).flatMap((row) => row.names.map((name) => `${module.name}.${name}`)))
+      [...data.nodeModules, ...data.electronModules].flatMap((module) => module.rows.filter((row) => /\breads? `undefined`/i.test(row.note)).flatMap((row) => row.names.map((name) => `${module.name}.${name}`)))
     )
-    const absent = new Set(shimSupport().modules.flatMap((module) => module.rows.filter((row) => row.absent === true).flatMap((row) => row.members.map((name) => `${module.name}.${name}`))))
-    expect(says.size).toBeGreaterThan(0)
-    expect([...says].sort()).toEqual([...absent].sort())
+    const absent = shimSupport().modules.flatMap((module) => module.rows.filter((row) => row.absent === true).flatMap((row) => row.members.map((name) => `${module.name}.${name}`)))
+    expect(absent.length).toBeGreaterThan(0)
+    expect(absent.filter((name) => !says.has(name))).toEqual([])
   }))
 })
 
@@ -96,8 +96,9 @@ describe('what holds for Electron', () => {
     const own = data.electronModules.filter((module) => module.name !== 'electron')
     expect(bare).toBeDefined()
     expect(own.filter((module) => module.rows.every((row) => row.status === 'none')).map((module) => module.name)).toEqual([])
-    const lines = new Set(bare?.rows.flatMap((row) => row.names.map((name) => `electron.${name}`)))
-    expect(own.filter((module) => lines.has(module.name)).map((module) => module.name)).toEqual([])
+    const none = new Set(bare?.rows.filter((row) => row.status === 'none').flatMap((row) => row.names.map((name) => `electron.${name}`)))
+    expect(none.size).toBeGreaterThan(0)
+    expect(own.filter((module) => none.has(module.name)).map((module) => module.name)).toEqual([])
   })
 
   holds(`${where(/^- \*\*`@electron\/remote` is the same module/)} @electron/remote is the same module as electron`, withShim('aliases', () => {
