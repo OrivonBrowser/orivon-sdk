@@ -25,15 +25,15 @@ export const EXPECTED_TO_FAIL = '(expected to fail)'
 
 export type Body = (context: TestContext) => unknown
 
-/** A row the code keeps today. */
-export function holds (title: string, body: Body): void {
-  it(title, body)
+/** A row the code keeps today; `timeout` for one that builds a project with a framework's own tools. */
+export function holds (title: string, body: Body, timeout?: number): void {
+  it(title, body, timeout)
 }
 
 /** A row the code does not keep yet: green while it fails. Change this call to `holds` when the row starts passing. */
-export function fails (title: string, body: Body): void {
-  if (process.env['ORIVON_DOCS_ROWS'] === 'live') it(`${EXPECTED_TO_FAIL} ${title}`, body)
-  else it.fails(`${EXPECTED_TO_FAIL} ${title}`, body)
+export function fails (title: string, body: Body, timeout?: number): void {
+  if (process.env['ORIVON_DOCS_ROWS'] === 'live') it(`${EXPECTED_TO_FAIL} ${title}`, body, timeout)
+  else it.fails(`${EXPECTED_TO_FAIL} ${title}`, body, timeout)
 }
 
 const pages = new Map<string, Promise<Page>>()
@@ -59,9 +59,9 @@ afterAll(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
 })
 
-/** Writes `files` (relative path to text) into a new temporary folder and returns it. */
-export function writeFolder (files: Readonly<Record<string, string>>): string {
-  const root = mkdtempSync(join(tmpdir(), 'orivon-sdk-docs-pages-'))
+/** Writes `files` (relative path to text) into a new temporary folder under `parent` and returns it. */
+export function writeFolder (files: Readonly<Record<string, string>>, parent = tmpdir()): string {
+  const root = mkdtempSync(join(parent, 'orivon-sdk-docs-pages-'))
   folders.push(root)
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
@@ -131,8 +131,8 @@ export function commandTable (): Promise<CommandLine> {
 
 const EXECUTABLE = join(REPO_ROOT, 'packages/sdk/bin/orivon-sdk.js')
 
-/** The lines the command line prints, standard output first, and its exit code. `until` ends the run (and kills it) at the first line it matches. */
-export function runCli (cwd: string, argv: readonly string[], until?: RegExp): Promise<{ code: number | null, lines: string[], text: string }> {
+/** The lines the command line prints, standard output first, and its exit code. `until` ends the run (and kills it) at the first line it matches, and `limit` milliseconds end it in any case. */
+export function runCli (cwd: string, argv: readonly string[], until?: RegExp, limit = 20_000): Promise<{ code: number | null, lines: string[], text: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [EXECUTABLE, ...argv], { cwd, env: { ...process.env, NO_COLOR: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
     let text = ''
@@ -141,7 +141,7 @@ export function runCli (cwd: string, argv: readonly string[], until?: RegExp): P
       clearTimeout(timer)
       resolve({ code, lines: lines(), text })
     }
-    const timer = setTimeout(() => { child.kill('SIGKILL') }, 20_000)
+    const timer = setTimeout(() => { child.kill('SIGKILL') }, limit)
     for (const stream of [child.stdout, child.stderr]) {
       stream.on('data', (chunk: Buffer) => {
         text += chunk.toString()
@@ -165,11 +165,14 @@ export function freePort (): Promise<number> {
   })
 }
 
-/** What `start` prints in the project of `files`: its `orivon.json` takes a free `port`, and the run ends at the ready line. The port is returned for the page's `4780`. */
-export async function startOutput (files: Readonly<Record<string, string>>): Promise<{ lines: string[], text: string, port: number }> {
+/**
+ * What `start` prints in the project of `files`, written by `write`: its `orivon.json` takes a free `port`, and the run ends at the
+ * ready line. The port is returned for the page's `4780`.
+ */
+export async function startOutput (files: Readonly<Record<string, string>>, write: (files: Readonly<Record<string, string>>) => string = writeFolder): Promise<{ lines: string[], text: string, port: number }> {
   const port = await freePort()
   const settings = JSON.parse(files['orivon.json'] ?? '{}') as Record<string, unknown>
-  const dir = writeFolder({ ...files, 'orivon.json': JSON.stringify({ ...settings, port }) })
+  const dir = write({ ...files, 'orivon.json': JSON.stringify({ ...settings, port }) })
   return { ...await runCli(dir, ['start'], /^Web3site ready/), port }
 }
 
@@ -198,8 +201,8 @@ export function templateDir (framework: string, language: string | null): string
   return join(REPO_ROOT, 'templates', `web3site-${framework}${language === 'js' ? '-js' : ''}`)
 }
 
-/** A copy of the template's files in a new folder with `file` written as `text`; throws when the template does not exist. */
-export function templateWith (framework: string, language: string | null, file: string, text: string): string {
+/** A copy of the template's files in a new folder under `parent` with `file` written as `text`; throws when the template does not exist. */
+export function templateWith (framework: string, language: string | null, file: string, text: string, parent = tmpdir()): string {
   const source = templateDir(framework, language)
   if (!existsSync(source)) throw new Error(`there is no template at ${source}`)
   const files: Record<string, string> = {}
@@ -212,7 +215,7 @@ export function templateWith (framework: string, language: string | null, file: 
     }
   }
   visit('')
-  return writeFolder({ ...files, [file]: text })
+  return writeFolder({ ...files, [file]: text }, parent)
 }
 
 /** The text of `file` in the template for `framework`; throws when the template or the file is not there. */
@@ -257,6 +260,14 @@ export function bootConfigOf (files: Readonly<Record<string, string>>): Record<s
 
 /** What the running `start` answers at `path`: the project of `files` takes a free port, and the run ends once it has answered. */
 export async function servedAt (files: Readonly<Record<string, string>>, path: string): Promise<{ status: number, text: string }> {
+  return await whileServing(files, async (port) => {
+    const response = await fetch(`http://127.0.0.1:${String(port)}${path}`)
+    return { status: response.status, text: await response.text() }
+  })
+}
+
+/** What `task` answers, run while `start` serves the project of `files` on a free port, which it is given; the run ends once the task has. */
+export async function whileServing<T> (files: Readonly<Record<string, string>>, task: (port: number) => Promise<T>): Promise<T> {
   const port = await freePort()
   const settings = JSON.parse(files['orivon.json'] ?? '{}') as Record<string, unknown>
   const dir = writeFolder({ ...files, 'orivon.json': JSON.stringify({ ...settings, port }) })
@@ -276,8 +287,7 @@ export async function servedAt (files: Readonly<Record<string, string>>, path: s
       child.stderr.on('data', take)
       child.on('close', () => { clearTimeout(timer); reject(new Error(`start ended before it was ready: ${text}`)) })
     })
-    const response = await fetch(`http://127.0.0.1:${String(port)}${path}`)
-    return { status: response.status, text: await response.text() }
+    return await task(port)
   } finally {
     child.kill('SIGTERM')
   }

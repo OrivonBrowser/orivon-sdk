@@ -1,8 +1,9 @@
 // docs/build/port-an-app.mdx held to the SDK: the command lines, what `init` prints and writes for an Electron app, the keys of the
 // `electron` block, what `start` and `build` print and write for one, and `isOrivon`.
+import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
-import { brokenLinks, compilerIssues, orivonSdkExports, reportMemberRows, schemaIssues, withShim } from './docs-pages-checks.ts'
+import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows, schemaIssues, withShim } from './docs-pages-checks.ts'
 import { electronSite, freetubeConfig, freetubeProject } from './docs-pages-fixtures.ts'
 import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, holds, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, writeFolder } from './docs-pages-support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
@@ -12,6 +13,8 @@ import { loadProject } from '../src/project.ts'
 vi.setConfig({ testTimeout: 60_000 })
 
 const page = await pageOf('port-an-app')
+/** `port-an-app.mdx:<line>` of the line that matches `needle`. */
+const where = (needle: RegExp): string => lineOf('port-an-app', needle)
 const fence = (lang: string, first: string) => {
   const found = page.fences.find((candidate) => candidate.lang === lang && candidate.body.startsWith(first))
   if (found === undefined) throw new Error(`port-an-app.mdx has no ${lang} block that starts ${first}`)
@@ -121,6 +124,16 @@ describe('start', () => {
   })
 
   reportMemberRows(at(report), report.body, new Set())
+
+  holds(`${where(/^`start` and `build` print the same two reports as for any Web3site/)} \`build\` prints the same two reports as \`start\` for FreeTube: the permissions, and the Node and Electron support whose lines the page shows`, withShim('electron/boot', async () => {
+    const [started, built] = await Promise.all([startOutput(freetubeProject()), runCli(writeFolder(freetubeProject()), ['build'], undefined, 60_000)])
+    expect(built.code, built.text).toBe(0)
+    for (const header of ['Permissions', 'Node and Electron support']) {
+      expect(blockAfter(started.text, header), `start prints ${header}`).not.toBe('')
+      expect(blockAfter(built.text, header), header).toBe(blockAfter(started.text, header))
+    }
+    expect(blockAfter(built.text, 'Node and Electron support').split('\n\n')[0]).toBe(report.body)
+  }))
 })
 
 describe('what build writes for an Electron app', () => {
@@ -133,6 +146,16 @@ describe('what build writes for an Electron app', () => {
     const tree = treeOf(dir)
     expect(run.code).toBe(0)
     expect(Object.keys(tree)).toEqual(expect.arrayContaining(['dist/index.html', 'dist-orivon/index.html']))
+  }))
+
+  holds(`${where(/^`build` writes the Web3site into `dist-orivon\/`, beside the desktop build in `dist\/`/)} \`build\` leaves the desktop build in dist as the app's own build command wrote it`, withShim('electron/boot', async () => {
+    const dir = writeFolder(electronSite())
+    const run = await runCli(dir, ['build'])
+    expect(run.code, run.text).toBe(0)
+    const alone = writeFolder(electronSite())
+    expect(spawnSync(process.execPath, ['build.js'], { cwd: alone }).status).toBe(0)
+    const desktop = (tree: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(tree).filter(([path]) => path.startsWith('dist/')))
+    expect(desktop(treeOf(dir))).toEqual(desktop(treeOf(alone)))
   }))
 
   holds(`${place} the build holds the boot script, the shared runtime, the main process and the preload, and the page's scripts are held until they have run`, withShim('electron/boot', async () => {
