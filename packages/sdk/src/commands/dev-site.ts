@@ -199,7 +199,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
   const read = async (now: Project): Promise<{ manifest: Buffer | undefined, lines: string[], detected: Detection, wait: PageWait | undefined }> => {
     const detected = await detectionOf(now)
     const source = sourceOf(now, detected)
-    return { manifest: source.source?.bytes, lines: [...siteReport(detected), ...source.findings.map(words.findingLine)], detected, wait: waitOf(now, source.source?.waits === true) }
+    return { manifest: source.source?.bytes, lines: [...siteReport(now, detected), ...source.findings.map(words.findingLine)], detected, wait: waitOf(now, source.source?.waits === true) }
   }
   const first = await read(project)
   // An Electron app's own build writes files the reading takes (the scripts of its pages, a main process that build makes), and
@@ -298,7 +298,7 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
   }
   const detected = await detectionOf(project.project)
   const source = sourceOf(project.project, detected)
-  for (const line of siteReport(detected)) io.out(line)
+  for (const line of siteReport(project.project, detected)) io.out(line)
   for (const finding of source.findings) io.out(words.findingLine(finding))
   if (source.source === undefined) return 1
   const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }

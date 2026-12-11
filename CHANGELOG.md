@@ -578,6 +578,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The Permissions block `start` and `build` print is what the manifest holds: detection's rows merged with `capabilities` in `orivon.json`,
+  each row at its place. A row detection found is at the line of the code that asks for it while the file writes nothing at its capability;
+  where the file writes there, the file's value is the manifest's and its row is printed instead, at its line of `orivon.json`
+  (`net.tcp.connect *:6697 ... orivon.json:4`, `fs.quotaBytes 1073741824 ... orivon.json:6`). With `detectPermissions` false the block is the
+  file's rows alone, none when it declares none, and each detected use it leaves out stays a warning at its line. The block listed what
+  detection found whatever the file wrote: a connection the file had replaced, and neither the file's own values nor its quota. Rows the
+  page's table names that only the file writes read in words too (`net.tcp.listen.network`, `net.udp.bind.network`, `fs.quotaBytes`,
+  `devices.hid`).
 - `orivon-sdk start`, `dev` and the watches of the static and Electron adapters hear a file saved by rename (a new file moved over it, as
   `sed -i` and editors that save safely do) and every edit after it, on every Node the SDK runs on. One module keeps them all
   (`src/watch-tree.ts`): on Linux one watch of each folder of the project, which the system tells of each entry made, written, moved or

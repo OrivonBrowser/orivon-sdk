@@ -1,8 +1,11 @@
-// What `start` and `build` say of a project's source before they serve or build it: the Permissions block of what detection
-// found, each of its warnings as a finding of the line it is about, and the Node and Electron support report.
+// What `start` and `build` say of a project's source before they serve or build it: the Permissions block of what the manifest
+// holds, detection's rows merged with orivon.json's, each warning of detection as a finding of the line it is about, and the Node
+// and Electron support report.
 import { permissionsBlock } from '../detect/table.ts'
 import type { Detection } from '../detect/types.ts'
 import { warning } from '../findings.ts'
+import { manifestRows } from '../manifest/rows.ts'
+import type { Project } from '../project.ts'
 import { supportReportOf } from '../report/support.ts'
 import * as words from '../words.ts'
 
@@ -12,10 +15,10 @@ export function supportReportLines (detected: Detection): string[] {
   return [...lines, ...findings.map(words.findingLine)]
 }
 
-/** The lines `start` and `build` print of `detected`; none for a project whose source needs nothing and is warned of nothing. */
-export function siteReport (detected: Detection): string[] {
+/** The lines `start` and `build` print of `project` and what its source needs; none for a project whose manifest holds no permission and whose source is warned of nothing. */
+export function siteReport (project: Project, detected: Detection): string[] {
   return [
-    ...permissionsBlock(detected.rows),
+    ...permissionsBlock(manifestRows(project, detected)),
     ...detected.warnings.map((one) => words.findingLine(warning(`${one.file}:${String(one.line)}`, one.text))),
     ...supportReportLines(detected)
   ]

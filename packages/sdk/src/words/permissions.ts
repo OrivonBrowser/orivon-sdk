@@ -1,4 +1,4 @@
-// The Permissions block that `start` and `build` print: a row for each permission the detection found, and the warnings beside
+// The Permissions block that `start` and `build` print: a row for each permission the manifest holds, and the warnings beside
 // it. A warning starts with the reason the Web3sites page gives for what detection cannot see, then says what to write in
 // orivon.json instead.
 
@@ -9,9 +9,12 @@ export const PERMISSIONS_TITLE = 'Permissions'
 export const READS_HTTPS_CONNECT = 'connect securely to this server'
 export const READS_TCP_CONNECT = 'connect to this server'
 export const READS_TCP_LISTEN_LOCAL = 'accept connections on this device'
+export const READS_TCP_LISTEN_NETWORK = 'accept connections from the local network'
 export const READS_UDP_BIND_LOCAL = 'receive UDP messages on this device'
+export const READS_UDP_BIND_NETWORK = 'receive UDP messages from the local network'
 export const READS_UDP_SEND = 'send UDP messages to this server'
 export const READS_FS = 'keep files in a private folder'
+export const READS_FS_QUOTA = 'keep files in a private folder, up to this many bytes'
 export const READS_SECRETS = 'encrypt its data with a key the system keeps'
 export const READS_FETCH = 'load any address the browser can open'
 export const READS_WEB_EMBED = 'show this site inside the page'
@@ -19,6 +22,7 @@ export const READS_CAMERA = 'use the camera'
 export const READS_MICROPHONE = 'use the microphone'
 export const READS_SCREEN = 'capture the screen'
 export const READS_INTEGRATIONS_LIST = 'list the standards the browser supports'
+export const READS_DEVICES_HID = 'use the USB devices this filter matches'
 export const READS_PROTOCOLS = 'be offered links of this scheme'
 
 /** A connection whose host the code does not write; `example` is a pattern with the port when the code writes it. */

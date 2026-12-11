@@ -265,7 +265,7 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
   /** What the source needs as it is now, said. */
   const read = async (): Promise<Detection> => {
     const detected = await detectionOf(project)
-    for (const line of siteReport(detected)) io.out(line)
+    for (const line of siteReport(project, detected)) io.out(line)
     return detected
   }
   // An Electron app's own build writes files the reading takes: the scripts of its pages, and a main process that build makes.

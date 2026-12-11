@@ -248,10 +248,7 @@ describe('adding permissions and turning detection off', () => {
     expect(problems.filter((finding) => finding.level === 'warning').map((finding) => finding.file)).toEqual(expect.arrayContaining([expect.stringMatching(/^main\.js:\d+$/)]))
   })
 
-  // What start and build print is the Permissions block of what detection found (`permissionsBlock(detected.rows)` in
-  // src/commands/site-report.ts), not the manifest the file and detection make together: it names the detected
-  // `net.tcp.connect irc.libera.chat:6667`, which the file's `*:6697` replaced, and neither the file's connection nor its quota.
-  fails(`${where(/^orivon-sdk merges this file with what it detects, and `start` and `build` print the result/)} \`start\` and \`build\` print the merged result: each permission of the manifest, the file's where both name one`, async () => {
+  holds(`${where(/^orivon-sdk merges this file with what it detects, and `start` and `build` print the result/)} \`start\` and \`build\` print the merged result: each permission of the manifest, the file's where both name one`, async () => {
     const files = site(added.body)
     const [started, built] = await Promise.all([startOutput(files), runCli(writeFolder(files), ['build'])])
     for (const [command, text] of [['start', started.text], ['build', built.text]] as const) {

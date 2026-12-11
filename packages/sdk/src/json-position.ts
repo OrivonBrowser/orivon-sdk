@@ -1,5 +1,6 @@
-// Where a JSON syntax error is. The engine's message names a character position in one Node version and a
-// snippet of the text in another, so the position is found by reading the text with the JSON grammar.
+// Where a JSON syntax error is, and the line each value of a JSON text starts on. The engine's message names a character
+// position in one Node version and a snippet of the text in another, so the position is found by reading the text with
+// the JSON grammar.
 import * as words from './words.ts'
 
 export interface JsonPosition {
@@ -20,12 +21,19 @@ class Stop {
 const SPACE = /[ \t\n\r]/
 const LITERALS = ['true', 'false', 'null']
 
+/** A value's place in a JSON text: the keys and the indexes that lead to it from the top. */
+export type JsonPath = readonly (string | number)[]
+
 class Scan {
   private at = 0
   private readonly text: string
+  private readonly path: (string | number)[] = []
+  /** Told the path and the offset of each value as the scan reaches it. */
+  private readonly starts: ((path: JsonPath, offset: number) => void) | undefined
 
-  constructor (text: string) {
+  constructor (text: string, starts?: (path: JsonPath, offset: number) => void) {
     this.text = text
+    this.starts = starts
   }
 
   run (): number | undefined {
@@ -55,6 +63,7 @@ class Scan {
 
   private value (): void {
     this.space()
+    this.starts?.(this.path, this.at)
     const char = this.peek()
     if (char === '{') this.object()
     else if (char === '[') this.array()
@@ -69,10 +78,13 @@ class Scan {
     if (this.peek() === '}') { this.at++; return }
     for (;;) {
       this.space()
+      const key = this.at
       this.string()
+      this.path.push(JSON.parse(this.text.slice(key, this.at)) as string)
       this.space()
       this.expect(':')
       this.value()
+      this.path.pop()
       this.space()
       if (this.peek() === ',') { this.at++; continue }
       this.expect('}')
@@ -84,8 +96,10 @@ class Scan {
     this.expect('[')
     this.space()
     if (this.peek() === ']') { this.at++; return }
-    for (;;) {
+    for (let index = 0; ; index++) {
+      this.path.push(index)
       this.value()
+      this.path.pop()
       this.space()
       if (this.peek() === ',') { this.at++; continue }
       this.expect(']')
@@ -130,4 +144,17 @@ export function locate (text: string, error: unknown): JsonPosition {
   const before = text.slice(0, offset).split('\n')
   const found = text[offset]
   return { line: before.length, column: (before.at(-1) ?? '').length + 1, reason: found === undefined ? words.jsonEnd : words.jsonUnexpected(found) }
+}
+
+/** The line (counted from 1) each value of the JSON `text` starts on, by its path; none for any path where `text` is not JSON. */
+export function valueLines (text: string): (path: JsonPath) => number | undefined {
+  const lines = new Map<string, number>()
+  let line = 1
+  let counted = 0
+  const stop = new Scan(text, (path, offset) => {
+    for (; counted < offset; counted++) if (text.charCodeAt(counted) === 10) line++
+    lines.set(JSON.stringify(path), line)
+  }).run()
+  if (stop !== undefined) lines.clear()
+  return (path) => lines.get(JSON.stringify(path))
 }
