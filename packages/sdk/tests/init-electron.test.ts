@@ -232,6 +232,8 @@ describe('main', () => {
     const ran = await init(root)
     expect(ran.code).toBe(1)
     expect(row(ran.out, 'main')).toEqual(['main', words.electronNoneFound, words.electronMainByHand('dist/main.js')])
+    expect(words.electronMainByHand('dist/main.js'), 'the key takes the built file too, which build looks for once the app\'s own build has run').toBe(
+      'package.json names dist/main.js, which is not here, and no config init reads says what it is built from: write electron.main in orivon.json by hand, as its source or as dist/main.js with the command that writes it as electron.build')
     expect(written(root)).toEqual({ electron: {} })
     expect(ran.out.at(-1)).toBe(words.electronWrote)
   })
@@ -311,7 +313,10 @@ describe('page', () => {
     const ran = await init(root)
     expect(ran.code).toBe(1)
     expect(row(ran.out, 'page')).toEqual(['page', words.electronNoneFound, words.electronPageByHand])
+    expect(words.electronPageByHand, 'the key, what it takes, and where its path starts').toBe(
+      'main loads no page init can read, and no config says which page it writes: write electron.page in orivon.json by hand, as the path of the HTML file main\'s window loads, where electron.build writes it, from the folder that holds orivon.json')
     expect(written(root)).toEqual({ electron: { main: 'main.js' } })
+    expect(ran.out.at(-1)).toBe(words.electronWrote)
   })
 })
 

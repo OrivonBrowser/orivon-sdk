@@ -1,7 +1,8 @@
 // The paths an expression of an Electron app's code or of its bundler's config stands for, read from the parser's tree: a
 // string, `__dirname` (the folder the running file sits in, which the caller says), `path.join` and `path.resolve`, a
-// template or a `+` of those, `process.cwd()` and `app.getAppPath()` (the app's folder), a constant of the file, and both
-// sides of a `?:`. Anything else stands for nothing, so a path built at run time is never guessed.
+// template or a `+` of those, `process.cwd()` and `app.getAppPath()` (the app's folder), `process.resourcesPath` where the
+// caller says what it is, a constant of the file, and both sides of a `?:` (the one side, where the caller can decide its
+// condition). Anything else stands for nothing, so a path built at run time is never guessed.
 import { join, resolve } from 'node:path'
 import ts from 'typescript'
 import { folded, inner, keyOf } from '../detect/fold.ts'
@@ -13,6 +14,10 @@ export interface PathContext {
   /** The app's folder: what `process.cwd()` and `app.getAppPath()` answer, and where `path.resolve` of a relative path starts. */
   root: string
   scopes: Scopes
+  /** What `process.resourcesPath` stands for; nothing when left out. */
+  resources?: string
+  /** Whether the condition of a `?:` holds where the caller knows; undefined, and both sides are taken, where it does not. */
+  decide?: (condition: ts.Expression) => boolean | undefined
 }
 
 /** How many values one expression may stand for, and how deep a constant may lead, before it stands for nothing. */
@@ -94,7 +99,12 @@ export function pathsOf (node: ts.Expression, ctx: PathContext, depth = 0): stri
     return []
   }
   if (ts.isPropertyAccessExpression(at) && ts.isMetaProperty(at.expression) && at.name.text === 'dirname') return [ctx.dirname]
-  if (ts.isConditionalExpression(at)) return [...pathsOf(at.whenTrue, ctx, depth + 1), ...pathsOf(at.whenFalse, ctx, depth + 1)].slice(0, MAX_VALUES)
+  if (ctx.resources !== undefined && ts.isPropertyAccessExpression(at) && at.name.text === 'resourcesPath' && ts.isIdentifier(at.expression) && at.expression.text === 'process' && isGlobal(at.expression, ctx)) return [ctx.resources]
+  if (ts.isConditionalExpression(at)) {
+    const holds = ctx.decide?.(at.condition)
+    if (holds !== undefined) return pathsOf(holds ? at.whenTrue : at.whenFalse, ctx, depth + 1)
+    return [...pathsOf(at.whenTrue, ctx, depth + 1), ...pathsOf(at.whenFalse, ctx, depth + 1)].slice(0, MAX_VALUES)
+  }
   if (ts.isTemplateExpression(at)) {
     const lists = [[at.head.text], ...at.templateSpans.flatMap((span) => [pathsOf(span.expression, ctx, depth + 1), [span.literal.text]])]
     return product(lists, (parts) => parts.join(''))

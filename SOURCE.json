@@ -687,7 +687,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "cef30f05a83fc989590bb7244add917cc2f85a0e",
+    "commit": "a896d259cdeca5d81767d2f0914c8f9f50c22f2f",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -732,8 +732,8 @@
       },
       "packages/sdk/tests/synced-docs/src/components/NodeSupport/data.js": {
         "from": "src/components/NodeSupport/data.js",
-        "upstream": "sha256:33afb2c9ab1da3ec3f9f8efdcd98d46a8bacc74b1930a4095789deefa034b202",
-        "here": "sha256:33afb2c9ab1da3ec3f9f8efdcd98d46a8bacc74b1930a4095789deefa034b202"
+        "upstream": "sha256:87154f4ccb9d31c16115136b6828cca6ae9c455c7070089f5064ff4c5128a924",
+        "here": "sha256:87154f4ccb9d31c16115136b6828cca6ae9c455c7070089f5064ff4c5128a924"
       }
     }
   }

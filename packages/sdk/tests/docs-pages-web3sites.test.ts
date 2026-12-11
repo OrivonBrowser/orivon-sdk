@@ -273,7 +273,7 @@ describe('init --desktop', () => {
     expect(tree['main.cjs']).toMatch(/nodeIntegration: true,\n\s+contextIsolation: false/)
     expect(pkg.scripts['desktop']).toBe('electron .')
     expect(pkg.devDependencies['electron']).toMatch(/^\d+\.\d+\.\d+$/)
-    expect(JSON.parse(tree['orivon.json'] ?? 'null')).toEqual({ framework: 'react', electron: { main: 'main.cjs', page: 'dist/index.html', build: 'npm run desktop:build' } })
+    expect(JSON.parse(tree['orivon.json'] ?? 'null')).toEqual({ framework: 'react', electron: { main: 'main.cjs', page: 'dist/index.html', build: 'npm run desktop:build', start: 'npm run desktop:dev' } })
     // Still the Web3site the first section of the page wrote: its files are there, the two commands unchanged.
     expect(Object.keys(tree)).toEqual(expect.arrayContaining(['index.html', 'src/App.tsx', 'src/main.tsx', 'vite.config.ts']))
     expect(pkg.scripts).toMatchObject({ start: 'orivon-sdk start', build: 'orivon-sdk build' })

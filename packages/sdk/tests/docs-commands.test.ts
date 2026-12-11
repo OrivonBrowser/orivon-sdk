@@ -6,10 +6,11 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes } from '../src/bundle/visitor.ts'
 import { doctorChecks } from '../src/commands/doctor.ts'
+import { spec as initSpec } from '../src/commands/init.ts'
 import { INIT_FOLDER_KEEPS } from '../src/words/init.ts'
 import { HELP_ROWS } from '../src/words.ts'
 import * as words from '../src/words.ts'
-import { project, run } from './bundle-support.ts'
+import { project, run, temporary } from './bundle-support.ts'
 import { TABLE } from './support.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
@@ -74,6 +75,39 @@ describe('docs/cli.md, dev', () => {
   })
 })
 
+describe('docs/cli.md, init --desktop', () => {
+  const init = section(read(CLI), '`init`')
+  const USAGE = 'orivon-sdk init --desktop [--framework <name>] [--lang <ts|js>] [--dry-run] [--yes]'
+
+  it('lists its usage, as init takes it, with a link to the page that says what it writes, and `--dry-run` writes nothing', async () => {
+    expect(init).toContain(`\n\`\`\`\n${USAGE}\n\`\`\`\n`)
+    expect(init).toContain('> add a desktop app to the Web3site in this folder, or write a new Web3site with one; --dry-run names what it would write and writes nothing')
+    expect(init).toContain('[site-desktop.md](site-desktop.md) says what it writes.')
+    expect(initSpec.switches).toEqual(expect.arrayContaining(['desktop', 'dry-run']))
+    expect(words.initDesktopFlag('x')).toContain('takes --framework and --lang for a new project, --yes and --dry-run')
+    expect(hasHeading('docs/site-desktop.md', 'one-project-a-web3site-and-a-desktop-app')).toBe(true)
+    const empty = temporary()
+    const dry = await run(empty, { PATH: '' }, 'init', '--desktop', '--dry-run', '--framework', 'react', '--lang', 'ts')
+    expect(dry.code).toBe(0)
+    expect(dry.out[0]).toContain('--dry-run: nothing is written')
+    expect(readdirSync(empty)).toEqual([])
+  })
+
+  it('says what exits 1 and what exits 2, as the tests of the command hold them', () => {
+    expect(init).toContain('Exit 1: an Electron app, a Next.js project, or one with a `build` of its own. Exit 2: a `<dir>`, a `--template`, `--framework next`, `--dry-run` without `--desktop`, or a flag it does not take.')
+    const held = read('packages/sdk/tests/init-desktop.test.ts')
+    for (const part of [
+      'code: 2, out: [], err: [words.usageError(words.initDesktopNoNext)]',
+      "expect(await init(next, ['--desktop'])).toMatchObject({ code: 1, out: [words.findingLine({ level: 'problem', file: 'orivon.json', what: words.initDesktopNoNext })] })",
+      "what: words.initDesktopOwnCommands",
+      'what: words.initDesktopIsElectron',
+      "code: 2, err: [words.usageError(words.initDesktopHere)]",
+      "code: 2, err: [words.usageError(words.initDesktopFlag('build'))]",
+      "code: 2, err: [words.usageError(words.initDryRunAlone)]"
+    ]) expect(held, part).toContain(part)
+  })
+})
+
 describe('packages/sdk/commands.md', () => {
   const page = read(COMMANDS)
 
@@ -132,6 +166,14 @@ describe('packages/sdk/README.md', () => {
     }
   })
 
+  it('names, in its Layout, every folder of src/, and sends the exit codes and init --desktop to the pages that hold them', () => {
+    const layout = section(page, 'Layout')
+    for (const folder of readdirSync(join(ROOT, 'packages/sdk/src'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)) expect(layout, folder).toContain(`\`src/${folder}/`)
+    expect(page).toContain('[cli.md](../../docs/cli.md#exit-codes)')
+    expect(page).toContain('| `init --desktop [--framework <name>] [--lang <ts\\|js>] [--dry-run] [--yes]` | A desktop app beside the Web3site ([site-desktop.md](../../docs/site-desktop.md)). |')
+    expect(hasHeading('docs/cli.md', 'exit-codes')).toBe(true)
+  })
+
   it('lists every command help lists, in the usage help prints, and no other', () => {
     const rows = section(page, 'Commands').split('\n').filter((line) => line.startsWith('| `')).map((line) => /^\| `([^`]*)` \|/.exec(line)?.[1]?.replaceAll('\\|', '|'))
     expect(rows.sort()).toEqual(HELP_ROWS.map(([usage]) => usage).sort())
@@ -144,12 +186,12 @@ describe('packages/sdk/README.md', () => {
     expect(page).toContain(`**In this repository today: ${list(names.map((name) => `\`${name}\``))}.**`)
   })
 
-  it('has init in a project at templates.md, whole, and the links to it lead to its heading', () => {
+  it('has init in a project at site-init.md, whole, and the links to it lead to its heading', () => {
     expect(page).not.toContain('\n## `init` in a project\n')
-    expect(page).toContain('(../../docs/templates.md#init-in-a-project)')
-    expect(read(CLI)).toContain('(templates.md#init-in-a-project)')
-    expect(hasHeading('docs/templates.md', 'init-in-a-project')).toBe(true)
-    const moved = section(read('docs/templates.md'), '`init` in a project').replace(/\s+/g, ' ')
+    expect(page).toContain('(../../docs/site-init.md#init-in-a-project)')
+    expect(read(CLI)).toContain('(site-init.md#init-in-a-project)')
+    expect(hasHeading('docs/site-init.md', 'init-in-a-project')).toBe(true)
+    const moved = section(read('docs/site-init.md'), '`init` in a project').replace(/\s+/g, ' ')
     for (const part of ['the first row that matches by a dependency or a config file at the root', 'It writes `orivon.json` (`framework`, the row\'s id, or for Vite `react`, `vue` or `svelte` when the project depends on one; for a framework built by its commands, `build`; `start` with the dev server\'s `url`; `port`, the one `orivon-sdk start` serves on, only when the dev server holds 4780, as the next of 4782 and 4783', 'the lines it adds to an existing file are `.orivon/` and an `out` it wrote, in `.gitignore`', 'A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) is written as `framework` alone', 'A flag (`--build`, `--output`, `--dev` or `--dev-url`) says how the project builds or serves, and then `build` and `start` are written as for any other framework', '**Plain HTML** is an `index.html` in `site/`, `public/`, `www/` or `docs/`', 'Pages at the project root are taken as they are', '**A project with a `build` script no row matches**, or one given any of the four flags below, is asked three things', '**Exit 1:** `orivon.json` or the site\'s manifest already there']) expect(moved, part).toContain(part)
   })
 })

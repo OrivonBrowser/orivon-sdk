@@ -8,6 +8,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `init` at the root of a workspace (`workspaces` in `package.json`, as a list or as `{ "packages": [...] }`, or a `pnpm-workspace.yaml`)
+  that is no project it knows names the package that is an Electron app as the folder to run `init` in, or lists every such package, and
+  writes nothing: it said the folder had no framework and asked for `--output`. In a package that names no package manager and holds no lock
+  file, the commands `init` writes run the one the workspace's root names or holds the lock file of, where they ran npm.
+- `build` and `init` name each file an Electron app's main process, preload or process reads from the app's own folder that `electron.files`
+  does not list, once, as a hint at the line that reads it with the entry to add (`add "dist/static/map.json" to electron.files`): in Orivon
+  such a read finds no file and fails with an error that names none. A read is a `readFile`, `readFileSync` or `createReadStream` of `fs` (or
+  `readFile` of `fs/promises`) in the project's own code whose path is made of `__dirname`, `app.getAppPath()`, `process.cwd()` or
+  `process.resourcesPath` and literal parts, with `__dirname` as the bundle answers it and a `?:` on `process.env.NODE_ENV` read as
+  "production"; only a path with one value that is a file of the project is named.
 - `build` ships few files. Through Vite: one style sheet for a site of one page, a file under 16 KiB (not a script) put into what loads it, and
   the shim's modules a page loads after a dynamic import in one chunk (Rolldown's `output.codeSplitting`, Vite 8 and later); a setting the project's
   Vite configuration writes for one of the three is kept, and named in a line. `withOrivon` sets Turbopack's `experimental.turbopackChunking` on
@@ -573,6 +583,33 @@ All notable changes to this repository are recorded here. The format follows
   (`src/watch-tree.ts`): on Linux one watch of each folder of the project, which the system tells of each entry made, written, moved or
   removed; elsewhere Node's recursive watch. Node's recursive watch on Linux heard such a file once and nothing more of it on 22.18 and
   24.11 (24.22 hears it), so `start` missed the edit after a `sed -i`, and with it a permission that edit added.
+- `init` in an Electron app whose page it cannot find says, on the `page` row, what the key takes and where its path starts: the path of the
+  HTML file main's window loads, where `electron.build` writes it, from the folder that holds `orivon.json`. It still writes `orivon.json`
+  with the keys it found and ends with 1.
+- `init` in an Electron app whose main loads an address of a scheme it serves itself (`protocol.handle('app', ...)`, then
+  `loadURL('app://...')`) takes no page main loads as a file (a placeholder shown while it starts, or a page of development): the `page` row
+  says the page is served over the app's own scheme and is written by hand, and names the file the handler's code writes out where it writes
+  one (`build/client-build/index.html`, or the `index.html` of a folder it names). A page a bundler config writes is still taken.
+- `init` in an Electron app reads the command line: `--framework` and `--lang` are refused by name as in any folder that holds a project, and
+  `--build`, `--output`, `--dev` and `--dev-url` with a usage error that says the `electron` block is read from the app's own files, where
+  they were ignored without a word. `--yes` is taken; `--dry-run` goes with `--desktop`, as everywhere. `start --no-run` in an Electron app
+  says the app is started from its `electron` block, where it said "through its framework".
+- `electron.main`, `preload` and a file of `processes` may name a file the app's own build (`electron.build`) writes, as `page` does: in a
+  folder where that build has never run, `build` and `start` run it first and bundle the part where it wrote it. A part still missing once
+  the build has run stops them by name, as before; an app with no build of its own is told before anything runs. `start` with a dev server
+  of the page (`electron.start`) runs the build once, before anything else, only when a part is missing, and says what it reads from the
+  project once it has. `init` says, where `package.json`'s `main` is not there and no config names its source, that the key takes the
+  source or that file with the command that writes it as `electron.build`.
+- Every Electron app declares `fs`, the permission its start waits for. The script that starts the main process holds the page until the
+  Web3site may keep files in a private folder, so an app whose code asked for no file was built into a site that never started. Detection
+  now gives an Electron app the `fs` row and capability whatever its code asks for: at the line of its own code that asks for it where there
+  is one, and at the `electron` block of `orivon.json` where none does. With `detectPermissions` off and no `fs` in `capabilities`, `build`
+  and `start` stop with a problem that says what to add, where they used to warn and write the manifest.
+- An Electron app with a build of its own (`electron.build`) is read for what it needs once that build has run: under `build`, and under
+  `start` once the app is made for the first time. The Permissions block, the support report and the manifest's capabilities then come from
+  the scripts of the pages and the main process as that build wrote them, so a `build` in a folder where the app's own build has never run
+  prints the blocks and writes the site that the next `build` does (it declared only what the files there before the build showed). The two
+  blocks are printed after the app's own build; with `--no-run`, and for an app with no build of its own, they are printed first.
 - The site of an Electron app no longer carries the code of its desktop side as plain files: what `electron.main`, `preload` and `processes`
   name, the project's own files they import (as detection's crawl reads them) and the file the `main` of `package.json` names are left out of
   the folder of its pages under `build` and `start`, unless a page names one, a script the site ships imports one, or a page, style sheet or
@@ -1525,3 +1562,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at cd642bf13
 - Synced the documentation pages the conformance tests read from the docs checkout at cef30f05a
 - Synced from Orivon at 8b0685c93 (no release)
+- Synced the documentation pages the conformance tests read from the docs checkout at a896d259c

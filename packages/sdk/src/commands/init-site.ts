@@ -1,9 +1,11 @@
 // `orivon-sdk init` with no folder and no template, in the folder it runs in. It decides in this order: an `orivon.json` that is
 // there stops it; an Electron app gets `orivon.json` with the `electron` block alone and no other file is touched
-// (`init-electron.ts`); a framework it knows gets `orivon.json` naming it, with what makes the framework write a static site,
-// one sentence about addresses and the framework's routing caveat; a folder of pages gets `"framework": "html"`; a project
-// with a build of its own it does not know is asked how it builds; anything else is a new project, written from a framework
-// template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) gets `"framework"`
+// (`init-electron.ts`), and a flag that chooses a new project or answers a question of a site is refused there by name; the root
+// of a workspace that is no project it knows, one of whose packages is an Electron app, is told which folder to run it in
+// (`init-workspace.ts`), and writes nothing; a framework it knows gets `orivon.json` naming it, with what makes the framework
+// write a static site, one sentence about addresses and the framework's routing caveat; a folder of pages gets `"framework":
+// "html"`; a project with a build of its own it does not know is asked how it builds; anything else is a new project, written
+// from a framework template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) gets `"framework"`
 // alone, and one built by its commands gets its `build` and `start` beside it. It edits no file the framework owns: what it
 // writes is new, and the only lines it adds to an existing file are the out folder and `.orivon/` in `.gitignore`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -18,7 +20,7 @@ import type { Io } from '../main.ts'
 import { DEFAULT_SETTINGS, makingOf, parseProjectText } from '../project.ts'
 import { listProject } from '../project-files.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
-import { USUAL_BUILD, USUAL_DEV, packageManagerOf, runScript, scriptRunning } from '../project-scripts.ts'
+import { USUAL_BUILD, USUAL_DEV, runScript, scriptRunning } from '../project-scripts.ts'
 import type { PackageManager } from '../project-scripts.ts'
 import { ASKS } from '../scaffold.ts'
 import { MANIFEST_PATH } from '../site.ts'
@@ -26,8 +28,9 @@ import { factsOf, fillRow, manifestTextOf, outFolderFor, projectTextOf, startPor
 import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
 import type { OwnScript } from '../words.ts'
-import { initElectron } from './init-electron.ts'
+import { initElectron, isElectronApp } from './init-electron.ts'
 import { CHOICE_FLAGS, ignoreFolders, scaffold } from './init-scaffold.ts'
+import { electronPackagesOf, managerOf } from './init-workspace.ts'
 
 /** The flags `init` takes in a project, each the answer to one question asked when a framework is not recognised. */
 export const SITE_FLAGS: readonly string[] = ['build', 'output', 'dev', 'dev-url']
@@ -157,8 +160,16 @@ function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], fact
 /** The name `orivon.json` gives the framework of `row`: for Vite the library the project is built around when it is one of three. */
 const frameworkName = (row: Framework, pkg: Fields): string => (row.id === 'vite' ? VITE_LIBRARIES.find((library) => hasDependency(pkg, library)) : undefined) ?? row.id
 
-/** What `init` does with an Electron app (`init-electron.ts`): the exit code, or undefined for a project that is not one. */
-function electronApp (root: string, pkg: Fields, files: readonly string[], io: Io): Promise<number> | undefined {
+/**
+ * What `init` does with an Electron app (`init-electron.ts`): the exit code, or undefined for a project that is not one. Its block is
+ * read from the app's own files, so a flag that chooses a new project or answers a question of a site is refused by name.
+ */
+function electronApp (parsed: Parsed, root: string, pkg: Fields, files: readonly string[], io: Io): Promise<number> | number | undefined {
+  if (!isElectronApp(pkg)) return undefined
+  const chosen = CHOICE_FLAGS.find((one) => parsed.values[one] !== undefined)
+  if (chosen !== undefined) return usage(io, words.initChoiceNotNew(chosen, words.initElectronApp))
+  const asked = SITE_FLAGS.find((one) => parsed.values[one] !== undefined)
+  if (asked !== undefined) return usage(io, words.initElectronFlag(asked))
   return initElectron(root, pkg, files, io)
 }
 
@@ -187,9 +198,15 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   const own = 'pkg' in read ? read.pkg : undefined
   const pkg = own ?? {}
   const files = listProject(root)
-  const electron = electronApp(root, pkg, files, io)
+  const electron = electronApp(parsed, root, pkg, files, io)
   if (electron !== undefined) return electron
   const found = detect(files, pkg)
+  // The root of a workspace is where a porter who cloned the app stands: the app is one of its packages.
+  const apps = found === 'unknown' && !IN_PLACE_FLAGS.some((one) => parsed.values[one] !== undefined) ? electronPackagesOf(root, own) : []
+  if (apps.length > 0) {
+    io.out(words.findingLine(problem(PACKAGE_FILE, apps.length === 1 ? words.initWorkspaceApp(apps[0] as string) : words.initWorkspaceApps(apps))))
+    return 1
+  }
   // A project that says how it builds is not plain HTML, whatever its folders hold.
   const row = found !== 'unknown' && found.build === undefined && (parsed.values['build'] !== undefined || parsed.values['output'] !== undefined) ? 'unknown' : found
   const builds = SITE_FLAGS.some((one) => parsed.values[one] !== undefined) || hasScript(pkg, 'build')
@@ -197,7 +214,7 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   const chosen = CHOICE_FLAGS.find((one) => parsed.values[one] !== undefined)
   if (chosen !== undefined) return usage(io, words.initChoiceNotNew(chosen, row === 'unknown' ? words.initOwnBuild : row.name))
   const facts = factsOf(files, pkg, basename(root), angularOf(root, files))
-  const manager = packageManagerOf(pkg, files)
+  const manager = managerOf(root, pkg, files)
   const plan = row === 'unknown' ? await askPlan(parsed, pkg, manager, io) : rowPlan(row, parsed, files, facts, { pkg, manager, root }, io)
   if (typeof plan === 'number') return plan
   const text = projectTextOf(plan)

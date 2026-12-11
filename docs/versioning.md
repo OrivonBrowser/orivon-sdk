@@ -19,7 +19,7 @@ The six packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration
 
 ## The Orivon it is synced to
 
-Each SDK release is synced to exactly one Orivon commit. `npm run sync` copies everything the SDK takes from Orivon, nobody edits it by hand, and [`SOURCE.json`](../SOURCE.json) records it with a hash. [How the sync works](../README.md#where-the-rules-come-from-the-sync).
+Each SDK release is synced to exactly one Orivon commit. `npm run sync` copies everything the SDK takes from Orivon, nobody edits it by hand, and [`SOURCE.json`](../SOURCE.json) records it with a hash. [How the sync works](#how-the-sync-works).
 
 Three places say which Orivon that is:
 
@@ -30,6 +30,21 @@ Three places say which Orivon that is:
 | `orivon-sdk doctor` | The row `Synced Orivon` |
 
 Everything these pages say about the browser, such as the hostings, the refusals, the limits and the log lines, holds for that Orivon. An Orivon that differs may behave otherwise.
+
+### How the sync works
+
+The SDK never writes Orivon's rules a second time: it **copies** them from one exact Orivon commit, so `check`, `test` and `hash` answer as the browser does. That copy is the *sync*.
+
+| Copied from | Into | Used by |
+|---|---|---|
+| The capability API and integration types | `@orivon/contracts` | your editor |
+| The official codes, their test vectors and their validator | `@orivon/standards` | `test` |
+| The manifest and install rules, read into a compatibility table | `@orivon/standards` | `check` |
+| The browser's bundle hash | `@orivon/sdk` | `hash`, `pack` |
+| The Store site's listing reader | `@orivon/sdk` | `listing` |
+
+- **You never run it.** Maintainers sync when Orivon changes ([CONTRIBUTING.md](../CONTRIBUTING.md#the-sync)).
+- **A copied file is never edited by hand.** `npm run check:synced` fails on a change to one.
 
 ## The compatibility table
 

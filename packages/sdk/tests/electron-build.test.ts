@@ -8,6 +8,7 @@ import { AdapterFailure } from '../src/adapters/failure.ts'
 import { adapterFor } from '../src/adapters/index.ts'
 import { APP_PATH } from '../src/electron/app.ts'
 import { electronAdapter } from '../src/electron/adapter.ts'
+import { HELD_LINK_REL, HELD_REL, fetchLinksFor } from '../src/electron/page-hold.ts'
 import { makingOf, siteOf } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
@@ -89,7 +90,10 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has 
     expect(lines).toEqual([words.buildRunning('node build.js'), words.electronAssembled(1, true, 0)])
     expect(filesIn(rawDir).map(unhashed)).toEqual(['index.html', ...ELECTRON_FILES, 'plain.js', 'renderer.<hash>.js', 'renderer.js'])
     const renderer = named(rawDir, 'renderer.<hash>.js')
-    expect(read(rawDir, 'index.html')).toContain(`<script type="orivon/held" data-orivon-type="classic" src="plain.js"></script>\n<link rel="preload" as="script" href="${renderer}">\n<script type="orivon/held" data-orivon-type="classic" src="${renderer}"></script>`)
+    // The link that fetches the held script ahead of its release is held too when the shim's boot puts held links back.
+    const boot = read(rawDir, named(rawDir, 'orivon-electron/boot.<hash>.js'))
+    const linkTo = (href: string): string => (fetchLinksFor(boot) === 'held' ? `<link rel="${HELD_REL}" ${HELD_LINK_REL}="preload" as="script" href="${href}">` : `<link rel="preload" as="script" href="${href}">`)
+    expect(read(rawDir, 'index.html')).toContain(`<script type="orivon/held" data-orivon-type="classic" src="plain.js"></script>\n${linkTo(renderer)}\n<script type="orivon/held" data-orivon-type="classic" src="${renderer}"></script>`)
     expect(read(rawDir, renderer)).toContain(SHARED)
     expect(read(rawDir, renderer), 'a script of the page reads the folder of its own file').toContain('.env.config.appPath + "/dist"')
     expect(bootConfig(rawDir).pages).toEqual([{ path: 'index.html', hidden: false, require: true }])

@@ -121,9 +121,9 @@ describe('site-getting-started.md, init', () => {
   it('says what `dev` and `build` do for a file that holds the framework alone, and the page it points at has that part', async () => {
     const text = await read(PAGE)
     expect(text.match(/For a project whose file holds `framework` alone/g)).toHaveLength(2)
-    expect(text).toContain('the SDK starts the project\'s own Vite and prints what [site-dev.md](site-dev.md#a-project-started-through-its-framework) shows')
-    expect(text).toContain('`build` runs the project\'s own Vite, with no command of yours ([site-dev.md](site-dev.md#a-project-started-through-its-framework))')
-    expect(anchorsOf(await read('docs/site-dev.md'))).toContain('a-project-started-through-its-framework')
+    expect(text).toContain('the SDK starts the project\'s own Vite and prints what [site-start.md](site-start.md#a-project-started-through-its-framework) shows')
+    expect(text).toContain('`build` runs the project\'s own Vite, with no command of yours ([site-start.md](site-start.md#a-project-started-through-its-framework))')
+    expect(anchorsOf(await read('docs/site-start.md'))).toContain('a-project-started-through-its-framework')
   })
 
   it('says what the line of addresses and the line of a static site are for, links the part that says how to open under a path, and names the line of routing and the table that names the framework', async () => {

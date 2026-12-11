@@ -1,8 +1,10 @@
 // The manifest a project serves: the manifest keys of `orivon.json`, `id`, `name` and `version` from the file or else from
-// `package.json`, the entry page, and the capabilities that detection found merged with the ones the file writes.
+// `package.json`, the entry page, and the capabilities that detection found merged with the ones the file writes. An Electron
+// app's manifest always holds the permission its start waits for: one that leaves it out is a problem, not a manifest to write.
 import { basename } from 'node:path'
 import type { Manifest } from '@orivon/contracts'
 import { findTarget, loadCompat } from '../compat.ts'
+import { BOOT_PERMISSION } from '../detect/boot-needs.ts'
 import { detect } from '../detect/index.ts'
 import type { Detection, PermissionRow } from '../detect/types.ts'
 import { entryOf } from '../electron/app.ts'
@@ -61,10 +63,18 @@ function covers (capabilities: unknown, row: PermissionRow): boolean {
   return row.value === null || !Array.isArray(value) || names(value, row.value)
 }
 
+/** What a detected use the manifest's capabilities leave out is: a warning, and a problem where an Electron app leaves out the permission its start waits for. */
+function leftOut (project: Project, row: PermissionRow): Finding {
+  const where = `${row.file}:${String(row.line)}`
+  if (project.settings.electron !== undefined && row.permission === BOOT_PERMISSION) return problem(where, words.composeElectronNeedsFiles)
+  return warning(where, words.composeNotDeclared(row.permission, row.value))
+}
+
 /**
  * The manifest of `project` and what is wrong with it. Capabilities: objects deep-merge, and at a leaf (an array or a scalar) the
  * file's value replaces the detected one; with `detectPermissions` off the file's capabilities are the manifest's alone. A detected
- * use the result does not cover is a warning that names its `file:line`. The result is held to the rules of the manifest's root.
+ * use the result does not cover is a warning that names its `file:line`, and a problem where it is the permission an Electron app
+ * starts behind. The result is held to the rules of the manifest's root.
  */
 export function composeManifest (project: Project, detected: Detection): { manifest: Manifest, problems: Finding[] } {
   const { manifestSource: source, settings } = project
@@ -84,7 +94,7 @@ export function composeManifest (project: Project, detected: Detection): { manif
   const checked = target === undefined ? [] : RULES.flatMap((rule) => rule({ manifest: manifest as unknown as Fields, site: { files: () => [], read: () => undefined }, config: settings, target, entries: [target], definedHere: new Set() }))
   const problems = [
     ...checked.filter((found) => found.level !== 'hint').map((found) => (found.level === 'problem' ? problem(words.PROJECT_FILE, found.what) : warning(words.PROJECT_FILE, found.what))),
-    ...detected.rows.filter((row) => !covers(capabilities, row)).map((row) => warning(`${row.file}:${String(row.line)}`, words.composeNotDeclared(row.permission, row.value)))
+    ...detected.rows.filter((row) => !covers(capabilities, row)).map((row) => leftOut(project, row))
   ]
   return { manifest, problems }
 }

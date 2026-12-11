@@ -1,4 +1,4 @@
-// What docs/visitor-page.md promises, held to the code it describes. The words a visitor reads are asked of the package's own core.js,
+// What docs/visitor-page.md and docs/visitor-page-promise.md promise, held to the code they describe. The words a visitor reads are asked of the package's own core.js,
 // run as a page would load it, so a sentence of the gate that changes fails here and prints the table to paste; the examples of
 // `gate` are parsed by the project file's own reader and answered by the page's own function; what `build` does to a page's own
 // policy is asked of `fitPage`; and what the page says is promised is held to the tests that hold it.
@@ -15,6 +15,8 @@ import * as words from '../src/words.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 const page = (): Promise<string> => readFile(join(ROOT, 'docs', 'visitor-page.md'), 'utf8')
+/** The page of what the visitor page promises and what it does not, which `page` leaves to it. */
+const promise = (): Promise<string> => readFile(join(ROOT, 'docs', 'visitor-page-promise.md'), 'utf8')
 const read = (path: string): Promise<string> => readFile(join(ROOT, path), 'utf8')
 const CID = 'bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi'
 
@@ -339,7 +341,7 @@ describe('visitor-page.md, a page\'s own policy', () => {
   })
 })
 
-describe('visitor-page.md, what is promised', () => {
+describe('visitor-page-promise.md, what is promised', () => {
   it('names the real-browser tests that hold that no script of the site runs and that a file fetched ahead is never run, and they exist', async () => {
     const hold = await readFile(join(ROOT, 'packages', 'site', 'tests', 'browser', 'hold.test.ts'), 'utf8')
     expect(hold).toContain('keeps every kind of site script from running')
@@ -347,7 +349,7 @@ describe('visitor-page.md, what is promised', () => {
     expect(hold).toContain('leaves the site running where a list of allowed policy names leaves the gate out')
     expect(hold).toContain('still starts the site once the visitor goes on')
     expect(hold).toContain('makes every request to the site')
-    const text = await page()
+    const text = await promise()
     expect(text).toContain('`packages/site/tests/browser/hold.test.ts`')
     expect(text).toContain('**No script of the site runs before the visitor continues.**')
   })
@@ -361,14 +363,14 @@ describe('visitor-page.md, what is promised', () => {
       'does nothing the second time a gate file is loaded, in %s mode: one gate, one card or page'
     ]) expect(hold, part).toContain(part)
     expect(readFileSync(join(ROOT, 'packages', 'site', 'gate', 'gate.js'), 'utf8')).toContain('document.currentScript')
-    const text = await page()
+    const text = await promise()
     for (const part of ['**Where it cannot hold the site it shows the card, and the site runs**: for a tag loaded late (`defer`), an `async` tag, one a script inserted. A module tag does nothing; a file loaded twice draws once.', 'where the two tags are classic scripts the parser read']) expect(text, part).toContain(part)
   })
 
   it('says a visitor page nobody can see lets the site start as after Continue, as the gate\'s tests hold', async () => {
     const hold = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'browser', 'hold-true.test.ts'), 'utf8')
     for (const part of ['starts the site when a style ahead of the gate leaves no %s on the page, once, with no reload loop', 'starts the site when the page is hidden after it was drawn, and the site then shows with its card', 'starts the site when something takes the gate out of the document']) expect(hold, part).toContain(part)
-    expect(await page()).toContain('So does a visitor page nobody can see (a style hides it, or it was taken out of the document): the site starts as after Continue.')
+    expect(await promise()).toContain('So does a visitor page nobody can see (a style hides it, or it was taken out of the document): the site starts as after Continue.')
   })
 
   it('says how a page nobody can see starts the site, and that a tablet is told what a phone is told, as the gate\'s tests hold', async () => {
@@ -376,8 +378,9 @@ describe('visitor-page.md, what is promised', () => {
     const flow = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'gate-flow.test.ts'), 'utf8')
     for (const part of ['starts the site by a reload once at most, whatever the storage does', 'does not reload where nothing can keep the choice', 'keeps the choice but does not reload a page that is itself a reload']) expect(choice, part).toContain(part)
     for (const part of ['is told what a phone is told, with the download address that names the link', 'stays a computer and is offered Open in Orivon']) expect(flow, part).toContain(part)
-    const text = await page()
-    for (const part of ['A phone or a tablet (an Android browser, an iPad) is offered it in place of Open in Orivon.', 'It does so by one reload, where the choice can be kept and the load is known not to be a reload; else, and for a hiding the browser does not report (a clip, a scale of zero, an element on top), the page stays blank.', 'for that history entry and not the tab']) expect(text, part).toContain(part)
+    expect(await page()).toContain('A phone or a tablet (an Android browser, an iPad) is offered it in place of Open in Orivon.')
+    const text = await promise()
+    for (const part of ['It does so by one reload, where the choice can be kept and the load is known not to be a reload; else, and for a hiding the browser does not report (a clip, a scale of zero, an element on top), the page stays blank.', 'for that history entry and not the tab']) expect(text, part).toContain(part)
   })
 
   it('says what the gate does where a browser cannot tell a reload and where a site clears session storage, as the gate\'s tests hold, and why the scripts never call window.stop()', async () => {
@@ -404,11 +407,11 @@ describe('visitor-page.md, what is promised', () => {
     expect(memory('/ipfs/bafyother').read()).toBeUndefined()
     items.set('orivon-gate:state:/ipfs/bafyother', 'continue')
     expect(memory('/ipfs/bafyother').read()).toBe('continue')
-    expect(await page()).toContain("under the site's gateway path, which keeps two sites of one gateway origin apart as a convenience, not a boundary: another page of that origin can write it")
+    expect(await promise()).toContain("under the site's gateway path, which keeps two sites of one gateway origin apart as a convenience, not a boundary: another page of that origin can write it")
   })
 
   it('says the download address holds the name and the path of the site and never the query or the fragment, the link being the one that carries the whole address', async () => {
-    expect(await page()).toContain("**That the download page learns nothing of the site.** Its address holds the name and the path of the site and never the query or the fragment; Open in Orivon carries the whole address, to the visitor's own computer.")
+    expect(await promise()).toContain("**That the download page learns nothing of the site.** Its address holds the name and the path of the site and never the query or the fragment; Open in Orivon carries the whole address, to the visitor's own computer.")
     expect(core.downloadFor(core.linkFor('mysite.eth/docs/a?x=1#top'))).toBe('https://latest.orivonstack.com/#open=mysite.eth%2Fdocs%2Fa')
   })
 
@@ -422,13 +425,14 @@ describe('visitor-page.md, what is promised', () => {
     const tests = await read('packages/site/tests/README.md')
     const section = tests.slice(tests.indexOf('## Not measured'))
     for (const part of ['*Provisional*, each with what would settle it:', '`MEASURED` in `core.js` is empty', "(Playwright's WebKit, not Safari)", 'That `https://latest.orivonstack.com/` reads `#open=` is not held by a test of this repository.']) expect(section, part).toContain(part)
-    expect(await page()).not.toContain('## Not measured')
-    expect(await page()).toContain('what is not measured, with what would settle it, is in [the tests\' page](../packages/site/tests/README.md#not-measured)')
+    expect(await promise()).not.toContain('## Not measured')
+    expect(await promise()).toContain('what is not measured, with what would settle it, is in [the tests\' page](../packages/site/tests/README.md#not-measured)')
   })
 
   it('says the browser may fetch the site\'s files ahead and never run them, and that what is not measured is provisional', async () => {
-    const text = await page()
+    const text = await promise()
     expect(text).toContain('may fetch')
-    expect(text).toContain('Provisional')
+    expect(text).toContain('It is provisional.')
+    expect(await page()).toContain('Provisional')
   })
 })

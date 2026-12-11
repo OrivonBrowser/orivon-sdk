@@ -13,7 +13,7 @@ never the twin, and `npm run check:templates` fails on a twin that is not what i
 | `src/main.tsx` | Mounts the app in Strict Mode behind a hash router (`createHashRouter`), so a route opens the same way in Orivon, on a static host and through a gateway |
 | `src/App.tsx` | The page's component, which a developer replaces with their own: a clock whose effect closes, in its cleanup, the timer it opens |
 | `vite.config.ts` | Vite with the React plugin, and no other setting |
-| `tsconfig.json` | Strict TypeScript for the page, with Node's types (a component may import `node:http`) and Vite's |
+| `tsconfig.json` | Strict TypeScript for the page, with Node's types (a component may import `node:http`), Vite's, and orivon-sdk's (`orivon-sdk/globals` in `types`), so the global `orivon` is typed in every file with nothing imported. `types` is where the project names the types no file imports, as it names Vite's |
 | `orivon.json` | `{"framework": "react"}`, the one setting that is not a default |
 | `package.json` | Merged into the folder's own: init adds each script and dependency the file lacks, keeps every key it already has, and says what it added; it adds `orivon-sdk` too, at its own version, when no dependency list names it |
 | `.gitignore` | `node_modules/`, `dist/` and `.orivon/`, added to the folder's own when it has one |
@@ -50,7 +50,7 @@ Electron too. `init` without `--desktop` writes none of it.
 |---|---|
 | `desktop/main.cjs` | The main process, written to the project as `main.cjs`: one window that loads the built page. It gives the page Node (`nodeIntegration` on, `contextIsolation` off), which is what lets a component import `node:fs` as it is written, and which means code that runs in that page can do what the app can: the file loads the project's own page alone, and sends a link to another site to the person's browser |
 | `desktop/vite.desktop.config.ts` | The build settings: `vite.config.ts` with `base: './'` and `orivon({ desktop: true })` laid over it, so one build of the page runs in Orivon and from a file in Electron |
-| `desktop/package.json` | What is merged into the project's `package.json`: `"main"`, the scripts `desktop` and `desktop:build`, and the two packages below |
+| `desktop/package.json` | What is merged into the project's `package.json`: `"main"`, the scripts `desktop`, `desktop:build` and `desktop:dev` (Vite's dev server with the same settings, which `orivon-sdk start` runs: `orivon.json` names it as `electron.start`), and the two packages below |
 
 | Package | Version | Why |
 |---|---|---|

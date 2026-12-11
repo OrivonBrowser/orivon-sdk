@@ -52,7 +52,7 @@ orivon-sdk doctor
 
 ## Keep the two in step
 
-The SDK copies Orivon's rules from one Orivon commit ([the sync](README.md#where-the-rules-come-from-the-sync)). The
+The SDK copies Orivon's rules from one Orivon commit ([the sync](docs/versioning.md#how-the-sync-works)). The
 line `Synced from Orivon at <commit>` at the top of the [README](README.md) names it. Run that commit of Orivon or a
 newer one: when you pull this repository, pull Orivon too, and run `orivon-sdk doctor` again.
 
