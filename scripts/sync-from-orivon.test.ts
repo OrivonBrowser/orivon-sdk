@@ -57,7 +57,7 @@ describe('runSync', () => {
     expect(SYNCED(result, 'packages/contracts/')).toContain('new packages/contracts/src/a.ts')
     expect(result.generated).toEqual(GENERATED.map((to) => ({ to, status: 'new' })))
     expect(await readFile(join(root, 'packages/contracts/src/index.ts'), 'utf8')).toBe("export type { A } from './a.ts'\nexport { INTEGRATION_TYPES } from './integrations.ts'\n")
-    expect((await walk(join(root, 'packages/contracts/src'))).sort()).toEqual(['a.ts', 'capability-api.ts', 'devices.ts', 'embed.ts', 'index.ts', 'integration-host.ts', 'integration-protocols.ts', 'integrations.ts', 'manifest.ts', 'standards.ts'])
+    expect((await walk(join(root, 'packages/contracts/src'))).sort()).toEqual(['a.ts', 'capability-api.ts', 'devices.ts', 'embed.ts', 'index.ts', 'integration-host.ts', 'integration-protocols.ts', 'integration-search.ts', 'integrations.ts', 'manifest.ts', 'standards.ts'])
     expect(await readFile(join(root, 'packages/standards/src/registry.ts'), 'utf8')).toBe(
       "import { satisfiesCode } from './standard-code.ts'\nimport { USE_LIMITS } from '@orivon/contracts'\nimport { type_spec } from './type-spec.ts'\nexport const registry = [satisfiesCode, USE_LIMITS, type_spec]\n"
     )
@@ -157,6 +157,7 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/devices.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/embed.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/install-plan.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/integration-capabilities.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integration-types.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integration-values.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/integrations.ts`,
@@ -185,6 +186,7 @@ describe('runSync', () => {
       `${next.slice(0, 9)}/devices.ts`,
       `${next.slice(0, 9)}/embed.ts`,
       `${next.slice(0, 9)}/install-plan.ts`,
+      `${next.slice(0, 9)}/integration-capabilities.ts`,
       `${next.slice(0, 9)}/integration-types.ts`,
       `${next.slice(0, 9)}/integration-values.ts`,
       `${next.slice(0, 9)}/integrations.ts`,
@@ -209,7 +211,7 @@ describe('runSync', () => {
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/27 new, 1 changed, \d+ unchanged, 27 removed; 1 of 3 generated files rewritten/)
+    expect(summarize(result)).toMatch(/28 new, 1 changed, \d+ unchanged, 28 removed; 1 of 3 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -229,6 +231,7 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/devices.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/embed.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/install-plan.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/integration-capabilities.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integration-types.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integration-values.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/integrations.ts`,
