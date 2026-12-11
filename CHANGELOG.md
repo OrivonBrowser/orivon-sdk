@@ -568,6 +568,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- An Electron app with a build of its own (`electron.build`) is read for what it needs once that build has run: under `build`, and under
+  `start` once the app is made for the first time. The Permissions block, the support report and the manifest's capabilities then come from
+  the scripts of the pages and the main process as that build wrote them, so a `build` in a folder where the app's own build has never run
+  prints the blocks and writes the site that the next `build` does (it declared only what the files there before the build showed). The two
+  blocks are printed after the app's own build; with `--no-run`, and for an app with no build of its own, they are printed first.
 - The site of an Electron app no longer carries the code of its desktop side as plain files: what `electron.main`, `preload` and `processes`
   name, the project's own files they import (as detection's crawl reads them) and the file the `main` of `package.json` names are left out of
   the folder of its pages under `build` and `start`, unless a page names one, a script the site ships imports one, or a page, style sheet or

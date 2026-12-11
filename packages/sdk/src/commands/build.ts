@@ -5,7 +5,8 @@
 // from `orivon.json` and what the source needs written into it, the folder put in place as the out folder (`dist/`) and declared
 // as `hash` declares it, with `.orivon/build.json` saying what it was built from. A command whose own output is the out folder
 // has it moved to `.orivon/raw` first, and an adapter builds there. Each step that can refuse runs before the out folder of the
-// last build is replaced, so a build that stops there leaves that folder and its record as they were.
+// last build is replaced, so a build that stops there leaves that folder and its record as they were. An Electron app with a
+// build of its own is read once that build has run, since it writes what the reading takes: the block is then said after it.
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { clearOwnOut, isFolder, rawOf, runCommand } from '../adapters/command.ts'
@@ -260,9 +261,17 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     show(io, standing)
     return 1
   }
-  const detected = await detectionOf(project)
-  for (const line of siteReport(detected)) io.out(line)
   const noRun = parsed.switches.has('no-run')
+  /** What the source needs as it is now, said. */
+  const read = async (): Promise<Detection> => {
+    const detected = await detectionOf(project)
+    for (const line of siteReport(detected)) io.out(line)
+    return detected
+  }
+  // An Electron app's own build writes files the reading takes: the scripts of its pages, and a main process that build makes.
+  // Read before it, a folder it has never run in shows none of them, and the site would declare less than the next build's.
+  const afterBuild = project.settings.electron?.build !== undefined && !noRun
+  const before = afterBuild ? undefined : await read()
   const made = making.build === undefined ? await byAdapter(io, project, noRun) : byCommand(io, project, making.build, loaded.shown, noRun)
-  return 'status' in made ? made.status : assemble(parsed, io, project, detected, made)
+  return 'status' in made ? made.status : assemble(parsed, io, project, before ?? await read(), made)
 }
