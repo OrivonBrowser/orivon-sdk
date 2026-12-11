@@ -13,7 +13,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
-    "types": ["node", "vite/client", "svelte", "orivon-sdk/globals"]
+    "types": ["node", "vite/client", "svelte", "orivon-sdk/globals", "orivon-sdk/types/electron"]
   },
   "include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts"]
 }

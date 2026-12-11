@@ -578,6 +578,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The TypeScript templates name `orivon-sdk/types/electron` where they name `orivon-sdk/globals`: in `types` of `tsconfig.json` for React,
+  Vue and Svelte, in `orivon-env.d.ts` for Next.js. The Web3sites page's Electron example (`import { clipboard, dialog } from 'electron'`)
+  type-checks in a project `init` writes, with no Electron installed; it stopped on TS2307, `Cannot find module 'electron'`. The name
+  declares the `electron` module for the type check alone: no global changes, and a project that never imports `electron` builds the same
+  bytes (no template's frozen CID moved). The smoke's stand-in of `orivon-sdk` answers `orivon-sdk/types/electron` as the published package
+  does.
 - The Permissions block `start` and `build` print is what the manifest holds: detection's rows merged with `capabilities` in `orivon.json`,
   each row at its place. A row detection found is at the line of the code that asks for it while the file writes nothing at its capability;
   where the file writes there, the file's value is the manifest's and its row is printed instead, at its line of `orivon.json`

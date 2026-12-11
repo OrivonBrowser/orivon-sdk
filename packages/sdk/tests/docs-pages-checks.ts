@@ -2,13 +2,13 @@
 // example against the compiler, the table of Node and Electron support the pages show, and a framework's template built and
 // type-checked with what it installs, where the environment names a `node_modules` that holds it.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { builtinModules, createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Fence, Page } from '../../../scripts/docs-page-extract.ts'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
-import { GLOBALS_EXPORT, standInGlobals, typeCheck } from '../../../scripts/smoke-types.ts'
+import { TYPES_EXPORTS, standInTypes, typeCheck } from '../../../scripts/smoke-types.ts'
 import { MANIFEST_SCHEMA_FILE } from '../../../scripts/sync/gen-manifest-schema.ts'
 import { schemaProblems } from '../../../scripts/sync/schema-validate.ts'
 import type { Schema } from '../../../scripts/sync/ts-schema.ts'
@@ -376,13 +376,11 @@ export async function installedTemplate (framework: string, language: string | n
     else for (const [path, body] of Object.entries(ROUTER_STAND_INS[needs.router] ?? {})) writeAt(join(dir, 'node_modules', needs.router, path), body)
   }
   const standIn = join(dir, 'node_modules', 'orivon-sdk')
-  writeAt(join(standIn, 'package.json'), JSON.stringify({ name: 'orivon-sdk', version: '0.0.0', private: true, type: 'module', exports: { './next': { types: './next.d.ts', default: './next.js' }, './vite': './vite.js', ...GLOBALS_EXPORT, './types/electron': { types: './types/electron.d.ts' } } }))
+  writeAt(join(standIn, 'package.json'), JSON.stringify({ name: 'orivon-sdk', version: '0.0.0', private: true, type: 'module', exports: { './next': { types: './next.d.ts', default: './next.js' }, './vite': './vite.js', ...TYPES_EXPORTS } }))
   writeAt(join(standIn, 'next.js'), `export * from ${JSON.stringify(pathToFileURL(join(SDK_ADAPTERS, 'next.ts')).href)}\n`)
   writeAt(join(standIn, 'next.d.ts'), WITH_ORIVON_TYPES)
   writeAt(join(standIn, 'vite.js'), `export * from ${JSON.stringify(pathToFileURL(join(SDK_ADAPTERS, 'vite.ts')).href)}\n`)
-  copyFileSync(join(REPO_ROOT, 'packages/orivon-sdk/globals.d.ts'), join(standIn, 'globals.d.ts'))
-  writeAt(join(standIn, 'types/electron.d.ts'), readFileSync(join(REPO_ROOT, 'packages/orivon-sdk/types/electron.d.ts'), 'utf8'))
-  const failed = await standInGlobals(standIn)
+  const failed = await standInTypes(standIn)
   if (failed !== undefined) throw new Error(failed)
   if (next) for (const args of GIT) spawnSync('git', args, { cwd: dir, env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } })
   return dir

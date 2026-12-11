@@ -573,11 +573,7 @@ describe('the examples', () => {
       shipsTheExample(await builtTemplate(variant.framework, variant.lang, variant.file, fence.body), variant.example)
     }), 300_000)
     if ((variant.lang ?? 'ts') === 'ts') {
-      // The TypeScript templates name orivon-sdk/globals and not orivon-sdk/types/electron, and install no electron: the Electron
-      // example's `import ... from 'electron'` is TS2307, "Cannot find module 'electron'" (seen with React; Vue, Svelte and Next
-      // name the same types).
-      const typed = variant.example === 'ElectronModules' ? fails : holds
-      typed(`${at(fence)} ${name} written to ${variant.file} of its template: it type-checks`, withPackages(templateNeeds(variant.framework, true), async () => {
+      holds(`${at(fence)} ${name} written to ${variant.file} of its template: it type-checks`, withPackages(templateNeeds(variant.framework, true), async () => {
         expect(await checkedTemplate(variant.framework, variant.lang, variant.file, fence.body)).toBeUndefined()
       }), 300_000)
     }

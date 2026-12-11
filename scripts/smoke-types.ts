@@ -1,13 +1,14 @@
 // The types of a framework template's project, as the smoke reads them (`smoke-web3site.ts`): the framework's own type check, and
 // the global `orivon` with no import. The Orivon functions page says `orivon` is already in the page, with nothing to import, and
 // that orivon-sdk brings its types: its first example goes into the page's component as a reader pastes it, and the type check the
-// project runs must pass. The project's `orivon-sdk` is the smoke's local stand-in, so before the check the stand-in is given
-// `orivon-sdk/globals` as the published package has it: `globals.d.ts` of `packages/orivon-sdk`, and beside it the declarations of
-// `@orivon/contracts` as a release compiles them (`build-packages.ts`). Their sources name their own files by `.ts`, which a project
-// whose compiler does not allow it (Next.js) refuses (TS5097).
+// project runs must pass. The project's `orivon-sdk` is the smoke's local stand-in, so before the check the stand-in is given the
+// types a template names as the published package has them: `orivon-sdk/globals`, which is `globals.d.ts` of `packages/orivon-sdk`
+// with beside it the declarations of `@orivon/contracts` as a release compiles them (`build-packages.ts`), and
+// `orivon-sdk/types/electron`. The sources of `@orivon/contracts` name their own files by `.ts`, which a project whose compiler does
+// not allow it (Next.js) refuses (TS5097).
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import ts from 'typescript'
 import { relocateReferences, rewriteSpecifiers } from './build-packages.ts'
 import { readPageFrom } from './docs-page-extract.ts'
@@ -21,9 +22,10 @@ const TYPE_CHECK: Readonly<Record<string, readonly string[]>> = {
 const TSC = ['typescript/bin/tsc', '--noEmit', '-p', '.']
 const SYNCED_DOCS = join(REPO_ROOT, 'packages', 'sdk', 'tests', 'synced-docs')
 const CONTRACTS = join(REPO_ROOT, 'packages', 'contracts')
-const GLOBALS = join(REPO_ROOT, 'packages', 'orivon-sdk', 'globals.d.ts')
-/** What the stand-in's package.json gives `orivon-sdk/globals`, as the published package's does. */
-export const GLOBALS_EXPORT = { './globals': { types: './globals.d.ts' } }
+/** The files of the types a template names, in `packages/orivon-sdk` as in the stand-in. */
+const TYPE_FILES = ['globals.d.ts', 'types/electron.d.ts']
+/** What the stand-in's package.json gives `orivon-sdk/globals` and `orivon-sdk/types/electron`, as the published package's does. */
+export const TYPES_EXPORTS = { './globals': { types: './globals.d.ts' }, './types/electron': { types: './types/electron.d.ts' } }
 
 /** What the type check of `framework`'s project in `project` printed when it failed, at most its last six lines; undefined when it passed. */
 export function typeCheck (project: string, framework: string, env: NodeJS.ProcessEnv): string | undefined {
@@ -34,10 +36,11 @@ export function typeCheck (project: string, framework: string, env: NodeJS.Proce
 }
 
 /**
- * `orivon-sdk/globals` in the stand-in package at `standIn`: the package's own `globals.d.ts`, and `@orivon/contracts` in the
- * stand-in's `node_modules`, emitted as the release emits it. Written once the project is installed, so no install reads it.
+ * The types a template names in the stand-in package at `standIn`: the package's own `globals.d.ts` and `types/electron.d.ts`, and
+ * `@orivon/contracts` in the stand-in's `node_modules`, emitted as the release emits it. Written once the project is installed, so no
+ * install reads it.
  */
-export async function standInGlobals (standIn: string): Promise<string | undefined> {
+export async function standInTypes (standIn: string): Promise<string | undefined> {
   const into = join(standIn, 'node_modules', '@orivon', 'contracts')
   const program = ts.createProgram([join(CONTRACTS, 'index.ts')], {
     declaration: true,
@@ -61,18 +64,21 @@ export async function standInGlobals (standIn: string): Promise<string | undefin
     writeFileSync(path, rewriteSpecifiers(relocateReferences(path, readFileSync(path, 'utf8'))))
   }
   writeFileSync(join(into, 'package.json'), `${JSON.stringify({ name: '@orivon/contracts', private: true, type: 'module', exports: { '.': { types: './index.d.ts' } } }, null, 2)}\n`)
-  copyFileSync(GLOBALS, join(standIn, 'globals.d.ts'))
+  for (const file of TYPE_FILES) {
+    mkdirSync(dirname(join(standIn, file)), { recursive: true })
+    copyFileSync(join(REPO_ROOT, 'packages', 'orivon-sdk', file), join(standIn, file))
+  }
   return undefined
 }
 
 /**
  * The first example of the Orivon functions page in the page file `page` of the project in `project`, with no import, and the
- * stand-in at `standIn` given `orivon-sdk/globals`: what stops the project's own type check from passing.
+ * stand-in at `standIn` given the types a template names: what stops the project's own type check from passing.
  */
 export async function orivonProblems (project: string, framework: string, page: string, standIn: string, env: NodeJS.ProcessEnv): Promise<string[]> {
   const example = await orivonExample()
   if (example === undefined) return ['the Orivon functions page holds no example that calls orivon']
-  const typed = await standInGlobals(standIn)
+  const typed = await standInTypes(standIn)
   if (typed !== undefined) return [typed]
   writeFileSync(join(project, page), inComponent(framework, example))
   const failed = typeCheck(project, framework, env)

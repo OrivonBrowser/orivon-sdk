@@ -14,7 +14,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
-    "types": ["node", "vite/client", "orivon-sdk/globals"]
+    "types": ["node", "vite/client", "orivon-sdk/globals", "orivon-sdk/types/electron"]
   },
   "include": ["src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
 }

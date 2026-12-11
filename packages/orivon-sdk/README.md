@@ -48,7 +48,8 @@ A Web3site can call `dialog`, `clipboard` and the rest of Electron's modules, an
 /// <reference types="orivon-sdk/types/electron" />
 ```
 
-or list it in the `types` of `tsconfig.json`. It covers the members the examples of the Web3site pages call and no more:
+or list it in the `types` of `tsconfig.json`. A project `init` writes in TypeScript names it already: in `types` of `tsconfig.json` for React, Vue
+and Svelte, in `orivon-env.d.ts` for Next.js. It covers the members the examples of the Web3site pages call and no more:
 
 | Module | Members |
 |---|---|
@@ -58,7 +59,9 @@ or list it in the `types` of `tsconfig.json`. It covers the members the examples
 | `shell` | `openExternal`, `openPath`, `showItemInFolder` |
 | `safeStorage` | `isEncryptionAvailable`, `encryptString`, `decryptString` |
 
-A project that installs `electron` leaves it out: Electron's own types are the whole module, and a member not in the table is there.
+A project that installs `electron` leaves it out: Electron's own types are the whole module, and a member not in the table is there. Under
+`skipLibCheck`, which the templates set, a project that names both still passes and reads Electron's own; without it the compiler finds each member
+declared twice.
 
 ## The bundler paths
 

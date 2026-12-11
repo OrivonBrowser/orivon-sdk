@@ -470,9 +470,10 @@ describe('site-desktop.md, the dev server of the shell', () => {
 })
 
 describe('the types of a project init writes, said on the pages', () => {
-  it('says on the page of init in a new folder and in the row of orivon-sdk/globals where each TypeScript project names them', async () => {
-    expect(await page('site-init')).toContain("In TypeScript the project types the global `orivon` with nothing imported: React, Vue and Svelte name `orivon-sdk/globals` in the `types` of `tsconfig.json`, beside `vite/client`, and Next.js in `orivon-env.d.ts`, since Next.js writes `next-env.d.ts` again on each run. A project in JavaScript names nothing: an editor types `orivon` once a file imports from `orivon-sdk`, or, in Next.js, once a `jsconfig.json` covers `orivon-env.d.ts` (*provisional*: measured with `tsc`, no test holds it).")
+  it('says on the page of init in a new folder and in the rows of orivon-sdk/globals and orivon-sdk/types/electron where each TypeScript project names them', async () => {
+    expect(await page('site-init')).toContain("In TypeScript the project types the global `orivon` with nothing imported, and `electron` with no Electron installed: React, Vue and Svelte name `orivon-sdk/globals` and `orivon-sdk/types/electron` in the `types` of `tsconfig.json`, beside `vite/client`, and Next.js in `orivon-env.d.ts`, since Next.js writes `next-env.d.ts` again on each run. A project in JavaScript names nothing: an editor types `orivon` once a file imports from `orivon-sdk`, or, in Next.js, once a `jsconfig.json` covers `orivon-env.d.ts` (*provisional*: measured with `tsc`, no test holds it).")
     expect(await read('packages/orivon-sdk/README.md')).toContain('A project `init` writes in TypeScript names it already: in `types` of `tsconfig.json` for React, Vue and Svelte, in `orivon-env.d.ts` for Next.js |')
+    expect((await read('packages/orivon-sdk/README.md')).replace(/\s+/g, ' ')).toContain('A project `init` writes in TypeScript names it already: in `types` of `tsconfig.json` for React, Vue and Svelte, in `orivon-env.d.ts` for Next.js. It covers')
   })
 })
 
