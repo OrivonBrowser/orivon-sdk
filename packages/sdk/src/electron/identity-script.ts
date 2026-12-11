@@ -1,8 +1,9 @@
 // The identity script of a page that imports `electron` in a project with no main process. Such a page has no boot: its bundle
 // carries the Electron module, and nothing tells the page's code that it runs in Electron until this script has run. The shim's
 // script (`@orivon/shim/electron/identity`) reads its versions off its own tag, so a build copies it into the site under the hash
-// of its bytes and places the tag in each page that runs a script, ahead of every script of the page's own. A page of an app
-// with a main process has the boot instead, which sets the same identity from its config: no page has both.
+// of its bytes and places the tag in each page that runs a script, ahead of every script of the page's own. `start` places the same
+// tag through the proxy's page hook as each page is asked for, and the proxy answers the script from memory under the same name. A
+// page of an app with a main process has the boot instead, which sets the same identity from its config: no page has both.
 import { isUtf8 } from 'node:buffer'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -14,6 +15,8 @@ import { PAGE } from '../bundle/tree.ts'
 import { escapeAttribute } from '../bundle/visitor.ts'
 import { walkSite } from '../bundle/walk.ts'
 import type { Detection } from '../detect/types.ts'
+import type { ChangedPage, PageHook } from '../dev/proxy.ts'
+import { RELOAD_SCRIPT } from '../dev/proxy-reload.ts'
 import { warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
@@ -43,9 +46,9 @@ function scriptOf (shim: string): string | undefined {
  * later fitting places stands ahead of it and every script of the page's own behind it. `electron` is the Electron the page is
  * told it runs in; the Chromium is left empty, which is the one the tab runs. The page is answered as it is when it runs no
  * script, when it loads the script or a boot already, and when its `<base>` leads outside the site, where no address of the
- * site's holds.
+ * site's holds. `served` names scripts, from the site's root, that a server put in the page and that are none of its own.
  */
-export function identifyPage (text: string, path: string, script: string, electron: string): string {
+export function identifyPage (text: string, path: string, script: string, electron: string, served: readonly string[] = []): string {
   const bom = text.startsWith('\uFEFF') ? '\uFEFF' : ''
   const source = text.slice(bom.length)
   const page = readPage(source)
@@ -64,6 +67,7 @@ export function identifyPage (text: string, path: string, script: string, electr
     const address = element.attrs.get('src')
     const file = address === undefined ? undefined : siteFile(address, folderAt(element.open.start))
     if (file !== undefined && (isBootFile(file) || IDENTITY_FILE.test(file))) return text
+    if (file !== undefined && served.includes(file)) continue
     runs = true
   }
   if (!runs) return text
@@ -112,4 +116,31 @@ export function placeIdentity (input: { project: Project, detected: Detection, d
   mkdirSync(dirname(join(dir, script)), { recursive: true })
   writeFileSync(join(dir, script), bytes)
   return []
+}
+
+/** What a page the proxy fitted is sent as when nothing changes it. */
+const unchanged = (text: string): ChangedPage => ({ text, files: [], findings: [] })
+
+/**
+ * The page hook of `start` for a project whose pages are told that they run in Electron by a script of their own (`identifies`, read
+ * from `now()` at each page, so an edit counts from the next page on): each page the proxy fits gets the tag as `build` places it,
+ * and the shim's script is one of the files it names, under the name `build` gives it. The reload script `start` puts in a page is
+ * none of the page's own. A shim with no identity script leaves the page as it is and says so for it.
+ */
+export function identityHook (now: () => { project: Project, detected: Detection }, shim: string): PageHook {
+  const from = scriptOf(shim)
+  const bytes = from === undefined ? undefined : readFileSync(from)
+  const script = bytes === undefined ? undefined : { path: hashed('identity', bytes), text: bytes.toString('utf8') }
+  const versions = new Map<string, string>()
+  return {
+    change (text, path) {
+      const { project, detected } = now()
+      if (!identifies(project, detected)) return unchanged(text)
+      if (script === undefined) return { ...unchanged(text), findings: [warning(path, words.electronShimNoIdentity(shim))] }
+      const electron = versions.get(project.dir) ?? electronVersion(project, shim)
+      versions.set(project.dir, electron)
+      const identified = identifyPage(text, path, script.path, electron, [RELOAD_SCRIPT])
+      return identified === text ? unchanged(text) : { text: identified, files: [script], findings: [] }
+    }
+  }
 }
