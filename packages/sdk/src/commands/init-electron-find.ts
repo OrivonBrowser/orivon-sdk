@@ -2,14 +2,19 @@
 // (`init-electron-configs.ts`), the code of main and the preload (`init-electron-main.ts`) and the scripts
 // (`init-electron-scripts.ts`). It reads with TypeScript's parser, so `init-electron.ts` loads it only for an Electron app.
 import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { mainPlaceFor } from '../electron/app.ts'
+import { unlistedOf } from '../electron/file-reads.ts'
+import type { UnlistedRead } from '../electron/file-reads.ts'
 import type { Fields } from '../findings.ts'
-import { packageManagerOf, runScript } from '../project-scripts.ts'
+import { runScript } from '../project-scripts.ts'
 import { builtFrom, inProject, isFile, readConfigs } from './init-electron-configs.ts'
 import type { Config } from './init-electron-configs.ts'
 import { exposedBy, readMain } from './init-electron-main.ts'
 import { namedConfigs, scriptsOf, scriptsReader } from './init-electron-scripts.ts'
+import { managerOf } from './init-workspace.ts'
 
 const HTML = /\.html?$/i
+const SCHEME = /^([A-Za-z][A-Za-z0-9+.-]*):/
 
 /** What init found of an Electron app; a key it did not find is absent. */
 export interface Found {
@@ -23,8 +28,12 @@ export interface Found {
   page?: string
   /** Whether the page is a file a build writes, not one in the source. */
   pageBuilt: boolean
+  /** The scheme of its own main loads its page over, and the page its handler names where it names one: no page main loads as a file is taken then. */
+  servedOver?: { scheme: string, page?: string }
   build?: string
   start?: { command: string, address: string }
+  /** The files of the project main and the preload read from the app's folder by a path their code writes out: none is in `electron.files` yet. */
+  unlisted: UnlistedRead[]
 }
 
 /** The project-relative file a path a window or a preload setting names stands for: a `file://` address read as its path, a relative path from the app's folder. */
@@ -50,7 +59,7 @@ export function findElectron (root: string, pkg: Fields, files: readonly string[
   const sourceOf = (path: string): string | undefined => builtFrom(configs, path)?.source ?? (isFile(join(root, path)) ? path : undefined)
   const mainFrom = builtFrom(configs, named)
   const mainPath = mainFrom?.source ?? (isFile(join(root, named)) ? named : undefined)
-  const found: Found = { named, pageBuilt: false }
+  const found: Found = { named, pageBuilt: false, unlisted: [] }
   if (mainPath === undefined) return withPage(found, root, configs, scripts, pkg, files, undefined)
   // `__dirname` in main's code is the folder of the file that runs: the built main for a bundle, each file's own for tsc.
   const dirnameOf = (file: string): string => {
@@ -66,9 +75,16 @@ export function findElectron (root: string, pkg: Fields, files: readonly string[
   }
   const setting = read.preloads.map((one) => ({ ...one, found: one.values.map((value) => builtAndSource(fileNamed(root, value, 'file'))).find((path) => path !== undefined) }))
   const preload = setting.find((one) => one.found !== undefined)?.found ?? (setting.length > 0 ? undefined : configs.flatMap((config) => config.entries).find((entry) => entry.preload))
-  if (preload !== undefined) found.preload = { path: preload.source, ...(preload.built === preload.source ? {} : { built: preload.built }), exposed: exposedBy(root, join(root, preload.source)) }
+  const exposed = preload === undefined ? undefined : exposedBy(root, join(root, preload.source))
+  if (preload !== undefined) found.preload = { path: preload.source, ...(preload.built === preload.source ? {} : { built: preload.built }), exposed: exposed?.names ?? [] }
   else if (setting[0] !== undefined) found.preloadUnread = { file: setting[0].file, line: setting[0].line }
-  const loaded = read.loads.flatMap((load) => load.values.map((value) => fileNamed(root, value, load.kind))).find((path) => path !== undefined && HTML.test(path))
+  found.unlisted = unlistedOf(root, [...read.reads, ...(exposed?.reads ?? [])], mainPlaceFor(pkg['main'], mainPath), [])
+  // A window that loads an address of a scheme main serves itself shows the page that handler answers with: a file it loads as well
+  // is one it shows meanwhile, or in development.
+  const schemes = read.loads.filter((load) => load.kind === 'url').flatMap((load) => load.values).map((value) => SCHEME.exec(value)?.[1]?.toLowerCase())
+  const own = read.served.find((one) => schemes.includes(one.scheme))
+  if (own !== undefined) found.servedOver = own
+  const loaded = own !== undefined ? undefined : read.loads.flatMap((load) => load.values.map((value) => fileNamed(root, value, load.kind))).find((path) => path !== undefined && HTML.test(path))
   return withPage(found, root, configs, scripts, pkg, files, loaded)
 }
 
@@ -82,7 +98,7 @@ function withPage (found: Found, root: string, configs: readonly Config[], scrip
   // With no config that writes the page, the configs that build main or the preload are what the build runs.
   const buildsPreload = (config: Config): boolean => found.preload !== undefined && (config.entries.some((entry) => entry.source === found.preload?.path) || config.builtDirOf?.(found.preload.path) !== undefined)
   const builders = producers.length > 0 ? producers : configs.filter((config) => builtFrom([config], found.named) !== undefined || buildsPreload(config))
-  const manager = packageManagerOf(pkg, files)
+  const manager = managerOf(root, pkg, files)
   const build = reader.build(builders)
   const start = reader.start(producers.filter((config) => config.tool !== 'tsc'))
   return {

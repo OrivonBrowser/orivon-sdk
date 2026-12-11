@@ -155,8 +155,9 @@ describe('init --desktop in a Web3site', () => {
     const { project } = loadProject(root)
     if (project === undefined) throw new Error('the project init --desktop wrote does not load')
     const found = (await detect(project)).rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)
-    // The page is built with each Node module asked for when it runs, so the built script names none: the source is what is read.
-    expect(found).toEqual(firstExampleFinds('src/App.tsx', example))
+    // The page is built with each Node module asked for when it runs, so the built script names none: the source is what is read,
+    // beside the permission every Electron app starts behind, at the electron block init --desktop wrote.
+    expect(found).toEqual(['fs orivon.json:3', ...firstExampleFinds('src/App.tsx', example)])
   })
 
   it('names with --dry-run each file and each key it would write, and writes nothing', async () => {

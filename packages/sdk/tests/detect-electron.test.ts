@@ -107,6 +107,34 @@ describe('a permission main, the preload or a process asks for', () => {
   })
 })
 
+describe('the permission to keep files, which the script that starts the main process waits for', () => {
+  const FS_AT_PROJECT_FILE = { permission: 'fs', value: null, reads: words.READS_FS, file: 'orivon.json', line: 3 }
+  /** `orivon.json` written over several lines, with the `electron` block opening on the third. */
+  const spread = (electron: Readonly<Record<string, unknown>>): string => `{\n  "name": "Roles",\n  "electron": ${JSON.stringify(electron)}\n}\n`
+
+  it('is a row and a capability of every Electron app, at the electron block of orivon.json when no line of its code asks for it', async () => {
+    const found = await detect(projectOf(app({ 'orivon.json': spread({ main: 'main.js', preload: 'preload.js', page: 'index.html' }) })))
+    expect(found.rows).toEqual([FS_AT_PROJECT_FILE])
+    expect(found.capabilities).toEqual({ fs: {} })
+  })
+
+  it('is there before the app\'s own build has written the main process and the page', async () => {
+    const { 'main.js': _main, 'preload.js': _preload, 'index.html': _page, ...rest } = app({ 'orivon.json': spread({ main: 'build/main.js', page: 'dist/index.html', build: 'node build.js' }) })
+    const found = await detect(projectOf(rest))
+    expect(found.uses).toEqual([])
+    expect(found.rows).toEqual([FS_AT_PROJECT_FILE])
+    expect(found.capabilities).toEqual({ fs: {} })
+  })
+
+  it('keeps the line of the app\'s own code that asks for it, and is given to no project without an electron block', async () => {
+    const own = await detect(projectOf(app({ 'main.js': "const fs = require('node:fs')\nfs.readFileSync('notes.txt')\n" })))
+    expect(own.rows.map((row) => `${row.permission} ${row.file}:${String(row.line)}`)).toEqual(['fs main.js:1'])
+    const site = await detect(projectOf({ 'orivon.json': '{ "framework": "html" }', 'index.html': '<script type="module" src="page.js"></script>\n', 'page.js': "document.title = 'site'\n" }))
+    expect(site.rows).toEqual([])
+    expect(site.capabilities).toEqual({})
+  })
+})
+
 describe('a file two roles reach', () => {
   it('is read and parsed once, and its uses are given once, under the role that reached it first', () => {
     const project = projectOf(app({ 'main.js': "import { notes } from './shared.js'\nnotes()\n", 'page.js': "import { notes } from './shared.js'\nnotes()\n", 'shared.js': SHARED }))

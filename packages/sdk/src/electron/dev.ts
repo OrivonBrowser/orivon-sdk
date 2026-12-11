@@ -8,8 +8,10 @@
 // reads by path (`electron.files`) are packed as `build` packs them and named in the boot's config; the index, the parts and what a
 // bundle needs beside it (`sqlite3.wasm`) stay in the folder and are answered from there. An edit of a file a bundle was made from
 // bundles the parts again, an edit of a listed file packs the files again, and either reloads the open pages; any other edit is the
-// dev server's, whose own hot reload goes on. `electron.build` is not run: the pages are the dev server's.
-import { readFileSync, readdirSync, realpathSync, rmSync, watch } from 'node:fs'
+// dev server's, whose own hot reload goes on. The pages are the dev server's, so `electron.build` runs only where a part
+// `orivon.json` names is not there yet, as a file that build writes: once, before anything is bundled.
+import { spawnSync } from 'node:child_process'
+import { readFileSync, readdirSync, realpathSync, rmSync, statSync, watch } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
 import { AdapterFailure, failureFindings } from '../adapters/failure.ts'
@@ -23,6 +25,7 @@ import { ownBundler } from '../bundle/own-bundler.ts'
 import type { OwnBundler } from '../bundle/own-bundler.ts'
 import type { Ended } from '../dev/server-process.ts'
 import type { PageHook } from '../dev/proxy.ts'
+import { commandEnv } from '../command-env.ts'
 import { RELOAD_CODE, RELOAD_SCRIPT, RELOAD_TAG } from '../dev/proxy-reload.ts'
 import type { DiskFile } from '../dev/proxy-store.ts'
 import { NOTICE_MS } from '../dev/wait.ts'
@@ -31,7 +34,7 @@ import type { Finding } from '../findings.ts'
 import { interrupts } from '../interrupt.ts'
 import type { ElectronSettings } from '../project.ts'
 import * as words from '../words.ts'
-import { ELECTRON_FOLDER, layoutOf } from './app.ts'
+import { ELECTRON_FOLDER, layoutOf, sourcesOf } from './app.ts'
 import type { AppLayout } from './app.ts'
 import { bootScript } from './assemble.ts'
 import { BUILT_FILE, bundleParts, partsRefused } from './bundles.ts'
@@ -133,6 +136,23 @@ async function readPages (upstream: string, layout: AppLayout): Promise<{ requir
   return { requires, findings }
 }
 
+function isFile (path: string): boolean {
+  try {
+    return statSync(path).isFile()
+  } catch {
+    return false
+  }
+}
+
+/** The app's own build `command`, run to its end in the project's folder; why it did not succeed, or undefined when it did. */
+function builtOnce (ctx: AdapterContext, command: string): string | undefined {
+  ctx.log(words.buildRunning(command))
+  const ran = spawnSync(command, { cwd: ctx.project.dir, env: commandEnv(ctx.project.dir, process.env), shell: true, stdio: 'inherit' })
+  if (ran.error !== undefined) return words.electronBuildNotStarted(command, ran.error.message)
+  if (ran.signal !== null) return words.electronBuildSignal(command, ran.signal)
+  return ran.status === 0 ? undefined : words.electronBuildFailed(command, ran.status ?? 1)
+}
+
 /** What stops the start of the dev server, said of `orivon.json`. */
 function endedFirst (command: string, ended: Ended): Finding {
   if ('failed' in ended) return problem(words.PROJECT_FILE, words.electronStartNotStarted(command, ended.failed))
@@ -148,6 +168,10 @@ function endedFirst (command: string, ended: Ended): Finding {
 export async function startWithDevServer (ctx: AdapterContext, electron: ElectronSettings, command: string, out: string): Promise<Started> {
   const { project, shim } = ctx
   const layout = layoutOf(electron)
+  if (electron.build !== undefined && sourcesOf(electron).some((path) => !isFile(join(project.dir, path)))) {
+    const failed = builtOnce(ctx, electron.build)
+    if (failed !== undefined) throw new AdapterFailure([problem(words.PROJECT_FILE, failed)])
+  }
   const before = [...layout.outside.map((page) => problem(words.PROJECT_FILE, words.electronPageOutside(page, layout.folder))), ...partsRefused(project, electron, shim)]
   if (before.length > 0) throw new AdapterFailure(before)
   const root = real(project.dir)

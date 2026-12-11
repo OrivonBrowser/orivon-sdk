@@ -19,12 +19,15 @@ const PLAIN_NAME = /^[A-Za-z0-9_][A-Za-z0-9_:.-]*$/
 /** What joins one command to the next inside the text of a script. */
 const JOINS = /&&|\|\||[;&|]/
 
-/** The package manager `pkg` names in `packageManager` (`pnpm@9.15.0` is pnpm), else the one whose lock file is in `files`, else npm. */
-export function packageManagerOf (pkg: Fields, files: readonly string[]): PackageManager {
+/** The package manager `pkg` names in `packageManager` (`pnpm@9.15.0` is pnpm), else the one whose lock file is in `files`; undefined when neither shows one. */
+export function namedManagerOf (pkg: Fields, files: readonly string[]): PackageManager | undefined {
   const named = typeof pkg['packageManager'] === 'string' ? pkg['packageManager'].split('@')[0] : undefined
   const declared = MANAGERS.find((manager) => manager === named)
-  return declared ?? LOCK_FILES.find(([file]) => files.includes(file))?.[1] ?? 'npm'
+  return declared ?? LOCK_FILES.find(([file]) => files.includes(file))?.[1]
 }
+
+/** The package manager `namedManagerOf` finds, else npm. */
+export const packageManagerOf = (pkg: Fields, files: readonly string[]): PackageManager => namedManagerOf(pkg, files) ?? 'npm'
 
 /** The command that installs what a project's package.json names, as the program and its arguments: the same form for the four managers. */
 export const installCommand = (manager: PackageManager): [string, string[]] => [manager, ['install']]

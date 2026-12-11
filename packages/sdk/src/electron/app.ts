@@ -47,6 +47,9 @@ export function layoutOf (electron: ElectronSettings): AppLayout {
   }
 }
 
+/** The files `orivon.json` names as source, as written: the main process, the preload and each process. */
+export const sourcesOf = (electron: ElectronSettings): string[] => [electron.main, ...(electron.preload === undefined ? [] : [electron.preload]), ...(electron.processes ?? [])]
+
 /** The entry of the manifest of an Electron app: its first page, as the site holds it. */
 export const entryOf = (electron: ElectronSettings): string | undefined => layoutOf(electron).pages[0]?.path
 
@@ -65,9 +68,11 @@ export interface MainPlace {
  * own build, and every module of it then reads the folder of that built file; any other app runs its source as it is, and each
  * module reads its own folder.
  */
-export function mainPlaceOf (project: Project, electron: ElectronSettings): MainPlace {
-  const main = inApp(electron.main)
-  const written = project.packageJson?.['main']
+export const mainPlaceOf = (project: Project, electron: ElectronSettings): MainPlace => mainPlaceFor(project.packageJson?.['main'], electron.main)
+
+/** `mainPlaceOf` for the `main` of `package.json` as it is written (`written`) and the source `electron.main` names (`source`). */
+export function mainPlaceFor (written: unknown, source: string): MainPlace {
+  const main = inApp(source)
   const packaged = typeof written === 'string' && written !== '' ? inApp(written) : undefined
   const built = packaged !== undefined && !isSameFile(packaged, main)
   const folder = posix.dirname(built ? packaged : main)

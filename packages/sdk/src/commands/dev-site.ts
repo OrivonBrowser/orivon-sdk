@@ -2,10 +2,11 @@
 // Orivon keeps a site's grant for, so the pages run under the policy Orivon serves an installed site with, beside the manifest
 // composed from `orivon.json` and what the source needs. A project a command serves has that command started as its dev server;
 // any other is started by the adapter of its framework, with the Permissions block printed first and again when an edit changes
-// it. The proxy changes each page through one hook: the adapter's own, or the one that tells a page that imports `electron` that it
-// runs in Electron (`electron/identity-script.ts`). A site whose code needs its permissions has each page wait for them as its built
-// page does: whether it waits is read from the project as it is now, and said in one line when an edit changes it. It says the one
-// address to open, and ends everything on Ctrl+C, or when the command's dev server ends.
+// it; an Electron app with a build of its own has the block printed once that build has run for the first time, since it writes
+// what the block is read from. The proxy changes each page through one hook: the adapter's own, or the one that tells a page that
+// imports `electron` that it runs in Electron (`electron/identity-script.ts`). A site whose code needs its permissions has each
+// page wait for them as its built page does: whether it waits is read from the project as it is now, and said in one line when an
+// edit changes it. It says the one address to open, and ends everything on Ctrl+C, or when the command's dev server ends.
 import { watch } from 'node:fs'
 import { sep } from 'node:path'
 import { failureFindings } from '../adapters/failure.ts'
@@ -191,7 +192,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
   const { file, project } = site
   for (const name of [...FOLDER_SWITCHES, COMMAND_SWITCH]) {
     if (parsed.switches.has(name)) {
-      io.err(words.usageError(name === COMMAND_SWITCH ? words.startFlagNotHere(`--${name}`) : words.devFlagWithBuild(`--${name}`)))
+      io.err(words.usageError(name === COMMAND_SWITCH ? words.startFlagNotHere(`--${name}`, project.settings.electron === undefined ? 'framework' : 'electron') : words.devFlagWithBuild(`--${name}`)))
       return 2
     }
   }
@@ -203,7 +204,10 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
     return { manifest: source.source?.bytes, lines: [...siteReport(detected), ...source.findings.map(words.findingLine)], detected, wait: waitOf(now, source.source?.waits === true) }
   }
   const first = await read(project)
-  say(first.lines)
+  // An Electron app's own build writes files the reading takes (the scripts of its pages, a main process that build makes), and
+  // its adapter may run that build as it starts: what is said and served is then the reading made once it has started.
+  const readOnceStarted = project.settings.electron?.build !== undefined
+  if (!readOnceStarted || first.manifest === undefined) say(first.lines)
   if (first.manifest === undefined) return 1
   let manifest: Buffer | undefined = first.manifest
   /** What the pages wait with, as the last reading that gave a manifest found it: a project that cannot be read keeps the answer it had. */
@@ -226,6 +230,15 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
     } catch (error) {
       say(failureFindings(error).map(words.findingLine))
       return 1
+    }
+    if (readOnceStarted) {
+      const started = await read(project)
+      say(started.lines)
+      if (started.manifest === undefined) return 1
+      manifest = started.manifest
+      wait = started.wait
+      current = { project, detected: started.detected }
+      said = started.lines.join('\n')
     }
     const wanted = options.port ?? project.settings.port
     let proxy: DevProxy
