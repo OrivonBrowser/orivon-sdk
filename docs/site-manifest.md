@@ -68,7 +68,7 @@ A page can ask only for what the manifest declares: `grants.request` answers fal
 | `devices` | `{ "hid": [{ "vendorId": 4660 }] }` | Use the USB HID devices that match a filter, through the web's `navigator.hid` |
 | `protocols` | `["magnet"]` | Be offered links of a scheme, heard with `onOpenUrl`; the person chooses per scheme which app opens it |
 
-`clipboard` is declared in the contracts and the browser refuses it: reading the clipboard is not built, so `check` says it is not a key Orivon reads. `grants.request({ capability })` takes the kind a grant is named with: `tcp.connect`, `tcp.listen.local`, `tcp.listen.network`, `udp.bind.local`, `udp.bind.network`, `udp.send`, `https.connect`, `fs`, `id`, `web.context`, `web.embed`, `media.camera`, `media.microphone`, `media.screen`, `secrets`, `trust.score`, `fetch`, `integrations.list`, `install.id`, `devices.hid`.
+`clipboard` is declared in the contracts and the browser refuses it: reading the clipboard is not built, so `check` says it is not a key Orivon reads. `grants.request({ capability })` takes the kind a grant is named with: `tcp.connect`, `tcp.listen.local`, `tcp.listen.network`, `tcp.router`, `udp.bind.local`, `udp.bind.network`, `udp.send`, `https.connect`, `fs`, `id`, `web.context`, `web.embed`, `media.camera`, `media.microphone`, `media.screen`, `secrets`, `trust.score`, `fetch`, `integrations.list`, `install.id`, `devices.hid`.
 
 ## Other servers
 

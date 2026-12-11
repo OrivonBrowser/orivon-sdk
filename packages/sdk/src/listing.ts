@@ -36,7 +36,7 @@ export function gitFindings (config: ProjectSettings): Finding[] {
 
 /** Each capability kind a listing names, with the place in the manifest's `capabilities` that asks for it. */
 const KIND_PATHS: readonly (readonly [string, string])[] = [
-  ['tcp.connect', 'net.tcp.connect'], ['tcp.listen.local', 'net.tcp.listen.local'], ['tcp.listen.network', 'net.tcp.listen.network'],
+  ['tcp.connect', 'net.tcp.connect'], ['tcp.listen.local', 'net.tcp.listen.local'], ['tcp.listen.network', 'net.tcp.listen.network'], ['tcp.router', 'net.tcp.router'],
   ['udp.bind.local', 'net.udp.bind.local'], ['udp.bind.network', 'net.udp.bind.network'], ['udp.send', 'net.udp.send'],
   ['https.connect', 'net.https.connect'], ['fs', 'fs'], ['id', 'id'], ['web.context', 'web.contexts'], ['web.embed', 'web.embed'],
   ['media.camera', 'media.camera'], ['media.microphone', 'media.microphone'], ['media.screen', 'media.screen'], ['clipboard.read', 'clipboard.read'],

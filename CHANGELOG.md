@@ -475,6 +475,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `orivon.json` takes the manifest's new root member `otherDomains` as a manifest key, and a listing names the grant a site asks for in
+  `capabilities.net.tcp.router` (opening a port on the person's router) as `tcp.router`, the kind the synced contracts give it.
 - A search `url` is held to the synced Orivon's own rule for it (`searchUrlRejection`, `rules/search.ts`) instead of the https rule: `https`
   or a scheme of a protocol's grammar that the browser does not keep, the query `%s` exactly once and never in the host, no user name or
   password, a host, at most 2048 characters, each reason in the browser's words. `check` also refuses a search `keyword` that is not 1 to 20

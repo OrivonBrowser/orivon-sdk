@@ -54,7 +54,7 @@ Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/8b
 | `standards` | you, rarely | Codes the site expects to ask for through `orivon.use`. At most 16 |
 | `package` | you, optional | How the package is described to a person ([below](#the-package-block)) |
 
-Other root members belong to sites that are pages for people: `consentGranularity`, `crossOriginIsolated`, `domain`, `support` and `widgets`. An integration does not need them. If you write `support`, it is `{ "issues": "https://..." }` with one https address, and `check` holds it to the browser's rule for one, as it holds a search `url`, a `suggest` and an `endpoint` (see [hosting.md](hosting.md)). A member the targeted Orivon does not know is ignored, and `check` warns.
+Other root members belong to sites that are pages for people: `consentGranularity`, `crossOriginIsolated`, `domain`, `otherDomains`, `support` and `widgets`. An integration does not need them. If you write `support`, it is `{ "issues": "https://..." }` with one https address, and `check` holds it to the browser's rule for one, as it holds a search `url`, a `suggest` and an `endpoint` (see [hosting.md](hosting.md)). A member the targeted Orivon does not know is ignored, and `check` warns.
 
 ## An integration entry
 
