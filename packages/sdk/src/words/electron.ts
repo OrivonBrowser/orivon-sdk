@@ -22,6 +22,9 @@ export const electronBuildNotStarted = (command: string, reason: string): string
 
 export const electronShimNoBoot = (folder: string): string =>
   `the @orivon/shim at ${shown(folder)} has no Electron boot (its electron/boot and electron/runtime scripts), so an Electron app cannot be built with it: install the version this SDK names`
+/** Said at the first file of the project's own that imports `electron`, in a site with no main process. */
+export const electronShimNoIdentity = (folder: string): string =>
+  `this imports electron, and the @orivon/shim at ${shown(folder)} has no identity script (its electron/identity), so the pages are not told that they run in Electron (process.versions.electron, the user agent): install the version this SDK names`
 /** A module a package of `node_modules` loads and no bundle can hold; `kind` is the bundler's own name for which. */
 export const electronStandIn = (kind: 'builtin' | 'addon', name: string): string =>
   kind === 'builtin'
