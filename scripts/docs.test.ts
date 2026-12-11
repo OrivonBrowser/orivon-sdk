@@ -8,6 +8,7 @@ import { REPO_ROOT } from './lib.ts'
 import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
 import { VISITOR_FOLDER } from '../packages/sdk/src/bundle/visitor.ts'
 import { ELECTRON_FOLDER } from '../packages/sdk/src/electron/app.ts'
+import { FILES_PART_BYTES, FIRST_START_WRITES_PER_SECOND, SLOW_FIRST_START_SECONDS } from '../packages/sdk/src/electron/files-pack.ts'
 import { IDENTITY_ATTRIBUTES } from '../packages/sdk/src/electron/identity-script.ts'
 import { HELD_KIND, HELD_TYPE } from '../packages/sdk/src/electron/page-hold.ts'
 import { DEFAULT_SETTINGS, GATES, parseProjectText } from '../packages/sdk/src/project.ts'
@@ -286,6 +287,14 @@ describe('site-electron.md', () => {
     for (const kind of ['classic', 'module']) expect(text).toContain(`<script type="${HELD_TYPE}" ${HELD_KIND}="${kind}" src="${kind}.js"></script>`)
     expect(text).toContain(`${IDENTITY_ATTRIBUTES.electron}="44.9.3" ${IDENTITY_ATTRIBUTES.chrome}=""`)
     expect(text).toContain(words.electronChanged)
+  })
+
+  it('says the line `build` prints for packed files as its words write it, and the count past which it warns, at the pace the boot writes', async () => {
+    const text = await page('site-electron')
+    expect(text).toContain(`\`${words.electronFilesPacked(62, 1258291, 1)}\``)
+    expect(text).toContain(`warns past ${String(FIRST_START_WRITES_PER_SECOND * SLOW_FIRST_START_SECONDS)} files, which the first start writes at about ${String(FIRST_START_WRITES_PER_SECOND)} a second`)
+    expect(text).toContain(`More than ${String(FIRST_START_WRITES_PER_SECOND * SLOW_FIRST_START_SECONDS)} files in \`files\``)
+    expect(text).toContain(`parts of at most ${String(FILES_PART_BYTES / 1024 / 1024)} MiB`)
   })
 
   it('is where the page of a project started through its framework sends an Electron app', async () => {

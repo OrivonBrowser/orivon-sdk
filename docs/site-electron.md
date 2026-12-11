@@ -21,7 +21,8 @@ An `electron` block in `orivon.json` makes the project an Electron app, whatever
 | `preload` | The preload script, as source; left out by an app that has none |
 | `page` | The built page, or a list of pages: the first is the tab, and the others run hidden beside it |
 | `build` | The command that builds the pages, when the app has one |
-| `processes` | Each file the app starts as a process of its own |
+| `processes` | Each file the app starts as a process of its own, or loads by path while it runs |
+| `files` | Each file, or folder of files, the app reads by path while it runs |
 
 Paths start at the folder that holds `orivon.json`, which may be one package of a repository.
 
@@ -36,6 +37,8 @@ Copied .orivon/raw to dist-orivon: 9 files
 - **`electron.build` runs first**, in the project's folder, with `node_modules/.bin` on its `PATH`. A command that fails stops the build with its exit code named.
 - **The site is the folder of the first page.** For `dist/index.html` that is `dist/`: every file of it is copied, `index.html` is the manifest's `entry`, and every other page of the list must be in that folder too. The folder itself is only read. An app with no build of its own, whose page is at the project's root, has that root as its site, without `node_modules`, `package.json`, `orivon.json` and the folders the SDK writes.
 - **The main process, the preload and each process** are bundled from source into `orivon-electron/` of the site, each under the hash of its bytes: `main.<hash>.js`, `preload.<hash>.js`, `process-0.<hash>.js`. An app that lists a process also gets `process-runtime.<hash>.js`, the shim's script that a process starts from. `require('electron')` and a Node built-in (`fs`, `node:path`) are not inside a bundle: each asks the one runtime of the page, `runtime.<hash>.js`, so the main process, the preload and the page share one `electron`. A part is a classic script, or an ES module when its code awaits outside every function or holds the SQLite engine.
+- **The files of `electron.files`** are packed into `orivon-electron/` too: the files in the order of their paths, their bytes in parts of at most 32 MiB (`files-0.<hash>.bin`, ...) and an index (`files.<hash>.json`), which the configuration names with its stamp. At the app's first start, and after a build that changes one of them, the boot writes each file under the app's folder at its path from the folder of `orivon.json`: a file `migrations/001.sql` that the main process reads as `path.join(__dirname, 'migrations', '001.sql')` is where it looks. The build says what it packed in one line, `electron.files: 62 files, 1.2 MiB in 1 part, written under the app's folder at its first start`, and warns past 800 files, which the first start writes at about 80 a second before the main process runs.
+- **A process** runs in a Worker of the page. A classic one leaves its exports where the Worker reads them, and an `import()` of a path the build cannot read, such as one `main` hands a process in its environment, becomes a call of the Worker's `require`, which finds every file of `processes` by its path. When one process needs an ES module, every process is one, since a process built as a module loads only files built as modules.
 - **A script of a page** that imports a Node module or `electron`, or calls `require()`, is bundled beside its file over the same runtime. A page whose own scripts call `require()` is given a `require` as a window with Node integration has.
 - **The boot script**, `boot.<hash>.js`, is the shim's boot followed by one call that hands it the configuration: where each bundle is, the pages, the app's path and the identity below.
 - **The out folder is `dist-orivon/`**, beside the desktop build in `dist/`, unless `out` names another. From there on the build is a site's: the pages are fitted, the visitor page placed, the manifest written, the folder hashed ([the commands of a site](cli-site.md)).
@@ -75,6 +78,9 @@ The boot script stands in the head ahead of every other code of the page, behind
 | A page whose `<base>` leads outside the site | Problem: the boot script cannot be placed in it |
 | An `@orivon/shim` with no Electron boot | Problem: install the version this SDK names |
 | An `@orivon/shim` with no script for a process, in an app that lists one | Warning: the app runs until it starts one |
+| A path of `files` that leads outside the project or is not there, one in the out folder or `.orivon`, a link, a name with a backslash | Problem, at `orivon.json` or the file |
+| More than 800 files in `files` | Warning: the first start waits for them |
+| A process that holds the SQLite engine, in an app whose `orivon.json` does not set `"crossOriginIsolated": true` | Warning: a database file opens, and a file is read synchronously, only in an app that sets it, and a build never sets it |
 
 With a problem nothing of a page is written: the pages stay as the app built them.
 
@@ -92,5 +98,4 @@ No page has both. The script is left out with `identifyAsElectron: false`, and w
 
 ## What is not carried yet
 
-- **`electron.files`** are not shipped with the site in this version: the configuration says that there are none.
 - **`electron.processes`** are bundled and named in the configuration, by the path `orivon.json` lists each by, with the script a process starts from; what starts one at run time is the shim's.
