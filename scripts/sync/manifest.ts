@@ -67,7 +67,7 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'test/app-behaviours/contracts-surface.txt', to: 'packages/contracts/surface.txt', transforms: [] },
   { from: 'resources/wit/orivon-integration.wit', to: 'packages/contracts/wit/orivon-integration.wit', transforms: [] },
   ...['module-format', 'type-spec', 'floors', 'call-shape', 'conformance', 'canonical-json', 'validate-module', 'validate-support',
-    'validate-decoder', 'validate-meter', 'wasm-limits', 'registry', 'meter', 'net-need'].map((name) => standardsFile(`${name}.ts`, '')),
+    'validate-decoder', 'validate-meter', 'wasm-limits', 'registry', 'meter', 'validate-confirm'].map((name) => standardsFile(`${name}.ts`, '')),
   standardsFile('decoders/hidden-characters.ts', 'decoders/'),
   { from: 'src/broker/policy/standard-code.ts', to: 'packages/standards/src/standard-code.ts', transforms: STANDARDS_SOURCE },
   { from: 'src/standards/official/*.json', to: 'packages/standards/src/official/', transforms: [] },

@@ -107,10 +107,10 @@ function extendsBase (declaration: ts.InterfaceDeclaration): boolean {
   return (declaration.heritageClauses ?? []).some((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword && clause.types.some((type) => type.expression.getText() === 'IntegrationBase'))
 }
 
-/** The shape of every interface that extends `IntegrationBase` in the contracts' integration files, by its `type` literal. */
+/** The shape of every interface that extends `IntegrationBase` in any contracts file, by its `type` literal. */
 export function readIntegrationShape (files: readonly SourceText[], integrationTypes: readonly string[]): IntegrationShape {
-  const sources = files.filter((file) => SHAPE_FILES.includes(basename(file.path))).map((file) => ({ file: file.path, source: parseSource(file.text, file.path) }))
-  if (sources.length !== SHAPE_FILES.length) return fail('packages/contracts/src', `needs ${SHAPE_FILES.join(' and ')} to read the integration shapes`)
+  if (!SHAPE_FILES.every((name) => files.some((file) => basename(file.path) === name))) return fail('packages/contracts/src', `needs ${SHAPE_FILES.join(' and ')} to read the integration shapes`)
+  const sources = files.map((file) => ({ file: file.path, source: parseSource(file.text, file.path) }))
   const aliases = aliasesOf(sources.map(({ source }) => source))
   const interfaces = sources.flatMap(({ file, source }) => source.statements.filter(ts.isInterfaceDeclaration).map((declaration) => ({ file, source, declaration })))
   const base = interfaces.find(({ declaration }) => declaration.name.text === 'IntegrationBase')
@@ -143,12 +143,19 @@ export function readManifestShape (files: readonly SourceText[]): ManifestShape 
   return { root: propertiesOf(declaration, file.path, source, aliasesOf([source])) }
 }
 
-/** The members of `interface IntegrationNet` in the contracts' protocol file, the servers a protocol reaches: each with whether it is required. */
-export function readNetNeedShape (files: readonly SourceText[]): ShapeProperty[] {
+/**
+ * The members of `interface IntegrationNet` in the contracts' protocol file, the servers a protocol reaches: each with whether it is required.
+ * Undefined for an Orivon whose protocol declares no `net`, where the file has no such interface either.
+ */
+export function readNetNeedShape (files: readonly SourceText[]): ShapeProperty[] | undefined {
   const file = files.find((candidate) => basename(candidate.path) === PROTOCOL_FILE)
   if (file === undefined) return fail('packages/contracts/src', `needs ${PROTOCOL_FILE} to read what a server a protocol reaches may declare`)
   const source = parseSource(file.text, file.path)
   const declaration = source.statements.find((statement): statement is ts.InterfaceDeclaration => ts.isInterfaceDeclaration(statement) && statement.name.text === 'IntegrationNet')
-  if (declaration === undefined) return fail(file.path, 'declares no interface IntegrationNet')
+  if (declaration === undefined) {
+    const protocol = source.statements.find((statement): statement is ts.InterfaceDeclaration => ts.isInterfaceDeclaration(statement) && statement.name.text === 'ProtocolIntegration')
+    const declaresNet = protocol?.members.some((member) => ts.isPropertySignature(member) && nameOf(member.name) === 'net') === true
+    return declaresNet ? fail(file.path, 'declares no interface IntegrationNet') : undefined
+  }
   return propertiesOf(declaration, file.path, source, aliasesOf([source]))
 }

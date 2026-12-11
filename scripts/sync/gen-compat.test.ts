@@ -133,6 +133,15 @@ describe('compatEntry', () => {
     expect(entry.integrationShape.types['protocol']?.find((property) => property.name === 'net')).toEqual({ name: 'net', required: false })
   })
 
+  it('leaves netNeedShape out for an Orivon whose protocol declares no net', () => {
+    const contracts = INPUTS.contracts.map((file) => (file.path.endsWith('integration-protocols.ts')
+      ? { ...file, text: file.text.replace(/export interface IntegrationNet \{[^}]*\}\n\n/, '').replace("  readonly net?: 'any' | readonly IntegrationNet[]\n", '') }
+      : file))
+    const without = compatEntry({ ...INPUTS, contracts })
+    expect('netNeedShape' in without).toBe(false)
+    expect(without.integrationShape.types['protocol']?.map((property) => property.name)).not.toContain('net')
+  })
+
   it('says what each type can reach, from the browser\'s own table', () => {
     expect(entry.reachClass).toEqual({ 'name-resolution': 'logic', tunnel: 'egress', extension: 'open', 'data-gathering': 'egress', protocol: 'egress' })
   })
@@ -141,7 +150,7 @@ describe('compatEntry', () => {
     expect(entry.namespaceLabelPattern).toBe('^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$')
     expect(entry.unsafeTextPattern).toBe(UNSAFE_PATTERN)
     expect(entry.httpsUrlRule).toEqual({ maxLength: 2048 })
-    expect(entry.searchUrlRule).toEqual({ placeholder: '%s' })
+    expect(entry.searchUrlRule).toEqual({ placeholder: '%s', maxLength: 2048, scheme: '^[a-z][a-z0-9]{0,30}$' })
     expect(entry.endpointOriginRule).toEqual({ pattern: '^https:\\/\\/[^/?#]+\\/?$', records: ['ipfs', 'bzz'], localHosts: ['localhost', '127.0.0.1', '[::1]'] })
     expect(entry.supportIssuesRule).toBe(true)
     expect(entry.addressRule).toMatchObject({ cid: '^b[a-z2-7]{20,200}$', maxEthName: 253 })
@@ -165,7 +174,7 @@ describe('compatEntry', () => {
     expect(failureOf(() => compatEntry({ ...INPUTS, engineRuleSource: ENGINE_RULE_SOURCE.replace("import { parse } from 'tldts'\n", '') }))).toContain('no longer imports `parse` from exactly one package')
     expect(failureOf(() => compatEntry({ ...INPUTS, httpsUrlSource: HTTPS_URL_SOURCE.replace("url.protocol !== 'https:'", "url.protocol !== 'http:'") }))).toContain('httpsUrlRejection is no longer')
     expect(failureOf(() => compatEntry({ ...INPUTS, httpsUrlSource: HTTPS_URL_SOURCE.replace('const problem = httpsUrlRejection(issues)', 'const problem = null') }))).toContain('readSupport is no longer')
-    expect(failureOf(() => compatEntry({ ...INPUTS, integrationTypesSource: INTEGRATION_TYPES_SOURCE.replace('.length !== 2', '.length !== 3') }))).toContain('searchUrl is no longer')
+    expect(failureOf(() => compatEntry({ ...INPUTS, integrationTypesSource: INTEGRATION_TYPES_SOURCE.replace('.length !== 2', '.length !== 3') }))).toContain('searchUrlRejection is no longer')
     expect(failureOf(() => compatEntry({ ...INPUTS, integrationValuesSource: INTEGRATION_VALUES_SOURCE.replace('const problem = httpsUrlRejection(value)', 'const problem = null') }))).toContain('httpsUrl is no longer')
     expect(failureOf(() => compatEntry({ ...INPUTS, integrationTypesSource: INTEGRATION_TYPES_SOURCE.replace('!ORIGIN_ONLY.test(endpoint) ||', '') }))).toContain('is no longer')
   })

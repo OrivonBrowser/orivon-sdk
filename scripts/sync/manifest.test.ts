@@ -15,7 +15,7 @@ describe('MANIFEST', () => {
     const standards = MANIFEST.filter((entry) => entry.to.startsWith('packages/standards/'))
     expect(standards.map((entry) => entry.from).sort()).toEqual([
       'src/broker/policy/standard-code.ts',
-      ...['call-shape', 'canonical-json', 'conformance', 'floors', 'meter', 'module-format', 'net-need', 'registry', 'type-spec', 'validate-decoder', 'validate-meter',
+      ...['call-shape', 'canonical-json', 'conformance', 'floors', 'meter', 'module-format', 'registry', 'type-spec', 'validate-confirm', 'validate-decoder', 'validate-meter',
         'validate-module', 'validate-support', 'wasm-limits'].map((name) => `src/standards/${name}.ts`),
       'src/standards/decoders/hidden-characters.ts',
       'src/standards/official/*.json',

@@ -1,6 +1,6 @@
-// Three rules of a manifest that the browser applies beyond the https rule of an address (`httpsUrlRejection`, read in
-// compat-sources.ts, with `httpsUrl`, the reader that puts an integration's address through it, checked here): a search `url` holds its placeholder once, a data source's `endpoint` is an origin alone when it
-// gathers `ipfs` or `bzz` records, and the manifest root's `support.issues` is one https address.
+// Two rules of a manifest that the browser applies beyond the https rule of an address (`httpsUrlRejection`, read in
+// compat-sources.ts, with `httpsUrl`, the reader that puts an integration's address through it, checked here): a data source's `endpoint` is an origin alone when it
+// gathers `ipfs` or `bzz` records, and the manifest root's `support.issues` is one https address. A search `url` has a rule of its own (compat-search.ts).
 // Each rule is read from the syntax tree of the source the sync recorded: the statements of the function are compared with the
 // ones the SDK reproduces, with the values the browser keeps in them (a placeholder, a list of record types or hosts) read
 // out and written into the expected text, so a value that changes flows to the SDK and a statement that changes stops the sync.
@@ -77,29 +77,6 @@ export function checkHttpsUrlReader (text: string): void {
   if (!fromSupport) fail(INTEGRATION_VALUES_SOURCE, 'no longer imports `httpsUrlRejection` from `./support.js`')
 }
 
-const SEARCH_READER = "(raw, path) => compact({ url: searchUrl(raw, path), suggest: httpsUrl(raw, path, 'suggest') })"
-
-/** The placeholder a search `url` must carry exactly once, after checking `searchUrl` and that the `search` reader asks it of `url` and only holds `suggest` to the https rule. */
-export function readSearchUrlRule (text: string): { placeholder: string } {
-  const source = parseSource(text, INTEGRATION_TYPES_SOURCE)
-  const reader = readerOf(readersOf(source), 'search')
-  if (normalized(reader, source) !== SEARCH_READER) return fail(INTEGRATION_TYPES_SOURCE, `the reader of "search" is no longer \`${SEARCH_READER}\``)
-  const statements = functionStatements(source, INTEGRATION_TYPES_SOURCE, 'searchUrl')
-  const check = statements[1]
-  const condition = check !== undefined && ts.isIfStatement(check) ? unwrap(check.expression) : undefined
-  const count = condition !== undefined && ts.isBinaryExpression(condition) ? unwrap(condition.left) : undefined
-  const split = count !== undefined && ts.isPropertyAccessExpression(count) ? unwrap(count.expression) : undefined
-  const [argument] = split !== undefined && ts.isCallExpression(split) ? split.arguments : []
-  if (argument === undefined || !ts.isStringLiteral(argument) || argument.text === '') return fail(INTEGRATION_TYPES_SOURCE, `searchUrl no longer counts a placeholder with \`url.split('...')\` (${normalized(check ?? source, source)})`)
-  const placeholder = argument.text
-  sameStatements(INTEGRATION_TYPES_SOURCE, 'searchUrl', source, statements, [
-    "const url = httpsUrl(raw, path, 'url', true) as string",
-    `if (url.split('${placeholder}').length !== 2) reject(\`\${path}.url must carry the query exactly once, as ${placeholder}: \${describeValue(url)}\`)`,
-    'return url'
-  ])
-  return { placeholder }
-}
-
 const LOCAL_PORT = "port !== ''"
 
 function localHostsOf (source: ts.SourceFile): string[] {
@@ -121,7 +98,7 @@ function endpointStatements (records: readonly string[]): string[] {
   return [
     "const endpoint = httpsUrl(raw, path, 'endpoint')",
     `if (endpoint !== undefined && records?.some((record) => ${asked}) && (!ORIGIN_ONLY.test(endpoint) || nonDefaultPortOffComputer(endpoint))) reject(\`\${path}.endpoint must be the address of a server alone on the default port, such as https://host, got \${describeValue(endpoint)}\`)`,
-    'return compact({ records, endpoint })'
+    'return compact({ records, endpoint, loadRows: readLoadRows(raw, path, records) })'
   ]
 }
 

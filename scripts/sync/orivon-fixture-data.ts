@@ -13,18 +13,24 @@ export const CATALOGUE_FORMAT = 'orivon-catalogue/1'
 export const MAX_FEED_BYTES = 1024 * 1024
 
 const CIDV0 = /^Qm[1-9A-HJ-NP-Za-km-z]{44}$/
-const ETH_NAME = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){1,8}eth$/
+/** A name under any top-level domain. */
+const NAME = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){1,8}[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+const MAX_NAME_CHARS = 253
 
 export function contentAddress (address: string): FeedAddress {
   if (typeof address !== 'string') return { ok: false, why: 'invalid' }
   if (address.startsWith('ipfs://')) {
     const rest = address.slice('ipfs://'.length)
     if (CID_PATTERN.test(rest) || CIDV0.test(rest)) return { ok: true, cid: rest }
-    return { ok: false, why: ETH_NAME.test(rest.replace(/\\/$/, '')) ? 'name' : 'invalid' }
+    return { ok: false, why: isNameAddress(rest.replace(/\\/$/, '')) ? 'name' : 'invalid' }
   }
   if (address.startsWith('ipns://')) return { ok: false, why: 'ipns' }
   if (address.startsWith('https://') || address.startsWith('http://')) return { ok: false, why: 'web' }
-  return { ok: false, why: ETH_NAME.test(address) ? 'name' : 'invalid' }
+  return { ok: false, why: isNameAddress(address) ? 'name' : 'invalid' }
+}
+
+export function isNameAddress (address: string): boolean {
+  return address.length <= MAX_NAME_CHARS && NAME.test(address)
 }
 
 export function parseCatalogueFeed (value: unknown): FeedParse {
@@ -149,12 +155,12 @@ export function isLoadedForTesting (principal: Principal): boolean {
   }
 }
 
-export function createFailureLog (principal: Principal, write: HostLogSink | undefined, now: () => number, installCheck = false): FailureLog {
+export function createFailureLog (principal: Principal, write: HostLogSink | undefined, now: () => number, installCheck = false, privateSession = false): FailureLog {
   const say = createHostConsoleLimit((text) => { write?.(text) }, now, { messageLimit: 2560, leftOut: 'more lines are left out' })
   const sayCheck = createHostConsoleLimit((text) => { write?.(text, 'log') }, now, { messageLimit: 2560, leftOut: 'more lines about the check are left out' })
   const words = (what: string, verb: string, code: OrivonErrorCode, said: string | undefined): string => \`\${what} \${verb} (\${code})\${said === undefined ? '' : \`: \${said}\`}\`
   const note: FailureLog['note'] = (what, code, said) => { say(\`[integration-host] \${principal} \${words(what, 'failed', code, said)}\`) }
-  const ownText = isLoadedForTesting(principal)
+  const ownText = !privateSession && isLoadedForTesting(principal)
   return {
     note,
     replied: (what, code, detail) => {

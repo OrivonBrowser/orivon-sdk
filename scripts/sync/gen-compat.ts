@@ -6,8 +6,10 @@
 // no release ever ran it.
 import { DATA_WHEN_NO_CODE, readBundleEntries, readEngineFirstRule, readHostingRule, readHttpsUrlRule, readManifestBytes, readNamespaceLabelPattern, readReachClasses, readReservedNames, readRunnable, readTwoLetterLabels, readUnsafeTextPattern } from './compat-sources.ts'
 import type { HostingRule } from './compat-sources.ts'
-import { checkHttpsUrlReader, readEndpointOriginRule, readSearchUrlRule, readSupportIssuesRule } from './compat-manifest-rules.ts'
+import { checkHttpsUrlReader, readEndpointOriginRule, readSupportIssuesRule } from './compat-manifest-rules.ts'
 import type { EndpointOriginRule } from './compat-manifest-rules.ts'
+import { readSearchUrlRule } from './compat-search.ts'
+import type { SearchUrlRule } from './compat-search.ts'
 import { readAddressRule, readFeedRule, readScoreFilesRule } from './compat-data-rules.ts'
 import type { AddressRule, FeedRule, ScoreFilesRule } from './compat-data-rules.ts'
 import { readUnpackedHostRule } from './compat-unpacked-host.ts'
@@ -45,8 +47,8 @@ export interface CompatEntry {
   manifestShape: ManifestShape
   /** The keys the manifest reader accepts at each level of `capabilities`: it refuses the whole manifest for any other. An entry synced before the field existed says nothing. */
   capabilitiesShape: CapabilityLevel
-  /** The members of a server a protocol reaches (`IntegrationNet`), each with whether it is required. */
-  netNeedShape: ShapeProperty[]
+  /** The members of a server a protocol reaches (`IntegrationNet`), each with whether it is required; absent for an Orivon whose protocol declares no `net`. */
+  netNeedShape?: ShapeProperty[]
   /** The top-level domains no integration may claim as a namespace, without the leading dot. */
   reservedTopLevelDomains: string[]
   /** The two-letter labels ISO 3166-1 holds, which are a country's own: no integration may claim one as a namespace. Sorted. */
@@ -63,8 +65,8 @@ export interface CompatEntry {
   unsafeTextPattern: string
   /** What an https: address of a manifest must be, beside `unsafeTextPattern`: the most characters it may have (`httpsUrlRejection`). */
   httpsUrlRule: { maxLength: number }
-  /** The placeholder a search integration's `url` must carry exactly once (`searchUrl`). */
-  searchUrlRule: { placeholder: string }
+  /** What a search integration's `url` is held to (`searchUrlRejection`): the placeholder it carries exactly once, its longest length and the grammar of a scheme other than https. */
+  searchUrlRule: SearchUrlRule
   /** What the `endpoint` of a data source must be when it gathers records the browser asks blocks of at paths of their own: the pattern of an origin alone, those record types, and the hosts on this computer that may name a port. */
   endpointOriginRule: EndpointOriginRule
   /** That the manifest root's `support.issues` is held to the https rule (`readSupport`). */
@@ -172,6 +174,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
   const shape = readIntegrationShape(inputs.contracts, constants.integrationTypes)
   const hostings = hostingsIn(shape)
   const reserved = readReservedNames(inputs.reservedNames)
+  const netNeedShape = readNetNeedShape(inputs.contracts)
   checkHttpsUrlReader(inputs.integrationValuesSource)
   return {
     commit: inputs.commit,
@@ -186,7 +189,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     integrationShape: shape,
     manifestShape: readManifestShape(inputs.contracts),
     capabilitiesShape: readCapabilitiesShape(inputs.capabilitySources, inputs.contracts),
-    netNeedShape: readNetNeedShape(inputs.contracts),
+    ...(netNeedShape === undefined ? {} : { netNeedShape }),
     reservedTopLevelDomains: reserved.topLevelDomains,
     reservedTwoLetterLabels: readTwoLetterLabels(inputs.isoCodes),
     reservedSchemes: reserved.schemes,
@@ -195,7 +198,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     namespaceLabelPattern: readNamespaceLabelPattern(inputs.protocolSource),
     unsafeTextPattern: readUnsafeTextPattern(inputs.manifestParser),
     httpsUrlRule: readHttpsUrlRule(inputs.httpsUrlSource),
-    searchUrlRule: readSearchUrlRule(inputs.integrationTypesSource),
+    searchUrlRule: readSearchUrlRule(inputs.integrationTypesSource, inputs.protocolSource),
     endpointOriginRule: readEndpointOriginRule(inputs.integrationTypesSource),
     supportIssuesRule: readSupportIssuesRule(inputs.httpsUrlSource, inputs.manifestParser),
     addressRule: readAddressRule(inputs.integrationValuesSource, inputs.integrationTypesSource, inputs.pinSource),
