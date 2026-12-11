@@ -9,8 +9,7 @@
 // bundle needs beside it (`sqlite3.wasm`) stay in the folder and are answered from there. An edit of a file a bundle was made from
 // bundles the parts again, an edit of a listed file packs the files again, and either reloads the open pages; any other edit is the
 // dev server's, whose own hot reload goes on. `electron.build` is not run: the pages are the dev server's.
-import { readFileSync, readdirSync, realpathSync, rmSync, watch } from 'node:fs'
-import type { FSWatcher } from 'node:fs'
+import { readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
 import { AdapterFailure, failureFindings } from '../adapters/failure.ts'
 import { callsRequire } from '../adapters/static-scan.ts'
@@ -30,6 +29,8 @@ import { countOf, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { interrupts } from '../interrupt.ts'
 import type { ElectronSettings } from '../project.ts'
+import { watchTree } from '../watch-tree.ts'
+import type { TreeWatch } from '../watch-tree.ts'
 import * as words from '../words.ts'
 import { ELECTRON_FOLDER, layoutOf } from './app.ts'
 import type { AppLayout } from './app.ts'
@@ -272,14 +273,13 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
       running = remake().finally(() => { running = undefined })
     }, SETTLE_MS)
   }
-  let watcher: FSWatcher | undefined
+  let watcher: TreeWatch | undefined
   try {
-    watcher = watch(project.dir, { recursive: true }, (_event, name) => {
-      const listed = entries.length > 0 && (name === null || isListed(name.split(sep).join('/')))
+    watcher = watchTree(project.dir, (name) => {
+      const listed = entries.length > 0 && (name === null || isListed(name))
       if (listed) edits += 1
       if (name === null || listed || inputs.has(join(root, name.split('/').join(sep)))) edited()
-    })
-    watcher.on('error', (error) => { ctx.log(words.electronWatchFailed(project.dir, error.message)) })
+    }, (error) => { ctx.log(words.electronWatchFailed(project.dir, error.message)) })
   } catch (error) {
     ctx.log(words.electronWatchFailed(project.dir, (error as Error).message))
   }

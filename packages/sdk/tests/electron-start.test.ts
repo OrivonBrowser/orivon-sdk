@@ -9,6 +9,7 @@ import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { SHIM_BOOTS, TOY, toyProject } from './electron-support.ts'
 import { contextOf, projectOf } from './own-bundler-support.ts'
+import { saveByRename } from './save-by-rename.ts'
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 
@@ -83,6 +84,16 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter starts, with a shim that has 
     expect((await fetch(`${upstream}/${before}`)).status).toBe(200)
     writeFileSync(join(project.dir, 'main.js'), readFileSync(join(TOY, 'main.js'), 'utf8'))
     await until('the app is made again once the file is mended', async () => bootOf(await text('/')) !== before)
+  })
+
+  it('makes it again when the main process is saved by rename, as `sed -i` and editors that save safely do, and again at the edit written in place after it', async () => {
+    const before = bootOf(await text('/'))
+    saveByRename(join(project.dir, 'main.js'), `${readFileSync(join(TOY, 'main.js'), 'utf8')}\nconsole.log('saved by rename')\n`)
+    await until('the page names another boot script after the save by rename', async () => bootOf(await text('/')) !== before)
+    const renamed = bootOf(await text('/'))
+    writeFileSync(join(project.dir, 'main.js'), `${readFileSync(join(TOY, 'main.js'), 'utf8')}\nconsole.log('written in place')\n`)
+    await until('the page names another boot script after the edit written in place', async () => bootOf(await text('/')) !== renamed)
+    expect(await text(`/${configOf(await text(`/${bootOf(await text('/'))}`)).main.url}`)).toContain('console.log("written in place")')
   })
 })
 

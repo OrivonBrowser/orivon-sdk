@@ -3,7 +3,6 @@
 // with a `build` is a site whose pages a framework's dev server writes: it starts that server behind a proxy (`dev-site.ts`). A site
 // that declares no integration is not loaded as a folder in Orivon: it says how to serve the folder and open it, and does nothing,
 // unless `--recipe` asks for the from-source recipe.
-import { watch } from 'node:fs'
 import { createServer } from 'node:net'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { prepare, prepareAndWrite } from '../bundle/prepare.ts'
@@ -18,6 +17,7 @@ import { declaredIntegrations, readManifest } from '../manifest-read.ts'
 import { makingOf, projectAt, siteOf } from '../project.ts'
 import type { Project } from '../project.ts'
 import { MANIFEST_PATH, diskSite, fileName } from '../site.ts'
+import { watchTree } from '../watch-tree.ts'
 import * as words from '../words.ts'
 import { runSite } from './dev-site.ts'
 import type { DevSiteOptions } from './dev-site.ts'
@@ -101,7 +101,7 @@ function watchSite (siteDir: string, debounceMs: number, signal: AbortSignal, re
       } while (again)
       running = false
     }
-    const watcher = watch(siteDir, { recursive: true }, () => {
+    const watcher = watchTree(siteDir, () => {
       clearTimeout(timer)
       timer = setTimeout(() => { void settle() }, debounceMs)
     })

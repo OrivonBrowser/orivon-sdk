@@ -568,6 +568,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `orivon-sdk start`, `dev` and the watches of the static and Electron adapters hear a file saved by rename (a new file moved over it, as
+  `sed -i` and editors that save safely do) and every edit after it, on every Node the SDK runs on. One module keeps them all
+  (`src/watch-tree.ts`): on Linux one watch of each folder of the project, which the system tells of each entry made, written, moved or
+  removed; elsewhere Node's recursive watch. Node's recursive watch on Linux heard such a file once and nothing more of it on 22.18 and
+  24.11 (24.22 hears it), so `start` missed the edit after a `sed -i`, and with it a permission that edit added.
 - The site of an Electron app no longer carries the code of its desktop side as plain files: what `electron.main`, `preload` and `processes`
   name, the project's own files they import (as detection's crawl reads them) and the file the `main` of `package.json` names are left out of
   the folder of its pages under `build` and `start`, unless a page names one, a script the site ships imports one, or a page, style sheet or

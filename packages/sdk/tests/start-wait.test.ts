@@ -15,6 +15,7 @@ import { folderOf } from './adapter-support.ts'
 import { ENV, fakeProject, start, unusedPort } from './dev-site-support.ts'
 import type { Started } from './dev-site-support.ts'
 import { SHIM } from './own-bundler-support.ts'
+import { saveByRename, within } from './save-by-rename.ts'
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
 
@@ -164,6 +165,16 @@ describe('start for a folder of pages whose code needs no permission', () => {
     for (let load = 0; load < 3; load += 1) await text(run.base, '/')
     expect(run.out.filter((line) => line === words.startWaits)).toHaveLength(1)
     expect(run.out.filter((line) => line === words.startWaitsNoMore)).toHaveLength(1)
+  })
+
+  it('hears a file saved by rename, as `sed -i` and editors that save safely do, and the edit written in place after it', async () => {
+    const root = pages(NEEDS_NOTHING)
+    const run = await started(root)
+    saveByRename(join(root, 'main.js'), NEEDS_A_SERVER)
+    expect(await within(run.line((line) => line === words.startWaits), 'the save by rename that adds a permission')).toBe(words.startWaits)
+    writeFileSync(join(root, 'main.js'), NEEDS_NOTHING)
+    expect(await within(run.line((line) => line === words.startWaitsNoMore), 'the edit written in place after it, that takes the permission away')).toBe(words.startWaitsNoMore)
+    expect(await text(run.base, '/')).not.toContain('orivon-gate')
   })
 })
 

@@ -8,6 +8,7 @@ import type { DevOptions } from '../src/commands/dev.ts'
 import * as words from '../src/words.ts'
 import { BASE_MANIFEST, MANIFEST } from './bundle-fixtures.ts'
 import { project, run, temporary } from './bundle-support.ts'
+import { saveByRename } from './save-by-rename.ts'
 import { FIXTURES, REAL } from './support.ts'
 
 const NO_ENV = {}
@@ -187,6 +188,19 @@ describe('dev watches the site folder', () => {
     writeFileSync(join(root, 'site', '.DS_Store'), 'x')
     await new Promise((done) => setTimeout(done, 200))
     expect(bundles(out)).toHaveLength(2)
+    expect(await finish()).toBe(0)
+  })
+
+  it('hashes again after a file saved by rename, as `sed -i` and editors that save safely do, and again after the edit written in place after it', async () => {
+    const root = pagesCopy()
+    const page = join(root, 'site', 'index.html')
+    const { out, finish } = await watching(root)
+    saveByRename(page, readFileSync(page, 'utf8').replace('<p>', '<p>Saved by rename. '))
+    await until(() => bundles(out).length === 2)
+    await new Promise((done) => setTimeout(done, 500))
+    writeFileSync(page, readFileSync(page, 'utf8').replace('<p>', '<p>Written in place. '))
+    await until(() => bundles(out).length === 3)
+    expect(bundles(out)[2]).toBe(`Bundle ${await hashOf(root)}`)
     expect(await finish()).toBe(0)
   })
 

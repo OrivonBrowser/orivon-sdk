@@ -8,6 +8,7 @@ import { staticAdapter } from '../src/adapters/static.ts'
 import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { PAGES, contextOf, projectOf } from './own-bundler-support.ts'
+import { saveByRename, within } from './save-by-rename.ts'
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 
@@ -134,6 +135,22 @@ describe('the static adapter starts', () => {
       writeFileSync(join(project.dir, 'style.css'), 'body { margin: 1px }\n')
       await events.next()
       expect(await text('/style.css')).toBe('body { margin: 1px }\n')
+    } finally {
+      events.close()
+    }
+  })
+
+  it('tells the stream when a page is saved by rename, as `sed -i` and editors that save safely do, and again at the edit written in place after it', async () => {
+    const events = await eventsOf(upstream)
+    try {
+      const made = await events.next()
+      saveByRename(join(project.dir, 'index.html'), PAGES['index.html'].replace('<h1>Notes</h1>', '<h1>Saved by rename</h1>'))
+      const renamed = await within(events.next(), 'the page saved by rename')
+      expect(renamed).not.toBe(made)
+      expect(await text('/index.html')).toContain('<h1>Saved by rename</h1>')
+      writeFileSync(join(project.dir, 'index.html'), PAGES['index.html'].replace('<h1>Notes</h1>', '<h1>Written in place</h1>'))
+      expect(await within(events.next(), 'the edit written in place after it')).not.toBe(renamed)
+      expect(await text('/index.html')).toContain('<h1>Written in place</h1>')
     } finally {
       events.close()
     }

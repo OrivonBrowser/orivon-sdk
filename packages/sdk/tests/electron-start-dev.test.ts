@@ -14,6 +14,7 @@ import { ask, page } from './dev-proxy-support.ts'
 import { BOOT_TAG, DEV_TOY, SERVED_BY, bootOf, configOf, reloads, startDevToy } from './electron-dev-support.ts'
 import { SHIM_BOOTS, TOY, toyProject } from './electron-support.ts'
 import { SHIM } from './own-bundler-support.ts'
+import { saveByRename } from './save-by-rename.ts'
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 
@@ -78,6 +79,23 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     expect(await stream.next(1500), 'no reload event for a file the dev server serves').toBeUndefined()
     expect(run.out.slice(said)).toEqual([])
     expect(bootOf((await page(port, '/')).text())).toBe(after)
+    stream.close()
+  })
+
+  it('bundles the main process again when it is saved by rename, as `sed -i` and editors that save safely do, and again at the edit written in place after it', async () => {
+    const { dir, port } = await startDevToy()
+    const stream = await reloads(port)
+    const first = await stream.next()
+    saveByRename(join(dir, 'main.js'), `${readFileSync(join(TOY, 'main.js'), 'utf8')}\nconsole.log('saved by rename')\n`)
+    const renamed = await stream.next()
+    expect(renamed, 'the reload event of the save by rename').toMatch(/^data: \S+$/)
+    expect(renamed).not.toBe(first)
+    writeFileSync(join(dir, 'main.js'), `${readFileSync(join(TOY, 'main.js'), 'utf8')}\nconsole.log('written in place')\n`)
+    const written = await stream.next()
+    expect(written, 'the reload event of the edit written in place after it').toMatch(/^data: \S+$/)
+    expect(written).not.toBe(renamed)
+    const after = bootOf((await page(port, '/')).text())
+    expect((await ask(port, `/${configOf((await ask(port, `/${after}`)).text()).main.url}`)).text()).toContain('console.log("written in place")')
     stream.close()
   })
 

@@ -6,9 +6,8 @@
 // The folder the app's own command writes is read and never written: it belongs to the desktop build. The files of the app's
 // desktop side in its pages' folder (`desktop-files.ts`) are no files of the site: they reach the tab as bundles.
 import { spawn } from 'node:child_process'
-import { statSync, watch } from 'node:fs'
-import type { FSWatcher } from 'node:fs'
-import { join, sep } from 'node:path'
+import { statSync } from 'node:fs'
+import { join } from 'node:path'
 import { AdapterFailure, failureFindings } from '../adapters/failure.ts'
 import { RAW } from '../adapters/raw.ts'
 import { pagesOf } from '../adapters/static-pages.ts'
@@ -24,6 +23,8 @@ import { countOf, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { ElectronSettings } from '../project.ts'
 import { DEFAULTS, STATE_FOLDER } from '../project-settings.ts'
+import { watchTree } from '../watch-tree.ts'
+import type { TreeWatch } from '../watch-tree.ts'
 import * as words from '../words.ts'
 import { layoutOf } from './app.ts'
 import type { AppLayout } from './app.ts'
@@ -244,10 +245,9 @@ export const electronAdapter: Adapter = {
     }
     const unwatched = [...UNWATCHED, ctx.project.settings.out, DEFAULTS.electronOut, ...(app.electron.build !== undefined && app.layout.folder !== '' ? [app.layout.folder] : [])]
     const isSource = (name: string): boolean => !name.split('/').includes('node_modules') && !unwatched.some((folder) => name === folder || name.startsWith(`${folder}/`))
-    let watcher: FSWatcher | undefined
+    let watcher: TreeWatch | undefined
     try {
-      watcher = watch(ctx.project.dir, { recursive: true }, (_event, name) => { if (!app.ownWrite() && (name === null || isSource(name.split(sep).join('/')))) edited() })
-      watcher.on('error', (error) => { ctx.log(words.electronWatchFailed(ctx.project.dir, error.message)) })
+      watcher = watchTree(ctx.project.dir, (name) => { if (!app.ownWrite() && (name === null || isSource(name))) edited() }, (error) => { ctx.log(words.electronWatchFailed(ctx.project.dir, error.message)) })
     } catch (error) {
       ctx.log(words.electronWatchFailed(ctx.project.dir, (error as Error).message))
     }
