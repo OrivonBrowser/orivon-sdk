@@ -24,7 +24,7 @@ import type { AppParts, PartsResult } from './bundles.ts'
 import { packFiles } from './files-pack.ts'
 import { identityOf } from './identity.ts'
 import { inflatePages } from './inflate.ts'
-import { holdPage, siteFile } from './page-hold.ts'
+import { fetchLinksFor, holdPage, siteFile } from './page-hold.ts'
 
 export interface AssembleInput {
   project: Project
@@ -170,7 +170,7 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
       continue
     }
     const text = bytes.toString('utf8')
-    const held = holdPage(text, page.path, boot)
+    const held = holdPage(text, page.path, boot, fetchLinksFor(parts.bootText))
     findings.push(...held.findings)
     for (const file of held.files) {
       const claimed = writes.has(file.path) ? 'same' : claim(join(rawDir, file.path), file.text)

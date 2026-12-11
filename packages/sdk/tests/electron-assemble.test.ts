@@ -54,6 +54,19 @@ describe('the Electron stage of a build', () => {
     expect(read(project.dir, 'index.html'), 'the page of the project is as its author wrote it').not.toContain('orivon')
   })
 
+  it('holds the links that fetch the held scripts when the shim\'s boot puts held links back once its gate has passed', async () => {
+    const project = toyProject()
+    const rawDir = rawOf(project)
+    const shim = bootShim()
+    writeFileSync(join(shim, 'dist/electron/boot.js'), `${BOOT_SCRIPT}for (const link of document.querySelectorAll('link[rel="orivon/held"]')) link.rel = link.getAttribute('data-orivon-rel')\n`)
+    const made = await assemblePort({ project, rawDir, bundle: recordingBundler(), shim })
+    expect(made.problems).toEqual([])
+    const page = read(rawDir, 'index.html')
+    expect(page).toContain(`  <script src="${made.boot ?? ''}"></script>\n  <link rel="orivon/held" data-orivon-rel="preload" as="script" href="classic.js">\n  <script type="orivon/held" data-orivon-type="classic" src="classic.js"></script>`)
+    expect(page).toContain('  <link rel="orivon/held" data-orivon-rel="modulepreload" href="module.js">\n  <script type="orivon/held" data-orivon-type="module" src="module.js"></script>')
+    expect(page, 'no link fetches a held script as the page is read').not.toMatch(/\srel="(?:module)?preload"/)
+  })
+
   it('writes the same bytes for the same source, and for start a config that says so behind another name, with the page pointed at it', async () => {
     const project = toyProject()
     const rawDir = rawOf(project)

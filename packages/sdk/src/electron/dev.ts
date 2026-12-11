@@ -39,7 +39,8 @@ import type { AppParts } from './bundles.ts'
 import { reached, startDevServer } from './dev-server.ts'
 import { packFiles } from './files-pack.ts'
 import type { PackedFiles } from './files-pack.ts'
-import { holdPage } from './page-hold.ts'
+import { fetchLinksFor, holdPage } from './page-hold.ts'
+import type { FetchLinks } from './page-hold.ts'
 
 /** How long after the last change of a file the parts are bundled again: an editor that saves writes more than once. */
 const SETTLE_MS = 100
@@ -50,6 +51,8 @@ const RELOAD_FILE: PageFile = { path: RELOAD_SCRIPT, text: RELOAD_CODE }
 /** What one making leaves for the pages: the boot they are held behind, and every file the proxy answers beside them. */
 interface Made {
   boot: string
+  /** How the pages' links to their held scripts are written for that boot. */
+  links: FetchLinks
   /** The boot and the scripts it loads, held in memory. */
   files: PageFile[]
   /** What stays in the folder: the index and the parts of the packed files, and what a bundle needs beside it. */
@@ -194,7 +197,7 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
       else disk.push({ path, file: join(out, path) })
     }
     inputs = new Set(parts.inputs.map(real))
-    return { made: { boot: boot.path, files, disk, scripts: scripts.join(' '), index: index?.index }, findings }
+    return { made: { boot: boot.path, links: fetchLinksFor(parts.parts.bootText), files, disk, scripts: scripts.join(' '), index: index?.index }, findings }
   }
 
   const server = startDevServer(command, project.dir, process.env)
@@ -285,7 +288,7 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     change (text, path) {
       const made = current
       if (made === undefined || !layout.pages.some((page) => page.path === path)) return { text, files: [], findings: [] }
-      const held = holdPage(text, path, made.boot)
+      const held = holdPage(text, path, made.boot, made.links)
       if (countOf(held.findings, 'problem') > 0) return { text, files: [], findings: held.findings }
       const reloading = fitPage(held.text, path, { form: 'relative', aheadOfCode: RELOAD_TAG, placedScript: RELOAD_SCRIPT })
       return { text: reloading.text, files: [...held.files, ...reloading.files, RELOAD_FILE, ...made.files], findings: [...held.findings, ...reloading.findings], disk: made.disk }

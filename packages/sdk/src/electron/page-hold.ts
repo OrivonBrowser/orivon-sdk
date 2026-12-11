@@ -1,6 +1,9 @@
 // One page of an Electron app made to wait for its main process. The page's scripts must not run before main and the preload
 // have, so each becomes a script of a type no browser runs, which the shim's page host puts back, in a parser's order, when a
-// window loads the page; and the boot script, which starts main, stands ahead of every other code of the page.
+// window loads the page; and the boot script, which starts main, stands ahead of every other code of the page. A link ahead of
+// each held script fetches its file while main runs, so the release waits for no second round trip. For a boot that puts held
+// links back once its gate has passed, the link is held too: a page that waits for the person's answer then fetches nothing it
+// does not use, which a browser would say on its console a few seconds after the load, once for each script.
 //
 // The page is made to fit first (`fitPage`): a script written in the page is a file by the time it is held, since the policy
 // Orivon serves a site under would refuse it when it is released, and its `on...=` attributes are in the early file. That file
@@ -23,6 +26,15 @@ import { ELECTRON_FOLDER } from './app.ts'
 /** The type of a held script and the attribute that keeps what it was: the ones the shim's page host looks for. */
 export const HELD_TYPE = 'orivon/held'
 export const HELD_KIND = 'data-orivon-type'
+/** The `rel` of a held link, which no browser fetches, and the attribute that keeps the `rel` the boot gives it back. */
+export const HELD_REL = HELD_TYPE
+export const HELD_LINK_REL = 'data-orivon-rel'
+
+/** How the link that fetches the file of a held script is written: to fetch it as the page is read, or held for the boot. */
+export type FetchLinks = 'preload' | 'held'
+
+/** `held` for a boot that puts held links back, which reads the attribute that keeps a link's `rel`; `preload` for any other. */
+export const fetchLinksFor = (bootText: string): FetchLinks => (bootText.includes(HELD_LINK_REL) ? 'held' : 'preload')
 
 const BOOT_FILE = new RegExp(`^${ELECTRON_FOLDER}/boot\\.[0-9a-f]{8}\\.js$`)
 const EARLY_FILE = /\.early\.[0-9a-f]{12}\.js$/
@@ -73,22 +85,24 @@ function notRepeated (first: readonly Finding[], second: readonly Finding[]): Fi
   })
 }
 
-/** The link that has a browser fetch the file of a held script while the page waits: a held script names no file a browser reads. */
-function fetchLink (element: PageElement, kind: 'classic' | 'module', address: string): string {
+/** The link that has a browser fetch the file of a held script before it is released, at once or once the boot has put it back: a held script names no file a browser reads. */
+function fetchLink (element: PageElement, kind: 'classic' | 'module', address: string, links: FetchLinks): string {
   const carried = FETCHED_WITH.flatMap((name) => {
     const value = element.attrs.get(name)
     return value === undefined ? [] : [value === '' ? ` ${name}` : ` ${name}="${escapeAttribute(value)}"`]
   }).join('')
-  return `<link ${kind === 'module' ? 'rel="modulepreload"' : 'rel="preload" as="script"'} href="${escapeAttribute(address)}"${carried}>`
+  const rel = kind === 'module' ? 'modulepreload' : 'preload'
+  const fetched = `${links === 'held' ? `rel="${HELD_REL}" ${HELD_LINK_REL}="${rel}"` : `rel="${rel}"`}${kind === 'module' ? '' : ' as="script"'}`
+  return `<link ${fetched} href="${escapeAttribute(address)}"${carried}>`
 }
 
 /**
  * `text`, the page at `path` from the site's root, held behind the boot script at `boot`, also from the site's root. The boot's
  * tag stands in the head, ahead of the first element that runs or loads code there, so what a later fitting places ahead of the
  * page's code (the visitor page) stands ahead of the boot too. Each script a browser would run keeps its place and every
- * attribute but its type, and a link ahead of it fetches its file.
+ * attribute but its type, and a link ahead of it fetches its file, as `links` says (`fetchLinksFor` the boot's text).
  */
-export function holdPage (text: string, path: string, boot: string): HeldPage {
+export function holdPage (text: string, path: string, boot: string, links: FetchLinks = 'preload'): HeldPage {
   const fitted = fitPage(text, path)
   const bom = fitted.text.startsWith('\uFEFF') ? '\uFEFF' : ''
   const source = fitted.text.slice(bom.length)
@@ -127,7 +141,7 @@ export function holdPage (text: string, path: string, boot: string): HeldPage {
     if (type === undefined) splices.push({ from: open.start + '<script'.length, to: open.start + '<script'.length, text: ` ${marked}`, rank: 2 })
     else splices.push({ from: type.start, to: type.end, text: marked, rank: 2 })
     if (address === undefined || isDataAddress(address) || (kind === 'classic' && element.attrs.has('nomodule'))) continue
-    const link = placeTag(source, open.start, fetchLink(element, kind, address))
+    const link = placeTag(source, open.start, fetchLink(element, kind, address, links))
     splices.push({ from: link.at, to: link.at, text: link.text, rank: 1 })
   }
 
