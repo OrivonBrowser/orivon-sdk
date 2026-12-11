@@ -3,8 +3,14 @@
 // path goes first, a path is as new as the last page that named it, and the files of the page just given are never the ones dropped.
 // The files of a page that another site's page opened are kept apart, in a small store of their own: a navigation is all that page may
 // ask, and it asks as many as it likes, so its pages must not be what pushes out the files of the pages the developer opened.
+// A file that is not text, or is large, stays on disk (`DiskFile`): the proxy keeps its name alone, in a store of names bounded by a
+// count, apart in the same way for a page another site opened, and streams its bytes from the disk when it is asked.
+import { createReadStream, statSync } from 'node:fs'
+import { STATUS_CODES } from 'node:http'
+import type { ServerResponse } from 'node:http'
 import type { PageFile } from '../bundle/page.ts'
 import type { Asker } from '../host-guard.ts'
+import { contentTypeFor } from '../synced/content-type.ts'
 
 /** Past a few hundred, a page open for long and reloaded from the browser's history still finds its files. */
 export const MAX_FILES = 512
@@ -75,4 +81,76 @@ export function createStores (limits: StoreLimits = { own: { files: MAX_FILES, b
     keep: (files, asker) => { (asker === 'another' ? another : own).keep(files) },
     get: (path) => own.get(path) ?? another.get(path)
   }
+}
+
+/** A file a page names whose bytes stay on disk: its path from the site's root, and the file that holds them. */
+export interface DiskFile {
+  path: string
+  /** Absolute. */
+  file: string
+}
+
+/** The names kept for the pages the developer opened: an app's packed files are an index and a part for each 32 MiB. */
+export const MAX_DISK_FILES = 256
+/** The names kept for the pages another site's page opened. */
+export const MAX_FOREIGN_DISK_FILES = 16
+
+export interface DiskStores {
+  /** The files on disk one page names, which are now the newest, kept in the store of whoever asked for the page. */
+  keep: (files: readonly DiskFile[], asker: Asker) => void
+  /** The file that holds the bytes of a path of either store, the developer's first. */
+  get: (path: string) => string | undefined
+}
+
+/** The names of one store, oldest first: past `most` the oldest goes, and never a name of the page just given. */
+function createDiskStore (most: number): { keep: (files: readonly DiskFile[]) => void, get: (path: string) => string | undefined } {
+  const held = new Map<string, string>()
+  return {
+    keep (files) {
+      for (const file of files) {
+        held.delete(file.path)
+        held.set(file.path, file.file)
+      }
+      const newest = new Set(files.map((file) => file.path))
+      for (const path of held.keys()) {
+        if (held.size <= most || newest.has(path)) break
+        held.delete(path)
+      }
+    },
+    get: (path) => held.get(path)
+  }
+}
+
+export function createDiskStores (limits: { own: number, another: number } = { own: MAX_DISK_FILES, another: MAX_FOREIGN_DISK_FILES }): DiskStores {
+  const own = createDiskStore(limits.own)
+  const another = createDiskStore(limits.another)
+  return {
+    keep: (files, asker) => { (asker === 'another' ? another : own).keep(files) },
+    get: (path) => own.get(path) ?? another.get(path)
+  }
+}
+
+/**
+ * Answers with the bytes of `file`, read from the disk as they are sent, as the file of the site at `path`: the type is the one
+ * the path's extension gives, and nothing is kept by the browser. False, with nothing written, when there is no such file now.
+ */
+export function sendDiskFile (res: ServerResponse, file: string, path: string, head: boolean): boolean {
+  let size: number
+  try {
+    const stat = statSync(file)
+    if (!stat.isFile()) return false
+    size = stat.size
+  } catch {
+    return false
+  }
+  res.writeHead(200, STATUS_CODES[200], { 'content-type': contentTypeFor(path), 'content-length': String(size), 'cache-control': 'no-store' })
+  if (head || size === 0) {
+    res.end()
+    return true
+  }
+  const stream = createReadStream(file, { start: 0, end: size - 1 })
+  stream.on('error', () => { res.destroy() })
+  res.on('close', () => { stream.destroy() })
+  stream.pipe(res)
+  return true
 }

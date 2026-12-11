@@ -3,8 +3,9 @@
 // composed from `orivon.json` and what the source needs. A project a command serves has that command started as its dev server;
 // any other is started by the adapter of its framework, with the Permissions block printed first and again when an edit changes
 // it. The proxy changes each page through one hook: the adapter's own, or the one that tells a page that imports `electron` that it
-// runs in Electron (`electron/identity-script.ts`). It says the one address to open, and ends everything on Ctrl+C, or when the
-// command's dev server ends.
+// runs in Electron (`electron/identity-script.ts`). A site whose code needs its permissions has each page wait for them as its built
+// page does: whether it waits is read from the project as it is now, and said in one line when an edit changes it. It says the one
+// address to open, and ends everything on Ctrl+C, or when the command's dev server ends.
 import { watch } from 'node:fs'
 import { sep } from 'node:path'
 import { failureFindings } from '../adapters/failure.ts'
@@ -16,6 +17,7 @@ import type { Source } from '../bundle/build-source.ts'
 import { problem, warning } from '../findings.ts'
 import { startDevProxy } from '../dev/proxy.ts'
 import type { DevProxy, PageHook } from '../dev/proxy.ts'
+import type { PageWait } from '../dev/proxy-fit.ts'
 import { startServer } from '../dev/server-process.ts'
 import type { Ended, ServerProcess, Spawner } from '../dev/server-process.ts'
 import { accepts, waitForAddress } from '../dev/wait.ts'
@@ -25,7 +27,7 @@ import type { Io } from '../main.ts'
 import type { Detection } from '../detect/types.ts'
 import { identityHook } from '../electron/identity-script.ts'
 import { detectionOf } from '../manifest/compose.ts'
-import { loadProject, makingOf, readProject } from '../project.ts'
+import { gateOf, loadProject, makingOf, readProject } from '../project.ts'
 import type { Project, Start } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
 import { isReportRow } from '../report/support.ts'
@@ -74,6 +76,15 @@ export interface SiteProject {
 function servedManifest (dir: string, detected: Detection): Source['bytes'] | undefined {
   const { project } = readProject(dir)
   return project === undefined ? undefined : sourceOf(project, detected).source?.bytes
+}
+
+/**
+ * What the pages of `project` are made to wait with when its source `waits` for its permissions (`waitsForGrant`): the mode of its
+ * visitor page. Nothing for a site that does not wait, and with `gate` off, where `build` places no visitor page either.
+ */
+function waitOf (project: Project, waits: boolean): PageWait | undefined {
+  const { mode } = gateOf(project.settings)
+  return waits && mode !== 'off' ? { mode } : undefined
 }
 
 type Outcome = { kind: 'wait', result: 'answered' | 'aborted' } | { kind: 'ended', ended: Ended }
@@ -131,10 +142,10 @@ function aborted (signal: AbortSignal): Promise<void> {
 
 /**
  * Calls `changed` once the folder of `project` has been quiet for `quietMs` after an edit, one call at a time, until the returned
- * function is called; an edit under `node_modules`, `.git`, `.orivon` or the out folder is none. Says so once when the folder
- * cannot be watched.
+ * function is called; an edit under `node_modules`, `.git`, `.orivon` or the out folder is none. Says so once, with `failed`, when
+ * the folder cannot be watched.
  */
-function watchProject (project: Project, quietMs: number, changed: () => Promise<void>, say: (line: string) => void): () => void {
+function watchProject (project: Project, quietMs: number, changed: () => Promise<void>, say: (line: string) => void, failed: (reason: string) => string = words.startWatchFailed): () => void {
   const unread = [...UNREAD_FOLDERS, project.settings.out]
   const isUnread = (name: string): boolean => unread.some((folder) => name === folder || name.startsWith(`${folder}/`))
   let timer: NodeJS.Timeout | undefined
@@ -164,7 +175,7 @@ function watchProject (project: Project, quietMs: number, changed: () => Promise
       watcher.close()
     }
   } catch (error) {
-    say(words.findingLine(warning(words.PROJECT_FILE, words.startWatchFailed((error as Error).message))))
+    say(words.findingLine(warning(words.PROJECT_FILE, failed((error as Error).message))))
     return () => undefined
   }
 }
@@ -172,8 +183,9 @@ function watchProject (project: Project, quietMs: number, changed: () => Promise
 /**
  * `start` in a project its framework serves: what the source needs said first, the project started by its adapter, the proxy put
  * in front of it with the manifest composed from the file and the source, and the one line that says where to open it. Every edit
- * is read again: the manifest served is the one the project gives now (none while its file is refused), and what the source needs
- * is said again when it changed. Holds until it is told to stop.
+ * is read again: the manifest served is the one the project gives now (none while its file is refused), what the source needs
+ * is said again when it changed, and whether the pages wait for the site's permissions is the answer of that reading, said in one
+ * line when it changed. Holds until it is told to stop.
  */
 async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevSiteOptions): Promise<number> {
   const { file, project } = site
@@ -185,15 +197,17 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
   }
   const say = (lines: readonly string[]): void => { for (const line of lines) io.out(line) }
   /** What `project` as it is now serves and says of itself. */
-  const read = async (now: Project): Promise<{ manifest: Buffer | undefined, lines: string[], detected: Detection }> => {
+  const read = async (now: Project): Promise<{ manifest: Buffer | undefined, lines: string[], detected: Detection, wait: PageWait | undefined }> => {
     const detected = await detectionOf(now)
     const source = sourceOf(now, detected)
-    return { manifest: source.source?.bytes, lines: [...siteReport(detected), ...source.findings.map(words.findingLine)], detected }
+    return { manifest: source.source?.bytes, lines: [...siteReport(detected), ...source.findings.map(words.findingLine)], detected, wait: waitOf(now, source.source?.waits === true) }
   }
   const first = await read(project)
   say(first.lines)
   if (first.manifest === undefined) return 1
   let manifest: Buffer | undefined = first.manifest
+  /** What the pages wait with, as the last reading that gave a manifest found it: a project that cannot be read keeps the answer it had. */
+  let wait = first.wait
   /** The project and what its source needs, as the last read found them: what the identity of each page is read from. */
   let current = { project, detected: first.detected }
   let said = first.lines.join('\n')
@@ -216,7 +230,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
     const wanted = options.port ?? project.settings.port
     let proxy: DevProxy
     try {
-      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) }, pages })
+      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) }, pages, wait: () => wait })
     } catch (error) {
       const failed = error as NodeJS.ErrnoException
       io.out(words.findingLine(problem(file, failed.code === 'EADDRINUSE' ? words.devPortInUse(wanted) : words.devListenFailed(wanted, failed.message))))
@@ -229,14 +243,21 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
       const loaded = loadProject(project.dir)
       if (loaded.project === undefined) {
         manifest = undefined
+        proxy.reread()
         return
       }
       const now = await read(loaded.project)
       manifest = now.manifest
       current = { project: loaded.project, detected: now.detected }
-      if (now.lines.join('\n') === said) return
-      said = now.lines.join('\n')
-      say(now.lines)
+      if (now.lines.join('\n') !== said) {
+        said = now.lines.join('\n')
+        say(now.lines)
+      }
+      if (now.manifest !== undefined) {
+        if ((now.wait === undefined) !== (wait === undefined)) io.out(now.wait === undefined ? words.startWaitsNoMore : words.startWaits)
+        wait = now.wait
+      }
+      proxy.reread()
     }, io.out))
     await aborted(ending.signal)
     return 0
@@ -276,6 +297,14 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
     io.out(words.findingLine(problem(file, words.devAddressTaken(dev.url))))
     return 1
   }
+  /** What the pages wait with, as the last reading of `orivon.json` that gave a manifest found it. */
+  let wait = waitOf(project.project, source.source.waits)
+  const waitNow = (): PageWait | undefined => {
+    const now = readProject(root).project
+    const made = now === undefined ? undefined : sourceOf(now, detected).source
+    if (now !== undefined && made !== undefined) wait = waitOf(now, made.waits)
+    return wait
+  }
   const wanted = options.port ?? settings.port
   let proxy: DevProxy
   try {
@@ -284,7 +313,8 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
       port: wanted,
       manifest: () => servedManifest(root, detected),
       log: (line) => { io.out(line) },
-      pages: identityHook(() => ({ project: project.project, detected }), shimRoot(io.env))
+      pages: identityHook(() => ({ project: project.project, detected }), shimRoot(io.env)),
+      wait: waitNow
     })
   } catch (error) {
     ending.release()
@@ -293,6 +323,14 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
     return 1
   }
   options.listening?.({ port: proxy.port })
+  // An edit of the project's file is read when the next page or the manifest is asked; the watch says when the site starts or stops to wait, and tells the pages that wait.
+  let waits = wait !== undefined
+  const unwatch = watchProject(project.project, options.quietMs ?? QUIET_MS, async () => {
+    const now = waitNow() !== undefined
+    if (now !== waits) io.out(now ? words.startWaits : words.startWaitsNoMore)
+    waits = now
+    proxy.reread()
+  }, io.out, words.startWatchFailedWait)
   let server: ServerProcess | undefined
   try {
     if (!parsed.switches.has('no-run')) {
@@ -306,6 +344,7 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
     }
     return await hold(io, project, dev, proxy, server, ending.signal, options)
   } finally {
+    unwatch()
     await proxy.close()
     await server?.stop()
     ending.release()

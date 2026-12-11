@@ -91,6 +91,7 @@ export const electronStartHttps = (command: string, address: string): string =>
 export const electronStartNoPage = (page: string, address: string, answered: number | string): string =>
   `electron.page names ${shown(page)}, and the dev server electron.start started answers ${shown(address)} ${typeof answered === 'number' ? `with ${String(answered)}` : `with nothing (${answered})`}, not with the page: name the page by the path the dev server serves it at, from the folder of the first page`
 export const electronStartChanged = 'a file the main process, the preload or a process is made from changed: they were bundled again, and the open pages reload'
+export const electronStartFilesChanged = 'a file electron.files lists changed: the files were packed again, and the open pages reload'
 
 /** The two parts whose source the app's own bundler config speaks for, as a sentence calls each. */
 const SIDE = { main: 'the main process', preload: 'the preload' } as const

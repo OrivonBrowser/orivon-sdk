@@ -1,14 +1,18 @@
 // What the proxy does to the one kind of answer it reads: an HTML page, whole, made to fit as `build` makes the pages of a site fit.
-// An answer that cannot be made to fit goes out as it came, with the finding that says why.
+// An answer that cannot be made to fit goes out as it came, with the finding that says why. A page of a site that waits for its
+// permissions is then made to wait as `build` makes it: the visitor page's two tags, marked, ahead of its first code (`waitingPage`).
 import { isUtf8 } from 'node:buffer'
 import type { IncomingHttpHeaders } from 'node:http'
 import { brotliDecompress, gunzip, inflate } from 'node:zlib'
 import type { BrotliOptions, ZlibOptions } from 'node:zlib'
 import { fitPage } from '../bundle/page.ts'
 import type { PageFile } from '../bundle/page.ts'
+import { VISITOR_SCRIPT, visitorTags } from '../bundle/visitor.ts'
 import { warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
+import type { Gate } from '../project.ts'
 import * as words from '../words.ts'
+import { RELOAD_CODE, WAIT_SCRIPT, WAIT_TAG } from './proxy-reload.ts'
 
 /**
  * The most of a page the proxy holds to fit it, as it came and as it decodes to. A page is parsed whole and costs several times its
@@ -69,4 +73,28 @@ export async function fitReceived (received: Buffer, encoding: string, path: str
   } catch (error) {
     return { kind: 'as-received', finding: warning(path, words.devProxyFitFailed(error instanceof Error ? error.message : String(error))) }
   }
+}
+
+/** What a site that waits for its permissions asks of each page: the mode its visitor page has for a browser that is not Orivon. */
+export interface PageWait {
+  mode: Exclude<Gate, 'off'>
+}
+
+/**
+ * The page `text` at `path`, as the proxy fitted it and the page hook changed it, made to wait for the site's permissions: the
+ * two tags `build` writes for such a site (`visitorTags`, the second with `data-wait="grant"`) ahead of the first thing that loads
+ * code, so ahead of what the hook placed there, as `build` places them ahead of an app's boot. Just ahead of them stand the link to
+ * the manifest, since a held page reads nothing behind the tags, and the script that reloads a waiting page (`WAIT_TAG`), the one
+ * script of the page that runs while it is held. The tags carry the gate's mode, and neither its address nor its mount: those are
+ * the published site's, and the address to open is the one the page is on. Nothing is put in `<body>`, which a framework's dev
+ * server may compare with what it renders. The findings are the ones placing the tags adds to what was said of the page already.
+ * Undefined for a page that is left as it is: one that already loads the visitor page's script, and one nothing can be placed in.
+ */
+export function waitingPage (text: string, path: string, wait: PageWait): { text: string, files: PageFile[], findings: Finding[] } | undefined {
+  const tags = (folder: string, form: Parameters<typeof visitorTags>[2]): string => `${WAIT_TAG}${visitorTags(folder, { mode: wait.mode, wait: true }, form)}`
+  const held = fitPage(text, path, { form: 'relative', aheadOfCode: tags, linkFirst: true, placedScript: VISITOR_SCRIPT, loadsSheetAndImage: true })
+  if (held.holdsPlaced === true || held.asWritten === true) return undefined
+  // A second fitting says again what the first said of the page: only what the same page says with the tags and not without them is new.
+  const said = new Set(held.findings.length === 0 ? [] : fitPage(text, path, { form: 'relative' }).findings.map((finding) => JSON.stringify(finding)))
+  return { text: held.text, files: [...held.files, { path: WAIT_SCRIPT, text: RELOAD_CODE }], findings: held.findings.filter((finding) => !said.has(JSON.stringify(finding))) }
 }

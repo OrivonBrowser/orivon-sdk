@@ -10,27 +10,34 @@
 // line is unbounded, the dev server's stops are said and counted apart for the developer's own requests and for the rest, and a request that a page
 // of another site started changes nothing the proxy says or knows of the dev server, and cannot push out the files the developer's pages named.
 // A project changes the pages it fits in one place, the page hook (`PageHook`): a fitted page goes out as the hook gives it back, and the files
-// the hook names are kept as the fitted page's are, for whoever asked, under the same bound.
+// the hook names are kept as the fitted page's are, for whoever asked, under the same bound; a file the hook leaves on disk is kept by name and
+// streamed from there (proxy-store.ts). A page of a site that waits for its permissions (`wait`, read at every page) is then made to wait as `build`
+// makes it (`waitingPage`, proxy-fit.ts), behind the hook's own tags: from the first such page on, the proxy answers the visitor page's five files, and
+// it answers the stream that tells a waiting page to load again once what the site asks for changed (`reread`).
 import { STATUS_CODES, createServer, request } from 'node:http'
 import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
 import type { LookupFunction } from 'node:net'
 import type { Duplex } from 'node:stream'
 import type { PageFile } from '../bundle/page.ts'
+import { VISITOR_FOLDER, isVisitorFile, visitorBytes } from '../bundle/visitor.ts'
 import { warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { askerOf } from '../host-guard.ts'
 import type { Asker } from '../host-guard.ts'
 import { MANIFEST_PATH } from '../site.ts'
+import { contentTypeFor } from '../synced/content-type.ts'
 import * as words from '../words.ts'
 import type { LineKind } from '../words.ts'
-import { MAX_HELD_BYTES, encodingOf, fitReceived, isDecodable, isWholePage } from './proxy-fit.ts'
+import { MAX_HELD_BYTES, encodingOf, fitReceived, isDecodable, isWholePage, waitingPage } from './proxy-fit.ts'
+import type { PageWait } from './proxy-fit.ts'
 import { hostRefusal, originRefusal, requestRefusal } from './proxy-guard.ts'
 import type { Refusal } from './proxy-guard.ts'
 import { sendBody } from './proxy-body.ts'
 import { MOST_UNREACHED, boundedLines, fileNamesShown, pageFindings, reachLines } from './proxy-log.ts'
 import { fittedHeaders, isPageRequest, passedHeaders, requestHeaders } from './proxy-headers.ts'
-import { RELOAD_EVENTS, reloadStreams } from './proxy-reload.ts'
-import { createStores } from './proxy-store.ts'
+import { RELOAD_EVENTS, WAIT_EVENTS, reloadStreams } from './proxy-reload.ts'
+import { createDiskStores, createStores, sendDiskFile } from './proxy-store.ts'
+import type { DiskFile } from './proxy-store.ts'
 import { codeOf, pipeUpgrade, refuseUpgrade } from './proxy-upgrade.ts'
 import type { Reach } from './proxy-upgrade.ts'
 import { createPool, reachUpstream } from './proxy-upstream.ts'
@@ -48,6 +55,8 @@ export interface DevProxyOptions {
   lookup?: LookupFunction
   /** What changes each page the proxy fitted before it is sent; none by default. */
   pages?: PageHook
+  /** Whether the site waits for its permissions, read at every page: what its pages are made to wait with, or nothing for a site that does not wait. No page waits by default. */
+  wait?: () => PageWait | undefined
 }
 
 /** A page as the hook gives it back. */
@@ -57,6 +66,8 @@ export interface ChangedPage {
   files: PageFile[]
   /** What to say about the page, as the proxy says what fitting it found. */
   findings: Finding[]
+  /** The files the page names whose bytes stay on disk, each with its path from the site's root: the proxy keeps the names and streams each file when it is asked. */
+  disk?: DiskFile[]
 }
 
 export interface PageHook {
@@ -74,6 +85,8 @@ export interface DevProxy {
   port: number
   /** Tells the proxy where the dev server was found: every new connection to it tries that loopback address first, whatever an answer taught before. Any other address changes nothing. */
   found: (address: string) => void
+  /** Tells the proxy that the project was read again: when the manifest it serves or whether the site waits changed since it was last told, every page that waits for the site's permissions loads again. */
+  reread: () => void
   /** Ends the listener, every connection and every piped upgrade; the port is free again when it settles. */
   close: () => Promise<void>
 }
@@ -140,6 +153,19 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   /** The port the browser reaches the proxy at, known once it listens. */
   let ownPort = options.port
   const stores = createStores()
+  const disks = createDiskStores()
+  /** The stream of the pages that wait for the site's permissions, and what the site asked for when they were last told: the manifest and how it waits. */
+  const waits = options.wait === undefined ? undefined : reloadStreams()
+  const asked = (): string => {
+    try {
+      return `${options.wait?.()?.mode ?? ''} ${options.manifest()?.toString('base64') ?? ''}`
+    } catch {
+      return ''
+    }
+  }
+  let asks = waits === undefined ? '' : asked()
+  /** Whether a page went out with the visitor page's tags: from then on the proxy answers the visitor page's files. */
+  let holds = false
   /** The reload stream of a hook whose pages change by themselves, and the way to stop hearing from it. */
   const reloads = options.pages?.watch === undefined ? undefined : reloadStreams()
   const unwatch = options.pages?.watch?.(() => { reloads?.changed() })
@@ -169,16 +195,30 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   const quiet: Reach = { answered: () => undefined, failed: () => undefined }
   const reachFor = (asker: Asker): Reach => (asker === 'another' ? quiet : reaches[asker])
 
-  /** What the page hook gives back for a page the proxy fitted, with what fitting it made; the page as fitted, with why, when the hook throws. */
-  function changed (body: Buffer, files: readonly PageFile[], found: readonly Finding[], path: string): { body: Buffer, files: PageFile[], findings: Finding[] } {
-    const hook = options.pages
-    if (hook === undefined) return { body, files: [...files], findings: [...found] }
+  /**
+   * What the page hook gives back for a page the proxy fitted, with what fitting it made, and then made to wait where the site waits for its
+   * permissions; the page as it was before the step that throws, with why.
+   */
+  function changed (body: Buffer, files: readonly PageFile[], found: readonly Finding[], path: string): { body: Buffer, files: PageFile[], findings: Finding[], disk: DiskFile[] } {
+    let sent = { body, files: [...files], findings: [...found], disk: [] as DiskFile[] }
+    const failed = (error: unknown): void => { sent.findings.push(warning(path, words.devProxyFitFailed(error instanceof Error ? error.message : String(error)))) }
     try {
-      const page = hook.change(body.toString('utf8'), path)
-      return { body: Buffer.from(page.text, 'utf8'), files: [...files, ...page.files], findings: [...found, ...page.findings] }
+      const page = options.pages?.change(body.toString('utf8'), path)
+      if (page !== undefined) sent = { body: Buffer.from(page.text, 'utf8'), files: [...files, ...page.files], findings: [...found, ...page.findings], disk: page.disk ?? [] }
     } catch (error) {
-      return { body, files: [...files], findings: [...found, warning(path, words.devProxyFitFailed(error instanceof Error ? error.message : String(error)))] }
+      failed(error)
     }
+    try {
+      const wait = options.wait?.()
+      const held = wait === undefined ? undefined : waitingPage(sent.body.toString('utf8'), path, wait)
+      if (held !== undefined) {
+        holds = true
+        sent = { ...sent, body: Buffer.from(held.text, 'utf8'), files: [...sent.files, ...held.files], findings: [...sent.findings, ...held.findings] }
+      }
+    } catch (error) {
+      failed(error)
+    }
+    return sent
   }
 
   function answerManifest (req: IncomingMessage, res: ServerResponse): void {
@@ -306,6 +346,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
           }
           const sent = changed(fitted.body, fitted.files, fitted.findings, pagePath)
           stores.keep(sent.files, asker)
+          disks.keep(sent.disk, asker)
           say(...sent.findings.map((finding) => fileNamesShown(finding, sent.files)))
           if (writeHead(up, status, fittedHeaders(up.rawHeaders, sent.body.length))) res.end(sent.body)
         }).catch(fail)
@@ -387,10 +428,16 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
         reloads.open(res, req.method === 'HEAD')
         return
       }
-      const path = decoded(pathname)
-      const file = reading && path !== undefined ? stores.get(path.replace(/^\//, '')) : undefined
+      if (reading && waits !== undefined && pathname === `/${WAIT_EVENTS}` && askerOf(req.rawHeaders) !== 'another') {
+        waits.open(res, req.method === 'HEAD')
+        return
+      }
+      const path = reading ? decoded(pathname)?.replace(/^\//, '') : undefined
+      const file = path === undefined ? undefined : stores.get(path)
+      const onDisk = path === undefined ? undefined : disks.get(path)
       if (file !== undefined) sendText(res, 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }, file, req.method === 'HEAD')
-      else forward(req, res, pathname)
+      else if (path !== undefined && holds && isVisitorFile(path)) sendText(res, 200, { 'content-type': contentTypeFor(path), 'cache-control': 'no-store' }, visitorBytes(path.slice(VISITOR_FOLDER.length + 1)), req.method === 'HEAD')
+      else if (path === undefined || onDisk === undefined || !sendDiskFile(res, onDisk, path, req.method === 'HEAD')) forward(req, res, pathname)
     } catch (error) {
       if (res.headersSent) res.destroy()
       else sendText(res, 500, { 'content-type': 'text/plain; charset=utf-8' }, words.devProxyFailed(error instanceof Error ? error.message : String(error)))
@@ -426,9 +473,15 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   return {
     port: typeof address === 'object' && address !== null ? address.port : options.port,
     found: upstream.found,
+    reread: () => {
+      const now = waits === undefined ? '' : asked()
+      if (now !== asks) waits?.changed()
+      asks = now
+    },
     close: () => closing ??= new Promise<void>((done) => {
       unwatch?.()
       reloads?.close()
+      waits?.close()
       for (const socket of piped) socket.destroy()
       pool.destroy()
       server.close(() => { done() })

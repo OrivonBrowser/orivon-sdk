@@ -13,6 +13,7 @@ import { IDENTITY_ATTRIBUTES } from '../packages/sdk/src/electron/identity-scrip
 import { HELD_KIND, HELD_TYPE } from '../packages/sdk/src/electron/page-hold.ts'
 import { DEFAULT_SETTINGS, GATES, parseProjectText } from '../packages/sdk/src/project.ts'
 import { DEFAULTS } from '../packages/sdk/src/project-settings.ts'
+import { MAX_DISK_FILES } from '../packages/sdk/src/dev/proxy-store.ts'
 import { GRACE_MS } from '../packages/sdk/src/dev/server-process.ts'
 import { NOTICE_MS } from '../packages/sdk/src/dev/wait.ts'
 import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL } from '../packages/sdk/src/git-address.ts'
@@ -295,6 +296,8 @@ describe('site-electron.md', () => {
     expect(text).toContain('(site-electron.md)')
     expect(text).toContain(words.electronChanged)
     expect(text).toContain(words.electronStartChanged)
+    expect(text).toContain(`\`${words.electronStartFilesChanged}\``)
+    expect(text).toContain(`the proxy keeps ${String(MAX_DISK_FILES)} such names`)
     expect(Buffer.byteLength(text)).toBeLessThanOrEqual(12288)
   })
 

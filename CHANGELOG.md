@@ -14,6 +14,18 @@ All notable changes to this repository are recorded here. The format follows
   Next.js 16.5 and later where the configuration has none. A folder of pages ships a bundled script without the files it was made from. No `.gz` or
   `.br` file is shipped (an Electron app's files aside): one beside its plain file is counted in a warning, one alone is named.
   `docs/site-publishing.md` has the section.
+- `orivon-sdk start` makes each page of a site whose code needs its permissions wait for them as its built page does. Where the manifest declares a
+  capability or the source imports a Node module or `electron` (`waitsForGrant`, as `build` reads it) and `gate` is not `off`, the proxy places the
+  visitor page's two tags, the second with `data-wait="grant"`, ahead of the first code of each page it sends, behind the link to the manifest: ahead
+  of a dev server's client script, of an Electron app's boot and of every script of the site, so in Orivon none of them runs before the person has
+  answered. The tags carry the gate's mode and neither `address` nor `mount`, and nothing is put in `<body>`. The proxy answers the five files of
+  `orivon-gate/` once a page carries the tags. One script runs while a page is held, the one a page `start` serves reloads by, at
+  `orivon-start/wait/reload.js`: its stream tells the page to load again when the manifest `start` serves, or whether the site waits, changed. Whether
+  a site waits is read at every page from the project as it is now, and `start` says in one line when an edit makes the site wait or ends that.
+- An Electron app served by its own dev server (`electron.start`) is given the files `electron.files` lists: `start` packs them as `build` does and
+  names their index in the boot's config, and the proxy answers the index, the parts and a `sqlite3.wasm` beside a bundle from the state folder, byte
+  for byte, with the type each name gives (`DiskFile`, `proxy-store.ts`: it keeps 256 names for the developer's pages and 16 for a page another site
+  opened, and no bytes). An edit of a listed file packs them again and reloads the open pages.
 - `window.orivon` is typed with the five members the synced Orivon adds: `getStandards()`, `resolve(domain)` (records of `ResolvedRecord`),
   `askCrypto()`, `askAddress(standards)` and `askAddresses(standards)` (addresses as `SharedAddress`). Detection gives `orivon.getStandards()`
   the `integrations.list` row and the page's `fetch()` of an `ipfs://` or `ipns://` address the `fetch` row, as the browser holds them; the

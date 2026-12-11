@@ -34,9 +34,10 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     const boot = bootOf(held)
     expect(boot).not.toBe('none')
     const tags = [...held.matchAll(/<script\b[^>]*>/g)].map((found) => found[0])
-    expect(`${tags[0] ?? ''}</script>`, 'the reload script, then the boot, ahead of every script of the page').toBe(RELOAD_TAG)
-    expect(tags[1]).toMatch(BOOT_TAG)
-    expect(tags.slice(2).every((tag) => tag.includes(`type="${HELD_TYPE}"`)), tags.join(' ')).toBe(true)
+    expect(tags.slice(0, 3), 'an app waits for its permissions: the visitor page\'s tags stand first, as build places them, behind the script that reloads a waiting page').toEqual(['<script src="/orivon-start/wait/reload.js">', '<script src="orivon-gate/core.js">', '<script src="orivon-gate/gate.js" data-wait="grant">'])
+    expect(`${tags[3] ?? ''}</script>`, 'the reload script, then the boot, ahead of every script of the page').toBe(RELOAD_TAG)
+    expect(tags[4]).toMatch(BOOT_TAG)
+    expect(tags.slice(5).every((tag) => tag.includes(`type="${HELD_TYPE}"`)), tags.join(' ')).toBe(true)
     for (const kind of ['classic', 'module']) expect(held).toContain(`<script type="${HELD_TYPE}" ${HELD_KIND}="${kind}" src="${kind}.js"></script>`)
 
     const config = configOf((await ask(port, `/${boot}`)).text())
