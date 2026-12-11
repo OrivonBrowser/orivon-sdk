@@ -1,6 +1,10 @@
 // The Node and Electron support report: each use read against the shim's table, the line each kind of use prints, the order
 // and padding of the block, and the page's own block, byte for byte, from the page's four calls.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { scanSource } from '../src/detect/scan.ts'
 import type { Use } from '../src/detect/types.ts'
 import { isReportRow, supportReport } from '../src/report/support.ts'
 import { readSupportTable } from '../src/report/read-table.ts'
@@ -164,6 +168,40 @@ describe('the Electron half of the table', () => {
       '≠ different electron.Tray src/a.ts:7'
     ])
     expect(rows.find((cells) => cells[1] === 'electron.protocol.handle')?.[3]).toBe('does nothing: imagecache:// is not served')
+  })
+
+  it('names a member of @electron/remote/main under that module, and a member @electron/remote adds to electron under electron\'s remote row', () => {
+    const remote = table([
+      electron('electron', [row('different', ['remote'], 'the electron module itself')]),
+      electron('@electron/remote/main', [row('different', ['initialize'], 'does nothing: main and the page run in one realm'), row('different', ['enable'], 'does nothing: main and the page run in one realm')])
+    ])
+    expect(rowsOf(supportReport([
+      use('@electron/remote/main', 'initialize', { line: 1 }),
+      use('@electron/remote/main', 'enable', { line: 2 }),
+      use('@electron/remote/main', 'isInitialized', { line: 3 }),
+      use('@electron/remote/main', null, { line: 4 }),
+      use('electron', 'getCurrentWindow', { line: 5 }),
+      use('electron', 'getCurrentWebContents', { line: 6 }),
+      use('electron', 'getBuiltin', { line: 7 })
+    ], remote))).toEqual([
+      ['≠ different', '@electron/remote/main.enable', 'src/a.ts:2', 'does nothing: main and the page run in one realm'],
+      ['≠ different', '@electron/remote/main.initialize', 'src/a.ts:1', 'does nothing: main and the page run in one realm'],
+      ['≠ different', 'electron.remote', 'src/a.ts:5', 'the electron module itself'],
+      ['≠ different', 'electron.remote', 'src/a.ts:6', 'the electron module itself'],
+      ['? unknown', '@electron/remote/main.isInitialized', 'src/a.ts:3', 'the support table for Electron 44 has no row for it'],
+      ['? unknown', 'electron.getBuiltin', 'src/a.ts:7', 'the support table for Electron 44 has no row for it']
+    ])
+    expect(supportReport([use('@electron/remote/main', 'initialize')], NODE)).toEqual([])
+  })
+
+  it('prints no unknown line for the main process init --desktop writes, against the shim\'s own table', (context) => {
+    const read = readSupportTable()
+    if ('finding' in read) return context.skip(read.finding.what)
+    const file = join(REPO_ROOT, 'templates/web3site-react/desktop/main.cjs')
+    const uses = scanSource(readFileSync(file, 'utf8'), file).uses.map((one): Use => ({ ...one, file: 'main.cjs', own: true, package: null, role: 'main' }))
+    const lines = rowsOf(supportReport(uses, read.table))
+    expect(lines.filter((cells) => cells[0] === '? unknown')).toEqual([])
+    expect(lines.map((cells) => cells[1])).toEqual(expect.arrayContaining(['@electron/remote/main.initialize', '@electron/remote/main.enable']))
   })
 
   it('prints an export the table lists as missing, and a member or an export it has no row for', () => {

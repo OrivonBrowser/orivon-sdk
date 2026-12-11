@@ -3,7 +3,9 @@
 // reads it, the arguments of a call as the literals they fold to (with a note where one does not fold), and each `<webview>`
 // tag. The page's APIs are `fetch`, `navigator` and `orivon`, reached as globals or through `window`. It also lists the other
 // modules the file loads, for the crawl to follow. Where the text holds a template's expressions, a name there is read as
-// the template reads it (`TemplateNames`). A static read: a computed key, a require of a variable or a module passed in as a
+// the template reads it (`TemplateNames`). A server or a socket the code makes is followed through the names that hold it and
+// through a property the file assigns it to (`held.ts`); `a || made` and `a ?? made` stand for the object made there, the one
+// the code opens where it is given none. A static read: a computed key, a require of a variable or a module passed in as a
 // parameter is not seen.
 import { builtinModules } from 'node:module'
 import ts from 'typescript'
@@ -11,6 +13,8 @@ import { noteOf } from './args.ts'
 import type { ArgNote, NoteContext, UseNotes } from './args.ts'
 import { folded, inner, keyOf } from './fold.ts'
 import type { FoldContext } from './fold.ts'
+import { chainKey, heldIn, isChain } from './held.ts'
+import type { Chain } from './held.ts'
 import { scopesOf } from './scope.ts'
 import { parseSource } from './source.ts'
 import { inLargerString, isString, jsxTag, stringTags } from './tags.ts'
@@ -69,7 +73,9 @@ interface Ref { specifier: string | null, path: readonly string[], made: boolean
 
 const NODE_BUILTINS = new Set(builtinModules.map((name) => name.replace(/^node:/, '')))
 const PROMISES = new Set(['fs', 'dns', 'stream', 'timers', 'readline'])
-const ELECTRON = /^(?:electron(?:\/(?:main|renderer|common|utility))?|@electron\/remote(?:\/.*)?)$/
+const ELECTRON = /^(?:electron(?:\/(?:main|renderer|common|utility))?|@electron\/remote(?:\/(?!main$).*)?)$/
+/** The main side of `@electron/remote`, which is a module of its own: what it holds is not `electron`'s. */
+export const REMOTE_MAIN = '@electron/remote/main'
 const MEMBER_DEPTH = 4
 const MAX_DEPTH = 32
 /** The page's global objects, and the globals of the page read as uses. */
@@ -97,9 +103,13 @@ const MADE: Readonly<Record<string, string>> = {
   'dgram.Socket': 'Socket'
 }
 
-/** The module a use names for a specifier: Node's without `node:` (`fs`, `fs/promises`), `electron` for each of Electron's, undefined for anything else. */
+/**
+ * The module a use names for a specifier: Node's without `node:` (`fs`, `fs/promises`), `electron` for each of Electron's and
+ * for `@electron/remote`, `@electron/remote/main` as it is, undefined for anything else.
+ */
 export function moduleOf (specifier: string, packages: PackageNames): string | undefined {
   if (specifier.startsWith('node:')) return specifier.slice('node:'.length)
+  if (specifier === REMOTE_MAIN) return REMOTE_MAIN
   if (ELECTRON.test(specifier)) return 'electron'
   return NODE_BUILTINS.has(specifier) && !specifier.startsWith('_') && !packages.has(specifier) ? specifier : undefined
 }
@@ -122,17 +132,6 @@ function memberOf (module: string, ref: Ref): { module: string, member: string }
   if (ref.made) return { module, member: `${first}.${second ?? ''}` }
   if (first === 'promises' && second !== undefined && PROMISES.has(module)) return { module: `${module}/promises`, member: second }
   return { module, member: first }
-}
-
-type Chain = ts.PropertyAccessExpression | ts.ElementAccessExpression
-
-const isChain = (node: ts.Node): node is Chain => ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)
-
-/** The member a chain reads: its name, or a key written as a string. */
-function chainKey (chain: Chain): string | undefined {
-  if (ts.isPropertyAccessExpression(chain)) return keyOf(chain.name)
-  const key = inner(chain.argumentExpression, false)
-  return ts.isStringLiteral(key) || ts.isNoSubstitutionTemplateLiteral(key) ? key.text : undefined
 }
 
 /**
@@ -175,6 +174,12 @@ function readAsValue (name: ts.Identifier): boolean {
   return !ts.isExportSpecifier(parent) && !ts.isQualifiedName(parent)
 }
 
+/** Whether `node` empties what it is put in: `null`, `undefined` or `void 0`. */
+function empties (node: ts.Expression): boolean {
+  const at = inner(node, false)
+  return at.kind === ts.SyntaxKind.NullKeyword || ts.isVoidExpression(at) || (ts.isIdentifier(at) && at.text === 'undefined')
+}
+
 /** Whether `node` is written inside a type, which the build erases. */
 function inType (node: ts.Node): boolean {
   for (let at = node.parent; !ts.isSourceFile(at); at = at.parent) if (ts.isTypeNode(at) && !ts.isExpressionWithTypeArguments(at)) return true
@@ -193,6 +198,9 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   const declared = new Map<ts.Node, Ref | null>()
   /** The first value assigned to a variable declared with none. */
   const assigned = new Map<ts.Node, ts.Expression>()
+  const held = heldIn(tree, scopes)
+  /** What a property holds, by the values the file puts there: `null` while it is read. */
+  const heldRefs = new Map<readonly ts.Expression[], Ref | null>()
 
   const placeAt = (position: number): { line: number, column: number } => {
     const { line, character } = tree.getLineAndCharacterOfPosition(position)
@@ -262,12 +270,39 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
       if (GLOBAL_OBJECTS.has(at.text)) return { specifier: null, path: [], made: false }
       return PAGE_GLOBALS.has(at.text) ? { specifier: null, path: [at.text], made: false } : undefined
     }
+    if (ts.isBinaryExpression(at) && (at.operatorToken.kind === ts.SyntaxKind.BarBarToken || at.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)) {
+      const made = refOf(at.right, depth + 1)
+      return made?.made === true ? made : undefined
+    }
     if (isChain(at)) {
       const base = refOf(at.expression, depth + 1)
       const key = chainKey(at)
-      return base === undefined || key === undefined ? undefined : { ...base, path: [...base.path, key] }
+      if (base === undefined) return heldRef(at, depth)
+      return key === undefined ? undefined : { ...base, path: [...base.path, key] }
     }
     return undefined
+  }
+
+  /** The object a property holds: the one made object that every value the file puts there is, where one empties it aside. */
+  const heldRef = (chain: Chain, depth: number): Ref | undefined => {
+    const values = held.valuesAt(chain)
+    if (values.length === 0) return undefined
+    const known = heldRefs.get(values)
+    if (known !== undefined) return known ?? undefined
+    heldRefs.set(values, null)
+    let found: Ref | undefined
+    for (const value of values) {
+      if (empties(value)) continue
+      const ref = refOf(value, depth + 1)
+      const same = found === undefined || (ref?.specifier === found.specifier && ref.path.join('.') === found.path.join('.'))
+      if (ref?.made !== true || !same) {
+        found = undefined
+        break
+      }
+      found = ref
+    }
+    heldRefs.set(values, found ?? null)
+    return found
   }
 
   const fromDeclaration = (declaration: ts.Node, depth: number): Ref | undefined => {

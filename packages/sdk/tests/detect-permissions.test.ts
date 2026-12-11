@@ -52,18 +52,11 @@ describe('the permission rules', () => {
     expect(found.capabilities.net?.tcp).toEqual({ listen: { local: ['8080', '8081', '9090'] } })
   })
 
-  it('warn with the file and line of a listen whose port the code does not write, and declare nothing for it', () => {
-    const found = permissionsOf([
-      listen([null], 7, 'main.js', 'net'),
-      listen([], 8, 'main.js'),
-      listen([0], 9, 'main.js'),
-      listen([70000], 10, 'main.js'),
-      listen(['/tmp/socket'], 11, 'main.js'),
-      listen([{ host: '127.0.0.1' }], 12, 'main.js')
-    ])
+  it('warn with the file and line of a listen whose port the code does not write, or writes outside the ports there are, and declare nothing for it', () => {
+    const found = permissionsOf([listen([null], 7, 'main.js', 'net'), listen([70000], 10, 'main.js'), listen([{ port: null, host: '127.0.0.1' }], 12, 'main.js')])
     expect(found.rows).toEqual([])
     expect(found.capabilities).toEqual({})
-    expect(found.warnings).toEqual([7, 8, 9, 10, 11, 12].map((line) => ({ kind: 'port', text: words.warnPort('net.tcp.listen.local', '<port>'), file: 'main.js', line })))
+    expect(found.warnings).toEqual([7, 10, 12].map((line) => ({ kind: 'port', text: words.warnPort('net.tcp.listen.local', '<port>'), file: 'main.js', line })))
   })
 
   it('merge the capabilities of every rule into one manifest shape', () => {
@@ -154,7 +147,7 @@ describe('a connection', () => {
 })
 
 describe('a server and a socket', () => {
-  it('are always declared under local, and warn when they listen on a host the network reaches', () => {
+  it('are always declared under local, and warn when they listen on a host the network reaches; one other address is no row', () => {
     const found = read([
       listen([8080, '0.0.0.0'], 1, 'main.js'),
       listen([{ port: 8081, host: '192.168.1.20' }], 2, 'main.js', 'net'),
@@ -164,11 +157,12 @@ describe('a server and a socket', () => {
       call('dgram', 'Socket.bind', [{ port: 6882, address: '127.0.0.1' }], 6)
     ])
     expect(found.rows.map((row) => row.split(' ').slice(0, 2).join(' '))).toEqual([
-      'net.tcp.listen.local 8080', 'net.tcp.listen.local 8081', 'net.tcp.listen.local 8082', 'net.tcp.listen.local 8083', 'net.udp.bind.local 6881', 'net.udp.bind.local 6882'
+      'net.tcp.listen.local 8080', 'net.tcp.listen.local 8082', 'net.tcp.listen.local 8083', 'net.udp.bind.local 6881', 'net.udp.bind.local 6882'
     ])
     expect(found.warnings).toEqual(['network-reach main.js:1', 'network-reach main.js:2', 'network-reach main.js:5'])
     expect(permissionsOf([listen([8080, '0.0.0.0'], 1, 'main.js')]).warnings[0]?.text).toBe(words.warnNetworkReach('0.0.0.0', 'net.tcp.listen', '8080'))
-    expect(found.capabilities).toEqual({ net: { tcp: { listen: { local: ['8080', '8081', '8082', '8083'] } }, udp: { bind: { local: ['6881', '6882'] } } } })
+    expect(permissionsOf([listen([{ port: 8081, host: '192.168.1.20' }], 2, 'main.js')]).warnings[0]?.text).toBe(words.warnOneHost('192.168.1.20', 'net.tcp.listen', '8081'))
+    expect(found.capabilities).toEqual({ net: { tcp: { listen: { local: ['8080', '8082', '8083'] } }, udp: { bind: { local: ['6881', '6882'] } } } })
   })
 
   it('send datagrams to the host and port of each form of send and of connect, and to localhost when no host is written', () => {
@@ -281,5 +275,26 @@ describe('the Permissions block', () => {
       '  ✕ unsupported   electron.globalShortcut',
       '  ◐ partial       fs.readFileSync'
     ])
+  })
+})
+
+describe('the words of a warning', () => {
+  it('name a key as the Permissions block and Orivon\'s refusal write it, and say it goes under capabilities in orivon.json', () => {
+    const texts = [
+      words.warnHost('net.tcp.connect', '*:6667'),
+      words.warnPort('net.tcp.listen.local', '<port>'),
+      words.warnBuiltAddress('net.udp.bind.local'),
+      words.warnNetworkReach('0.0.0.0', 'net.udp.bind', '6771'),
+      words.warnNetworkReach(null, 'net.tcp.listen', '8080'),
+      words.warnOneHost('192.168.1.20', 'net.tcp.listen', '8080'),
+      words.WARN_WEBVIEW,
+      words.WARN_QUOTA
+    ]
+    for (const text of texts) {
+      expect(text).not.toMatch(/capabilities\.\w/)
+      expect(text).toMatch(/ under capabilities in orivon\.json\b/)
+    }
+    expect(words.warnPort('net.tcp.listen.local', '<port>')).toContain('add it to net.tcp.listen.local under capabilities in orivon.json')
+    expect(words.warnNetworkReach('0.0.0.0', 'net.udp.bind', '6771')).toContain('add "6771" to net.udp.bind.network under capabilities in orivon.json')
   })
 })

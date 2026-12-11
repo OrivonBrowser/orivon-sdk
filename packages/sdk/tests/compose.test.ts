@@ -100,6 +100,14 @@ describe('the capabilities', () => {
     expect(composeManifest(projectOf({}), detected).problems).toEqual([])
   })
 
+  it('cover a range detection declares, for a port Orivon picks, with a range written in orivon.json that holds it whole', () => {
+    const detected = detection({ net: { udp: { bind: { local: ['49152-65535'] } } } }, [row('net.udp.bind.local', '49152-65535', 9)])
+    const left = (written: string[]): string[] => composeManifest(projectOf({ capabilities: { net: { udp: { bind: { local: written } } } } }), detected).problems.map((found) => found.file)
+    expect(left(['6771', '1024-65535'])).toEqual([])
+    expect(left(['49152-65535'])).toEqual([])
+    expect(left(['50000-65535'])).toEqual(['src/App.tsx:9'])
+  })
+
   it('must hold fs for an Electron app, whose main process starts only once it may keep files: left out, that is a problem and no warning', () => {
     const electron = { main: 'main.js', page: 'index.html' }
     const detected = detection({ fs: {} }, [{ permission: 'fs', value: null, reads: words.READS_FS, file: 'orivon.json', line: 1 }])

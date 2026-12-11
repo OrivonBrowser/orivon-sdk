@@ -81,6 +81,28 @@ describe('a use and where it is written', () => {
       { module: 'electron', member: 'dialog.showOpenDialog', args: [{ properties: ['openFile'] }], line: 4, column: 8 }
     ])
   })
+  it('names the main side of @electron/remote as a module of its own, and the rest of @electron/remote as electron', () => {
+    const text = [
+      "const remoteMain = require('@electron/remote/main')",
+      "import { enable } from '@electron/remote/main'",
+      "import { getCurrentWindow, dialog } from '@electron/remote'",
+      "require('@electron/remote/main').initialize()",
+      'remoteMain.enable(getCurrentWindow().webContents)',
+      "dialog.showOpenDialog({ properties: ['openFile'] })",
+      'enable(null)'
+    ].join('\n')
+    expect(usesOf(text).map((use) => `${use.module} ${use.member ?? ''} ${String(use.line)}`)).toEqual([
+      '@electron/remote/main  1',
+      '@electron/remote/main  2',
+      'electron  3',
+      '@electron/remote/main  4',
+      '@electron/remote/main initialize 4',
+      '@electron/remote/main enable 5',
+      'electron getCurrentWindow 5',
+      'electron dialog.showOpenDialog 6',
+      '@electron/remote/main enable 7'
+    ])
+  })
 })
 
 describe('every way code loads a module', () => {

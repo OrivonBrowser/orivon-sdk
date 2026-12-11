@@ -43,12 +43,20 @@ export function atPath (path: string, value: unknown): Capabilities {
   return path.split('.').reduceRight<unknown>((inside, key) => ({ [key]: inside }), value) as Capabilities
 }
 
-const byNumber = (a: string, b: string): number => Number(a) - Number(b)
+/** The ends of a port or a range of ports, `6881` or `6881-6889`. */
+const endsOf = (value: string): [number, number] => {
+  const [low = '', high = low] = value.split('-')
+  return [Number(low), Number(high)]
+}
+const byPort = (a: string, b: string): number => {
+  const [[lowA, highA], [lowB, highB]] = [endsOf(a), endsOf(b)]
+  return lowA - lowB || highA - highB
+}
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
-/** The values asked for, as one list at `path`: ports by number, anything else by its text. */
-export const declareList = (path: string, order: 'number' | 'text' = 'text') => (asked: readonly Asked[]): Capabilities =>
-  atPath(path, [...new Set(asked.map((one) => one.value).filter((value) => value !== null))].sort(order === 'number' ? byNumber : byText))
+/** The values asked for, as one list at `path`: ports and ranges of ports by their first port, anything else by its text. */
+export const declareList = (path: string, order: 'port' | 'text' = 'text') => (asked: readonly Asked[]): Capabilities =>
+  atPath(path, [...new Set(asked.map((one) => one.value).filter((value) => value !== null))].sort(order === 'port' ? byPort : byText))
 
 type Tree = Record<string, unknown>
 

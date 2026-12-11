@@ -43,16 +43,24 @@ function at (capabilities: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((node, key) => (isFields(node) ? node[key] : undefined), capabilities)
 }
 
-/** Whether `list` names `value`: as written, as a `host:port` pattern that covers the server, or as a port or a range that holds the port. */
+/** The ends of a port or a range of ports as a list writes one, or undefined for anything else. */
+function portsOf (item: unknown): [number, number] | undefined {
+  const range = typeof item === 'string' ? /^(\d+)(?:-(\d+))?$/.exec(item) : null
+  return range === null ? undefined : [Number(range[1]), Number(range[2] ?? range[1])]
+}
+
+/** Whether `list` names `value`: as written, as a `host:port` pattern that covers the server, or as a port or a range that holds the port or the range whole. */
 function names (list: readonly unknown[], value: string): boolean {
   if (list.includes(value)) return true
   const split = value.lastIndexOf(':')
-  const port = Number(split < 0 ? value : value.slice(split + 1))
-  if (!Number.isInteger(port)) return false
-  if (split > 0) return declares(list, { name: value, host: value.slice(0, split).toLowerCase(), port })
-  return list.some((item) => {
-    const range = typeof item === 'string' ? /^(\d+)(?:-(\d+))?$/.exec(item) : null
-    return range !== null && port >= Number(range[1]) && port <= Number(range[2] ?? range[1])
+  if (split > 0) {
+    const port = Number(value.slice(split + 1))
+    return Number.isInteger(port) && declares(list, { name: value, host: value.slice(0, split).toLowerCase(), port })
+  }
+  const asked = portsOf(value)
+  return asked !== undefined && list.some((item) => {
+    const held = portsOf(item)
+    return held !== undefined && asked[0] >= held[0] && asked[1] <= held[1]
   })
 }
 
