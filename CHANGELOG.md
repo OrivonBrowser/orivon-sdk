@@ -475,6 +475,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A search `url` is held to the synced Orivon's own rule for it (`searchUrlRejection`, `rules/search.ts`) instead of the https rule: `https`
+  or a scheme of a protocol's grammar that the browser does not keep, the query `%s` exactly once and never in the host, no user name or
+  password, a host, at most 2048 characters, each reason in the browser's words. `check` also refuses a search `keyword` that is not 1 to 20
+  letters, digits, `.`, `_` or `-`, which the browser skips. The sync records the length, the scheme grammar and the keyword grammar in
+  `searchUrlRule`; against an Orivon synced before them a `url` is an https address with `%s` once, as before.
 - `check` reads an integration's own `capabilities`, which the synced Orivon gives every type: the member is held to the keys a site's
   `capabilities` may hold, an `account` or a `crypto` that declares `net`, `fetch` or `web` is refused, an `account` that asks for the
   microphone or the screen is refused, and a `library` that declares `uses`, `capabilities` or `background` is refused, each in the browser's

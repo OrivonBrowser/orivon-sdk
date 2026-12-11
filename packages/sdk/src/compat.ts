@@ -50,7 +50,7 @@ export interface CompatEntry {
   /** The longest address the manifest reader accepts where it asks for an https: URL, whose other rules the SDK reproduces; an entry synced before the field existed leaves the rule off. */
   httpsUrlRule?: { maxLength: number }
   /** The placeholder a search entry's `url` carries exactly once; an entry synced before the field existed leaves the rule off. */
-  searchUrlRule?: { placeholder: string }
+  searchUrlRule?: { placeholder: string, maxLength?: number, scheme?: string, keyword?: string }
   /** What a data-gathering entry's `endpoint` is when its `records` hold one of `records`: it matches `pattern` (a server alone), and names a port only on a host of `localHosts`; an entry synced before the field existed leaves the rule off. */
   endpointOriginRule?: { pattern: string, records: string[], localHosts: string[] }
   /** Whether the manifest root's `support.issues` is held to the https rule; an entry synced before the field existed leaves the rule off. */

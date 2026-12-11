@@ -8,6 +8,7 @@ import ts from 'typescript'
 import { constNumber, importsFrom } from './compat-data-rules.ts'
 import { functionStatements, readerOf, readersOf, sameStatements } from './compat-manifest-rules.ts'
 import { INTEGRATION_TYPES_SOURCE, PROTOCOL_SOURCE, regexPattern } from './compat-sources.ts'
+import type { SourceText } from './compat-contracts.ts'
 import { fail, normalized, parseSource } from './ts-source.ts'
 
 export interface SearchUrlRule {
@@ -17,6 +18,8 @@ export interface SearchUrlRule {
   maxLength: number
   /** The grammar a scheme other than `https` must match (`SCHEME`), before the browser asks whether it keeps that scheme for itself. */
   scheme: string
+  /** The grammar of a `keyword` (`SEARCH_KEYWORD_PATTERN` in the contracts), whose length `INTEGRATION_LIMITS.keywordLength` bounds. */
+  keyword: string
 }
 
 const SEARCH_READER = "(raw, path) => compact({ url: searchUrl(raw, path), suggest: httpsUrl(raw, path, 'suggest'), keyword: searchKeyword(raw, path), mode: searchMode(raw, path) })"
@@ -54,13 +57,19 @@ function rejectionStatements (placeholder: string): string[] {
   ]
 }
 
+/** `SEARCH_KEYWORD_PATTERN` as the contracts file that declares it writes it. */
+function keywordPattern (contracts: readonly SourceText[]): string {
+  const file = contracts.find((candidate) => /\bconst SEARCH_KEYWORD_PATTERN\b/.test(candidate.text))
+  return file === undefined ? fail('packages/contracts/src', 'no contracts file declares `const SEARCH_KEYWORD_PATTERN`') : regexPattern(file.text, file.path, 'SEARCH_KEYWORD_PATTERN')
+}
+
 const PLACEHOLDER = /^if \(value\.split\('([^']+)'\)\.length !== 2\)/
 
 /**
  * What a search `url` is held to, after checking that the `search` reader reads `url` with `searchUrl`, that `searchUrl` refuses what
  * `searchUrlRejection` refuses, that `searchUrlRejection` is the statements the SDK reproduces and that `keyword` is read as the SDK reads it.
  */
-export function readSearchUrlRule (typesText: string, protocolText: string): SearchUrlRule {
+export function readSearchUrlRule (typesText: string, protocolText: string, contracts: readonly SourceText[]): SearchUrlRule {
   const source = parseSource(typesText, INTEGRATION_TYPES_SOURCE)
   const reader = readerOf(readersOf(source), 'search')
   if (normalized(reader, source) !== SEARCH_READER) return fail(INTEGRATION_TYPES_SOURCE, `the reader of "search" is no longer \`${SEARCH_READER}\``)
@@ -74,6 +83,7 @@ export function readSearchUrlRule (typesText: string, protocolText: string): Sea
   return {
     placeholder: counted ?? '%s',
     maxLength: constNumber(source, INTEGRATION_TYPES_SOURCE, 'MAX_SEARCH_URL'),
-    scheme: regexPattern(protocolText, PROTOCOL_SOURCE, 'SCHEME')
+    scheme: regexPattern(protocolText, PROTOCOL_SOURCE, 'SCHEME'),
+    keyword: keywordPattern(contracts)
   }
 }

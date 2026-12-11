@@ -362,6 +362,7 @@ export function orivonTree (): Record<string, string> {
     'src/contracts/integration-host.ts': "// A host document reaches this as `window.orivonIntegration`.\nimport type { Orivon } from './capability-api.js'\nexport interface OrivonIntegrationHost { readonly orivon: Orivon }\n",
     'src/contracts/integrations.ts': CONTRACTS_INTEGRATIONS,
     'src/contracts/integration-protocols.ts': CONTRACTS_PROTOCOLS,
+    'src/contracts/integration-search.ts': "export const SEARCH_KEYWORD_PATTERN = /^[A-Za-z0-9._-]+$/\n",
     'src/contracts/manifest.ts': CONTRACTS_MANIFEST,
     'src/contracts/devices.ts': CONTRACTS_DEVICES,
     'src/contracts/embed.ts': CONTRACTS_EMBED,

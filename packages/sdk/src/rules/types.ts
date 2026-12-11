@@ -10,7 +10,8 @@ import * as words from '../words.ts'
 import { definitionRule, kindOf } from './codes.ts'
 import type { EntryContext } from './context.ts'
 import { addressRule, feedRules } from './address.ts'
-import { endpointOriginRule, httpsUrlRule, searchUrlRule } from './https-url.ts'
+import { endpointOriginRule, httpsUrlRule } from './https-url.ts'
+import { searchKeywordRule, searchUrlRule } from './search.ts'
 
 const NAMESPACE = /^(?:\.[a-z0-9-]{1,63}|\*)$/
 const PROTOCOL_SCHEME = /^[a-z][a-z0-9]{0,30}$/
@@ -111,7 +112,7 @@ export function typeRules (ec: EntryContext): Finding[] {
     case 'link-scheme': return schemesRule(ec)
     case 'tunnel': return tunnelKindsRule(ec)
     case 'standard': return standardModuleRule(ec)
-    case 'search': return [...httpsUrlRule(ec, 'url'), ...searchUrlRule(ec), ...httpsUrlRule(ec, 'suggest')]
+    case 'search': return [...searchUrlRule(ec), ...httpsUrlRule(ec, 'suggest'), ...searchKeywordRule(ec)]
     case 'data-gathering': return [...httpsUrlRule(ec, 'endpoint'), ...endpointOriginRule(ec)]
     case 'catalogue': return feedRules(ec)
     case 'web3-score': return addressRule(ec, 'address')

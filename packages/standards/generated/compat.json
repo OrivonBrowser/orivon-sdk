@@ -7732,7 +7732,7 @@
       "commit": "8b0685c938069ca14d30b4f4b4adc0d2e0024bfd",
       "orivonVersion": null,
       "published": false,
-      "syncedAt": "2026-12-11T01:00:30.783Z",
+      "syncedAt": "2026-12-11T01:04:46.936Z",
       "runnable": {
         "account": [
           "page"
@@ -8931,7 +8931,8 @@
       "searchUrlRule": {
         "placeholder": "%s",
         "maxLength": 2048,
-        "scheme": "^[a-z][a-z0-9]{0,30}$"
+        "scheme": "^[a-z][a-z0-9]{0,30}$",
+        "keyword": "^[A-Za-z0-9._-]+$"
       },
       "endpointOriginRule": {
         "pattern": "^https:\\/\\/[^/?#]+\\/?$",

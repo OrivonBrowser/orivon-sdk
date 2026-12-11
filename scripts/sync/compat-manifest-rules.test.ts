@@ -15,10 +15,13 @@ function failureOf (run: () => unknown): string {
 }
 
 describe('readSearchUrlRule', () => {
-  const search = (types = INTEGRATION_TYPES_SOURCE, protocol = PROTOCOL_SOURCE): ReturnType<typeof readSearchUrlRule> => readSearchUrlRule(types, protocol)
+  const CONTRACTS = [{ path: 'packages/contracts/src/integration-search.ts', text: "export const SEARCH_KEYWORD_PATTERN = /^[A-Za-z0-9._-]+$/\n" }]
+  const search = (types = INTEGRATION_TYPES_SOURCE, protocol = PROTOCOL_SOURCE, contracts = CONTRACTS): ReturnType<typeof readSearchUrlRule> => readSearchUrlRule(types, protocol, contracts)
 
   it('names the placeholder, the longest address and the scheme grammar, once searchUrlRejection is the statements the SDK reproduces and the search reader asks it of url', () => {
-    expect(search()).toEqual({ placeholder: '%s', maxLength: 2048, scheme: '^[a-z][a-z0-9]{0,30}$' })
+    expect(search()).toEqual({ placeholder: '%s', maxLength: 2048, scheme: '^[a-z][a-z0-9]{0,30}$', keyword: '^[A-Za-z0-9._-]+$' })
+    expect(search(INTEGRATION_TYPES_SOURCE, PROTOCOL_SOURCE, [{ path: 'packages/contracts/src/integration-search.ts', text: 'export const SEARCH_KEYWORD_PATTERN = /^[a-z]+$/\n' }]).keyword).toBe('^[a-z]+$')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE, PROTOCOL_SOURCE, []))).toContain('no contracts file declares `const SEARCH_KEYWORD_PATTERN`')
   })
 
   it('follows a placeholder, a length and a scheme grammar that change, and stops when what the message says of the placeholder does not change with it', () => {

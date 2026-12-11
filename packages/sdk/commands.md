@@ -32,8 +32,8 @@ and the exit code is 1 for a problem (an unknown `orivon` is one), 2 for a wrong
   `standard` entry of the manifest, and says why.
 - **By type:** `namespaces` as the install plan reads them (`.-bad` and `.uk` are refused, `*` and
   `.box` a warning: [types-and-codes.md](../../docs/types-and-codes.md#namespaces)); `codes` of the kind
-  the type serves; `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`; a search `url` holds `%s` once, and a
-  `url`, `suggest` or `endpoint` is https ([hosting.md](../../docs/hosting.md)); a `feed` is `ipfs://` and a CID, a score `address` an ipfs, ENS or https
+  the type serves; `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`; a search `url` holds `%s` once, outside the host, over https
+  or a scheme the browser opens and does not keep, a search `keyword` is 1 to 20 letters, digits, `.`, `_` or `-`, and a `suggest` or `endpoint` is https ([hosting.md](../../docs/hosting.md)); a `feed` is `ipfs://` and a CID, a score `address` an ipfs, ENS or https
   address; `onTheFly` and `background` are `true`. A verdict in the wrong bucket's file is a problem; a `feed` that is no feed file's CID, and an
   address on `example.com`, `.net` or `.org`, are warnings.
 - **Compatibility,** against `--target` (default the newest entry): a type the target does not know, a hosting it does

@@ -14,7 +14,7 @@ const INPUTS: CompatInputs = {
   orivonVersion: '1.2.3',
   published: true,
   syncedAt: '2026-05-05T00:00:00.000Z',
-  contracts: ['integrations.ts', 'integration-protocols.ts', 'standards.ts', 'manifest.ts', 'devices.ts', 'embed.ts'].map((name) => ({
+  contracts: ['integrations.ts', 'integration-protocols.ts', 'integration-search.ts', 'standards.ts', 'manifest.ts', 'devices.ts', 'embed.ts'].map((name) => ({
     path: `packages/contracts/src/${name}`,
     text: applyTransforms(tree[`src/contracts/${name}`] as string, ['tsSpecifiers'], { from: `src/contracts/${name}`, to: `packages/contracts/src/${name}` })
   })),
@@ -151,7 +151,7 @@ describe('compatEntry', () => {
     expect(entry.namespaceLabelPattern).toBe('^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$')
     expect(entry.unsafeTextPattern).toBe(UNSAFE_PATTERN)
     expect(entry.httpsUrlRule).toEqual({ maxLength: 2048 })
-    expect(entry.searchUrlRule).toEqual({ placeholder: '%s', maxLength: 2048, scheme: '^[a-z][a-z0-9]{0,30}$' })
+    expect(entry.searchUrlRule).toEqual({ placeholder: '%s', maxLength: 2048, scheme: '^[a-z][a-z0-9]{0,30}$', keyword: '^[A-Za-z0-9._-]+$' })
     expect(entry.endpointOriginRule).toEqual({ pattern: '^https:\\/\\/[^/?#]+\\/?$', records: ['ipfs', 'bzz'], localHosts: ['localhost', '127.0.0.1', '[::1]'] })
     expect(entry.supportIssuesRule).toBe(true)
     expect(entry.addressRule).toMatchObject({ cid: '^b[a-z2-7]{20,200}$', maxEthName: 253 })

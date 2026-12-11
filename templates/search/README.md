@@ -18,8 +18,8 @@ prompts of `init`, and they are only placeholders until you replace them with yo
 
 - **`url`** is the address of a search. The text a person typed replaces `%s`, written as a search form sends it (a space is `+`), and the
   browser opens the result in a tab. `%s` stands once, and never in the host: what a person types must not choose which server is
-  contacted. The address is `https` with no user name or password, and at most 2048 characters. The install refuses an engine whose address breaks one of
-  these.
+  contacted. The address is `https`, or the scheme of an address Orivon opens that the browser does not keep for itself (`http://` is not one),
+  with a host, no user name or password, and at most 2048 characters. The install refuses an engine whose address breaks one of these.
 - **`suggest`** is optional: the address that returns suggestions for the text typed so far, `%s` standing where the text goes. It is `https`.
   The browser asks it only for the engine the person made their default and only when they turned suggestions on, never in a private
   window, and what is typed leaves the computer to this server before the person presses Enter, which is why the field is optional.
@@ -46,7 +46,7 @@ orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-h
 orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
-`orivon-sdk check` holds both addresses to the browser's rule (https, `%s` once in `url`) and warns while either is still an `example.com`
+`orivon-sdk check` holds both addresses to the browser's rules (`%s` once in `url`, `suggest` https) and warns while either is still an `example.com`
 address. `test/search.test.ts` reads them as well and runs with vitest alone: `npm install --save-dev vitest`, then `npx vitest run`. The
 project's `package.json` holds `"type": "module"`: keep it.
 

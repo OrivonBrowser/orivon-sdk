@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { problem } from '../src/findings.ts'
-import { endpointOriginRule, httpsUrlRejection, httpsUrlRule, searchUrlRule } from '../src/rules/https-url.ts'
+import { endpointOriginRule, httpsUrlRejection, httpsUrlRule } from '../src/rules/https-url.ts'
 import { typeRules } from '../src/rules/types.ts'
 import { MANIFEST_PATH } from '../src/site.ts'
 import * as words from '../src/words.ts'
@@ -77,10 +77,10 @@ describe('the https rule, what the browser refuses, in its own words', () => {
 })
 
 describe('which entries the rule reads', () => {
-  it('reads the url and the suggest address of a search, and the endpoint of a data source, and no other member', () => {
+  it('reads the suggest address of a search, and the endpoint of a data source, and no other member: a search url has a rule of its own', () => {
     expect(typeRules(withEntry(search({ suggest: 'http://acme.org/s?q=%s' })))).toEqual(bad(words.httpsUrlRefused(`${AT}.suggest`, words.HTTPS_URL_SCHEME, 'http://acme.org/s?q=%s')))
     expect(typeRules(withEntry(search({ url: 'http://acme.org/s?q=%s', suggest: 'ftp://acme.org/s?q=%s' })))).toEqual([
-      problem(MANIFEST_PATH, words.httpsUrlRefused(`${AT}.url`, words.HTTPS_URL_SCHEME, 'http://acme.org/s?q=%s')),
+      problem(MANIFEST_PATH, words.httpsUrlRefused(`${AT}.url`, words.SEARCH_URL_SCHEME, 'http://acme.org/s?q=%s')),
       problem(MANIFEST_PATH, words.httpsUrlRefused(`${AT}.suggest`, words.HTTPS_URL_SCHEME, 'ftp://acme.org/s?q=%s'))
     ])
     const data = (endpoint: unknown) => (entry: Record<string, unknown>): void => {
@@ -90,47 +90,6 @@ describe('which entries the rule reads', () => {
     expect(typeRules(withEntry(data('https://acme.org')))).toEqual([])
     expect(typeRules(withEntry(data('http://acme.org')))).toEqual(bad(words.httpsUrlRefused(`${AT}.endpoint`, words.HTTPS_URL_SCHEME, 'http://acme.org')))
     expect(typeRules(withEntry(search({ icon: 'http://acme.org/i.png' })))).toEqual([])
-  })
-})
-
-describe('the search url holds its placeholder exactly once', () => {
-  const urlOf = (url: unknown, options: Parameters<typeof withEntry>[2] = {}): ReturnType<typeof searchUrlRule> => searchUrlRule(withEntry(search({ url }), {}, options))
-  const rule = REAL.searchUrlRule as { placeholder: string }
-
-  it('reads the placeholder from the table the sync wrote, so the browser\'s own sentence has it', () => {
-    expect(rule).toEqual({ placeholder: '%s' })
-  })
-
-  it('takes an address with the placeholder once, in the path or the query', () => {
-    for (const url of ['https://acme.org/search?q=%s', 'https://acme.org/%s', 'https://acme.org/s#%s']) expect(typeRules(withEntry(search({ url }))), url).toEqual([])
-  })
-
-  it('refuses none and two, in the browser\'s words', () => {
-    expect(urlOf('https://acme.org/search')).toEqual(bad(`${AT}.url must carry the query exactly once, as %s: "https://acme.org/search"`))
-    expect(urlOf('https://acme.org/search?q=%s&r=%s')).toEqual(bad(words.searchUrlPlaceholder(AT, '%s', 'https://acme.org/search?q=%s&r=%s')))
-    expect(urlOf('https://acme.org/%s%s')).toHaveLength(1)
-  })
-
-  it('says it after the https rule, as the browser does: an http address with no placeholder is refused for its scheme only', () => {
-    expect(typeRules(withEntry(search({ url: 'http://acme.org/search' })))).toEqual(bad(words.httpsUrlRefused(`${AT}.url`, words.HTTPS_URL_SCHEME, 'http://acme.org/search')))
-    expect(typeRules(withEntry(search({ url: 'https://acme.org/search' })))).toEqual(bad(words.searchUrlPlaceholder(AT, '%s', 'https://acme.org/search')))
-  })
-
-  it('says nothing of an absent or a non-text url, which the shape check and the https rule answer for', () => {
-    expect(searchUrlRule(withEntry(search({ url: undefined })))).toEqual([])
-    expect(urlOf(7)).toEqual([])
-  })
-
-  it('is left off for an entry synced before the table held it, and for a placeholder the table changes', () => {
-    const old = { ...REAL }
-    delete old.searchUrlRule
-    expect(urlOf('https://acme.org/search', { target: old })).toEqual([])
-    expect(urlOf('https://acme.org/{q}', { target: { ...REAL, searchUrlRule: { placeholder: '{q}' } } })).toEqual([])
-    expect(urlOf('https://acme.org/%s', { target: { ...REAL, searchUrlRule: { placeholder: '{q}' } } })).toEqual(bad(words.searchUrlPlaceholder(AT, '{q}', 'https://acme.org/%s')))
-  })
-
-  it('does not hold the suggest address to it', () => {
-    expect(typeRules(withEntry(search({ suggest: 'https://acme.org/suggest' })))).toEqual([])
   })
 })
 

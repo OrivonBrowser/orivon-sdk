@@ -50,6 +50,11 @@ export const HTTPS_URL_SCHEME = 'must be an https: URL written with "https://"'
 export const HTTPS_URL_CREDENTIALS = 'must not carry a user name or password'
 export const httpsUrlRefused = (at: string, reason: string, got: string): string => `${at} ${reason}: ${shown(got)}`
 export const searchUrlPlaceholder = (at: string, placeholder: string, got: string): string => `${at}.url must carry the query exactly once, as ${placeholder}: ${shown(got)}`
+export const SEARCH_URL_SCHEME = 'must start with https:// or with the lower-case scheme of an address Orivon opens, which is not one the browser keeps for itself'
+export const searchUrlOnce = (placeholder: string): string => `must carry the query exactly once, as ${placeholder}`
+export const SEARCH_URL_QUERY_IN_HOST = 'must not carry the query in the host: a typed search must never choose which server is contacted'
+export const SEARCH_URL_NO_HOST = 'must name a host'
+export const searchKeywordGrammar = (at: string, max: number, got: unknown): string => `${at}.keyword must be 1-${String(max)} letters, digits, dots, underscores or hyphens, got ${shown(got)}`
 export const endpointNotOrigin = (at: string, got: string): string => `${at}.endpoint must be the address of a server alone on the default port, such as https://host, got ${shown(got)}`
 export const addressRefused = (at: string, got: string): string => `${at} must be an ipfs:// address, an ENS name or an https: URL, got ${shown(got)}`
 export const feedNotContentAddressed = (at: string, got: string, refusal: string): string => `${at}.feed is ${shown(got)}, which the install refuses: ${refusal}`

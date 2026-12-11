@@ -3,7 +3,7 @@
   "commit": "8b0685c938069ca14d30b4f4b4adc0d2e0024bfd",
   "orivonVersion": null,
   "published": false,
-  "syncedAt": "2026-12-11T01:00:30.783Z",
+  "syncedAt": "2026-12-11T01:04:46.936Z",
   "files": {
     "packages/contracts/src/account-descriptors.ts": {
       "from": "src/contracts/account-descriptors.ts",
@@ -659,7 +659,7 @@
   "generated": {
     "packages/contracts/manifest.schema.json": "sha256:0fe04f0120071b29b13bf92eff2840d12df6b549dda16a465f420c16893f8cac",
     "packages/standards/generated/codes.ts": "sha256:283ff22f9d7eb57d2c8721217f7286d87a73ba973a133051fb002b47a7cbb8df",
-    "packages/standards/generated/compat.json": "sha256:395fc6572715ea9a67d647e1eaad097698cc76c03537abca7c40fa1877a09f7e"
+    "packages/standards/generated/compat.json": "sha256:01ce725fa97ab6a6f1f6cbbfddb2887e48641b1e12a4fccd3b97ff8e866297e7"
   },
   "store": {
     "repository": null,

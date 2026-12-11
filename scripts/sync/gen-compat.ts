@@ -205,7 +205,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     namespaceLabelPattern: readNamespaceLabelPattern(inputs.protocolSource),
     unsafeTextPattern: readUnsafeTextPattern(inputs.manifestParser),
     httpsUrlRule: readHttpsUrlRule(inputs.httpsUrlSource),
-    searchUrlRule: readSearchUrlRule(inputs.integrationTypesSource, inputs.protocolSource),
+    searchUrlRule: readSearchUrlRule(inputs.integrationTypesSource, inputs.protocolSource, inputs.contracts),
     endpointOriginRule: readEndpointOriginRule(inputs.integrationTypesSource),
     supportIssuesRule: readSupportIssuesRule(inputs.httpsUrlSource, inputs.manifestParser),
     addressRule: readAddressRule(inputs.integrationValuesSource, inputs.integrationTypesSource, inputs.pinSource),
