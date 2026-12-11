@@ -44,10 +44,16 @@ function namedBy (relative: string, text: string, fileIn: (address: string, fold
  * the text it is written out with (`texts` for a page the pass rewrote, else its own), and no script that is shipped imports.
  */
 export function bundledSources (listed: readonly SiteFile[], texts: ReadonlyMap<string, string>, inputs: ReadonlySet<string>, fileIn: (address: string, folder: string) => string | undefined): Set<string> {
+  if (inputs.size === 0) return new Set()
   const named = new Set<string>()
   for (const file of listed) {
     if (!PAGE.test(file.relative)) continue
-    const own = texts.get(file.relative) ?? readFileSync(file.absolute)
+    let own: string | Buffer
+    try {
+      own = texts.get(file.relative) ?? readFileSync(file.absolute)
+    } catch {
+      continue
+    }
     if (typeof own !== 'string' && !isUtf8(own)) continue
     for (const path of namedBy(file.relative, own.toString(), fileIn)) named.add(path)
   }
