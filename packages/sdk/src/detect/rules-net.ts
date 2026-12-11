@@ -4,7 +4,8 @@
 // which is the one its refusal names: `local` on a host of this device, `network` on no host or on every interface, and
 // for port 0 the ports a system hands out for it. One on a host the code does not write is declared `local`, the
 // narrower reach, with a warning; one on any other host is a warning alone. A value the code does not write is a warning
-// that says which: the host, the port, or, in a package or built from parts, the address.
+// that says which: the host, the port, or, in a package or built from parts, the address; for a port, it names the key of
+// the host, and `network` where the host is not written either.
 import { serverOf } from '../rules/reach-net.ts'
 import * as words from '../words.ts'
 import type { ArgNote, UseNotes } from './args.ts'
@@ -128,10 +129,10 @@ function listening (use: Use, notes: UseNotes, path: string, hostKey: string): A
   const port = options === undefined ? portAsked(first, notes[0], use.args.length > 0) : portAsked(options['port'], null, 'port' in options)
   const reach = options === undefined ? reachOf(second, notes[1], use.args.length > 1) : reachOf(options[hostKey], null, hostKey in options)
   if (reach.at === 'one') return [{ kind: 'network-reach', text: words.warnOneHost(reach.host, path, port ?? '<port>'), path }]
-  const narrower: Answer[] = reach.at === 'unwritten' ? [{ kind: 'network-reach', text: words.warnNetworkReach(path, port ?? '<port>'), path }] : []
-  const key = `${path}.${reach.at === 'network' ? 'network' : 'local'}`
-  if (port === undefined) return [...unwritten(use, 'port', options === undefined ? notes[0] : null, key, '<port>', path), ...narrower]
-  return [{ permission: key, value: port }, ...narrower]
+  // With no port to declare, the warning names network where the host is not written either: it covers whichever it is.
+  if (port === undefined) return unwritten(use, 'port', options === undefined ? notes[0] : null, `${path}.${reach.at === 'local' ? 'local' : 'network'}`, '<port>', path)
+  const row: Answer = { permission: `${path}.${reach.at === 'network' ? 'network' : 'local'}`, value: port }
+  return reach.at === 'unwritten' ? [row, { kind: 'network-reach', text: words.warnNetworkReach(path, port), path }] : [row]
 }
 
 /** A datagram's destination: `send(msg, port, address)`, `send(msg, offset, length, port, address)`, or `connect(port, address)`. */

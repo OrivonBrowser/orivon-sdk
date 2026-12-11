@@ -83,9 +83,9 @@ describe('a server', () => {
     expect(found.warnings).toEqual([{ kind: 'built-address', text: words.warnBuiltAddress('net.tcp.listen.network'), file: 'node_modules/peers/index.js', line: 1 }])
   })
 
-  it('on a host and a port the code does not write is both warnings: the port under local, and the reach the network needs', () => {
-    const { found } = read([listen([null, null], 1)])
-    expect(found.warnings.map((warning) => warning.text)).toEqual([words.warnPort('net.tcp.listen.local', '<port>'), words.warnNetworkReach('net.tcp.listen', '<port>')])
+  it('on a host and a port the code does not write is one warning, naming network, which covers whichever host it opens on', () => {
+    const { found } = read([listen([null, null], 1), use('dgram', 'Socket.bind', [null, null], 2, false)])
+    expect(found.warnings.map((warning) => warning.text)).toEqual([words.warnPort('net.tcp.listen.network', '<port>'), words.warnBuiltAddress('net.udp.bind.network')])
   })
 })
 

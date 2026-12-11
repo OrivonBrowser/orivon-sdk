@@ -199,8 +199,7 @@ describe('detection of a torrent client\'s sockets', () => {
     ])
     expect(found.warnings.map((warning) => `${warning.kind} ${warning.file}:${String(warning.line)} ${warning.text}`)).toEqual([
       `built-address node_modules/pool/index.js:8 ${words.warnBuiltAddress('net.tcp.listen.network')}`,
-      `built-address node_modules/router/index.js:11 ${words.warnBuiltAddress('net.udp.bind.local')}`,
-      `network-reach node_modules/router/index.js:11 ${words.warnNetworkReach('net.udp.bind', '<port>')}`,
+      `built-address node_modules/router/index.js:11 ${words.warnBuiltAddress('net.udp.bind.network')}`,
       `built-address node_modules/router/index.js:15 ${words.warnBuiltAddress('net.udp.send')}`
     ])
     expect(found.capabilities).toMatchObject({ net: { udp: { bind: { network: ['6771'] } } } })
