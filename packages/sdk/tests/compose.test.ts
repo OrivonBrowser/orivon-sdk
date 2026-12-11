@@ -64,10 +64,10 @@ describe('the fields composeManifest fills', () => {
     expect(manifest).toMatchObject({ id: 'notes-app', name: 'notes-app', version: '0.1.0', domain: 'notes.example.eth' })
   })
 
-  it('takes the first page of an electron block as the entry, unless orivon.json writes one', () => {
+  it('takes the first page of an electron block as the entry, as the site holds it (its folder is the site), unless orivon.json writes one', () => {
     const electron = { main: 'src/main.js', page: ['dist/index.html', 'dist/worker.html'] }
-    expect(composeManifest(projectOf({ electron }), NO_DETECTION).manifest.entry).toBe('dist/index.html')
-    expect(composeManifest(projectOf({ electron: { main: 'm.js', page: 'static/main.html' } }), NO_DETECTION).manifest.entry).toBe('static/main.html')
+    expect(composeManifest(projectOf({ electron }), NO_DETECTION).manifest.entry).toBe('index.html')
+    expect(composeManifest(projectOf({ electron: { main: 'm.js', page: 'static/main.html' } }), NO_DETECTION).manifest.entry).toBe('main.html')
     expect(composeManifest(projectOf({ electron, entry: 'index.html' }), NO_DETECTION).manifest.entry).toBe('index.html')
   })
 

@@ -10,7 +10,7 @@ export interface AdapterContext {
 }
 
 export interface Adapter {
-  id: 'vite' | 'next' | 'static' | 'command'
+  id: 'vite' | 'next' | 'static' | 'command' | 'electron'
   /** Starts the project's server; `upstream` is `http://127.0.0.1:<port>`. */
   start (ctx: AdapterContext): Promise<{ upstream: string, close (): Promise<void> }>
   /** Builds the project; `rawDir` is under `project.stateDir`. */

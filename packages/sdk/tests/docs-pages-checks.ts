@@ -145,8 +145,11 @@ export function fits (value: unknown, written: unknown): boolean {
   return typeof value === typeof written
 }
 
-/** Whether the shim the SDK builds against, at `shimRoot()`, has `file`: the published 0.1.4 has neither `support.json` nor `aliases`. */
-export function shimHas (file: 'support.json' | 'aliases'): boolean {
+/** What a row may need of the shim: its support table, its alias table, or the boot script of an Electron app. */
+export type ShimFile = 'support.json' | 'aliases' | 'electron/boot'
+
+/** Whether the shim the SDK builds against, at `shimRoot()`, has `file`: the published 0.1.4 has none of the three. */
+export function shimHas (file: ShimFile): boolean {
   try {
     createRequire(join(shimRoot(), 'package.json')).resolve(`@orivon/shim/${file}`)
     return true
@@ -158,7 +161,7 @@ export function shimHas (file: 'support.json' | 'aliases'): boolean {
 }
 
 /** The body of a row that reads `file` of the shim: with none at `shimRoot()` the row is skipped, with the variable that points at a shim that has it. */
-export function withShim (file: 'support.json' | 'aliases', body: Body): Body {
+export function withShim (file: ShimFile, body: Body): Body {
   return (context) => {
     if (!shimHas(file)) context.skip(`the shim at ${shimRoot()} has no ${file}: set ORIVON_SHIM_ROOT to a shim that has it`)
     return body(context)

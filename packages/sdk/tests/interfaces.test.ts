@@ -8,10 +8,9 @@ import { commandAdapter } from '../src/adapters/command.ts'
 import { nextAdapter } from '../src/adapters/next.ts'
 import { staticAdapter } from '../src/adapters/static.ts'
 import { viteAdapter } from '../src/adapters/vite.ts'
-import type { OwnBundleInput, OwnBundler } from '../src/bundle/own-bundler.ts'
+import { electronAdapter } from '../src/electron/adapter.ts'
 import { detect } from '../src/detect/index.ts'
 import type { Detection, Use } from '../src/detect/types.ts'
-import { assemblePort } from '../src/electron/assemble.ts'
 import type { BootConfig } from '../src/electron/boot-config.ts'
 import type { Project } from '../src/project.ts'
 import type { SupportTable } from '../src/report/support-table.ts'
@@ -49,24 +48,23 @@ const SUPPORT: SupportTable = {
 const BOOT: BootConfig = {
   schema: 1,
   runtime: 'orivon-electron/runtime.0123abcd.js',
-  main: 'orivon-electron/main.0123abcd.js',
+  main: { url: 'orivon-electron/main.0123abcd.js', format: 'iife' },
   preload: null,
-  pages: [{ path: 'index.html', hidden: false }],
+  pages: [{ path: 'index.html', hidden: false, require: false }],
   processes: {},
+  dev: false,
   files: null,
-  identity: { electron: '44.0.0', chrome: '140.0.0.0', identify: true },
+  identity: { electron: '44.0.0', chrome: '', identify: true },
   appPath: '/orivon/app/.orivon/install/app',
   mainDirname: '/orivon/app/.orivon/install/app'
 }
 
 const CONTEXT: AdapterContext = { project: PROJECT, mode: 'start', shim: '/shim', log: () => undefined }
-const BUNDLER: OwnBundler = { bundle: (input: OwnBundleInput) => Promise.reject(new Error(`unused ${input.role}`)), close: () => Promise.resolve() }
 
 /** Every function of these files that is not built, with the call that proves it and the error it throws. */
 const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
   ['next adapter: not built', () => nextAdapter.start(CONTEXT)],
-  ['next adapter: not built', () => nextAdapter.build(CONTEXT)],
-  ['assemblePort: not built', () => assemblePort({ project: PROJECT, rawDir: '/work/site/.orivon/raw', bundle: BUNDLER })]
+  ['next adapter: not built', () => nextAdapter.build(CONTEXT)]
 ]
 
 describe('the functions not built yet', () => {
@@ -76,7 +74,7 @@ describe('the functions not built yet', () => {
 })
 
 describe('the adapters', () => {
-  const adapters: readonly Adapter[] = [viteAdapter, nextAdapter, staticAdapter, commandAdapter]
+  const adapters: readonly Adapter[] = [viteAdapter, nextAdapter, staticAdapter, commandAdapter, electronAdapter]
 
   it('are one table with a row for each id, and a row loads its own adapter', async () => {
     expect(Object.keys(ADAPTER_ROWS).sort()).toEqual(adapters.map((adapter) => adapter.id).sort())

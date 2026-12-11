@@ -14,7 +14,7 @@ import { repeatedOnScript, scriptKind, takenOffScript } from '../bundle/page-scr
 import { applySplices } from '../bundle/page-splice.ts'
 import type { Splice } from '../bundle/page-splice.ts'
 import { ownBundler } from '../bundle/own-bundler.ts'
-import type { OwnBundleResult, WritingBundler } from '../bundle/own-bundler.ts'
+import type { OwnBundleInput, OwnBundleResult, WritingBundler } from '../bundle/own-bundler.ts'
 import { blankedOutside } from '../detect/entries.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -88,8 +88,11 @@ export interface Pages {
   close (): Promise<void>
 }
 
+/** How the scripts of the pages are bundled where it is not as a page of its own is: the pages of an Electron app share the app's one runtime. */
+export type PageBundles = Partial<Pick<OwnBundleInput, 'shimModules' | 'dirname' | 'define'>>
+
 /** The pages of `dir`, made ready in `out`, which is emptied by the first pass. */
-export function pagesOf (ctx: AdapterContext, dir: string, out: string): Pages {
+export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles: PageBundles = {}): Pages {
   const { project } = ctx
   const own = new Set(relative(project.dir, dir) === '' ? [...PROJECT_FILES, project.settings.out, DEFAULTS.electronOut, STATE_FOLDER] : [])
   const scan = scriptScan(new Set(DEPENDENCY_LISTS.flatMap((name) => {
@@ -159,10 +162,10 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string): Pages {
         outDir: out,
         role: 'page',
         format: job.format,
-        shimModules: 'bundled',
-        define: { 'process.env.NODE_ENV': JSON.stringify(ctx.mode === 'build' ? 'production' : 'development') },
+        shimModules: bundles.shimModules ?? 'bundled',
+        define: bundles.define ?? { 'process.env.NODE_ENV': JSON.stringify(ctx.mode === 'build' ? 'production' : 'development') },
         alias: {},
-        dirname: null
+        dirname: bundles.dirname ?? null
       }, job.written === undefined ? {} : { [job.name]: job.written })
     } catch (error) {
       findings.push(problem(shownOf(job.source), (error as Error).message))

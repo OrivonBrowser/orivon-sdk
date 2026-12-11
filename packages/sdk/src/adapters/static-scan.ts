@@ -11,6 +11,8 @@ import { scanSource } from '../detect/scan.ts'
 const LOADS = /\b(?:require|import|export)\b/
 const REQUIRES = /\brequire\s*\(/
 const ASKS_FIRST = /\btypeof\s+(?:require|module|exports|define)\b/
+/** Whether the script `text` calls `require` itself, as a page of an Electron window with Node integration may: one that asks first whether there is a `require` is not counted, since it runs without. */
+export const callsRequire = (text: string): boolean => REQUIRES.test(text) && !ASKS_FIRST.test(text)
 /** What an import with no extension is tried with, in order. */
 const TRIED = ['', '.js', '.mjs', '.ts', '.tsx', '.jsx']
 /** How many files one script is followed through: more than any site of plain pages imports. */

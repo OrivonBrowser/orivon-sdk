@@ -23,7 +23,7 @@ Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops 
 
 ## A project started through its framework
 
-A project whose `orivon.json` writes no `build` is made by its framework: the one `framework` names, else the one the folder shows (a `vite` dependency, a `vite.config.*`). `react`, `vue`, `svelte` and `vite` are started and built through the project's own Vite; `html` (and a folder with an `orivon.json` and an `index.html` at its root) by the SDK itself; any other framework by the commands of its row, as above. A `start` the file writes is always your own dev server, as above. `orivon-sdk start` prints:
+A project whose `orivon.json` writes no `build` is made by its framework: the one `framework` names, else the one the folder shows (a `vite` dependency, a `vite.config.*`). `react`, `vue`, `svelte` and `vite` are started and built through the project's own Vite; `html` (and a folder with an `orivon.json` and an `index.html` at its root) by the SDK itself; any other framework by the commands of its row, as above. A `start` the file writes is always your own dev server, as above. An `electron` block makes it an [Electron app](site-electron.md). `orivon-sdk start` prints:
 
 ```
 Permissions
@@ -36,8 +36,8 @@ Web3site ready: open http://127.0.0.1:4780 in Orivon
 - **The packages you import** are read too, as a browser build takes them (`exports`, `browser`, `module`, `main`). In a package `fs` is a function it calls, not its import, and an address it builds is one warning for the package. `.orivon/cache` keeps each reading: an unchanged file is not read again.
 - **An edit** in the project (outside `node_modules`, `.git`, `.orivon` and the out folder) is read once the folder is quiet for a tenth of a second: the manifest served is the one the project gives now, none while `orivon.json` is refused, and the block is printed again only when it changed.
 - **Vite** listens on `127.0.0.1` at the port it takes, behind the proxy above; its own address is not printed, its warnings are. The plugin `orivon` is added after your configuration's own plugins: a Node built-in (`fs`, `node:fs`, `fs/promises`) and `electron` resolve to the shim's compiled modules, in a page, a worker and a pre-bundled package alike (a page loads one copy of each). Server code keeps Node's own modules and gets a stand-in for `electron`. A built-in the shim has no module for, imported by your own code, stops the build with its name and the line that imports it; in a package it is left to Vite, and a name with a package installed (`punycode`) is that package. With no `vite` installed, a problem says so.
-- **`build`** builds through the same adapter into `.orivon/raw`, not your framework's own output folder, and makes `dist/` from it as from a command's output. A Vite build is a production build whatever `NODE_ENV` the shell or a test runner has set, and leaves the variable as it found it; a `dist/` left by a plain `vite build` is replaced. `build --no-run` makes `dist/` again from the last `.orivon/raw`.
-- **`--no-run`, `--no-watch` and `--recipe`** are usage errors for `start` here: it runs no command of yours and loads no folder.
+- **`build`** builds through the same adapter into `.orivon/raw`, not your framework's own output folder, and makes `dist/` from it. A Vite build is a production build whatever `NODE_ENV` the shell or a test runner has set, and leaves the variable as it found it; a `dist/` left by a plain `vite build` is replaced. `build --no-run` makes `dist/` again from the last `.orivon/raw`.
+- **`--no-run`, `--no-watch` and `--recipe`** are usage errors for `start` here.
 - **A Vite you run yourself:** `import { orivon } from 'orivon-sdk/vite'` and `plugins: [orivon()]` in `vite.config` is the same plugin, and `start` and `build` then add none.
 
 ## A project webpack or esbuild builds

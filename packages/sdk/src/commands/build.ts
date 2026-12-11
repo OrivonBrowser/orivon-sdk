@@ -25,6 +25,7 @@ import { visitorOptions, visitorTaken, writeVisitorFiles } from '../bundle/visit
 import { walkSite } from '../bundle/walk.ts'
 import type { BundleFile } from '../bundle/walk.ts'
 import type { Detection } from '../detect/types.ts'
+import { placeIdentity } from '../electron/identity-script.ts'
 import { hint, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
@@ -92,21 +93,23 @@ function outNotBuilt (project: Project, own: string | undefined): Finding[] {
  * The out folder made in `.orivon/staging`, its pages fitted and given the visitor page, and then put in place of the out folder:
  * the record is marked unfinished first, so a build that stops from here on leaves a folder that is known as a build's and that no
  * command reads. The visitor page's files are written after the pages are fitted, so they are never read as pages of the site.
- * Findings when it cannot be made.
+ * `identify` runs on the staged pages before they are fitted: what it places in a page is then a script of the page as the fitting
+ * reads it, behind the visitor page. Findings when it cannot be made.
  */
-function install (project: Project, files: readonly BundleFile[], source: Source, gate: ResolvedGate): { fitted?: FittedTree, findings: Finding[] } {
+function install (project: Project, files: readonly BundleFile[], source: Source, gate: ResolvedGate, identify: (staging: string) => Finding[]): { fitted?: FittedTree, findings: Finding[] } {
   const staging = join(project.stateDir, STAGING)
   try {
     mkdirSync(project.stateDir, { recursive: true })
     stage(staging, files, source)
+    const identified = identify(staging)
     const fitted = fitTree(staging, visitorOptions({ ...gate, wait: source.waits }))
-    if (fitted.findings.some((found) => found.level === 'problem')) return { findings: fitted.findings }
+    if (fitted.findings.some((found) => found.level === 'problem')) return { findings: [...identified, ...fitted.findings] }
     if (gate.mode !== 'off' && fitted.pages.length > 0) writeVisitorFiles(staging)
     writeFileSync(join(project.stateDir, RECORD_FILE), unfinishedRecord(project.settings.out))
     rmSync(project.outDir, { recursive: true, force: true })
     mkdirSync(dirname(project.outDir), { recursive: true })
     renameSync(staging, project.outDir)
-    return { fitted, findings: fitted.findings }
+    return { fitted, findings: [...identified, ...fitted.findings] }
   } catch (error) {
     return { findings: [problem(project.settings.out, words.cannotWrite(project.settings.out, (error as Error).message))] }
   } finally {
@@ -157,7 +160,7 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
     return 1
   }
   const outputHash = digestOfFiles(output.files)
-  const installed = install(project, output.files, source, gate)
+  const installed = install(project, output.files, source, gate, (staging) => placeIdentity({ project, detected, dir: staging, shim: shimRoot(io.env) }))
   if (installed.fitted === undefined) {
     show(io, installed.findings)
     return 1
