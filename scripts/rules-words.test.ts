@@ -40,6 +40,13 @@ describe('the words of the address rules, as the browser\'s source recorded for 
     expect(await recorded('integration-types.ts')).toContain(rejecting(withValue(words.searchUrlPlaceholder('${path}', '%s', GOT), 'url')))
   })
 
+  it('has the sentences of an integration\'s grants its type refuses, as readIntegrationCapabilities and checkConsistency give them', async () => {
+    const capabilities = await recorded('integration-capabilities.ts')
+    expect(capabilities).toContain(rejecting(words.networkMemberRefused('${field}', '${network}', '${type}', ["${NETWORK_CAPABILITIES.join(', ')}"])))
+    expect(capabilities).toContain(rejecting(words.accountMediaRefused('${field}')))
+    expect(await recorded('integrations.ts')).toContain(rejecting(words.libraryHasNoGrants('${path}')))
+  })
+
   it('has the sentence of an endpoint that is no server alone, as the data-gathering reader gives it', async () => {
     expect(await recorded('integration-types.ts')).toContain(rejecting(withValue(words.endpointNotOrigin('${path}', GOT), 'endpoint')))
   })

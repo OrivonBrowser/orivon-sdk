@@ -93,6 +93,7 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/loader/manifest/support.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/integration-types.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/integration-values.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/loader/manifest/integration-capabilities.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/broker/policy/pin.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/integrations/catalogue-feed.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/main/integrations/provider-checks.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },

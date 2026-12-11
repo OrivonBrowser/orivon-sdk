@@ -35,6 +35,8 @@ export interface CompatEntry {
   manifestShape: { root: ShapeProperty[] }
   /** The keys the manifest reader accepts at each level of `capabilities`, which it refuses the whole manifest for any other of; an entry synced before the field existed says nothing, and the rule that reads it checks nothing. */
   capabilitiesShape?: CapabilityLevel
+  /** What an integration's own `capabilities` is held to beyond those keys: the types that may declare no member that reaches a network, and those members; an entry synced before integrations had capabilities of their own says nothing, and the rule that reads it checks nothing. */
+  integrationCapabilitiesRule?: { networkFreeTypes: string[], networkCapabilities: string[] }
   reservedTopLevelDomains: string[]
   /** The two-letter labels ISO 3166-1 holds, a country's own; an entry synced before the field existed says nothing. */
   reservedTwoLetterLabels?: string[]

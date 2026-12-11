@@ -6,9 +6,11 @@ import type { StandardModule } from '../../packages/standards/src/module-format.
 import { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE } from './orivon-fixture-data.ts'
 import { CSP_SOURCE } from './orivon-fixture-csp.ts'
 import { CONTENT_TYPE_SOURCE, PATH_DECISION_POLICY, PATH_SOURCE } from './orivon-fixture-serve.ts'
+import { INTEGRATION_CAPABILITIES_SOURCE, INTEGRATION_TYPES_SOURCE } from './orivon-fixture-types.ts'
 import { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, CONTRACTS_CAPABILITIES, CONTRACTS_DEVICES, CONTRACTS_EMBED, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE, PRESENCE_SOURCE } from './orivon-fixture-capabilities.ts'
 
 export { CSP_SOURCE }
+export { INTEGRATION_CAPABILITIES_SOURCE, INTEGRATION_TYPES_SOURCE }
 export { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE }
 export { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, DEVICES_SOURCE, EMBED_SOURCE, FIXTURE_CAPABILITIES_SHAPE, MEDIA_SOURCE, PRESENCE_SOURCE } from './orivon-fixture-capabilities.ts'
 
@@ -66,6 +68,10 @@ import type { ProtocolIntegration } from './integration-protocols.js'
 export const INTEGRATION_TYPES = ['name-resolution', 'tunnel', 'extension', 'data-gathering', 'protocol'] as const
 
 export const INTEGRATION_LIMITS = { declarations: 16, nameLength: 60, iconBytes: 65536 } as const
+
+export const NETWORK_CAPABILITIES = ['net', 'fetch', 'web'] as const
+
+export const NETWORK_FREE_TYPES = ['name-resolution'] as const
 
 export type IntegrationHosting = 'page' | 'component' | 'data'
 
@@ -200,6 +206,12 @@ export function effectiveHosting (declaration: Integration): IntegrationHosting 
     default: return 'page'
   }
 }
+
+/** A pinned module needs its hash and a hash needs its file; a library carries no grants. */
+function checkConsistency (type: IntegrationType, common: Fields, own: Fields, path: string): void {
+  if (common.hosting === 'component' && module === undefined) reject(\`\${path}.module is required when hosting is "component"\`)
+  if (type === 'library' && (common.uses !== undefined || common.capabilities !== undefined || common.background !== undefined)) reject(\`\${path} is a library, which has no grants of its own: it declares none of uses, capabilities and background\`)
+}
 `
 
 export const MANIFEST_PARSER = `import { MANIFEST_PATH, MAX_BUNDLE_ENTRIES } from '../../broker/policy/canonical-path.js'
@@ -294,84 +306,6 @@ export function readSupport (value: Record<string, unknown>): { readonly issues:
 }
 `
 
-export const INTEGRATION_TYPES_SOURCE = `import { INTEGRATION_LIMITS, SEARCH_KEYWORD_PATTERN } from '../../contracts/index.js'
-import { SCHEME } from '../../protocols/protocol.js'
-import { isFixedReservedScheme } from '../../protocols/reserved-names.js'
-import { address, httpsUrl, compact, present, stringList, skip } from './integration-values.js'
-import { UNSAFE_TEXT_CHARS, describeValue, reject } from './manifest.js'
-import { readLoadRows } from './load-rows.js'
-
-/** The longest address a search may go to. */
-const MAX_SEARCH_URL = 2048
-
-export function searchUrlRejection (value: string): string | null {
-  if (value.length === 0 || value.length > MAX_SEARCH_URL) return \`must be 1 to \${String(MAX_SEARCH_URL)} characters\`
-  if (UNSAFE_TEXT_CHARS.test(value) || /\\s/.test(value)) return 'must not contain whitespace or an unsafe character (a control code, bidi override or zero-width character)'
-  const schemeEnd = value.indexOf('://')
-  const scheme = schemeEnd === -1 ? '' : value.slice(0, schemeEnd)
-  if (scheme !== 'https' && (!SCHEME.test(scheme) || isFixedReservedScheme(scheme))) return 'must start with https:// or with the lower-case scheme of an address Orivon opens, which is not one the browser keeps for itself'
-  if (value.split('%s').length !== 2) return 'must carry the query exactly once, as %s'
-  const authority = value.slice(schemeEnd + 3).split(/[/?#]/, 1)[0] ?? ''
-  if (authority.includes('%s')) return 'must not carry the query in the host: a typed search must never choose which server is contacted'
-  if (authority.includes('@')) return 'must not carry a user name or password'
-  try {
-    if (new URL(value.replace('%s', 'x')).hostname === '') return 'must name a host'
-  } catch {
-    return 'is not an absolute URL'
-  }
-  return null
-}
-
-function searchUrl (raw: Fields, path: string): string {
-  const value = present(raw, 'url')
-  if (value === undefined) reject(\`\${path}.url is required\`)
-  if (typeof value !== 'string') reject(\`\${path}.url must be a string, got \${describeValue(value)}\`)
-  const problem = searchUrlRejection(value)
-  if (problem !== null) reject(\`\${path}.url \${problem}: \${describeValue(value)}\`)
-  return value
-}
-
-function searchKeyword (raw: Fields, path: string): string | undefined {
-  const value = present(raw, 'keyword')
-  if (value === undefined) return undefined
-  if (typeof value !== 'string' || value.length === 0 || value.length > INTEGRATION_LIMITS.keywordLength || !SEARCH_KEYWORD_PATTERN.test(value)) {
-    skip(\`\${path}.keyword must be 1-\${String(INTEGRATION_LIMITS.keywordLength)} letters, digits, dots, underscores or hyphens, got \${describeValue(value)}\`)
-  }
-  return value
-}
-
-function searchMode (raw: Fields, path: string): 'web2' | 'web3' | undefined {
-  const value = present(raw, 'mode')
-  if (value === undefined) return undefined
-  if (value !== 'web2' && value !== 'web3') skip(\`\${path}.mode must be "web2" or "web3", got \${describeValue(value)}\`)
-  return value
-}
-
-const ORIGIN_ONLY = /^https:\\/\\/[^/?#]+\\/?$/
-
-/** The fence dials port 443 only, except for a server on this computer in a test build. */
-function nonDefaultPortOffComputer (endpoint: string): boolean {
-  const { port, hostname } = new URL(endpoint)
-  return port !== '' && hostname !== 'localhost' && hostname !== '127.0.0.1' && hostname !== '[::1]'
-}
-
-export const TYPE_READERS = {
-  'data-gathering': (raw, path) => {
-    const records = stringList(raw, path, 'records', (item, at) => { if (recordTypeDefinition(item) === undefined) skip(\`\${at} is not a record type this Orivon defines: \${describeValue(item)}\`) }, true)
-    const endpoint = httpsUrl(raw, path, 'endpoint')
-    // An IPFS or Swarm source is asked for blocks at paths of its own, so the declaration names the server, never a page of it.
-    if (endpoint !== undefined && records?.some((record) => record === 'ipfs' || record === 'bzz') && (!ORIGIN_ONLY.test(endpoint) || nonDefaultPortOffComputer(endpoint))) reject(\`\${path}.endpoint must be the address of a server alone on the default port, such as https://host, got \${describeValue(endpoint)}\`)
-    return compact({ records, endpoint, loadRows: readLoadRows(raw, path, records) })
-  },
-  'web3-score': (raw, path) => compact({
-    address: address(raw, path, 'address'),
-    outputs: stringList(raw, path, 'outputs', (item, at) => { if (!OUTPUT_KIND.test(item)) reject(\`\${at} must be a lower-case word, got \${describeValue(item)}\`) }, false, MAX_OUTPUTS)
-  }),
-  catalogue: (raw, path) => ({ feed: address(raw, path, 'feed') }),
-  search: (raw, path) => compact({ url: searchUrl(raw, path), suggest: httpsUrl(raw, path, 'suggest'), keyword: searchKeyword(raw, path), mode: searchMode(raw, path) })
-}
-`
-
 export const INTEGRATION_VALUES_SOURCE = `import { httpsUrlRejection } from './support.js'
 import { describeValue, reject } from './manifest.js'
 import { CID_PATTERN } from '../../broker/policy/pin.js'
@@ -462,6 +396,7 @@ export function orivonTree (): Record<string, string> {
     'src/integrations/reserved.ts': ENGINE_RULE_SOURCE,
     'src/loader/manifest/support.ts': HTTPS_URL_SOURCE,
     'src/loader/manifest/integration-types.ts': INTEGRATION_TYPES_SOURCE,
+    'src/loader/manifest/integration-capabilities.ts': INTEGRATION_CAPABILITIES_SOURCE,
     'src/loader/manifest/integration-values.ts': INTEGRATION_VALUES_SOURCE,
     'src/broker/policy/pin.ts': PIN_SOURCE,
     'src/integrations/catalogue-feed.ts': CATALOGUE_FEED_SOURCE,

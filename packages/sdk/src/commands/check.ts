@@ -21,6 +21,7 @@ import { reachRules } from '../rules/reach.ts'
 import { ROOT_RULES } from '../rules/root.ts'
 import { scoreHints } from '../rules/score-hints.ts'
 import { typeRules } from '../rules/types.ts'
+import { entryCapabilitiesRule } from '../rules/capabilities.ts'
 import { visitorRules } from '../rules/visitor.ts'
 import type { Io } from '../main.ts'
 import { projectAt, siteOf } from '../project.ts'
@@ -76,7 +77,7 @@ export async function checkManifest (input: CheckInput): Promise<CheckResult> {
     const { type, found } = typeOf(ctx, at, raw)
     const ec: EntryContext = { ctx, at, raw, type }
     checked.push(ec)
-    findings.push(...found, ...entryShapeRule(ec), ...idRule(ec, seenIds), ...nameRule(ec), ...pathsRule(ec), ...hashRule(ec), ...iconRule(ec), ...usesRule(ec), ...flagsRule(ec), ...typeRules(ec), ...placeholderRule(ec), ...compatRules(ec))
+    findings.push(...found, ...entryShapeRule(ec), ...idRule(ec, seenIds), ...nameRule(ec), ...pathsRule(ec), ...hashRule(ec), ...iconRule(ec), ...usesRule(ec), ...flagsRule(ec), ...typeRules(ec), ...entryCapabilitiesRule(ec), ...placeholderRule(ec), ...compatRules(ec))
   })
   findings.push(...await feedFileRule(ctx, checked))
   if (input.scoreHints) findings.push(...scoreHints(ctx, checked))

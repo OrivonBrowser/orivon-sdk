@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compatEntry, generateCompat, parseCompat, serializeCompat, withEntry } from './gen-compat.ts'
 import type { CompatEntry, CompatInputs } from './gen-compat.ts'
-import { CATALOGUE_FEED_SOURCE, ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PIN_SOURCE, PROTOCOL_SOURCE, PROVIDER_CHECKS_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE, CSP_SOURCE, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, FIXTURE_CAPABILITIES_SHAPE, orivonTree } from './orivon-fixture.ts'
+import { CATALOGUE_FEED_SOURCE, INTEGRATION_CAPABILITIES_SOURCE, ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PIN_SOURCE, PROTOCOL_SOURCE, PROVIDER_CHECKS_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE, CSP_SOURCE, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, FIXTURE_CAPABILITIES_SHAPE, orivonTree } from './orivon-fixture.ts'
 import { CAPABILITY_SOURCES } from './compat-capabilities.ts'
 import { applyTransforms } from './transform.ts'
 import { SyncError } from './sync-error.ts'
@@ -31,6 +31,7 @@ const INPUTS: CompatInputs = {
   httpsUrlSource: HTTPS_URL_SOURCE,
   integrationTypesSource: INTEGRATION_TYPES_SOURCE,
   integrationValuesSource: INTEGRATION_VALUES_SOURCE,
+  integrationCapabilitiesSource: INTEGRATION_CAPABILITIES_SOURCE,
   pinSource: PIN_SOURCE,
   catalogueFeedSource: CATALOGUE_FEED_SOURCE,
   providerChecksSource: PROVIDER_CHECKS_SOURCE,
@@ -59,7 +60,7 @@ describe('compatEntry', () => {
   const entry = compatEntry(INPUTS)
 
   it('holds the commit, the version, whether it is published and the time as given, in the order a reader looks for them', () => {
-    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'capabilitiesShape', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'httpsUrlRule', 'searchUrlRule', 'endpointOriginRule', 'supportIssuesRule', 'addressRule', 'feedRule', 'scoreFilesRule', 'unpackedHostRule', 'pagePolicy', 'publicSuffixList', 'developerMode'])
+    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'capabilitiesShape', 'integrationCapabilitiesRule', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'httpsUrlRule', 'searchUrlRule', 'endpointOriginRule', 'supportIssuesRule', 'addressRule', 'feedRule', 'scoreFilesRule', 'unpackedHostRule', 'pagePolicy', 'publicSuffixList', 'developerMode'])
     expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', published: true, syncedAt: '2026-05-05T00:00:00.000Z' })
     expect(compatEntry({ ...INPUTS, orivonVersion: null, published: false })).toMatchObject({ orivonVersion: null, published: false })
   })

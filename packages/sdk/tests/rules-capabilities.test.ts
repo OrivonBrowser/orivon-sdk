@@ -3,10 +3,10 @@ import { loadCompat, nameOf } from '../src/compat.ts'
 import type { CapabilityLevel, CompatEntry } from '../src/compat.ts'
 import { hint, problem } from '../src/findings.ts'
 import { rootShapeRule } from '../src/integration-shape.ts'
-import { capabilitiesRule } from '../src/rules/capabilities.ts'
+import { capabilitiesRule, entryCapabilitiesRule } from '../src/rules/capabilities.ts'
 import { MANIFEST_PATH } from '../src/site.ts'
 import * as words from '../src/words.ts'
-import { REAL, withRoot } from './support.ts'
+import { REAL, withEntry, withRoot } from './support.ts'
 
 const SHAPE = REAL.capabilitiesShape as CapabilityLevel
 const TARGET = nameOf(REAL)
@@ -127,5 +127,44 @@ describe('capabilitiesRule, against an Orivon synced before the keys were record
 
   it('still wants an object', () => {
     expect(findings([], older)).toEqual([problem(MANIFEST_PATH, words.capabilitiesNotObject([]))])
+  })
+})
+
+describe('entryCapabilitiesRule, an integration\'s own capabilities as the browser reads them', () => {
+  const AT = 'integrations[0]'
+  const entry = (fields: Record<string, unknown>, target: CompatEntry = REAL): ReturnType<typeof entryCapabilitiesRule> => entryCapabilitiesRule(withEntry((written) => {
+    for (const key of Object.keys(written)) if (key !== 'id' && key !== 'name') Reflect.deleteProperty(written, key)
+    Object.assign(written, fields)
+  }, {}, { target }))
+
+  it('holds the member to the keys a site\'s capabilities may hold, at every level', () => {
+    expect(entry({ type: 'name-resolution', namespaces: ['.acme'], capabilities: { net: { https: { connect: ['rpc.acme.dev:443'] } } } })).toEqual([])
+    expect(entry({ type: 'name-resolution', namespaces: ['.acme'], capabilities: { net: { ftp: {} } } })).toEqual([unknown(`${AT}.capabilities.net.ftp`, levelAt('net').keys)])
+    expect(entry({ type: 'name-resolution', namespaces: ['.acme'], capabilities: [] })).toEqual([problem(MANIFEST_PATH, words.capabilitiesNotObject([], `${AT}.capabilities`))])
+  })
+
+  it('refuses a network member on a type the browser keeps off the network, in its words', () => {
+    const rule = REAL.integrationCapabilitiesRule
+    expect(rule?.networkFreeTypes).toEqual(['account', 'crypto'])
+    expect(entry({ type: 'crypto', codes: ['ETH_0_1'], capabilities: { fetch: {} } })).toEqual([problem(MANIFEST_PATH, words.networkMemberRefused(`${AT}.capabilities`, 'fetch', 'crypto', rule?.networkCapabilities ?? []))])
+    expect(words.networkMemberRefused(`${AT}.capabilities`, 'fetch', 'crypto', ['net', 'fetch', 'web'])).toBe(`${AT}.capabilities.fetch is refused: a crypto integration may declare no network member (net, fetch, web)`)
+    expect(entry({ type: 'crypto', codes: ['ETH_0_1'], capabilities: { secrets: {} } })).toEqual([])
+  })
+
+  it('lets an account ask for the camera and refuses it a microphone or the screen', () => {
+    expect(entry({ type: 'account', descriptors: [], capabilities: { media: { camera: true }, devices: { hid: [{ vendorId: 1 }] } } })).toEqual([])
+    expect(entry({ type: 'account', descriptors: [], capabilities: { media: { camera: true, screen: true } } })).toEqual([problem(MANIFEST_PATH, words.accountMediaRefused(`${AT}.capabilities`))])
+  })
+
+  it('gives a library no grants: none of uses, capabilities and background', () => {
+    expect(entry({ type: 'library', library: 'lib.x@1.0.0', module: 'x.wasm', hash: 'a'.repeat(64), background: true })).toEqual([problem(MANIFEST_PATH, words.libraryHasNoGrants(AT))])
+    expect(entry({ type: 'library', library: 'lib.x@1.0.0', module: 'x.wasm', hash: 'a'.repeat(64) })).toEqual([])
+  })
+
+  it('checks nothing against an Orivon whose integrations have no capabilities of their own', () => {
+    const old = structuredClone(REAL)
+    delete old.integrationCapabilitiesRule
+    expect(entry({ type: 'crypto', codes: ['ETH_0_1'], capabilities: { fetch: {} } }, old)).toEqual([])
+    expect(entry({ type: 'library', library: 'lib.x@1.0.0', module: 'x.wasm', hash: 'a'.repeat(64), background: true }, old)).toEqual([])
   })
 })

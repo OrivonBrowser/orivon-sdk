@@ -60,7 +60,7 @@ describe('MANIFEST', () => {
     expect(manifestYields(`${DOCS_DIR}src/components/NodeSupport/data.js`)).toBe(true)
   })
 
-  it('records the twenty-six sources the compatibility table is read from, per commit, outside any package', () => {
+  it('records the twenty-seven sources the compatibility table is read from, per commit, outside any package', () => {
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true)
     expect(recorded.map((entry) => [entry.from, entry.to])).toEqual([
       ['src/main/integrations/install-plan.ts', COMPAT_INPUTS_DIR],
@@ -80,6 +80,7 @@ describe('MANIFEST', () => {
       ['src/loader/manifest/support.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/integration-types.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/integration-values.ts', COMPAT_INPUTS_DIR],
+      ['src/loader/manifest/integration-capabilities.ts', COMPAT_INPUTS_DIR],
       ['src/broker/policy/pin.ts', COMPAT_INPUTS_DIR],
       ['src/integrations/catalogue-feed.ts', COMPAT_INPUTS_DIR],
       ['src/main/integrations/provider-checks.ts', COMPAT_INPUTS_DIR],

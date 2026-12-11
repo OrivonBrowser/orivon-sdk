@@ -18,24 +18,24 @@ A type decides three things: what the integration supplies, which members its en
 
 | Type | Supplies | Declares (`*` required) | Default hosting | Template |
 |---|---|---|---|---|
-| `account` | Key holding and signing | `descriptors*`, `hid` | page | none |
+| `account` | Key holding and signing | `descriptors*` | page | none |
 | `crypto` | One crypto code each; the browser keeps one per code | `codes*` | page | none |
 | `address-list` | Addresses for a crypto code | `codes*` | page | none |
 | `payment` | Payment legs, answered over `FACILITATOR_0_1` | `legs*` | page | none |
-| `network-node` | Network codes, with fallback among the nodes the person has | `codes*`, `local`, `runner` | page | `network-node` |
+| `network-node` | Network codes, with fallback among the nodes the person has | `codes*`, `local`, `runner`, `tunnelOnly` | page | `network-node` |
 | `tunnel` | A stream to host:port for the browser's own traffic | `kinds*` (`tcp`, `udp`) | page | `tunnel` |
-| `name-resolution` | The records of a namespace such as `.sol`, and the account a name is paid to ([name-resolvers.md](name-resolvers.md)) | `namespaces*`, `codes`, `contracts` | page | `name-resolution` |
-| `data-gathering` | The bytes of a record type such as `arw` | `records*`, `endpoint` | page | none |
+| `name-resolution` | The records of a namespace such as `.sol`, and the account a name is paid to ([name-resolvers.md](name-resolvers.md)) | `namespaces*`, `codes`, `contracts`, `gateways` | page | `name-resolution` |
+| `data-gathering` | The bytes of a record type such as `arw` | `records*`, `endpoint`, `loadRows` | page | none |
 | `web3-score` | Judgements about sites | `address*`, `outputs` | data | `web3-score` |
 | `extension` | A Chrome extension that acts on websites | `crx*`, `hash*` | none: it runs as an extension | none |
 | `library` | A shared WebAssembly module with no state and no grants | `library*`, `module*`, `hash*` | component | none |
 | `standard` | The definition of one standard code | `code*`, `module*`, `hash*` | data | none |
 | `catalogue` | Browser-wide suggestions from a content-addressed feed | `feed*` | data | `catalogue` |
 | `dashboard` | The new-tab page | nothing | page | none |
-| `search` | An address-bar engine | `url*` (with `%s` for the query), `suggest` | data | `search` |
-| `link-scheme` | Opens links of schemes such as `magnet` | `schemes*` | page | none |
+| `search` | An address-bar engine | `url*` (with `%s` for the query), `suggest`, `keyword`, `mode` (`web2`, `web3`) | data | `search` |
+| `link-scheme` | Opens links of schemes such as `magnet` | `schemes*`, `opens` (`payment`) | page | none |
 | `ai-agent` | The assistant: turns what the person says into calls to codes; no network of its own | `panel*` | page | none |
-| `protocol` | The pages of the address schemes it lists, such as `web3://`, over `PROTOCOL_0_1` | `schemes*`, `followsNames`, `loadingScreen` | page | `protocol` |
+| `protocol` | The pages of the address schemes it lists, such as `web3://`, over `PROTOCOL_0_1` | `schemes*`, `followsNames`, `loadingScreen`, `loadRows`, `identity`, `readsEndpoints` | page | `protocol` |
 
 ### What the synced Orivon runs
 

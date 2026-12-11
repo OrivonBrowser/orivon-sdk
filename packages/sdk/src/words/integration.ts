@@ -72,6 +72,10 @@ export const supportNotObject = (got: unknown): string => `support must be an ob
 export const SUPPORT_NEEDS_ISSUES = 'support.issues is required when support is present'
 export const textUnsafe = (path: string): string => `${path} contains an unsafe character (a control code, bidi override or zero-width character)`
 export const textBlank = (path: string): string => `${path} must contain a non-whitespace character`
+export const networkMemberRefused = (field: string, member: string, type: string, members: readonly string[]): string =>
+  `${field}.${member} is refused: a ${type} integration may declare no network member (${members.join(', ')})`
+export const accountMediaRefused = (field: string): string => `${field}.media is refused: an account integration may ask for the camera, and has no microphone or screen`
+export const libraryHasNoGrants = (at: string): string => `${at} is a library, which has no grants of its own: it declares none of uses, capabilities and background`
 export const tunnelNeedsTcp = (at: string): string => `${at}.kinds must include "tcp": a tunnel carries the browser's own traffic over it`
 export const SCHEME_RULE_PROTOCOL = 'a lower-case letter, then lower-case letters and digits, at most 31 characters in all'
 export const SCHEME_RULE_LINK = 'a lower-case letter, then lower-case letters, digits, "+", "." or "-"'

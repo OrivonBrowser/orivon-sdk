@@ -475,6 +475,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `check` reads an integration's own `capabilities`, which the synced Orivon gives every type: the member is held to the keys a site's
+  `capabilities` may hold, an `account` or a `crypto` that declares `net`, `fetch` or `web` is refused, an `account` that asks for the
+  microphone or the screen is refused, and a `library` that declares `uses`, `capabilities` or `background` is refused, each in the browser's
+  words (`entryCapabilitiesRule`, read from the sync's new `integrationCapabilitiesRule`). An Account's own `hid` and `camera` are no longer
+  members: it asks for `devices.hid` and `media.camera` there. `docs/types-and-codes.md` and `docs/manifest.md` name the members each type
+  now has (`tunnelOnly`, `gateways`, `loadRows`, `keyword`, `mode`, `opens`, `identity`, `readsEndpoints`), which `check` holds to the
+  contracts' shapes.
 - `listProject`, the names in a project folder and in each folder of it, is defined once, in `src/project-files.ts`, and `init` and the detection of permissions import it from there. The detection of permissions
   reads `framework` as `start` and `build` do (`frameworkOf`): the name `orivon.json` gives, else the one the folder shows, and a folder of pages only when the project has an `orivon.json` and a page at its
   root. A folder with no `orivon.json` is no longer read as pages by `detect`, and a project whose `orivon.json` names no framework reads the pages of a folder only when `site` names it.

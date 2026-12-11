@@ -7732,7 +7732,7 @@
       "commit": "8b0685c938069ca14d30b4f4b4adc0d2e0024bfd",
       "orivonVersion": null,
       "published": false,
-      "syncedAt": "2026-12-11T00:53:19.906Z",
+      "syncedAt": "2026-12-11T01:00:30.783Z",
       "runnable": {
         "account": [
           "page"
@@ -8504,6 +8504,17 @@
             }
           }
         }
+      },
+      "integrationCapabilitiesRule": {
+        "networkFreeTypes": [
+          "account",
+          "crypto"
+        ],
+        "networkCapabilities": [
+          "net",
+          "fetch",
+          "web"
+        ]
       },
       "reservedTopLevelDomains": [
         "alt",

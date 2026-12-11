@@ -8,6 +8,7 @@ import { CATALOGUE_FEED_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS
 import { FAILURE_LOG_SOURCE, UNPACKED_ORIGIN_SOURCE } from './compat-unpacked-host.ts'
 import { CSP_SOURCE } from './compat-page-policy.ts'
 import { CAPABILITY_SOURCES, readCapabilitiesShape } from './compat-capabilities.ts'
+import { INTEGRATION_CAPABILITIES_SOURCE } from './compat-integration-capabilities.ts'
 import { MANIFEST_SCHEMA_FILE, generateManifestSchema } from './gen-manifest-schema.ts'
 import { COMPAT_FILE, generateCompat, parseCompat } from './gen-compat.ts'
 import { CODES_FILE, generateCodeTypes, OFFICIAL_DIR, parseModule } from './gen-code-types.ts'
@@ -98,6 +99,7 @@ export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta
     httpsUrlSource: recorded(files, meta.commit, HTTPS_URL_SOURCE),
     integrationTypesSource: recorded(files, meta.commit, INTEGRATION_TYPES_SOURCE),
     integrationValuesSource: recorded(files, meta.commit, INTEGRATION_VALUES_SOURCE),
+    integrationCapabilitiesSource: recorded(files, meta.commit, INTEGRATION_CAPABILITIES_SOURCE),
     pinSource: recorded(files, meta.commit, PIN_SOURCE),
     catalogueFeedSource: recorded(files, meta.commit, CATALOGUE_FEED_SOURCE),
     providerChecksSource: recorded(files, meta.commit, PROVIDER_CHECKS_SOURCE),

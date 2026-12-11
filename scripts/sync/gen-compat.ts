@@ -18,6 +18,8 @@ import { readPagePolicy } from './compat-page-policy.ts'
 import type { PagePolicy } from './compat-page-policy.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape, readNetNeedShape } from './compat-contracts.ts'
 import { readCapabilitiesShape } from './compat-capabilities.ts'
+import { readIntegrationCapabilitiesRule } from './compat-integration-capabilities.ts'
+import type { IntegrationCapabilitiesRule } from './compat-integration-capabilities.ts'
 import type { CapabilityLevel, CapabilitySources } from './compat-capabilities.ts'
 import type { ContractConstants, IntegrationShape, ManifestShape, ShapeProperty, SourceText } from './compat-contracts.ts'
 import { fail } from './ts-source.ts'
@@ -47,6 +49,8 @@ export interface CompatEntry {
   manifestShape: ManifestShape
   /** The keys the manifest reader accepts at each level of `capabilities`: it refuses the whole manifest for any other. An entry synced before the field existed says nothing. */
   capabilitiesShape: CapabilityLevel
+  /** What an integration's own `capabilities` is held to beyond those keys: the types that may declare no member that reaches a network, and those members. */
+  integrationCapabilitiesRule: IntegrationCapabilitiesRule
   /** The members of a server a protocol reaches (`IntegrationNet`), each with whether it is required; absent for an Orivon whose protocol declares no `net`. */
   netNeedShape?: ShapeProperty[]
   /** The top-level domains no integration may claim as a namespace, without the leading dot. */
@@ -114,6 +118,8 @@ export interface CompatInputs {
   integrationTypesSource: string
   /** `src/loader/manifest/integration-values.ts`, where `httpsUrl` puts an integration's address through `httpsUrlRejection`. */
   integrationValuesSource: string
+  /** `src/loader/manifest/integration-capabilities.ts`, where an integration's `capabilities` is read and held to its type's rule. */
+  integrationCapabilitiesSource: string
   /** `src/broker/policy/pin.ts`, where `CID_PATTERN` is. */
   pinSource: string
   /** `src/integrations/catalogue-feed.ts`, where `contentAddress` and the format of a feed are. */
@@ -189,6 +195,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     integrationShape: shape,
     manifestShape: readManifestShape(inputs.contracts),
     capabilitiesShape: readCapabilitiesShape(inputs.capabilitySources, inputs.contracts),
+    integrationCapabilitiesRule: readIntegrationCapabilitiesRule(inputs.integrationCapabilitiesSource, inputs.manifestLoader, inputs.contracts),
     ...(netNeedShape === undefined ? {} : { netNeedShape }),
     reservedTopLevelDomains: reserved.topLevelDomains,
     reservedTwoLetterLabels: readTwoLetterLabels(inputs.isoCodes),
