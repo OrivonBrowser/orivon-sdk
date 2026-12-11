@@ -21,6 +21,7 @@ An `electron` block in `orivon.json` makes the project an Electron app, whatever
 | `preload` | The preload script, as source; left out by an app that has none |
 | `page` | The built page, or a list of pages: the first is the tab, and the others run hidden beside it |
 | `build` | The command that builds the pages, when the app has one |
+| `start` | The command that serves the page alone, without opening Electron, when the app has one |
 | `processes` | Each file the app starts as a process of its own |
 
 Paths start at the folder that holds `orivon.json`, which may be one package of a repository.
@@ -58,11 +59,33 @@ The boot script stands in the head ahead of every other code of the page, behind
 
 ## What `start` does
 
-`orivon-sdk start` makes the same thing in `.orivon/start`, serves it behind the proxy and prints the ready line ([your dev server](site-dev.md)). The configuration says that it is `start`, so a main process that opens no window is said in the page.
+For an app with no `electron.start`, `orivon-sdk start` makes the same thing in `.orivon/start`, serves it behind the proxy and prints the ready line ([your dev server](site-dev.md)). The configuration says that it is `start`, so a main process that opens no window is said in the page.
 
 - **An edit** in the project (outside `node_modules`, `.git`, `.orivon` and the out folder) makes the app again once the folder has been quiet for a tenth of a second: `electron.build` runs, the parts are bundled, the pages held. The line is `a file of the project changed: the app was built again, and the open pages reload`. A file written while `electron.build` runs is taken for the command's own, which may write outside its pages, and is read at the next edit.
 - **A problem after an edit** (a command that fails, a part that does not bundle) is printed, and the pages are served as they were until the next edit mends it. A problem at the first making ends `start`.
-- **`electron.start`** is read and not run in this version: the pages are the ones `electron.build` writes.
+
+### With the app's own dev server
+
+`electron.start` is a command that serves the page alone, as Vite's dev server does:
+
+```json
+{
+  "electron": {
+    "main": "src/main/index.js",
+    "page": "dist/index.html",
+    "build": "vite build",
+    "start": "vite"
+  }
+}
+```
+
+- **The command runs** as a site's dev server does, in a process group of its own, and `electron.build` does not run. `orivon.json` names no address for it: `start` reads the first `http://` address on `localhost`, `127.0.0.1` or `[::1]` that the command prints, waits until it answers there, and puts the proxy in front of it.
+- **Each page of the list** is asked of the dev server by its path in the folder of the first page (`dist/index.html` is `/index.html`), and held behind the boot as the proxy sends it, as `build` holds it, with the reload script ahead of both. The boot, the runtime and the bundles are answered from memory. A page the list does not name is sent as the dev server writes it, and a listed page the dev server does not answer stops `start`.
+- **An edit of a file the main process, the preload or a process is made from** bundles them again: `a file the main process, the preload or a process is made from changed: they were bundled again, and the open pages reload`. Any other edit is the dev server's, and its own hot reload goes on.
+- **A page that calls `require`** is read on the dev server as `build` reads the built page: the page and each script it names. The boot then gives the page `require`, and the scripts the dev server serves are not bundled again: each `require` in them is answered by the runtime when it runs.
+- **Ctrl+C** ends the dev server and everything it started.
+
+A `start` key of its own beside the `electron` block is a problem: it is a site's dev server, with an address, and an app's goes in `electron.start`.
 
 ## What stops a build, and what does not
 
@@ -88,7 +111,7 @@ A site with no `electron` block whose own source imports `electron` has no boot.
 <script src="orivon-electron/identity.5c0de1ab.js" data-orivon-electron="44.9.3" data-orivon-chrome=""></script>
 ```
 
-No page has both. The script is left out with `identifyAsElectron: false`, and where only a package of `node_modules` imports `electron`. `start` does not place it in this version: under `start` such a page reads as it does without the identity.
+No page has both. The script is left out with `identifyAsElectron: false`, and where only a package of `node_modules` imports `electron`. `start` places the same tag in each page as the proxy sends it, and answers the script from memory.
 
 ## What is not carried yet
 

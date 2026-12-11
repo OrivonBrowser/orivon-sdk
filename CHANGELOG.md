@@ -81,9 +81,18 @@ All notable changes to this repository are recorded here. The format follows
   has run, with a link that fetches each file meanwhile. The out folder is `dist-orivon/`. `start` makes the same in `.orivon/start` with `dev`
   set, serves it behind the proxy and makes it again when a file of the project changes; a problem after an edit leaves the pages as they were.
   A site with no `electron` block whose own source imports `electron` gets the shim's identity script from `build`, as the first script of each
-  page that runs one, unless `identifyAsElectron` is `false`; `start` does not place it yet. `electron.files` are not carried yet, and
-  `electron.start` is read and not run. A test opens the site built from a toy app in the page the shim tests its own boot in, and holds the order
+  page that runs one, unless `identifyAsElectron` is `false`, and `start` places it in each page as the proxy sends it. `electron.files` are not
+  carried yet. A test opens the site built from a toy app in the page the shim tests its own boot in, and holds the order
   the app records to the order it records in Electron. `docs/site-electron.md` is the page.
+- `orivon-sdk start` runs an Electron app's own dev server for its page (`electron.start`, a server of the page alone such as Vite's), as a
+  site's dev server is run, reads the loopback address it prints, and puts the proxy in front of it; `electron.build` does not run. The main
+  process, the preload and each process are bundled as `build` bundles them, the boot is made with the same configuration (`dev` set), and each
+  listed page the dev server answers is held behind it as the proxy sends it, the boot and the bundles answered from memory
+  (`src/electron/dev.ts`). An edit of a file they are made from bundles them again and reloads the open pages; any other edit is the dev
+  server's, whose own hot reload goes on. Whether a page calls `require` is read on the dev server. Ctrl+C ends the dev server's whole group.
+  The proxy changes a page in one place, its page hook (`PageHook`, `src/dev/proxy.ts`), whose files it keeps under the bound it keeps for a
+  fitted page's, and it answers the reload stream for a hook whose pages change by themselves. A top-level `start` beside an `electron` block
+  is a problem that names `electron.start`.
 - One project file, `orivon.json` at the project's root: the SDK's settings (`framework`, `detectPermissions`, `identifyAsElectron`,
   `electron`, `build`, `start`, `port`, `out`, `gate`, `site`, `listing`, `orivon`) beside the manifest's own keys, each optional, and the
   file too. `build` composes the site's manifest from those keys, with `id`, `name` and `version` from `package.json` where the file writes
