@@ -44,9 +44,9 @@ describe('the JavaScript twin of a framework template', () => {
     expect(files['README.md']).toBe('# x\n')
   })
 
-  it('freezes for the twin the CID its template names for it, where the two builds are not the same bytes', () => {
-    const meta = JSON.stringify({ name: 'web3site-x', kind: 'web3site', framework: 'x', lang: 'ts', page: 'app/page.tsx', smoke: { cid: 'bafy-ts', twinCid: 'bafy-js' } })
-    expect(JSON.parse(twinFile('web3site-x', 'template.json', meta)?.text ?? '')).toEqual({ name: 'web3site-x-js', kind: 'web3site', framework: 'x', lang: 'js', page: 'app/page.jsx', smoke: { cid: 'bafy-js' } })
+  it('freezes for the twin the CID the template names under smoke.jsCid, where the JavaScript project packs to other bytes', () => {
+    const meta = JSON.stringify({ name: 'web3site-x', kind: 'web3site', framework: 'x', lang: 'ts', page: 'src/App.vue', smoke: { cid: 'bafy-ts', jsCid: 'bafy-js' } })
+    expect(JSON.parse(twinFile('web3site-x', 'template.json', meta)?.text ?? '')).toEqual({ name: 'web3site-x-js', kind: 'web3site', framework: 'x', lang: 'js', page: 'src/App.vue', smoke: { cid: 'bafy-js' } })
   })
 
   it('is made only for a template whose template.json says kind web3site and lang ts', () => {

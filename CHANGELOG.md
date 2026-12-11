@@ -14,7 +14,7 @@ All notable changes to this repository are recorded here. The format follows
   the shim under Turbopack and under webpack and leaves every other setting. A project with no Next.js installed, a configuration that does not call
   `withOrivon` or sets no `output: 'export'`, a built-in the shim has no module for, and a server-only feature a static export refuses each end with
   one finding. `init --framework next` writes the template `web3site-next`, or its JavaScript twin `web3site-next-js`; a template names the CID of its
-  twin (`smoke.twinCid`) where the two builds are not the same bytes.
+  twin (`smoke.jsCid`) where the two builds are not the same bytes.
 - The tests of the five pages of the build section, one `it` for each promise a page makes, and `npm run docs:rows`, which prints how many rows each page has, how many still expect to fail, and which.
 - `orivon-sdk init` in a folder that holds no project writes a new Web3site in React on Vite, from the template `web3site-react` (TypeScript) or its
   JavaScript twin `web3site-react-js` (`--lang js`), which `npm run generate:templates` makes by taking the types out and `npm run check:templates`
