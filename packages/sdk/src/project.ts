@@ -302,8 +302,8 @@ function rowCommands (project: Project, row: Framework): { build?: Build, start?
  * How the site of `project` is made, or undefined for a site that is files already and for a project that names nothing to make
  * one from. A `build` the file writes is the developer's own command, and the project is made by it. Otherwise the framework
  * says: a Vite project is built and served through its own Vite, a Next.js project through its own Next.js, a folder of pages
- * by the SDK, and any other framework by the commands of its row. A `start` the file writes serves the project in place of what its framework would. This is the one
- * reading of `framework` that decides how a project is made.
+ * by the SDK, and any other framework by the commands of its row. A `start` the file writes serves the project in place of
+ * what its framework would. This is the one reading of `framework` that decides how a project is made.
  */
 export function makingOf (project: Project): Making | undefined {
   const { settings } = project
