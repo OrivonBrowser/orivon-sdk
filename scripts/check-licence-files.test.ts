@@ -1,8 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { checkLicenceFiles } from './check-licence-files.ts'
 import { cleanFiles, FIXTURE_LICENCE, FIXTURE_LICENCE_MIT, FIXTURE_NOTICE, makeTree, removeTrees } from './fixture.ts'
 
 afterEach(removeTrees)
+
+// Each check asks npm what it would pack, once for every package of the tree: on a busy machine that takes longer than the default.
+vi.setConfig({ testTimeout: 60_000 })
 
 const manifest = (license: string, files: string[] = ['LICENSE']): string => JSON.stringify({ name: 'p', version: '0.0.0', license, files })
 
