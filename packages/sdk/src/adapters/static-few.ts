@@ -3,7 +3,9 @@
 // and each file that script imported; a script file two pages load stays one bundle that both name. A file is read as named by a
 // page when an element of the page as it is written out has it in its `src` or `href`, and as imported when a script imports it by
 // a relative address (`import`, `export ... from`, `import()`, `require()`); a script that only reaches it another way, such as
-// `importScripts()` in a worker, is not seen.
+// `importScripts()` in a worker, is not seen. The same rule leaves the desktop side of an Electron app out of its pages
+// (`unnamedFiles`), where a file is also kept when a page, style sheet or script that is shipped writes its path, since the app's
+// own code may build an address from it.
 import { isUtf8 } from 'node:buffer'
 import { readFileSync, realpathSync } from 'node:fs'
 import { baseFolder, folderOf } from '../bundle/page-head.ts'
@@ -13,9 +15,11 @@ import { importedFiles } from './static-scan.ts'
 /** A file of a site whose code a browser runs, or a bundler reads. */
 const SCRIPT = /\.(?:[cm]?[jt]sx?)$/i
 const PAGE = /\.html?$/i
+/** A file a browser reads an address out of: a page, a style sheet, a script, a manifest, an image drawn from text. */
+const TEXT = /\.(?:html?|css|[cm]?[jt]sx?|json|svg|webmanifest)$/i
 const ADDRESSES = ['src', 'href']
 
-interface SiteFile { relative: string, absolute: string }
+export interface SiteFile { relative: string, absolute: string }
 
 function realOf (path: string): string {
   try {
@@ -39,34 +43,63 @@ function namedBy (relative: string, text: string, fileIn: (address: string, fold
   }))
 }
 
+/** The text of `file` as it is written out: `texts` for a page the pass rewrote, else its own; undefined when it is not UTF-8 or cannot be read. */
+function textOf (file: SiteFile, texts: ReadonlyMap<string, string>): string | undefined {
+  const rewritten = texts.get(file.relative)
+  if (rewritten !== undefined) return rewritten
+  try {
+    const bytes = readFileSync(file.absolute)
+    return isUtf8(bytes) ? bytes.toString('utf8') : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether `text`, of the file at `from`, writes the path of the file at `path`, both from the site's root: whole, or from the folder of `from`. */
+function writes (text: string, from: string, path: string): boolean {
+  const folder = folderOf(from)
+  const forms = new Set([path, ...(folder !== '' && path.startsWith(folder) ? [path.slice(folder.length)] : [])])
+  return [...forms].some((form) => new RegExp(`(?<![\\w.-])${form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(text))
+}
+
 /**
- * The scripts of `listed` to leave out of the output: each a bundle made from it (`inputs`, by real path) holds, no page names in
- * the text it is written out with (`texts` for a page the pass rewrote, else its own), and no script that is shipped imports.
+ * The files of `listed` to leave out of the output, of those `isCandidate` takes: each that no page names in the text it is
+ * written out with and that no script that is shipped imports. With `written`, also each whose path no page, style sheet or
+ * script that is shipped writes in its text, since one may load a file by an address it makes as it runs.
  */
-export function bundledSources (listed: readonly SiteFile[], texts: ReadonlyMap<string, string>, inputs: ReadonlySet<string>, fileIn: (address: string, folder: string) => string | undefined): Set<string> {
-  if (inputs.size === 0) return new Set()
+export function unnamedFiles (listed: readonly SiteFile[], texts: ReadonlyMap<string, string>, isCandidate: (file: SiteFile) => boolean, fileIn: (address: string, folder: string) => string | undefined, how: { written?: boolean } = {}): Set<string> {
+  const candidates = listed.filter(isCandidate)
+  if (candidates.length === 0) return new Set()
   const named = new Set<string>()
   for (const file of listed) {
     if (!PAGE.test(file.relative)) continue
-    let own: string | Buffer
-    try {
-      own = texts.get(file.relative) ?? readFileSync(file.absolute)
-    } catch {
-      continue
-    }
-    if (typeof own !== 'string' && !isUtf8(own)) continue
-    for (const path of namedBy(file.relative, own.toString(), fileIn)) named.add(path)
+    const text = textOf(file, texts)
+    if (text !== undefined) for (const path of namedBy(file.relative, text, fileIn)) named.add(path)
   }
-  const scripts = listed.filter((file) => SCRIPT.test(file.relative))
-  const byReal = new Map(scripts.map((file) => [realOf(file.absolute), file.relative]))
-  const left = new Set(scripts.filter((file) => inputs.has(realOf(file.absolute)) && !named.has(file.relative)).map((file) => file.relative))
-  const queue = scripts.filter((file) => !left.has(file.relative)).map((file) => file.absolute)
-  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-    for (const imported of importedFiles(next)) {
-      const relative = byReal.get(realOf(imported))
-      if (relative === undefined || !left.delete(relative)) continue
-      queue.push(imported)
-    }
+  const reads = (file: SiteFile): boolean => SCRIPT.test(file.relative) || (how.written === true && TEXT.test(file.relative))
+  const byReal = new Map(listed.map((file) => [realOf(file.absolute), file]))
+  const left = new Map(candidates.filter((file) => !named.has(file.relative)).map((file) => [file.relative, file]))
+  const queue = listed.filter((file) => reads(file) && !left.has(file.relative))
+  const keep = (file: SiteFile): void => {
+    left.delete(file.relative)
+    if (reads(file)) queue.push(file)
   }
-  return left
+  for (let next = queue.pop(); next !== undefined && left.size > 0; next = queue.pop()) {
+    if (SCRIPT.test(next.relative)) {
+      for (const imported of importedFiles(next.absolute)) {
+        const file = byReal.get(realOf(imported))
+        if (file !== undefined && left.has(file.relative)) keep(file)
+      }
+    }
+    if (how.written !== true) continue
+    const text = textOf(next, texts)
+    if (text !== undefined) for (const file of [...left.values()]) if (writes(text, next.relative, file.relative)) keep(file)
+  }
+  return new Set(left.keys())
+}
+
+/** The scripts of `listed` to leave out: each a bundle made from it (`inputs`, by real path) holds, and that `unnamedFiles` leaves out. */
+export function bundledSources (listed: readonly SiteFile[], texts: ReadonlyMap<string, string>, inputs: ReadonlySet<string>, fileIn: (address: string, folder: string) => string | undefined): Set<string> {
+  if (inputs.size === 0) return new Set()
+  return unnamedFiles(listed, texts, (file) => SCRIPT.test(file.relative) && inputs.has(realOf(file.absolute)), fileIn)
 }

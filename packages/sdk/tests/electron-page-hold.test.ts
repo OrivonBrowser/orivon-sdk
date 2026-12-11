@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
 import { visitorOptions } from '../src/bundle/visitor.ts'
-import { HELD_KIND, HELD_TYPE, holdPage, isBootFile } from '../src/electron/page-hold.ts'
+import { HELD_KIND, HELD_LINK_REL, HELD_REL, HELD_TYPE, fetchLinksFor, holdPage, isBootFile } from '../src/electron/page-hold.ts'
 import * as words from '../src/words.ts'
-import { TOY } from './electron-support.ts'
+import { BOOT_SCRIPT, TOY } from './electron-support.ts'
 import { SHIM } from './own-bundler-support.ts'
 
 const BOOT = 'orivon-electron/boot.0123abcd.js'
@@ -39,6 +39,30 @@ describe('a held page', () => {
       '</html>',
       ''
     ])
+  })
+
+  it('holds each link with its script for a boot that puts held links back once its gate has passed, so nothing is fetched while the page waits', () => {
+    const held = holdPage(readFileSync(join(TOY, 'index.html'), 'utf8'), 'index.html', BOOT, 'held')
+    expect(held.held).toBe(2)
+    expect(held.text).toContain([
+      `  <script src="${BOOT}"></script>`,
+      '  <link rel="orivon/held" data-orivon-rel="preload" as="script" href="classic.js">',
+      '  <script type="orivon/held" data-orivon-type="classic" src="classic.js"></script>',
+      '  <link rel="orivon/held" data-orivon-rel="modulepreload" href="module.js">',
+      '  <script type="orivon/held" data-orivon-type="module" src="module.js"></script>',
+      ''
+    ].join('\n'))
+    expect(holdPage(held.text, 'index.html', BOOT, 'held')).toEqual({ text: held.text, files: [], findings: [], held: 2 })
+    expect(fitPage(held.text, 'index.html').text).toBe(held.text)
+    const kept = holdPage(page('<script src="/js/a.js" crossorigin="anonymous" integrity="sha256-abc"></script>\n'), 'index.html', BOOT, 'held')
+    expect(kept.text).toContain('<link rel="orivon/held" data-orivon-rel="preload" as="script" href="/js/a.js" crossorigin="anonymous" integrity="sha256-abc">')
+  })
+
+  it('writes held links for a boot whose script reads the attribute that keeps a link\'s rel, and links that fetch at once for any other', () => {
+    expect(HELD_REL).toBe(HELD_TYPE)
+    expect(fetchLinksFor(`${BOOT_SCRIPT}link.rel = link.getAttribute('${HELD_LINK_REL}')\n`)).toBe('held')
+    expect(fetchLinksFor(BOOT_SCRIPT)).toBe('preload')
+    expect(holdPage(readFileSync(join(TOY, 'index.html'), 'utf8'), 'index.html', BOOT).text).toBe(holdPage(readFileSync(join(TOY, 'index.html'), 'utf8'), 'index.html', BOOT, 'preload').text)
   })
 
   it('is left as it is by a second pass, by the pages fitting, and takes the visitor page ahead of the boot', () => {
@@ -140,5 +164,15 @@ describe('the marker of a held script', () => {
     const text = readFileSync(seams, 'utf8')
     expect(/export const HELD_SCRIPT_TYPE = '([^']+)'/.exec(text)?.[1]).toBe(HELD_TYPE)
     expect(/export const HELD_KIND_ATTRIBUTE = '([^']+)'/.exec(text)?.[1]).toBe(HELD_KIND)
+  })
+
+  it('is, for a held link, the rel and the attribute the shim\'s boot puts back, once the shim declares them', (context) => {
+    const seams = join(SHIM, 'src/shim-electron/seams.ts')
+    const text = existsSync(seams) ? readFileSync(seams, 'utf8') : ''
+    const rel = /export const HELD_LINK_REL = '([^']+)'/.exec(text)?.[1]
+    const attribute = /export const HELD_LINK_REL_ATTRIBUTE = '([^']+)'/.exec(text)?.[1]
+    if (rel === undefined && attribute === undefined) context.skip(`the shim at ${SHIM} declares no held link (HELD_LINK_REL, HELD_LINK_REL_ATTRIBUTE in src/shim-electron/seams.ts): its boot leaves the links of a held page to the browser`)
+    expect(rel).toBe(HELD_REL)
+    expect(attribute).toBe(HELD_LINK_REL)
   })
 })

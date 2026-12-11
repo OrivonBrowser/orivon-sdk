@@ -568,6 +568,15 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The site of an Electron app no longer carries the code of its desktop side as plain files: what `electron.main`, `preload` and `processes`
+  name, the project's own files they import (as detection's crawl reads them) and the file the `main` of `package.json` names are left out of
+  the folder of its pages under `build` and `start`, unless a page names one, a script the site ships imports one, or a page, style sheet or
+  script of the site writes its path. Each already reaches the tab as a bundle of `orivon-electron/`. A page `electron.page` lists is always
+  kept, and so is a file of `electron.files`, which a page may fetch by an address it puts together as it runs.
+- A held page of an Electron app holds the link that fetches each held script's file as well, as `<link rel="orivon/held"
+  data-orivon-rel="preload|modulepreload" ...>`, when the shim's boot reads `data-orivon-rel`: such a boot puts each link back once its gate has
+  passed, so a page that waits for the person's answer fetches nothing it does not use, and the browser has no unused preload to warn about. With
+  a boot that does not, the links are written as before (`fetchLinksFor`, `electron/page-hold.ts`).
 - In a project that installs `orivon-sdk`, the global `orivon` is typed `Orivon`, not `Orivon | undefined`, bare, on `window` and on
   `globalThis`, so the examples of the Orivon functions page type-check as written. `@orivon/contracts` gains the empty interface
   `OrivonPresence`, which `orivon-sdk/globals` fills; a program that imports only `@orivon/contracts` still reads `orivon` as possibly

@@ -48,14 +48,14 @@ describe('a project with an electron block', () => {
 })
 
 describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has the Electron boot', () => {
-  it('an app with no build of its own: its pages copied, the main process and the preload bundled over the one runtime, and the page held behind the boot', async () => {
+  it('an app with no build of its own: its pages copied without the main process and the preload, which are bundled over the one runtime, and the page held behind the boot', async () => {
     const project = toyProject()
     const lines: string[] = []
     const { rawDir } = await electronAdapter.build(contextOf(project, 'build', lines))
     expect(rawDir).toBe(join(project.stateDir, 'raw'))
     expect(lines).toEqual([words.electronAssembled(1, true, 0)])
     const files = filesIn(rawDir)
-    expect(files.map(unhashed)).toEqual(['classic.js', 'index.html', 'main.js', 'module.js', ...ELECTRON_FILES, 'preload.js'])
+    expect(files.map(unhashed), 'the sources of the bundles are no files of the site').toEqual(['classic.js', 'index.html', 'module.js', ...ELECTRON_FILES])
 
     const page = read(rawDir, 'index.html')
     expect(page.indexOf(named(rawDir, 'orivon-electron/boot.<hash>.js'))).toBeGreaterThan(-1)
