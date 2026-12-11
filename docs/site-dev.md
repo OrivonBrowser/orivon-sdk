@@ -39,6 +39,10 @@ Web3site ready: open http://127.0.0.1:4780 in Orivon
 - **`--no-run`, `--no-watch` and `--recipe`** are usage errors for `start` here: there is no command of yours to leave out and no folder to load.
 - **A Vite you run yourself:** `import { orivon } from 'orivon-sdk/vite'` and `plugins: [orivon()]` in `vite.config` is the same plugin. `start` and `build` then add none: a configuration that already has a plugin named `orivon` is left as it is.
 
+## A project webpack or esbuild builds
+
+The SDK runs neither: `build` and `start` in `orivon.json` name your commands, as above. Add one line to the bundler's config, with `orivon` imported from `orivon-sdk/webpack` or `orivon-sdk/esbuild`: `plugins: [orivon()]`. In a page it does what the Vite plugin does, and a `require()` gets the CommonJS form of each module, so a package receives the module object. A build for Node (`target: 'node'`, `platform: 'node'`) keeps Node's modules and gets the stand-in for `electron`. `build` reads the page scripts your command wrote: a built-in still imported in one is a problem, one loaded by a call or a bundler's stand-in is a warning, each naming the line to add.
+
 ## What no tool says
 
 A script makes these while the page runs:

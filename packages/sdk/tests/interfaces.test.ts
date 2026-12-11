@@ -5,11 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { ADAPTER_ROWS } from '../src/adapters/index.ts'
 import type { Adapter, AdapterContext } from '../src/adapters/types.ts'
 import { commandAdapter } from '../src/adapters/command.ts'
-import { esbuildAdapter } from '../src/adapters/esbuild.ts'
 import { nextAdapter } from '../src/adapters/next.ts'
 import { staticAdapter } from '../src/adapters/static.ts'
 import { viteAdapter } from '../src/adapters/vite.ts'
-import { webpackAdapter } from '../src/adapters/webpack.ts'
 import type { OwnBundleInput, OwnBundler } from '../src/bundle/own-bundler.ts'
 import { detect } from '../src/detect/index.ts'
 import type { Detection, Use } from '../src/detect/types.ts'
@@ -68,10 +66,6 @@ const BUNDLER: OwnBundler = { bundle: (input: OwnBundleInput) => Promise.reject(
 const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
   ['next adapter: not built', () => nextAdapter.start(CONTEXT)],
   ['next adapter: not built', () => nextAdapter.build(CONTEXT)],
-  ['webpack adapter: not built', () => webpackAdapter.start(CONTEXT)],
-  ['webpack adapter: not built', () => webpackAdapter.build(CONTEXT)],
-  ['esbuild adapter: not built', () => esbuildAdapter.start(CONTEXT)],
-  ['esbuild adapter: not built', () => esbuildAdapter.build(CONTEXT)],
   ['assemblePort: not built', () => assemblePort({ project: PROJECT, rawDir: '/work/site/.orivon/raw', bundle: BUNDLER })]
 ]
 
@@ -82,7 +76,7 @@ describe('the functions not built yet', () => {
 })
 
 describe('the adapters', () => {
-  const adapters: readonly Adapter[] = [viteAdapter, nextAdapter, webpackAdapter, esbuildAdapter, staticAdapter, commandAdapter]
+  const adapters: readonly Adapter[] = [viteAdapter, nextAdapter, staticAdapter, commandAdapter]
 
   it('are one table with a row for each id, and a row loads its own adapter', async () => {
     expect(Object.keys(ADAPTER_ROWS).sort()).toEqual(adapters.map((adapter) => adapter.id).sort())

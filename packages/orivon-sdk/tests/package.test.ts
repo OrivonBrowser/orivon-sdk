@@ -95,6 +95,12 @@ describe('the import', () => {
     expect(Object.keys(vite).sort()).toEqual(['orivon', 'viteAdapter'])
     expect(typeof vite['orivon']).toBe('function')
   })
+
+  it.each([['webpack', () => import('../webpack.js')], ['esbuild', () => import('../esbuild.js')]] as const)('gives the %s plugin from ./%s, and nothing else', async (_name, mine) => {
+    const module = await mine() as Record<string, unknown>
+    expect(Object.keys(module)).toEqual(['orivon'])
+    expect(typeof module['orivon']).toBe('function')
+  })
 })
 
 /** What plain Node (no bundler, no test runner) answers from inside the package, which names itself by its own specifiers. */
