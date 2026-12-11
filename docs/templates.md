@@ -57,11 +57,13 @@ What each command checks, writes and prints: [commands.md](../packages/sdk/comma
 
 `init <dir> --template <name>` writes a project from `templates/<name>/`, copies the page runtime in, runs `hash` and
 prints `wrote <dir> from the <template> template · <n> files` (the ddoc counted), the files `hash` wrote (from the project's
-root), the hash line and the next three commands. Each question of a template is a flag by its `key` in `template.json`;
+root), the hash line and the next three commands, after a warning for each address of the manifest still on a placeholder host (`example.com`, `example.net` or `example.org`: `--suggest` answers a search template's second one). Each question of a template is a flag by its `key` in `template.json`;
 one no flag answers is asked at a terminal (a refused answer again, three times at most) or answered by the next line of a pipe
 or file, in the terminal's order, and an empty line, the end of the input and `--yes` give the default. Refused, with nothing
 written: a folder holding more than `.git`, `.gitattributes`, `.gitkeep` or `.keep`, a package name the Store refuses, a
 namespace `check` refuses, an answer that misses its pattern. No template, two `--template`, an unknown template or flag: exit 2.
+
+`--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`). A flag the template does not ask is a usage error. The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).
 
 ### Piped answers
 

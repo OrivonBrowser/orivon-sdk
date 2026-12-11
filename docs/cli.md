@@ -42,9 +42,8 @@ orivon-sdk init <dir> --template <name> [--<question> <answer>]... [--yes]
 
 > write a new project from a template, hashed and ready to check; each question has a flag, --yes asks nothing
 
-- **Options:** `--template` names a folder of `templates/`. `--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`). A flag the template does not ask is a usage error. One left out is asked at a terminal. The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).
-- **Piped answers:** the next line of a pipe or a file answers each question no flag does, and `--yes` takes every default ([templates.md](templates.md#piped-answers)).
-- **Writes:** the project into `<dir>`, which must not exist or hold nothing but `.git`, `.gitattributes`, `.gitkeep` and `.keep`, so `git init` can come first. It copies the page runtime in, runs `hash` and prints the next three commands, after a warning for each address of the manifest still on a placeholder host (`example.com`, `example.net` or `example.org`: `--suggest` answers a search template's second one). The paths it prints are relative to `<dir>`.
+- **Options:** `--template` names a folder of `templates/`. Each question of a template is a flag, and a flag the template does not ask is a usage error: [templates.md](templates.md#what-init-writes) says which template asks which, and what the package name defaults to. One left out is asked at a terminal, or answered by the next line of a pipe or a file, and `--yes` takes every default ([templates.md](templates.md#piped-answers)).
+- **Writes:** the project into `<dir>`, which must not exist or hold nothing but `.git`, `.gitattributes`, `.gitkeep` and `.keep`, so `git init` can come first. It copies the page runtime in, runs `hash` and prints the next three commands, after a warning for each address of the manifest still on a placeholder host ([templates.md](templates.md#what-init-writes)). The paths it prints are relative to `<dir>`.
 - **Exit 1:** a refused answer or folder, with nothing written.
 - **Exit 2:** a missing or unknown template, `--template` given twice, or a flag the template does not ask.
 
@@ -60,7 +59,15 @@ orivon-sdk init [--framework <name>] [--lang <ts|js>] [--yes]
 
 > in a folder that holds no project, write a new Web3site from a framework template and install it
 
-With no `<dir>` and no `--template`: in a project it overwrites nothing (exit 1), and a `build` script no row knows needs `--build` and `--output` without a terminal (exit 2); with no project it writes React. More: [templates.md](site-init.md#init-in-a-project).
+```
+orivon-sdk init --desktop [--framework <name>] [--lang <ts|js>] [--dry-run] [--yes]
+```
+
+> add a desktop app to the Web3site in this folder, or write a new Web3site with one; --dry-run names what it would write and writes nothing
+
+[site-desktop.md](site-desktop.md) says what it writes. Exit 1: an Electron app, a Next.js project, or one with a `build` of its own. Exit 2: a `<dir>`, a `--template`, `--framework next`, `--dry-run` without `--desktop`, or a flag it does not take.
+
+With no `<dir>` and no `--template`: in a project it overwrites nothing (exit 1), and a `build` script no row knows needs `--build` and `--output` without a terminal (exit 2); with no project it writes React. More: [site-init.md](site-init.md#init-in-a-project).
 
 ## `check`
 
@@ -157,7 +164,7 @@ orivon-sdk dev [--no-watch] [--recipe] [--no-run] [--config <path>]
 
 - **Does:** the work of `hash`, prints the bundle hash and the steps that load the folder in Orivon, and then watches the site folder until Ctrl-C. A site with no integration is told how to serve it.
 - **`--no-watch`:** exits after the steps.
-- **The steps** are for the Orivon `dev` targets. The one this SDK is synced to loads a folder: turn on "Unpacked integrations" in Settings > Developer, then press `Add folder...` in Integrations > Unpacked; for an older one `dev` prints the from-source steps instead.
+- **The steps** are for the Orivon `dev` targets. The one this SDK is synced to loads a folder ([getting-started.md](getting-started.md#5-load-it-in-orivon) lists the steps); for an older one `dev` prints the from-source steps instead.
 - **`--recipe`:** writes nothing and prints the from-source recipe in place of the steps. Orivon's ports tool takes the recipe as it is, saved as `apps/<id>/recipe.json` beside a copy (never a link) of your site folder at `apps/<id>/site/` ([getting-started.md](getting-started.md#if-your-orivon-cannot-load-a-folder), which lists its fields).
 - **`--no-run`:** starts nothing: a dev server you started is expected at `start.url`, and Ctrl+C closes the proxy only. It is for a project with a `build` and a `start` section ([site-dev.md](site-dev.md)); any other project is exit 2.
 

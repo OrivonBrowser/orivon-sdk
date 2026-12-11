@@ -9,7 +9,7 @@ import { doctorChecks } from '../src/commands/doctor.ts'
 import { INIT_FOLDER_KEEPS } from '../src/words/init.ts'
 import { HELP_ROWS } from '../src/words.ts'
 import * as words from '../src/words.ts'
-import { project, run } from './bundle-support.ts'
+import { project, run, temporary } from './bundle-support.ts'
 import { TABLE } from './support.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
@@ -71,6 +71,38 @@ describe('docs/cli.md, dev', () => {
     expect(recipe).toMatchObject({ id: 'shop', name: 'Acme shop', eth: 'shop.eth', site: 'site', manifest: 'site/.well-known/orivon.json', entry: 'main.html' })
     expect(recipe['port']).toBeGreaterThanOrEqual(8900)
     expect(recipe['port']).toBeLessThanOrEqual(8999)
+  })
+})
+
+describe('docs/cli.md, init --desktop', () => {
+  const init = section(read(CLI), '`init`')
+  const USAGE = 'orivon-sdk init --desktop [--framework <name>] [--lang <ts|js>] [--dry-run] [--yes]'
+
+  it('lists its usage, as init takes it, with a link to the page that says what it writes, and `--dry-run` writes nothing', async () => {
+    expect(init).toContain(`\n\`\`\`\n${USAGE}\n\`\`\`\n`)
+    expect(init).toContain('> add a desktop app to the Web3site in this folder, or write a new Web3site with one; --dry-run names what it would write and writes nothing')
+    expect(init).toContain('[site-desktop.md](site-desktop.md) says what it writes.')
+    expect(words.initDesktopFlag('x')).toContain('takes --framework and --lang for a new project, --yes and --dry-run')
+    expect(hasHeading('docs/site-desktop.md', 'one-project-a-web3site-and-a-desktop-app')).toBe(true)
+    const empty = temporary()
+    const dry = await run(empty, { PATH: '' }, 'init', '--desktop', '--dry-run', '--framework', 'react', '--lang', 'ts')
+    expect(dry.code).toBe(0)
+    expect(dry.out[0]).toContain('--dry-run: nothing is written')
+    expect(readdirSync(empty)).toEqual([])
+  })
+
+  it('says what exits 1 and what exits 2, as the tests of the command hold them', () => {
+    expect(init).toContain('Exit 1: an Electron app, a Next.js project, or one with a `build` of its own. Exit 2: a `<dir>`, a `--template`, `--framework next`, `--dry-run` without `--desktop`, or a flag it does not take.')
+    const held = read('packages/sdk/tests/init-desktop.test.ts')
+    for (const part of [
+      'code: 2, out: [], err: [words.usageError(words.initDesktopNoNext)]',
+      "expect(await init(next, ['--desktop'])).toMatchObject({ code: 1, out: [words.findingLine({ level: 'problem', file: 'orivon.json', what: words.initDesktopNoNext })] })",
+      "what: words.initDesktopOwnCommands",
+      'what: words.initDesktopIsElectron',
+      "code: 2, err: [words.usageError(words.initDesktopHere)]",
+      "code: 2, err: [words.usageError(words.initDesktopFlag('build'))]",
+      "code: 2, err: [words.usageError(words.initDryRunAlone)]"
+    ]) expect(held, part).toContain(part)
   })
 })
 

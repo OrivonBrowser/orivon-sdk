@@ -398,6 +398,31 @@ describe('versioning.md, how the sync works', () => {
   })
 })
 
+describe('templates.md, the flag of each question', () => {
+  it('says which template asks which flag, as each template.json holds its questions, and the package name a folder gives', async () => {
+    const { readdir } = await import('node:fs/promises')
+    const text = (await page('templates')).replace(/\s+/g, ' ')
+    const names = (await readdir(join(REPO_ROOT, 'templates'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+    const asked = new Map<string, string[]>()
+    for (const name of names) {
+      const questions = (JSON.parse(await read(`templates/${name}/template.json`)) as { prompts?: Array<{ key: string }> }).prompts ?? []
+      for (const { key } of questions) asked.set(key, [...(asked.get(key) ?? []), name])
+    }
+    expect(asked.get('name')).toHaveLength(9)
+    expect(asked.get('package')).toEqual(asked.get('name')?.filter((name) => name !== 'site'))
+    expect(asked.get('id')).toEqual(['site'])
+    expect(asked.get('namespace')).toEqual(['component-rust', 'name-resolution'])
+    expect(asked.get('codes')).toEqual(['name-resolution'])
+    expect(asked.get('scheme')).toEqual(['protocol'])
+    expect(asked.get('url')).toEqual(['search'])
+    expect(asked.get('suggest')).toEqual(['search'])
+    expect(asked.get('address')).toEqual(['web3-score'])
+    expect(text).toContain('`--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`).')
+    expect(text).toContain("The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).")
+    expect(await page('cli')).toContain('(templates.md#what-init-writes)')
+  })
+})
+
 describe('site-init.md', () => {
   it('holds the two sections of `init` in a folder, which templates.md leaves out and links', async () => {
     const text = await page('site-init')
