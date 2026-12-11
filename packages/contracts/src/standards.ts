@@ -3,7 +3,9 @@
 // standards.ts - Asking the browser for a standard, not for an integration
 //
 // Held in its own file so capability-api.ts stays under the source-size
-// limit; `Orivon.use` there is the only member that points here.
+// limit; `Orivon.use` and `Orivon.getStandards` there are the only members
+// that point here. `OrivonGetStandards`, at the end, is transcribed from that
+// document's "orivon.getStandards" section.
 
 /**
  * What a site asks for: `NAME_MAJOR_MINOR`, then an optional `_PROFILE`, then
@@ -13,6 +15,12 @@
  */
 export type StandardCode = string
 
+/**
+ * What an integration says of a name's other records when the call it makes asks the person's wallet to sign the change of one record of that name: `'inherited'` (the
+ * name has no records of its own and reads a default that the change ends), `'set'` (it has records of its own, which the change leaves) or `'unknown'` (the integration cannot say).
+ */
+export type OtherRecordsWord = 'inherited' | 'set' | 'unknown'
+
 export interface UseOptions {
   /**
    * Narrow the request to these groups of the code's functions. Omitted, the
@@ -20,6 +28,28 @@ export interface UseOptions {
    * in the call; a name a code does not define is ignored for that code.
    */
   readonly groups?: readonly string[]
+  /**
+   * Whether the call wants to know that an answer is proven, for an integration that asks other providers for what it answers with, and never for a site.
+   * Omitted, a call resolves to the value, as it always has. With `'with'`, every function of the handles this call returns resolves to
+   * `{ value, proven, block? }`: `value` is what it would have resolved to, `proven` says whether the provider that answered gave the answer as proven (see
+   * `IntegrationCallContext.prove`), and `block` is the block it says it proved the answer at, when it names one. With `'only'` the shape is the same and
+   * `proven` is always true, because a provider whose answer is not proven is passed over for that call, as one that could not answer: it counts
+   * as no failure of that provider and the router asks the next one in the person's order, and when no provider answers proven the call ends `'unavailable'`.
+   * A function that streams its result is refused `'invalid'` for a call that asked for proof: a stream has no single answer to prove.
+   *
+   * Honoured for an integration's own `use` (`OrivonIntegrationHost.use`) and for the `use` of its call context (`IntegrationCallContext.use`). A site's
+   * `orivon.use` ignores it and resolves as if it were left out, so no page learns whether a provider proves its answers, or whether the person runs a
+   * light client. A provider is told what the call asked (`IntegrationCallContext.proof`), and a site's call never asks. *Provisional*: the first site that needs to read proof settles whether this widens.
+   */
+  readonly proof?: 'with' | 'only'
+  /**
+   * What the integration says of the name's other records, for a call of its handles that asks the person's wallet to sign the change of one record of a name. The sheet the
+   * person signs draws the word among the integration's own quoted words, under the integration's name, never as a fact the browser read; a call that carries none is drawn with
+   * the cautious words, that an inherited address and records may stop applying. Honoured only for an integration's own `use` (`OrivonIntegrationHost.use`, and a component's
+   * `uses.call-with`) and the `use` of its call context; a site's `orivon.use` ignores it. Meaningful for a call of a function of `ETH_0_1` that signs a transaction, and ignored by
+   * every other. *Provisional*: the first resolver that needs another word settles whether this widens.
+   */
+  readonly otherRecords?: OtherRecordsWord
 }
 
 /**
@@ -128,9 +158,6 @@ export type UseResult<Codes extends readonly StandardCode[]> = {
  * question is still unanswered; `'closed'` when the question ends with no answer
  * (Escape, the tab closing, the page leaving). After a Not now, every code not already
  * granted is `null`, with no question, until the page's last document closes.
- * From the load after a site first holds a code grant, its documents are served a
- * `script-src` with no `unsafe-inline` and no `blob:`: inline scripts, handlers and `javascript:`
- * addresses stop running. Workers, a `blob:` or `data:` one too, keep running.
  * Works in a Worker as in a page.
  */
 export interface OrivonUse {
@@ -172,3 +199,28 @@ export const USE_LIMITS = {
   /** Bytes a stream may carry in all, its items and its final value together. */
   streamTotalBytes: 16_777_216
 } as const
+
+/**
+ * `orivon.getStandards`: the codes of the standards this browser can answer
+ * now, whether the browser answers them itself or an integration the person
+ * installed does. Each code is written as `orivon.use` takes it
+ * (`NAMES_0_3`, `ETH_NET_0_1`). The array is the page's own copy, and its
+ * order carries no meaning. A code is listed while something in this browser
+ * provides it and the person has its standard on.
+ *
+ * Needs the `integrations.list` grant, declared in the manifest as
+ * `"integrations": { "list": true }`: the list says what this person has
+ * installed, which can tell them apart from other people. It never asks the
+ * person; the grant is the decision.
+ *
+ * It is a call of the page's own: in a Worker and in a child process the page
+ * forked it rejects `'unavailable'`.
+ *
+ * Rejects, with the closed codes of `errors.ts`:
+ * - `'denied'`: no live `integrations.list` grant.
+ * - `'unavailable'`: the browser cannot list its standards now; a private
+ *   window, whose integrations are the profile's; and every call made in a
+ *   Worker or a forked child.
+ * - `'limit'`: the control channel refused for rate.
+ */
+export type OrivonGetStandards = () => Promise<string[]>

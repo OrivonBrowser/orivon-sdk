@@ -1378,3 +1378,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced from Orivon at e45fe72ce (no release)
 - Synced from Orivon at 7b536ff42 (no release)
 - Synced the documentation pages the conformance tests read from the docs checkout at cd642bf13
+- Synced from Orivon at 8b0685c93 (no release)

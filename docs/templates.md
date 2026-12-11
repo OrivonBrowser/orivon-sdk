@@ -89,7 +89,7 @@ It writes the template's files and never one over a file that is there: such a f
 | [Types and codes](types-and-codes.md) | Your integration is none of the eight |
 | [The command line](cli.md) | You want every flag and exit code |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/integrations.md), what each integration type is and supplies.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/integrations.md), what each integration type is and supplies.
 
 ---
 

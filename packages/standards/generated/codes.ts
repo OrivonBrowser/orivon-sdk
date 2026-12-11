@@ -218,6 +218,53 @@ export interface Codes {
       }
     }
   }
+  CRYPTO_RULES_0_2: {
+    addressFromKey: {
+      args: [coin: string, publicKey: Uint8Array, path: string, format: string | null]
+      result: string | null
+    }
+    prepare: {
+      args: [coin: string, operation: string, from: { path: string, scheme: string, address: string }]
+      result: {
+        ok: boolean
+        request?: {
+          scheme: string
+          path: string
+          payloadType: string
+          payload: Uint8Array
+          context?: { chain?: string, network?: string }
+        }
+        carry?: string
+        reason?: 'unsupported-operation' | 'bad-arguments' | 'unavailable' | 'failed'
+      }
+    }
+    read: {
+      args: [coin: string, request: {
+        scheme: string
+        path: string
+        payloadType: string
+        payload: Uint8Array
+        context?: { chain?: string, network?: string }
+      }, keys: readonly { scheme: string, path: string, publicKey: Uint8Array }[]]
+      result: {
+        ok: boolean
+        facts?: {
+          headline: string
+          rows: readonly { label: string, value: string }[]
+          chips: readonly { kind: 'danger' | 'caution', text: string }[]
+        }
+        reason?: 'unsupported-operation' | 'bad-arguments' | 'unavailable' | 'failed'
+      }
+    }
+    finish: {
+      args: [coin: string, operation: string, carry: string | null, signature: Uint8Array, keys: readonly { scheme: string, path: string, publicKey: Uint8Array }[]]
+      result: {
+        ok: boolean
+        result?: string
+        reason?: 'unsupported-operation' | 'bad-arguments' | 'unavailable' | 'failed' | 'bad-signature'
+      }
+    }
+  }
   DATA_GATHERING_0_1: {
     mount: {
       args: [recordType: string, value: string, partition: string]
@@ -395,6 +442,44 @@ export interface Codes {
       } | null
     }
     seriesCancel: {
+      args: [id: string]
+      result: boolean
+    }
+    sendPlan: {
+      args: [plan: { chainId: number, steps: readonly { to: string, data?: Uint8Array, gas: number }[] }]
+      result: {
+        id: string
+        state: 'sending' | 'done' | 'failed' | 'cancelled' | 'stopping'
+        chainId: number
+        steps: readonly {
+          state: 'waiting' | 'sent' | 'mined' | 'failed' | 'skipped'
+          hash: string | null
+          block: number | null
+          cost: string | null
+          reason: 'reverted' | 'no-status' | 'check-failed' | 'check-unreadable' | 'not-mined' | 'replaced' | 'refused' | 'unanswered' | 'network-changed' | 'revoked' | null
+          check: number | null
+          error: string | null
+        }[]
+      }
+    }
+    planStatus: {
+      args: [id: string]
+      result: {
+        id: string
+        state: 'sending' | 'done' | 'failed' | 'cancelled' | 'stopping'
+        chainId: number
+        steps: readonly {
+          state: 'waiting' | 'sent' | 'mined' | 'failed' | 'skipped'
+          hash: string | null
+          block: number | null
+          cost: string | null
+          reason: 'reverted' | 'no-status' | 'check-failed' | 'check-unreadable' | 'not-mined' | 'replaced' | 'refused' | 'unanswered' | 'network-changed' | 'revoked' | null
+          check: number | null
+          error: string | null
+        }[]
+      } | null
+    }
+    planCancel: {
       args: [id: string]
       result: boolean
     }
@@ -698,6 +783,163 @@ export interface Codes {
           removed: boolean
         }[]
       } | null
+    }
+    sendRawTransaction: {
+      args: [transaction: Uint8Array]
+      result: string
+    }
+  }
+  HOODI_NET_0_1: {
+    chainId: {
+      args: []
+      result: number
+    }
+    blockNumber: {
+      args: []
+      result: number
+    }
+    getBalance: {
+      args: [address: string, block?: string]
+      result: string
+    }
+    getTransactionCount: {
+      args: [address: string, block?: string]
+      result: number
+    }
+    getCode: {
+      args: [address: string, block?: string]
+      result: Uint8Array
+    }
+    getStorageAt: {
+      args: [address: string, slot: string, block?: string]
+      result: Uint8Array
+    }
+    call: {
+      args: [transaction: {
+        from?: string
+        to?: string
+        gas?: number
+        gasPrice?: string
+        maxFeePerGas?: string
+        maxPriorityFeePerGas?: string
+        value?: string
+        data?: Uint8Array
+        nonce?: number
+      }, block?: string, options?: { ccipRead?: boolean }]
+      result: { data: Uint8Array | null, revert: Uint8Array | null, offchainLookup: Uint8Array | null }
+    }
+    estimateGas: {
+      args: [transaction: {
+        from?: string
+        to?: string
+        gas?: number
+        gasPrice?: string
+        maxFeePerGas?: string
+        maxPriorityFeePerGas?: string
+        value?: string
+        data?: Uint8Array
+        nonce?: number
+      }, block?: string]
+      result: number
+    }
+    gasPrice: {
+      args: []
+      result: string
+    }
+    maxPriorityFeePerGas: {
+      args: []
+      result: string
+    }
+    feeHistory: {
+      args: [blockCount: number, newestBlock: string, rewardPercentiles?: readonly number[]]
+      result: {
+        oldestBlock: number
+        baseFeePerGas: readonly string[]
+        gasUsedRatio: readonly number[]
+        reward: readonly (readonly string[])[] | null
+      }
+    }
+    getBlock: {
+      args: [block: string]
+      result: {
+        number: number
+        hash: string
+        parentHash: string
+        timestamp: number
+        gasLimit: number
+        gasUsed: number
+        baseFeePerGas: string | null
+        miner: string
+        transactions: readonly string[]
+      } | null
+    }
+    getTransaction: {
+      args: [hash: string]
+      result: {
+        hash: string
+        blockHash: string | null
+        blockNumber: number | null
+        from: string
+        to: string | null
+        nonce: number
+        value: string
+        gas: number
+        gasPrice: string | null
+        maxFeePerGas: string | null
+        maxPriorityFeePerGas: string | null
+        input: Uint8Array
+        type: number
+      } | null
+    }
+    getTransactionReceipt: {
+      args: [hash: string]
+      result: {
+        transactionHash: string
+        blockHash: string
+        blockNumber: number
+        status: number | null
+        gasUsed: number
+        effectiveGasPrice: string
+        contractAddress: string | null
+        logs: readonly {
+          address: string
+          topics: readonly string[]
+          data: Uint8Array
+          blockNumber: number
+          transactionHash: string
+          logIndex: number
+          removed: boolean
+        }[]
+      } | null
+    }
+    getLogs: {
+      args: [filter: {
+        fromBlock: string
+        toBlock: string
+        address?: readonly string[]
+        topics?: readonly (string | null)[]
+      }]
+      result: readonly {
+        address: string
+        topics: readonly string[]
+        data: Uint8Array
+        blockNumber: number
+        transactionHash: string
+        logIndex: number
+        removed: boolean
+      }[]
+    }
+    getProof: {
+      args: [address: string, storageKeys: readonly string[], block?: string]
+      result: {
+        address: string
+        balance: string
+        nonce: number
+        codeHash: string
+        storageHash: string
+        accountProof: readonly Uint8Array[]
+        storageProof: readonly { key: string, value: string, proof: readonly Uint8Array[] }[]
+      }
     }
     sendRawTransaction: {
       args: [transaction: Uint8Array]
@@ -1065,6 +1307,19 @@ export interface Codes {
       result: readonly { label: string, name: string, cid?: string, sequence?: number, published?: number }[]
     }
   }
+  LINK_PAYMENT_0_1: {
+    read: {
+      args: [link: string]
+      result: {
+        request: {
+          amount: { value: string, unit: string }
+          accepts: readonly { coin: string, to: string, lightning?: string }[]
+          reference?: string
+        } | null
+        says: string | null
+      }
+    }
+  }
   LLM_0_1: {
     models: {
       args: []
@@ -1174,6 +1429,12 @@ export interface Codes {
       }
     }
   }
+  NAMES_OWNER_0_1: {
+    owner: {
+      args: [name: string]
+      result: { owner: string | null, provenance: { by: string, proven: boolean, block?: number } }
+    }
+  }
   NAMES_PAY_0_1: {
     payTo: {
       args: [name: string, coinType: number]
@@ -1230,6 +1491,52 @@ export interface Codes {
       result: boolean
     }
   }
+  PINNING_0_1: {
+    name: {
+      args: []
+      result: string | null
+    }
+    states: {
+      args: [cids: readonly string[]]
+      result: readonly {
+        cid: string
+        state: 'none' | 'queued' | 'pinning' | 'pinned' | 'failed' | 'unknown'
+        reason?: string
+      }[]
+    }
+    keep: {
+      args: [cid: string, origins: readonly string[]]
+      result: 'asked' | 'already-held' | 'different-content' | 'no-service' | 'token' | 'funds' | 'refused' | 'rate' | 'server' | 'network' | 'timeout' | 'shape' | 'redirect' | 'local-address'
+    }
+    release: {
+      args: [cids: readonly string[]]
+      result: 'released' | 'nothing-held' | 'no-service' | 'token' | 'funds' | 'refused' | 'rate' | 'server' | 'network' | 'timeout' | 'shape' | 'redirect' | 'local-address'
+    }
+    view: {
+      args: []
+      result: { set: boolean, host?: string, gatewayHost?: string, persistent: boolean }
+    }
+    connect: {
+      args: [input: { url: string, gateway: string, token: string }]
+      result: {
+        ok: boolean
+        outcome: 'kept' | 'forgotten' | 'bad-address' | 'bad-token' | 'bad-gateway' | 'not-kept' | 'token' | 'funds' | 'refused' | 'rate' | 'server' | 'network' | 'timeout' | 'shape' | 'redirect' | 'local-address'
+        field?: 'address' | 'gateway' | 'token' | 'service'
+        reason?: string
+        view?: { set: boolean, host?: string, gatewayHost?: string, persistent: boolean }
+      }
+    }
+    forget: {
+      args: []
+      result: {
+        ok: boolean
+        outcome: 'kept' | 'forgotten' | 'bad-address' | 'bad-token' | 'bad-gateway' | 'not-kept' | 'token' | 'funds' | 'refused' | 'rate' | 'server' | 'network' | 'timeout' | 'shape' | 'redirect' | 'local-address'
+        field?: 'address' | 'gateway' | 'token' | 'service'
+        reason?: string
+        view?: { set: boolean, host?: string, gatewayHost?: string, persistent: boolean }
+      }
+    }
+  }
   PROTOCOL_0_1: {
     canonical: {
       args: [scheme: string, name: string]
@@ -1240,19 +1547,187 @@ export interface Codes {
       result: {
         mountId: string | null
         identity: string | null
-        problem: 'not-found' | 'unavailable' | 'unsupported' | 'refused' | null
+        version?: string | null
+        problem: 'not-found' | 'unavailable' | 'unsupported' | 'refused' | 'unverifiable' | null
         detail: string | null
       }
     }
     read: {
-      args: [mountId: string, path: string, query: string, offset: number, length: number]
+      args: [mountId: string, path: string, query: string, offset: number, length: number, form?: 'list' | 'stat']
       result: {
         status: number
         headers: readonly { name: string, value: string }[]
         size: number | null
         bytes: Uint8Array
         end: boolean
+        listing?: boolean
+        entry?: {
+          kind: 'file' | 'folder'
+          size?: number
+          entries?: readonly { name: string, kind: 'file' | 'folder' | 'other', size: number }[]
+          more?: boolean
+        }
+        problem?: 'unverifiable'
+        detail?: string
+        newer?: boolean
       }
+    }
+  }
+  SEPOLIA_NET_0_1: {
+    chainId: {
+      args: []
+      result: number
+    }
+    blockNumber: {
+      args: []
+      result: number
+    }
+    getBalance: {
+      args: [address: string, block?: string]
+      result: string
+    }
+    getTransactionCount: {
+      args: [address: string, block?: string]
+      result: number
+    }
+    getCode: {
+      args: [address: string, block?: string]
+      result: Uint8Array
+    }
+    getStorageAt: {
+      args: [address: string, slot: string, block?: string]
+      result: Uint8Array
+    }
+    call: {
+      args: [transaction: {
+        from?: string
+        to?: string
+        gas?: number
+        gasPrice?: string
+        maxFeePerGas?: string
+        maxPriorityFeePerGas?: string
+        value?: string
+        data?: Uint8Array
+        nonce?: number
+      }, block?: string, options?: { ccipRead?: boolean }]
+      result: { data: Uint8Array | null, revert: Uint8Array | null, offchainLookup: Uint8Array | null }
+    }
+    estimateGas: {
+      args: [transaction: {
+        from?: string
+        to?: string
+        gas?: number
+        gasPrice?: string
+        maxFeePerGas?: string
+        maxPriorityFeePerGas?: string
+        value?: string
+        data?: Uint8Array
+        nonce?: number
+      }, block?: string]
+      result: number
+    }
+    gasPrice: {
+      args: []
+      result: string
+    }
+    maxPriorityFeePerGas: {
+      args: []
+      result: string
+    }
+    feeHistory: {
+      args: [blockCount: number, newestBlock: string, rewardPercentiles?: readonly number[]]
+      result: {
+        oldestBlock: number
+        baseFeePerGas: readonly string[]
+        gasUsedRatio: readonly number[]
+        reward: readonly (readonly string[])[] | null
+      }
+    }
+    getBlock: {
+      args: [block: string]
+      result: {
+        number: number
+        hash: string
+        parentHash: string
+        timestamp: number
+        gasLimit: number
+        gasUsed: number
+        baseFeePerGas: string | null
+        miner: string
+        transactions: readonly string[]
+      } | null
+    }
+    getTransaction: {
+      args: [hash: string]
+      result: {
+        hash: string
+        blockHash: string | null
+        blockNumber: number | null
+        from: string
+        to: string | null
+        nonce: number
+        value: string
+        gas: number
+        gasPrice: string | null
+        maxFeePerGas: string | null
+        maxPriorityFeePerGas: string | null
+        input: Uint8Array
+        type: number
+      } | null
+    }
+    getTransactionReceipt: {
+      args: [hash: string]
+      result: {
+        transactionHash: string
+        blockHash: string
+        blockNumber: number
+        status: number | null
+        gasUsed: number
+        effectiveGasPrice: string
+        contractAddress: string | null
+        logs: readonly {
+          address: string
+          topics: readonly string[]
+          data: Uint8Array
+          blockNumber: number
+          transactionHash: string
+          logIndex: number
+          removed: boolean
+        }[]
+      } | null
+    }
+    getLogs: {
+      args: [filter: {
+        fromBlock: string
+        toBlock: string
+        address?: readonly string[]
+        topics?: readonly (string | null)[]
+      }]
+      result: readonly {
+        address: string
+        topics: readonly string[]
+        data: Uint8Array
+        blockNumber: number
+        transactionHash: string
+        logIndex: number
+        removed: boolean
+      }[]
+    }
+    getProof: {
+      args: [address: string, storageKeys: readonly string[], block?: string]
+      result: {
+        address: string
+        balance: string
+        nonce: number
+        codeHash: string
+        storageHash: string
+        accountProof: readonly Uint8Array[]
+        storageProof: readonly { key: string, value: string, proof: readonly Uint8Array[] }[]
+      }
+    }
+    sendRawTransaction: {
+      args: [transaction: Uint8Array]
+      result: string
     }
   }
   SWARM_0_1: {
@@ -1335,6 +1810,79 @@ export interface Codes {
         used: number
         secondsLeft: number
       }[]
+    }
+  }
+  SWARM_0_4: {
+    get: {
+      args: [reference: string, path?: string]
+      result: Uint8Array
+    }
+    feedGet: {
+      args: [reference: string, path?: string]
+      result: Uint8Array
+    }
+    uploadBegin: {
+      args: [uploadId: string, totalBytes: number]
+      result: { accepted: boolean }
+    }
+    uploadChunk: {
+      args: [uploadId: string, bytes: Uint8Array]
+      result: { received: number }
+    }
+    upload: {
+      args: [uploadId: string]
+      result: {
+        verdict: 'ok' | 'uploading' | 'exclude' | 'ask-agent' | 'dismissed' | 'declined' | 'unscanned'
+        reference?: string
+        bytes?: number
+        files?: number
+        state?: 'sending' | 'paused'
+        paths?: readonly string[]
+        kinds?: readonly ('secret' | 'location' | 'image-metadata' | 'source-map' | 'other-server' | 'limit' | 'unreadable')[]
+        reason?: 'invalid' | 'not-kept' | 'unavailable' | 'cancelled'
+      }
+    }
+    uploadStatus: {
+      args: [uploadId: string]
+      result: {
+        verdict: 'ok' | 'uploading' | 'exclude' | 'ask-agent' | 'dismissed' | 'declined' | 'unscanned'
+        reference?: string
+        bytes?: number
+        files?: number
+        state?: 'sending' | 'paused'
+        paths?: readonly string[]
+        kinds?: readonly ('secret' | 'location' | 'image-metadata' | 'source-map' | 'other-server' | 'limit' | 'unreadable')[]
+        reason?: 'invalid' | 'not-kept' | 'unavailable' | 'cancelled'
+      }
+    }
+    feedCreate: {
+      args: [label: string]
+      result: { owner: string, topic: string, manifest: string, sealed: boolean }
+    }
+    feedUpdate: {
+      args: [label: string, reference: string]
+      result: { owner: string, index: number }
+    }
+    batches: {
+      args: []
+      result: readonly {
+        state: 'waiting' | 'usable' | 'nearly-full' | 'nearly-expired' | 'full' | 'expired' | 'rejected'
+        holds: number
+        used: number
+        secondsLeft: number
+      }[]
+    }
+    pin: {
+      args: [reference: string]
+      result: { verdict: 'pinned' | 'pinning', bytes?: number }
+    }
+    unpin: {
+      args: [reference: string]
+      result: boolean
+    }
+    pins: {
+      args: []
+      result: readonly string[]
     }
   }
   THORNODE_NET_0_1: {
@@ -1526,6 +2074,15 @@ export const CODE_META = {
       finish: { group: 'rules', deadlineMs: 10000, coreAnswered: false, browserOnly: true, stream: false }
     }
   },
+  CRYPTO_RULES_0_2: {
+    kind: 'core',
+    functions: {
+      addressFromKey: { group: 'rules', deadlineMs: 5000, coreAnswered: false, browserOnly: true, stream: false },
+      prepare: { group: 'rules', deadlineMs: 20000, coreAnswered: false, browserOnly: true, stream: false },
+      read: { group: 'rules', deadlineMs: 10000, coreAnswered: false, browserOnly: true, stream: false },
+      finish: { group: 'rules', deadlineMs: 10000, coreAnswered: false, browserOnly: true, stream: false }
+    }
+  },
   DATA_GATHERING_0_1: {
     kind: 'data-gathering',
     functions: {
@@ -1555,10 +2112,13 @@ export const CODE_META = {
       signMessage: { group: 'sign', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false },
       signTypedData: { group: 'sign', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false },
       signTransaction: { group: 'sign', deadlineMs: undefined, coreAnswered: false, browserOnly: false, stream: false },
-      signTransactions: { group: 'plan', deadlineMs: undefined, coreAnswered: false, browserOnly: true, stream: false },
+      signTransactions: { group: 'batch', deadlineMs: undefined, coreAnswered: false, browserOnly: true, stream: false },
       sendSeries: { group: 'series', deadlineMs: undefined, coreAnswered: true, browserOnly: false, stream: false },
       seriesStatus: { group: 'series', deadlineMs: 10000, coreAnswered: true, browserOnly: false, stream: false },
-      seriesCancel: { group: 'series', deadlineMs: 10000, coreAnswered: true, browserOnly: false, stream: false }
+      seriesCancel: { group: 'series', deadlineMs: 10000, coreAnswered: true, browserOnly: false, stream: false },
+      sendPlan: { group: 'plan', deadlineMs: undefined, coreAnswered: true, browserOnly: false, stream: false },
+      planStatus: { group: 'plan', deadlineMs: 10000, coreAnswered: true, browserOnly: false, stream: false },
+      planCancel: { group: 'plan', deadlineMs: 10000, coreAnswered: true, browserOnly: false, stream: false }
     }
   },
   ETH_NET_0_1: {
@@ -1611,6 +2171,28 @@ export const CODE_META = {
       sendRawTransaction: { group: 'broadcast', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false }
     }
   },
+  HOODI_NET_0_1: {
+    kind: 'network-node',
+    functions: {
+      chainId: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      blockNumber: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getBalance: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getTransactionCount: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getCode: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getStorageAt: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      call: { group: 'read', deadlineMs: 50000, coreAnswered: false, browserOnly: true, stream: false },
+      estimateGas: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false },
+      gasPrice: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      maxPriorityFeePerGas: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      feeHistory: { group: 'read', deadlineMs: 20000, coreAnswered: false, browserOnly: true, stream: false },
+      getBlock: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getTransaction: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getTransactionReceipt: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getLogs: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false },
+      getProof: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false },
+      sendRawTransaction: { group: 'broadcast', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false }
+    }
+  },
   INTEGRATION_LIST_0_1: {
     kind: 'core',
     functions: {
@@ -1643,11 +2225,11 @@ export const CODE_META = {
       previewOpen: { group: 'preview', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
       previewInspect: { group: 'inspect', deadlineMs: 30000, coreAnswered: true, browserOnly: false, stream: false },
       previewInspectFolder: { group: 'inspect', deadlineMs: 30000, coreAnswered: true, browserOnly: false, stream: false },
-      provide: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
-      unprovide: { group: 'publish', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
-      published: { group: 'publish', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
-      keyCreate: { group: 'address', deadlineMs: 30000, coreAnswered: true, browserOnly: false, stream: false },
-      namePublish: { group: 'address', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false }
+      provide: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      unprovide: { group: 'publish', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      published: { group: 'publish', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      keyCreate: { group: 'address', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      namePublish: { group: 'address', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false }
     }
   },
   IPFS_0_3: {
@@ -1670,16 +2252,22 @@ export const CODE_META = {
       previewOpen: { group: 'preview', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
       previewInspect: { group: 'inspect', deadlineMs: 30000, coreAnswered: true, browserOnly: false, stream: false },
       previewInspectFolder: { group: 'inspect', deadlineMs: 30000, coreAnswered: true, browserOnly: false, stream: false },
-      provide: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
-      unprovide: { group: 'publish', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
-      published: { group: 'publish', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
-      peerAddresses: { group: 'publish', deadlineMs: 10000, coreAnswered: true, browserOnly: false, stream: false },
-      keyCreate: { group: 'address', deadlineMs: 30000, coreAnswered: true, browserOnly: false, stream: false },
-      namePublish: { group: 'address', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
-      namePut: { group: 'address', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
-      nameKept: { group: 'address', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
-      nameUnkeep: { group: 'address', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false },
-      keys: { group: 'address', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false }
+      provide: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      unprovide: { group: 'publish', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      published: { group: 'publish', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      peerAddresses: { group: 'publish', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false },
+      keyCreate: { group: 'address', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      namePublish: { group: 'address', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      namePut: { group: 'address', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      nameKept: { group: 'address', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      nameUnkeep: { group: 'address', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      keys: { group: 'address', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false }
+    }
+  },
+  LINK_PAYMENT_0_1: {
+    kind: 'link-scheme',
+    functions: {
+      read: { group: 'read', deadlineMs: 5000, coreAnswered: false, browserOnly: true, stream: false }
     }
   },
   LLM_0_1: {
@@ -1706,6 +2294,12 @@ export const CODE_META = {
     kind: 'name-resolution',
     functions: {
       resolve: { group: 'resolve', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false }
+    }
+  },
+  NAMES_OWNER_0_1: {
+    kind: 'name-resolution',
+    functions: {
+      owner: { group: 'owner', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false }
     }
   },
   NAMES_PAY_0_1: {
@@ -1738,12 +2332,46 @@ export const CODE_META = {
       request: { group: 'request', deadlineMs: 1000, coreAnswered: true, browserOnly: false, stream: false }
     }
   },
+  PINNING_0_1: {
+    kind: 'network-node',
+    functions: {
+      name: { group: 'read', deadlineMs: 10000, coreAnswered: false, browserOnly: true, stream: false },
+      states: { group: 'read', deadlineMs: 45000, coreAnswered: false, browserOnly: true, stream: false },
+      keep: { group: 'keep', deadlineMs: 45000, coreAnswered: false, browserOnly: true, stream: false },
+      release: { group: 'keep', deadlineMs: 55000, coreAnswered: false, browserOnly: true, stream: false },
+      view: { group: 'setup', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false },
+      connect: { group: 'setup', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      forget: { group: 'setup', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false }
+    }
+  },
   PROTOCOL_0_1: {
     kind: 'protocol',
     functions: {
       canonical: { group: 'serve', deadlineMs: 5000, coreAnswered: false, browserOnly: true, stream: false },
       mount: { group: 'serve', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false },
       read: { group: 'serve', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false }
+    }
+  },
+  SEPOLIA_NET_0_1: {
+    kind: 'network-node',
+    functions: {
+      chainId: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      blockNumber: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getBalance: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getTransactionCount: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getCode: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getStorageAt: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      call: { group: 'read', deadlineMs: 50000, coreAnswered: false, browserOnly: true, stream: false },
+      estimateGas: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false },
+      gasPrice: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      maxPriorityFeePerGas: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      feeHistory: { group: 'read', deadlineMs: 20000, coreAnswered: false, browserOnly: true, stream: false },
+      getBlock: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getTransaction: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getTransactionReceipt: { group: 'read', deadlineMs: 15000, coreAnswered: false, browserOnly: true, stream: false },
+      getLogs: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false },
+      getProof: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false },
+      sendRawTransaction: { group: 'broadcast', deadlineMs: 30000, coreAnswered: false, browserOnly: true, stream: false }
     }
   },
   SWARM_0_1: {
@@ -1756,10 +2384,10 @@ export const CODE_META = {
     kind: 'network-node',
     functions: {
       get: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
-      upload: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
-      feedCreate: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
-      feedUpdate: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
-      batches: { group: 'publish', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false }
+      upload: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      feedCreate: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      feedUpdate: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      batches: { group: 'publish', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false }
     }
   },
   SWARM_0_3: {
@@ -1767,10 +2395,27 @@ export const CODE_META = {
     functions: {
       get: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
       feedGet: { group: 'read', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
-      upload: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
-      feedCreate: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
-      feedUpdate: { group: 'publish', deadlineMs: 60000, coreAnswered: true, browserOnly: false, stream: false },
-      batches: { group: 'publish', deadlineMs: 15000, coreAnswered: true, browserOnly: false, stream: false }
+      upload: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      feedCreate: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      feedUpdate: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      batches: { group: 'publish', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false }
+    }
+  },
+  SWARM_0_4: {
+    kind: 'network-node',
+    functions: {
+      get: { group: 'read', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      feedGet: { group: 'read', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      uploadBegin: { group: 'publish', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false },
+      uploadChunk: { group: 'publish', deadlineMs: 30000, coreAnswered: false, browserOnly: false, stream: false },
+      upload: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      uploadStatus: { group: 'publish', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      feedCreate: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      feedUpdate: { group: 'publish', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      batches: { group: 'publish', deadlineMs: 15000, coreAnswered: false, browserOnly: false, stream: false },
+      pin: { group: 'keep', deadlineMs: 60000, coreAnswered: false, browserOnly: false, stream: false },
+      unpin: { group: 'keep', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false },
+      pins: { group: 'keep', deadlineMs: 10000, coreAnswered: false, browserOnly: false, stream: false }
     }
   },
   THORNODE_NET_0_1: {

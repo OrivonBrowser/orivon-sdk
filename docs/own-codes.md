@@ -111,7 +111,7 @@ Adding the pieces one by one leaves the resolver or node that uses the code at "
 | [Testing](testing.md) | You run the vectors of your module |
 | [Publishing](publishing.md) | You offer the integrations from your site |
 
-In Orivon's docs: [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/standard-boundary-module.md), the grammar and the module format.
+In Orivon's docs: [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 

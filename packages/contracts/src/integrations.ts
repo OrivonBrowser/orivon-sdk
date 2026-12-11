@@ -7,13 +7,15 @@
 // point here. Declaring an integration grants nothing and installs nothing:
 // the person installs it from the site, and the integration's own grants are
 // asked at that moment. An Orivon that predates this file ignores the fields,
-// and one that does not know a `type` skips that entry. The Account document
-// is in ./account-descriptors.ts and the protocol type in
-// ./integration-protocols.ts, which hold the types that grew past this file.
+// and one that does not know a `type` skips that entry. The Account type and
+// its document are in ./account-descriptors.ts, the protocol type in
+// ./integration-protocols.ts and the search type in ./integration-search.ts, which hold the types that grew past this file.
 
-import type { AccountDescriptor } from './account-descriptors.ts'
-import type { HidDeviceFilter } from './devices.ts'
-import type { ProtocolIntegration } from './integration-protocols.ts'
+import type { AccountIntegration } from './account-descriptors.ts'
+import type { LoadRowDeclaration, ProtocolIntegration } from './integration-protocols.ts'
+import type { NameGateway } from './name-gateways.ts'
+import type { SearchIntegration } from './integration-search.ts'
+import type { Capabilities } from './manifest.ts'
 import type { StandardCode } from './standards.ts'
 
 /**
@@ -46,6 +48,15 @@ export const INTEGRATION_TYPES = [
 export type IntegrationType = typeof INTEGRATION_TYPES[number]
 
 /**
+ * The members of `Capabilities` that reach a network: `net` (tcp, udp, https and the sockets they hold), `fetch` and `web`. An
+ * integration of a type in `NETWORK_FREE_TYPES` may declare none of them.
+ */
+export const NETWORK_CAPABILITIES = ['net', 'fetch', 'web'] as const satisfies readonly (keyof Capabilities)[]
+
+/** The types that hold the person's keys and addresses: they may declare no member of `NETWORK_CAPABILITIES`. Every other type may declare any member a site can. */
+export const NETWORK_FREE_TYPES = ['account', 'crypto'] as const satisfies readonly IntegrationType[]
+
+/**
  * Bounds on what a manifest may declare. An entry past a per-entry bound (an
  * `id` or `name` too long) is skipped and logged, as an entry of an unknown
  * type is, and the rest load. More entries than `declarations`, `standards`
@@ -58,6 +69,8 @@ export const INTEGRATION_LIMITS = {
   iconBytes: 65536,
   /** Characters of `IntegrationBase.id`. */
   idLength: 40,
+  /** Characters of `SearchIntegration.keyword`. */
+  keywordLength: 20,
   /** Characters of `IntegrationBase.name`. */
   nameLength: 60,
   /** Codes in `Manifest.standards`. */
@@ -158,6 +171,14 @@ export interface IntegrationBase {
   /** The standard codes this integration calls; each is a grant the person sees at install. */
   readonly uses?: readonly IntegrationUse[]
   /**
+   * What it asks for as a site does: the site manifest's own `Capabilities`, read by the same reader and held to the same limits.
+   * Declaring it grants nothing. An integration of a type in `NETWORK_FREE_TYPES` (an Account, a Crypto) may declare no member of
+   * `NETWORK_CAPABILITIES`. An Account asks for USB devices as `devices.hid` and for the camera as `media.camera`, as any principal
+   * does, and has no microphone or screen. An Account that declares either keeps every key on this computer or on a device and uses no
+   * code, so what the device or the camera shows it has no way out. Any other type may declare any member a site can.
+   */
+  readonly capabilities?: Capabilities
+  /**
    * A page of an Account, as a path in the site's bundle, that the browser
    * draws inside the confirmation of an operation that Account signs.
    * Other integrations are not given a body, except an AI agent, whose
@@ -179,26 +200,6 @@ export interface IntegrationBase {
    * Changing it on an update is not a widening and asks nothing again.
    */
   readonly icon?: string
-}
-
-/** Keys held and signing done, for what the descriptors list. */
-export interface AccountIntegration extends IntegrationBase {
-  readonly type: 'account'
-  readonly descriptors: readonly AccountDescriptor[]
-  /**
-   * Devices it may be offered as its own grant, each a filter written as for
-   * `Capabilities.devices.hid`; each device is still asked.
-   */
-  readonly hid?: readonly HidDeviceFilter[]
-  /**
-   * The camera, offered as a grant of its own to the page of the Account: its
-   * panel, in a signing sheet or in the Account's setup, may read a code shown
-   * to it. `true` is the only value the loader accepts; omit it to not ask.
-   * An Account that declares it keeps every key on this computer or on a
-   * device and reaches no network, and may declare `hid` as well. Declaring it
-   * widens an installed Account and asks the person again.
-   */
-  readonly camera?: true
 }
 
 /** The one implementation of each crypto code it lists (`BTC_0_1`). */
@@ -227,6 +228,8 @@ export interface NetworkNodeIntegration extends IntegrationBase {
   readonly local?: boolean
   /** A page of the integration, as a path in the site's bundle, that lets the person run or tune the node. */
   readonly runner?: string
+  /** `true` when the node answers only a call that serves a tunnel, by its instance on that tunnel, and is never asked one that serves none; the walk goes on to the next node. The only accepted value. */
+  readonly tunnelOnly?: true
 }
 
 /** Carries the browser's own traffic. */
@@ -269,8 +272,11 @@ export type NameCallShape =
  * The part one argument of a declared function plays, and how the browser reads its bytes. Every argument has exactly one part,
  * and a part is used by at most one argument of a function. The ABI type of the argument has to be the one its part is read from:
  *
- * - `name` is a `bytes32` read `as: 'label-bytes32'` (the label's bytes from the left, the rest zero), `bytes` read as
- *   `'dns-name'` (DNS wire format), or `string` read as `'name-string'` (the whole name).
+ * - `name` is a `bytes32` read `as: 'label-bytes32'` (the label's bytes from the left, the rest zero) or `'namehash'` (the name's hash, as a name system's
+ *   resolvers may take it), `bytes` read as `'dns-name'` (DNS wire format), or `string` read as `'name-string'` (the whole name). A hash cannot be read back
+ *   into a name, so the sheet shows a name for `'namehash'` only when a candidate hashes to it: the name the call in progress was made for, which the
+ *   chain that asked carries (the name a names function it serves was called with). A call whose hash no candidate matches is drawn with the hash and
+ *   the caution that the browser cannot tell which name it changes; what the name holds now is still the browser's read of that hash.
  * - `key` is a `string`: the name of a record.
  * - `account` is an `address`.
  * - `token` is a `uint256`: the id of a wrapped name.
@@ -279,7 +285,7 @@ export type NameCallShape =
  * An argument of any other type (an array, a tuple, an integer that is not a token) cannot be declared.
  */
 export type NameCallArg =
-  | { readonly role: 'name', readonly as: 'label-bytes32' | 'dns-name' | 'name-string' }
+  | { readonly role: 'name', readonly as: 'label-bytes32' | 'namehash' | 'dns-name' | 'name-string' }
   | { readonly role: 'key' }
   | { readonly role: 'account' }
   | { readonly role: 'token' }
@@ -347,7 +353,7 @@ export interface NameCallContract {
 export interface NameResolutionIntegration extends IntegrationBase {
   readonly type: 'name-resolution'
   readonly namespaces: readonly string[]
-  /** The names codes it answers (`NAMES_0_1`, `NAMES_0_2`, `NAMES_0_3`, `NAMES_PAY_0_1`); `NAMES_0_1` when left out. `NAMES_0_2` adds the group that changes where a name points, `NAMES_0_3` addresses, and `NAMES_PAY_0_1` which account a name is paid to, always beside one of the others. */
+  /** The names codes it answers (`NAMES_0_1`, `NAMES_0_2`, `NAMES_0_3`, `NAMES_PAY_0_1`, `NAMES_OWNER_0_1`); `NAMES_0_1` when left out. `NAMES_0_2` adds the group that changes where a name points, `NAMES_0_3` addresses, `NAMES_PAY_0_1` which account a name is paid to and `NAMES_OWNER_0_1` which account controls it, the last two always beside one of the others. */
   readonly codes?: readonly StandardCode[]
   /**
    * The contracts of its name system, at most 4, whose calls the browser words in its own terms on the signing sheet
@@ -365,6 +371,8 @@ export interface NameResolutionIntegration extends IntegrationBase {
    * as it is with no declaration. The browser draws names inside the integration's namespace only, from ASCII labels.
    */
   readonly contracts?: readonly NameCallContract[]
+  /** The web hosts that serve its names, at most 4: an address under one opens as the name while the person has accepted that (`NameGateway`). */
+  readonly gateways?: readonly NameGateway[]
 }
 
 /** The bytes of the record types it lists, such as `arw`. */
@@ -373,6 +381,8 @@ export interface DataGatheringIntegration extends IntegrationBase {
   readonly records: readonly string[]
   /** An `https:` address that serves the records, when no code needs to run. */
   readonly endpoint?: string
+  /** The rows it brings, at most `LOAD_ROW_LIMITS.rows`, ids unique, at most one row of a type without an `id`: one per `records` entry, a missing one taking every default. */
+  readonly loadRows?: readonly LoadRowDeclaration[]
 }
 
 /** Judgements about sites, published at an address. */
@@ -423,19 +433,12 @@ export interface DashboardIntegration extends IntegrationBase {
   readonly type: 'dashboard'
 }
 
-/** An engine for the address bar. */
-export interface SearchIntegration extends IntegrationBase {
-  readonly type: 'search'
-  /** The address a search goes to, with the query where `%s` stands. */
-  readonly url: string
-  /** The address that returns suggestions for a query typed so far. */
-  readonly suggest?: string
-}
-
 /** Opens links of the schemes it lists (`magnet`, `nostr`). */
 export interface LinkSchemeIntegration extends IntegrationBase {
   readonly type: 'link-scheme'
   readonly schemes: readonly string[]
+  /** `'payment'`: the browser asks this integration's hidden page (`entry`, required) what a link of these schemes asks to be paid (`LINK_PAYMENT_0_1`'s `read`) and opens the payment sheet on the tab the link was in. The page is never told which page held the link and signs and sends nothing: the person confirms in the sheet. Omitted: the links go to an app, as for any link scheme. */
+  readonly opens?: 'payment'
 }
 
 /**

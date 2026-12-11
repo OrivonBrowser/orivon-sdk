@@ -11,7 +11,7 @@ export const MODULE_FORMAT = 'orivon-standard/1'
 
 /** The integration type that implements a code. */
 export const MODULE_KINDS = [
-  'crypto', 'network-node', 'web3-score', 'name-resolution', 'data-gathering', 'account', 'payment', 'protocol', 'core'
+  'crypto', 'network-node', 'web3-score', 'name-resolution', 'data-gathering', 'account', 'payment', 'protocol', 'link-scheme', 'core'
 ] as const
 export type ModuleKind = typeof MODULE_KINDS[number]
 
@@ -75,6 +75,21 @@ export interface MeterSpec {
   readonly input?: MeterInput
 }
 
+/** The most functions one group may list under `confirmEachCall`. */
+export const MAX_CONFIRMED_FUNCTIONS = 8
+
+/**
+ * What the browser asks of the person, in the tab, before a call of the listed functions reaches whoever answers it, worded from the group's own `words`, `learns` and
+ * `privacy`. The answer No sends the integration nothing. A Yes is kept for the site, the group's standard and the address the call names, for the run of the browser,
+ * so the same site naming the same address again is not asked twice; a call that names no address is asked every time.
+ */
+export interface ConfirmEachCallSpec {
+  /** The functions of the group the question is asked for. A function of the group that is not listed (a list, a withdrawal) is answered with no question. None may stream its result. */
+  readonly functions: readonly string[]
+  /** The argument, of each listed function that takes one by this name, that holds the address the call publishes or names: the question shows it and a Yes is kept for it. It is a string. */
+  readonly address?: string
+}
+
 export interface GroupSpec {
   /** The plain-words line the grant prompt shows for this group. */
   readonly words: string
@@ -91,6 +106,8 @@ export interface GroupSpec {
   readonly coreAnswered?: true
   /** Every grant of this group carries a daily budget in `meter.unit`; the browser counts what each call used and refuses past it. */
   readonly meter?: MeterSpec
+  /** The person confirms each call of the functions it lists, in the tab, before an integration answers it (`ConfirmEachCallSpec`). A call of a group the core answers itself is confirmed by the core's own answer, which asks once. */
+  readonly confirmEachCall?: ConfirmEachCallSpec
 }
 
 export interface ArgSpec {
@@ -175,7 +192,7 @@ export interface BehaviourVector {
   readonly fn: string
   readonly args: readonly unknown[]
   readonly expect: VectorExpectation
-  /** Needs the real network; run only when a conformance run asks for live vectors. */
+  /** Needs the real network or a site's space (the calls of an install carry none); run only when a conformance run asks for live vectors. */
   readonly live?: true
 }
 

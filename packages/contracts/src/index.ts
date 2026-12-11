@@ -5,7 +5,7 @@
 // This directory references only its own siblings -- no electron, no node:*,
 // no package -- and emits almost no runtime code; ./limits.js, ./standards.js,
 // ./pay.js, ./mark.js, ./integrations.js and ./ipc.js hold the only runtime values. See
-// scripts/check-contracts-pure.mjs and
+// scripts/guards/contracts-pure.mjs and
 // docs/planning/repo-and-parallel-work-design.md Part B.
 //
 // The two specifications this transcribes are the highest-care artefacts in
@@ -14,8 +14,8 @@
 // surface is disposable; this interface is not.
 //
 // Reading order for someone new: errors -> handles -> manifest -> embed ->
-// integrations -> account-descriptors -> integration-protocols -> capability-api -> app -> trust -> fetch -> installed -> mark ->
-// standards -> pay -> integration-host -> devices. Those are the product surface; ./limits.ts, ./standards.ts, ./pay.ts, ./mark.ts,
+// integrations -> account-descriptors -> integration-protocols -> name-gateways -> integration-search -> capability-api -> app -> trust -> fetch -> installed -> mark ->
+// standards -> resolve -> ask -> pay -> integration-host -> devices. Those are the product surface; ./limits.ts, ./standards.ts, ./pay.ts, ./mark.ts,
 // ./integrations.ts and ./ipc.ts hold its runtime values, and this file re-exports all of them.
 
 export type { OrivonErrorCode, OrivonError } from './errors.ts'
@@ -71,7 +71,6 @@ export type {
   IntegrationHosting,
   IntegrationUse,
   IntegrationBase,
-  AccountIntegration,
   CryptoIntegration,
   AddressListIntegration,
   PaymentIntegration,
@@ -90,22 +89,28 @@ export type {
   StandardIntegration,
   CatalogueIntegration,
   DashboardIntegration,
-  SearchIntegration,
   LinkSchemeIntegration,
   AiAgentIntegration,
   Integration,
   IntegrationWidget
 } from './integrations.ts'
-export { INTEGRATION_TYPES, INTEGRATION_LIMITS, PACKAGE_LIMITS } from './integrations.ts'
+export { INTEGRATION_TYPES, INTEGRATION_LIMITS, PACKAGE_LIMITS, NETWORK_CAPABILITIES, NETWORK_FREE_TYPES } from './integrations.ts'
 
 export type {
   AccountAlgorithm,
   AccountKey,
   AccountContext,
-  AccountDescriptor
+  AccountDescriptor,
+  AccountIntegration
 } from './account-descriptors.ts'
 
-export type { IntegrationNet, ProtocolIntegration } from './integration-protocols.ts'
+export type { CallRow, LoadRowDeclaration, ProtocolIntegration } from './integration-protocols.ts'
+export { LOAD_ROW_LIMITS } from './integration-protocols.ts'
+
+export type { NameGateway } from './name-gateways.ts'
+
+export type { SearchIntegration } from './integration-search.ts'
+export { SEARCH_KEYWORD_PATTERN } from './integration-search.ts'
 
 export type {
   Orivon,
@@ -120,8 +125,15 @@ export type {
   OrivonSecrets,
   ConnectOptions,
   SecureConnectOptions,
+  SecureListenOptions,
   BindScope
 } from './capability-api.ts'
+
+export type {
+  AcceptedHandshake,
+  AcceptedSecureSocket,
+  SecureTcpServer
+} from './secure-listen.ts'
 
 export type { OrivonApp, OrivonSite, CapabilityRequest } from './app.ts'
 
@@ -156,12 +168,18 @@ export { PAY_LIMITS } from './pay.ts'
 export type {
   StandardCode,
   UseOptions,
+  OtherRecordsWord,
   CodeHandle,
   CodeStream,
   UseResult,
-  OrivonUse
+  OrivonUse,
+  OrivonGetStandards
 } from './standards.ts'
 export { BUDGET_REASON, USE_LIMITS } from './standards.ts'
+
+export type { OrivonResolve, ResolvedRecord } from './resolve.ts'
+
+export type { OrivonAskAddress, OrivonAskAddresses, OrivonAskCrypto, SharedAddress } from './ask.ts'
 
 export { AGENT_MODES, AGENT_PLAN_LIMITS } from './integration-host.ts'
 export type {
@@ -169,6 +187,8 @@ export type {
   AgentPlanStep,
   OrivonAgentHost,
   OrivonIntegrationHost,
+  OrivonRouterPort,
+  RouterMapping,
   IntegrationCallContext,
   IntegrationFunction,
   IntegrationImplementation,

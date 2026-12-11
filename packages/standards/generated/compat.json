@@ -7727,6 +7727,1255 @@
         "version": "7.4.16"
       },
       "developerMode": true
+    },
+    {
+      "commit": "8b0685c938069ca14d30b4f4b4adc0d2e0024bfd",
+      "orivonVersion": null,
+      "published": false,
+      "syncedAt": "2026-12-11T00:53:19.906Z",
+      "runnable": {
+        "account": [
+          "page"
+        ],
+        "crypto": [
+          "page"
+        ],
+        "address-list": [
+          "page"
+        ],
+        "payment": [
+          "page"
+        ],
+        "network-node": [
+          "page",
+          "component"
+        ],
+        "tunnel": [
+          "page"
+        ],
+        "name-resolution": [
+          "page",
+          "component"
+        ],
+        "data-gathering": [
+          "page"
+        ],
+        "web3-score": [
+          "data"
+        ],
+        "extension": [
+          "none"
+        ],
+        "library": [
+          "component"
+        ],
+        "standard": [
+          "data"
+        ],
+        "catalogue": [
+          "data"
+        ],
+        "dashboard": [
+          "page"
+        ],
+        "search": [
+          "data"
+        ],
+        "link-scheme": [
+          "page"
+        ],
+        "ai-agent": [
+          "page"
+        ],
+        "protocol": [
+          "page",
+          "component"
+        ]
+      },
+      "defaultHosting": {
+        "account": "page",
+        "crypto": "page",
+        "address-list": "page",
+        "payment": "page",
+        "network-node": "page",
+        "tunnel": "page",
+        "name-resolution": "page",
+        "data-gathering": "data-when-no-entry-or-module",
+        "web3-score": "data",
+        "extension": null,
+        "library": "component",
+        "standard": "data",
+        "catalogue": "data",
+        "dashboard": "page",
+        "search": "data",
+        "link-scheme": "page",
+        "ai-agent": "page",
+        "protocol": "page"
+      },
+      "integrationTypes": [
+        "account",
+        "crypto",
+        "address-list",
+        "payment",
+        "network-node",
+        "tunnel",
+        "name-resolution",
+        "data-gathering",
+        "web3-score",
+        "extension",
+        "library",
+        "standard",
+        "catalogue",
+        "dashboard",
+        "search",
+        "link-scheme",
+        "ai-agent",
+        "protocol"
+      ],
+      "officialCodes": [
+        "ACCOUNT_0_1",
+        "ADDRESS_LIST_0_1",
+        "BOLTZ_NET_0_1",
+        "BTC_0_1",
+        "BTC_NET_0_1",
+        "BTC_PRICE_0_1",
+        "CRYPTO_ACCESS_0_1",
+        "CRYPTO_RULES_0_1",
+        "CRYPTO_RULES_0_2",
+        "DATA_GATHERING_0_1",
+        "ETHFS_0_1",
+        "ETH_0_1",
+        "ETH_NET_0_1",
+        "ETH_PRICE_0_1",
+        "FACILITATOR_0_1",
+        "GNOSIS_NET_0_1",
+        "HOODI_NET_0_1",
+        "INTEGRATION_LIST_0_1",
+        "IPFS_0_1",
+        "IPFS_0_2",
+        "IPFS_0_3",
+        "LINK_PAYMENT_0_1",
+        "LLM_0_1",
+        "NAMES_0_1",
+        "NAMES_0_2",
+        "NAMES_0_3",
+        "NAMES_OWNER_0_1",
+        "NAMES_PAY_0_1",
+        "NOSTR_0_1",
+        "PASSWORD_0_1",
+        "PAY_0_1",
+        "PINNING_0_1",
+        "PROTOCOL_0_1",
+        "SEPOLIA_NET_0_1",
+        "SWARM_0_1",
+        "SWARM_0_2",
+        "SWARM_0_3",
+        "SWARM_0_4",
+        "THORNODE_NET_0_1",
+        "WEB3_SCORE_0_1",
+        "WEB_FETCH_0_1",
+        "WIDGETS_0_1"
+      ],
+      "limits": {
+        "integration": {
+          "declarations": 16,
+          "iconBytes": 65536,
+          "idLength": 40,
+          "keywordLength": 20,
+          "nameLength": 60,
+          "standards": 16,
+          "widgets": 8
+        },
+        "use": {
+          "codesPerCall": 8,
+          "callPayloadBytes": 1048576,
+          "resultBytes": 4194304,
+          "maxCallMs": 60000,
+          "inFlightPerCode": 16,
+          "streamIdleMs": 60000,
+          "maxStreamMs": 900000,
+          "streamItemBytes": 65536,
+          "streamTotalBytes": 16777216
+        },
+        "package": {
+          "nameLength": 120,
+          "nameMinLabels": 2,
+          "nameMaxLabels": 8,
+          "summaryLength": 120,
+          "descriptionLength": 4000,
+          "pictureBytes": 524288
+        },
+        "manifestBytes": 278400
+      },
+      "integrationShape": {
+        "base": [
+          {
+            "name": "id",
+            "required": true
+          },
+          {
+            "name": "name",
+            "required": true
+          },
+          {
+            "name": "hosting",
+            "required": false,
+            "values": [
+              "page",
+              "component",
+              "data"
+            ]
+          },
+          {
+            "name": "entry",
+            "required": false
+          },
+          {
+            "name": "module",
+            "required": false
+          },
+          {
+            "name": "hash",
+            "required": false
+          },
+          {
+            "name": "export",
+            "required": false
+          },
+          {
+            "name": "onTheFly",
+            "required": false
+          },
+          {
+            "name": "background",
+            "required": false
+          },
+          {
+            "name": "uses",
+            "required": false
+          },
+          {
+            "name": "capabilities",
+            "required": false
+          },
+          {
+            "name": "panel",
+            "required": false
+          },
+          {
+            "name": "icon",
+            "required": false
+          }
+        ],
+        "types": {
+          "account": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "account"
+              ]
+            },
+            {
+              "name": "descriptors",
+              "required": true
+            }
+          ],
+          "crypto": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "crypto"
+              ]
+            },
+            {
+              "name": "codes",
+              "required": true
+            }
+          ],
+          "address-list": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "address-list"
+              ]
+            },
+            {
+              "name": "codes",
+              "required": true
+            }
+          ],
+          "payment": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "payment"
+              ]
+            },
+            {
+              "name": "legs",
+              "required": true
+            }
+          ],
+          "network-node": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "network-node"
+              ]
+            },
+            {
+              "name": "codes",
+              "required": true
+            },
+            {
+              "name": "local",
+              "required": false
+            },
+            {
+              "name": "runner",
+              "required": false
+            },
+            {
+              "name": "tunnelOnly",
+              "required": false
+            }
+          ],
+          "tunnel": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "tunnel"
+              ]
+            },
+            {
+              "name": "kinds",
+              "required": true,
+              "values": [
+                "tcp",
+                "udp"
+              ]
+            }
+          ],
+          "name-resolution": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "name-resolution"
+              ]
+            },
+            {
+              "name": "namespaces",
+              "required": true
+            },
+            {
+              "name": "codes",
+              "required": false
+            },
+            {
+              "name": "contracts",
+              "required": false
+            },
+            {
+              "name": "gateways",
+              "required": false
+            }
+          ],
+          "data-gathering": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "data-gathering"
+              ]
+            },
+            {
+              "name": "records",
+              "required": true
+            },
+            {
+              "name": "endpoint",
+              "required": false
+            },
+            {
+              "name": "loadRows",
+              "required": false
+            }
+          ],
+          "web3-score": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "web3-score"
+              ]
+            },
+            {
+              "name": "address",
+              "required": true
+            },
+            {
+              "name": "outputs",
+              "required": false
+            }
+          ],
+          "extension": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "extension"
+              ]
+            },
+            {
+              "name": "crx",
+              "required": true
+            },
+            {
+              "name": "hash",
+              "required": true
+            }
+          ],
+          "library": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "library"
+              ]
+            },
+            {
+              "name": "library",
+              "required": true
+            },
+            {
+              "name": "module",
+              "required": true
+            },
+            {
+              "name": "hash",
+              "required": true
+            }
+          ],
+          "standard": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "standard"
+              ]
+            },
+            {
+              "name": "code",
+              "required": true
+            },
+            {
+              "name": "module",
+              "required": true
+            },
+            {
+              "name": "hash",
+              "required": true
+            }
+          ],
+          "catalogue": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "catalogue"
+              ]
+            },
+            {
+              "name": "feed",
+              "required": true
+            }
+          ],
+          "dashboard": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "dashboard"
+              ]
+            }
+          ],
+          "search": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "search"
+              ]
+            },
+            {
+              "name": "url",
+              "required": true
+            },
+            {
+              "name": "suggest",
+              "required": false
+            },
+            {
+              "name": "keyword",
+              "required": false
+            },
+            {
+              "name": "mode",
+              "required": false,
+              "values": [
+                "web2",
+                "web3"
+              ]
+            }
+          ],
+          "link-scheme": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "link-scheme"
+              ]
+            },
+            {
+              "name": "schemes",
+              "required": true
+            },
+            {
+              "name": "opens",
+              "required": false,
+              "values": [
+                "payment"
+              ]
+            }
+          ],
+          "ai-agent": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "ai-agent"
+              ]
+            },
+            {
+              "name": "panel",
+              "required": true
+            }
+          ],
+          "protocol": [
+            {
+              "name": "type",
+              "required": true,
+              "values": [
+                "protocol"
+              ]
+            },
+            {
+              "name": "schemes",
+              "required": true
+            },
+            {
+              "name": "followsNames",
+              "required": false
+            },
+            {
+              "name": "loadingScreen",
+              "required": false
+            },
+            {
+              "name": "loadRows",
+              "required": false
+            },
+            {
+              "name": "identity",
+              "required": false
+            },
+            {
+              "name": "readsEndpoints",
+              "required": false
+            }
+          ]
+        }
+      },
+      "manifestShape": {
+        "root": [
+          {
+            "name": "orivonApiVersion",
+            "required": true
+          },
+          {
+            "name": "id",
+            "required": true
+          },
+          {
+            "name": "name",
+            "required": true
+          },
+          {
+            "name": "version",
+            "required": true
+          },
+          {
+            "name": "entry",
+            "required": true
+          },
+          {
+            "name": "assets",
+            "required": false
+          },
+          {
+            "name": "capabilities",
+            "required": true
+          },
+          {
+            "name": "consentGranularity",
+            "required": false,
+            "values": [
+              "all-or-nothing",
+              "per-capability"
+            ]
+          },
+          {
+            "name": "crossOriginIsolated",
+            "required": false
+          },
+          {
+            "name": "domain",
+            "required": false
+          },
+          {
+            "name": "otherDomains",
+            "required": false
+          },
+          {
+            "name": "support",
+            "required": false
+          },
+          {
+            "name": "integrations",
+            "required": false
+          },
+          {
+            "name": "package",
+            "required": false
+          },
+          {
+            "name": "standards",
+            "required": false
+          },
+          {
+            "name": "widgets",
+            "required": false
+          }
+        ]
+      },
+      "capabilitiesShape": {
+        "keys": [
+          "net",
+          "fs",
+          "id",
+          "web",
+          "secrets",
+          "media",
+          "trust",
+          "fetch",
+          "integrations",
+          "install",
+          "devices",
+          "protocols"
+        ],
+        "below": {
+          "net": {
+            "keys": [
+              "tcp",
+              "udp",
+              "https",
+              "concurrentSockets"
+            ],
+            "below": {
+              "tcp": {
+                "keys": [
+                  "connect",
+                  "listen",
+                  "router",
+                  "askConnect"
+                ],
+                "below": {
+                  "listen": {
+                    "keys": [
+                      "local",
+                      "network"
+                    ]
+                  }
+                }
+              },
+              "udp": {
+                "keys": [
+                  "bind",
+                  "send"
+                ],
+                "below": {
+                  "bind": {
+                    "keys": [
+                      "local",
+                      "network"
+                    ]
+                  }
+                }
+              },
+              "https": {
+                "keys": [
+                  "connect"
+                ]
+              }
+            }
+          },
+          "fs": {
+            "keys": [
+              "quotaBytes"
+            ]
+          },
+          "id": {
+            "keys": [
+              "curves"
+            ]
+          },
+          "web": {
+            "keys": [
+              "contexts",
+              "embed"
+            ],
+            "below": {
+              "embed": {
+                "keys": [
+                  "origins"
+                ]
+              }
+            }
+          },
+          "secrets": {
+            "keys": []
+          },
+          "media": {
+            "keys": [
+              "camera",
+              "microphone",
+              "screen"
+            ]
+          },
+          "trust": {
+            "keys": [
+              "score"
+            ]
+          },
+          "fetch": {
+            "keys": []
+          },
+          "integrations": {
+            "keys": [
+              "list"
+            ]
+          },
+          "install": {
+            "keys": [
+              "id"
+            ]
+          },
+          "devices": {
+            "keys": [
+              "hid"
+            ],
+            "below": {
+              "hid": {
+                "keys": [
+                  "vendorId",
+                  "productId",
+                  "usagePage",
+                  "usage"
+                ],
+                "list": true
+              }
+            }
+          }
+        }
+      },
+      "reservedTopLevelDomains": [
+        "alt",
+        "arpa",
+        "corp",
+        "example",
+        "home",
+        "internal",
+        "intranet",
+        "invalid",
+        "lan",
+        "local",
+        "localdomain",
+        "localhost",
+        "mail",
+        "orivon",
+        "private",
+        "test"
+      ],
+      "reservedTwoLetterLabels": [
+        "aa",
+        "ac",
+        "ad",
+        "ae",
+        "af",
+        "ag",
+        "ai",
+        "al",
+        "am",
+        "an",
+        "ao",
+        "aq",
+        "ar",
+        "as",
+        "at",
+        "au",
+        "aw",
+        "ax",
+        "az",
+        "ba",
+        "bb",
+        "bd",
+        "be",
+        "bf",
+        "bg",
+        "bh",
+        "bi",
+        "bj",
+        "bl",
+        "bm",
+        "bn",
+        "bo",
+        "bq",
+        "br",
+        "bs",
+        "bt",
+        "bu",
+        "bv",
+        "bw",
+        "by",
+        "bz",
+        "ca",
+        "cc",
+        "cd",
+        "cf",
+        "cg",
+        "ch",
+        "ci",
+        "ck",
+        "cl",
+        "cm",
+        "cn",
+        "co",
+        "cp",
+        "cq",
+        "cr",
+        "cs",
+        "ct",
+        "cu",
+        "cv",
+        "cw",
+        "cx",
+        "cy",
+        "cz",
+        "dd",
+        "de",
+        "dg",
+        "dj",
+        "dk",
+        "dm",
+        "do",
+        "dy",
+        "dz",
+        "ea",
+        "ec",
+        "ee",
+        "eg",
+        "eh",
+        "er",
+        "es",
+        "et",
+        "eu",
+        "ew",
+        "ez",
+        "fi",
+        "fj",
+        "fk",
+        "fl",
+        "fm",
+        "fo",
+        "fq",
+        "fr",
+        "fx",
+        "ga",
+        "gb",
+        "gd",
+        "ge",
+        "gf",
+        "gg",
+        "gh",
+        "gi",
+        "gl",
+        "gm",
+        "gn",
+        "gp",
+        "gq",
+        "gr",
+        "gs",
+        "gt",
+        "gu",
+        "gw",
+        "gy",
+        "hk",
+        "hm",
+        "hn",
+        "hr",
+        "ht",
+        "hu",
+        "hv",
+        "ic",
+        "id",
+        "ie",
+        "il",
+        "im",
+        "in",
+        "io",
+        "iq",
+        "ir",
+        "is",
+        "it",
+        "ja",
+        "je",
+        "jm",
+        "jo",
+        "jp",
+        "jt",
+        "ke",
+        "kg",
+        "kh",
+        "ki",
+        "km",
+        "kn",
+        "kp",
+        "kr",
+        "kw",
+        "ky",
+        "kz",
+        "la",
+        "lb",
+        "lc",
+        "lf",
+        "li",
+        "lk",
+        "lr",
+        "ls",
+        "lt",
+        "lu",
+        "lv",
+        "ly",
+        "ma",
+        "mc",
+        "md",
+        "me",
+        "mf",
+        "mg",
+        "mh",
+        "mi",
+        "mk",
+        "ml",
+        "mm",
+        "mn",
+        "mo",
+        "mp",
+        "mq",
+        "mr",
+        "ms",
+        "mt",
+        "mu",
+        "mv",
+        "mw",
+        "mx",
+        "my",
+        "mz",
+        "na",
+        "nc",
+        "ne",
+        "nf",
+        "ng",
+        "nh",
+        "ni",
+        "nl",
+        "no",
+        "np",
+        "nq",
+        "nr",
+        "nt",
+        "nu",
+        "nz",
+        "om",
+        "pa",
+        "pc",
+        "pe",
+        "pf",
+        "pg",
+        "ph",
+        "pi",
+        "pk",
+        "pl",
+        "pm",
+        "pn",
+        "pr",
+        "ps",
+        "pt",
+        "pu",
+        "pw",
+        "py",
+        "pz",
+        "qa",
+        "qm",
+        "qn",
+        "qo",
+        "qp",
+        "qq",
+        "qr",
+        "qs",
+        "qt",
+        "qu",
+        "qv",
+        "qw",
+        "qx",
+        "qy",
+        "qz",
+        "ra",
+        "rb",
+        "rc",
+        "re",
+        "rh",
+        "ri",
+        "rl",
+        "rm",
+        "rn",
+        "ro",
+        "rp",
+        "rs",
+        "ru",
+        "rw",
+        "sa",
+        "sb",
+        "sc",
+        "sd",
+        "se",
+        "sf",
+        "sg",
+        "sh",
+        "si",
+        "sj",
+        "sk",
+        "sl",
+        "sm",
+        "sn",
+        "so",
+        "sr",
+        "ss",
+        "st",
+        "su",
+        "sv",
+        "sx",
+        "sy",
+        "sz",
+        "ta",
+        "tc",
+        "td",
+        "tf",
+        "tg",
+        "th",
+        "tj",
+        "tk",
+        "tl",
+        "tm",
+        "tn",
+        "to",
+        "tp",
+        "tr",
+        "tt",
+        "tv",
+        "tw",
+        "tz",
+        "ua",
+        "ug",
+        "uk",
+        "um",
+        "un",
+        "us",
+        "uy",
+        "uz",
+        "va",
+        "vc",
+        "vd",
+        "ve",
+        "vg",
+        "vi",
+        "vn",
+        "vu",
+        "wf",
+        "wg",
+        "wk",
+        "wl",
+        "ws",
+        "wv",
+        "xa",
+        "xb",
+        "xc",
+        "xd",
+        "xe",
+        "xf",
+        "xg",
+        "xh",
+        "xi",
+        "xj",
+        "xk",
+        "xl",
+        "xm",
+        "xn",
+        "xo",
+        "xp",
+        "xq",
+        "xr",
+        "xs",
+        "xt",
+        "xu",
+        "xv",
+        "xw",
+        "xx",
+        "xy",
+        "xz",
+        "yd",
+        "ye",
+        "yt",
+        "yu",
+        "yv",
+        "za",
+        "zm",
+        "zr",
+        "zw",
+        "zz"
+      ],
+      "reservedSchemes": [
+        "about",
+        "blob",
+        "chrome",
+        "data",
+        "devtools",
+        "file",
+        "filesystem",
+        "ftp",
+        "http",
+        "https",
+        "javascript",
+        "mailto",
+        "view-source",
+        "ws",
+        "wss"
+      ],
+      "reservedSchemePrefixes": [
+        "chrome-",
+        "orivon",
+        "orvint"
+      ],
+      "reachClass": {
+        "account": "logic",
+        "crypto": "logic",
+        "address-list": "logic",
+        "payment": "logic",
+        "network-node": "egress",
+        "tunnel": "egress",
+        "name-resolution": "logic",
+        "data-gathering": "egress",
+        "web3-score": "open",
+        "extension": "open",
+        "library": "logic",
+        "standard": "logic",
+        "catalogue": "open",
+        "dashboard": "open",
+        "search": "open",
+        "link-scheme": "open",
+        "ai-agent": "logic",
+        "protocol": "egress"
+      },
+      "namespaceLabelPattern": "^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+      "unsafeTextPattern": "[\\x00-\\x1f\\x7f-\\x9f\\u200b-\\u200f\\u2028\\u2029\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff]",
+      "httpsUrlRule": {
+        "maxLength": 2048
+      },
+      "searchUrlRule": {
+        "placeholder": "%s",
+        "maxLength": 2048,
+        "scheme": "^[a-z][a-z0-9]{0,30}$"
+      },
+      "endpointOriginRule": {
+        "pattern": "^https:\\/\\/[^/?#]+\\/?$",
+        "records": [
+          "ipfs",
+          "bzz"
+        ],
+        "localHosts": [
+          "localhost",
+          "127.0.0.1",
+          "[::1]"
+        ]
+      },
+      "supportIssuesRule": true,
+      "addressRule": {
+        "cid": "^b[a-z2-7]{20,200}$",
+        "cidV0": "^Qm[1-9A-HJ-NP-Za-km-z]{44}$",
+        "ethName": "^(?:[a-z0-9-]{1,63}\\.)+eth$",
+        "maxEthName": 253
+      },
+      "feedRule": {
+        "format": "orivon-catalogue/1",
+        "maxBytes": 1048576,
+        "refusal": "This catalogue's feed is not at a content address. Orivon reads a feed only by the ipfs:// identifier of its file, so what it lists cannot change after you add it."
+      },
+      "scoreFilesRule": {
+        "folder": "score",
+        "subjects": [
+          "website",
+          "operation",
+          "integration"
+        ],
+        "hexChars": [
+          1,
+          2
+        ],
+        "algorithm": "sha256"
+      },
+      "unpackedHostRule": {
+        "protocol": "https:",
+        "host": "unpacked.invalid",
+        "slug": "^[a-z0-9](?:[a-z0-9-]{0,52}[a-z0-9])?-[0-9a-f]{8}$"
+      },
+      "pagePolicy": {
+        "scriptSources": [
+          "'self'",
+          "'unsafe-eval'",
+          "'wasm-unsafe-eval'"
+        ]
+      },
+      "publicSuffixList": {
+        "package": "tldts",
+        "version": "7.4.16"
+      },
+      "developerMode": true
     }
   ]
 }
