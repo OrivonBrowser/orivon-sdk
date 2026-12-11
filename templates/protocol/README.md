@@ -34,7 +34,7 @@ answer's shape, bounds and consistency. A request carries nothing about the pers
 A real protocol fetches its pages from somewhere. Two ways, each declared in the manifest so the person sees it when installing:
 
 - **Servers of your own, in the entry's `capabilities`.** An integration names each server it reaches in `capabilities.net`, as a
-  site does ([site-manifest.md](../../docs/site-manifest.md)), and reaches it with `host.net.connectSecure({ host, port })` on the host
+  site does (`docs/site-manifest.md` in your clone of the SDK), and reaches it with `host.net.connectSecure({ host, port })` on the host
   `defineIntegration` returns. This template declares no `capabilities`, so it reaches no server.
 - **Codes, in `uses`.** Each entry is `{ "code": "IPFS_0_1", "why": "..." }`, and `context.use('IPFS_0_1')` returns the code's
   functions or `null`. The person grants each one at install.
