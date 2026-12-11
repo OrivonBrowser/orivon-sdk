@@ -577,6 +577,10 @@ All notable changes to this repository are recorded here. The format follows
   file it loads, find a package by Node's fields and conditions, and a package's `browser` field swaps nothing there, so a socket a package opens
   only under Node is a permission row (`net.tcp.connect`, and `net.udp.bind.local` with the port it binds). A site's page, and the source of a
   framework's page in a project that is a desktop app as well, are still read as a browser build takes them (`detect-electron.test.ts`).
+- A script of a page is bundled again only when it loads a Node module or `electron`, or calls `require()`: one whose only uses are the page's
+  own functions (`fetch`, `navigator`, `orivon`) is left as the site's build wrote it, with the files it loads as it runs. In an Electron app a
+  script a bundle replaced is not shipped beside the bundle either, where no page names it and no page, style sheet or script of the site
+  writes its path (`static-build.test.ts`, `electron-desktop-files.test.ts`).
 - The site of an Electron app no longer carries the code of its desktop side as plain files: what `electron.main`, `preload` and `processes`
   name, the project's own files they import (as detection's crawl reads them) and the file the `main` of `package.json` names are left out of
   the folder of its pages under `build` and `start`, unless a page names one, a script the site ships imports one, or a page, style sheet or

@@ -102,7 +102,8 @@ describe('the scripts the static adapter bundles', () => {
     'orivon.json': '{}\n',
     'os.mjs': 'import os from \'node:os\'\nexport default os\n',
     'through.mjs': 'export { default } from \'./os.mjs\'\n',
-    'plain.mjs': 'export const one = 1\n'
+    'plain.mjs': 'export const one = 1\n',
+    'page-only.mjs': 'export const news = () => fetch(\'https://news.example.com/feed.json\')\nexport const lang = navigator.language\n'
   }).dir
   const scan = scriptScan(new Set(['buffer']))
   const page = join(dir, 'index.html')
@@ -125,5 +126,12 @@ describe('the scripts the static adapter bundles', () => {
     expect(scan.needs('import x from \'./missing.mjs\'', page, 'module')).toBe(false)
     expect(scan.needs('if (typeof require === \'function\') require(\'fs\')', page, 'classic')).toBe(false)
     expect(scan.needs('var fs = typeof module !== \'undefined\' ? require(\'fs\') : null', page, 'classic')).toBe(false)
+  })
+
+  it('are not those whose only uses are the page\'s own functions, fetch, navigator and orivon, which need nothing of the runtime', () => {
+    expect(scan.needs('export const news = () => fetch(\'https://news.example.com/feed.json\')\nexport const lang = navigator.language\n', page, 'module')).toBe(false)
+    expect(scan.needs('export const standards = () => window.orivon.getStandards()\n', page, 'module')).toBe(false)
+    expect(scan.needs('import { news } from \'./page-only.mjs\'\nnews()\n', page, 'module'), 'through the files it imports').toBe(false)
+    expect(scan.needs('import os from \'node:os\'\nexport const host = () => fetch(os.hostname())\n', page, 'module'), 'a Node module beside them').toBe(true)
   })
 })

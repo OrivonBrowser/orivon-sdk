@@ -1,11 +1,12 @@
 // Which scripts of a folder of pages the SDK bundles: one that loads a Node module or `electron`, or that calls `require()` for
-// a file or a package, since a browser has no `require`. A module script is followed through the files of the site it imports
+// a file or a package, since a browser has no `require`. One that uses only the page's own functions (`fetch`, `navigator`,
+// `orivon`) needs none of that, and is left as it is. A module script is followed through the files of the site it imports
 // by a relative path, as a browser follows them. A script that asks first whether `require`, `module`, `exports` or `define` is
 // there (the pattern of a file written to run with or without a module system) is left as it is: in a page it takes the branch
 // that needs none.
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { scanSource } from '../detect/scan.ts'
+import { PAGE_MODULES, scanSource } from '../detect/scan.ts'
 
 /** No file loads a module without one of these words (an `export` may name the file it passes on), so a file without them is not parsed. */
 const LOADS = /\b(?:require|import|export)\b/
@@ -68,7 +69,7 @@ export function scriptScan (packages: ReadonlySet<string>): ScriptScan {
     if (!LOADS.test(text) || ASKS_FIRST.test(text)) return NOTHING
     const scan = scanSource(text, file, { packages })
     return {
-      needs: scan.uses.length > 0 || (REQUIRES.test(text) && scan.imports.length > 0),
+      needs: scan.uses.some((use) => !PAGE_MODULES.has(use.module)) || (REQUIRES.test(text) && scan.imports.length > 0),
       relative: scan.imports.map((one) => one.specifier).filter(isRelative)
     }
   }

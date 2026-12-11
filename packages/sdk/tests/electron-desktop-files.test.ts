@@ -1,13 +1,14 @@
 // What an Electron app's folder holds of its desktop side, which the site leaves out when the site is that folder: the main
 // process, the preload and each process, the project's own files they import, and the file `package.json` starts the app from;
-// each but one that a page names, imports or mentions. A file `files` lists is packed and stays a file of the site as well.
+// each but one that a page names, imports or mentions. A file `files` lists is packed and stays a file of the site as well. A
+// script of a page that a bundle holds is left out by the same rule, so the site does not ship it beside its bundle.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { pagesOf } from '../src/adapters/static-pages.ts'
 import { desktopFiles } from '../src/electron/desktop-files.ts'
 import type { Project } from '../src/project.ts'
-import { TOY, filesIn, toyProject } from './electron-support.ts'
+import { TOY, filesIn, toyProject, unhashed } from './electron-support.ts'
 import { contextOf, folder, projectOf } from './own-bundler-support.ts'
 
 /** The files a pass over the pages of `project` writes, from `site`, the folder of its first page, with the desktop side left out. */
@@ -87,5 +88,27 @@ describe('the desktop side of an Electron app', () => {
       'readme.txt': 'kept for main\n'
     })
     expect(await siteOf(project)).toEqual(['about.html', 'index.html', 'readme.txt'])
+  })
+})
+
+describe('a script of an Electron app\'s page that a bundle holds', () => {
+  /** An app whose page's script loads a Node module, so the SDK bundles it with the file of its own it requires; `extra` over it. */
+  const bundled = (extra: Readonly<Record<string, string>> = {}): Project => projectOf({
+    'package.json': JSON.stringify({ name: 'bundled-app', version: '1.0.0', main: 'main.js' }),
+    'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'index.html' } }),
+    'main.js': "require('electron')\n",
+    'renderer.js': "const os = require('node:os')\nconst { greet } = require('./lib/greet.js')\ndocument.title = greet(os.platform())\n",
+    'lib/greet.js': 'exports.greet = (name) => `hello ${name}`\n',
+    'index.html': page('<script src="renderer.js"></script>\n'),
+    ...extra
+  })
+
+  it('is not shipped beside its bundle, nor is a file of its own it imports, where no page names them', async () => {
+    expect((await siteOf(bundled())).map(unhashed)).toEqual(['index.html', 'renderer.<hash>.js'])
+  })
+
+  it('stays where a page names it, or a page, style sheet or script of the site writes its path, as the app may build an address from it', async () => {
+    const site = await siteOf(bundled({ 'index.html': page('<link rel="preload" as="script" href="lib/greet.js">\n<script src="renderer.js"></script>\n'), 'paths.json': '["renderer.js"]\n' }))
+    expect(site.map(unhashed)).toEqual(['index.html', 'lib/greet.js', 'paths.json', 'renderer.<hash>.js', 'renderer.js'])
   })
 })
