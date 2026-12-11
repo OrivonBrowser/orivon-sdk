@@ -568,6 +568,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- Every Electron app declares `fs`, the permission its start waits for. The script that starts the main process holds the page until the
+  Web3site may keep files in a private folder, so an app whose code asked for no file was built into a site that never started. Detection
+  now gives an Electron app the `fs` row and capability whatever its code asks for: at the line of its own code that asks for it where there
+  is one, and at the `electron` block of `orivon.json` where none does. With `detectPermissions` off and no `fs` in `capabilities`, `build`
+  and `start` stop with a problem that says what to add, where they used to warn and write the manifest.
 - An Electron app with a build of its own (`electron.build`) is read for what it needs once that build has run: under `build`, and under
   `start` once the app is made for the first time. The Permissions block, the support report and the manifest's capabilities then come from
   the scripts of the pages and the main process as that build wrote them, so a `build` in a folder where the app's own build has never run

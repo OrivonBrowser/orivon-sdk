@@ -100,6 +100,16 @@ describe('the capabilities', () => {
     expect(composeManifest(projectOf({}), detected).problems).toEqual([])
   })
 
+  it('must hold fs for an Electron app, whose main process starts only once it may keep files: left out, that is a problem and no warning', () => {
+    const electron = { main: 'main.js', page: 'index.html' }
+    const detected = detection({ fs: {} }, [{ permission: 'fs', value: null, reads: words.READS_FS, file: 'orivon.json', line: 1 }])
+    expect(composeManifest(projectOf({ electron }), detected).manifest.capabilities).toEqual({ fs: {} })
+    expect(composeManifest(projectOf({ electron }), detected).problems).toEqual([])
+    expect(composeManifest(projectOf({ electron, detectPermissions: false }), detected).problems).toEqual([problem('orivon.json:1', words.composeElectronNeedsFiles)])
+    expect(composeManifest(projectOf({ electron, detectPermissions: false, capabilities: { fs: { quotaBytes: 1024 } } }), detected).problems).toEqual([])
+    expect(composeManifest(projectOf({ detectPermissions: false }), detected).problems, 'a site with no electron block is warned as for any permission').toEqual([warning('orivon.json:1', words.composeNotDeclared('fs', null))])
+  })
+
   it('cover a server a wildcard pattern names', () => {
     const detected = detection({ net: { https: { connect: ['api.example.com:443'] } } }, [row('net.https.connect', 'api.example.com:443')])
     expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*:443'] } } } }), detected).problems).toEqual([])

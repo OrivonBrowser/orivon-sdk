@@ -69,7 +69,7 @@ const OTHER_HOST = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
 const entriesFrameworkOf = (project: Project): string | undefined => frameworkOf(project) ?? (project.settings.site === undefined ? undefined : 'html')
 
 /** The line of `text` that first holds `needle`, from 1; 1 when none does. */
-const lineOf = (text: string, needle: string): number => Math.max(1, text.split('\n').findIndex((line) => line.includes(needle)) + 1)
+export const lineOf = (text: string, needle: string): number => Math.max(1, text.split('\n').findIndex((line) => line.includes(needle)) + 1)
 
 /** Where the project names `row`: the `framework` of orivon.json, else the line of package.json that names its dependency, else the project file. */
 function namedAt (project: Project, row: Framework): { file: string, line: number } {
