@@ -71,8 +71,16 @@ function folder (files: Readonly<Record<string, string>>): string {
 const PACKAGE = JSON.stringify({ name: 'my-shop', version: '1.2.3', scripts: { build: 'tsc -b && vite build', dev: 'vite' }, devDependencies: { vite: '^8.0.0' } })
 const BUILT_PAGE = '<!doctype html>\n<html>\n<head>\n<title>Shop</title>\n<script>window.cart = []</script>\n<script>window.total = 0</script>\n</head>\n<body></body>\n</html>\n'
 
+/**
+ * The flag that makes `init` write the project's own build script as its build, so the project is built by that command: the runs
+ * below put a built folder in place and run `build --no-run`, which a project built through Vite has no use for.
+ */
+const OWN_BUILD = ['--build', 'npm run build']
+
 let project = ''
+let framework = ''
 let init: Ran
+let initFramework: Ran
 let again: Ran
 let built: Ran
 let checked: Ran
@@ -80,8 +88,10 @@ let packed: Ran
 
 beforeAll(async () => {
   project = folder({ 'package.json': PACKAGE, '.gitignore': 'node_modules\n' })
-  init = await run(project, 'init')
-  again = await run(project, 'init')
+  init = await run(project, 'init', ...OWN_BUILD)
+  again = await run(project, 'init', ...OWN_BUILD)
+  framework = folder({ 'package.json': PACKAGE, '.gitignore': 'node_modules\n' })
+  initFramework = await run(framework, 'init')
   write(project, { 'dist/index.html': BUILT_PAGE })
   built = await run(project, 'build', '--no-run')
   checked = await run(project, 'check')
@@ -100,22 +110,27 @@ describe('first-run.md, what each command prints', () => {
   it('quotes the lines init prints for a Vite project, up to the commands it says come next', () => {
     const quoted = blockUnder(page, '2. `orivon-sdk init`')
     const vite = FRAMEWORKS.find((row) => row.id === 'vite') as (typeof FRAMEWORKS)[number]
-    const config = projectFile()
-    expect([config.build.command, config.start.command]).toEqual(['npm run build', 'npm run dev'])
     expect(quoted).toEqual([
       words.initDetected(vite.name, words.initByDependency('vite')),
       words.initWroteSite(['orivon.json']),
-      words.initBuildLine(config.build.command, config.build.output, { name: 'build', runs: 'vite build' }),
-      words.initDevLine(config.start.command, config.start.url, { name: 'dev', runs: 'vite' }),
-      words.initDevServes(4780),
       words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(vite.routing),
       words.initIgnored(['dist', '.orivon'])
     ])
-    expect(init.code).toBe(0)
-    expect(init.out.slice(0, quoted.length)).toEqual(quoted)
-    expect(init.out[quoted.length]).toBe('Next:')
+    expect(initFramework.code).toBe(0)
+    expect(initFramework.out.slice(0, quoted.length)).toEqual(quoted)
+    expect(initFramework.out[quoted.length]).toBe('Next:')
     expect(vite.confirmed).toBe(true)
+  })
+
+  it('says init writes the framework alone for a framework the SDK builds itself, and the build and start of a framework built by its commands, which it writes when asked for them by a flag', () => {
+    expect(JSON.parse(readFileSync(join(framework, 'orivon.json'), 'utf8'))).toEqual({ framework: 'vite' })
+    expect([projectFile().build.command, projectFile().start.command]).toEqual(['npm run build', 'npm run dev'])
+    expect(init.out).toContain(words.initBuildLine('npm run build', 'dist'))
+    expect(page).toContain('For a project whose `orivon.json` holds `framework` alone, it starts the project\'s own Vite and prints what `docs/site-dev.md` shows under "A project started through its framework"')
+    expect(page).toContain('For a project whose `orivon.json` holds `framework` alone, `build` runs the project\'s own Vite and no command of yours')
+    expect(page).toContain('For Vite, and React, Vue and Svelte on it, which the SDK builds itself, `orivon.json` holds `framework` alone')
+    expect(page).toContain('the `build` and `start` sections')
   })
 
   it('says init writes orivon.json, whose manifest takes its id, name and version from package.json, adds .orivon/ to the .gitignore it finds, and stops with exit 1 when orivon.json is there', () => {
@@ -215,7 +230,7 @@ describe('SKILL.md', () => {
 
   it('refuses check, hash, pack and preview over a site folder that is not the build of the project as it stands', async () => {
     const root = folder({ 'package.json': PACKAGE })
-    await run(root, 'init')
+    await run(root, 'init', ...OWN_BUILD)
     write(root, { 'dist/index.html': BUILT_PAGE })
     expect((await run(root, 'build', '--no-run')).code).toBe(0)
     write(root, { 'orivon.json': JSON.stringify({ ...JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as object, name: 'Renamed' }) })
@@ -396,7 +411,7 @@ describe('publishing.md, what pack writes', () => {
     expect(read('docs/site-publishing.md')).toContain('`pack` refuses a folder `hash` has not declared as it stands')
     expect(page).toContain('`pack` refuses a folder `hash` has not declared as it stands')
     const root = folder({ 'package.json': PACKAGE })
-    await run(root, 'init')
+    await run(root, 'init', ...OWN_BUILD)
     write(root, { 'dist/index.html': BUILT_PAGE })
     await run(root, 'build', '--no-run')
     const listing = await run(root, 'listing')
@@ -467,7 +482,7 @@ describe('the addresses of a site, as the pages of docs/ say them today', () => 
 
   it('has check hint once at a built entry page whose addresses are relative and once at a site whose addresses begin with /, never as a warning, and neither for a link of a page', async () => {
     const relative = folder({ 'package.json': PACKAGE })
-    await run(relative, 'init')
+    await run(relative, 'init', ...OWN_BUILD)
     write(relative, { 'dist/index.html': '<!doctype html>\n<html>\n<head>\n<title>Shop</title>\n<script type="module" src="./assets/app.js"></script>\n</head>\n<body><div id="root"></div></body>\n</html>\n', 'dist/assets/app.js': 'export {}' })
     expect((await run(relative, 'build', '--no-run')).code).toBe(0)
     const hinted = await run(relative, 'check')
@@ -476,7 +491,7 @@ describe('the addresses of a site, as the pages of docs/ say them today', () => 
     expect(hinted.out.filter((line) => line.startsWith('hint ') && line.includes('the entry page loads its own scripts or style sheets by relative addresses'))).toHaveLength(1)
     expect(hinted.out.some((line) => line.startsWith('warning '))).toBe(false)
     const absolute = folder({ 'package.json': PACKAGE })
-    await run(absolute, 'init')
+    await run(absolute, 'init', ...OWN_BUILD)
     write(absolute, { 'dist/index.html': '<!doctype html>\n<html>\n<head>\n<title>Shop</title>\n<script type="module" src="/assets/app.js"></script>\n</head>\n<body><div id="root"><a href="/about">about</a></div></body>\n</html>\n', 'dist/assets/app.js': 'export {}' })
     expect((await run(absolute, 'build', '--no-run')).code).toBe(0)
     const said = await run(absolute, 'check')
@@ -579,7 +594,7 @@ describe('traps.md, the rows of an on...= attribute written again, of one on a l
   /** What `build` prints, and the page it writes, for a page whose body is `body`. */
   async function built (body: string): Promise<{ out: string, page: string }> {
     const root = folder({ 'package.json': PACKAGE })
-    await run(root, 'init')
+    await run(root, 'init', ...OWN_BUILD)
     write(root, { 'dist/index.html': `${HEAD}${body}` })
     const ran = await run(root, 'build', '--no-run')
     expect(ran.code, ran.err.join('\n')).toBe(0)

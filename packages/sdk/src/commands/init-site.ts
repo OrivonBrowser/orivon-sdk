@@ -2,9 +2,11 @@
 // there stops it; an Electron app is taken as any other project for now; a framework it knows gets `orivon.json` naming it, with
 // what makes the framework write a static site, one sentence about addresses and the framework's routing caveat; a folder of
 // pages gets `"framework": "html"`; a project with a build of its own it does not know is asked how it builds; anything else is a
-// new project, written from a framework template (`init-scaffold.ts`). It edits no file the framework owns: what it writes is new,
-// and the only lines it adds to an existing file are the out folder and `.orivon/` in `.gitignore`.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+// new project, written from a framework template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and
+// Svelte on it) gets `"framework"` alone, and one built by its commands gets its `build` and `start` beside it. It edits no file
+// the framework owns: what it writes is new, and the only lines it adds to an existing file are the out folder and `.orivon/` in
+// `.gitignore`.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { Parsed } from '../args.ts'
 import { VISITOR_FOLDER, visitorFolderTaken, visitorTags, writeVisitorFiles } from '../bundle/visitor.ts'
@@ -13,7 +15,8 @@ import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Framework } from '../frameworks.ts'
 import type { Io } from '../main.ts'
-import { parseProjectText } from '../project.ts'
+import { DEFAULT_SETTINGS, makingOf, parseProjectText } from '../project.ts'
+import { listProject } from '../project-files.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
 import { USUAL_BUILD, USUAL_DEV, packageManagerOf, runScript, scriptRunning } from '../project-scripts.ts'
 import type { PackageManager } from '../project-scripts.ts'
@@ -34,22 +37,8 @@ const VITE_LIBRARIES = ['react', 'vue', 'svelte'] as const
 
 const PACKAGE_FILE = 'package.json'
 const INDEX_PAGE = 'index.html'
-const SKIPPED_FOLDERS = ['node_modules']
 /** The name `orivon.json` gives a folder of pages. */
 const PAGES = 'html'
-
-/** The names in `root`, and the names inside each folder of it, as forward-slash paths: enough to tell a framework by its config files and a site by its index page. */
-export function listProject (root: string): string[] {
-  const found: string[] = []
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory()) {
-      found.push(entry.name)
-    } else if (!entry.name.startsWith('.') && !SKIPPED_FOLDERS.includes(entry.name)) {
-      for (const inner of readdirSync(join(root, entry.name), { withFileTypes: true })) if (!inner.isDirectory()) found.push(`${entry.name}/${inner.name}`)
-    }
-  }
-  return found.sort()
-}
 
 /** The parsed package.json of the project at `root`, or why it is not one. */
 export function readPackage (root: string): { pkg: Fields } | { reason: string, missing: boolean } {
@@ -132,8 +121,19 @@ function advice (row: Framework): string[] {
   ]
 }
 
-/** What a row of the table says, with the flags laid over it; a number is the exit code, after what it printed. */
-function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], facts: { project: string, entry: string }, project: { pkg: Fields, manager: PackageManager }, io: Io): Plan | number {
+/** Whether `build` and `start` make a project of `framework` through an adapter, not through commands: what `makingOf` says of a project that writes the framework and nothing else. */
+function builtByAdapter (framework: string, root: string, pkg: Fields): boolean {
+  const settings = { ...DEFAULT_SETTINGS, framework }
+  const maker = makingOf({ dir: root, file: null, settings, manifestSource: {}, packageJson: pkg, stateDir: join(root, STATE_FOLDER), outDir: join(root, settings.out) })?.maker
+  return maker !== undefined && maker !== 'command'
+}
+
+/**
+ * What a row of the table says, with the flags laid over it; a number is the exit code, after what it printed. A framework the
+ * SDK builds itself is written alone, unless a flag says how the project builds or serves: a written `build` hands the project to
+ * its own commands, and a project built by them gets no shim for its Node imports.
+ */
+function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], facts: { project: string, entry: string }, project: { pkg: Fields, manager: PackageManager, root: string }, io: Io): Plan | number {
   const dev = parsed.values['dev'] !== undefined || row.dev !== undefined ? commandFor(parsed.values['dev'], fillRow(row.dev?.command ?? '', facts), USUAL_DEV, project) : undefined
   const url = parsed.values['dev-url'] ?? row.dev?.url
   if ((dev === undefined) !== (url === undefined)) return usage(io, words.initDevPair)
@@ -143,9 +143,11 @@ function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], fact
     const site = files.includes(INDEX_PAGE) ? undefined : row.site?.find((folder) => files.includes(`${folder}/index.html`))
     return { framework: PAGES, ...(site === undefined ? {} : { site }), ...served }
   }
+  const framework = frameworkName(row, project.pkg)
+  if (!SITE_FLAGS.some((flag) => parsed.values[flag] !== undefined) && builtByAdapter(framework, project.root, project.pkg)) return { framework }
   const build = commandFor(parsed.values['build'], fillRow(row.build.command, facts), USUAL_BUILD, project)
   const scripts = { ...(build.script === undefined ? {} : { build: build.script }), ...(dev?.script === undefined ? {} : { start: dev.script }) }
-  return { framework: frameworkName(row, project.pkg), build: { command: build.command, output: parsed.values['output'] ?? fillRow(row.build.output, facts) }, ...served, ...(Object.keys(scripts).length === 0 ? {} : { scripts }) }
+  return { framework, build: { command: build.command, output: parsed.values['output'] ?? fillRow(row.build.output, facts) }, ...served, ...(Object.keys(scripts).length === 0 ? {} : { scripts }) }
 }
 
 /** The name `orivon.json` gives the framework of `row`: for Vite the library the project is built around when it is one of three. */
@@ -192,7 +194,7 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   if (chosen !== undefined) return usage(io, words.initChoiceNotNew(chosen, row === 'unknown' ? words.initOwnBuild : row.name))
   const facts = factsOf(files, pkg, basename(root), angularOf(root, files))
   const manager = packageManagerOf(pkg, files)
-  const plan = row === 'unknown' ? await askPlan(parsed, pkg, manager, io) : rowPlan(row, parsed, files, facts, { pkg, manager }, io)
+  const plan = row === 'unknown' ? await askPlan(parsed, pkg, manager, io) : rowPlan(row, parsed, files, facts, { pkg, manager, root }, io)
   if (typeof plan === 'number') return plan
   const text = projectTextOf(plan)
   const invalid = parseProjectText(text).findings
@@ -224,10 +226,12 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   if (plan.build !== undefined) lines.push(words.initBuildLine(plan.build.command, plan.build.output, plan.scripts?.build))
   if (plan.start !== undefined) lines.push(words.initDevLine(plan.start.command, plan.start.url, plan.scripts?.start), words.initDevServes(startPortFor(plan.start.url)))
   if (row !== 'unknown') lines.push(...advice(row))
-  const asItIs = plan.build === undefined && plan.site === undefined
-  const ignored = asItIs ? [] : ignoreFolders(root, plan.build === undefined ? [STATE_FOLDER] : [outFolderFor(plan.build.output), STATE_FOLDER])
+  // A site is made when a build is written, and when the framework alone says an adapter makes it; pages as they are, or in a folder, are not.
+  const made = plan.build !== undefined || (plan.site === undefined && plan.framework !== PAGES)
+  const asItIs = !made && plan.site === undefined
+  const ignored = asItIs ? [] : ignoreFolders(root, made ? [outFolderFor(plan.build?.output), STATE_FOLDER] : [STATE_FOLDER])
   if (ignored.length > 0) lines.push(words.initIgnored(ignored))
   if (gateFolder !== undefined) lines.push(words.initVisitorCopied(gateFolder), ...words.initVisitorTags(plan.site as string, visitorTags('', { mode: 'page' })))
-  for (const line of [...lines, ...words.initNextSite(plan.build !== undefined || asItIs)]) io.out(line)
+  for (const line of [...lines, ...words.initNextSite(made || asItIs)]) io.out(line)
   return 0
 }

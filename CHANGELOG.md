@@ -475,6 +475,17 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `listProject`, the names in a project folder and in each folder of it, is defined once, in `src/project-files.ts`, and `init` and the detection of permissions import it from there. The detection of permissions
+  reads `framework` as `start` and `build` do (`frameworkOf`): the name `orivon.json` gives, else the one the folder shows, and a folder of pages only when the project has an `orivon.json` and a page at its
+  root. A folder with no `orivon.json` is no longer read as pages by `detect`, and a project whose `orivon.json` names no framework reads the pages of a folder only when `site` names it.
+- `build` through the Vite adapter is a production build whatever `NODE_ENV` the shell has. Vite reads the variable before its own mode, so a shell or a test runner that sets `test` got a
+  development bundle: React's, with its warnings, and not the site a production build gives. The adapter sets `production` for the build and puts the variable back as it was. `start` is not changed. `scripts/smoke-web3site.ts` no longer clears `NODE_ENV` for its commands, so the template smoke run under vitest proves it, and no longer names a build of its own
+  when `build` takes the framework alone from `orivon.json`; the frozen CID of both React templates is unchanged.
+- `orivon-sdk init` in a project of a framework the SDK builds itself, a Vite project and React, Vue and Svelte on it, writes `{"framework": ...}` and no `build` or `start`: `start` and `build`
+  run that project through its own Vite, and a written `build` made it a project built by its commands, whose Node imports get no shim. A framework built by its commands (Next.js, Nuxt,
+  SvelteKit, Astro, Angular and the rest) keeps its `build` and `start`, and so does a project given `--build`, `--output`, `--dev` or `--dev-url`. It still adds the out folder and `.orivon/` to
+  the `.gitignore` it finds. A Vite project's own `build` script (the React template's `tsc -b && vite build`) is no longer what `build` runs, so its type check is the developer's to run.
+  `docs/site-getting-started.md`, the skill's first-run page, `docs/site-frameworks.md`, `docs/templates.md` and `docs/cli-site.md` say so.
 - The page on what Orivon runs in a page of a site lists the warning for a script whose tag writes `async`, `defer`, `integrity` or `nonce` more than once, and says what `check` gives on a
   page `build` cannot fit. `docs/site-policy.md` was at 12,284 of the 12,288 bytes a page may have, so the row waited in the list of warnings the page's test leaves out; its section "What
   no tool says" moves whole, word for word, to `docs/site-dev.md` (6,259 bytes before), the page that already says what `dev` does not protect, where it is the last section, and the policy

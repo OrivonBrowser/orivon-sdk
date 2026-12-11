@@ -1,6 +1,7 @@
 // `init` in a project writes the project's own script, run by the package manager the project shows, as the build and dev
 // command when a script of package.json runs the row's command; the scripts below are the ones each framework's own tool wrote
-// into a new project. A command given by a flag, and a row no script runs as the row writes it, stay as they were.
+// into a new project. A command given by a flag, and a row no script runs as the row writes it, stay as they were. A framework the SDK
+// builds itself (Vite) gets no command, so none of its scripts is written.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -95,18 +96,8 @@ describe('the script that runs a command', () => {
   })
 })
 
-/** What each framework's own tool wrote into a new project: its scripts and what shows the framework, and the script of each that `init` takes with the command the row has for it. */
+/** What each framework's own tool wrote into a new project, for the frameworks `build` and `start` run by their commands: its scripts and what shows the framework, and the script of each that `init` takes with the command the row has for it. */
 const MADE_BY_THE_TOOL: Record<string, { pkg: Record<string, unknown>, files?: string[], build: [script: string, runs: string], dev: [script: string, runs: string] }> = {
-  'Vite React (create-vite react-ts)': {
-    pkg: { name: 'react', devDependencies: { vite: '^8.4.0' }, scripts: { dev: 'vite', build: 'tsc -b && vite build', lint: 'oxlint', preview: 'vite preview' } },
-    build: ['build', 'vite build'],
-    dev: ['dev', 'vite']
-  },
-  'Vite Vue (create-vite vue)': {
-    pkg: { name: 'vue', devDependencies: { vite: '^8.4.0' }, scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' } },
-    build: ['build', 'vite build'],
-    dev: ['dev', 'vite']
-  },
   'SvelteKit (sv create)': {
     pkg: { name: 'svelte', devDependencies: { '@sveltejs/kit': '^3.4.1', vite: '^8.4.0' }, scripts: { dev: 'vite dev', build: 'vite build', preview: 'vite preview', prepare: "svelte-kit sync || echo ''", check: 'svelte-kit sync && svelte-check --tsconfig ./tsconfig.json' } },
     build: ['build', 'vite build'],
@@ -135,6 +126,23 @@ const MADE_BY_THE_TOOL: Record<string, { pkg: Record<string, unknown>, files?: s
   }
 }
 
+/** What the tools of the frameworks the SDK builds itself wrote into a new project: init writes the framework and takes none of these scripts. */
+const BUILT_BY_THE_SDK: Record<string, Record<string, unknown>> = {
+  'Vite React (create-vite react-ts)': { name: 'react', devDependencies: { vite: '^8.4.0' }, scripts: { dev: 'vite', build: 'tsc -b && vite build', lint: 'oxlint', preview: 'vite preview' } },
+  'Vite Vue (create-vite vue)': { name: 'vue', devDependencies: { vite: '^8.4.0' }, scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' } }
+}
+
+describe('init in a project of a framework the SDK builds itself', () => {
+  it.each(Object.entries(BUILT_BY_THE_SDK))('writes the framework of %s and none of its scripts: build runs Vite, not the project\'s build script, so its type check is not run', async (_name, pkg) => {
+    const root = projectOf(pkg)
+    const ran = await init(root)
+    expect(ran.err).toEqual([])
+    expect(ran.code).toBe(0)
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'vite' }, null, 2)}\n`)
+    expect(ran.out.some((line) => line.startsWith('build: ') || line.startsWith('start: ') || line.includes('package.json script'))).toBe(false)
+  })
+})
+
 describe('init in a project a framework\'s own tool made', () => {
   it.each(Object.entries(MADE_BY_THE_TOOL))('writes the scripts of %s through npm, and says so', async (_name, made) => {
     const root = projectOf(made.pkg, made.files)
@@ -148,16 +156,8 @@ describe('init in a project a framework\'s own tool made', () => {
     expect(ran.out).toContain(words.initDevLine(`npm run ${made.dev[0]}`, config.start?.url ?? '', { name: made.dev[0], runs: made.dev[1] }))
   })
 
-  it('writes the run of the build script that is the project\'s own: the type check of Vite\'s React template stays in it', async () => {
-    const root = projectOf((MADE_BY_THE_TOOL['Vite React (create-vite react-ts)'] as { pkg: Record<string, unknown> }).pkg)
-    const ran = await init(root)
-    expect(configOf(root).build).toEqual({ command: 'npm run build', output: 'dist' })
-    expect(ran.out).toContain('build: npm run build writes dist (your package.json script "build", which runs vite build)')
-    expect(ran.out).toContain('start: npm run dev serves http://localhost:5173 (your package.json script "dev", which runs vite)')
-  })
-
   it('takes the package manager the project shows: packageManager, then the lock file, else npm', async () => {
-    const pkg = { name: 'app', devDependencies: { vite: '1' }, scripts: { dev: 'vite', build: 'vite build' } }
+    const pkg = { name: 'app', dependencies: { astro: '5' }, scripts: { dev: 'astro dev', build: 'astro build' } }
     const named = projectOf({ ...pkg, packageManager: 'pnpm@9.15.0' })
     await init(named)
     expect(configOf(named).build?.command).toBe('pnpm run build')
@@ -174,11 +174,11 @@ describe('init in a project a framework\'s own tool made', () => {
   })
 
   it('takes the script with the usual name when several run the command, else the first in the file', async () => {
-    const usual = projectOf({ name: 'app', devDependencies: { vite: '1' }, scripts: { 'build:all': 'vite build', build: 'vite build', 'dev:lan': 'vite', start: 'vite', dev: 'vite' } })
+    const usual = projectOf({ name: 'app', dependencies: { astro: '5' }, scripts: { 'build:all': 'astro build', build: 'astro build', 'dev:lan': 'astro dev', start: 'astro dev', dev: 'astro dev' } })
     await init(usual)
     expect(configOf(usual).build?.command).toBe('npm run build')
     expect(configOf(usual).start?.command).toBe('npm run dev')
-    const unusual = projectOf({ name: 'app', devDependencies: { vite: '1' }, scripts: { 'site:build': 'vite build', 'site:dev': 'vite' } })
+    const unusual = projectOf({ name: 'app', dependencies: { astro: '5' }, scripts: { 'site:build': 'astro build', 'site:dev': 'astro dev' } })
     await init(unusual)
     expect(configOf(unusual).build?.command).toBe('npm run site:build')
     expect(configOf(unusual).start?.command).toBe('npm run site:dev')

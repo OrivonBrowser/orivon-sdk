@@ -1,12 +1,15 @@
 // docs/build/web3sites.mdx held to the SDK, one row for each promise: the command lines, the `orivon.json` blocks, the printed blocks,
 // the thirteen permissions, what detection cannot see, the manifest metadata, and the three examples in each framework.
-import { describe, expect } from 'vitest'
+import { chmodSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { describe, expect, vi } from 'vitest'
 import { detect } from '../src/detect/index.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { atPath, brokenLinks, compilerIssues, fits, manifestKeys, reportMemberRows, schemaIssues, supportData } from './docs-pages-checks.ts'
 import { CANNOT_SEE, PERMISSIONS, reportSite } from './docs-pages-fixtures.ts'
 import { at, atPort, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateWith, treeOf, writeFolder } from './docs-pages-support.ts'
-import { loadProject } from '../src/project.ts'
+import { loadProject, makingOf } from '../src/project.ts'
+import type { Project } from '../src/project.ts'
 
 const page = await pageOf('web3sites')
 const code = (cell: string | undefined): string => (cell ?? '').replace(/^`|`$/g, '')
@@ -172,12 +175,20 @@ describe('what init, start and build do', () => {
   const heading = (text: string) => page.headings.find((candidate) => candidate.text === text) ?? tableOf('Field')
   const react = (): Record<string, string> => ({ ...plainSite("import './App.tsx'\n", 'src/main.ts'), 'src/App.tsx': page.fences.find((fence) => fence.variant?.example === 'FirstApp' && fence.variant.framework === 'react')?.body ?? '', 'package.json': JSON.stringify({ name: 'acme-shop', version: '1.0.0', dependencies: { react: '19.0.0', 'react-dom': '19.0.0' } }), 'orivon.json': '{}' })
 
-  fails(`${at(heading('Your first Web3site'))} \`start\` already knows your framework from \`init\`: init writes it to orivon.json`, async () => {
-    const { 'orivon.json': _file, ...rest } = react()
-    const dir = writeFolder(rest)
-    const run = await runCli(dir, ['init'])
-    expect(run.code).toBe(0)
-    expect(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null')).toMatchObject({ framework: 'react' })
+  holds(`${at(heading('Your first Web3site'))} \`start\` already knows your framework from \`init\`: init writes it to orivon.json`, async () => {
+    const dir = writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }), 'package-lock.json': '{}\n' })
+    const bin = writeFolder({ npm: '#!/bin/sh\nexit 0\n' })
+    chmodSync(join(bin, 'npm'), 0o755)
+    vi.stubEnv('PATH', `${bin}:${dirname(process.execPath)}`)
+    try {
+      expect((await runCli(dir, ['init', '--yes'])).code).toBe(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    expect(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null')).toEqual({ framework: 'react' })
+    const loaded = loadProject(dir)
+    expect(loaded.findings).toEqual([])
+    expect(makingOf(loaded.project as Project)?.maker).toBe('vite')
   })
 
   holds(`${at(heading('Permissions'))} \`start\` serves the manifest it works out at /.well-known/orivon.json`, async () => {

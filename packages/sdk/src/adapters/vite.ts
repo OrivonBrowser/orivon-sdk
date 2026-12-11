@@ -97,6 +97,21 @@ function failureOf (project: Project, error: unknown, reported: readonly Finding
   return new AdapterFailure([problem(file, words.adaptersFailed(TOOL, reasonOf(error)))])
 }
 
+/**
+ * Runs `task` with `NODE_ENV` at `production` and puts the variable back as it was. Vite reads the variable before its own mode, so a
+ * shell or a test runner that sets another value (`test`) would otherwise get a development build: React's, with its warnings.
+ */
+async function inProduction<T> (task: () => Promise<T>): Promise<T> {
+  const was = process.env['NODE_ENV']
+  process.env['NODE_ENV'] = 'production'
+  try {
+    return await task()
+  } finally {
+    if (was === undefined) delete process.env['NODE_ENV']
+    else process.env['NODE_ENV'] = was
+  }
+}
+
 /** What both calls hand Vite: the project's folder, the logger, and the plugin, after whatever the project's own configuration holds. */
 function settingsOf (ctx: AdapterContext, reported: Finding[]): object {
   return {
@@ -136,7 +151,7 @@ export const viteAdapter: Adapter = {
     const reported: Finding[] = []
     ctx.log(words.adaptersBuilding(TOOL, vite.version))
     try {
-      await vite.build({ ...settingsOf(ctx, reported), build: { outDir: rawDir, emptyOutDir: true } })
+      await inProduction(() => vite.build({ ...settingsOf(ctx, reported), build: { outDir: rawDir, emptyOutDir: true } }))
     } catch (error) {
       throw failureOf(ctx.project, error, reported)
     }

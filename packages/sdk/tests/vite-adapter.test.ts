@@ -11,7 +11,7 @@ import { problem } from '../src/findings.ts'
 import { loadProject } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
-import { SMALL_NOTICE, folderOf, smallShim } from './adapter-support.ts'
+import { SMALL_NOTICE, folderOf, smallShim, withNodeEnv } from './adapter-support.ts'
 
 const VITE = join(REPO_ROOT, 'node_modules/vite')
 const PAGE = '<!doctype html>\n<html><head><title>t</title></head><body><div id="root"></div><script type="module" src="/src/main.js"></script></body></html>\n'
@@ -58,6 +58,27 @@ describe.skipIf(!existsSync(VITE))('the Vite adapter', () => {
     expect(count(code, SMALL_NOTICE)).toBe(1)
     expect(ctx.lines[0]).toMatch(/^> Vite \d+\.\d+\.\d+\S* build$/)
     expect(existsSync(join(project.dir, 'dist'))).toBe(false)
+  }, 60_000)
+
+  it.each(['test', 'development', 'staging', 'production', undefined])('builds for production whatever NODE_ENV the shell has (%s), and leaves NODE_ENV as it found it', async (value) => {
+    const project = viteProject({ ...FILES, 'src/main.js': "if (process.env.NODE_ENV !== 'production') document.title = 'DEVELOPMENT-ONLY'\ndocument.body.id = process.env.NODE_ENV\n" })
+    const code = await withNodeEnv(value, async () => {
+      const { rawDir } = await viteAdapter.build(contextOf(project, 'build', shim))
+      expect(process.env['NODE_ENV']).toBe(value)
+      return scripts(rawDir)
+    })
+    expect(code).not.toContain('DEVELOPMENT-ONLY')
+    expect(code).toMatch(/["'`]production["'`]/)
+  }, 60_000)
+
+  it('starts a development server whatever NODE_ENV the shell has, as it did', async () => {
+    const project = viteProject({ ...FILES, 'src/main.js': "document.body.id = process.env.NODE_ENV\n" })
+    const started = await withNodeEnv('test', () => viteAdapter.start(contextOf(project, 'start', shim)))
+    try {
+      expect(await (await fetch(`${started.upstream}/src/main.js`)).text()).toContain('"test"')
+    } finally {
+      await started.close()
+    }
   }, 60_000)
 
   it('stops on a built-in the shim has no module for, with the file that imports it and the shim\'s sentence', async () => {

@@ -1,7 +1,7 @@
 // detect() over whole projects: the entries of the framework, the crawl of the project's own files from them, and the
 // permissions their uses need. The React projects hold the page's examples as the page prints them, the
 // `highlight-next-line` comments taken out.
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,7 +36,9 @@ function projectIn (dir: string, settings: Partial<ProjectSettings> = {}): Proje
 }
 
 const fixture = (name: string, settings: Partial<ProjectSettings> = {}): Project => projectIn(join(FIXTURES, name), settings)
-const rowsOf = async (name: string): Promise<string[]> => (await detect(fixture(name))).rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)
+/** What orivon.json holds for a folder of pages: `init` writes it, and it is what makes a root page the entry of a project. */
+const PAGES: Partial<ProjectSettings> = { framework: 'html' }
+const rowsOf = async (name: string, settings: Partial<ProjectSettings> = {}): Promise<string[]> => (await detect(fixture(name, settings))).rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)
 
 describe('the page\'s React example', () => {
   it('needs fs at src/App.tsx:3 and a listen on 8080 at src/App.tsx:14, and prints the page\'s block byte for byte', async () => {
@@ -82,11 +84,11 @@ describe('the page\'s React example', () => {
 
 describe('a port', () => {
   it('held in a constant of the file is the constant\'s value', async () => {
-    expect(await rowsOf('listen-const')).toEqual(['net.tcp.listen.local 8080 main.js:5'])
+    expect(await rowsOf('listen-const', PAGES)).toEqual(['net.tcp.listen.local 8080 main.js:5'])
   })
 
   it('held in a constant another module of the project exports is that constant\'s value', async () => {
-    expect(await rowsOf('listen-imported')).toEqual(['net.tcp.listen.local 8080 main.js:4', 'net.tcp.listen.local 8081 main.js:5'])
+    expect(await rowsOf('listen-imported', PAGES)).toEqual(['net.tcp.listen.local 8080 main.js:4', 'net.tcp.listen.local 8081 main.js:5'])
   })
 
   it('in an options object is its port, reached through a tsconfig path', async () => {
@@ -94,7 +96,7 @@ describe('a port', () => {
   })
 
   it('the code does not write is a warning with its file and line, and no permission', async () => {
-    const found = await detect(fixture('listen-unknown'))
+    const found = await detect(fixture('listen-unknown', PAGES))
     expect(found.rows.map((row) => row.permission)).toEqual(['fs'])
     expect(found.warnings).toEqual([{ kind: 'port', text: words.warnPort('net.tcp.listen.local', '<port>'), file: 'main.js', line: 7 }])
     expect(found.capabilities).toEqual({ fs: {} })
@@ -103,13 +105,13 @@ describe('a port', () => {
 
 describe('fs', () => {
   it('is an import of promises from fs and a require of fs', async () => {
-    expect(await rowsOf('fs-promises-named')).toEqual(['fs main.js:1'])
-    expect(await rowsOf('fs-require')).toEqual(['fs main.js:1'])
+    expect(await rowsOf('fs-promises-named', PAGES)).toEqual(['fs main.js:1'])
+    expect(await rowsOf('fs-require', PAGES)).toEqual(['fs main.js:1'])
   })
 
   it('is not an import of its types alone, nor an import in a file no entry reaches', async () => {
     for (const name of ['fs-type-only', 'fs-unreached']) {
-      const found = await detect(fixture(name))
+      const found = await detect(fixture(name, name === 'fs-type-only' ? PAGES : {}))
       expect(found, name).toEqual({ uses: [], rows: [], capabilities: {}, warnings: [] })
     }
   })
@@ -117,7 +119,7 @@ describe('fs', () => {
 
 describe('the entries of a project', () => {
   it('of plain HTML are every page\'s scripts, inline ones read in place, and not a script of another host or of data', async () => {
-    const found = await detect(fixture('plain-pages'))
+    const found = await detect(fixture('plain-pages', PAGES))
     expect(found.rows.map((row) => `${row.permission} ${row.file}:${String(row.line)}`)).toEqual(['net.tcp.listen.local about.js:3', 'fs index.html:10'])
     expect(found.uses.find((use) => use.file === 'index.html')).toMatchObject({ module: 'fs/promises', member: null, line: 10, column: 7 })
     expect(found.capabilities).toEqual({ fs: {}, net: { tcp: { listen: { local: ['8081'] } } } })
@@ -125,6 +127,27 @@ describe('the entries of a project', () => {
 
   it('are a row of data for every framework the SDK knows and for each name orivon.json takes', () => {
     expect(Object.keys(ENTRY_RULES).sort()).toEqual([...new Set([...FRAMEWORKS.map((row) => row.id), 'react', 'vue', 'svelte', 'next', 'sveltekit', 'html'])].sort())
+  })
+
+  it('of a folder of pages are read under the one reading of `framework` that decides how the project is made: the name orivon.json gives, or a page at the root of a project that has an orivon.json', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orivon-detect-'))
+    const page = '<script type="module">import fs from "node:fs"</script>\n'
+    const rows = async (project: Project): Promise<string[]> => (await detect(project)).rows.map((row) => `${row.permission} ${row.file}:${String(row.line)}`)
+    const withFile = (settings: Partial<ProjectSettings> = {}): Project => ({ ...projectIn(dir, settings), file: join(dir, 'orivon.json') })
+    try {
+      writeFileSync(join(dir, 'index.html'), page)
+      expect(await rows(projectIn(dir)), 'a folder with no orivon.json is never read as a folder of pages').toEqual([])
+      expect(await rows(withFile()), 'a page at the root of a project that has an orivon.json').toEqual(['fs index.html:1'])
+      expect(await rows(projectIn(dir, { framework: 'html' }))).toEqual(['fs index.html:1'])
+      rmSync(join(dir, 'index.html'))
+      mkdirSync(join(dir, 'public'))
+      writeFileSync(join(dir, 'public', 'index.html'), page)
+      expect(await rows(withFile()), 'a page in a folder, with nothing that names the folder').toEqual([])
+      expect(await rows(withFile({ framework: 'html' }))).toEqual(['fs public/index.html:1'])
+      expect(await rows(withFile({ site: 'public' })), 'a folder that `site` names holds pages').toEqual(['fs public/index.html:1'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('of a folder with no framework the SDK reads are none, and so is what it uses', async () => {

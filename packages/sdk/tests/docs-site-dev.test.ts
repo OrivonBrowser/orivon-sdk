@@ -127,6 +127,12 @@ describe('site-dev.md on who may ask', () => {
   })
 })
 
+describe('site-dev.md on a project started through its framework', () => {
+  it('says a Vite build is a production build whatever NODE_ENV the shell or a test runner has set, and leaves the variable as it found it', async () => {
+    expect(await read('docs/site-dev.md')).toContain('A Vite build is a production build whatever `NODE_ENV` the shell or a test runner has set, and leaves the variable as it found it;')
+  })
+})
+
 describe('the CHANGELOG on what `dev` prints and sends again', () => {
   const changelog = async (): Promise<string> => (await read('CHANGELOG.md')).replace(/\s+/g, ' ')
 
