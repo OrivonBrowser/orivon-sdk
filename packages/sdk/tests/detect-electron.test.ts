@@ -208,13 +208,15 @@ const SOCKETS_OFF_IN_BROWSER = {
   'node_modules/swarm-client/lib/sockets.js': "const net = require('net')\nconst dgram = require('dgram')\nmodule.exports = function () {\n  net.connect(6881, 'peer.example.com')\n  const socket = dgram.createSocket('udp4')\n  socket.bind(6771)\n}\n"
 }
 const SOCKET_ROWS = ['net.tcp.connect peer.example.com:6881 node_modules/swarm-client/lib/sockets.js:4', 'net.udp.bind.local 6771 node_modules/swarm-client/lib/sockets.js:6']
+// Every Electron app holds the permission its start waits for, at its electron block where no line of its code asks for it.
+const BOOT_ROW = 'fs  orivon.json:1'
 const rowsOf = (found: { rows: readonly { permission: string, value: string | null, file: string, line: number }[] }): string[] =>
   found.rows.map((row) => `${row.permission} ${row.value ?? ''} ${row.file}:${String(row.line)}`)
 
 describe('the pages of an Electron app, read on the side they are bundled for', () => {
   it('reach the sockets of a package that a browser build leaves out, since the SDK bundles them for Node', async () => {
     const found = await detect(projectOf(app({ 'index.html': '<!doctype html>\n<script src="page.js"></script>\n', 'page.js': "const start = require('swarm-client')\nstart()\n", ...SOCKETS_OFF_IN_BROWSER })))
-    expect(rowsOf(found)).toEqual(SOCKET_ROWS)
+    expect(rowsOf(found)).toEqual([...SOCKET_ROWS, BOOT_ROW])
   })
 
   it('reach them through a file of the app outside the folder of its pages that a page loads', async () => {
@@ -223,7 +225,7 @@ describe('the pages of an Electron app, read on the side they are bundled for', 
       'renderer/main.js': "require('swarm-client')()\n",
       ...SOCKETS_OFF_IN_BROWSER
     }, { page: 'static/index.html' })))
-    expect(rowsOf(found)).toEqual(SOCKET_ROWS)
+    expect(rowsOf(found)).toEqual([...SOCKET_ROWS, BOOT_ROW])
   })
 
   it('leave an ordinary site\'s page read as a browser build takes it: the sockets are not there', async () => {
@@ -242,7 +244,7 @@ describe('the pages of an Electron app, read on the side they are bundled for', 
       'dist/assets/index.js': "document.title = 'built'\n",
       ...SOCKETS_OFF_IN_BROWSER
     }))
-    expect(rowsOf(found)).toEqual([])
+    expect(rowsOf(found)).toEqual([BOOT_ROW])
   })
 })
 
