@@ -1,19 +1,27 @@
 // docs/build/web3sites.mdx held to the SDK, one row for each promise: the command lines, the `orivon.json` blocks, the printed blocks,
 // the thirteen permissions, what detection cannot see, the manifest metadata, and the three examples in each framework.
-import { chmodSync } from 'node:fs'
+import { chmodSync, readFileSync } from 'node:fs'
+import { createConnection } from 'node:net'
+import { networkInterfaces } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
 import { detect } from '../src/detect/index.ts'
+import { warning } from '../src/findings.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
-import { atPath, brokenLinks, compilerIssues, fits, manifestKeys, reportMemberRows, schemaIssues, supportData, withShim } from './docs-pages-checks.ts'
+import { atPath, brokenLinks, builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fits, lineOf, manifestKeys, reportMemberRows, schemaIssues, supportData, tableFromData, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
-import { at, atPort, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateWith, treeOf, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
+import { at, atPort, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import { orivon } from '../src/adapters/vite-plugin.ts'
 import { loadProject, makingOf } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
 import { shimRoot } from '../src/shim-location.ts'
+import * as words from '../src/words.ts'
+
+vi.setConfig({ testTimeout: 60_000 })
 
 const page = await pageOf('web3sites')
+/** `web3sites.mdx:<line>` of the line that matches `needle`. */
+const where = (needle: RegExp): string => lineOf('web3sites', needle)
 const code = (cell: string | undefined): string => (cell ?? '').replace(/^`|`$/g, '')
 const tableOf = (header: string) => {
   const found = page.tables.find((table) => table.header[0] === header)
@@ -24,6 +32,32 @@ const blockOf = (lang: string, heading: string, first: string) => {
   const found = page.fences.find((fence) => fence.lang === lang && fence.heading === heading && fence.body.startsWith(first))
   if (found === undefined) throw new Error(`web3sites.mdx has no ${lang} block under ${heading} that starts ${first}`)
   return found
+}
+
+/** `init` with `argv` in the page's own folder, as `npm install orivon-sdk` leaves it, with an npm that installs nothing: the folder. */
+async function initIn (argv: readonly string[]): Promise<string> {
+  const dir = writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }), 'package-lock.json': '{}\n' })
+  const bin = writeFolder({ npm: '#!/bin/sh\nexit 0\n' })
+  chmodSync(join(bin, 'npm'), 0o755)
+  vi.stubEnv('PATH', `${bin}:${dirname(process.execPath)}`)
+  try {
+    const run = await runCli(dir, ['init', ...argv])
+    expect(run.code, run.text).toBe(0)
+  } finally {
+    vi.unstubAllEnvs()
+  }
+  return dir
+}
+
+/** Whether something answers at `host`:`port`: a connection is made there before one second ends. */
+function answers (host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = createConnection({ host, port, timeout: 1000 })
+    const done = (open: boolean): void => { socket.destroy(); resolve(open) }
+    socket.once('connect', () => { done(true) })
+    socket.once('error', () => { done(false) })
+    socket.once('timeout', () => { done(false) })
+  })
 }
 
 describe('the command lines', () => {
@@ -72,6 +106,22 @@ describe('the printed blocks', () => {
     expect(blockAfter(text, 'Permissions')).toBe(atPort(blockOf('text', 'Permissions', 'Permissions').body, port))
   })
 
+  holds(`${at(blockOf('text', 'Permissions', 'Permissions'))} \`build\` prints the Permissions block of the React example, byte for byte`, withShim('aliases', async () => {
+    const run = await runCli(writeFolderWithVite(reactProject(nodeExample?.body ?? '')), ['build'], undefined, 60_000)
+    expect(run.code, run.text).toBe(0)
+    expect(blockAfter(run.text, 'Permissions')).toBe(blockOf('text', 'Permissions', 'Permissions').body)
+  }))
+
+  const ready = blockOf('text', 'Your first Web3site', 'Web3site ready')
+  holds(`${at(ready)} the address is loopback at port 4780 when orivon.json names no port, and \`start\` answers on loopback alone`, async () => {
+    const address = new URL(/http:\/\/\S+/.exec(ready.body)?.[0] ?? '')
+    expect(address.hostname).toBe('127.0.0.1')
+    expect(projectOf(writeFolder(reactSite())).settings.port).toBe(Number(address.port))
+    const others = Object.values(networkInterfaces()).flat().filter((one) => one !== undefined && one.family === 'IPv4' && !one.internal).map((one) => one?.address as string)
+    const reached = await whileServing(reactSite(), async (port) => Promise.all(['127.0.0.1', ...others].map(async (host) => `${host} ${String(await answers(host, port))}`)))
+    expect(reached).toEqual(['127.0.0.1 true', ...others.map((host) => `${host} false`)])
+  })
+
   holds(`${at(blockOf('text', 'What start and build tell you', 'Node and Electron support'))} \`start\` prints the support report of the four calls, byte for byte`, async () => {
     const { text } = await startOutput(reportSite())
     expect(blockAfter(text, 'Node and Electron support')).toBe(blockOf('text', 'What start and build tell you', 'Node and Electron support').body)
@@ -109,6 +159,15 @@ describe('the thirteen permissions', () => {
       if (fixture.hidden !== undefined) expect((await detected(plainSite(fixture.hidden))).capabilities, `${name} with values not in the code`).not.toMatchObject(wanted ?? {})
     })
   }
+
+  const fs = table.rows.findIndex((row) => code(row[0]) === 'fs')
+  holds(`${rowAt(table, fs)} quotaBytes is never detected: a site that writes 512 MiB gets fs with nothing in it, and the warning that a size is yours to set`, async () => {
+    const quota = CANNOT_SEE.find((fixture) => fixture.kind === 'quota')
+    const found = await detected(plainSite(quota?.code ?? ''))
+    expect(found.capabilities).toHaveProperty('fs')
+    expect((found.capabilities as Record<string, unknown>)['fs']).toEqual({})
+    expect(found.warnings.map((warning) => warning.kind)).toContain('quota')
+  })
 })
 
 describe('a network pattern', () => {
@@ -151,7 +210,25 @@ describe('what detection cannot see', () => {
       expect(warning, fixture.kind).toMatchObject({ file: 'main.js', line: expect.any(Number) })
     })
   }
+
+  const meets = where(/^When `start` or `build` meets one of these, it warns and names the line/)
+  for (const [index, row] of table.rows.entries()) {
+    const fixture = CANNOT_SEE[index]
+    holds(`${meets} ${row[0] ?? ''}: \`start\` and \`build\` each print the warning, with its file and line`, async () => {
+      if (fixture === undefined) throw new Error('no fixture')
+      const files = plainSite(fixture.code, 'main.js', fixture.extra)
+      const found = (await detected(files)).warnings.find((candidate) => candidate.kind === fixture.kind)
+      if (found === undefined) throw new Error(`detection gives no warning of the kind ${fixture.kind}`)
+      const line = words.findingLine(warning(`${found.file}:${String(found.line)}`, found.text))
+      const [started, built] = await Promise.all([startOutput(files), runCli(writeFolder(files), ['build'])])
+      expect(started.lines, 'start').toContain(line)
+      expect(built.lines, 'build').toContain(line)
+    })
+  }
 })
+
+/** A React component that keeps a file, connects to a server and runs one: three permissions, each at its line. */
+const COMPONENT = "import net from 'node:net'\nimport fs from 'node:fs'\nimport http from 'node:http'\n\nexport default function App() {\n  fs.existsSync('note.txt')\n  net.connect(6667, 'irc.libera.chat')\n  http.createServer(() => undefined).listen(8080)\n  return null\n}\n"
 
 describe('adding permissions and turning detection off', () => {
   const site = (config: string): Record<string, string> => ({ ...plainSite("import net from 'node:net'\nimport fs from 'node:fs'\nimport http from 'node:http'\nfs.existsSync('a')\nnet.connect(6667, 'irc.libera.chat')\nhttp.createServer(() => undefined).listen(8080)\n"), 'orivon.json': config })
@@ -170,6 +247,30 @@ describe('adding permissions and turning detection off', () => {
     expect(manifest.capabilities).toEqual({})
     expect(problems.filter((finding) => finding.level === 'warning').map((finding) => finding.file)).toEqual(expect.arrayContaining([expect.stringMatching(/^main\.js:\d+$/)]))
   })
+
+  // What start and build print is the Permissions block of what detection found (`permissionsBlock(detected.rows)` in
+  // src/commands/site-report.ts), not the manifest the file and detection make together: it names the detected
+  // `net.tcp.connect irc.libera.chat:6667`, which the file's `*:6697` replaced, and neither the file's connection nor its quota.
+  fails(`${where(/^orivon-sdk merges this file with what it detects, and `start` and `build` print the result/)} \`start\` and \`build\` print the merged result: each permission of the manifest, the file's where both name one`, async () => {
+    const files = site(added.body)
+    const [started, built] = await Promise.all([startOutput(files), runCli(writeFolder(files), ['build'])])
+    for (const [command, text] of [['start', started.text], ['build', built.text]] as const) {
+      const block = blockAfter(text, 'Permissions').split('\n').slice(1).map((line) => line.trim())
+      expect(block.filter((line) => line.startsWith('net.tcp.connect ')).map((line) => line.split(/\s{2,}/)[0]), `${command}: the file's connection`).toEqual(['net.tcp.connect *:6697'])
+      expect(block.some((line) => line.startsWith('net.tcp.listen.local 8080 ')), `${command}: the detected server`).toBe(true)
+      expect(block.some((line) => /^fs\b.*(?:1073741824|1 GiB)/.test(line)), `${command}: the file's fs with its quota`).toBe(true)
+    }
+  })
+
+  holds(`${where(/^The manifest then holds exactly what `orivon.json` declares\. `start` and `build` still warn/)} with detection off, \`start\` and \`build\` still warn of each use the file does not declare, with its line`, withShim('aliases', async () => {
+    const files = { ...reactProject(COMPONENT), 'orivon.json': off.body }
+    const rows = (await detect(projectOf(writeFolderWithVite(files)))).rows
+    const wanted = rows.map((row) => words.findingLine(warning(`${row.file}:${String(row.line)}`, words.composeNotDeclared(row.permission, row.value))))
+    expect(rows.map((row) => row.permission)).toEqual(['fs', 'net.tcp.connect', 'net.tcp.listen.local'])
+    const [started, built] = await Promise.all([startOutput(files, writeFolderWithVite), runCli(writeFolderWithVite(files), ['build'])])
+    expect(started.lines, 'start').toEqual(expect.arrayContaining(wanted))
+    expect(built.lines, 'build').toEqual(expect.arrayContaining(wanted))
+  }))
 })
 
 describe('what init, start and build do', () => {
@@ -178,19 +279,24 @@ describe('what init, start and build do', () => {
   const react = (): Record<string, string> => ({ ...plainSite("import './App.tsx'\n", 'src/main.ts'), 'src/App.tsx': firstApp, 'package.json': JSON.stringify({ name: 'acme-shop', version: '1.0.0', dependencies: { react: '19.0.0', 'react-dom': '19.0.0' } }), 'orivon.json': '{}' })
 
   holds(`${at(heading('Your first Web3site'))} \`start\` already knows your framework from \`init\`: init writes it to orivon.json`, async () => {
-    const dir = writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }), 'package-lock.json': '{}\n' })
-    const bin = writeFolder({ npm: '#!/bin/sh\nexit 0\n' })
-    chmodSync(join(bin, 'npm'), 0o755)
-    vi.stubEnv('PATH', `${bin}:${dirname(process.execPath)}`)
-    try {
-      expect((await runCli(dir, ['init', '--yes'])).code).toBe(0)
-    } finally {
-      vi.unstubAllEnvs()
-    }
+    const dir = await initIn(['--yes'])
     expect(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null')).toEqual({ framework: 'react' })
     const loaded = loadProject(dir)
     expect(loaded.findings).toEqual([])
     expect(makingOf(loaded.project as Project)?.maker).toBe('vite')
+  })
+
+  holds(`${where(/Put this in <AppFile \/>/)} after \`init\` the file the picker names is there, in each framework and each language: the example's file, with a TypeScript name as the JavaScript project has it`, async () => {
+    const picked = page.fences.filter((fence) => fence.variant?.example === 'FirstApp').flatMap((fence) => {
+      const variant = fence.variant
+      if (variant === null) return []
+      return (variant.lang === null ? ['ts', 'js'] : [variant.lang]).map((lang) => `${variant.framework} ${lang} ${lang === 'js' ? variant.file.replace(/\.ts(x?)$/, '.js$1') : variant.file}`)
+    })
+    expect(picked).toEqual(['react ts src/App.tsx', 'react js src/App.jsx', 'next ts app/page.tsx', 'next js app/page.jsx', 'vue ts src/App.vue', 'vue js src/App.vue', 'svelte ts src/App.svelte', 'svelte js src/App.svelte'])
+    for (const entry of picked) {
+      const [framework = '', lang = '', file = ''] = entry.split(' ')
+      expect(Object.keys(treeOf(await initIn(['--yes', '--framework', framework, '--lang', lang]))), entry).toContain(file)
+    }
   })
 
   holds(`${at(heading('Permissions'))} \`start\` serves the manifest it works out at /.well-known/orivon.json`, async () => {
@@ -242,6 +348,38 @@ describe('what init, start and build do', () => {
   })
 })
 
+describe('Node in your components', () => {
+  const line = where(/can import any Node module directly: `fs`, `net`, `http`, `child_process`/)
+  const IMPORTS = "import fs from 'node:fs'\nimport net from 'node:net'\nimport http from 'node:http'\nimport { spawn } from 'node:child_process'"
+  const USES = "  fs.existsSync('note.txt')\n  net.connect(6667, 'irc.libera.chat')\n  http.createServer(() => undefined).listen(8080)\n  spawn('convert', ['in.png', 'out.webp'])"
+  const COMPONENTS: Readonly<Record<string, { file: string, text: string }>> = {
+    react: { file: 'src/App.tsx', text: `${IMPORTS}\n\nexport default function App() {\n${USES}\n  return <p>ready</p>\n}\n` },
+    next: { file: 'app/page.tsx', text: `'use client'\n\n${IMPORTS}\n\nexport default function Page() {\n${USES}\n  return <p>ready</p>\n}\n` },
+    vue: { file: 'src/App.vue', text: `<script setup lang="ts">\n${IMPORTS}\n\nfunction run() {\n${USES}\n}\nrun()\n</script>\n\n<template><p>ready</p></template>\n` },
+    svelte: { file: 'src/App.svelte', text: `<script lang="ts">\n${IMPORTS}\n\nfunction run() {\n${USES}\n}\nrun()\n</script>\n\n<p>ready</p>\n` }
+  }
+
+  holds(`${line} a component imports fs, net, http and child_process directly, in each of the four frameworks: detection reads each one in the component, and the Vite plugin sends each to the shim`, withShim('aliases', async () => {
+    for (const [framework, { file, text }] of Object.entries(COMPONENTS)) {
+      const found = await detect(projectOf(templateWith(framework, null, file, text)))
+      expect([...new Set(found.uses.filter((use) => use.file === file).map((use) => use.module.replace(/^node:/, '')))].sort(), framework).toEqual(['child_process', 'fs', 'http', 'net'])
+    }
+    const plugin = orivon({ shim: shimRoot() })
+    for (const specifier of ['fs', 'net', 'http', 'child_process'].flatMap((name) => [name, `node:${name}`])) {
+      expect(plugin.resolveId.call(undefined, specifier, '/site/src/App.tsx', {}), specifier).toContain(shimRoot())
+    }
+  }))
+
+  holds(`${line} the React component that imports the four builds through Vite, with no import of a Node module left in what it ships`, withShim('aliases', async () => {
+    const dir = writeFolderWithVite(reactProject(COMPONENTS['react']?.text ?? ''))
+    const run = await runCli(dir, ['build'], undefined, 60_000)
+    expect(run.code, run.text).toBe(0)
+    const scripts = Object.entries(treeOf(join(dir, 'dist'))).filter(([path]) => path.endsWith('.js'))
+    expect(scripts.some(([, text]) => text.includes('in.png')), 'the component is in a script').toBe(true)
+    expect(scripts.flatMap(([path, text]) => builtInsLoaded(text).map((name) => `${path} ${name}`))).toEqual([])
+  }))
+})
+
 describe('init --desktop', () => {
   const command = page.inlineCode.find((span) => span.text === 'npx orivon-sdk init --desktop')
   if (command === undefined) throw new Error('web3sites.mdx has no `npx orivon-sdk init --desktop`')
@@ -250,15 +388,7 @@ describe('init --desktop', () => {
 
   /** `init --desktop --yes` in the page's own folder, as `npm install orivon-sdk` leaves it; the files it wrote. */
   async function written (): Promise<Record<string, string>> {
-    const dir = writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }), 'package-lock.json': '{}\n' })
-    const bin = writeFolder({ npm: '#!/bin/sh\nexit 0\n' })
-    chmodSync(join(bin, 'npm'), 0o755)
-    vi.stubEnv('PATH', `${bin}:${dirname(process.execPath)}`)
-    try {
-      expect((await runCli(dir, ['init', '--desktop', '--yes'])).code).toBe(0)
-    } finally {
-      vi.unstubAllEnvs()
-    }
+    const dir = await initIn(['--desktop', '--yes'])
     const loaded = loadProject(dir)
     expect(loaded.findings).toEqual([])
     expect(makingOf(loaded.project as Project)?.maker, 'in Orivon the project is made as an Electron app is').toBe('electron')
@@ -347,6 +477,17 @@ describe('what start and build tell you', () => {
 
   reportMemberRows(at(blockOf('text', 'What start and build tell you', 'Node and Electron support')), blockOf('text', 'What start and build tell you', 'Node and Electron support').body, new Set())
 
+  holds(`${where(/and list the ones to look at:$/)} the report lists only the functions to look at: \`start\` and \`build\` leave out a call the table has at Full, and print the page's block as it is`, async () => {
+    const path = (await tableFromData()).modules.find((module) => module.runtime === 'node' && module.name === 'path')
+    expect(path?.rows.find((row) => row.members.includes('join'))?.level, 'path.join in the table the page shows').toBe('full')
+    const files = reportSite()
+    files['src/main.ts'] = `import { join } from 'node:path'\ndocument.title = join('a', 'b')\n${files['src/main.ts'] ?? ''}`
+    const block = blockOf('text', 'What start and build tell you', 'Node and Electron support').body
+    const [started, built] = await Promise.all([startOutput(files), runCli(writeFolder(files), ['build'])])
+    expect(blockAfter(started.text, 'Node and Electron support'), 'start').toBe(block)
+    expect(blockAfter(built.text, 'Node and Electron support'), 'build').toBe(block)
+  })
+
   holds(`${at(table)} the packages you import are checked too: a call inside node_modules is named with the file and line of the package`, async () => {
     const files = {
       ...plainSite("import 'pkg'\n", 'src/main.ts'),
@@ -411,6 +552,58 @@ describe('the examples', () => {
       expect(await compilerIssues(dir, variant.file, fence.body)).toEqual([])
     })
   }
+
+  /** A text of each example that only its own code holds, so a script of what the build ships holds it when the example was compiled into it. */
+  const MARKS: Readonly<Record<string, string>> = { FirstApp: 'Hello from my Web3site', NodeModules: 'note.txt', ElectronModules: 'openFile' }
+  /** What a build of an example in its template shipped: the build ended well, no source is left uncompiled, the example is in a script, and no script imports a Node module or electron. */
+  const shipsTheExample = (built: { code: number | null, text: string, files: Record<string, string> }, example: string): void => {
+    expect(built.code, built.text).toBe(0)
+    const files = Object.keys(built.files)
+    expect(files).toContain('index.html')
+    expect(files.filter((file) => /\.(?:tsx?|jsx|vue|svelte)$/.test(file)), 'no source is left uncompiled').toEqual([])
+    const scripts = files.filter((file) => file.endsWith('.js'))
+    expect(scripts.some((file) => built.files[file]?.includes(MARKS[example] ?? '') === true), 'the example is compiled into a script').toBe(true)
+    expect(scripts.flatMap((file) => builtInsLoaded(built.files[file] ?? '').map((name) => `${file} ${name}`)), 'no script loads a Node module or electron itself').toEqual([])
+  }
+
+  // Each variant built and type-checked in its template with what the template installs, which a unit test cannot: these rows run
+  // where ORIVON_SDK_FIXTURE_MODULES names a node_modules that holds it, and are skipped elsewhere.
+  for (const fence of variants) {
+    const variant = fence.variant
+    if (variant === null) continue
+    const name = `${variant.example} ${variant.framework}/${variant.lang ?? 'ts'}`
+    holds(`${at(fence)} ${name} written to ${variant.file} of its template: it builds`, withPackages(templateNeeds(variant.framework, false), async () => {
+      shipsTheExample(await builtTemplate(variant.framework, variant.lang, variant.file, fence.body), variant.example)
+    }), 300_000)
+    if ((variant.lang ?? 'ts') === 'ts') {
+      // The TypeScript templates name orivon-sdk/globals and not orivon-sdk/types/electron, and install no electron: the Electron
+      // example's `import ... from 'electron'` is TS2307, "Cannot find module 'electron'" (seen with React; Vue, Svelte and Next
+      // name the same types).
+      const typed = variant.example === 'ElectronModules' ? fails : holds
+      typed(`${at(fence)} ${name} written to ${variant.file} of its template: it type-checks`, withPackages(templateNeeds(variant.framework, true), async () => {
+        expect(await checkedTemplate(variant.framework, variant.lang, variant.file, fence.body)).toBeUndefined()
+      }), 300_000)
+    }
+    if (variant.lang === null) {
+      // React and Next have one variant, shown in the JavaScript project under the file's JavaScript name: its code is JavaScript too.
+      const file = variant.file.replace(/\.ts(x?)$/, '.js$1')
+      holds(`${at(fence)} ${variant.example} ${variant.framework}/js written to ${file} of the JavaScript template: it is JavaScript the compiler parses`, async () => {
+        expect(await compilerIssues(templateWith(variant.framework, 'js', file, fence.body), file, fence.body)).toEqual([])
+      })
+      holds(`${at(fence)} ${variant.example} ${variant.framework}/js written to ${file} of the JavaScript template: it builds`, withPackages(templateNeeds(variant.framework, false), async () => {
+        shipsTheExample(await builtTemplate(variant.framework, 'js', file, fence.body), variant.example)
+      }), 300_000)
+    }
+  }
+
+  const svelte = variants.filter((fence) => fence.variant?.framework === 'svelte' && fence.variant.example === 'FirstApp')
+  holds(`${svelte.map((fence) => at(fence)).join(', ')} the Svelte templates are Svelte 5, whose $state the Svelte examples use in both languages`, () => {
+    expect(svelte.map((fence) => `${fence.variant?.lang ?? ''} ${String(fence.body.includes('$state('))}`)).toEqual(['ts true', 'js true'])
+    for (const language of [null, 'js']) {
+      const manifest = JSON.parse(readFileSync(join(templateDir('svelte', language), 'package.json'), 'utf8')) as { devDependencies: Record<string, string> }
+      expect(manifest.devDependencies['svelte'], `the Svelte template in ${language ?? 'ts'}`).toMatch(/^5\./)
+    }
+  })
 
   holds(`${at(blockOf('text', 'Permissions', 'Permissions'))} the React example's permissions are the lines the page prints: fs at src/App.tsx:3 and net.tcp.listen.local 8080 at src/App.tsx:14`, async () => {
     const react = variants.find((fence) => fence.variant?.example === 'NodeModules' && fence.variant.framework === 'react')

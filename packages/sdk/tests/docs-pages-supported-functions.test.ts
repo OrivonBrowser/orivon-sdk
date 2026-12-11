@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
-import { brokenLinks, pageLevelsOf, shimAliases, shimSupport, sourceOf, supportData, tableFromData, tableMismatches, withShim } from './docs-pages-checks.ts'
+import { brokenLinks, lineOf, pageLevelsOf, shimAliases, shimSupport, supportData, tableFromData, tableMismatches, withShim } from './docs-pages-checks.ts'
 import { electronSite } from './docs-pages-fixtures.ts'
 import { bootConfigOf, fails, holds, pageOf, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
 import { supportReport } from '../src/report/support.ts'
@@ -14,12 +14,7 @@ import type { Use } from '../src/detect/types.ts'
 vi.setConfig({ testTimeout: 60_000 })
 
 const page = await pageOf('supported-functions')
-const where = (needle: RegExp): string => {
-  const text = sourceOf('supported-functions').split('\n')
-  const index = text.findIndex((line) => needle.test(line))
-  if (index === -1) throw new Error(`supported-functions.mdx has no line that matches ${String(needle)}`)
-  return `${page.name}.mdx:${String(index + 1)}`
-}
+const where = (needle: RegExp): string => lineOf(page.name, needle)
 const DATA = 'src/components/NodeSupport/data.js'
 const use = (module: string, member: string): Use => ({ module, member, args: [], file: 'main.js', line: 3, column: 1, own: true, package: null, role: 'page' })
 const builtBoot = async (files: Record<string, string>): Promise<Record<string, unknown>> => {

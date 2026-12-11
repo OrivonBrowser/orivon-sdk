@@ -1,18 +1,42 @@
 // docs/build/frameworks.mdx held to the SDK: each setting row is present in the template `init` writes for its framework, each
 // block of code is what that template holds and compiles, and each row of "Other frameworks" is a row the SDK knows.
-import { mkdirSync, symlinkSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { detect } from '../src/detect/index.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import * as words from '../src/words.ts'
-import { compilerIssues, orivonSdkFile, withShim } from './docs-pages-checks.ts'
-import { at, detected, holds, pageOf, plainSite, rowAt, runCli, templateText, treeOf, writeFolder } from './docs-pages-support.ts'
+import { builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fixturePackage, installedTemplate, lineOf, orivonSdkFile, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
+import { at, detected, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, writeFolder } from './docs-pages-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
 const page = await pageOf('frameworks')
+/** `frameworks.mdx:<line>` of the line that matches `needle`. */
+const where = (needle: RegExp): string => lineOf('frameworks', needle)
+/** The text of the call of `name` in `text`, from its name to the parenthesis that closes it; '' when there is none. */
+function callOf (text: string, name: string): string {
+  const start = text.indexOf(`${name}(`)
+  if (start === -1) return ''
+  let depth = 0
+  for (let at = start + name.length; at < text.length; at += 1) {
+    if (text[at] === '(') depth += 1
+    if (text[at] === ')' && --depth === 0) return text.slice(start, at + 1)
+  }
+  return ''
+}
+/** The cleanup a mount hook returns, '' when it returns none. */
+const returned = (_body: string, mount: string): string => (mount.includes('return () =>') ? mount.slice(mount.lastIndexOf('return () =>')) : '')
+/** Where each framework's examples open a server, and where they close it: the mount hook, and the cleanup it returns or the hook that runs at unmount. */
+const LIFECYCLE: Readonly<Record<string, { mount: string, cleanup: (body: string, mount: string) => string }>> = {
+  react: { mount: 'useEffect', cleanup: returned },
+  next: { mount: 'useEffect', cleanup: returned },
+  vue: { mount: 'onMounted', cleanup: (body) => callOf(body, 'onUnmounted') },
+  svelte: { mount: 'onMount', cleanup: returned }
+}
 /** The pages of the build section, whose examples a row reads. */
 const PAGES = ['web3sites', 'frameworks', 'port-an-app', 'orivon-functions', 'supported-functions']
 const rowsUnder = (heading: string) => {
@@ -69,6 +93,24 @@ describe('Five rules for any framework', () => {
     expect(Object.keys(treeOf(join(dir, 'dist'))).filter((path) => /\.(?:gz|br)$/.test(path))).toEqual([])
     expect(run.lines).toContain(`warning .orivon/raw: ${words.buildPrecompressedTwins(2)}`)
     expect(run.lines).toContain(`warning .orivon/raw/data/notes.json.br: ${words.buildPrecompressedAlone('notes.json')}`)
+  })
+})
+
+describe('Open things once', () => {
+  holds(`${where(/^\*\*2\. Open things once\.\*\*/)} the examples open what they open in the framework's mount hook, and close it in the cleanup`, async () => {
+    const fences = new Map((await Promise.all(PAGES.map(pageOf))).flatMap((one) => one.fences).filter((fence) => fence.variant !== null && fence.body.includes('.listen(')).map((fence) => [at(fence), fence]))
+    expect(fences.size).toBeGreaterThan(0)
+    const wrong = [...fences.values()].flatMap((fence) => {
+      const lifecycle = LIFECYCLE[fence.variant?.framework ?? '']
+      if (lifecycle === undefined) return [`${at(fence)}: no lifecycle for ${fence.variant?.framework ?? ''}`]
+      const mount = callOf(fence.body, lifecycle.mount)
+      const opens = fence.body.split('.listen(').length - 1
+      return [
+        ...(mount.split('.listen(').length - 1 === opens ? [] : [`${at(fence)}: a server opens outside ${lifecycle.mount}`]),
+        ...(/\.close\(\)/.test(lifecycle.cleanup(fence.body, mount)) ? [] : [`${at(fence)}: nothing closes it in the cleanup`])
+      ]
+    })
+    expect(wrong).toEqual([])
   })
 })
 
@@ -143,6 +185,48 @@ describe('Next.js', () => {
     const next = await import(pathToFileURL(orivonSdkFile('./next')).href) as Record<string, unknown>
     expect(next['withOrivon']).toBeTypeOf('function')
   })
+
+  // Rows that build with Next itself, which a unit test cannot install: they run where ORIVON_SDK_FIXTURE_MODULES names a
+  // node_modules that holds next, react, react-dom and their types, and are skipped elsewhere.
+  holds(`${at(config)} the block, as the template's next.config.ts, type-checks`, withPackages(templateNeeds('next', true), async () => {
+    expect(await checkedTemplate('next', null, 'next.config.ts', config.body)).toBeUndefined()
+  }), 300_000)
+
+  holds(`${at(config)} the block, as the template's next.config.ts, builds the template`, withPackages(templateNeeds('next', true), async () => {
+    const built = await builtTemplate('next', null, 'next.config.ts', config.body)
+    expect(built.code, built.text).toBe(0)
+    expect(Object.keys(built.files)).toContain('index.html')
+  }), 300_000)
+
+  const nodePage = async (): Promise<string> => (await pageOf('web3sites')).fences.find((fence) => fence.variant?.example === 'NodeModules' && fence.variant.framework === 'next')?.body ?? ''
+  holds(`${rowAt(table, 3)} without withOrivon, Next's own build stops at the page that imports a Node module; with it, the same page builds`, withPackages(templateNeeds('next', true), async () => {
+    const next = join(fixturePackage('next') as string, 'dist/bin/next')
+    const bare = await installedTemplate('next', null, 'app/page.tsx', await nodePage(), { 'next.config.ts': config.body.replace(/export default withOrivon\(nextConfig\)/, 'export default nextConfig') })
+    expect(spawnSync(process.execPath, [next, 'build'], { cwd: bare, encoding: 'utf8', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } }).status, 'without withOrivon').not.toBe(0)
+    const wrapped = await installedTemplate('next', null, 'app/page.tsx', await nodePage())
+    const built = spawnSync(process.execPath, [next, 'build'], { cwd: wrapped, encoding: 'utf8', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } })
+    expect(built.status, `${built.stdout}${built.stderr}`).toBe(0)
+  }), 300_000)
+
+  const server = where(/^\*\*A Server Component runs on your computer, not the visitor's\.\*\*/)
+  const SERVER_PAGE = "import { readFile } from 'node:fs/promises'\nimport Clock from './Clock'\n\nexport default async function Page() {\n  const note = await readFile('note.txt', 'utf8')\n  return <main><p>{note}</p><Clock /></main>\n}\n"
+  const CLIENT = "'use client'\n\nimport net from 'node:net'\n\nexport default function Clock() {\n  net.connect(6667, 'irc.libera.chat')\n  return <p>ready</p>\n}\n"
+  holds(`${server} code that runs for the person goes in a Client Component: detection reads the Node module a 'use client' file imports, and none a Server Component imports`, async () => {
+    const dir = templateWith('next', null, 'app/page.tsx', SERVER_PAGE)
+    writeFileSync(join(dir, 'app/Clock.tsx'), CLIENT)
+    const found = await detect(projectOf(dir))
+    expect([...new Set(found.uses.map((use) => `${use.module.replace(/^node:/, '')} ${use.file}`))]).toEqual(['net app/Clock.tsx'])
+  })
+
+  holds(`${server} a Server Component runs once, at build, on your computer: what its fs.readFile read is frozen into the page, its code is not shipped, and the Client Component's module is the shim's`, withPackages(templateNeeds('next', true), async () => {
+    const built = await builtTemplate('next', null, 'app/page.tsx', SERVER_PAGE, { 'app/Clock.tsx': CLIENT, 'note.txt': 'NOTE-READ-AT-BUILD' })
+    expect(built.code, built.text).toBe(0)
+    expect(built.files['index.html']).toContain('NOTE-READ-AT-BUILD')
+    const scripts = Object.entries(built.files).filter(([path]) => path.endsWith('.js'))
+    expect(scripts.filter(([, text]) => text.includes('note.txt')).map(([path]) => path), 'the server code is not in a script').toEqual([])
+    expect(scripts.some(([, text]) => text.includes('irc.libera.chat')), 'the client code is').toBe(true)
+    expect(scripts.flatMap(([path, text]) => builtInsLoaded(text).map((name) => `${path} ${name}`))).toEqual([])
+  }), 300_000)
 })
 
 describe('Vue', () => {
@@ -190,6 +274,60 @@ describe('Svelte', () => {
 
 describe('Other frameworks', () => {
   const table = rowsUnder('Other frameworks')
+  const anything = where(/^Anything that builds to a folder of static files can be a Web3site/)
+  const PAGE = '<!doctype html><html><body><script type="module" src="./page.js"></script></body></html>'
+  /** A project its own command builds: `build.mjs` writes the page into `out`, with a script made by `bundle`, a statement of the build script. */
+  const commandProject = (bundle: string, source: string): Record<string, string> => ({
+    'orivon.json': JSON.stringify({ build: { command: 'node build.mjs', output: 'out' } }),
+    'package.json': '{ "name": "acme-shop", "version": "1.0.0", "type": "module" }\n',
+    'src/page.js': source,
+    'build.mjs': `import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'\nmkdirSync('out', { recursive: true })\nwriteFileSync('out/index.html', ${JSON.stringify(PAGE)})\n${bundle}\n`
+  })
+  const NODE_PAGE = "import net from 'node:net'\nimport { clipboard } from 'electron'\nwindow.reach = () => net.connect(6667, 'irc.libera.chat')\nwindow.copy = (text) => clipboard.writeText(text)\n"
+  /** What `build` shipped of a project its own command builds: its exit code, what it printed, and the scripts of `dist`. */
+  const shipped = async (files: Record<string, string>): Promise<{ code: number | null, text: string, scripts: Record<string, string> }> => {
+    const dir = writeFolder(files)
+    const run = await runCli(dir, ['build'], undefined, 120_000)
+    const dist = existsSync(join(dir, 'dist')) ? treeOf(join(dir, 'dist')) : {}
+    return { code: run.code, text: run.text, scripts: Object.fromEntries(Object.entries(dist).filter(([path]) => path.endsWith('.js') && !path.startsWith('orivon-gate/'))) }
+  }
+
+  holds(`${anything} a project whose own command builds a folder of static files is built into a Web3site: the command runs, and dist holds its files beside the manifest and the hash tree`, async () => {
+    const dir = writeFolder(commandProject("writeFileSync('out/page.js', readFileSync('src/page.js', 'utf8'))", 'document.title = "notes"\n'))
+    const run = await runCli(dir, ['build'])
+    expect(run.code, run.text).toBe(0)
+    expect(run.lines).toContain('> node build.mjs')
+    expect(Object.keys(treeOf(join(dir, 'dist')))).toEqual(expect.arrayContaining(['index.html', 'page.js', '.well-known/orivon.json', '.well-known/orivon-ddoc.json']))
+  })
+
+  holds(`${anything} other builds cannot import a Node or Electron module: a page script a build without the plugin left importing node:fs stops \`build\`, named with its file`, async () => {
+    const run = await shipped(commandProject("writeFileSync('out/page.js', readFileSync('src/page.js', 'utf8'))", "import fs from 'node:fs'\ndocument.title = String(fs.existsSync('a'))\n"))
+    expect(run.code).toBe(1)
+    expect(run.text).toContain(words.findingLine({ level: 'problem', file: 'out/page.js', what: words.buildBuiltinImported('node:fs', undefined) }))
+  })
+
+  holds(`${anything} importing a Node or Electron module works with esbuild and orivon() from orivon-sdk/esbuild: the project's own build ships the page with the shim's modules in it`, withShim('aliases', async () => {
+    const esbuild = pathToFileURL(join(REPO_ROOT, 'node_modules/esbuild-wasm/lib/main.js')).href
+    const plugin = pathToFileURL(orivonSdkFile('./esbuild')).href
+    const run = await shipped(commandProject(`const { default: esbuild } = await import(${JSON.stringify(esbuild)})\nconst { orivon } = await import(${JSON.stringify(plugin)})\nawait esbuild.build({ entryPoints: ['src/page.js'], bundle: true, format: 'esm', outfile: 'out/page.js', plugins: [orivon()] })`, NODE_PAGE))
+    expect(run.code, run.text).toBe(0)
+    expect(Object.values(run.scripts).some((text) => text.includes('irc.libera.chat')), 'the page is shipped').toBe(true)
+    expect(Object.entries(run.scripts).flatMap(([path, text]) => builtInsLoaded(text).map((name) => `${path} ${name}`))).toEqual([])
+  }))
+
+  holds(`${anything} importing a Node or Electron module works with webpack and orivon() from orivon-sdk/webpack: the project's own build ships the page with the shim's modules in it`, withPackages(['webpack'], async () => {
+    const webpack = pathToFileURL(join(fixturePackage('webpack') as string, 'lib/index.js')).href
+    const plugin = pathToFileURL(orivonSdkFile('./webpack')).href
+    const build = [
+      `const { default: webpack } = await import(${JSON.stringify(webpack)})`,
+      `const { orivon } = await import(${JSON.stringify(plugin)})`,
+      "await new Promise((resolve, reject) => webpack({ mode: 'production', context: process.cwd(), entry: './src/page.js', output: { path: process.cwd() + '/out', filename: 'page.js' }, plugins: [orivon()] }, (error, stats) => (error || stats.hasErrors() ? reject(error ?? new Error(stats.toString())) : resolve())))"
+    ].join('\n')
+    const run = await shipped(commandProject(build, NODE_PAGE))
+    expect(run.code, run.text).toBe(0)
+    expect(Object.values(run.scripts).some((text) => text.includes('irc.libera.chat')), 'the page is shipped').toBe(true)
+    expect(Object.entries(run.scripts).flatMap(([path, text]) => builtInsLoaded(text).map((name) => `${path} ${name}`))).toEqual([])
+  }), 300_000)
 
   holds(`${at(table)} a Node or Electron module is imported in a build with Vite, webpack or esbuild: orivon-sdk gives each its plugin, orivon() (Next's withOrivon is the row of the Next block)`, async () => {
     for (const bundler of ['./vite', './webpack', './esbuild']) {

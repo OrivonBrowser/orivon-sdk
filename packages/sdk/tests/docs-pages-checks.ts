@@ -1,18 +1,23 @@
 // The checks more than one page's tests make: a capability against the manifest schema, the sections a page links to, an
-// example against the compiler, and the table of Node and Electron support the pages show.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { join } from 'node:path'
+// example against the compiler, the table of Node and Electron support the pages show, and a framework's template built and
+// type-checked with what it installs, where the environment names a `node_modules` that holds it.
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { builtinModules, createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Fence, Page } from '../../../scripts/docs-page-extract.ts'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { GLOBALS_EXPORT, standInGlobals, typeCheck } from '../../../scripts/smoke-types.ts'
 import { MANIFEST_SCHEMA_FILE } from '../../../scripts/sync/gen-manifest-schema.ts'
 import { schemaProblems } from '../../../scripts/sync/schema-validate.ts'
 import type { Schema } from '../../../scripts/sync/ts-schema.ts'
 import { shimRoot } from '../src/shim-location.ts'
 import type { SupportLevel, SupportTable } from '../src/report/support-table.ts'
 import { expect } from 'vitest'
-import { SYNCED_DOCS, fails, holds, pageOf } from './docs-pages-support.ts'
+import { FIXTURE_MODULES_VARIABLE } from './adapter-support.ts'
+import { ROUTER_STAND_INS, TEMPLATE_PACKAGES } from './docs-pages-fixtures.ts'
+import { SYNCED_DOCS, fails, holds, pageOf, runCli, templateWith, treeOf } from './docs-pages-support.ts'
 import type { Body } from './docs-pages-support.ts'
 
 /** What the manifest schema says is wrong with `manifest`; empty when it is a manifest. */
@@ -58,6 +63,13 @@ export async function brokenLinks (page: Page): Promise<string[]> {
 /** The text of a page of the synced documentation. */
 export const sourceOf = (name: string): string => readFileSync(join(SYNCED_DOCS, 'docs/build', `${name}.mdx`), 'utf8')
 
+/** `<page>.mdx:<line>` of the first line of the page `name` that matches `needle`: a row names a sentence by its text, so it follows the sentence when lines move. */
+export function lineOf (name: string, needle: RegExp): string {
+  const index = sourceOf(name).split('\n').findIndex((line) => needle.test(line))
+  if (index === -1) throw new Error(`${name}.mdx has no line that matches ${String(needle)}`)
+  return `${name}.mdx:${String(index + 1)}`
+}
+
 /** The `<script>` block of a single-file component, or the text itself for a file that is a script. */
 export function scriptOf (file: string, text: string): string {
   if (!/\.(vue|svelte)$/.test(file)) return text
@@ -91,8 +103,9 @@ async function checkedAs (fileName: string, text: string, options: import('types
 export async function compilerIssues (dir: string, file: string, text: string): Promise<string[]> {
   const ts: Typescript = (await import('typescript')).default
   const script = scriptOf(file, text)
-  const language = /lang="js"|\.jsx?$/.test(`${file} ${text.slice(0, 200)}`) && !/lang="ts"/.test(text.slice(0, 200)) ? 'js' : 'ts'
-  const name = /\.tsx$/.test(file) ? 'example.tsx' : `example.${language}`
+  const head = text.slice(0, 200)
+  const language = (/\.jsx?$/.test(file) || /lang="js"/.test(head)) && !/lang="ts"/.test(head) ? 'js' : 'ts'
+  const name = /\.[jt]sx$/.test(file) ? `example.${language}x` : `example.${language}`
   const emitted = ts.transpileModule(script, { fileName: name, reportDiagnostics: true, compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ES2022 } })
   const issues = (emitted.diagnostics ?? []).map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
   if (issues.length > 0 || !existsSync(join(dir, 'node_modules'))) return issues
@@ -133,6 +146,12 @@ export async function supportData (): Promise<{ node: string, electron: string, 
   }))
   return { node: data['NODE_VERSION'] as string, electron: data['ELECTRON_VERSION'] as string, nodeModules: modules('MODULES'), electronModules: modules('ELECTRON_MODULES'), statuses: data['STATUSES'] as { key: string, label: string }[] }
 }
+
+const BUILT_IN = [...builtinModules.flatMap((name) => (name.startsWith('node:') ? [name] : [name, `node:${name}`])), 'electron'].map((name) => name.replace(/[/]/g, '\\/')).join('|')
+const LOADS = new RegExp(`\\bfrom\\s*["'](${BUILT_IN})["']|(?<![.\\w$])require\\(\\s*["'\`](${BUILT_IN})["'\`]\\s*\\)`, 'g')
+
+/** The Node built-ins and `electron` a script still loads itself, by a static import or a `require` of its own: what a page has none of. */
+export const builtInsLoaded = (script: string): string[] => [...script.matchAll(LOADS)].map((found) => found[1] ?? found[2] ?? '')
 
 /** The `ts`, `tsx` and `js` blocks of `page` that hold code. */
 export const codeBlocks = (page: Page): Fence[] => page.fences.filter((fence) => ['ts', 'tsx', 'js', 'jsx'].includes(fence.lang))
@@ -300,4 +319,88 @@ export function orivonSdkFile (subpath: string): string {
 /** What the `orivon-sdk` package exports at its root, imported from its folder; throws while the package is not there. */
 export async function orivonSdkExports (): Promise<Record<string, unknown>> {
   return await import(pathToFileURL(orivonSdkFile('.')).href) as Record<string, unknown>
+}
+
+/** The folder of the package `name` in the `node_modules` that `ORIVON_SDK_FIXTURE_MODULES` names, when that holds it. */
+export function fixturePackage (name: string): string | undefined {
+  const named = process.env[FIXTURE_MODULES_VARIABLE]
+  return named !== undefined && named !== '' && existsSync(join(named, name, 'package.json')) ? realpathSync(join(named, name)) : undefined
+}
+
+/**
+ * The body of a row that builds with `packages`, which a unit test cannot install: skipped, naming the ones missing, unless the shim
+ * has its aliases and `ORIVON_SDK_FIXTURE_MODULES` names a `node_modules` that holds each of them.
+ */
+export function withPackages (packages: readonly string[], body: Body): Body {
+  return withShim('aliases', (context) => {
+    const missing = packages.filter((name) => fixturePackage(name) === undefined)
+    if (missing.length > 0) context.skip(`needs ${missing.join(', ')}: set ${FIXTURE_MODULES_VARIABLE} to a node_modules that holds them`)
+    return body(context)
+  })
+}
+
+/** The packages the template of `framework` builds with, and with `checked` those its type check reads as well. */
+export function templateNeeds (framework: string, checked: boolean): string[] {
+  const needs = TEMPLATE_PACKAGES[framework]
+  if (needs === undefined) throw new Error(`no packages are listed for the template of ${framework}`)
+  return checked ? [...needs.build, ...needs.checker, ...needs.types] : needs.build
+}
+
+const SDK_ADAPTERS = join(REPO_ROOT, 'packages/sdk/src/adapters')
+const WITH_ORIVON_TYPES = 'export declare function withOrivon<Config extends object> (config: Config, options?: { shim?: string, project?: string }): Config\n'
+const GIT = [['init', '--quiet'], ['-c', 'user.name=docs', '-c', 'user.email=docs@example.com', '-c', 'commit.gpgsign=false', 'commit', '--quiet', '--allow-empty', '--message', 'docs']]
+
+/**
+ * The template of `framework` in `language` with `file` written as `text`, as `init` leaves it once installed: what it builds and
+ * checks with linked into its `node_modules` from the fixture modules (the router a stand-in where they hold none), this repository's
+ * `typescript` and Node's types, and an `orivon-sdk` that answers `orivon-sdk/globals`, `/types/electron`, `/vite` and `/next` from
+ * this repository, as the smoke's does. A Next project is made beside the fixture modules, since Turbopack reads no file outside the folder that holds
+ * it, and is a git repository with one commit, which its `generateBuildId` reads. `extra` are more files of the project.
+ */
+export async function installedTemplate (framework: string, language: string | null, file: string, text: string, extra: Readonly<Record<string, string>> = {}): Promise<string> {
+  const needs = TEMPLATE_PACKAGES[framework]
+  if (needs === undefined) throw new Error(`no packages are listed for the template of ${framework}`)
+  const next = framework === 'next'
+  const modules = dirname(fixturePackage(needs.build[0] as string) ?? '')
+  const dir = templateWith(framework, language, file, text, next ? dirname(modules) : undefined)
+  for (const [path, body] of Object.entries(extra)) writeAt(join(dir, path), body)
+  const link = (name: string, from: string): void => {
+    mkdirSync(dirname(join(dir, 'node_modules', name)), { recursive: true })
+    symlinkSync(from, join(dir, 'node_modules', name), 'dir')
+  }
+  if (!next) for (const name of [...needs.build, ...needs.checker, ...needs.types]) if (fixturePackage(name) !== undefined) link(name, fixturePackage(name) as string)
+  for (const name of ['typescript', '@types/node']) if (!existsSync(join(dir, 'node_modules', name))) link(name, join(REPO_ROOT, 'node_modules', name))
+  if (needs.router !== undefined) {
+    const router = fixturePackage(needs.router)
+    if (router !== undefined && !next) link(needs.router, router)
+    else for (const [path, body] of Object.entries(ROUTER_STAND_INS[needs.router] ?? {})) writeAt(join(dir, 'node_modules', needs.router, path), body)
+  }
+  const standIn = join(dir, 'node_modules', 'orivon-sdk')
+  writeAt(join(standIn, 'package.json'), JSON.stringify({ name: 'orivon-sdk', version: '0.0.0', private: true, type: 'module', exports: { './next': { types: './next.d.ts', default: './next.js' }, './vite': './vite.js', ...GLOBALS_EXPORT, './types/electron': { types: './types/electron.d.ts' } } }))
+  writeAt(join(standIn, 'next.js'), `export * from ${JSON.stringify(pathToFileURL(join(SDK_ADAPTERS, 'next.ts')).href)}\n`)
+  writeAt(join(standIn, 'next.d.ts'), WITH_ORIVON_TYPES)
+  writeAt(join(standIn, 'vite.js'), `export * from ${JSON.stringify(pathToFileURL(join(SDK_ADAPTERS, 'vite.ts')).href)}\n`)
+  copyFileSync(join(REPO_ROOT, 'packages/orivon-sdk/globals.d.ts'), join(standIn, 'globals.d.ts'))
+  writeAt(join(standIn, 'types/electron.d.ts'), readFileSync(join(REPO_ROOT, 'packages/orivon-sdk/types/electron.d.ts'), 'utf8'))
+  const failed = await standInGlobals(standIn)
+  if (failed !== undefined) throw new Error(failed)
+  if (next) for (const args of GIT) spawnSync('git', args, { cwd: dir, env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } })
+  return dir
+}
+
+const writeAt = (path: string, text: string): void => {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, text)
+}
+
+/** What `orivon-sdk build` makes of the installed template: its exit code, what it printed, and the files of `dist` as paths from it. */
+export async function builtTemplate (framework: string, language: string | null, file: string, text: string, extra: Readonly<Record<string, string>> = {}): Promise<{ code: number | null, text: string, files: Record<string, string> }> {
+  const dir = await installedTemplate(framework, language, file, text, extra)
+  const run = await runCli(dir, ['build'], undefined, 280_000)
+  return { code: run.code, text: run.text, files: existsSync(join(dir, 'dist')) ? treeOf(join(dir, 'dist')) : {} }
+}
+
+/** What the type check the installed template runs on its own files says is wrong, as the smoke runs it; undefined when it passes. */
+export async function checkedTemplate (framework: string, language: string | null, file: string, text: string): Promise<string | undefined> {
+  return typeCheck(await installedTemplate(framework, language, file, text), framework, process.env)
 }

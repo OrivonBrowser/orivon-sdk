@@ -1,6 +1,6 @@
 // The small projects the tests of the pages describe: one script that uses a permission, one that a permission cannot be
-// read from, the four calls of the support report a page prints, the React project of the first section, and a folder shaped like the
-// Electron app the port page walks through.
+// read from, the four calls of the support report a page prints, the React project of the first section, what each framework's
+// template builds with, and a folder shaped like the Electron app the port page walks through.
 import { plainSite, placed } from './docs-pages-support.ts'
 
 export interface PermissionFixture {
@@ -79,6 +79,35 @@ export function reactProject (app: string): Record<string, string> {
     'src/main.tsx': "import { createRoot } from 'react-dom/client'\nimport App from './App.tsx'\n\ncreateRoot(document.getElementById('root')!).render(<App />)\n",
     'src/App.tsx': app,
     ...REACT_STAND_IN
+  }
+}
+
+/**
+ * What a framework's template builds with that a unit test cannot install, by the name of each package in `node_modules`, and the
+ * router its entry imports, if any. The checker is the type check the project runs on its own files (`tsc` reads no `.vue` or
+ * `.svelte` file), and `types` the packages of types its `tsconfig.json` and its files name beside Node's.
+ */
+export const TEMPLATE_PACKAGES: Readonly<Record<string, { build: string[], router?: string, checker: string[], types: string[] }>> = {
+  react: { build: ['vite', '@vitejs/plugin-react', 'react', 'react-dom'], router: 'react-router', checker: [], types: ['@types/react', '@types/react-dom'] },
+  vue: { build: ['vite', '@vitejs/plugin-vue', 'vue'], router: 'vue-router', checker: ['vue-tsc'], types: [] },
+  svelte: { build: ['vite', '@sveltejs/vite-plugin-svelte', 'svelte'], checker: ['svelte-check'], types: [] },
+  next: { build: ['next', 'react', 'react-dom'], checker: [], types: ['@types/react', '@types/react-dom'] }
+}
+
+/**
+ * The routers the React and Vue templates' entries import, as far as they import them, for a project built from fixture modules that
+ * hold none: the example is the component the route shows, and what the router does in the page is part of no row.
+ */
+export const ROUTER_STAND_INS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'react-router': {
+    'package.json': JSON.stringify({ name: 'react-router', version: '0.0.0', type: 'module', exports: { '.': { types: './index.d.ts', default: './index.js' } } }),
+    'index.js': 'export const createHashRouter = (routes) => ({ routes })\nexport const RouterProvider = ({ router }) => router.routes[0].element\n',
+    'index.d.ts': "import type { ReactNode } from 'react'\nexport interface Route { path: string, element: ReactNode }\nexport declare function createHashRouter (routes: Route[]): { routes: Route[] }\nexport declare function RouterProvider (props: { router: { routes: Route[] } }): ReactNode\n"
+  },
+  'vue-router': {
+    'package.json': JSON.stringify({ name: 'vue-router', version: '0.0.0', type: 'module', exports: { '.': { types: './index.d.ts', default: './index.js' } } }),
+    'index.js': "export const createWebHashHistory = () => ({})\nexport const createRouter = (options) => ({ options, install: () => undefined })\nexport const RouterView = { name: 'RouterView', render: () => null }\n",
+    'index.d.ts': "import type { Component, Plugin } from 'vue'\nexport declare function createWebHashHistory (): object\nexport declare function createRouter (options: { history: object, routes: { path: string, component: Component }[] }): Plugin\nexport declare const RouterView: Component\n"
   }
 }
 
