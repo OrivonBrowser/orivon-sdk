@@ -116,8 +116,8 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     const project = toyProject({ ...DEV_TOY, 'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'missing.html', start: 'node dev-server.js' } }) })
     const run = await start(project.dir, [], {}, { env: { ...ENV, ORIVON_SHIM_ROOT: SHIM } })
     expect(await run.done).toBe(1)
-    const said = run.out.map((line) => line.replace(/127\.0\.0\.1:\d+/, '127.0.0.1:PORT'))
-    expect(said).toContain(words.findingLine({ level: 'problem', file: 'orivon.json', what: words.electronStartNoPage('missing.html', 'http://127.0.0.1:PORT/missing.html', 404) }))
+    const said = run.out.map((line) => line.replace(/127\.0\.0\.1:\d+/, '127.0.0.1:1'))
+    expect(said).toContain(words.findingLine({ level: 'problem', file: 'orivon.json', what: words.electronStartNoPage('missing.html', 'http://127.0.0.1:1/missing.html', 404) }))
   })
 })
 
