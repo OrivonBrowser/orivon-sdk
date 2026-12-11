@@ -6,11 +6,12 @@ import { mainPlaceFor } from '../electron/app.ts'
 import { unlistedOf } from '../electron/file-reads.ts'
 import type { UnlistedRead } from '../electron/file-reads.ts'
 import type { Fields } from '../findings.ts'
-import { packageManagerOf, runScript } from '../project-scripts.ts'
+import { runScript } from '../project-scripts.ts'
 import { builtFrom, inProject, isFile, readConfigs } from './init-electron-configs.ts'
 import type { Config } from './init-electron-configs.ts'
 import { exposedBy, readMain } from './init-electron-main.ts'
 import { namedConfigs, scriptsOf, scriptsReader } from './init-electron-scripts.ts'
+import { managerOf } from './init-workspace.ts'
 
 const HTML = /\.html?$/i
 
@@ -89,7 +90,7 @@ function withPage (found: Found, root: string, configs: readonly Config[], scrip
   // With no config that writes the page, the configs that build main or the preload are what the build runs.
   const buildsPreload = (config: Config): boolean => found.preload !== undefined && (config.entries.some((entry) => entry.source === found.preload?.path) || config.builtDirOf?.(found.preload.path) !== undefined)
   const builders = producers.length > 0 ? producers : configs.filter((config) => builtFrom([config], found.named) !== undefined || buildsPreload(config))
-  const manager = packageManagerOf(pkg, files)
+  const manager = managerOf(root, pkg, files)
   const build = reader.build(builders)
   const start = reader.start(producers.filter((config) => config.tool !== 'tsc'))
   return {

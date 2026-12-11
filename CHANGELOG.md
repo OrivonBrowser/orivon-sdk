@@ -8,6 +8,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `init` at the root of a workspace (`workspaces` in `package.json`, as a list or as `{ "packages": [...] }`, or a `pnpm-workspace.yaml`)
+  that is no project it knows names the package that is an Electron app as the folder to run `init` in, or lists every such package, and
+  writes nothing: it said the folder had no framework and asked for `--output`. In a package that names no package manager and holds no lock
+  file, the commands `init` writes run the one the workspace's root names or holds the lock file of, where they ran npm.
 - `build` and `init` name each file an Electron app's main process, preload or process reads from the app's own folder that `electron.files`
   does not list, once, as a hint at the line that reads it with the entry to add (`add "dist/static/map.json" to electron.files`): in Orivon
   such a read finds no file and fails with an error that names none. A read is a `readFile`, `readFileSync` or `createReadStream` of `fs` (or

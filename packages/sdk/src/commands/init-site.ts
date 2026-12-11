@@ -1,6 +1,8 @@
 // `orivon-sdk init` with no folder and no template, in the folder it runs in. It decides in this order: an `orivon.json` that is
 // there stops it; an Electron app gets `orivon.json` with the `electron` block alone and no other file is touched
-// (`init-electron.ts`), and a flag that chooses a new project or answers a question of a site is refused there by name; a framework it knows gets `orivon.json` naming it, with what makes the framework write a static site,
+// (`init-electron.ts`), and a flag that chooses a new project or answers a question of a site is refused there by name; the root
+// of a workspace that is no project it knows, one of whose packages is an Electron app, is told which folder to run it in
+// (`init-workspace.ts`), and writes nothing; a framework it knows gets `orivon.json` naming it, with what makes the framework write a static site,
 // one sentence about addresses and the framework's routing caveat; a folder of pages gets `"framework": "html"`; a project
 // with a build of its own it does not know is asked how it builds; anything else is a new project, written from a framework
 // template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) gets `"framework"`
@@ -18,7 +20,7 @@ import type { Io } from '../main.ts'
 import { DEFAULT_SETTINGS, makingOf, parseProjectText } from '../project.ts'
 import { listProject } from '../project-files.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
-import { USUAL_BUILD, USUAL_DEV, packageManagerOf, runScript, scriptRunning } from '../project-scripts.ts'
+import { USUAL_BUILD, USUAL_DEV, runScript, scriptRunning } from '../project-scripts.ts'
 import type { PackageManager } from '../project-scripts.ts'
 import { ASKS } from '../scaffold.ts'
 import { MANIFEST_PATH } from '../site.ts'
@@ -28,6 +30,7 @@ import * as words from '../words.ts'
 import type { OwnScript } from '../words.ts'
 import { initElectron, isElectronApp } from './init-electron.ts'
 import { CHOICE_FLAGS, ignoreFolders, scaffold } from './init-scaffold.ts'
+import { electronPackagesOf, managerOf } from './init-workspace.ts'
 
 /** The flags `init` takes in a project, each the answer to one question asked when a framework is not recognised. */
 export const SITE_FLAGS: readonly string[] = ['build', 'output', 'dev', 'dev-url']
@@ -198,6 +201,12 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   const electron = electronApp(parsed, root, pkg, files, io)
   if (electron !== undefined) return electron
   const found = detect(files, pkg)
+  // The root of a workspace is where a porter who cloned the app stands: the app is one of its packages.
+  const apps = found === 'unknown' && !IN_PLACE_FLAGS.some((one) => parsed.values[one] !== undefined) ? electronPackagesOf(root, own) : []
+  if (apps.length > 0) {
+    io.out(words.findingLine(problem(PACKAGE_FILE, apps.length === 1 ? words.initWorkspaceApp(apps[0] as string) : words.initWorkspaceApps(apps))))
+    return 1
+  }
   // A project that says how it builds is not plain HTML, whatever its folders hold.
   const row = found !== 'unknown' && found.build === undefined && (parsed.values['build'] !== undefined || parsed.values['output'] !== undefined) ? 'unknown' : found
   const builds = SITE_FLAGS.some((one) => parsed.values[one] !== undefined) || hasScript(pkg, 'build')
@@ -205,7 +214,7 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   const chosen = CHOICE_FLAGS.find((one) => parsed.values[one] !== undefined)
   if (chosen !== undefined) return usage(io, words.initChoiceNotNew(chosen, row === 'unknown' ? words.initOwnBuild : row.name))
   const facts = factsOf(files, pkg, basename(root), angularOf(root, files))
-  const manager = packageManagerOf(pkg, files)
+  const manager = managerOf(root, pkg, files)
   const plan = row === 'unknown' ? await askPlan(parsed, pkg, manager, io) : rowPlan(row, parsed, files, facts, { pkg, manager, root }, io)
   if (typeof plan === 'number') return plan
   const text = projectTextOf(plan)

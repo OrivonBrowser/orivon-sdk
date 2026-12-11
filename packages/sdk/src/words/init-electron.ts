@@ -14,6 +14,11 @@ export const electronOutBeside = 'dist/ belongs to the desktop build'
 export const electronWrote = `Wrote ${PROJECT_FILE}`
 /** What `initChoiceNotNew` names for a folder that holds an Electron app. */
 export const initElectronApp = 'an Electron app'
+/** Said of the package.json at the root of a workspace that is no project init knows, one of whose packages (`folder`) is an Electron app. */
+export const initWorkspaceApp = (folder: string): string =>
+  `is the root of a workspace, and its package ${folder} is an Electron app: run orivon-sdk init in ${folder}, the app's own folder, where its ${PROJECT_FILE} goes`
+export const initWorkspaceApps = (folders: readonly string[]): string =>
+  `is the root of a workspace whose packages ${folders.join(', ')} are Electron apps: run orivon-sdk init in the folder of the one to port`
 export const initElectronFlag = (flag: string): string =>
   `--${flag} answers a question init asks of a site, and this folder holds an Electron app, whose block init reads from the app's own files: run init without it, then change the electron block it writes in ${PROJECT_FILE}`
 
