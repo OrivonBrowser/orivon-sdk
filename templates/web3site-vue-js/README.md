@@ -44,6 +44,25 @@ Every dependency is one exact version, so a project written today installs the s
 
 The JavaScript twin has no `typescript`, no `vue-tsc`, no `@types/` package and no `tsconfig.json`.
 
+## The desktop shell
+
+`desktop/` holds what `orivon-sdk init --desktop` adds beside the files above, so that the same project is a desktop app in
+Electron too. `init` without `--desktop` writes none of it.
+
+| File | What it holds |
+|---|---|
+| `desktop/main.cjs` | The main process, written to the project as `main.cjs`: one window that loads the built page. It gives the page Node (`nodeIntegration` on, `contextIsolation` off), which is what lets a component import `node:fs` as it is written, and which means code that runs in that page can do what the app can: the file loads the project's own page alone, and sends a link to another site to the person's browser |
+| `desktop/vite.desktop.config.ts` | The build settings: `vite.config.ts` with `base: './'` and `orivon({ desktop: true })` laid over it, so one build of the page runs in Orivon and from a file in Electron |
+| `desktop/package.json` | What is merged into the project's `package.json`: `"main"`, the scripts `desktop` and `desktop:build`, and the two packages below |
+
+| Package | Version | Why |
+|---|---|---|
+| `electron` | 44.9.3 | The Electron the shim's table of functions follows, so the page reads one version in Orivon and on the desktop |
+| `@electron/remote` | 2.1.4 | How a page reaches `dialog`, `clipboard` and the other modules Electron 44 keeps for the main process. The desktop app needs it when it runs, so a packager must keep it |
+
+The smoke of this template builds no desktop app and starts no Electron. `docs/site-desktop.md` of the SDK says what the shell
+does and what it does not.
+
 ## Licence
 
 The files of this template are under the MIT licence in `LICENSE`.

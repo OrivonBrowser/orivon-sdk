@@ -18,11 +18,13 @@ import * as words from '../words.ts'
 export const WEB3SITE_KIND = 'web3site'
 /** The flags that choose the template of a new project. */
 export const CHOICE_FLAGS: readonly string[] = ['framework', 'lang']
-const FRAMEWORK_NAMES: Readonly<Record<string, string>> = { react: 'React', next: 'Next.js', vue: 'Vue', svelte: 'Svelte' }
-const LANG_NAMES: Readonly<Record<string, string>> = { ts: 'TypeScript', js: 'JavaScript' }
+export const FRAMEWORK_NAMES: Readonly<Record<string, string>> = { react: 'React', next: 'Next.js', vue: 'Vue', svelte: 'Svelte' }
+export const LANG_NAMES: Readonly<Record<string, string>> = { ts: 'TypeScript', js: 'JavaScript' }
 const DEFAULTS: Readonly<Record<string, string>> = { framework: 'react', lang: 'ts' }
 /** The files of a framework template that describe and test it (the lock its smoke installs from among them), and its own licence: none goes into a project. */
 const TEMPLATE_ONLY = new Set([TEMPLATE_FILE, 'smoke.test.ts', 'smoke.lock.json', 'README.md', 'LICENSE'])
+/** The folder of a framework template that holds its desktop shell, which `init --desktop` adds (`init-desktop.ts`) and a project written without it never gets. */
+export const SHELL_FOLDER = 'desktop'
 const PACKAGE_FILE = 'package.json'
 const IGNORE_FILE = '.gitignore'
 const DEPENDENCY_LISTS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']
@@ -47,7 +49,7 @@ function refusal (flag: string, value: string, templatesRoot: string): string | 
 }
 
 /** The framework and the language of the new project, from the flags, `--yes` or a person at a terminal; a number is the exit code, after what it printed. */
-async function choose (parsed: Parsed, io: Io, templatesRoot: string): Promise<Record<string, string> | number> {
+export async function choose (parsed: Parsed, io: Io, templatesRoot: string): Promise<Record<string, string> | number> {
   for (const flag of CHOICE_FLAGS) {
     const given = parsed.values[flag]
     const refused = given === undefined ? undefined : refusal(flag, given, templatesRoot)
@@ -136,13 +138,18 @@ export function mergePackage (own: Fields | undefined, template: Fields, tool: R
   return { pkg, added, kept }
 }
 
+/** Those of `folders` a .gitignore of the text `text` does not name. */
+export function unignored (text: string, folders: readonly string[]): string[] {
+  const lines = text.split(/\r?\n/).map((line) => line.trim())
+  return folders.filter((folder) => ![folder, `/${folder}`, `${folder}/`, `/${folder}/`].some((named) => lines.includes(named)))
+}
+
 /** Adds each of `folders` to the project's .gitignore, as `<folder>/`, when it has one that does not name it; the folders it added. */
 export function ignoreFolders (root: string, folders: readonly string[]): string[] {
   const path = join(root, IGNORE_FILE)
   if (!existsSync(path)) return []
   const text = readFileSync(path, 'utf8')
-  const lines = text.split(/\r?\n/).map((line) => line.trim())
-  const added = folders.filter((folder) => ![folder, `/${folder}`, `${folder}/`, `/${folder}/`].some((named) => lines.includes(named)))
+  const added = unignored(text, folders)
   if (added.length > 0) appendFileSync(path, `${text === '' || text.endsWith('\n') ? '' : '\n'}${added.map((folder) => `${folder}/\n`).join('')}`)
   return added
 }
@@ -164,14 +171,23 @@ function pageOf (folder: string): string {
   return isFields(meta) && typeof meta['page'] === 'string' ? meta['page'] : 'src/App'
 }
 
-/** `init` with no project in `io.cwd`: `own` is its package.json, none when it has no such file, and `files` what `listProject` found. */
-export async function scaffold (parsed: Parsed, io: Io, own: Fields | undefined, files: readonly string[], templatesRoot: string): Promise<number> {
+/** The files a project gets from the template in `folder`, each by its path there and its path in the project, and those among them `root` already holds something at. */
+export function templatePlan (root: string, folder: string): { paths: Array<{ from: string, to: string }>, clashes: string[] } {
+  const paths = projectFiles(folder).filter((path) => !TEMPLATE_ONLY.has(path) && !path.startsWith(`${SHELL_FOLDER}/`)).map((path) => ({ from: path, to: projectPath(path) }))
+  const clashes = [...new Set(paths.filter(({ to }) => to !== PACKAGE_FILE && to !== IGNORE_FILE).map(({ to }) => clashOf(root, to)).filter((path) => path !== undefined))]
+  return { paths, clashes }
+}
+
+/**
+ * `init` with no project in `io.cwd`: `own` is its package.json, none when it has no such file, and `files` what `listProject` found.
+ * `more` runs once the project is written and before it is installed, with the template's folder: what it answers other than 0 ends init.
+ */
+export async function scaffold (parsed: Parsed, io: Io, own: Fields | undefined, files: readonly string[], templatesRoot: string, more?: (folder: string) => number): Promise<number> {
   const choice = await choose(parsed, io, templatesRoot)
   if (typeof choice === 'number') return choice
   const root = io.cwd
   const folder = join(templatesRoot, templateFolder(choice['framework'] as string, choice['lang'] as string))
-  const paths = projectFiles(folder).filter((path) => !TEMPLATE_ONLY.has(path)).map((path) => ({ from: path, to: projectPath(path) }))
-  const clashes = [...new Set(paths.filter(({ to }) => to !== PACKAGE_FILE && to !== IGNORE_FILE).map(({ to }) => clashOf(root, to)).filter((path) => path !== undefined))]
+  const { paths, clashes } = templatePlan(root, folder)
   if (clashes.length > 0) {
     for (const path of clashes) io.out(words.findingLine(problem(path, words.initScaffoldClash)))
     return 1
@@ -204,6 +220,8 @@ export async function scaffold (parsed: Parsed, io: Io, own: Fields | undefined,
   if (merged.added.length > 0) io.out(words.initPackageAdded(merged.added))
   if (merged.kept.length > 0) io.out(words.initPackageKept(merged.kept))
   if (ignored.length > 0) io.out(words.initIgnored(ignored))
+  const added = more?.(folder) ?? 0
+  if (added !== 0) return added
   const [program, args] = installCommand(packageManagerOf(merged.pkg, files))
   const command = [program, ...args].join(' ')
   io.out(words.initInstalling(command))

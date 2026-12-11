@@ -14,14 +14,16 @@ import { ASKS, INIT_FLAGS, RUNTIME_COPY, TEMPLATES_ROOT, answerProblem, countFil
 import type { Answers, ReservedNamespaces, Template, TemplatePrompt } from '../scaffold.ts'
 import * as words from '../words.ts'
 import { run as hash } from './hash.ts'
+import { initDesktop } from './init-desktop.ts'
 import { initInPlace } from './init-site.ts'
 
 /**
  * `--template` and `--yes` are the command's own; every other flag is the key of a prompt the template holds, which `open` lets
  * through to be checked against it. With no folder and no template, `init` works in the current folder instead (`init-site.ts`),
  * where the other flags are `--framework` and `--lang` for a new project, and `--build`, `--output`, `--dev` and `--dev-url`.
+ * `--desktop` adds a desktop app to the project in the current folder, and `--dry-run` names what that would write (`init-desktop.ts`).
  */
-export const spec: CommandSpec = { ...INIT_FLAGS, positional: ['dir'], required: 0, open: true }
+export const spec: CommandSpec = { ...INIT_FLAGS, switches: [...INIT_FLAGS.switches, 'desktop', 'dry-run'], positional: ['dir'], required: 0, open: true }
 
 /**
  * What a question takes when nothing answers it: the template's default, except for the package name, which is the folder's own name after the
@@ -79,6 +81,7 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
   const known = listTemplates(templatesRoot)
   const wanted = parsed.values['template']
   const dir = parsed.positional[0]
+  if (parsed.switches.has('desktop') || parsed.switches.has('dry-run')) return initDesktop(parsed, io, templatesRoot)
   if (wanted === undefined && dir === undefined) return initInPlace(parsed, io, templatesRoot)
   if (dir === undefined) {
     io.err(words.usageError(words.missingArgument('init', 'dir')))

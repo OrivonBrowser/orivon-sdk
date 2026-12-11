@@ -2,7 +2,8 @@
 // one a developer's choice of TypeScript writes and the one edited here; `templates/<name>-js/` is the same project in JavaScript,
 // made from it: each `.ts` and `.tsx` file with its types taken out (`strip-types.ts`), and each script block of a `.vue` or
 // `.svelte` component, `index.html` loading the JavaScript entry, `package.json` without TypeScript, the type packages and the
-// type checkers of Vue and Svelte, no `tsconfig.json`, and the CID `smoke.jsCid` names where the twin packs to other bytes.
+// type checkers of Vue and Svelte, no `tsconfig.json`, and the CID `smoke.jsCid` names where the twin packs to other bytes. The
+// desktop shell in `desktop/` is twinned the same way, and the script of its `package.json` names the JavaScript configuration.
 // `npm run check:templates` holds the twins to it.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -72,6 +73,13 @@ export function twinFile (name: string, path: string, text: string): { path: str
       if (!isRecord(deps)) continue
       pkg[list] = Object.fromEntries(Object.entries(deps).filter(([dependency]) => !TYPE_PACKAGE.test(dependency)))
     }
+    return { path, text: jsonText(pkg) }
+  }
+  // A part of package.json a template keeps in a folder of its own (the desktop shell's): a script there names a file beside it, which the twin has in JavaScript.
+  if (file === 'package.json') {
+    const pkg = JSON.parse(text) as Record<string, unknown>
+    const scripts = pkg['scripts']
+    if (isRecord(scripts)) pkg['scripts'] = Object.fromEntries(Object.entries(scripts).map(([script, command]) => [script, typeof command === 'string' ? command.replace(/[\w./-]+\.(?:tsx|ts|mts|cts)\b/g, javascriptName) : command]))
     return { path, text: jsonText(pkg) }
   }
   if (/\.(?:tsx|ts|mts|cts)$/.test(path) && !path.endsWith('.d.ts')) return { path: javascriptName(path), text: stripTypes(text, path) }

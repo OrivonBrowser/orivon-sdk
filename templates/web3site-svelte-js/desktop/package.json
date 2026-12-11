@@ -1,0 +1,13 @@
+{
+  "main": "main.cjs",
+  "scripts": {
+    "desktop": "electron .",
+    "desktop:build": "vite build --config vite.desktop.config.js"
+  },
+  "dependencies": {
+    "@electron/remote": "2.1.4"
+  },
+  "devDependencies": {
+    "electron": "44.9.3"
+  }
+}
