@@ -2,7 +2,9 @@
 // Orivon keeps a site's grant for, so the pages run under the policy Orivon serves an installed site with, beside the manifest
 // composed from `orivon.json` and what the source needs. A project a command serves has that command started as its dev server;
 // any other is started by the adapter of its framework, with the Permissions block printed first and again when an edit changes
-// it. It says the one address to open, and ends everything on Ctrl+C, or when the command's dev server ends.
+// it. The proxy changes each page through one hook: the adapter's own, or the one that tells a page that imports `electron` that it
+// runs in Electron (`electron/identity-script.ts`). It says the one address to open, and ends everything on Ctrl+C, or when the
+// command's dev server ends.
 import { watch } from 'node:fs'
 import { sep } from 'node:path'
 import { failureFindings } from '../adapters/failure.ts'
@@ -13,7 +15,7 @@ import { sourceOf } from '../bundle/build-source.ts'
 import type { Source } from '../bundle/build-source.ts'
 import { problem, warning } from '../findings.ts'
 import { startDevProxy } from '../dev/proxy.ts'
-import type { DevProxy } from '../dev/proxy.ts'
+import type { DevProxy, PageHook } from '../dev/proxy.ts'
 import { startServer } from '../dev/server-process.ts'
 import type { Ended, ServerProcess, Spawner } from '../dev/server-process.ts'
 import { accepts, waitForAddress } from '../dev/wait.ts'
@@ -21,6 +23,7 @@ import type { Clock } from '../dev/wait.ts'
 import { interrupts } from '../interrupt.ts'
 import type { Io } from '../main.ts'
 import type { Detection } from '../detect/types.ts'
+import { identityHook } from '../electron/identity-script.ts'
 import { detectionOf } from '../manifest/compose.ts'
 import { loadProject, makingOf, readProject } from '../project.ts'
 import type { Project, Start } from '../project.ts'
@@ -182,25 +185,30 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
   }
   const say = (lines: readonly string[]): void => { for (const line of lines) io.out(line) }
   /** What `project` as it is now serves and says of itself. */
-  const read = async (now: Project): Promise<{ manifest: Buffer | undefined, lines: string[] }> => {
+  const read = async (now: Project): Promise<{ manifest: Buffer | undefined, lines: string[], detected: Detection }> => {
     const detected = await detectionOf(now)
     const source = sourceOf(now, detected)
-    return { manifest: source.source?.bytes, lines: [...siteReport(detected), ...source.findings.map(words.findingLine)] }
+    return { manifest: source.source?.bytes, lines: [...siteReport(detected), ...source.findings.map(words.findingLine)], detected }
   }
   const first = await read(project)
   say(first.lines)
   if (first.manifest === undefined) return 1
   let manifest: Buffer | undefined = first.manifest
+  /** The project and what its source needs, as the last read found them: what the identity of each page is read from. */
+  let current = { project, detected: first.detected }
   let said = first.lines.join('\n')
   const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }
   const closing: (() => Promise<void> | void)[] = [ending.release]
   try {
     let upstream: string
+    let pages: PageHook
     try {
+      const shim = shimRoot(io.env)
       const adapter = options.adapter ?? await adapterFor(project)
-      const started = await adapter.start({ project, mode: 'start', shim: shimRoot(io.env), log: (line) => { io.out(line) } })
+      const started = await adapter.start({ project, mode: 'start', shim, log: (line) => { io.out(line) } })
       closing.push(() => started.close())
       upstream = started.upstream
+      pages = started.pages ?? identityHook(() => current, shim)
     } catch (error) {
       say(failureFindings(error).map(words.findingLine))
       return 1
@@ -208,7 +216,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
     const wanted = options.port ?? project.settings.port
     let proxy: DevProxy
     try {
-      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) } })
+      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) }, pages })
     } catch (error) {
       const failed = error as NodeJS.ErrnoException
       io.out(words.findingLine(problem(file, failed.code === 'EADDRINUSE' ? words.devPortInUse(wanted) : words.devListenFailed(wanted, failed.message))))
@@ -225,6 +233,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
       }
       const now = await read(loaded.project)
       manifest = now.manifest
+      current = { project: loaded.project, detected: now.detected }
       if (now.lines.join('\n') === said) return
       said = now.lines.join('\n')
       say(now.lines)
@@ -274,7 +283,8 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
       upstream: new URL(dev.url),
       port: wanted,
       manifest: () => servedManifest(root, detected),
-      log: (line) => { io.out(line) }
+      log: (line) => { io.out(line) },
+      pages: identityHook(() => ({ project: project.project, detected }), shimRoot(io.env))
     })
   } catch (error) {
     ending.release()

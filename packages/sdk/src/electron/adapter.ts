@@ -2,7 +2,8 @@
 // one, makes the pages of the folder that command writes ready in the project's state folder (`adapters/static-pages.ts`, with each
 // script that loads a Node module or `electron` bundled over the app's one runtime), and runs the Electron stage on them
 // (`assemble.ts`). `start` does the same into a folder of its own, serves it, and makes the app again after each edit, which
-// reloads the open pages. The folder the app's own command writes is read and never written: it belongs to the desktop build.
+// reloads the open pages; an app whose page has a dev server of its own (`electron.start`) is started with it instead (`dev.ts`).
+// The folder the app's own command writes is read and never written: it belongs to the desktop build.
 import { spawn } from 'node:child_process'
 import { statSync, watch } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
@@ -27,6 +28,7 @@ import { layoutOf } from './app.ts'
 import type { AppLayout } from './app.ts'
 import { placeParts } from './assemble.ts'
 import { bundleParts, partsRefused } from './bundles.ts'
+import { startWithDevServer } from './dev.ts'
 
 /** The folder of the project's state folder the app is made ready in for `start`: `build` has its own (`RAW`). */
 const SERVED = 'start'
@@ -178,6 +180,8 @@ const assembledLine = (app: App): string => words.electronAssembled(app.layout.p
 export const electronAdapter: Adapter = {
   id: 'electron',
   async start (ctx) {
+    const electron = ctx.project.settings.electron
+    if (electron?.start !== undefined) return startWithDevServer(ctx, electron, electron.start, join(ctx.project.stateDir, SERVED))
     const app = appOf(ctx, SERVED)
     /** The findings of the last making, as lines: one that is still there after an edit is not said again. */
     let last = new Set<string>()

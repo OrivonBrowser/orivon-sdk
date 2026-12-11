@@ -287,6 +287,7 @@ describe('site-electron.md', () => {
     for (const kind of ['classic', 'module']) expect(text).toContain(`<script type="${HELD_TYPE}" ${HELD_KIND}="${kind}" src="${kind}.js"></script>`)
     expect(text).toContain(`${IDENTITY_ATTRIBUTES.electron}="44.9.3" ${IDENTITY_ATTRIBUTES.chrome}=""`)
     expect(text).toContain(words.electronChanged)
+    expect(text).toContain(words.electronStartChanged)
   })
 
   it('says the line `build` prints for packed files as its words write it, and the count past which it warns, at the pace the boot writes', async () => {
