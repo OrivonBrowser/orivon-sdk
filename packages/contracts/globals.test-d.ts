@@ -19,7 +19,8 @@ export async function uses (): Promise<void> {
   // Absent in every other document, so each must be typed as possibly missing.
   const pageMayLack: undefined extends Window['orivon'] ? true : false = true
   const hostMayLack: undefined extends Window['orivonIntegration'] ? true : false = true
-  void [page, host, inWorker, bare, bareHost, pageMayLack, hostMayLack]
+  const globalMayLack: undefined extends typeof orivon ? true : false = true
+  void [page, host, inWorker, bare, bareHost, pageMayLack, hostMayLack, globalMayLack]
 
   // @ts-expect-error a page without a check cannot assume the host document's object is there
   window.orivonIntegration.provide('EXAMPLE_0_1', implementation)

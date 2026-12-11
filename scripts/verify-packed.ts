@@ -47,11 +47,12 @@ defineIntegration({
 }, { id: 'names' })
 `
 
-/** What a project that installed only `orivon-sdk` compiles, in a folder of its own: nothing but the package is named, and `window.orivon` is typed. */
+/** What a project that installed only `orivon-sdk` compiles, in a folder of its own: nothing but the package is named, and the global `orivon` is there, on `window` too, with no check first. */
 export const ORIVON_ONLY_SOURCE = `import { isOrivon } from 'orivon-sdk'
 
 export const inOrivon: boolean = isOrivon()
-export const version: number | undefined = window.orivon?.version
+export const version: number = window.orivon.version
+export const page = (): Promise<Response> => orivon.fetch('docs.orivonstack.eth')
 `
 
 export const CONSUMER_TSCONFIG = {
@@ -226,8 +227,8 @@ export async function verifyPacked (root: string = REPO_ROOT, options: VerifyOpt
   writeFileSync(join(project, 'orivon-only', 'check.ts'), ORIVON_ONLY_SOURCE)
   writeFileSync(join(project, 'orivon-only', 'tsconfig.json'), `${JSON.stringify({ ...CONSUMER_TSCONFIG, include: ['check.ts'] }, null, 2)}\n`)
   const only = run(process.execPath, [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', join('orivon-only', 'tsconfig.json')], project)
-  if (only.status !== 0) result.problems.push(`a project that holds only orivon-sdk does not type window.orivon and isOrivon():\n${only.said}`)
-  else result.steps.push('a project that holds only orivon-sdk types window.orivon and isOrivon()')
+  if (only.status !== 0) result.problems.push(`a project that holds only orivon-sdk does not type orivon as there, on window too, and isOrivon():\n${only.said}`)
+  else result.steps.push('a project that holds only orivon-sdk types orivon as there, on window too, and isOrivon()')
 
   const cli = join(project, 'node_modules', 'orivon-sdk', 'bin', 'orivon-sdk.js')
   const sdk = (args: string[], cwd: string): Ran => run(process.execPath, [cli, ...args], cwd)
