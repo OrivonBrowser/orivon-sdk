@@ -30,8 +30,8 @@ and the exit code is 1 for a problem (an unknown `orivon` is one), 2 for a wrong
   as the browser decodes it: `a%20b.js` names `a b.js`); `hash` equals the SHA-256 of `module`, and a standard's module its `code`; `icon` is within its
   size bound and an SVG, PNG, WebP or ICO by its first bytes; each `uses[]` code parses, is official or defined by a
   `standard` entry of the manifest, and says why.
-- **By type:** `namespaces` and a protocol's `net` as the install plan reads them (`.-bad` and `.uk` are refused, `*` and
-  `.box` a warning: [types-and-codes.md](../../docs/types-and-codes.md#namespaces-and-net-servers)); `codes` of the kind
+- **By type:** `namespaces` as the install plan reads them (`.-bad` and `.uk` are refused, `*` and
+  `.box` a warning: [types-and-codes.md](../../docs/types-and-codes.md#namespaces)); `codes` of the kind
   the type serves; `schemes` grammar and the reserved schemes; `tunnel.kinds` includes `tcp`; a search `url` holds `%s` once, and a
   `url`, `suggest` or `endpoint` is https ([hosting.md](../../docs/hosting.md)); a `feed` is `ipfs://` and a CID, a score `address` an ipfs, ENS or https
   address; `onTheFly` and `background` are `true`. A verdict in the wrong bucket's file is a problem; a `feed` that is no feed file's CID, and an

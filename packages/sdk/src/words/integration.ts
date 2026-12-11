@@ -72,10 +72,6 @@ export const supportNotObject = (got: unknown): string => `support must be an ob
 export const SUPPORT_NEEDS_ISSUES = 'support.issues is required when support is present'
 export const textUnsafe = (path: string): string => `${path} contains an unsafe character (a control code, bidi override or zero-width character)`
 export const textBlank = (path: string): string => `${path} must contain a non-whitespace character`
-export const listTooLong = (path: string, count: number, max: number): string => `${path} has ${String(count)} entries, more than the ${String(max)} allowed`
-export const netServerGrammar = (at: string, got: unknown): string =>
-  `${at}.server must be one lower-case host name and one port, such as rpc.example.org:9545 (no wildcard, address, path or range), got ${shown(got)}`
-export const netServerRepeats = (at: string, got: string): string => `${at}.server repeats an earlier need: ${shown(got)}`
 export const tunnelNeedsTcp = (at: string): string => `${at}.kinds must include "tcp": a tunnel carries the browser's own traffic over it`
 export const SCHEME_RULE_PROTOCOL = 'a lower-case letter, then lower-case letters and digits, at most 31 characters in all'
 export const SCHEME_RULE_LINK = 'a lower-case letter, then lower-case letters, digits, "+", "." or "-"'
@@ -84,9 +80,6 @@ export const hostingNotRun = (at: string, type: string, hosting: string, runs: r
   `${at}: ${target} does not run a ${type} integration hosted as "${hosting}"${runs.length === 0 ? ' (it runs none of that type)' : ` (it runs ${orList(runs)})`}`
 export const codeUnknownToTarget = (at: string, code: string, target: string): string => `${at} ${shown(code)} is a code ${target} does not have, and no standard entry of this manifest defines it`
 
-export const hintNet = (at: string, id: string): string => `${at} (${id}) reaches servers of its own: a provider rates an integration that does at Level 3 at most`
-export const hintAnyServer = (at: string, id: string): string =>
-  `${at} (${id}) declares no net list, so its sockets reach any public server: a provider rates an integration that reaches servers of its own at Level 3 at most; list the servers in net to narrow it`
 export const hintMayReach = (at: string, id: string, type: string): string =>
   `${at} (${id}) is a ${type}, which can reach servers of its own: a provider rates one that relies on a server at Level 3 at most, and check cannot tell whether yours does`
 export const hintNoGit = (): string => `${PROJECT_FILE} has no listing.git: a provider reads the source from it, and an integration with none is rated Level 1 at most`

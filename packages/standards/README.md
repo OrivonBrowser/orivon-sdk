@@ -30,8 +30,6 @@ the repository root. If a module is wrong, the fix belongs to Orivon; the next s
 - `src/module-format.ts`, `src/type-spec.ts`: the shape of a module and the bounded type language it
   describes values in (boolean, number, integer, string, bytes, enum, nullable, array, object).
 - `src/standard-code.ts`: the grammar of a code and which provided code serves which requested one.
-- `src/net-need.ts`: the grammar of a server a protocol declares (`parseNetServer`), the bounds of its `net` list and
-  what an absent, an empty and a named list reach (`protocolReachOf`).
 - `generated/codes.ts` and `generated/compat.json`, below.
 
 The files of Orivon's standards folder that read broker or protocol state (the risk table, call context,
@@ -42,7 +40,7 @@ record identity and record types, schemes, agent modes) are not copied;
 
 | Import | What it gives |
 |---|---|
-| `@orivon/standards` | `runConformance`, `validateModule`, `checkArgs`, `checkResult`, the official registry and modules, the code grammar, `parseNetServer` and `protocolReachOf`, and the types `StandardModule`, `FunctionSpec`, `BehaviourVector` and `TypeSpec` |
+| `@orivon/standards` | `runConformance`, `validateModule`, `checkArgs`, `checkResult`, the official registry and modules, the code grammar, and the types `StandardModule`, `FunctionSpec`, `BehaviourVector` and `TypeSpec` |
 | `@orivon/standards/codes` | `Codes` and `CODE_META`, below |
 | `@orivon/standards/compat` | the compatibility table, below |
 
@@ -70,10 +68,9 @@ that lie under an object member and the one that is a list of objects: it refuse
 `reservedTopLevelDomains`, `reservedSchemes`, `reservedSchemePrefixes` and `reservedTwoLetterLabels` (the two-letter
 labels ISO 3166-1 holds, read from Orivon's `src/protocols/iso-3166-codes.ts`); and `developerMode`, whether that
 Orivon can load an integration from a folder on the computer (the sync records whether `src/main/unpacked/` exists
-at the commit). Fourteen more fields say what a check needs to refuse as the browser does: `netNeedShape` (the members of a server
-a protocol reaches), `reachClass` (what each type can reach in the browser's own table: `logic`, `egress` or `open`),
+at the commit). Thirteen more fields say what a check needs to refuse as the browser does: `reachClass` (what each type can reach in the browser's own table: `logic`, `egress` or `open`),
 `namespaceLabelPattern` (the label the install plan routes), `unsafeTextPattern` (the characters a text may not hold), `httpsUrlRule` (the longest https: address the manifest reader
-accepts), `searchUrlRule` (the placeholder a search `url` carries once), `endpointOriginRule` (the pattern of a server alone, the record types whose
+accepts), `searchUrlRule` (the placeholder a search `url` carries once and, for an Orivon that holds it to a rule of its own, its longest length and the grammar of a scheme other than https), `endpointOriginRule` (the pattern of a server alone, the record types whose
 `endpoint` must be one and the hosts that may name a port), `supportIssuesRule` (that the root's `support.issues` is held to the https: rule)
 `addressRule` (what the `address` of a score provider and the `feed` of a catalogue may be), `feedRule` (that a feed is read only at the content
 identifier of its file, how a feed file is told, and the browser's words for a refusal), `scoreFilesRule` (the folder, subjects, bucket lengths and hash

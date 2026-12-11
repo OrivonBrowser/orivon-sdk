@@ -35,8 +35,6 @@ export interface CompatEntry {
   manifestShape: { root: ShapeProperty[] }
   /** The keys the manifest reader accepts at each level of `capabilities`, which it refuses the whole manifest for any other of; an entry synced before the field existed says nothing, and the rule that reads it checks nothing. */
   capabilitiesShape?: CapabilityLevel
-  /** The members of a server a protocol reaches; an entry synced before the field existed says nothing. */
-  netNeedShape?: ShapeProperty[]
   reservedTopLevelDomains: string[]
   /** The two-letter labels ISO 3166-1 holds, a country's own; an entry synced before the field existed says nothing. */
   reservedTwoLetterLabels?: string[]

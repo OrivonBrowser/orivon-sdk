@@ -79,11 +79,19 @@ describe('checkManifest', () => {
     expect(data[0]?.what).toContain('move the verdict to score/website/9f.json')
   })
 
+  it('holds a protocol\'s net to nothing of its own: the newest Orivon reads no such member, and its servers are capabilities.net', async () => {
+    const manifest = goodManifest()
+    ;(manifest['integrations'] as Record<string, unknown>[])[0] = { type: 'protocol', id: 'p', name: 'P', schemes: ['web3'], net: 'any' }
+    const found = (await checkManifest(input(manifest))).findings.filter((finding) => finding.what.includes('"net"'))
+    expect(found).toEqual([problem(MANIFEST_PATH, words.unknownField('integrations[0]', 'net'))])
+    expect(REAL.integrationShape.types['protocol']?.map((property) => property.name)).not.toContain('net')
+  })
+
   it('adds the hints of --score-hints only when asked', async () => {
     const manifest = goodManifest()
-    ;(manifest['integrations'] as Record<string, unknown>[])[0] = { type: 'protocol', id: 'p', name: 'P', schemes: ['web3'], net: [{ server: 'rpc.example.org:443', why: 'x' }] }
+    ;(manifest['integrations'] as Record<string, unknown>[])[0] = { type: 'protocol', id: 'p', name: 'P', schemes: ['web3'] }
     expect((await checkManifest(input(manifest))).findings.filter((finding) => finding.level === 'hint')).toEqual([])
-    expect((await checkManifest(input(manifest, true))).findings).toContainEqual(hint(MANIFEST_PATH, words.hintNet('integrations[0]', 'p')))
+    expect((await checkManifest(input(manifest, true))).findings).toContainEqual(hint(MANIFEST_PATH, words.hintMayReach('integrations[0]', 'p', 'protocol')))
   })
 
   it('hints at Level 1 for a listing with no git, and at Level 4 for an entry that only uses codes', async () => {
@@ -142,13 +150,13 @@ describe('check run with --score-hints on what init writes', () => {
     expect((await runCommand(root, {}, 'check')).out).not.toContain(words.HINT_NOT_A_RATING)
   })
 
-  it('hints at Level 3 for an entry that declares a net server, and at Level 4 for one that does not', async () => {
+  it('hints at Level 3 for a protocol, which the browser\'s table says can reach servers, and at Level 4 for a resolver that only uses codes', async () => {
     const manifest = goodManifest()
     const entries = manifest['integrations'] as Record<string, unknown>[]
-    entries.push({ type: 'protocol', id: 'p', name: 'P', schemes: ['web3'], net: [{ server: 'rpc.example.org:443', why: 'x' }] })
+    entries.push({ type: 'protocol', id: 'p', name: 'P', schemes: ['web3'] })
     delete entries[0]?.['uses']
     const found = (await checkManifest({ manifest, site: context(manifest).site, config: CONFIG, entries: TABLE, target: REAL, scoreHints: true })).findings.filter((finding) => finding.level === 'hint')
-    expect(found).toEqual([hint(MANIFEST_PATH, words.hintReachesNothing('integrations[0]', 'acme-names')), hint(MANIFEST_PATH, words.hintNet('integrations[1]', 'p'))])
+    expect(found).toEqual([hint(MANIFEST_PATH, words.hintReachesNothing('integrations[0]', 'acme-names')), hint(MANIFEST_PATH, words.hintMayReach('integrations[1]', 'p', 'protocol'))])
   })
 })
 

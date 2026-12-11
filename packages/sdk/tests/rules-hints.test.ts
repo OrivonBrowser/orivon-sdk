@@ -22,21 +22,10 @@ describe('the hint for what an entry reaches', () => {
     expect(words.hintReachesNothing(AT, 'x')).toBe('integrations[0] (x) reaches no server of its own: it is eligible for Level 4')
   })
 
-  it('says it for a protocol whose net is an empty list, which the browser reads as reaching nothing', () => {
-    expect(entryHints({ type: 'protocol', schemes: ['web3'], net: [] })).toEqual([words.hintReachesNothing(AT, 'x')])
-  })
-
-  it('says Level 3 at most for a protocol that names its servers', () => {
-    expect(entryHints({ type: 'protocol', schemes: ['web3'], net: [{ server: 'rpc.acme.org:443', why: 'x' }] })).toEqual([words.hintNet(AT, 'x')])
-    expect(words.hintNet(AT, 'x')).toContain('Level 3 at most')
-  })
-
-  it('never says Level 4 for a protocol with no net, whose sockets reach any public server', () => {
-    const found = entryHints({ type: 'protocol', schemes: ['web3'] })
-    expect(found).toEqual([words.hintAnyServer(AT, 'x')])
-    expect(found.join(' ')).not.toContain('eligible for Level 4')
-    expect(found.join(' ')).toContain('any public server')
-    expect(found.join(' ')).toContain('Level 3 at most')
+  it('hints a protocol from the browser\'s table, as any other type: it can reach servers of its own, whatever it writes in net', () => {
+    expect(entryHints({ type: 'protocol', schemes: ['web3'] })).toEqual([words.hintMayReach(AT, 'x', 'protocol')])
+    expect(entryHints({ type: 'protocol', schemes: ['web3'], net: [] })).toEqual([words.hintMayReach(AT, 'x', 'protocol')])
+    expect(entryHints({ type: 'protocol', schemes: ['web3'] }).join(' ')).not.toContain('eligible for Level 4')
   })
 
   it('never says Level 4 for a type that reaches the network through the browser or acts as a site does', () => {
@@ -55,8 +44,7 @@ describe('the hint for what an entry reaches', () => {
     }
   })
 
-  it('says nothing of an entry whose net is no list (a problem check already reports) or whose type the target does not know', () => {
-    expect(entryHints({ type: 'protocol', schemes: ['web3'], net: 'any' })).toEqual([])
+  it('says nothing of an entry whose type the target does not know', () => {
     expect(entryHints({ type: 'telepathy' })).toEqual([])
   })
 

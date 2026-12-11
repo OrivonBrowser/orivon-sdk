@@ -51,10 +51,8 @@ The bundle hash is the one `orivon-sdk hash` prints and `pkg-hash` lists. An ins
 
 | `check` finds | The hint says |
 |---|---|
-| A type the browser's table gives no network of its own (a name resolver, a crypto), or a protocol with `"net": []` | Reaches no server of its own: eligible for Level 4 |
-| A protocol that lists `net` servers | A provider rates an integration that reaches servers of its own at Level 3 at most |
-| A protocol with no `net`: its sockets reach any public server | The same cap, and `net` can narrow it |
-| A network node, a tunnel, a data gatherer, or a type that acts as a site does (an extension, a dashboard, a search) | The same cap: `check` cannot tell whether yours relies on a server |
+| A type the browser's table gives no network of its own (a name resolver, a crypto) | Reaches no server of its own: eligible for Level 4 |
+| A network node, a tunnel, a protocol, a data gatherer, or a type that acts as a site does (an extension, a dashboard, a search) | A provider rates one that relies on a server at Level 3 at most: `check` cannot tell whether yours does |
 | A project with no `listing.git` in `orivon.json` | A provider reads the source from it, and an integration with none is rated Level 1 at most |
 
 The Level 1 hint needs `listing.git` to be absent. A placeholder address (`https://example.com/...`, the templates' own) is a warning instead and the hint stays unsaid until you replace it, and `"git": ""` is a problem (`listing.git must be a non-empty string`), never a cap.
@@ -63,7 +61,7 @@ The hints say what the project's official provider documents as capping a level 
 
 ## Aiming for Level 4
 
-- **Reach only through codes.** Declare the codes you call in `uses` (each with a `why`) and, for a protocol, `"net": []`, so the browser stays the only party that touches the network.
+- **Reach only through codes.** Declare the codes you call in `uses` (each with a `why`) and no server in the entry's `capabilities`, so the browser stays the only party that touches the network.
 - **Publish the source and a reproducible build.** A verdict is about exactly the bytes the bundle hash names. Put the source at `listing.git`, tag each release `v<version>`, keep the draft's `reproduce` line, and make `hash` and `pack` of that tag give the CID the Store lists ([publishing.md](publishing.md)).
 - **Keep the integration small.** Write plain JavaScript to be read, with the page runtime copied unchanged: a provider reads what it rates.
 - **Ship every change as a new version.** An update has a new hash, so ask again after each ([versioning.md](versioning.md) says what the SDK tracks for you).

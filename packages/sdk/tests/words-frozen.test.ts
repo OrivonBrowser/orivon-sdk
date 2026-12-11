@@ -31,7 +31,6 @@ describe('the sentences the command line prints', () => {
   })
 
   it('words the long messages of check, pack and listing as they always read', () => {
-    expect(words.hintAnyServer('integrations[0]', 'names')).toBe('integrations[0] (names) declares no net list, so its sockets reach any public server: a provider rates an integration that reaches servers of its own at Level 3 at most; list the servers in net to narrow it')
     expect(words.namespaceEngineFirst('integrations[0].namespace', '.box')).toBe('integrations[0].namespace ".box" is a name that the internet\'s DNS answers: the browser puts a resolver of it below its own engine row, where it is never asked until the person moves it above')
     expect(words.feedStale('integrations[0]', 'ipfs://bafyold', 1, [{ path: 'feed.json', cid: 'bafynew' }])).toBe('integrations[0].feed is "ipfs://bafyold", and feed.json, the feed file of this folder, is ipfs://bafynew, as ipfs add --cid-version 1 prints it: set feed to the one you publish, then run orivon-sdk hash')
     expect(words.listingReproduce('https://github.com/acme/names.git', '1.2.3', 'names', '0.0.0', 'bafycid', 'sha256:ab')).toBe('git clone --branch v1.2.3 https://github.com/acme/names.git names && cd names && npx @orivon/sdk@0.0.0 hash && npx @orivon/sdk@0.0.0 pack  # CID bafycid, pkg-hash sha256:ab')

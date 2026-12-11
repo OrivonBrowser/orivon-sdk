@@ -1367,6 +1367,15 @@ All notable changes to this repository are recorded here. The format follows
   the pages of a tunnel show of its code's words: a `refuse` message quoted for any tunnel, and for a folder loaded for testing
   the words of a thrown error, `the tunnel's code failed; the code said: "<words>"`, cut at 120 characters.
 
+### Removed
+
+- The check of a protocol's `net` list (`rules/net.ts`, its words and tests) and the `--score-hints` lines that read it: Orivon no longer
+  reads `net` on a protocol, whose servers are patterns in the entry's `capabilities.net` as a site's are, and against the synced Orivon a
+  `net` member is an unrecognised field that skips the entry. A protocol is now hinted from the browser's reach table, as every other type
+  is. `@orivon/standards` no longer exports `MAX_NET_NEEDS`, `MAX_NET_SERVER`, `MAX_NET_WHY`, `parseNetServer`, `protocolReachOf` and
+  `ProtocolReach`, the template `protocol` no longer writes `"net": []`, and `docs/types-and-codes.md` and `docs/getting-judged.md` drop
+  what they said of it.
+
 ### Synced from Orivon
 
 - Synced from Orivon at 389060ba5 (no release)

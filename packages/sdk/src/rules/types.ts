@@ -11,7 +11,6 @@ import { definitionRule, kindOf } from './codes.ts'
 import type { EntryContext } from './context.ts'
 import { addressRule, feedRules } from './address.ts'
 import { endpointOriginRule, httpsUrlRule, searchUrlRule } from './https-url.ts'
-import { netRule } from './net.ts'
 
 const NAMESPACE = /^(?:\.[a-z0-9-]{1,63}|\*)$/
 const PROTOCOL_SCHEME = /^[a-z][a-z0-9]{0,30}$/
@@ -108,7 +107,7 @@ export function typeRules (ec: EntryContext): Finding[] {
   switch (ec.type) {
     case 'name-resolution': return [...namespacesRule(ec), ...codesRule(ec)]
     case 'crypto': case 'address-list': case 'network-node': return codesRule(ec)
-    case 'protocol': return [...schemesRule(ec), ...netRule(ec)]
+    case 'protocol': return schemesRule(ec)
     case 'link-scheme': return schemesRule(ec)
     case 'tunnel': return tunnelKindsRule(ec)
     case 'standard': return standardModuleRule(ec)
