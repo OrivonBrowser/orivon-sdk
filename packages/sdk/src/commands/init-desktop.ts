@@ -1,10 +1,12 @@
 // `orivon-sdk init --desktop`: one project that is a Web3site in Orivon and a desktop app in Electron. In a folder that holds no
 // project it writes the framework template (`init-scaffold.ts`) and the desktop shell, and installs once. In a Web3site it adds
 // the shell alone. The shell is the folder `desktop/` of the framework's template: the main file Electron starts, the build
-// settings laid over the project's own Vite configuration, and the part of package.json that names the main file, two scripts
+// settings laid over the project's own Vite configuration, and the part of package.json that names the main file, three scripts
 // and two packages. `orivon.json` gains the `electron` block that names the same main file, so in Orivon it runs in the page
-// and its window is the tab. Nothing the developer wrote changes: a file that is there is kept, a key of package.json that is
-// set is kept, each is named, and `--dry-run` names all of it and writes nothing.
+// and its window is the tab; the script that builds the page, which `build` runs; and the one that serves it through Vite's dev
+// server, which `start` runs, so an edit reaches the open page by Vite's own hot reload. Nothing the developer wrote changes: a
+// file that is there is kept, a key of package.json that is set is kept, each is named, and `--dry-run` names all of it and
+// writes nothing.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Parsed } from '../args.ts'
@@ -34,8 +36,9 @@ const CONFIGS = ['vite.config.js', 'vite.config.mjs', 'vite.config.ts', 'vite.co
 const USUAL_CONFIG = 'vite.config.ts'
 /** The file of the shell that imports the project's configuration, by the start of its name. */
 const SETTINGS = 'vite.desktop.config.'
-/** The script of the shell that builds the page, and the page Vite writes when the project's configuration names no other folder. */
+/** The script of the shell that builds the page, the one that serves it while the developer edits, and the page Vite writes when the project's configuration names no other folder. */
 const BUILD_SCRIPT = 'desktop:build'
+const DEV_SCRIPT = 'desktop:dev'
 const BUILT_PAGE = 'dist/index.html'
 
 /** A project as the desktop app is laid over it: what it holds, or would hold once its template is written. */
@@ -57,6 +60,7 @@ interface Block {
   main: string
   page: string
   build: string
+  start: string
 }
 
 interface Plan {
@@ -116,7 +120,7 @@ function planOf (site: Site, templatesRoot: string): Plan | Finding[] {
   }
   const merged = mergePackage(site.pkg, fragment, {})
   const manager = packageManagerOf(merged.pkg, site.files)
-  const block: Block = { main: fragment['main'], page: BUILT_PAGE, build: runScript(manager, BUILD_SCRIPT) }
+  const block: Block = { main: fragment['main'], page: BUILT_PAGE, build: runScript(manager, BUILD_SCRIPT), start: runScript(manager, DEV_SCRIPT) }
   const projectText = `${JSON.stringify({ ...site.raw, electron: block }, null, indentOf(site.rawText))}\n`
   const refused = parseProjectText(projectText).findings.filter((finding) => finding.level === 'problem')
   if (refused.length > 0) return refused

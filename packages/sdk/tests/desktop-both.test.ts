@@ -3,7 +3,9 @@
 // the Web3site in `dist-orivon/`. In Orivon the page is opened in the DOM the shim tests its own boot in, behind the boot, as
 // `electron-runs.test.ts` opens the toy app: the main file of the shell runs first and its window is the tab. On the desktop the
 // page is opened from its file in a Node process of its own (`desktop-window.ts`), with a `require` that answers Node's own
-// modules. No Electron is started: what only Electron can show is left to a run on a desktop.
+// modules. Under `start` the page is served by its own dev server (`desktop:dev`, which `orivon.json` names as `electron.start`),
+// held behind the boot, and an edit of a component reaches it by Vite's hot reload. No Electron is started: what only Electron can
+// show is left to a run on a desktop.
 //
 // It runs where the environment names a built shim with its packages installed (`ORIVON_SHIM_ROOT`) and a `node_modules` that
 // holds Vite and the framework (`ORIVON_SDK_FIXTURE_MODULES`), and is skipped elsewhere. The entry of each project mounts the
@@ -15,6 +17,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readPageFrom } from '../../../scripts/docs-page-extract.ts'
+import { HELD_TYPE } from '../src/electron/page-hold.ts'
+import { TEMPLATES_ROOT } from '../src/scaffold.ts'
+import * as words from '../src/words.ts'
 import { FIXTURE_MODULES_VARIABLE, withNodeEnv } from './adapter-support.ts'
 import { run, temporary } from './bundle-support.ts'
 import { start } from './dev-site-support.ts'
@@ -201,6 +206,60 @@ async function inOrivon (dir: string): Promise<{ held: Held, picks: unknown[], c
   return { held, picks, copied, stopped }
 }
 
+/** What stands for Vite's client in a page run here: it opens no socket, and the modules it serves get no hot context. */
+const NO_CLIENT = 'export const createHotContext = () => undefined\nexport const injectQuery = (url) => url\nexport const updateStyle = () => {}\nexport const removeStyle = () => {}\n'
+
+/**
+ * The module served at `entry` through `start` at `at`, with every module it imports as `start` serves it, joined into one script:
+ * this DOM loads no module graph, and a browser would load the same modules one by one.
+ */
+async function servedScript (at: string, entry: string): Promise<string> {
+  const esbuild = await import('esbuild-wasm')
+  const served: import('esbuild-wasm').Plugin = {
+    name: 'served-by-start',
+    setup (build) {
+      build.onResolve({ filter: /.*/ }, (args) => ({ path: new URL(args.path, args.importer === '' ? `${at}/` : args.importer).href, namespace: 'served' }))
+      build.onLoad({ filter: /.*/, namespace: 'served' }, async (args) => {
+        if (new URL(args.path).pathname === '/@vite/client') return { contents: NO_CLIENT, loader: 'js' }
+        const answer = await fetch(args.path)
+        if (!answer.ok) throw new Error(`${args.path} answered ${String(answer.status)}`)
+        return { contents: await answer.text(), loader: 'js' }
+      })
+    }
+  }
+  const built = await esbuild.build({ entryPoints: [`${at}${entry}`], bundle: true, write: false, format: 'iife', logLevel: 'silent', plugins: [served] })
+  return built.outputFiles[0]?.text ?? ''
+}
+
+/** The Web3site `start` serves at `at` opened in a tab, as `inOrivon` opens a built one: the page, the boot, and each held script as it serves them. */
+async function inOrivonServed (at: string): Promise<{ held: Held, stopped: () => string | undefined, errors: string[] }> {
+  const { openPage } = await import(pathToFileURL(HELD_PAGE).href) as { openPage: OpenPage }
+  const text = async (path: string): Promise<string> => (await fetch(`${at}/${path}`)).text()
+  const html = await text('')
+  const boot = /<script src="(orivon-electron\/boot\.[0-9a-f]{8}\.js)"><\/script>/.exec(html)?.[1] ?? ''
+  const bootText = await text(boot)
+  const config = JSON.parse(/\n__orivonElectronBoot\((\{.*\})\)\n$/.exec(bootText)?.[1] ?? '{}') as { runtime: string, main: { url: string } }
+  const files: Record<string, string> = { [config.runtime]: `${await text(config.runtime)}\n${IN_MEMORY}`, [config.main.url]: await text(config.main.url) }
+  for (const [, src] of html.matchAll(/<script type="orivon\/held" data-orivon-type="module" src="([^"]+)"><\/script>/g)) {
+    const path = new URL(src as string, 'http://site.test/index.html').pathname
+    files[path.slice(1)] = path === '/@vite/client' ? '' : await servedScript(at, path)
+  }
+  const held = await openPage({ html, files, url: 'http://site.test/index.html' })
+  opened.push(held)
+  held.global.orivon = tabOrivon(JSON.parse(await text('.well-known/orivon.json')), 'http://site.test', [])
+  held.global.process = tabProcess()
+  held.view.global = held.view
+  // The development build of React marks its renders with console.timeStamp, which a browser has and this DOM does not.
+  Object.defineProperty(held.view.console, 'timeStamp', { configurable: true, value: () => undefined })
+  // What a script of the page throws, as the window is told of it: the page stops there, and the test says why.
+  const errors: string[] = []
+  ;(held.view as unknown as EventTarget).addEventListener('error', (event) => { const { error, message } = event as ErrorEvent; errors.push(error instanceof Error ? error.stack ?? error.message : String(message)) })
+  held.view.eval(bootText)
+  held.parsed()
+  held.loaded()
+  return { held, errors, stopped: () => held.document.querySelector('[data-orivon-electron-overlay]')?.textContent ?? undefined }
+}
+
 /** The page of `dir` opened as the desktop app opens it, in a Node process whose folder is `cwd`; what it printed. */
 function onDesktop (dir: string, example: 'node' | 'electron', cwd: string, picked = ''): Record<string, unknown> {
   const ran = spawnSync(process.execPath, [WINDOW, SHIM, join(dir, 'dist'), example, picked], { cwd, encoding: 'utf8', timeout: 60_000, env: { PATH: dirname(process.execPath) } })
@@ -285,7 +344,7 @@ describe('a project init --desktop wrote, built once', () => {
     expect(desktop['asked']).toEqual(expect.arrayContaining(['electron', '@electron/remote', 'node:fs/promises']))
   })
 
-  it('starts as a Web3site too: start builds the page with the same settings and serves it behind the boot', async (context) => {
+  it('starts as a Web3site through the page\'s own dev server: held behind the boot, its Node modules asked of the runtime, and an edit of a component reaching the page by Vite\'s hot reload', async (context) => {
     const why = unable(FRAMEWORKS.react)
     if (why !== undefined) context.skip(why)
     const dir = await projectOf('react', await exampleOf('NodeModules', 'react'))
@@ -295,13 +354,58 @@ describe('a project init --desktop wrote, built once', () => {
       return running
     })
     expect(started.out.find((line) => line.startsWith('Web3site ready')), started.out.join('\n')).toBe(`Web3site ready: open http://127.0.0.1:${String(started.port)} in Orivon`)
+    expect(started.out, 'start runs the dev server orivon.json names, and no build of the page').toContain(words.buildRunning('npm run desktop:dev'))
     const at = `http://127.0.0.1:${String(started.port)}`
-    const page = await (await fetch(`${at}/`)).text()
-    expect(page).toMatch(/<script src="orivon-electron\/boot\.[0-9a-f]{8}\.js"><\/script>/)
-    const held = /<script type="orivon\/held"[^>]* src="\.\/([^"]+)"/.exec(page)?.[1]
-    expect(held, 'the page waits for the main file, its one script held').toBeDefined()
-    const script = await (await fetch(`${at}/${held as string}`)).text()
-    expect(script.includes('__orivonElectron?.runtime ?? globalThis).require('), 'the script asks for its modules when the page runs').toBe(true)
+    const text = async (path: string): Promise<string> => (await fetch(`${at}${path}`)).text()
+    const page = await text('/')
+    const boot = /<script src="(orivon-electron\/boot\.[0-9a-f]{8}\.js)"><\/script>/.exec(page)?.[1]
+    expect(boot, page).toBeDefined()
+    // The page Vite serves waits behind the boot, its client and its entry held until the main file has run.
+    for (const held of ['/@vite/client', '/src/main.tsx']) {
+      const tag = `<script type="${HELD_TYPE}" data-orivon-type="module" src="${held}"></script>`
+      expect(page, held).toContain(tag)
+      expect(page.indexOf(boot as string), held).toBeLessThan(page.indexOf(tag))
+    }
+    // What the component imports of Node is the module the built page bundles: it asks the runtime the boot loads, by the name the component wrote.
+    const component = await text('/src/App.tsx')
+    const http = /from "(\/@id\/__x00__orivon-desktop:node:http)"/.exec(component)?.[1]
+    expect(http, 'node:http is the module that asks for it when the page runs').toBeDefined()
+    expect(component).toMatch(/from "\/@id\/__x00__orivon-desktop:node:fs\/promises"/)
+    expect(await text(http as string)).toContain('load("node:http")')
+    expect(await text('/@id/__x00__orivon-desktop')).toContain('(globalThis.__orivonElectron?.runtime ?? globalThis).require(name)')
+    expect(JSON.parse(await text('/.well-known/orivon.json')).capabilities?.net, 'the port of the example is declared, read from the source').toEqual({ tcp: { listen: { local: ['8080'] } } })
+    // The page as start serves it, run behind the boot: the main file first, then the example, whose server listens.
+    const { held, stopped, errors } = await inOrivonServed(at)
+    await until('the page to show the address of its server, or the boot to say why it stopped', () => held.document.querySelector('#root a') !== null || stopped() !== undefined || errors.length > 0)
+    expect([stopped(), errors], held.requested.join(' ')).toEqual([undefined, []])
+    expect(held.view.listening).toEqual([[8080, '127.0.0.1', 'function']])
+    expect(held.document.querySelector('#root a').textContent).toBe('http://127.0.0.1:8080')
+    expect(held.document.documentElement.dataset.orivon, 'isOrivon() in Orivon').toBe('true')
+
+    const socket = new WebSocket(`ws://127.0.0.1:${String(started.port)}/`, 'vite-hmr')
+    const messages: string[] = []
+    socket.addEventListener('message', (event) => { messages.push(String(event.data)) })
+    await new Promise<void>((resolve, reject) => {
+      socket.addEventListener('open', () => { resolve() })
+      socket.addEventListener('error', () => { reject(new Error('the hot reload socket did not open through start')) })
+    })
+    try {
+      const said = started.out.length
+      writeFileSync(join(dir, 'src/App.tsx'), readFileSync(join(dir, 'src/App.tsx'), 'utf8').replace('to read your note.', 'to read your note, edited.'))
+      await until('Vite to send the edit through start', () => messages.some((message) => /"type":"(?:update|full-reload)"/.test(message)))
+      const sent = messages.map((message) => JSON.parse(message) as { type: string, updates?: { type: string, path: string }[] })
+      expect(sent.filter((message) => message.type === 'full-reload'), 'the page is not reloaded').toEqual([])
+      expect(sent.find((message) => message.type === 'update')?.updates).toEqual([expect.objectContaining({ type: 'js-update', path: '/src/App.tsx' })])
+      expect(await text('/src/App.tsx')).toContain('to read your note, edited.')
+      expect(started.out.slice(said).filter((line) => line === words.electronStartChanged || line === words.electronChanged), 'nothing of the app is made again').toEqual([])
+    } finally {
+      socket.close()
+    }
+    expect(existsSync(join(dir, 'dist')), 'the desktop build is not run under start').toBe(false)
+    // The desktop app starts as before: from the main file init wrote, which loads the page desktop:build writes.
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { main: string, scripts: Record<string, string> }
+    expect([pkg.main, pkg.scripts['desktop'], pkg.scripts['desktop:build']]).toEqual(['main.cjs', 'electron .', 'vite build --config vite.desktop.config.ts'])
+    expect(readFileSync(join(dir, 'main.cjs'), 'utf8')).toBe(readFileSync(join(TEMPLATES_ROOT, 'web3site-react/desktop/main.cjs'), 'utf8'))
     expect(await started.stop()).toBe(0)
   })
 })

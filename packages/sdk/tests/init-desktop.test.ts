@@ -15,8 +15,8 @@ import { temporary } from './bundle-support.ts'
 
 const TS_FILES = ['.gitignore', 'index.html', 'orivon.json', 'package.json', 'src/App.tsx', 'src/main.tsx', 'tsconfig.json', 'vite.config.ts']
 const SHELL = ['main.cjs', 'vite.desktop.config.ts']
-const BLOCK = { main: 'main.cjs', page: 'dist/index.html', build: 'npm run desktop:build' }
-const ADDED = ['main', 'scripts.desktop', 'scripts.desktop:build', 'dependencies.@electron/remote', 'devDependencies.electron']
+const BLOCK = { main: 'main.cjs', page: 'dist/index.html', build: 'npm run desktop:build', start: 'npm run desktop:dev' }
+const ADDED = ['main', 'scripts.desktop', 'scripts.desktop:build', 'scripts.desktop:dev', 'dependencies.@electron/remote', 'devDependencies.electron']
 
 interface Result {
   code: number
@@ -74,7 +74,7 @@ describe('init --desktop in a folder that holds no project', () => {
     const pkg = json(root, 'package.json') as ReturnType<typeof fragment>
     const shell = fragment('web3site-react')
     expect(pkg.main).toBe('main.cjs')
-    expect(pkg.scripts).toEqual({ start: 'orivon-sdk start', build: 'orivon-sdk build', desktop: 'electron .', 'desktop:build': 'vite build --config vite.desktop.config.ts' })
+    expect(pkg.scripts).toEqual({ start: 'orivon-sdk start', build: 'orivon-sdk build', desktop: 'electron .', 'desktop:build': 'vite build --config vite.desktop.config.ts', 'desktop:dev': 'vite --config vite.desktop.config.ts' })
     expect(pkg.devDependencies['electron']).toBe(shell.devDependencies['electron'])
     expect(pkg.dependencies['@electron/remote']).toBe(shell.dependencies['@electron/remote'])
     expect(json(root, 'orivon.json')).toEqual({ framework: 'react', electron: BLOCK })
@@ -102,6 +102,7 @@ describe('init --desktop in a folder that holds no project', () => {
       expect(Object.keys(snapshot(root)), framework).toEqual(expect.arrayContaining(['main.cjs', config]))
       expect(json(root, 'orivon.json'), framework).toEqual({ framework, electron: BLOCK })
       expect((json(root, 'package.json')['scripts'] as Record<string, string>)['desktop:build'], framework).toBe(`vite build --config ${config}`)
+      expect((json(root, 'package.json')['scripts'] as Record<string, string>)['desktop:dev'], framework).toBe(`vite --config ${config}`)
     }
   })
 
@@ -238,7 +239,7 @@ describe('init --desktop in a Web3site', () => {
     writeFileSync(join(root, 'pnpm-lock.yaml'), '')
     const ran = await init(root, ['--desktop'])
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect((json(root, 'orivon.json')['electron'] as Record<string, string>)['build']).toBe('pnpm run desktop:build')
+    expect(json(root, 'orivon.json')['electron']).toMatchObject({ build: 'pnpm run desktop:build', start: 'pnpm run desktop:dev' })
     expect(ran.out.slice(-4)).toEqual(words.initDesktopNext('pnpm install', 'pnpm'))
   })
 
