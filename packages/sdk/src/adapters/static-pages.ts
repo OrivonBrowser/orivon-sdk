@@ -1,7 +1,8 @@
 // A folder of pages made ready to serve or to pack: each file copied as it is, and each script of a page that loads a Node
 // module, `electron` or calls `require()` bundled by the SDK's own bundler into a file beside it, with the page's tag pointed
-// at that file; outside an Electron app, the script files a bundle replaced are not copied (`static-few.ts`). One pass brings
-// the output folder to what the pages folder holds now and writes only what changed, so `start` runs it again after every edit.
+// at that file; outside an Electron app, the script files a bundle replaced are not copied, and in one, the files of its desktop
+// side (`static-few.ts`). One pass brings the output folder to what the pages folder holds now and writes only what changed, so
+// `start` runs it again after every edit.
 import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -22,7 +23,7 @@ import { FRAMEWORKS } from '../frameworks.ts'
 import type { Project } from '../project.ts'
 import { DEFAULTS, STATE_FOLDER } from '../project-settings.ts'
 import * as words from '../words.ts'
-import { bundledSources } from './static-few.ts'
+import { bundledSources, unnamedFiles } from './static-few.ts'
 import { scriptScan, stampOf } from './static-scan.ts'
 import type { AdapterContext } from './types.ts'
 
@@ -92,8 +93,12 @@ export interface Pages {
 /** How the scripts of the pages are bundled where it is not as a page of its own is: the pages of an Electron app share the app's one runtime. */
 export type PageBundles = Partial<Pick<OwnBundleInput, 'shimModules' | 'dirname' | 'define'>>
 
-/** The pages of `dir`, made ready in `out`, which is emptied by the first pass. */
-export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles: PageBundles = {}): Pages {
+/**
+ * The pages of `dir`, made ready in `out`, which is emptied by the first pass. `desktop`, for the pages of an Electron app, answers
+ * at each pass which files of the folder are its desktop side (by absolute path): each is left out where no page names, imports or
+ * writes it.
+ */
+export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles: PageBundles = {}, desktop?: () => (file: string) => boolean): Pages {
   const { project } = ctx
   const own = new Set(relative(project.dir, dir) === '' ? [...PROJECT_FILES, project.settings.out, DEFAULTS.electronOut, STATE_FOLDER] : [])
   const scan = scriptScan(new Set(DEPENDENCY_LISTS.flatMap((name) => {
@@ -263,8 +268,12 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
       if (text !== undefined) texts.set(file.relative, text)
     }
     for (const key of [...kept.keys()]) if (!jobs.has(key)) kept.delete(key)
-    // An Electron app's pages keep every file: the app may read one by its path as it runs.
-    const left = project.settings.electron === undefined ? bundledSources(listed, texts, new Set((await Promise.all(jobs.values())).flatMap((result) => result?.inputs ?? [])), fileIn) : new Set<string>()
+    // An Electron app's pages keep every file but its desktop side's: the app may read one by its path as it runs.
+    const inputs = async (): Promise<Set<string>> => new Set((await Promise.all(jobs.values())).flatMap((result) => result?.inputs ?? []))
+    const ofDesktop = desktop?.()
+    const left = project.settings.electron === undefined
+      ? bundledSources(listed, texts, await inputs(), fileIn)
+      : ofDesktop === undefined ? new Set<string>() : unnamedFiles(listed, texts, (file) => ofDesktop(file.absolute), fileIn, { written: true })
     for (const output of outputs) {
       if (wrote.get(output) !== 'bundle') changed.push(output)
       wrote.set(output, 'bundle')

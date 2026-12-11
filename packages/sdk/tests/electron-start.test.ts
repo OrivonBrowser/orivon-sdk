@@ -53,6 +53,7 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter starts, with a shim that has 
     expect((await fetch(`${upstream}/${config.main.url}`)).status).toBe(200)
     expect((await fetch(`${upstream}/${config.runtime}`)).status).toBe(200)
     expect(existsSync(join(project.stateDir, 'start/index.html'))).toBe(true)
+    expect(['main.js', 'preload.js'].filter((file) => existsSync(join(project.stateDir, 'start', file))), 'the sources of the bundles are not served').toEqual([])
     expect(readFileSync(join(project.dir, 'index.html'), 'utf8'), 'the page of the project is as its author wrote it').toBe(readFileSync(join(TOY, 'index.html'), 'utf8'))
   })
 

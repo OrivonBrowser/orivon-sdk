@@ -558,6 +558,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The site of an Electron app no longer carries its desktop side as plain files: what `electron.main`, `preload`, `processes` and `files` name,
+  the project's own files they import (as detection's crawl reads them) and the file the `main` of `package.json` names are left out of the
+  folder of its pages under `build` and `start`, unless a page names one, a script the site ships imports one, or a page, style sheet or script
+  of the site writes its path. Each already reaches the tab as a bundle of `orivon-electron/` or a packed file. A page `electron.page` lists
+  is always kept.
 - In a project that installs `orivon-sdk`, the global `orivon` is typed `Orivon`, not `Orivon | undefined`, bare, on `window` and on
   `globalThis`, so the examples of the Orivon functions page type-check as written. `@orivon/contracts` gains the empty interface
   `OrivonPresence`, which `orivon-sdk/globals` fills; a program that imports only `@orivon/contracts` still reads `orivon` as possibly
