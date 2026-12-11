@@ -475,6 +475,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The template `component-rust` carries the synced world (`wit/orivon-integration.wit`): `integration` now imports `answer` (`prove`,
+  `unavailable`), a call's context carries `proof`, `partition` and `site-id`, `uses` has `call-with`, and two worlds add `forgetting` and
+  `clearing`. Its site's bundle hash is unchanged.
 - The test host of `@orivon/integration` gives the page every member of the synced host contract: `condition` (its reports, kept under
   the browser's rules and read as `conditions`), `refusal`, `limit`, `unavailable` and `unsent` (the error the asker is answered with, and
   its words as `<name>: <words>`), `onForget` (run by the new `forget()`), `secrets` (sealed under a key of the host alone, granted when the
