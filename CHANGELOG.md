@@ -16,7 +16,8 @@ All notable changes to this repository are recorded here. The format follows
   Vite plugin takes `orivon({ desktop: true })`: an import of a Node built-in or of `electron` becomes a module that asks for the real one when the
   page runs, of Electron's `require` on the desktop and of the shim's runtime in Orivon, so one build of the page runs in both. Next.js is refused by
   name. `docs/site-desktop.md` is the page (tests in `init-desktop.test.ts`, `vite-desktop.test.ts` and `desktop-both.test.ts`, which builds the two
-  examples of the Web3sites page once and runs them both ways with no Electron started).
+  examples of the Web3sites page once and runs them both ways with no Electron started). `npm run smoke` takes each Vite template through
+  `init --desktop` as well, with the first example as its page: one build in `dist/` and in the site, and the example's port still declared.
 - `window.orivon` is typed with the five members the synced Orivon adds: `getStandards()`, `resolve(domain)` (records of `ResolvedRecord`),
   `askCrypto()`, `askAddress(standards)` and `askAddresses(standards)` (addresses as `SharedAddress`). Detection gives `orivon.getStandards()`
   the `integrations.list` row and the page's `fetch()` of an `ipfs://` or `ipns://` address the `fetch` row, as the browser holds them; the

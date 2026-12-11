@@ -57,8 +57,8 @@ Electron too. `init` without `--desktop` writes none of it.
 | `electron` | 44.9.3 | The Electron the shim's table of functions follows, so the page reads one version in Orivon and on the desktop |
 | `@electron/remote` | 2.1.4 | How a page reaches `dialog`, `clipboard` and the other modules Electron 44 keeps for the main process. The desktop app needs it when it runs, so a packager must keep it |
 
-The smoke of this template builds no desktop app and starts no Electron. `docs/site-desktop.md` of the SDK says what the shell
-does and what it does not.
+The smoke of this template then adds the shell with `init --desktop` and builds the page and the site again. It starts no
+Electron. `docs/site-desktop.md` of the SDK says what the shell does and what it does not.
 
 ## Licence
 

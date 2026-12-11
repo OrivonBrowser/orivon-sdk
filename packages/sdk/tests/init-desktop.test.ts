@@ -4,9 +4,11 @@
 import { chmodSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { firstExampleFinds, firstExampleOf } from '../../../scripts/smoke-web3site.ts'
+import { detect } from '../src/detect/index.ts'
 import { main } from '../src/main.ts'
 import type { Io } from '../src/main.ts'
-import { parseProjectText } from '../src/project.ts'
+import { loadProject, parseProjectText } from '../src/project.ts'
 import { TEMPLATES_ROOT } from '../src/scaffold.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
@@ -143,6 +145,18 @@ describe('init --desktop in a Web3site', () => {
       words.initDesktopIgnored(['dist-orivon'], false),
       ...words.initDesktopNext('npm install', 'npm')
     ])
+  })
+
+  it('leaves the permissions read from the source: the server of the first example is found in a project that has the shell', async () => {
+    const root = await web3site()
+    expect((await init(root, ['--desktop'])).code).toBe(0)
+    const example = await firstExampleOf('react', 'ts') ?? ''
+    writeFileSync(join(root, 'src/App.tsx'), `${example}\n`)
+    const { project } = loadProject(root)
+    if (project === undefined) throw new Error('the project init --desktop wrote does not load')
+    const found = (await detect(project)).rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)
+    // The page is built with each Node module asked for when it runs, so the built script names none: the source is what is read.
+    expect(found).toEqual(firstExampleFinds('src/App.tsx', example))
   })
 
   it('names with --dry-run each file and each key it would write, and writes nothing', async () => {

@@ -11,7 +11,9 @@ A contribution to this repository is one of four things:
 
 `npm run smoke` takes every template through the path a developer takes: `init` with the default answers, then `check`,
 `test`, `hash --check`, `pack` and `listing`, then the project's own test. It compares the packed CID with `smoke.cid` in the
-template's `template.json`; a template that changes on purpose changes its CID, and you freeze the new one there.
+template's `template.json`; a template that changes on purpose changes its CID, and you freeze the new one there. A
+template that holds a desktop shell is then built again after `init --desktop`, with a row of its own. No Electron is
+started for it, and no CID is frozen: that site holds the shim's runtime, which changes with the shim.
 
 ## Making a change
 
