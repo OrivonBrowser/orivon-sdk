@@ -118,8 +118,8 @@ export const initDesktopFilesKept = (files: readonly string[], dry: boolean): st
 export const initDesktopPackage = (keys: readonly string[], dry: boolean): string => `${did(dry, 'added', 'add')} to package.json: ${keys.join(', ')}`
 export const initDesktopPackageKept = (keys: readonly string[], dry: boolean): string => `${did(dry, 'kept', 'keep')} in package.json, where the desktop app has another value: ${keys.join(', ')}`
 export const initDesktopMainKept = (own: string, shell: string): string => `package.json names ${shown(own)} as its main, which is the file Electron starts: name ${shell} there to start the desktop app from the file init wrote`
-/** The `electron` block init adds to orivon.json: the main file, the built page, and the command that builds it. */
-export const initDesktopBlock = (block: { main: string, page: string, build: string }, dry: boolean): string => `${did(dry, 'added', 'add')} to orivon.json: electron (${block.main} runs first, in the page; ${block.build} writes the page, ${block.page})`
+/** The `electron` block init adds to orivon.json: the main file, the built page, the command that builds it, and the one that serves it while the developer edits. */
+export const initDesktopBlock = (block: { main: string, page: string, build: string, start: string }, dry: boolean): string => `${did(dry, 'added', 'add')} to orivon.json: electron (${block.main} runs first, in the page; ${block.build} writes the page, ${block.page}; ${block.start} serves it while you edit)`
 export const initDesktopIgnored = (folders: readonly string[], dry: boolean): string => `${did(dry, 'added', 'add')} ${folders.map((folder) => `${folder}/`).join(' and ')} to .gitignore`
 export const initDesktopInstall = (command: string): string => `would run ${command}`
 /** What to run next: `install` is the command that installs the two packages, left out once init ran it. */

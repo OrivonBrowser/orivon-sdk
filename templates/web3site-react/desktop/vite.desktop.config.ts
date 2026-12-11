@@ -1,5 +1,6 @@
 // The build of the page for both places it runs in. `desktop:build` writes it to dist/: the desktop app loads it from that
-// file, and `orivon-sdk build` makes the Web3site from it. It is the project's own configuration with two settings laid over it.
+// file, and `orivon-sdk build` makes the Web3site from it. `desktop:dev` serves the same page while you edit, which `orivon-sdk
+// start` runs. It is the project's own configuration with two settings laid over it.
 import { defineConfig, mergeConfig } from 'vite'
 import { orivon } from 'orivon-sdk/vite'
 import config from './vite.config.ts'
