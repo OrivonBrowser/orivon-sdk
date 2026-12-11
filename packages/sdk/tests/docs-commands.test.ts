@@ -166,10 +166,11 @@ describe('packages/sdk/README.md', () => {
     }
   })
 
-  it('names, in its Layout, every folder of src/, and the page of the exit codes is the command line page', () => {
+  it('names, in its Layout, every folder of src/, and sends the exit codes and init --desktop to the pages that hold them', () => {
     const layout = section(page, 'Layout')
     for (const folder of readdirSync(join(ROOT, 'packages/sdk/src'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)) expect(layout, folder).toContain(`\`src/${folder}/`)
     expect(page).toContain('[cli.md](../../docs/cli.md#exit-codes)')
+    expect(page).toContain('| `init --desktop [--framework <name>] [--lang <ts\\|js>] [--dry-run] [--yes]` | A desktop app beside the Web3site ([site-desktop.md](../../docs/site-desktop.md)). |')
     expect(hasHeading('docs/cli.md', 'exit-codes')).toBe(true)
   })
 

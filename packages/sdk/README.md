@@ -20,16 +20,17 @@ way of running the command goes through, says so in one line and exits 1 on an o
 
 | Command | What it does |
 |---|---|
-| `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template: [cli.md](../../docs/cli.md#init), [templates.md](../../docs/templates.md#what-init-writes). |
+| `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template ([templates.md](../../docs/templates.md#what-init-writes)). |
 | `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [site-init.md](../../docs/site-init.md#init-in-a-project). |
 | `init [--framework <name>] [--lang <ts\|js>] [--yes]` | A new Web3site where there is no project ([site-init.md](../../docs/site-init.md#init-in-a-new-folder)). |
+| `init --desktop [--framework <name>] [--lang <ts\|js>] [--dry-run] [--yes]` | A desktop app beside the Web3site ([site-desktop.md](../../docs/site-desktop.md)). |
 | `build [--no-run] [--config <path>]` | Makes the site from the project's `build.command`, fits its pages and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser does and says what it refuses ([commands.md](commands.md#check)). |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
-| `hash [--check] [--config <path>]` | Declares the bundle: writes `assets[]` and `.well-known/orivon-ddoc.json`, prints the bundle hash; `--check` writes nothing and fails when either is stale ([commands.md](commands.md#hash)). |
+| `hash [--check] [--config <path>]` | Declares the bundle: writes `assets[]` and the ddoc, prints the bundle hash; `--check` writes nothing and fails when either is stale ([commands.md](commands.md#hash)). |
 | `pack [--kubo] [--config <path>]` | Writes the site folder as a CAR file and prints its CID and the package hash ([commands.md](commands.md#pack)). |
 | `test [--live] [--code <CODE>] [--entry <id>] [--config <path>]` | Runs the official vectors of each code a page-hosted integration declares ([commands.md](commands.md#test)). |
-| `start [--no-watch] [--recipe] [--no-run] [--config <path>]` | Keeps the bundle hash fresh and says where to load the folder in Orivon; with a `build`, runs your dev server behind a proxy ([cli.md](../../docs/cli.md#dev), [site-dev.md](../../docs/site-dev.md)). |
+| `start [--no-watch] [--recipe] [--no-run] [--config <path>]` | Keeps the bundle hash fresh and says where to load the folder in Orivon; with a `build`, runs your dev server behind a proxy ([site-dev.md](../../docs/site-dev.md)). |
 | `dev [--no-watch] [--recipe] [--no-run] [--config <path>]` | The older name for `start`: the same command. |
 | `preview [--port <n>] [--quiet] [--config <path>]` | Serves the site folder on 127.0.0.1 and answers each path the way Orivon answers an installed site ([cli-site.md](../../docs/cli-site.md#preview)). |
 | `listing [--interactions-id <n>] [--config <path>]` | Writes the Store listing draft and says whether the Store's own reader accepts it ([commands.md](commands.md#listing)). |
@@ -38,7 +39,7 @@ way of running the command goes through, says so in one line and exits 1 on an o
 
 ### Exit codes
 
-0 nothing found (a warning or a hint does not change it), 1 at least one problem was found, 2 the command line was wrong. [cli.md](../../docs/cli.md#exit-codes) says what each includes.
+0 nothing found, 1 at least one problem was found, 2 the command line was wrong. [cli.md](../../docs/cli.md#exit-codes) says what each includes.
 
 ## The project file
 
@@ -56,7 +57,7 @@ holds it. The file and each key are optional. Folders it names are relative to i
 |---|---|
 | `site` | The folder holding `.well-known/orivon.json`, for a site with no build. |
 | `out` | Where `build` writes the site: `dist`, or `dist-orivon` with `electron`. `.orivon/` holds the record and what `pack` writes. |
-| `orivon` | Optional. What `check` targets by default: a commit prefix of 7 digits or more that the compatibility table lists, or a release version. Default the newest entry. A name it lacks: [versioning.md](../../docs/versioning.md#the-compatibility-table). |
+| `orivon` | Optional. What `check` targets by default: a commit prefix of 7 digits or more that the compatibility table lists, or a release version. Default the newest entry ([versioning.md](../../docs/versioning.md#the-compatibility-table)). |
 | `listing` | The publisher's fields: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is held to [the table in `docs/cli.md`](../../docs/cli.md#the-project-file). |
 | `build`, `start`, `port`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
 | `framework`, `detectPermissions`, `identifyAsElectron`, `electron` | Read and checked (`src/project-settings.ts`). |
@@ -88,7 +89,7 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 
 | File | Holds |
 |---|---|
-| `bin/orivon-sdk.js`, `bin/node-version.js` | the command `orivon-sdk`, in plain JavaScript so any Node reads it: refuses a Node older than the package's `engines` in one line, then loads `src/cli.ts` (`dist/src/cli.js` in a published package) |
+| `bin/orivon-sdk.js`, `bin/node-version.js` | the command `orivon-sdk`, in plain JavaScript so any Node reads it, which refuses an older Node as the top of this page says and loads `src/cli.ts` (`dist/src/cli.js` in a published package) |
 | `src/cli.ts` | the executable the file above loads: ends a closed pipe quietly, then calls `main` |
 | `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the command registry, dispatch, the argument parser and the questions put to a terminal or a pipe |
 | `src/words.ts`, `src/words/` | every sentence the command prints, so none is written twice: `words.ts` re-exports the files of `words/`, one for each family of sentences |

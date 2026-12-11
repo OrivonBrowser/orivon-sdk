@@ -16,8 +16,8 @@ In a folder that holds no project, `init --desktop` writes a new Web3site in Rea
 |---|---|
 | `main.cjs` | The main process: one window, which loads the built page `dist/index.html`. Electron starts from it. In Orivon the same file runs in the page, before the page's own code, and its window is the tab |
 | `vite.desktop.config.ts` | The build settings: the project's own `vite.config.ts` with `base: './'` and `orivon({ desktop: true })` laid over it. `.js` beside a JavaScript configuration |
-| `package.json` | `"main": "main.cjs"`, the scripts `desktop` (`electron .`) and `desktop:build` (`vite build --config vite.desktop.config.ts`), `electron` in `devDependencies` and `@electron/remote` in `dependencies`, each at one exact version |
-| `orivon.json` | The `electron` block: `main`, the built `page`, and `build`, the command that runs `desktop:build` |
+| `package.json` | `"main": "main.cjs"`, the scripts `desktop` (`electron .`), `desktop:build` (`vite build --config vite.desktop.config.ts`) and `desktop:dev` (`vite --config vite.desktop.config.ts`), `electron` in `devDependencies` and `@electron/remote` in `dependencies`, each at one exact version |
+| `orivon.json` | The `electron` block: `main`, the built `page`, `build`, the command that runs `desktop:build`, and `start`, the command that runs `desktop:dev` |
 | `.gitignore` | `dist-orivon/`, when the project has the file and it does not name the folder |
 
 It changes nothing a developer wrote. A file that is already there is kept, a key of `package.json` that is already set keeps its value, and each is named in what `init` prints. A `"main"` of your own is kept too: Electron then starts from your file, and `init` says to name `main.cjs` there. With an `electron` block already in `orivon.json` it has nothing to add. `init` installs nothing in a project that exists: it prints the install to run.
@@ -28,7 +28,8 @@ It changes nothing a developer wrote. A file that is already there is kept, a ke
   "electron": {
     "main": "main.cjs",
     "page": "dist/index.html",
-    "build": "npm run desktop:build"
+    "build": "npm run desktop:build",
+    "start": "npm run desktop:dev"
   }
 }
 ```
@@ -39,14 +40,15 @@ It changes nothing a developer wrote. A file that is already there is kept, a ke
 
 ```
 npm run desktop:build     the page, once, into dist/
+npm run desktop:dev       the page, served by Vite while you edit
 npm run desktop           the desktop app: Electron loads dist/index.html
 npx orivon-sdk start      the Web3site, served for Orivon
 npx orivon-sdk build      the Web3site, into dist-orivon/
 ```
 
-`start` and `build` run `desktop:build` themselves, since `orivon.json` names it: the Web3site is made from the page the desktop app loads. `start` builds again after an edit.
+`build` runs `desktop:build` itself, since `orivon.json` names it: the Web3site is made from the page the desktop app loads. `start` runs `desktop:dev`, Vite's dev server with the same settings, and serves its page behind the boot: an edit of a component reaches the open page by Vite's hot reload, and `desktop:build` is not run.
 
-While you edit the desktop app, `main.cjs` loads the address the variable `ELECTRON_RENDERER_URL` names in place of the built page, so Vite's dev server can serve it: `npx vite --config vite.desktop.config.ts` in one terminal, and `ELECTRON_RENDERER_URL=http://localhost:5173 npm run desktop` in another.
+While you edit the desktop app, `main.cjs` loads the address the variable `ELECTRON_RENDERER_URL` names in place of the built page, so Vite's dev server can serve it: `npm run desktop:dev` in one terminal, and `ELECTRON_RENDERER_URL=http://localhost:5173 npm run desktop` in another.
 
 ## How one build runs in both places
 
@@ -73,6 +75,6 @@ The names a module exports are read from the tables of Node's and Electron's exp
 - **A project built by its own command.** With a `build` or a `start` in `orivon.json`, `init --desktop` stops: the settings are laid over a build that goes through the `orivon` plugin.
 - **A configuration written as a function.** `vite.desktop.config.ts` merges an object. Where `vite.config.ts` exports a function, call it in `vite.desktop.config.ts` and merge what it returns.
 - **Web Workers with Node.** A worker that imports a Node module keeps Orivon's module, which works in Orivon. On the desktop a worker has no `require` unless you turn `nodeIntegrationInWorker` on, and the settings do not cover it.
-- **An installer.** The two scripts run the app from the project's folder. A packager of your choice must keep `main.cjs`, `dist/` and `@electron/remote`.
+- **An installer.** The scripts run the app from the project's folder. A packager of your choice must keep `main.cjs`, `dist/` and `@electron/remote`.
 
 The tests of the SDK build the page once and run it both ways without starting Electron: behind Orivon's boot in a test page, and from its file with Node's own `require`. A run in Electron itself is not part of them yet.

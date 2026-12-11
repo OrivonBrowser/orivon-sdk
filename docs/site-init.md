@@ -18,6 +18,8 @@ In a folder that holds a `package.json`, `init` with no `<dir>` and no `--templa
 
 In a folder with no `orivon.json`, no framework of the table, no pages and no `build` script, `init` writes a new Web3site from a framework template. `--framework` chooses it (`react`, `vue`, `svelte` or `next`) and `--lang` its language (`ts` or `js`). At a terminal it asks each choice no flag makes (React and TypeScript by default; `--yes` takes both); with no terminal and no `--yes` a choice left open is exit 2.
 
+In TypeScript the project types the global `orivon` with nothing imported: React, Vue and Svelte name `orivon-sdk/globals` in the `types` of `tsconfig.json`, beside `vite/client`, and Next.js in `orivon-env.d.ts`, since Next.js writes `next-env.d.ts` again on each run. A project in JavaScript names nothing: an editor types `orivon` once a file imports from `orivon-sdk`, or, in Next.js, once a `jsconfig.json` covers `orivon-env.d.ts` (*provisional*: measured with `tsc`, no test holds it).
+
 It never writes over a file that is there: such a file is named and nothing at all is written (exit 1). It merges the template's `package.json` into the folder's own: each key, script and dependency the file lacks is added and named, and a key it has keeps its value, named when the template's differs. A package a dependency list names is left where it is, so `npm install orivon-sdk` before `init` stays; with none, `init` adds `orivon-sdk` at its own version to `devDependencies`. It adds the lines of the template's `.gitignore` to the folder's, then runs `install` with the folder's package manager (its `packageManager`, else its lock file, else npm) and prints its lines. A failed install is exit 1, with what was written kept.
 
 ---

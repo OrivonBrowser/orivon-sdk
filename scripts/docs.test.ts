@@ -452,6 +452,30 @@ describe('site-init.md', () => {
   })
 })
 
+describe('site-desktop.md, the dev server of the shell', () => {
+  it('names desktop:dev, the start key of the electron block it makes, and what start runs and does not, as the command says', async () => {
+    const text = await page('site-desktop')
+    expect(text).toContain('and `desktop:dev` (`vite --config vite.desktop.config.ts`), `electron` in `devDependencies`')
+    expect(text).toContain('`build`, the command that runs `desktop:build`, and `start`, the command that runs `desktop:dev` |')
+    const block = JSON.parse(/\n```json\n([\s\S]*?)\n```\n/.exec(text)?.[1] ?? '') as { electron: { build: string, start: string } }
+    expect(block.electron).toMatchObject({ build: 'npm run desktop:build', start: 'npm run desktop:dev' })
+    expect(parseProjectText(JSON.stringify({ framework: 'react', electron: { main: 'main.cjs', page: 'dist/index.html', ...block.electron } })).findings).toEqual([])
+    expect(text).toContain('npm run desktop:dev       the page, served by Vite while you edit')
+    expect(text).toContain("`start` runs `desktop:dev`, Vite's dev server with the same settings, and serves its page behind the boot: an edit of a component reaches the open page by Vite's hot reload, and `desktop:build` is not run.")
+    expect(text).toContain('`npm run desktop:dev` in one terminal')
+    const dev = await read('packages/sdk/src/electron/dev.ts')
+    expect(dev).toContain("`electron.build` is not run: the pages are the dev server's.")
+    expect(dev).toContain('whose own hot reload goes on')
+  })
+})
+
+describe('the types of a project init writes, said on the pages', () => {
+  it('says on the page of init in a new folder and in the row of orivon-sdk/globals where each TypeScript project names them', async () => {
+    expect(await page('site-init')).toContain("In TypeScript the project types the global `orivon` with nothing imported: React, Vue and Svelte name `orivon-sdk/globals` in the `types` of `tsconfig.json`, beside `vite/client`, and Next.js in `orivon-env.d.ts`, since Next.js writes `next-env.d.ts` again on each run. A project in JavaScript names nothing: an editor types `orivon` once a file imports from `orivon-sdk`, or, in Next.js, once a `jsconfig.json` covers `orivon-env.d.ts` (*provisional*: measured with `tsc`, no test holds it).")
+    expect(await read('packages/orivon-sdk/README.md')).toContain('A project `init` writes in TypeScript names it already: in `types` of `tsconfig.json` for React, Vue and Svelte, in `orivon-env.d.ts` for Next.js |')
+  })
+})
+
 describe('listing.git and the recipe of dev', () => {
   it('has cli.md name every address listing.git warns about as a placeholder, and the ssh form', async () => {
     const text = await page('cli')
