@@ -72,6 +72,11 @@ All notable changes to this repository are recorded here. The format follows
   `<webview>` of its template is a use too (`src/detect/sfc.ts`); a SvelteKit project from its routes and hooks that run in the page, never a
   `+server` or `.server` file; a Next project from each module that opens with `'use client'` and what it imports, never a server component's
   own imports (`src/detect/page-modules.ts`).
+- Detection reads the expressions of a `.vue` or `.svelte` template in place, so a call written only in a template is a use at its line and
+  column, as one in JSX is: Vue's `{{ }}` and the values of its directives (`v-on`/`@`, `v-bind`/`:`, `v-if`, `v-show`, `v-model`, the list of
+  `v-for`, ...), Svelte's `{...}`, the expressions of its blocks and its directives' values. A name means there what the component's script
+  makes it mean; a Vue template reads what `<script setup>` declares or what `setup()` returns, and never a page global. An expression that
+  does not parse is left out, and the rest of the file is read (`src/detect/sfc-code.ts`).
 - One project file, `orivon.json` at the project's root: the SDK's settings (`framework`, `detectPermissions`, `identifyAsElectron`,
   `electron`, `build`, `start`, `port`, `out`, `gate`, `site`, `listing`, `orivon`) beside the manifest's own keys, each optional, and the
   file too. `build` composes the site's manifest from those keys, with `id`, `name` and `version` from `package.json` where the file writes

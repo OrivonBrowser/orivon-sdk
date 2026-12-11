@@ -138,13 +138,14 @@ describe('a .svelte file', () => {
     ''
   ].join('\n')
 
-  it('keeps its own two scripts where they are, and not a script of <svelte:head>, an expression or a style', () => {
+  it('keeps its own two scripts and the expressions of its markup where they are, and not a script of <svelte:head> or a style', () => {
     const code = componentCode(SVELTE, 'src/App.svelte')
     expect(code.text.length).toBe(SVELTE.length)
     expect(code.text.split('\n')[10]).toBe('  export const PORT: number = 8080')
     expect(code.text.split('\n')[14]).toBe('  import http from \'node:http\'')
+    expect(code.text.split('\n')[6]?.indexOf('() => count > 1 && save("</script>")')).toBe(SVELTE.split('\n')[6]?.indexOf('() => count'))
     expect(code.text).not.toContain('node:fs')
-    expect(code.text).not.toContain('save(')
+    expect(code.text).not.toContain('<button')
     expect(code.text).not.toContain('color: red')
     expect(code.parseAs).toBe('src/App.svelte.ts')
   })

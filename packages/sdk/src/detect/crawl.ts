@@ -3,9 +3,9 @@
 // them, the main process's and the preload's as Node does). Each file is read once and its uses kept with their place and
 // role; a use in a package is not the project's own and names the package. A package's file is first read for what it
 // loads: one that loads no built-in and names none of the page's functions the rules read is not parsed, though what it
-// loads is followed. A component of Vue or Svelte is read as its scripts in place, with its template's `<webview>` tags
-// (`sfc.ts`). The cache (`cache.ts`) answers for a file that has not changed. A constant one module of the project imports
-// from another is read from that module's exports.
+// loads is followed. A component of Vue or Svelte is read as its scripts and its template's code in place, with its
+// template's `<webview>` tags (`sfc.ts`). The cache (`cache.ts`) answers for a file that has not changed. A constant one
+// module of the project imports from another is read from that module's exports.
 import { realpathSync } from 'node:fs'
 import { extname, relative, sep } from 'node:path'
 import type { UseNotes } from './args.ts'
@@ -15,7 +15,7 @@ import type { Entry } from './entries.ts'
 import { loadsIn } from './loads.ts'
 import type { Resolver, Side } from './resolve.ts'
 import { moduleOf, scanSource } from './scan.ts'
-import type { FileScan, ScannedUse } from './scan.ts'
+import type { FileScan, ScannedUse, TemplateNames } from './scan.ts'
 import { componentCode, isComponent } from './sfc.ts'
 import { exportedConstants } from './source.ts'
 import type { Literal, Use } from './types.ts'
@@ -52,8 +52,8 @@ const PAGE_WORDS = /\bfetch\s*\(|<webview|UserMedia|DisplayMedia|orivon|Orivon/
 /** The side the code of `role` runs on. */
 export const sideOf = (role: Use['role']): Side => (role === 'page' ? 'browser' : 'node')
 
-/** What the scanner reads of a file: its text, the name it is parsed under (whose extension says how), and the uses its markup holds. */
-interface Source { text: string, parseAs: string, markup: ScannedUse[] }
+/** What the scanner reads of a file: its text, the name it is parsed under (whose extension says how), the uses its markup holds, and how its template reads a name. */
+interface Source { text: string, parseAs: string, markup: ScannedUse[], template?: TemplateNames }
 
 /** Whether `entry` is read as code: a text it carries, or a file whose extension is code's or a component's that is not a file of the project's own in node_modules. */
 const isCode = (entry: Entry): boolean =>
@@ -70,7 +70,7 @@ function realOf (path: string): string {
 /** A package's file read for what it loads first, and parsed only when it loads a built-in or names one of the page's functions. */
 function packageScan (source: Source, packages: { has: (specifier: string) => boolean }): { scan: FileScan, parsed: boolean } {
   const loads = loadsIn(source.text)
-  if (loads.some((load) => moduleOf(load.specifier, packages) !== undefined) || PAGE_WORDS.test(source.text)) return { scan: scanSource(source.text, source.parseAs, { packages }), parsed: true }
+  if (loads.some((load) => moduleOf(load.specifier, packages) !== undefined) || PAGE_WORDS.test(source.text)) return { scan: scanSource(source.text, source.parseAs, { packages, template: source.template }), parsed: true }
   return { scan: { uses: [], imports: loads }, parsed: false }
 }
 
@@ -100,7 +100,7 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     return exports.get(name)
   }
 
-  /** The one place a file's text is read and given to the scanner: an entry's own text, else the file's, a component's as its scripts in place with its template's tags. */
+  /** The one place a file's text is read and given to the scanner: an entry's own text, else the file's, a component's as its code in place with its template's tags. */
   const sourceOf = (entry: Entry): Source => {
     const text = cache.textOf(entry.file, entry.text)
     return entry.text === undefined && isComponent(entry.file) ? componentCode(text, entry.file) : { text, parseAs: entry.file, markup: [] }
@@ -122,7 +122,7 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
       const deps = new Map<string, string>()
       const asking = { has: (specifier: string): boolean => { const answer = packages.has(specifier); asked.set(specifier, answer); return answer } }
       const source = sourceOf(entry)
-      const read = inPackage ? packageScan(source, asking) : { scan: scanSource(source.text, source.parseAs, { packages: asking, imported: importedFrom(entry.file, deps) }), parsed: true }
+      const read = inPackage ? packageScan(source, asking) : { scan: scanSource(source.text, source.parseAs, { packages: asking, imported: importedFrom(entry.file, deps), template: source.template }), parsed: true }
       if (read.parsed) parsed.push(entry.file)
       scan = source.markup.length === 0 ? read.scan : { ...read.scan, uses: [...read.scan.uses, ...source.markup] }
       cache.keep(entry.file, reading, entry.text, { scan, asked: [...asked], deps: [...deps] })

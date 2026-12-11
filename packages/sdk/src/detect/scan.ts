@@ -2,8 +2,9 @@
 // that a comment, a string or a type never counts: the load of each module where it is written, each member where the code
 // reads it, the arguments of a call as the literals they fold to (with a note where one does not fold), and each `<webview>`
 // tag. The page's APIs are `fetch`, `navigator` and `orivon`, reached as globals or through `window`. It also lists the other
-// modules the file loads, for the crawl to follow. A static read: a computed key, a require of a variable or a module passed
-// in as a parameter is not seen.
+// modules the file loads, for the crawl to follow. Where the text holds a template's expressions, a name there is read as
+// the template reads it (`TemplateNames`). A static read: a computed key, a require of a variable or a module passed in as a
+// parameter is not seen.
 import { builtinModules } from 'node:module'
 import ts from 'typescript'
 import { noteOf } from './args.ts'
@@ -39,7 +40,18 @@ export interface ScanOptions {
   packages?: PackageNames
   /** The literal a module of the project exports under `name`: a constant one import away. */
   imported?: (specifier: string, name: string) => Literal | undefined
+  /** The parts of the text that are a template's expressions, and how a name is read there. */
+  template?: TemplateNames | undefined
 }
+
+interface Span { start: number, end: number }
+
+/**
+ * How a template reads a name in its expressions (`spans`): what the expression itself declares, then what the file declares
+ * (`'file'`) or only what `names` gives, each name to the place of the expression it stands for. A name the template does not
+ * have is nothing, never a global of the page.
+ */
+export interface TemplateNames { spans: readonly Span[], names: 'file' | ReadonlyMap<string, Span> }
 
 /**
  * What a name stands for: a module as the code names it (`null` for the page's globals), the members read off it, and
@@ -157,6 +169,7 @@ function inType (node: ts.Node): boolean {
 /** The uses and loads of `text`, the source of `file`, whose extension says how it is parsed (a page's text is read as JavaScript). */
 export function scanSource (text: string, file: string, options: ScanOptions = {}): FileScan {
   const packages = options.packages ?? new Set<string>()
+  const template = options.template
   const tree = parseSource(text, file)
   const scopes = scopesOf()
   const uses: ScannedUse[] = []
@@ -186,6 +199,35 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     return made === undefined ? undefined : { specifier: callee.specifier, path: [made], made: true }
   }
 
+  /** The template's expression that holds `node`, with how the template reads a name; none outside one. */
+  const templateAt = (node: ts.Node): { span: Span, names: TemplateNames['names'] } | undefined => {
+    const start = node.getStart(tree)
+    const span = template?.spans.find((one) => one.start <= start && node.end <= one.end)
+    return span === undefined || template === undefined ? undefined : { span, names: template.names }
+  }
+
+  /** The innermost node written from `span.start` to `span.end`. */
+  const nodeAt = (span: Span): ts.Node | undefined => {
+    let found: ts.Node | undefined
+    const visit = (node: ts.Node): void => {
+      if (node.getStart(tree) > span.start || node.end < span.end) return
+      if (node.getStart(tree) === span.start && node.end === span.end) found = node
+      ts.forEachChild(node, visit)
+    }
+    visit(tree)
+    return found
+  }
+
+  /** What `name`, in the template's expression `span`, stands for. */
+  const templateRef = (name: ts.Identifier, { span, names }: { span: Span, names: TemplateNames['names'] }, depth: number): Ref | undefined => {
+    const declaration = scopes.declarationOf(name)
+    const own = declaration !== undefined && declaration.getStart(tree) >= span.start && declaration.end <= span.end
+    if (declaration !== undefined && (own || names === 'file')) return refOfDeclaration(declaration, depth + 1)
+    const stands = names === 'file' ? undefined : names.get(name.text)
+    const node = stands === undefined ? undefined : nodeAt(stands)
+    return node !== undefined && ts.isExpression(node) ? refOf(node, depth + 1) : undefined
+  }
+
   const refOf = (expression: ts.Expression, depth: number): Ref | undefined => {
     if (depth > MAX_DEPTH) return undefined
     const at = inner(expression, true)
@@ -197,6 +239,8 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     }
     if (ts.isNewExpression(at)) return madeBy(refOf(at.expression, depth + 1))
     if (ts.isIdentifier(at)) {
+      const inTemplate = templateAt(at)
+      if (inTemplate !== undefined) return templateRef(at, inTemplate, depth)
       const declaration = scopes.declarationOf(at)
       if (declaration !== undefined) return refOfDeclaration(declaration, depth + 1)
       if (GLOBAL_OBJECTS.has(at.text)) return { specifier: null, path: [], made: false }
