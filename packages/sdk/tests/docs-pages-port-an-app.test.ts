@@ -178,11 +178,18 @@ describe('apps with more parts', () => {
     expect(out[placed?.url ?? ''], 'the configuration names a file the build wrote').toBeDefined()
   }))
 
-  fails(`${rowAt(more, 2)} the files of files are shipped with the Web3site, where the app looks for them`, async () => {
+  holds(`${rowAt(more, 2)} the files of files are shipped with the Web3site, where the app looks for them`, withShim('electron/boot', async () => {
     const out = await outOf(electronSite({ 'migrations/001.sql': 'select 1;\n' }, { files: ['migrations'] }))
-    expect(Object.keys(out)).toEqual(expect.arrayContaining(['orivon-electron/files.json']))
-    expect(bootConfigOf(out)['files']).not.toBeNull()
-  })
+    const config = bootConfigOf(out)
+    const files = config['files'] as { index: string, stamp: string } | null
+    expect(files).not.toBeNull()
+    const index = JSON.parse(out[files?.index ?? ''] ?? 'null') as { stamp: string, parts: { url: string }[], files: { path: string }[] }
+    expect(index.stamp).toBe(files?.stamp)
+    // The boot writes each file at its path under the app path; the app's main is at the folder of orivon.json, so
+    // `path.join(__dirname, 'migrations')` is where the file lands.
+    expect(index.files.map((file) => `${String(config['appPath'])}/${file.path}`)).toEqual([`${String(config['mainDirname'])}/migrations/001.sql`])
+    expect(index.parts.map((part) => out[part.url]).join('')).toBe('select 1;\n')
+  }))
 })
 
 describe('permissions', () => {

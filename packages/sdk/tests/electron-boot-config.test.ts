@@ -25,12 +25,11 @@ function interfacesOf (file: string): Record<string, string[]> {
 }
 
 describe('the boot config', () => {
-  it('is declared member for member as the shim declares it', (context) => {
+  it('is declared member for member as the shim declares it, with the index of the files an app packs', (context) => {
     if (!existsSync(THEIRS)) context.skip(`the shim at ${SHIM} has no src/shim-electron/boot-contract.ts: set ORIVON_SHIM_ROOT to a shim that has it`)
     const own = interfacesOf(OWN)
     const theirs = interfacesOf(THEIRS)
-    expect(Object.keys(own).sort()).toEqual(['BootConfig', 'BundleRef'])
-    expect(own['BundleRef']).toEqual(theirs['BundleRef'])
-    expect(own['BootConfig']).toEqual(theirs['BootConfig'])
+    expect(Object.keys(own).sort()).toEqual(['BootConfig', 'BundleRef', 'FilesIndex', 'PackedFile'])
+    for (const name of Object.keys(own)) expect(own[name], name).toEqual(theirs[name])
   })
 })

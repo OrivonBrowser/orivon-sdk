@@ -94,7 +94,7 @@ All notable changes to this repository are recorded here. The format follows
   has run, with a link that fetches each file meanwhile. The out folder is `dist-orivon/`. `start` makes the same in `.orivon/start` with `dev`
   set, serves it behind the proxy and makes it again when a file of the project changes; a problem after an edit leaves the pages as they were.
   A site with no `electron` block whose own source imports `electron` gets the shim's identity script from `build`, as the first script of each
-  page that runs one, unless `identifyAsElectron` is `false`; `start` does not place it yet. `electron.files` are not carried yet, and
+  page that runs one, unless `identifyAsElectron` is `false`; `start` does not place it yet.
   `electron.start` is read and not run. A test opens the site built from a toy app in the page the shim tests its own boot in, and holds the order
   the app records to the order it records in Electron. `docs/site-electron.md` is the page.
 - Detection reads the expressions of a `.vue` or `.svelte` template in place, so a call written only in a template is a use at its line and
@@ -102,6 +102,16 @@ All notable changes to this repository are recorded here. The format follows
   `v-for`, ...), Svelte's `{...}`, the expressions of its blocks and its directives' values. A name means there what the component's script
   makes it mean; a Vue template reads what `<script setup>` declares or what `setup()` returns, and never a page global. An expression that
   does not parse is left out, and the rest of the file is read (`src/detect/sfc-code.ts`).
+- An Electron app's `electron.files` are shipped with its Web3site (`src/electron/files-pack.ts`): each listed file, and each file of a listed
+  folder, is packed into `orivon-electron/` in the shim's format, the files in the order of their paths, their bytes in parts of at most 32 MiB
+  and an index, each named by the hash of its bytes, and the configuration names the index and its stamp. At the app's first start, and after a
+  build that changes a file, the boot writes each file under the app's folder at its path from the folder of `orivon.json`, where the app's own
+  code looks for it. `build` says how many files, bytes and parts it packed, and warns past 800 files, which the first start writes at about 80 a
+  second. A listed path that leaves the project, is not there, is in a folder the SDK writes, or holds a link is a problem; a later build leaves
+  no index or part of an earlier one. A process is bundled for the Worker the shim runs it in: a classic one leaves its exports where the Worker
+  reads them, an `import()` of a path the build cannot read becomes a call of the Worker's `require`, and when one process needs an ES module every
+  process is one. A process that holds the SQLite engine in an app whose `orivon.json` does not set `crossOriginIsolated` is a warning: a build
+  never sets it.
 - One project file, `orivon.json` at the project's root: the SDK's settings (`framework`, `detectPermissions`, `identifyAsElectron`,
   `electron`, `build`, `start`, `port`, `out`, `gate`, `site`, `listing`, `orivon`) beside the manifest's own keys, each optional, and the
   file too. `build` composes the site's manifest from those keys, with `id`, `name` and `version` from `package.json` where the file writes
