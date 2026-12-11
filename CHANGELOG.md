@@ -8,6 +8,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `window.orivon` is typed with the five members the synced Orivon adds: `getStandards()`, `resolve(domain)` (records of `ResolvedRecord`),
+  `askCrypto()`, `askAddress(standards)` and `askAddresses(standards)` (addresses as `SharedAddress`). Detection gives `orivon.getStandards()`
+  the `integrations.list` row and the page's `fetch()` of an `ipfs://` or `ipns://` address the `fetch` row, as the browser holds them; the
+  four members that ask the person at the call need no manifest key and get no row (tests in `detect-page.test.ts`). The rows of the Orivon
+  functions page those members keep now hold.
 - In Orivon the visitor page holds a Web3site whose code needs its permissions until the person grants them: before the grant its tab has no Node
   `process`, and a module of Node the site imports throws. `build` marks the second tag `data-wait="grant"` where the manifest declares a capability or
   detection finds an import of a Node module or `electron`; while the tab has no `process`, the gate holds the page as it does for a visitor and says
