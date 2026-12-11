@@ -22,7 +22,7 @@ import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop', 'site-init', 'site-start', 'visitor-page-promise']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -215,10 +215,11 @@ describe('the project file example', () => {
   })
 
   it('has a README of the command line whose exit code 2 includes an unknown target and a `test` flag that names nothing, as the command line page says', async () => {
-    for (const text of [await read('packages/sdk/README.md'), await page('cli')]) {
-      expect(text).toContain('an unknown template, an unknown `--target`, a `test --code` or `--entry` that names nothing the manifest has.')
-      expect(text).toContain('a project file whose `orivon` names no synced Orivon')
-    }
+    const cli = await page('cli')
+    expect(cli).toContain('an unknown template, an unknown `--target`, a `test --code` or `--entry` that names nothing the manifest has.')
+    expect(cli).toContain('a project file whose `orivon` names no synced Orivon')
+    expect(cli).toContain('\n## Exit codes\n')
+    expect(await read('packages/sdk/README.md')).toContain('2 the command line was wrong. [cli.md](../../docs/cli.md#exit-codes) says what each includes.')
     expect(await page('versioning')).toContain('| A name the table does not hold in `orivon` | A problem of the project file (exit 1)')
   })
 })
@@ -242,6 +243,16 @@ describe('the pages that name what the repository holds', () => {
 
   it('count the pages of docs/ as the README of the repository does', async () => {
     expect(await read('README.md')).toContain(`the ${numberWord(PAGES.length)} developer pages`)
+  })
+
+  it('are each linked from the table of pages in the README of the repository, so a reader finds every page', async () => {
+    const readme = await read('README.md')
+    for (const name of PAGES) expect(readme, name).toContain(`(docs/${name}.md)`)
+  })
+
+  it('link every page of docs/ from the table of the README of the repository, so that none is counted and left out', async () => {
+    const readme = await read('README.md')
+    for (const name of PAGES) expect(readme, name).toContain(`](docs/${name}.md)`)
   })
 
   it('count the templates as templates.md and the README of the repository do, and list each of them in the table of both', async () => {
@@ -301,6 +312,16 @@ describe('site-electron.md', () => {
     expect(Buffer.byteLength(text)).toBeLessThanOrEqual(12288)
   })
 
+  it('says a top-level start is a problem, and that detection reads main, the preload, each process and the scripts of each page, as their tests hold', async () => {
+    const text = await page('site-electron')
+    expect(text).toContain('It goes in this block: a top-level `start` is a problem |')
+    expect(words.electronTopStart).toContain('the command that serves an Electron app\'s page alone goes in electron.start')
+    expect(await read('packages/sdk/tests/electron-start-dev.test.ts')).toContain('toEqual([words.electronTopStart])')
+    expect(text).toContain("- **What the app asks of Orivon** is read from the main process, the preload, each process and the scripts of each page: a row of the Permissions block for each permission ([site-start.md](site-start.md)) and a key of the manifest's `capabilities`.")
+    const held = await read('packages/sdk/tests/detect-electron.test.ts')
+    for (const part of ['are main, the preload, each process and the scripts of each page, each with its role', 'is a row of the Permissions block and a capability of the Web3site, at its own file and line']) expect(held, part).toContain(part)
+  })
+
   it('says the line `build` prints for packed files as its words write it, and the count past which it warns, at the pace the boot writes', async () => {
     const text = await page('site-electron')
     expect(text).toContain(`\`${words.electronFilesPacked(62, 1258291, 1)}\``)
@@ -309,9 +330,10 @@ describe('site-electron.md', () => {
     expect(text).toContain(`parts of at most ${String(FILES_PART_BYTES / 1024 / 1024)} MiB`)
   })
 
-  it('is where the page of a project started through its framework sends an Electron app', async () => {
-    expect(await page('site-dev')).toContain('(site-electron.md)')
+  it('is where the page of a project started through its framework sends an Electron app, and that page is not the page of the dev server', async () => {
+    expect(await page('site-start')).toContain('(site-electron.md)')
     expect(Buffer.byteLength(await page('site-electron'))).toBeLessThanOrEqual(12288)
+    expect(Buffer.byteLength(await page('site-start'))).toBeLessThanOrEqual(12288)
     expect(Buffer.byteLength(await page('site-dev'))).toBeLessThanOrEqual(12288)
   })
 })
@@ -331,6 +353,126 @@ describe('site-desktop.md', () => {
     expect(text).toContain(`\`${DEFAULTS.electronOut}/\``)
     expect(text).toContain('(site-electron.md)')
     expect(Buffer.byteLength(text)).toBeLessThanOrEqual(12288)
+  })
+})
+
+describe('visitor-page-promise.md', () => {
+  it('is what the visitor page promises and does not, which the page of the visitor page leaves out and links', async () => {
+    const text = await page('visitor-page-promise')
+    expect(text.split('\n')[0]).toBe('# What the visitor page promises')
+    expect(text).toContain('**No script of the site runs before the visitor continues.**')
+    expect(text).toContain('Not promised:')
+    expect(text).toContain('(visitor-page.md)')
+    const visitor = await page('visitor-page')
+    expect(visitor).not.toContain('## What is promised, and what is not')
+    expect(visitor).toContain('[what the visitor page promises](visitor-page-promise.md)')
+  })
+})
+
+describe('site-start.md', () => {
+  it('is the page of a project started through its framework, which the page of the dev server leaves out and links', async () => {
+    const text = await page('site-start')
+    expect(text.split('\n')[0]).toBe('# A project started through its framework')
+    expect(text).toContain('(site-dev.md)')
+    const dev = await page('site-dev')
+    expect(dev).not.toContain('## A project started through its framework')
+    expect(dev).toContain('[site-start.md](site-start.md)')
+  })
+})
+
+describe('versioning.md, how the sync works', () => {
+  it('holds what the README of the repository said of the sync, which the README leaves out and links, and the pages that pointed at it point here', async () => {
+    const text = await page('versioning')
+    expect(text).toContain('\n### How the sync works\n')
+    expect(text).toContain('[How the sync works](#how-the-sync-works)')
+    const readme = await read('README.md')
+    expect(readme).not.toContain('Where the rules come from')
+    expect(readme).toContain('(docs/versioning.md#how-the-sync-works)')
+    for (const file of ['CONTRIBUTING.md', 'PRE-RELEASE.md']) {
+      expect(await read(file), file).toContain('docs/versioning.md#how-the-sync-works')
+      expect(await read(file), file).not.toContain('README.md#where-the-rules-come-from-the-sync')
+    }
+  })
+
+  it('names, for each package the sync copies into, an entry of the sync manifest that lands there, and the check that fails on a hand edit', async () => {
+    const text = await page('versioning')
+    for (const [row, folder] of [['`@orivon/contracts`', 'contracts'], ['`@orivon/standards`', 'standards'], ['`@orivon/sdk`', 'sdk']] as const) {
+      expect(text, row).toContain(`| ${row} |`)
+      expect(MANIFEST.some((entry) => entry.to.startsWith(`packages/${folder}/`)), folder).toBe(true)
+    }
+    const { scripts } = JSON.parse(await read('package.json')) as { scripts: Record<string, string> }
+    expect(scripts['check:synced']).toBeDefined()
+    expect(text).toContain('`npm run check:synced` fails on a change to one')
+    expect(text).toContain('Maintainers sync when Orivon changes ([CONTRIBUTING.md](../CONTRIBUTING.md#the-sync))')
+  })
+})
+
+describe('templates.md, the flag of each question', () => {
+  it('says which template asks which flag, as each template.json holds its questions, and the package name a folder gives', async () => {
+    const { readdir } = await import('node:fs/promises')
+    const text = (await page('templates')).replace(/\s+/g, ' ')
+    const names = (await readdir(join(REPO_ROOT, 'templates'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+    const asked = new Map<string, string[]>()
+    for (const name of names) {
+      const questions = (JSON.parse(await read(`templates/${name}/template.json`)) as { prompts?: Array<{ key: string }> }).prompts ?? []
+      for (const { key } of questions) asked.set(key, [...(asked.get(key) ?? []), name])
+    }
+    expect(asked.get('name')).toHaveLength(9)
+    expect(asked.get('package')).toEqual(asked.get('name')?.filter((name) => name !== 'site'))
+    expect(asked.get('id')).toEqual(['site'])
+    expect(asked.get('namespace')).toEqual(['component-rust', 'name-resolution'])
+    expect(asked.get('codes')).toEqual(['name-resolution'])
+    expect(asked.get('scheme')).toEqual(['protocol'])
+    expect(asked.get('url')).toEqual(['search'])
+    expect(asked.get('suggest')).toEqual(['search'])
+    expect(asked.get('address')).toEqual(['web3-score'])
+    expect(text).toContain('`--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`).')
+    expect(text).toContain("The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).")
+    expect(await page('cli')).toContain('(templates.md#what-init-writes)')
+  })
+})
+
+describe('site-init.md', () => {
+  it('holds the two sections of `init` in a folder, which templates.md leaves out and links', async () => {
+    const text = await page('site-init')
+    const templates = await page('templates')
+    for (const heading of ['init` in a project', 'init` in a new folder']) {
+      expect(text, heading).toContain(`\n## \`${heading}\n`)
+      expect(templates, heading).not.toContain(`\n## \`${heading}\n`)
+    }
+    expect(templates).toContain('[site-init.md](site-init.md#init-in-a-new-folder)')
+    expect(templates).toContain('| [`init` in a folder](site-init.md) |')
+    expect(text).toContain('(templates.md#what-init-writes)')
+  })
+
+  it('says init --desktop is for a Web3site Vite builds, as the command and its words do', async () => {
+    expect(words.initDesktopNotVite('x')).toContain('adds a desktop app to a React, Vue or Svelte project that Vite builds')
+    expect(words.initDesktopHere).toContain('works in the folder it runs in')
+    expect(await page('site-init')).toContain('`init --desktop` adds a desktop app beside a Web3site, in a new folder or in a project that Vite builds ([site-desktop.md](site-desktop.md)).')
+  })
+})
+
+describe('site-desktop.md, the dev server of the shell', () => {
+  it('names desktop:dev, the start key of the electron block it makes, and what start runs and does not, as the command says', async () => {
+    const text = await page('site-desktop')
+    expect(text).toContain('and `desktop:dev` (`vite --config vite.desktop.config.ts`), `electron` in `devDependencies`')
+    expect(text).toContain('`build`, the command that runs `desktop:build`, and `start`, the command that runs `desktop:dev` |')
+    const block = JSON.parse(/\n```json\n([\s\S]*?)\n```\n/.exec(text)?.[1] ?? '') as { electron: { build: string, start: string } }
+    expect(block.electron).toMatchObject({ build: 'npm run desktop:build', start: 'npm run desktop:dev' })
+    expect(parseProjectText(JSON.stringify({ framework: 'react', electron: { main: 'main.cjs', page: 'dist/index.html', ...block.electron } })).findings).toEqual([])
+    expect(text).toContain('npm run desktop:dev       the page, served by Vite while you edit')
+    expect(text).toContain("`start` runs `desktop:dev`, Vite's dev server with the same settings, and serves its page behind the boot: an edit of a component reaches the open page by Vite's hot reload, and `desktop:build` is not run.")
+    expect(text).toContain('`npm run desktop:dev` in one terminal')
+    const dev = await read('packages/sdk/src/electron/dev.ts')
+    expect(dev).toContain("`electron.build` is not run: the pages are the dev server's.")
+    expect(dev).toContain('whose own hot reload goes on')
+  })
+})
+
+describe('the types of a project init writes, said on the pages', () => {
+  it('says on the page of init in a new folder and in the row of orivon-sdk/globals where each TypeScript project names them', async () => {
+    expect(await page('site-init')).toContain("In TypeScript the project types the global `orivon` with nothing imported: React, Vue and Svelte name `orivon-sdk/globals` in the `types` of `tsconfig.json`, beside `vite/client`, and Next.js in `orivon-env.d.ts`, since Next.js writes `next-env.d.ts` again on each run. A project in JavaScript names nothing: an editor types `orivon` once a file imports from `orivon-sdk`, or, in Next.js, once a `jsconfig.json` covers `orivon-env.d.ts` (*provisional*: measured with `tsc`, no test holds it).")
+    expect(await read('packages/orivon-sdk/README.md')).toContain('A project `init` writes in TypeScript names it already: in `types` of `tsconfig.json` for React, Vue and Svelte, in `orivon-env.d.ts` for Next.js |')
   })
 })
 

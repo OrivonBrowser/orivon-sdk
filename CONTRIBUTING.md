@@ -77,8 +77,8 @@ change that call to `holds`. `ORIVON_DOCS_ROWS=live` runs every `fails` row as a
 
 ## The sync
 
-The SDK copies what it takes from Orivon, never rewrites it, so its answers are the browser's. The README's section
-[Where the rules come from](README.md#where-the-rules-come-from-the-sync) says why, for a developer. This is how.
+The SDK copies what it takes from Orivon, never rewrites it, so its answers are the browser's. The versioning page's section
+[How the sync works](docs/versioning.md#how-the-sync-works) says why, for a developer. This is how.
 
 ```bash
 npm run sync -- <orivon checkout> --commit <sha>

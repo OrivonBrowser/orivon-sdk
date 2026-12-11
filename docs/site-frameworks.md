@@ -6,7 +6,7 @@ Everything here holds for the Orivon this SDK version is synced to ([versioning.
 
 ## The rows
 
-`init` tries the rows in this order and takes the first that matches, so a framework built on another comes first. It writes the row's `framework`, `build` and `start` into `orivon.json` (Vite: `framework` alone) or, where a script of your `package.json` runs that command, the script's run (`npm run build`) and its name in the line it prints. It edits no file of the framework: the settings a row needs are printed for you to apply.
+`init` tries the rows in this order and takes the first that matches, so a framework built on another comes first. [site-init.md](site-init.md#init-in-a-project) says what it writes. It edits no file of the framework: the settings a row needs are printed for you to apply.
 
 <!-- frameworks-table:begin -->
 | Framework | Detected by | `build` runs, and writes | `dev` runs, and answers at | Seen | Confirmed |
@@ -28,11 +28,11 @@ Everything here holds for the Orivon this SDK version is synced to ([versioning.
 
 ## Vite
 
-Vite writes a static site with no setting. Seen with vite 8.4.0, a React 19 and a Vue 3 project from `create-vite`: `build` fitted one page and moved nothing; `preview` answered every request 200; the bundle hash was the same on every build. `build` runs Vite, not your `build` script (`tsc -b && vite build` in the React template), so run the type check yourself. `dev` updated the open page in place on a source change, in both.
+Vite writes a static site with no setting. Seen with vite 8.4.0, a React 19 and a Vue 3 project from `create-vite`: `build` fitted one page and moved nothing; `preview` answered every request 200; the bundle hash was the same on every build. `dev` updated the open page in place on a source change, in both.
 
 ## Next.js
 
-The scaffold of `create-next-app` 16.4.6 sets `cacheComponents` and `partialPrefetching`: remove both, or the build fails. Set `output: "export"` in `next.config.*`: `next build` writes the site to `out`, and the SDK writes `dist` beside it.
+**A project that writes `build`**, as `init` writes it in a Next.js project that exists, is built by that command. The scaffold of `create-next-app` 16.4.6 sets `cacheComponents` and `partialPrefetching`: remove both, or the build fails. Set `output: "export"` in `next.config.*`: `next build` writes the site to `out`, and the SDK writes `dist` beside it. **A project from the template** writes none: the SDK builds it through its own Next.js and moves the export to `.orivon/raw`, so no `out` is left ([site-start.md](site-start.md#nextjs)).
 
 Seen with next 16.4.6, two pages, built with the `assetPrefix` below: `build` fitted four pages and moved 12 inline scripts into files, three a page. Two builds of the same source gave two bundle hashes, because Next writes a random build id into every page; `generateBuildId` stops it ([site-repeatable-builds.md](site-repeatable-builds.md)).
 

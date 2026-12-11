@@ -74,7 +74,7 @@ The visitor page hands Orivon the address the visitor is on when it maps to one 
 
 ## In Orivon, before the grant
 
-Before the person grants a Web3site its permissions, its tab has no Node `process`, and a Node module the site imports throws. Where the manifest declares a capability or the site imports Node or `electron`, `build` adds `data-wait="grant"` to the second tag, and in Orivon the visitor page holds such a site until the grant reloads the tab, under "This Web3site is waiting for its permissions" and "It needs them to run. If you declined them, reload this page to be asked again." Elsewhere the mark does nothing. With `off` nothing waits: your scripts throw before the grant. *Provisional*: not run in Orivon.
+Before the person grants a Web3site its permissions, its tab has no Node `process`, and a Node module the site imports throws. Where the manifest declares a capability or the site imports Node or `electron`, `build` adds `data-wait="grant"` to the second tag, and `start` places the two tags so marked in each page it serves; in Orivon the visitor page holds such a site until the grant reloads the tab, under "This Web3site is waiting for its permissions" and "It needs them to run. If you declined them, reload this page to be asked again." Elsewhere the mark does nothing. With `off` nothing waits: your scripts throw before the grant. *Provisional*: not run in Orivon.
 
 ## What a page's own policy has to allow
 
@@ -86,23 +86,7 @@ The visitor page loads two scripts, a stylesheet and a mark from the site's own 
 - A page that requires Trusted Types, with a `trusted-types` list that omits `orivon-gate`, lets the site run as if there were no visitor page. `build` says nothing of it: add `orivon-gate` to the list.
 - A policy your host sends as a header is never read by `build`. One that allows scripts by nonce only refuses the two tags, which carry none, and the site then opens as if there were no visitor page: `packages/site/tests/browser/hold-true.test.ts` holds it in the three engines. *Provisional* for hashes only: no test sends one.
 
-## What is promised, and what is not
-
-In another browser, in mode `page`:
-
-- **No script of the site runs before the visitor continues.** None of an inline, an external, a `defer`, an `async` or a module script, and the title, the `og:` tags and the icons stay as the site wrote them, where the two tags are classic scripts the parser read. `packages/site/tests/browser/hold.test.ts` holds it in Chromium, Firefox and WebKit.
-- **After Continue the site starts as it would have**, every kind of script included.
-- **A fault of the visitor page leaves the site running**, as if it were absent (a refused shadow root or script, a page that cannot be written to). So does a visitor page nobody can see (a style hides it, or it was taken out of the document): the site starts as after Continue. It does so by one reload, where the choice can be kept and the load is known not to be a reload; else, and for a hiding the browser does not report (a clip, a scale of zero, an element on top), the page stays blank.
-- **Where it cannot hold the site it shows the card, and the site runs**: for a tag loaded late (`defer`), an `async` tag, one a script inserted. A module tag does nothing; a file loaded twice draws once.
-- **It asks no host but the site's own,** stores only the choice (in `sessionStorage`, or in `history.state` where that is refused, for that history entry and not the tab) under the site's gateway path, which keeps two sites of one gateway origin apart as a convenience, not a boundary: another page of that origin can write it. It sets no cookie.
-
-Not promised:
-
-- **That no file of the site is fetched.** The browser may fetch the site's own files ahead of the visitor page, as the preload scanner did in all three engines, and never runs them.
-- **That the download page learns nothing of the site.** Its address holds the name and the path of the site and never the query or the fragment; Open in Orivon carries the whole address, to the visitor's own computer.
-- **The look.** It is provisional.
-
-What a visitor sees, the attributes and the files are in the [contract](../packages/site/gate/README.md); what is not measured, with what would settle it, is in [the tests' page](../packages/site/tests/README.md#not-measured).
+What a visitor sees, the attributes and the files are in the [contract](../packages/site/gate/README.md). What the page promises a visitor in another browser, and what it does not, is in [what the visitor page promises](visitor-page-promise.md).
 
 ---
 

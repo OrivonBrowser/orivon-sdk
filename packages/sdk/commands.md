@@ -6,7 +6,7 @@ The command table, the exit codes and the project file are in the [package READM
 A manifest with no `integrations` is a Web3site's. Its `id` may be any text of 1 to 255 characters unless it has a `package` block;
 `check` says what it read, not a count; `test` and `listing` say there is nothing to test or list (`listing` adds how to publish a
 site, with `pack`); `dev` says how to serve the folder and open it in Orivon. Each exits 0. With a `build`, `dev` runs your dev server behind a proxy
-([cli-site.md](../../docs/site-dev.md)).
+([site-dev.md](../../docs/site-dev.md)).
 
 ## `check`
 

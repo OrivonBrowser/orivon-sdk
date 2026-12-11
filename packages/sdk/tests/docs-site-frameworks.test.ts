@@ -9,10 +9,12 @@ import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { FRAMEWORKS } from '../src/frameworks.ts'
+import { DEFAULT_SETTINGS, makingOf } from '../src/project.ts'
 import type { Framework } from '../src/frameworks.ts'
 import { walkSite } from '../src/bundle/walk.ts'
 import { answerRequest, holdSite } from '../src/preview/answer.ts'
 import * as words from '../src/words.ts'
+import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { anchorsOf, fences, page, read, section } from '../../../scripts/docs-site-support.ts'
 import { ENV, builtCopy, projectFile } from './build-support.ts'
 import { run, temporary } from './bundle-support.ts'
@@ -94,7 +96,8 @@ describe('site-frameworks.md, the table', () => {
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'app', dependencies: { astro: '5' }, scripts: { dev: 'astro dev', build: 'astro check && astro build' } }))
     const ran = await run(root, ENV, 'init')
     expect(ran.out).toContain(words.initBuildLine('npm run build', 'dist', { name: 'build', runs: 'astro build' }))
-    expect(text).toContain("It writes the row's `framework`, `build` and `start` into `orivon.json` (Vite: `framework` alone) or, where a script of your `package.json` runs that command, the script's run (`npm run build`) and its name in the line it prints.")
+    expect(text).toContain('[site-init.md](site-init.md#init-in-a-project) says what it writes.')
+    expect(await read('docs/site-init.md')).toContain("Where a script of your `package.json` runs the command a row gives, `build` and `start` are written as the script's run (`npm run build`), and the line `init` prints names the script.")
     expect(text).toContain('It edits no file of the framework: the settings a row needs are printed for you to apply.')
     expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toContain('"command": "npm run build"')
   })
@@ -106,7 +109,7 @@ describe('site-frameworks.md, Vite', () => {
     expect(row('vite').underPath).toContain("set base: './' in vite.config.* (in the object defineConfig takes)")
     expect(await under('Vite')).toContain("`base: './'` in `vite.config.*`, in the object `defineConfig` takes")
     expect(text).not.toContain("base: './'")
-    expect(text).toContain('`tsc -b && vite build`')
+    expect(await read('docs/site-start.md')).toContain('`tsc -b && vite build`')
   })
 
   it('says why a route of two parts is blank with relative addresses: the browser asks for them beside the route, and the site answers 404', async () => {
@@ -139,8 +142,38 @@ describe('site-frameworks.md, Vite', () => {
     const ran = await run(root, ENV, 'init')
     expect(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8'))).toEqual({ framework: 'vite' })
     expect(ran.out.filter((line) => line.startsWith('build: '))).toEqual([])
-    const text = await heading('Vite')
-    expect(text).toContain('`build` runs Vite, not your `build` script (`tsc -b && vite build` in the React template), so run the type check yourself.')
+    expect(await read('docs/site-start.md')).toContain('`build` runs Vite, not your `build` script (`tsc -b && vite build` in the React template), so run the type check yourself.')
+    expect(await heading('Vite')).not.toContain('`build` runs Vite')
+  })
+})
+
+describe('site-frameworks.md and site-start.md, Next.js built by its own commands and through the adapter', () => {
+  const nextProject = (settings: Partial<typeof DEFAULT_SETTINGS>): Parameters<typeof makingOf>[0] => ({ dir: '/p', file: null, settings: { ...DEFAULT_SETTINGS, framework: 'next', ...settings }, manifestSource: {}, packageJson: { dependencies: { next: '16' } }, stateDir: '/p/.orivon', outDir: '/p/dist' })
+
+  it('tells the two apart by `build` in orivon.json: the template writes none and is made by the adapter, a project `init` ran in writes `next build` and is made by that command', async () => {
+    expect(makingOf(nextProject({}))?.maker).toBe('next')
+    expect(makingOf(nextProject({ build: { command: 'next build', output: 'out' } }))?.maker).toBe('command')
+    expect(JSON.parse(readFileSync(join(REPO_ROOT, 'templates/web3site-next/orivon.json'), 'utf8'))).toEqual({ framework: 'next' })
+    const text = await heading('Next.js')
+    expect(text).toContain('**A project that writes `build`**, as `init` writes it in a Next.js project that exists, is built by that command.')
+    expect(text).toContain('**A project from the template** writes none: the SDK builds it through its own Next.js and moves the export to `.orivon/raw`, so no `out` is left ([site-start.md](site-start.md#nextjs)).')
+    expect(anchorsOf(await read('docs/site-start.md'))).toContain('nextjs')
+  })
+
+  it('says on the page of `start` what the adapter runs, asks of the configuration, and does with the export, as the adapter and its words do', async () => {
+    const text = await read('docs/site-start.md')
+    for (const part of [
+      'Next.js is started and built through the project\'s own Next.js, which must be installed',
+      '`start` runs `next dev` on this computer alone at a free port behind the proxy, and `build` runs `next build`; neither runs a script of your `package.json`',
+      'passes through `withOrivon` from `orivon-sdk/next` and sets `output: "export"`',
+      'A project with no Next.js installed, a configuration that does not call `withOrivon` and one with no `output: "export"` each stop with one finding that names the file',
+      '`build` takes the export from `out`, or from the `distDir` the configuration names, and moves it to `.orivon/raw`'
+    ]) expect(text, part).toContain(part)
+    expect(words.adaptersNoNext).toContain('next is not installed in it')
+    expect(words.adaptersNextNotWrapped).toContain("import { withOrivon } from 'orivon-sdk/next'")
+    expect(words.adaptersNextNoExport).toContain("does not set output: 'export'")
+    const held = await read('packages/sdk/tests/next-adapter.test.ts')
+    for (const part of ["expect(existsSync(join(project.dir, 'out'))).toBe(false)", "distDir: 'site'", 'ends with one finding for a configuration that does not call withOrivon', 'own dev server on this computer alone, at a free port']) expect(held, part).toContain(part)
   })
 })
 
