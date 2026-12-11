@@ -75,9 +75,10 @@ it('answers a name of its table and passes the official vectors', async () => {
 |---|---|
 | `host` | What the page sees |
 | `provided` | What the page provided, by code |
-| `context({ deadlineMs?, now?, signal? })` | Builds the `context` to call a provided function with |
+| `context({ deadlineMs?, now?, signal?, proof?, row?, partition?, siteId? })` | Builds the `context` to call a provided function with |
 | `logs` | The `console.warn` and `console.error` lines the page wrote. A function that throws is logged with its message, as for a folder loaded for testing; with `origin: 'https://acme.org'` the page is an installed integration's, and the line says `threw TypeError` and no more |
-| `progress` | The lines given to `progress` |
+| `progress`, `proofs` | The lines given to `progress`, and the blocks given to `prove` |
+| `conditions`, `forget()` | The reports the page holds under each `condition` id, and a call of its `onForget` handlers |
 | `uses`, `calls` | Each request and each passed call ([next section](#script-use-answers)) |
 | `close()` | Puts the console and the globals back: call it at the end |
 

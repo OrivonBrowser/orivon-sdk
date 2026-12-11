@@ -3,11 +3,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { format } from 'node:util'
-import type { Integration, IntegrationCallContext, IntegrationImplementation, OrivonAgentHost, OrivonIntegrationHost, TunnelOpener } from '@orivon/contracts'
+import type { CallRow, Integration, IntegrationCallContext, IntegrationImplementation, OrivonAgentHost, OrivonIntegrationHost, TunnelOpener } from '@orivon/contracts'
 import { createOfficialRegistry, parseStandardCode } from '@orivon/standards'
 import type { StandardModule } from '@orivon/standards'
 import compatTable from '@orivon/standards/compat' with { type: 'json' }
 import { createFakeUse } from './fake-use.ts'
+import { ownMembers } from './host-members.ts'
+import type { Condition } from './host-members.ts'
 import { siteStandards } from './site-standards.ts'
 import type { FakeUseOptions, HandleCall, Registry, UseRequest } from './fake-use.ts'
 
@@ -22,6 +24,8 @@ export interface TestHostOptions extends FakeUseOptions {
   readonly entryId: string
   /** Present as `host.net` when given; the browser hands it only to a type that reaches the network. */
   readonly net?: NonNullable<OrivonIntegrationHost['net']>
+  /** Present as `host.router` when given; the browser hands it where it hands `net`. */
+  readonly router?: NonNullable<OrivonIntegrationHost['router']>
   /** The site folder. The module of each `standard` entry of the manifest is read from it and held, as the browser holds it once it has installed them, so a code the site defines needs no `modules`. A module the browser refuses throws. */
   readonly siteDir?: string
   /** Standards from outside the project, which the browser holds once it has installed them; one of a code the project defines itself replaces it. */
@@ -53,6 +57,17 @@ export interface ContextOptions {
   readonly now?: number
   /** Fires when the call is no longer wanted; the default is the host's own, which `close` fires. */
   readonly signal?: AbortSignal
+  /** What the caller asked of the answer's proof; a call that asked nothing carries none. */
+  readonly proof?: 'with' | 'only'
+  /** The "Load sites from" row a protocol's call serves. */
+  readonly row?: CallRow
+  /** The opaque stamp of the space the call serves, and the opaque id of its site, as the test chooses them. */
+  readonly partition?: string
+  readonly siteId?: string
+}
+
+export interface ProofLine {
+  readonly block?: number
 }
 
 export interface TestHost {
@@ -74,11 +89,17 @@ export interface TestHost {
   readonly logs: LogLine[]
   /** The lines the integration gave `progress` in the contexts of this host. */
   readonly progress: ProgressLine[]
+  /** The proofs the integration gave `prove` in the contexts of this host, a call that ended or a block that is no whole number left out. */
+  readonly proofs: ProofLine[]
+  /** The reports the integration holds under each id it gave `condition`. */
+  readonly conditions: Readonly<Record<string, Condition>>
+  /** Tells every `onForget` handler of the page that the browser retired these spaces and sites, as the browser does, and waits for them. */
+  forget (partitions: readonly string[], cleared: boolean, siteIds: readonly string[]): Promise<void>
   /** The plans an AI agent declared. */
   readonly plans: Parameters<OrivonAgentHost['plan']>[0][]
   /** The opener a tunnel registered; undefined until it does. */
   readonly opener: TunnelOpener | undefined
-  /** The context the browser hands a function: depth 1, a deadline, a signal, `use` and `progress`. */
+  /** The context the browser hands a function: depth 1, a deadline, a signal, `use`, `progress`, `prove`, and what the options give. */
   context(options?: ContextOptions): IntegrationCallContext
   /** Restores the console and the globals, and fires the signal of every context. */
   close(): void
@@ -176,6 +197,8 @@ export function createTestHost (options: TestHostOptions): TestHost {
   const provided: Record<string, IntegrationImplementation> = {}
   const logs: LogLine[] = []
   const progress: ProgressLine[] = []
+  const proofs: ProofLine[] = []
+  const own = ownMembers(entry)
   const plans: TestHost['plans'] = []
   const leaving = new AbortController()
   let opener: TunnelOpener | undefined
@@ -218,7 +241,9 @@ export function createTestHost (options: TestHostOptions): TestHost {
     version: 0,
     provide,
     use: fake.use,
+    ...own.members,
     ...(options.net === undefined ? {} : { net: options.net }),
+    ...(options.router === undefined ? {} : { router: options.router }),
     ...(provideTunnel === undefined ? {} : { provideTunnel }),
     ...(agent === undefined ? {} : { agent })
   })
@@ -243,18 +268,31 @@ export function createTestHost (options: TestHostOptions): TestHost {
     uses: fake.uses,
     logs,
     progress,
+    proofs,
+    conditions: own.conditions,
+    forget: own.forget,
     plans,
     get opener () { return opener },
     context (given = {}) {
       const deadlineMs = given.deadlineMs ?? DEFAULT_DEADLINE_MS
+      const signal = given.signal ?? leaving.signal
+      const { proof, row, partition, siteId } = given
       return Object.freeze({
         depth: 1,
         deadlineAt: (given.now ?? Date.now()) + deadlineMs,
-        signal: given.signal ?? leaving.signal,
+        signal,
         use: fake.use,
         progress: (detail: string, fraction?: number): void => {
           if (typeof detail === 'string') progress.push(typeof fraction === 'number' ? { detail, fraction } : { detail })
-        }
+        },
+        prove: (block?: number): void => {
+          if (signal.aborted || (block !== undefined && !(Number.isSafeInteger(block) && block >= 0))) return
+          proofs.push(block === undefined ? {} : { block })
+        },
+        ...(proof === undefined ? {} : { proof }),
+        ...(row === undefined ? {} : { row }),
+        ...(partition === undefined ? {} : { partition }),
+        ...(siteId === undefined ? {} : { siteId })
       })
     },
     close () {

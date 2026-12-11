@@ -475,6 +475,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The test host of `@orivon/integration` gives the page every member of the synced host contract: `condition` (its reports, kept under
+  the browser's rules and read as `conditions`), `refusal`, `limit`, `unavailable` and `unsent` (the error the asker is answered with, and
+  its words as `<name>: <words>`), `onForget` (run by the new `forget()`), `secrets` (sealed under a key of the host alone, granted when the
+  entry declares `capabilities.secrets`) and, when given, `router`; and the context gives `prove` (read as `proofs`) and, when given,
+  `proof`, `row`, `partition` and `siteId`.
 - `docs/types-and-codes.md` lists the seven official codes the synced Orivon adds (`NAMES_OWNER_0_1`, `SEPOLIA_NET_0_1`, `HOODI_NET_0_1`,
   `SWARM_0_4`, `PINNING_0_1`, `LINK_PAYMENT_0_1`, `CRYPTO_RULES_0_2`) and that a `link-scheme` that `opens` `payment` serves its own code, and the
   pages that print a line naming the Orivon (`site-checking.md`, `site-routing.md`, `cli-site.md`) name the synced one.
