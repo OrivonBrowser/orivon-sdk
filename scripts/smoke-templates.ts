@@ -8,7 +8,8 @@
 // `test` ends with exit 0 for a project that declares no integration, so an integration template must also show at least one tested.
 // A site template (a Web3site, no integration) goes through init, check, test, hash and pack: the Store lists integrations, so there is no
 // listing to draft, and its own test file is the only test it has, so that must have run at least one case.
-// A framework template (kind `web3site`) goes through the first section of the Web3sites page instead (`smoke-web3site.ts`).
+// A framework template (kind `web3site`) goes through the first section of the Web3sites page instead (`smoke-web3site.ts`), and
+// one that holds a desktop shell then through `init --desktop`, which has a row of its own.
 // A template or the page runtime that changes on purpose changes the CID or the hash: freeze the new one in template.json.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
@@ -16,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
-import { smokeWeb3site } from './smoke-web3site.ts'
+import { shellRow, smokeWeb3site } from './smoke-web3site.ts'
 import { checkFirst } from '../packages/sdk/src/words.ts'
 
 export const TEMPLATES = join(REPO_ROOT, 'templates')
@@ -33,6 +34,8 @@ export interface SmokeResult {
   bundleHash?: string
   /** The folder the project was written to, kept when something failed. */
   kept?: string
+  /** Whether a framework template's project then took its desktop shell and passed with it. */
+  desktop?: true
 }
 
 interface Reader {
@@ -212,6 +215,7 @@ if (isInvokedDirectly(import.meta.url) && process.argv[2] === '--lock') {
     const result = await smokeTemplate(name)
     if (result.problems.length === 0) {
       process.stdout.write(result.cid === undefined ? `smoke ${name}: ok · pack and listing refuse until the build is run · ${String(result.bundleHash)}\n` : `smoke ${name}: ok · CID ${result.cid}\n`)
+      process.stdout.write(shellRow(name, result) ?? '')
       continue
     }
     failed = true

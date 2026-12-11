@@ -22,7 +22,7 @@ import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -313,6 +313,24 @@ describe('site-electron.md', () => {
     expect(await page('site-dev')).toContain('(site-electron.md)')
     expect(Buffer.byteLength(await page('site-electron'))).toBeLessThanOrEqual(12288)
     expect(Buffer.byteLength(await page('site-dev'))).toBeLessThanOrEqual(12288)
+  })
+})
+
+describe('site-desktop.md', () => {
+  it('names each file, script and package of the desktop shell as the React template holds them, and shows an electron block the project file takes', async () => {
+    const { readdir } = await import('node:fs/promises')
+    const text = await page('site-desktop')
+    const shell = JSON.parse(await read('templates/web3site-react/desktop/package.json')) as { main: string, scripts: Record<string, string>, dependencies: Record<string, string>, devDependencies: Record<string, string> }
+    for (const file of (await readdir(join(REPO_ROOT, 'templates/web3site-react/desktop'))).filter((name) => name !== 'package.json')) expect(text, file).toContain(`| \`${file}\` |`)
+    expect(text).toContain(`\`"main": "${shell.main}"\``)
+    for (const [name, command] of Object.entries(shell.scripts)) expect(text, name).toContain(`\`${name}\` (\`${command}\`)`)
+    for (const name of [...Object.keys(shell.dependencies), ...Object.keys(shell.devDependencies)]) expect(text, name).toContain(`\`${name}\` in`)
+    const block = /\n```json\n([\s\S]*?)\n```\n/.exec(text)?.[1] ?? ''
+    expect(parseProjectText(block).findings).toEqual([])
+    expect((JSON.parse(block) as { electron: { main: string } }).electron.main).toBe(shell.main)
+    expect(text).toContain(`\`${DEFAULTS.electronOut}/\``)
+    expect(text).toContain('(site-electron.md)')
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(12288)
   })
 })
 

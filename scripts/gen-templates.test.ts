@@ -62,6 +62,13 @@ describe('the JavaScript twin of a framework template', () => {
     expect(JSON.parse(twinFile('web3site-x', 'template.json', meta)?.text ?? '')).toEqual({ name: 'web3site-x-js', kind: 'web3site', framework: 'x', lang: 'js', page: 'src/App.vue', smoke: { cid: 'bafy-js' } })
   })
 
+  it('names the JavaScript file in a script of a package.json the template keeps in a folder of its own, and leaves every other key as it is', () => {
+    const shell = JSON.stringify({ main: 'main.cjs', scripts: { desktop: 'electron .', 'desktop:build': 'vite build --config vite.desktop.config.ts' }, devDependencies: { electron: '44.9.3', typescript: '5.9.3' } })
+    expect(JSON.parse(twinFile('web3site-x', 'desktop/package.json', shell)?.text ?? '')).toEqual({ main: 'main.cjs', scripts: { desktop: 'electron .', 'desktop:build': 'vite build --config vite.desktop.config.js' }, devDependencies: { electron: '44.9.3', typescript: '5.9.3' } })
+    expect(twinFile('web3site-x', 'desktop/vite.desktop.config.ts', "import config from './vite.config.ts'\n\nexport default config\n")).toEqual({ path: 'desktop/vite.desktop.config.js', text: "import config from './vite.config.js'\n\nexport default config\n" })
+    expect(twinFile('web3site-x', 'desktop/main.cjs', "require('electron')\n")).toEqual({ path: 'desktop/main.cjs', text: "require('electron')\n" })
+  })
+
   it('is made only for a template whose template.json says kind web3site and lang ts', () => {
     const root = tree({ ...TEMPLATE, 'templates/site/template.json': JSON.stringify({ kind: 'site' }), 'templates/web3site-x-js/template.json': JSON.stringify({ kind: 'web3site', lang: 'js' }), 'templates/broken/template.json': '{' })
     expect(typescriptTemplates(root)).toEqual(['web3site-x'])

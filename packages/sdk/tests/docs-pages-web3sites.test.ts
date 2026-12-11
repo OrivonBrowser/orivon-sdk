@@ -8,8 +8,10 @@ import { composeManifest } from '../src/manifest/compose.ts'
 import { atPath, brokenLinks, compilerIssues, fits, manifestKeys, reportMemberRows, schemaIssues, supportData, withShim } from './docs-pages-checks.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
 import { at, atPort, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateWith, treeOf, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
+import { orivon } from '../src/adapters/vite-plugin.ts'
 import { loadProject, makingOf } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
+import { shimRoot } from '../src/shim-location.ts'
 
 const page = await pageOf('web3sites')
 const code = (cell: string | undefined): string => (cell ?? '').replace(/^`|`$/g, '')
@@ -35,8 +37,7 @@ describe('the command lines', () => {
   })
 
   for (const { line, place } of lines) {
-    const row = line.includes('--') ? fails : holds
-    row(`${place} \`${line}\` is a command line the command table takes`, async () => {
+    holds(`${place} \`${line}\` is a command line the command table takes`, async () => {
       const parsed = await (await commandTable())(line.replace(/^npx orivon-sdk\s+/, '').split(/\s+/))
       expect(parsed).toEqual({ ok: true, message: '' })
     })
@@ -238,6 +239,67 @@ describe('what init, start and build do', () => {
     const run = await runCli(dir, ['build'])
     expect(run.code, run.text).toBe(0)
     expect(Object.keys(treeOf(join(dir, 'dist'))).filter((path) => path.endsWith('.js') && !path.startsWith('orivon-gate/'))).toEqual([expect.stringMatching(/^main\.[0-9a-f]{8}\.js$/)])
+  })
+})
+
+describe('init --desktop', () => {
+  const command = page.inlineCode.find((span) => span.text === 'npx orivon-sdk init --desktop')
+  if (command === undefined) throw new Error('web3sites.mdx has no `npx orivon-sdk init --desktop`')
+  const settings = page.links.find((link) => link.target === '#node-in-your-components' && link.line === command.line + 1)
+  if (settings === undefined) throw new Error('web3sites.mdx has no sentence about the build settings under the one that names init --desktop')
+
+  /** `init --desktop --yes` in the page's own folder, as `npm install orivon-sdk` leaves it; the files it wrote. */
+  async function written (): Promise<Record<string, string>> {
+    const dir = writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }), 'package-lock.json': '{}\n' })
+    const bin = writeFolder({ npm: '#!/bin/sh\nexit 0\n' })
+    chmodSync(join(bin, 'npm'), 0o755)
+    vi.stubEnv('PATH', `${bin}:${dirname(process.execPath)}`)
+    try {
+      expect((await runCli(dir, ['init', '--desktop', '--yes'])).code).toBe(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    const loaded = loadProject(dir)
+    expect(loaded.findings).toEqual([])
+    expect(makingOf(loaded.project as Project)?.maker, 'in Orivon the project is made as an Electron app is').toBe('electron')
+    return treeOf(dir)
+  }
+
+  holds(`${at(command)} \`init --desktop\` makes the Web3site a desktop app as well: a main file Electron starts, the script that runs it, electron pinned, and the same main file in orivon.json`, async () => {
+    const tree = await written()
+    const pkg = JSON.parse(tree['package.json'] ?? 'null') as { main: string, scripts: Record<string, string>, devDependencies: Record<string, string> }
+    expect(pkg.main).toBe('main.cjs')
+    expect(tree['main.cjs']).toMatch(/new BrowserWindow\(/)
+    expect(tree['main.cjs']).toMatch(/nodeIntegration: true,\n\s+contextIsolation: false/)
+    expect(pkg.scripts['desktop']).toBe('electron .')
+    expect(pkg.devDependencies['electron']).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(JSON.parse(tree['orivon.json'] ?? 'null')).toEqual({ framework: 'react', electron: { main: 'main.cjs', page: 'dist/index.html', build: 'npm run desktop:build' } })
+    // Still the Web3site the first section of the page wrote: its files are there, the two commands unchanged.
+    expect(Object.keys(tree)).toEqual(expect.arrayContaining(['index.html', 'src/App.tsx', 'src/main.tsx', 'vite.config.ts']))
+    expect(pkg.scripts).toMatchObject({ start: 'orivon-sdk start', build: 'orivon-sdk build' })
+  })
+
+  holds(`${at(settings)} it writes the build settings, with which each module the Node in your components example imports is asked for when the page runs, by the name the component wrote, in each framework`, async () => {
+    const tree = await written()
+    expect((JSON.parse(tree['package.json'] ?? 'null') as { scripts: Record<string, string> }).scripts['desktop:build']).toBe('vite build --config vite.desktop.config.ts')
+    expect(tree['vite.desktop.config.ts']).toContain("import config from './vite.config.ts'")
+    expect(tree['vite.desktop.config.ts']).toContain("base: './'")
+    expect(tree['vite.desktop.config.ts']).toContain('plugins: [orivon({ desktop: true })]')
+    const plugin = orivon({ shim: shimRoot(), desktop: true })
+    const examples = page.fences.filter((fence) => fence.variant?.example === 'NodeModules' && fence.variant.framework !== 'next')
+    expect(examples.map((fence) => fence.variant?.framework)).toEqual(expect.arrayContaining(['react', 'vue', 'svelte']))
+    for (const fence of examples) {
+      const imports = [...fence.body.matchAll(/^\s*import (?:(\w+)|\{([^}]+)\}) from '(node:[^']+)'/gm)]
+      expect(imports.map((found) => found[3]), at(fence)).toEqual(['node:http', 'node:fs/promises'])
+      for (const [, whole, names, specifier] of imports) {
+        const id = plugin.resolveId.call(undefined, specifier as string, '/site/src/App.tsx', {})
+        expect(id, `${at(fence)} ${specifier as string}`).toMatch(/^\0/)
+        const text = plugin.load?.call(undefined, id as string) ?? ''
+        expect(text, at(fence)).toContain(`load(${JSON.stringify(specifier)})`)
+        if (whole !== undefined) expect(text, at(fence)).toMatch(/^export default /m)
+        for (const name of (names ?? '').split(',').map((one) => one.trim()).filter((one) => one !== '')) expect(text, `${at(fence)} ${name}`).toContain(`export const ${name} = `)
+      }
+    }
   })
 })
 

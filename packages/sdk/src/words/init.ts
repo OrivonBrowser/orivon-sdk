@@ -94,6 +94,41 @@ export const initInstalling = (command: string): string => `installing: ${comman
 export const initInstallFailed = (command: string, reason: string): string => `${command} did not finish (${reason}): run it yourself, then npx orivon-sdk start`
 export const initNextNew = (page: string): string[] => ['Next:', `  put your page in ${page}`, '  npx orivon-sdk start']
 
+// `init --desktop`: the desktop app beside the Web3site. What it adds, what it keeps of the developer's, what `--dry-run` names, and what it does not take.
+const did = (dry: boolean, done: string, would: string): string => (dry ? `would ${would}` : done)
+export const initDesktopHere = 'init --desktop works in the folder it runs in: it takes no folder and no --template'
+export const initDesktopFlag = (flag: string): string => `--${flag} is no flag of init --desktop, which takes --framework and --lang for a new project, --yes and --dry-run`
+export const initDryRunAlone = '--dry-run goes with --desktop: init --desktop --dry-run names what it would write, and writes nothing'
+export const initDesktopNoNext = 'init --desktop writes no desktop app for Next.js in this version of orivon-sdk: it takes a React, Vue or Svelte project that Vite builds (--framework react, vue or svelte)'
+export const initDesktopNotVite = (found: string): string => `init --desktop adds a desktop app to a React, Vue or Svelte project that Vite builds, and this one shows ${found}`
+export const initDesktopOwnCommands = 'names a build or a start command of its own, and init --desktop adds a desktop app to a project orivon-sdk builds through Vite: take the command out first'
+export const initDesktopUnreadable = (reason: string): string => `is not an orivon.json init can read: ${reason}`
+export const initDesktopNoPackage = 'is missing: init --desktop adds the desktop app\'s scripts and packages to it'
+export const initDesktopNoConfig = 'is missing, and so is vite.config.mts, .js and .mjs: the desktop build settings are laid over the configuration of Vite the project has'
+export const initDesktopNoShell = (framework: string): string => `this version of orivon-sdk holds no desktop shell for ${framework}`
+export const initDesktopIsElectron = 'names a main and depends on electron, so this project is an Electron app already: orivon-sdk init, without --desktop, makes it a Web3site'
+export const initDesktopNotYet = 'is not here yet, so --dry-run has nothing to lay the desktop app over: run orivon-sdk init first, or init --desktop without --dry-run, which does both'
+export const initDesktopAlready = 'orivon.json already has an electron block, so this project is a desktop app already: init --desktop has nothing to add'
+/** What `initChoiceNotNew` names for a folder that holds a Web3site. */
+export const initDesktopWeb3site = 'a Web3site'
+export const initDesktopDryNew = (framework: string, lang: string): string => `--dry-run: nothing is written. Without it, init --desktop writes a new Web3site in ${framework} and ${lang} here, and its desktop app:`
+export const initDesktopAdding = (framework: string, dry: boolean): string => (dry ? `--dry-run: nothing is written. Without it, init --desktop adds the desktop app to this ${framework} project:` : `adding the desktop app to this ${framework} project`)
+export const initDesktopWrote = (files: readonly string[], dry: boolean): string => `${did(dry, 'wrote', 'write')} ${joined(files)}`
+export const initDesktopFilesKept = (files: readonly string[], dry: boolean): string => `${did(dry, 'kept', 'keep')} ${joined(files)}, already here: init never overwrites a file`
+export const initDesktopPackage = (keys: readonly string[], dry: boolean): string => `${did(dry, 'added', 'add')} to package.json: ${keys.join(', ')}`
+export const initDesktopPackageKept = (keys: readonly string[], dry: boolean): string => `${did(dry, 'kept', 'keep')} in package.json, where the desktop app has another value: ${keys.join(', ')}`
+export const initDesktopMainKept = (own: string, shell: string): string => `package.json names ${shown(own)} as its main, which is the file Electron starts: name ${shell} there to start the desktop app from the file init wrote`
+/** The `electron` block init adds to orivon.json: the main file, the built page, and the command that builds it. */
+export const initDesktopBlock = (block: { main: string, page: string, build: string }, dry: boolean): string => `${did(dry, 'added', 'add')} to orivon.json: electron (${block.main} runs first, in the page; ${block.build} writes the page, ${block.page})`
+export const initDesktopIgnored = (folders: readonly string[], dry: boolean): string => `${did(dry, 'added', 'add')} ${folders.map((folder) => `${folder}/`).join(' and ')} to .gitignore`
+export const initDesktopInstall = (command: string): string => `would run ${command}`
+/** What to run next: `install` is the command that installs the two packages, left out once init ran it. */
+export const initDesktopNext = (install: string | undefined, manager: string): string[] => [
+  ...(install === undefined ? ['For the desktop app:'] : ['Next:', `  ${install}`]),
+  `  ${manager} run desktop:build`,
+  `  ${manager} run desktop`
+]
+
 // What each framework of the table needs, as clauses `init` and the frameworks page are made of: what makes it write a static site at all (`Static`, which
 // `init` prints), what makes the site open under a path as well, with its cost (`Path`, which the frameworks page holds), its routing, and, for the three
 // whose two builds of one source print another `Bundle` line (`Repeatable`, which `init` prints), what makes the line the same. The facts are the

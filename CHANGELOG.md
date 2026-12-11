@@ -26,6 +26,16 @@ All notable changes to this repository are recorded here. The format follows
   names their index in the boot's config, and the proxy answers the index, the parts and a `sqlite3.wasm` beside a bundle from the state folder, byte
   for byte, with the type each name gives (`DiskFile`, `proxy-store.ts`: it keeps 256 names for the developer's pages and 16 for a page another site
   opened, and no bytes). An edit of a listed file packs them again and reloads the open pages.
+- `orivon-sdk init --desktop` makes one project a Web3site in Orivon and a desktop app in Electron, for React, Vue and Svelte on Vite. In a folder
+  with no project it writes the framework template and a desktop shell and installs once; in a Web3site it adds the shell alone and changes nothing
+  a developer wrote (a file or a key of `package.json` that is there is kept and named); `--dry-run` names all of it and writes nothing. The shell is
+  `main.cjs` (one window, Node given to the page), `vite.desktop.config`, `"main"` and the scripts `desktop` and `desktop:build` in `package.json`
+  with `electron` and `@electron/remote` pinned, and the `electron` block in `orivon.json`, so in Orivon the same main file runs in the page. The
+  Vite plugin takes `orivon({ desktop: true })`: an import of a Node built-in or of `electron` becomes a module that asks for the real one when the
+  page runs, of Electron's `require` on the desktop and of the shim's runtime in Orivon, so one build of the page runs in both. Next.js is refused by
+  name. `docs/site-desktop.md` is the page (tests in `init-desktop.test.ts`, `vite-desktop.test.ts` and `desktop-both.test.ts`, which builds the two
+  examples of the Web3sites page once and runs them both ways with no Electron started). `npm run smoke` takes each Vite template through
+  `init --desktop` as well, with the first example as its page: one build in `dist/` and in the site, and the example's port still declared.
 - `window.orivon` is typed with the five members the synced Orivon adds: `getStandards()`, `resolve(domain)` (records of `ResolvedRecord`),
   `askCrypto()`, `askAddress(standards)` and `askAddresses(standards)` (addresses as `SharedAddress`). Detection gives `orivon.getStandards()`
   the `integrations.list` row and the page's `fetch()` of an `ipfs://` or `ipns://` address the `fetch` row, as the browser holds them; the

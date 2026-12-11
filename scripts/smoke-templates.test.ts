@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkFirst, testNoIntegrations, testSummary } from '../packages/sdk/src/words.ts'
 import { bundleHashProblem, cidProblem, expectedCheckProblem, expectedRefusal, folderOf, kindOf, ownTestsRanNothing, smokeTemplate, stepsOf, templateNames, testedNothingProblem } from './smoke-templates.ts'
+import { oneBuildProblems, portProblem, shellRow } from './smoke-web3site.ts'
 
 describe('smoke templates', () => {
   it('lists the folders that hold a template.json, in order', () => {
@@ -100,5 +101,80 @@ describe('smoke templates', () => {
     } finally {
       if (result.kept !== undefined) rmSync(result.kept, { recursive: true, force: true })
     }
+  })
+})
+
+describe('the desktop shell in the smoke', () => {
+  /** A built desktop project: the page Vite wrote in `dist/`, and the site of it in `dist-orivon/`. */
+  function built (files: Record<string, string>): string {
+    const project = mkdtempSync(join(tmpdir(), 'orivon-sdk-smoke-test-'))
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(project, path, '..'), { recursive: true })
+      writeFileSync(join(project, path), text)
+    }
+    return project
+  }
+  const PAGE = '<script type="module" crossorigin src="./assets/index-a.js"></script>'
+  const HELD = '<script src="orivon-electron/boot.1.js"></script><script type="orivon/held" src="./assets/index-a.js"></script>'
+  const GOOD = { 'dist/index.html': PAGE, 'dist/assets/index-a.js': 'page()', 'dist-orivon/index.html': HELD, 'dist-orivon/assets/index-a.js': 'page()', 'dist-orivon/orivon-electron/boot.1.js': 'boot()' }
+
+  it('accepts one build: a page that names its script beside it, the same bytes in the site, and the boot before the page there', () => {
+    const project = built(GOOD)
+    try {
+      expect(oneBuildProblems(project)).toEqual([])
+    } finally {
+      rmSync(project, { recursive: true, force: true })
+    }
+  })
+
+  it('names a script the page asks of the root of a server, which a page loaded from a file does not have', () => {
+    const project = built({ ...GOOD, 'dist/index.html': PAGE.replace('./assets', '/assets') })
+    try {
+      expect(oneBuildProblems(project)).toEqual([expect.stringContaining('dist/index.html names its script /assets/index-a.js')])
+    } finally {
+      rmSync(project, { recursive: true, force: true })
+    }
+  })
+
+  it('names a file of the page the site holds with other bytes, or does not hold: the site is then another build', () => {
+    const other = built({ ...GOOD, 'dist-orivon/assets/index-a.js': 'another()' })
+    const missing = built(Object.fromEntries(Object.entries(GOOD).filter(([path]) => path !== 'dist-orivon/assets/index-a.js')))
+    try {
+      expect(oneBuildProblems(other)).toEqual([expect.stringContaining('assets/index-a.js')])
+      expect(oneBuildProblems(missing)).toEqual([expect.stringContaining('assets/index-a.js')])
+    } finally {
+      rmSync(other, { recursive: true, force: true })
+      rmSync(missing, { recursive: true, force: true })
+    }
+  })
+
+  it('names a site whose page does not load the boot before its own script: the main file would not have run', () => {
+    const late = built({ ...GOOD, 'dist-orivon/index.html': '<script type="module" src="./assets/index-a.js"></script><script src="orivon-electron/boot.1.js"></script>' })
+    const none = built({ ...GOOD, 'dist-orivon/index.html': PAGE })
+    try {
+      expect(oneBuildProblems(late)).toEqual([expect.stringContaining('boot')])
+      expect(oneBuildProblems(none)).toEqual([expect.stringContaining('boot')])
+    } finally {
+      rmSync(late, { recursive: true, force: true })
+      rmSync(none, { recursive: true, force: true })
+    }
+  })
+
+  it('names a site that does not declare the port the first example listens on: the permissions were not read from the source', () => {
+    const manifest = (capabilities: object): string => JSON.stringify({ orivonApiVersion: 0, capabilities })
+    const declared = built({ 'dist-orivon/.well-known/orivon.json': manifest({ net: { tcp: { listen: { local: ['8080'] } } } }) })
+    const empty = built({ 'dist-orivon/.well-known/orivon.json': manifest({}) })
+    try {
+      expect(portProblem(declared)).toBeUndefined()
+      expect(portProblem(empty)).toMatch(/declares \{\}, and the first example in the page listens on 8080/)
+    } finally {
+      rmSync(declared, { recursive: true, force: true })
+      rmSync(empty, { recursive: true, force: true })
+    }
+  })
+
+  it('prints a row of its own for a template whose project took the shell, and none for any other', () => {
+    expect(shellRow('web3site-react', { problems: [], cid: 'bafy', desktop: true })).toMatch(/^smoke web3site-react with init --desktop: ok · /)
+    expect(shellRow('web3site-next', { problems: [], cid: 'bafy' })).toBeUndefined()
   })
 })

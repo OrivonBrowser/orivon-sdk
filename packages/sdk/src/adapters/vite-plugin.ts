@@ -2,8 +2,9 @@
 // every Node built-in and `electron` a page imports to the shim's compiled files, keeps those names out of Vite's dependency
 // optimizer so a pre-bundled package and the project's own code load the same module, gives each worker a plugin of its own,
 // and puts the shim's notice back into what a minified build writes. A built-in of the project's own code that the shim has
-// no module for stops it, named at the line that loads it. It is written against the shape of Vite's hooks, with no import
-// of Vite: the project's own Vite calls it.
+// no module for stops it, named at the line that loads it. With `desktop` set, a page's built-ins and `electron` are asked for
+// when the page runs instead (`vite-desktop.ts`). It is written against the shape of Vite's hooks, with no import of Vite: the
+// project's own Vite calls it.
 import { readFileSync } from 'node:fs'
 import { dirname, relative, sep } from 'node:path'
 import { loadsIn } from '../detect/loads.ts'
@@ -14,6 +15,7 @@ import * as words from '../words.ts'
 import { meansPackage } from './builtin-or-package.ts'
 import { shimModules } from './shim-modules.ts'
 import type { ShimModules } from './shim-modules.ts'
+import { desktopModules } from './vite-desktop.ts'
 
 const NAME = 'orivon'
 const IN_PACKAGE = /[\\/]node_modules[\\/]/
@@ -22,6 +24,8 @@ const MAP_LINE = /\n\/\/# sourceMappingURL=[^\n]*\n?$/
 export interface OrivonOptions {
   /** The folder of the shim package, in place of the installed one. */
   shim?: string
+  /** `true` in a project that is a desktop app as well, which `init --desktop` writes: the page asks for a Node built-in and `electron` when it runs, of Electron on the desktop and of the shim in Orivon. */
+  desktop?: boolean
 }
 
 /** What Vite hands the `config` hook, as far as the plugin reads it. */
@@ -54,6 +58,10 @@ export interface OrivonPlugin {
   config?: (config: ViteConfig) => Promise<ConfigPatch | undefined>
   configResolved?: (config: { root: string }) => void
   resolveId: (this: unknown, source: string, importer: string | undefined, options?: { ssr?: boolean | undefined }) => string | null
+  /** Set with `desktop`: the text of a module that asks for the real one when the page runs. */
+  load?: (this: unknown, id: string) => string | null
+  /** Set with `desktop`, for another plugin of this name to read. */
+  api?: { desktop: true }
   generateBundle: (this: unknown, options: unknown, bundle: Record<string, Written>) => void
 }
 
@@ -62,6 +70,8 @@ export interface PluginSettings {
   shim: string
   /** Told each built-in the project's own code imports that the shim has no module for, before the build stops on it. */
   report?: (finding: Finding) => void
+  /** As `OrivonOptions.desktop`. */
+  desktop?: boolean
 }
 
 /** Every plugin of a configuration's `plugins`, which nests lists, promises and the values that stand for none. */
@@ -72,6 +82,7 @@ async function flat (plugins: unknown): Promise<unknown[]> {
 }
 
 const isNamed = (plugin: unknown): boolean => (plugin as { name?: unknown }).name === NAME
+const isDesktop = (plugin: unknown): boolean => (plugin as { api?: { desktop?: unknown } }).api?.desktop === true
 
 /** Whether the code that asks runs on a server: an SSR build or an environment Node runs. */
 function onServer (context: unknown, options: { ssr?: boolean | undefined } | undefined): boolean {
@@ -101,9 +112,11 @@ function withNotices (code: string, notices: readonly string[]): string {
 }
 
 function plugin (modules: ShimModules, settings: PluginSettings, inWorker: boolean): OrivonPlugin {
-  // Set when the configuration already holds a plugin of this name before this one: that plugin does the work, and this one nothing.
+  // Set when another plugin of this name in the configuration does the work, and this one nothing: the first one set for the desktop, else the first.
   let idle = false
   let root: string | undefined
+  // A worker keeps the shim's modules: it has no `require` on the desktop unless the app gives its workers Node.
+  const desktop = settings.desktop === true && !inWorker ? desktopModules(modules) : undefined
   const own: OrivonPlugin = {
     name: NAME,
     enforce: 'pre',
@@ -113,6 +126,8 @@ function plugin (modules: ShimModules, settings: PluginSettings, inWorker: boole
     resolveId (source, importer, options) {
       if (idle) return null
       const server = onServer(this, options)
+      const asked = server ? undefined : desktop?.idOf(source)
+      if (asked !== undefined) return asked
       const file = modules.fileOf(source, server ? 'server' : 'page')
       if (file !== undefined) return file
       if (server || importer === undefined || !modules.isUnmapped(source) || IN_PACKAGE.test(importer)) return null
@@ -131,10 +146,14 @@ function plugin (modules: ShimModules, settings: PluginSettings, inWorker: boole
       }
     }
   }
+  if (desktop !== undefined) {
+    own.load = (id) => (idle ? null : desktop.textOf(id) ?? null)
+    own.api = { desktop: true }
+  }
   if (inWorker) return own
   own.config = async (config) => {
     const named = (await flat(config.plugins)).filter(isNamed)
-    idle = named.length > 0 && named[0] !== own
+    idle = named.length > 0 && (named.find(isDesktop) ?? named[0]) !== own
     if (idle) return undefined
     const before = config.worker?.plugins
     return {
@@ -152,5 +171,5 @@ export function pluginFor (settings: PluginSettings): OrivonPlugin {
 
 /** The Vite plugin: `plugins: [orivon()]` in `vite.config`. */
 export function orivon (options: OrivonOptions = {}): OrivonPlugin {
-  return pluginFor({ shim: options.shim ?? shimRoot() })
+  return pluginFor({ shim: options.shim ?? shimRoot(), ...(options.desktop === true ? { desktop: true } : {}) })
 }

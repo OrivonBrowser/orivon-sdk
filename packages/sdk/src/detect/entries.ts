@@ -152,7 +152,16 @@ function electronEntries (project: Project, electron: ElectronSettings): Entry[]
 
 /** The entries of `project`: an Electron app's, else by its framework's row; none for a framework whose entries are not read, which is then named. */
 export function entriesOf (project: Project): Entries {
-  if (project.settings.electron !== undefined) return { entries: electronEntries(project, project.settings.electron) }
+  const electron = project.settings.electron
+  // An Electron app whose orivon.json names its framework as well is the project `init --desktop` writes. Its page is built with
+  // each Node module asked for when the page runs, so the built script names none: what the page uses is read from its source too.
+  if (electron !== undefined && project.settings.framework === undefined) return { entries: electronEntries(project, electron) }
+  const own = sourceEntries(project)
+  return electron === undefined ? own : { ...own, entries: [...electronEntries(project, electron), ...own.entries] }
+}
+
+/** The entries of a project by its framework's row. */
+function sourceEntries (project: Project): Entries {
   const id = entriesFrameworkOf(project)
   const rule = id === undefined ? null : ENTRY_RULES[id] ?? null
   if (rule === null) {
