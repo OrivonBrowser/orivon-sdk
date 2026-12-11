@@ -57,7 +57,7 @@ export function reportSite (): Record<string, string> {
 export function freetubeConfig (): Record<string, string> {
   const config = (name: string, entry: string): string => `module.exports = { name: '${name}', entry: { ${name}: path.join(__dirname, '${entry}') } }\n`
   return {
-    'package.json': JSON.stringify({ name: 'freetube', version: '0.0.0', main: './dist/main.js', packageManager: 'pnpm@10.0.0', scripts: { dev: 'node _scripts/dev-runner.js', pack: 'run-p pack:main pack:preload pack:renderer', 'pack:main': 'webpack --config _scripts/webpack.main.config.js', 'pack:preload': 'webpack --config _scripts/webpack.preload.config.js', 'pack:renderer': 'webpack --config _scripts/webpack.renderer.config.js' } }, null, 2),
+    'package.json': JSON.stringify({ name: 'freetube', version: '0.0.0', main: './dist/main.js', packageManager: 'pnpm@10.0.0', scripts: { dev: 'node _scripts/dev-runner.js', pack: 'run-p pack:main pack:preload pack:renderer', 'pack:main': 'webpack --config _scripts/webpack.main.config.js', 'pack:preload': 'webpack --config _scripts/webpack.preload.config.js', 'pack:renderer': 'webpack --config _scripts/webpack.renderer.config.js' }, devDependencies: { electron: '^43.4.0' } }, null, 2),
     'pnpm-lock.yaml': 'lockfileVersion: 9\n',
     '_scripts/webpack.main.config.js': config('main', '../src/main/index.js'),
     '_scripts/webpack.preload.config.js': config('preload', '../src/preload/main.js'),

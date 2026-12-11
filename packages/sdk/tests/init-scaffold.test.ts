@@ -90,13 +90,15 @@ describe('init decides in order', () => {
     expect(snapshot(root)).toEqual(before)
   })
 
-  it('takes an Electron app as any other project for now: one with Vite is the framework it shows', async () => {
+  it('takes an Electron app for one before the framework it is built with: the electron block, and no framework', async () => {
     const root = copyOf('vite')
     const pkg = json(root, 'package.json')
     writeFileSync(join(root, 'package.json'), JSON.stringify({ ...pkg, main: 'main.js', devDependencies: { ...(pkg['devDependencies'] as object), electron: '^39.0.0' } }))
+    writeFileSync(join(root, 'main.js'), "require('electron')\n")
     const ran = await init(root)
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(json(root, 'orivon.json')['framework']).toBe('react')
+    expect(ran.out[0]).toBe(words.ELECTRON_FOUND)
+    expect(json(root, 'orivon.json')).toEqual({ electron: { main: 'main.js', page: 'dist/index.html' } })
   })
 
   it('writes the framework of a project it knows, React for Vite with react, and the advice it gave before, and scaffolds nothing', async () => {
