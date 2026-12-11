@@ -169,7 +169,8 @@ describe('the arguments of a call', () => {
       "  server.listen(PORT, `plain`, ADDRESS, [1, 'a', start], { port: PORT, host: HOST, ready () {} }, true, null, 0x1F91, -1, (8080 as number))",
       '}',
       'let changing = 1',
-      'server.listen(changing, { ...{ port: 1 } }, `${changing}`, PORT + 1)'
+      'server.listen(changing, { ...{ port: 1 } }, `${changing}`, PORT + 1)',
+      'changing += 1'
     ].join('\n')
     expect(listens(text).map((use) => use.args)).toEqual([
       [null, '127.0.0.1'],
@@ -178,13 +179,14 @@ describe('the arguments of a call', () => {
     ])
   })
 
-  it('stop at a constant that names itself, a destructured one, and one declared with let', () => {
+  it('stop at a constant that names itself, a destructured one, and a let the file assigns again', () => {
     const text = [
       "import net from 'node:net'",
       'const LOOP = LOOP',
       'const { port } = { port: 1 }',
       'let PORT = 8080',
-      'net.createServer().listen(LOOP, port, PORT)'
+      'net.createServer().listen(LOOP, port, PORT)',
+      'PORT = 8081'
     ].join('\n')
     expect(listens(text).map((use) => use.args)).toEqual([[null, null, null]])
   })
@@ -314,11 +316,33 @@ describe('folding', () => {
     ])
   })
 
-  it('reads what a module exports as a constant: export const, a const exported by name, and a default; not a let, nor what it imports', () => {
+  it('takes a let or a var no code of the file assigns again as the value its declaration gives it, as a bundler writes a constant', () => {
+    const text = [
+      "import net from 'node:net'",
+      'var first = 1, ADDRESS = `https://feed.example.com/news.json`',
+      'let PORT = 6667',
+      'var COUNT = 1, TOTAL = 2, PAIR = 3, KEY = 4, EACH = 5, AGAIN = 6',
+      'let host = "a"',
+      'COUNT++',
+      'TOTAL += 1;',
+      '[PAIR] = [7];',
+      '({ KEY } = { KEY: 8 })',
+      'for (EACH of [9]) first',
+      'var AGAIN = 7',
+      'function later () { host = "b" }',
+      'net.connect(PORT, ADDRESS, COUNT, TOTAL, PAIR, KEY, EACH, AGAIN, host, first)'
+    ].join('\n')
+    expect(usesOf(text).filter((use) => use.member === 'connect').map((use) => use.args)).toEqual([
+      [6667, 'https://feed.example.com/news.json', null, null, null, null, null, null, null, 1]
+    ])
+  })
+
+  it('reads what a module exports as a constant: export const, a const exported by name, and a default; not a let it assigns again, nor what it imports', () => {
     const text = [
       "export const HOST = 'irc.libera.chat'",
       'const PORT = 6667',
       'let LATER = 1',
+      'LATER = 2',
       'export { PORT, LATER, PORT as ALSO }',
       'export default `${HOST}:${PORT}`',
       "import { OTHER } from './other.ts'",

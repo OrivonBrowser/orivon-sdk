@@ -581,6 +581,9 @@ All notable changes to this repository are recorded here. The format follows
   own functions (`fetch`, `navigator`, `orivon`) is left as the site's build wrote it, with the files it loads as it runs. In an Electron app a
   script a bundle replaced is not shipped beside the bundle either, where no page names it and no page, style sheet or script of the site
   writes its path (`static-build.test.ts`, `electron-desktop-files.test.ts`).
+- Detection reads a `let` or a `var` that no code of its file assigns again as the value its declaration gives it, as it reads a `const`: a
+  bundler writes a module's constant as a `var`, so an address a built script keeps in one and gives to `fetch` is a permission row. In a
+  component, whose template may bind a name its code never assigns, only a `const` is read so (`detect-scan.test.ts`, `detect-page.test.ts`).
 - The site of an Electron app no longer carries the code of its desktop side as plain files: what `electron.main`, `preload` and `processes`
   name, the project's own files they import (as detection's crawl reads them) and the file the `main` of `package.json` names are left out of
   the folder of its pages under `build` and `start`, unless a page names one, a script the site ships imports one, or a page, style sheet or

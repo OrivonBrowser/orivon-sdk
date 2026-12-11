@@ -178,6 +178,12 @@ describe('the members of orivon the Orivon functions page names, and the page\'s
     expect(found.capabilities).toEqual({ fetch: {} })
   })
 
+  it('the page\'s fetch() of an address a bundled module keeps in a var and reads inside a callback is a row of the address', async () => {
+    const main = 'var LIMIT = 3, CATALOG_URL = `https://catalog.example.com/themes.json`;\nfunction useCatalog () {\n  return load(() => {\n    (async () => { const response = await fetch(CATALOG_URL); return response.json() })()\n  })\n}\nfunction load (run) { run() }\nuseCatalog()\n'
+    const found = await detect(site(main))
+    expect(found.rows.map((row) => `${row.permission} ${row.value ?? ''} ${row.file}:${String(row.line)}`)).toEqual(['net.https.connect catalog.example.com:443 main.js:4'])
+  })
+
   it('the page\'s fetch() of a bare name is the site\'s own address, which the browser leaves to the page: no row', async () => {
     expect((await detect(site("const page = await fetch('docs.orivonstack.eth')\n"))).capabilities).toEqual({})
   })

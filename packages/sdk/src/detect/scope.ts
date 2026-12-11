@@ -1,11 +1,59 @@
 // Which declaration a name in a file stands for, read from the parser's tree alone: the nearest block, function, loop or
 // catch clause that declares it, as JavaScript's scopes nest, with a `var` belonging to its whole function as well. A name
-// no scope of the file declares is a global, and has none.
+// no scope of the file declares is a global, and has none. And which declarations the file's code gives another value later:
+// in a component, whose template may bind a name (`v-model`, `bind:value`) where its code shows no assignment, every one.
 import ts from 'typescript'
 
 export interface Scopes {
   /** The node that declares the name `name` is: a variable, a binding element, a parameter, an import, a function or a class. */
   declarationOf: (name: ts.Identifier) => ts.Node | undefined
+  /**
+   * Whether code of the file gives the name `declaration` declares another value than its declaration does: an assignment,
+   * `++` or `--`, a destructuring or a `for` loop that assigns it, or a second declaration of the same `var` or function.
+   */
+  assignedAgain: (declaration: ts.Node) => boolean
+}
+
+const isAssignment = (kind: ts.SyntaxKind): boolean => kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment
+
+/** The names the left side of an assignment writes: a name, or each name of a destructuring written as an array or an object. */
+function targets (node: ts.Expression, found: ts.Identifier[]): void {
+  let at = node
+  while (ts.isParenthesizedExpression(at)) at = at.expression
+  if (ts.isIdentifier(at)) found.push(at)
+  else if (ts.isBinaryExpression(at) && at.operatorToken.kind === ts.SyntaxKind.EqualsToken) targets(at.left, found)
+  else if (ts.isSpreadElement(at)) targets(at.expression, found)
+  else if (ts.isArrayLiteralExpression(at)) for (const element of at.elements) targets(element, found)
+  else if (ts.isObjectLiteralExpression(at)) {
+    for (const property of at.properties) {
+      if (ts.isShorthandPropertyAssignment(property)) found.push(property.name)
+      else if (ts.isPropertyAssignment(property)) targets(property.initializer, found)
+      else if (ts.isSpreadAssignment(property)) targets(property.expression, found)
+    }
+  }
+}
+
+/** Each name the code of `file` writes after its declaration, and each declaration a later one of the same name redeclares. */
+function writtenIn (file: ts.SourceFile, declarationOf: Scopes['declarationOf']): Set<ts.Node> {
+  const names: ts.Identifier[] = []
+  const declared = new Set<ts.Node>()
+  const visit = (node: ts.Node): void => {
+    if (ts.isBinaryExpression(node) && isAssignment(node.operatorToken.kind)) targets(node.left, names)
+    else if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) && (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken)) targets(node.operand, names)
+    else if ((ts.isForInStatement(node) || ts.isForOfStatement(node)) && !ts.isVariableDeclarationList(node.initializer)) targets(node.initializer, names)
+    else if ((ts.isVariableDeclaration(node) && node.initializer !== undefined) || ts.isFunctionDeclaration(node)) {
+      const name = node.name
+      const first = name !== undefined && ts.isIdentifier(name) ? declarationOf(name) : undefined
+      if (first !== undefined && first !== node) declared.add(first)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  for (const name of names) {
+    const declaration = declarationOf(name)
+    if (declaration !== undefined) declared.add(declaration)
+  }
+  return declared
 }
 
 const isScope = (node: ts.Node): boolean =>
@@ -70,22 +118,38 @@ function namesIn (scope: ts.Node): Map<string, ts.Node> {
   return names
 }
 
-/** The scopes of one parsed file, each read once, when a name inside it is first looked up. */
-export function scopesOf (): Scopes {
+/**
+ * The scopes of one parsed file, each read once, when a name inside it is first looked up. `boundElsewhere`: what is not the
+ * file's code may assign its names, as a component's template binds them, so every declaration counts as assigned again.
+ */
+export function scopesOf (how: { boundElsewhere?: boolean } = {}): Scopes {
   const read = new Map<ts.Node, Map<string, ts.Node>>()
-  return {
-    declarationOf (name) {
-      for (let at: ts.Node | undefined = name.parent; at !== undefined; at = at.parent) {
-        if (!isScope(at)) continue
-        let names = read.get(at)
-        if (names === undefined) {
-          names = namesIn(at)
-          read.set(at, names)
-        }
-        const found = names.get(name.text)
-        if (found !== undefined) return found
+  const declarationOf = (name: ts.Identifier): ts.Node | undefined => {
+    for (let at: ts.Node | undefined = name.parent; at !== undefined; at = at.parent) {
+      if (!isScope(at)) continue
+      let names = read.get(at)
+      if (names === undefined) {
+        names = namesIn(at)
+        read.set(at, names)
       }
-      return undefined
+      const found = names.get(name.text)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  /** What `writtenIn` gives, by file: read once, when a file's first declaration is asked about. */
+  const written = new Map<ts.SourceFile, Set<ts.Node>>()
+  return {
+    declarationOf,
+    assignedAgain (declaration) {
+      if (how.boundElsewhere === true) return true
+      const file = declaration.getSourceFile()
+      let found = written.get(file)
+      if (found === undefined) {
+        found = writtenIn(file, declarationOf)
+        written.set(file, found)
+      }
+      return found.has(declaration)
     }
   }
 }

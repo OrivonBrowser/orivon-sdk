@@ -186,7 +186,7 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   const packages = options.packages ?? new Set<string>()
   const template = options.template
   const tree = parseSource(text, file)
-  const scopes = scopesOf()
+  const scopes = scopesOf({ boundElsewhere: template !== undefined })
   const uses: ScannedUse[] = []
   const imports: ScannedImport[] = []
   const computed: { line: number, column: number }[] = []
