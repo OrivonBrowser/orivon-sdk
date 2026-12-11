@@ -1,6 +1,7 @@
 // The Permissions block that `start` and `build` print: a row for each permission the detection found, and the warnings beside
 // it. A warning starts with the reason the Web3sites page gives for what detection cannot see, then says what to write in
-// orivon.json instead.
+// orivon.json instead. A key is named as the block and Orivon's refusal name it (`net.tcp.listen.network`), and said to go
+// under capabilities in orivon.json.
 
 /** The title of the block. */
 export const PERMISSIONS_TITLE = 'Permissions'
@@ -25,29 +26,29 @@ export const READS_PROTOCOLS = 'be offered links of this scheme'
 
 /** A connection whose host the code does not write; `example` is a pattern with the port when the code writes it. */
 export const warnHost = (path: string, example: string): string =>
-  `the host is not in the code, so detection declares nothing for this connection: add it to capabilities.${path} in orivon.json, such as "${example}"`
+  `the host is not in the code, so detection declares nothing for this connection: add it to ${path} under capabilities in orivon.json, such as "${example}"`
 
 /** A server, a socket or a connection whose port the code does not write. */
 export const warnPort = (path: string, example: string): string =>
-  `the port is not in the code, so detection declares nothing for it: add it to capabilities.${path} in orivon.json, such as "${example}"`
+  `the port is not in the code, so detection declares nothing for it: add it to ${path} under capabilities in orivon.json, such as "${example}"`
 
 /** An address made from parts: in a package, or in the project's own code from a template, a `+` or a `join`. */
 export const warnBuiltAddress = (path: string): string =>
-  `there is no whole address to read, since it is built from parts, so detection declares nothing for it: add what it reaches to capabilities.${path} in orivon.json`
+  `there is no whole address to read, since it is built from parts, so detection declares nothing for it: add what it reaches to ${path} under capabilities in orivon.json`
 
 /** A server or a socket on a host the code does not write, which detection declares for this device. */
 export const warnNetworkReach = (path: string, port: string): string =>
-  `detection always picks the narrower reach, this device only, when the host is not in the code: if the local network should reach it, add "${port}" to capabilities.${path}.network in orivon.json`
+  `detection always picks the narrower reach, this device only, when the host is not in the code: if the local network should reach it, add "${port}" to ${path}.network under capabilities in orivon.json`
 
 /** A server or a socket on one host that is neither this device nor every interface. */
 export const warnOneHost = (host: string, path: string, port: string): string =>
-  `Orivon opens a port on this device or on every interface, never on ${host} alone, so detection declares nothing for it: pass "127.0.0.1" for this device only, or "0.0.0.0" for every interface and add "${port}" to capabilities.${path}.network in orivon.json`
+  `Orivon opens a port on this device or on every interface, never on ${host} alone, so detection declares nothing for it: pass "127.0.0.1" for this device only, or "0.0.0.0" for every interface and add "${port}" to ${path}.network under capabilities in orivon.json`
 
 /** A `<webview>` whose address the code does not write. */
-export const WARN_WEBVIEW = 'the site is not in the code, so detection declares nothing for this <webview>: add its origin to capabilities.web.embed.origins in orivon.json, such as "https://example.com"'
+export const WARN_WEBVIEW = 'the site is not in the code, so detection declares nothing for this <webview>: add its origin to web.embed.origins under capabilities in orivon.json, such as "https://example.com"'
 
 /** A file the code writes, or sizes, with a size it sets. */
-export const WARN_QUOTA = 'a size is your decision, so detection asks for no set amount of disk space: to have one, add quotaBytes to capabilities.fs in orivon.json, such as 1073741824 for 1 GiB'
+export const WARN_QUOTA = 'a size is your decision, so detection asks for no set amount of disk space: to have one, add quotaBytes to fs under capabilities in orivon.json, such as 1073741824 for 1 GiB'
 
 /** A module that main, the preload or a process loads by a name the code computes as it runs. */
 export const WARN_COMPUTED_MODULE = 'the module\'s name is not in the code, so detection cannot see what it uses: add the permissions it needs to capabilities in orivon.json'

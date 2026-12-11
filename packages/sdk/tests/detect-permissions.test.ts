@@ -282,3 +282,23 @@ describe('the Permissions block', () => {
     ])
   })
 })
+
+describe('the words of a warning', () => {
+  it('name a key as the Permissions block and Orivon\'s refusal write it, and say it goes under capabilities in orivon.json', () => {
+    const texts = [
+      words.warnHost('net.tcp.connect', '*:6667'),
+      words.warnPort('net.tcp.listen.network', '<port>'),
+      words.warnBuiltAddress('net.udp.bind.local'),
+      words.warnNetworkReach('net.udp.bind', '6771'),
+      words.warnOneHost('192.168.1.20', 'net.tcp.listen', '8080'),
+      words.WARN_WEBVIEW,
+      words.WARN_QUOTA
+    ]
+    for (const text of texts) {
+      expect(text).not.toMatch(/capabilities\.\w/)
+      expect(text).toMatch(/ under capabilities in orivon\.json\b/)
+    }
+    expect(words.warnPort('net.tcp.listen.network', '<port>')).toContain('add it to net.tcp.listen.network under capabilities in orivon.json')
+    expect(words.warnNetworkReach('net.udp.bind', '6771')).toContain('add "6771" to net.udp.bind.network under capabilities in orivon.json')
+  })
+})
