@@ -1,11 +1,11 @@
 // `orivon-sdk init` with no folder and no template, in the folder it runs in. It decides in this order: an `orivon.json` that is
-// there stops it; an Electron app is taken as any other project for now; a framework it knows gets `orivon.json` naming it, with
-// what makes the framework write a static site, one sentence about addresses and the framework's routing caveat; a folder of
-// pages gets `"framework": "html"`; a project with a build of its own it does not know is asked how it builds; anything else is a
-// new project, written from a framework template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and
-// Svelte on it) gets `"framework"` alone, and one built by its commands gets its `build` and `start` beside it. It edits no file
-// the framework owns: what it writes is new, and the only lines it adds to an existing file are the out folder and `.orivon/` in
-// `.gitignore`.
+// there stops it; an Electron app gets `orivon.json` with the `electron` block alone and no other file is touched
+// (`init-electron.ts`); a framework it knows gets `orivon.json` naming it, with what makes the framework write a static site,
+// one sentence about addresses and the framework's routing caveat; a folder of pages gets `"framework": "html"`; a project
+// with a build of its own it does not know is asked how it builds; anything else is a new project, written from a framework
+// template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) gets `"framework"`
+// alone, and one built by its commands gets its `build` and `start` beside it. It edits no file the framework owns: what it
+// writes is new, and the only lines it adds to an existing file are the out folder and `.orivon/` in `.gitignore`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { Parsed } from '../args.ts'

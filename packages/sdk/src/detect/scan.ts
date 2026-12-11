@@ -10,6 +10,7 @@ import ts from 'typescript'
 import { noteOf } from './args.ts'
 import type { ArgNote, NoteContext, UseNotes } from './args.ts'
 import { folded, inner, keyOf } from './fold.ts'
+import type { FoldContext } from './fold.ts'
 import { scopesOf } from './scope.ts'
 import { parseSource } from './source.ts'
 import { inLargerString, isString, jsxTag, stringTags } from './tags.ts'
@@ -30,12 +31,19 @@ export interface ScannedUse {
 /** A module the file loads that is neither Node's nor Electron's, where it is loaded. */
 export interface ScannedImport { specifier: string, line: number, column: number }
 
-export interface FileScan { uses: ScannedUse[], imports: ScannedImport[] }
+export interface FileScan {
+  uses: ScannedUse[]
+  imports: ScannedImport[]
+  /** Where the file loads a module by a name it computes as it runs (`require(name)`, `import(\`./${part}.js\`)`); absent when it has none. */
+  computed?: { line: number, column: number }[]
+}
 
 /** The bare names of built-ins that mean a package of the same name where the file stands, as a set answers. */
 export interface PackageNames { has: (specifier: string) => boolean }
 
 export interface ScanOptions {
+  /** Given the tree the text is parsed into, for a caller that reads the code further. */
+  tree?: ((tree: ts.SourceFile) => void) | undefined
   /** The names that mean a package: a bare `buffer` among them is that package, not Node's module. */
   packages?: PackageNames
   /** The literal a module of the project exports under `name`: a constant one import away. */
@@ -124,15 +132,19 @@ function chainKey (chain: Chain): string | undefined {
   return ts.isStringLiteral(key) || ts.isNoSubstitutionTemplateLiteral(key) ? key.text : undefined
 }
 
-/** `require('x')`, `window.require('x')` or `import('x')`: the specifier, and whether it is an `import()`. */
-function loadOf (call: ts.CallExpression): { specifier: string, dynamic: boolean } | undefined {
+/**
+ * `require('x')`, `window.require('x')` or `import('x')`: the specifier, as written or as a constant that folds to it, and
+ * `null` for a name the code computes as it runs; and whether it is an `import()`.
+ */
+function loadOf (call: ts.CallExpression, fold: FoldContext): { specifier: string | null, dynamic: boolean } | undefined {
   const callee = call.expression
   const dynamic = callee.kind === ts.SyntaxKind.ImportKeyword
   const required = (ts.isIdentifier(callee) && callee.text === 'require') ||
     (ts.isPropertyAccessExpression(callee) && callee.name.text === 'require' && ts.isIdentifier(callee.expression) && GLOBAL_OBJECTS.has(callee.expression.text))
   const first = call.arguments[0]
-  if ((!dynamic && !required) || first === undefined || !(ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first))) return undefined
-  return { specifier: first.text, dynamic }
+  if ((!dynamic && !required) || first === undefined || ts.isSpreadElement(first)) return undefined
+  const name = ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first) ? first.text : folded(first, fold)
+  return { specifier: typeof name === 'string' ? name : null, dynamic }
 }
 
 /** An import or re-export that brings in types alone, which the build erases. */
@@ -174,6 +186,7 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   const scopes = scopesOf()
   const uses: ScannedUse[] = []
   const imports: ScannedImport[] = []
+  const computed: { line: number, column: number }[] = []
   const declared = new Map<ts.Node, Ref | null>()
   /** The first value assigned to a variable declared with none. */
   const assigned = new Map<ts.Node, ts.Expression>()
@@ -232,10 +245,10 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     if (depth > MAX_DEPTH) return undefined
     const at = inner(expression, true)
     if (ts.isCallExpression(at)) {
-      const load = loadOf(at)
+      const load = loadOf(at, fold)
       if (load === undefined) return madeBy(refOf(at.expression, depth + 1))
       // An import() is a promise: only an awaited one stands for the module.
-      return load.dynamic && !ts.isAwaitExpression(inner(expression, false)) ? undefined : { specifier: load.specifier, path: [], made: false }
+      return load.specifier === null || (load.dynamic && !ts.isAwaitExpression(inner(expression, false))) ? undefined : { specifier: load.specifier, path: [], made: false }
     }
     if (ts.isNewExpression(at)) return madeBy(refOf(at.expression, depth + 1))
     if (ts.isIdentifier(at)) {
@@ -338,8 +351,9 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     } else if (ts.isImportEqualsDeclaration(node) && !node.isTypeOnly && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteral(node.moduleReference.expression)) {
       loaded(node.moduleReference.expression.text, node)
     } else if (ts.isCallExpression(node)) {
-      const load = loadOf(node)
-      if (load !== undefined) loaded(load.specifier, node)
+      const load = loadOf(node, fold)
+      if (load?.specifier === null) computed.push(place(node))
+      else if (load !== undefined) loaded(load.specifier, node)
     } else if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
       tagged(jsxTag(node, fold, (expression) => noteOf(expression, notes), tree))
     } else if (isString(node) && !inLargerString(node) && !inType(node)) {
@@ -354,8 +368,9 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     ts.forEachChild(node, visit)
   }
 
+  options.tree?.(tree)
   assignments(tree)
   visit(tree)
   const byPlace = (a: { line: number, column: number }, b: { line: number, column: number }): number => a.line - b.line || a.column - b.column
-  return { uses: uses.sort(byPlace), imports: imports.sort(byPlace) }
+  return { uses: uses.sort(byPlace), imports: imports.sort(byPlace), ...(computed.length === 0 ? {} : { computed: computed.sort(byPlace) }) }
 }

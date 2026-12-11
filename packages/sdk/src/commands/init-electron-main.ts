@@ -1,14 +1,13 @@
 // What an Electron app's main process and preload show of themselves, read with detection's crawl and parser: main and
 // every file of the project it imports, for its ipcMain handlers, the pages its windows load and the preload each window
 // names (each as the paths the code writes out); and the preload with its imports, for the names it gives the page's window.
-import { readFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+// The crawl keeps to the app's own files, so no package they import is read, and each file is read and parsed once.
+import { relative, sep } from 'node:path'
 import ts from 'typescript'
 import { crawl } from '../detect/crawl.ts'
 import { keyOf } from '../detect/fold.ts'
 import { projectResolver } from '../detect/resolve.ts'
 import { scopesOf } from '../detect/scope.ts'
-import { parseSource } from '../detect/source.ts'
 import type { Use } from '../detect/types.ts'
 import { pathsOf } from './init-electron-paths.ts'
 
@@ -24,13 +23,14 @@ export interface MainRead {
 const HANDLERS = new Set(['ipcMain.handle', 'ipcMain.handleOnce', 'ipcMain.on', 'ipcMain.once', 'ipcMain.addListener'])
 const LOADS: Readonly<Record<string, 'file' | 'url'>> = { loadFile: 'file', loadURL: 'url' }
 
-const IN_PACKAGE = /(?:^|\/)node_modules\//
-
-/** The files reached from `file`, the entry of `role`, and the uses they hold: own code only, whatever the packages it imports hold. */
-function crawled (root: string, file: string, role: Use['role']): { files: string[], uses: Use[] } {
-  const { files, uses } = crawl([{ file, role, package: null }], { dir: root, resolver: projectResolver(root) })
-  const own = files.filter((one) => !IN_PACKAGE.test(one)).map((one) => join(root, one))
-  return { files: [file, ...own.filter((one) => one !== file)], uses: uses.filter((use) => use.own) }
+/** The project's own files reached from `file`, the entry of `role`, each with the tree the crawl parsed it into (`file` first, the rest by path), and the uses they hold. */
+function crawled (root: string, file: string, role: Use['role']): { trees: [string, ts.SourceFile][], uses: Use[] } {
+  const trees = new Map<string, ts.SourceFile>()
+  const { uses } = crawl([{ file, role, package: null }], { dir: root, resolver: projectResolver(root), packages: false, trees })
+  const shown = (one: string): string => relative(root, one).split(sep).join('/')
+  const rest = [...trees].filter(([one]) => one !== file).sort(([a], [b]) => (shown(a) < shown(b) ? -1 : 1))
+  const first = trees.get(file)
+  return { trees: first === undefined ? rest : [[file, first], ...rest], uses }
 }
 
 /** Whether `property` is the `preload` of a `webPreferences` object. */
@@ -45,11 +45,10 @@ function isPreloadSetting (property: ts.Node): property is ts.PropertyAssignment
  * in a file of them when the app runs, which is the built file's folder when a bundler or tsc writes main elsewhere.
  */
 export function readMain (root: string, main: string, dirnameOf: (file: string) => string): MainRead {
-  const { files, uses } = crawled(root, main, 'main')
+  const { trees, uses } = crawled(root, main, 'main')
   const loads: MainRead['loads'] = []
   const preloads: MainRead['preloads'] = []
-  for (const file of files) {
-    const tree = parseSource(readFileSync(file, 'utf8'), file)
+  for (const [file, tree] of trees) {
     const ctx = { dirname: dirnameOf(file), root, scopes: scopesOf() }
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && Object.hasOwn(LOADS, node.expression.name.text) && node.arguments[0] !== undefined) {
