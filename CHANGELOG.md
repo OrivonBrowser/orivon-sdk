@@ -31,6 +31,12 @@ All notable changes to this repository are recorded here. The format follows
   a package of that name is installed, one rule for the Vite plugin and detection (`src/adapters/builtin-or-package.ts`); the Vite plugin names
   the line that imports a built-in the shim has no module for. A tsconfig `paths` alias leads to a `.vue` or `.svelte` file, and SvelteKit's
   `$lib` to `src/lib` before SvelteKit has written its tsconfig.
+- Detection reads an Electron app from `electron.main`, `electron.preload` and each of `electron.processes`, as Node, beside the scripts of each
+  page the app lists, as one walk over one cache: what main, the preload or a process asks for is in the Permissions block and the manifest's
+  `capabilities`, and the support report joins the uses of every part. A file two parts reach is read once and its uses given once, unless a
+  name in it means a package on the page and Node's module in main. A module that main, the preload or a process loads by a name the code
+  computes is a warning with its line; a name that folds to a constant is read as that module. `init` in an Electron app reads the app's own
+  files only, each once (the crawl's `packages: false`).
 - The tests of the five pages of the build section, one `it` for each promise a page makes, and `npm run docs:rows`, which prints how many rows each page has, how many still expect to fail, and which.
 - `orivon-sdk init` in a folder that holds no project writes a new Web3site in React on Vite, from the template `web3site-react` (TypeScript) or its
   JavaScript twin `web3site-react-js` (`--lang js`), which `npm run generate:templates` makes by taking the types out and `npm run check:templates`
