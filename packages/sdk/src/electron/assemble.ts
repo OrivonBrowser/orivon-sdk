@@ -1,7 +1,8 @@
 // The Electron stage of a build: what turns a folder of built pages into an app that starts in a tab. The main process, the
-// preload and each process are bundled into `orivon-electron/` of the folder (`bundles.ts`), the shim's boot script is written
-// there with the call that hands it the config, and each page `orivon.json` lists is held behind it (`page-hold.ts`). The same
-// stage runs for `build` and, with `dev` set, each time `start` makes the app again.
+// preload and each process are bundled into `orivon-electron/` of the folder (`bundles.ts`), the files the app reads by path are
+// packed beside them (`files-pack.ts`), the shim's boot script is written there with the call that hands it the config, and each
+// page `orivon.json` lists is held behind it (`page-hold.ts`). The same stage runs for `build` and, with `dev` set, each time
+// `start` makes the app again.
 import { isUtf8 } from 'node:buffer'
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -20,6 +21,7 @@ import type { AppLayout } from './app.ts'
 import type { BootConfig } from './boot-config.ts'
 import { BUILT_FILE, bundleParts, hashed, partsRefused } from './bundles.ts'
 import type { AppParts, PartsResult } from './bundles.ts'
+import { packFiles } from './files-pack.ts'
 import { identityOf } from './identity.ts'
 import { holdPage, siteFile } from './page-hold.ts'
 
@@ -92,7 +94,7 @@ export function pageCallsRequire (dir: string, path: string): boolean {
 }
 
 /** The config the boot is called with, its keys in the order the contract declares them, so the same app gives the same bytes. */
-function configOf (project: Project, layout: AppLayout, parts: AppParts, dev: boolean, shim: string): BootConfig {
+function configOf (project: Project, layout: AppLayout, parts: AppParts, dev: boolean, shim: string, files: BootConfig['files']): BootConfig {
   const electron = project.settings.electron
   const pagesDir = join(project.dir, layout.folder)
   return {
@@ -104,7 +106,7 @@ function configOf (project: Project, layout: AppLayout, parts: AppParts, dev: bo
     processes: parts.processes,
     ...(parts.processRuntime === undefined ? {} : { processRuntime: parts.processRuntime }),
     dev,
-    files: null,
+    files,
     identity: identityOf(project, shim),
     appPath: APP_PATH,
     mainDirname: electron === undefined ? APP_PATH : mainPlaceOf(project, electron).mainDirname
@@ -148,8 +150,11 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
   const { parts } = made
   const layout = layoutOf(electron)
   const findings = [...made.findings]
+  // The files the app reads by path, packed beside the bundles: the config names their index.
+  const packed = packFiles(project, rawDir)
+  findings.push(...packed.findings)
 
-  const bootText = `${parts.bootText}${parts.bootText.endsWith('\n') ? '' : '\n'}__orivonElectronBoot(${JSON.stringify(configOf(project, layout, parts, input.dev === true, input.shim ?? shimRoot()))})\n`
+  const bootText = `${parts.bootText}${parts.bootText.endsWith('\n') ? '' : '\n'}__orivonElectronBoot(${JSON.stringify(configOf(project, layout, parts, input.dev === true, input.shim ?? shimRoot(), packed.files))})\n`
   const boot = hashed('boot', bootText)
   const writes = new Map<string, string>([[boot, bootText]])
   for (const page of layout.pages) {
@@ -182,7 +187,7 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
       mkdirSync(dirname(join(rawDir, path)), { recursive: true })
       writeFileSync(join(rawDir, path), text)
     }
-    const kept = new Set([boot, parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, ...Object.values(parts.processes).map((process) => process.url)])
+    const kept = new Set([boot, parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, ...Object.values(parts.processes).map((process) => process.url), ...packed.written])
     for (const name of readdirSync(join(rawDir, ELECTRON_FOLDER))) {
       if (BUILT_FILE.test(name) && !kept.has(`${ELECTRON_FOLDER}/${name}`)) rmSync(join(rawDir, ELECTRON_FOLDER, name), { force: true })
     }

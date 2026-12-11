@@ -40,4 +40,30 @@ export const electronAssembled = (pages: number, preload: boolean, processes: nu
   return `Bundled ${bundled}: ${counted(pages, 'page')} ${pages === 1 ? 'starts' : 'start'} once the main process has run`
 }
 export const electronChanged = 'a file of the project changed: the app was built again, and the open pages reload'
+
+/** Said of an entry of `electron.files`, as `orivon.json` writes it. */
+export const electronFilesOutside = (entry: string): string =>
+  `electron.files lists ${shown(entry)}, which leads outside the folder that holds orivon.json: the app's files are packed from that folder, so list a path inside it`
+/** `build` is the command of `electron.build`, when the app has one. */
+export const electronFilesMissing = (entry: string, build?: string): string =>
+  `electron.files lists ${shown(entry)}, and there is no such file or folder${build === undefined ? '' : ` after ${shown(build)} ran`}: paths start at the folder that holds orivon.json`
+export const electronFilesOwn = (entry: string, folder: string): string =>
+  `electron.files lists ${shown(entry)}, which is in ${shown(folder)}, a folder orivon-sdk writes itself: list the app's own files`
+/** Said of a file found under an entry of `electron.files`, by its path. */
+export const electronFilesLink = 'is a symbolic link, which electron.files does not follow: list the file or folder it points to'
+export const electronFilesSpecial = 'is neither a file nor a folder, so electron.files cannot pack it'
+export const electronFilesName = 'has a backslash in its name, which a packed path cannot hold, since the app reads it by a path of / separators: rename it'
+export const electronFilesUnreadable = (reason: string): string => `cannot be read, so electron.files cannot pack it: ${reason}`
+
+/** `1.5 KiB`, `12.0 MiB`, or the bytes themselves under a KiB. */
+const sizeOf = (bytes: number): string => {
+  if (bytes < 1024) return counted(bytes, 'byte')
+  return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / 1024 / 1024).toFixed(1)} MiB`
+}
+/** The line of a build that packs files: how many, how large, in how many parts. */
+export const electronFilesPacked = (files: number, bytes: number, parts: number): string =>
+  `electron.files: ${counted(files, 'file')}, ${sizeOf(bytes)} in ${counted(parts, 'part')}, written under the app's folder at its first start`
+/** A first start that writes for long: `perSecond` is how many files the boot writes in a second. */
+export const electronFilesSlow = (files: number, perSecond: number): string =>
+  `the first start writes the ${String(files)} files of electron.files at about ${String(perSecond)} a second, so the main process waits about ${String(Math.ceil(files / perSecond))} seconds before it runs: list only the files the app reads by path`
 export const electronWatchFailed = (folder: string, reason: string): string => `cannot watch ${shown(folder)} (${reason}): the app is served as it is now, and an edit needs start run again`

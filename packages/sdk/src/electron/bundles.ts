@@ -16,8 +16,8 @@ import { ELECTRON_FOLDER, mainPlaceOf } from './app.ts'
 import type { BundleRef } from './boot-config.ts'
 
 const HASH_LENGTH = 8
-/** The files of the site's Electron folder that a build writes and a later build may leave behind: each of these names, with a hash. */
-export const BUILT_FILE = /^(?:boot|runtime|main|preload|process-\d+|process-runtime)\.[0-9a-f]{8}\.js$/
+/** The files of the site's Electron folder that a build writes and a later build may leave behind: each of these names, with a hash; and the index and the parts of the packed files. */
+export const BUILT_FILE = /^(?:(?:boot|runtime|main|preload|process-\d+|process-runtime)\.[0-9a-f]{8}\.js|files\.[0-9a-f]{8}\.json|files-\d+\.[0-9a-f]{8}\.bin)$/
 
 export const hashed = (name: string, bytes: string | Buffer): string => `${ELECTRON_FOLDER}/${name}.${createHash('sha256').update(bytes).digest('hex').slice(0, HASH_LENGTH)}.js`
 
