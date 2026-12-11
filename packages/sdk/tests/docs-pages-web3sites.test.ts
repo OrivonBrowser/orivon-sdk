@@ -5,9 +5,9 @@ import { dirname, join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
 import { detect } from '../src/detect/index.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
-import { atPath, brokenLinks, compilerIssues, fits, manifestKeys, reportMemberRows, schemaIssues, supportData } from './docs-pages-checks.ts'
-import { CANNOT_SEE, PERMISSIONS, reportSite } from './docs-pages-fixtures.ts'
-import { at, atPort, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateWith, treeOf, writeFolder } from './docs-pages-support.ts'
+import { atPath, brokenLinks, compilerIssues, fits, manifestKeys, reportMemberRows, schemaIssues, supportData, withShim } from './docs-pages-checks.ts'
+import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
+import { at, atPort, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateWith, treeOf, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import { loadProject, makingOf } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
 
@@ -173,7 +173,8 @@ describe('adding permissions and turning detection off', () => {
 
 describe('what init, start and build do', () => {
   const heading = (text: string) => page.headings.find((candidate) => candidate.text === text) ?? tableOf('Field')
-  const react = (): Record<string, string> => ({ ...plainSite("import './App.tsx'\n", 'src/main.ts'), 'src/App.tsx': page.fences.find((fence) => fence.variant?.example === 'FirstApp' && fence.variant.framework === 'react')?.body ?? '', 'package.json': JSON.stringify({ name: 'acme-shop', version: '1.0.0', dependencies: { react: '19.0.0', 'react-dom': '19.0.0' } }), 'orivon.json': '{}' })
+  const firstApp = page.fences.find((fence) => fence.variant?.example === 'FirstApp' && fence.variant.framework === 'react')?.body ?? ''
+  const react = (): Record<string, string> => ({ ...plainSite("import './App.tsx'\n", 'src/main.ts'), 'src/App.tsx': firstApp, 'package.json': JSON.stringify({ name: 'acme-shop', version: '1.0.0', dependencies: { react: '19.0.0', 'react-dom': '19.0.0' } }), 'orivon.json': '{}' })
 
   holds(`${at(heading('Your first Web3site'))} \`start\` already knows your framework from \`init\`: init writes it to orivon.json`, async () => {
     const dir = writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }), 'package-lock.json': '{}\n' })
@@ -197,14 +198,23 @@ describe('what init, start and build do', () => {
     expect(JSON.parse(answer.text)).toMatchObject({ capabilities: { net: { tcp: { listen: { local: ['8080'] } } } } })
   })
 
-  fails(`${at(heading('Your first Web3site'))} \`build\` compiles the site into dist, with the permissions manifest and the hash tree of its files`, async () => {
-    const dir = writeFolder(react())
+  holds(`${at(heading('Your first Web3site'))} \`build\` compiles the site into dist, with the permissions manifest and the hash tree of its files`, withShim('aliases', async () => {
+    const dir = writeFolderWithVite(reactProject(firstApp))
     const run = await runCli(dir, ['build'])
-    const tree = treeOf(dir)
-    expect(run.code).toBe(0)
-    expect(Object.keys(tree)).toEqual(expect.arrayContaining(['dist/index.html', 'dist/.well-known/orivon.json']))
-    expect(JSON.parse(tree['dist/.well-known/orivon.json'] ?? 'null')).toMatchObject({ assets: expect.any(Object) })
-  })
+    expect(run.code, run.text).toBe(0)
+    const dist = treeOf(join(dir, 'dist'))
+    const files = Object.keys(dist)
+    const [manifestFile, treeFile] = ['.well-known/orivon.json', '.well-known/orivon-ddoc.json']
+    expect(files).toEqual(expect.arrayContaining(['index.html', manifestFile, treeFile]))
+    expect(files.filter((file) => /\.tsx?$/.test(file)), 'no source is left uncompiled').toEqual([])
+    expect(files.some((file) => file.endsWith('.js') && dist[file]?.includes('.listen(8080') === true), 'the example is compiled into a script').toBe(true)
+    const manifest = JSON.parse(dist[manifestFile] ?? 'null') as { capabilities: unknown, assets: string[] }
+    expect(manifest.capabilities).toEqual({ net: { tcp: { listen: { local: ['8080'] } } } })
+    expect([...manifest.assets].sort()).toEqual(files.filter((file) => !['index.html', manifestFile, treeFile].includes(file)).sort())
+    const tree = JSON.parse(dist[treeFile] ?? 'null') as { bundleHash: string, leaves: Record<string, string> }
+    expect(tree.bundleHash).toMatch(/^sha256:[0-9a-f]{64}$/)
+    expect(Object.keys(tree.leaves).sort()).toEqual(files.filter((file) => file !== treeFile).map((file) => `/${file}`).sort())
+  }))
 })
 
 describe('the manifest metadata', () => {
