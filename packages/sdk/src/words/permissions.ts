@@ -9,7 +9,9 @@ export const PERMISSIONS_TITLE = 'Permissions'
 export const READS_HTTPS_CONNECT = 'connect securely to this server'
 export const READS_TCP_CONNECT = 'connect to this server'
 export const READS_TCP_LISTEN_LOCAL = 'accept connections on this device'
+export const READS_TCP_LISTEN_NETWORK = 'accept connections from other computers'
 export const READS_UDP_BIND_LOCAL = 'receive UDP messages on this device'
+export const READS_UDP_BIND_NETWORK = 'receive UDP messages from other computers'
 export const READS_UDP_SEND = 'send UDP messages to this server'
 export const READS_FS = 'keep files in a private folder'
 export const READS_SECRETS = 'encrypt its data with a key the system keeps'
@@ -33,9 +35,13 @@ export const warnPort = (path: string, example: string): string =>
 export const warnBuiltAddress = (path: string): string =>
   `there is no whole address to read, since it is built from parts, so detection declares nothing for it: add what it reaches to capabilities.${path} in orivon.json`
 
-/** A server or a socket that listens on a host other than this device's own. */
-export const warnNetworkReach = (host: string, path: string, port: string): string =>
-  `detection always picks the narrower reach, this device only, and this listens on ${host}: if the local network should reach it, add "${port}" to capabilities.${path}.network in orivon.json`
+/** A server or a socket on a host the code does not write, which detection declares for this device. */
+export const warnNetworkReach = (path: string, port: string): string =>
+  `detection always picks the narrower reach, this device only, when the host is not in the code: if the local network should reach it, add "${port}" to capabilities.${path}.network in orivon.json`
+
+/** A server or a socket on one host that is neither this device nor every interface. */
+export const warnOneHost = (host: string, path: string, port: string): string =>
+  `Orivon opens a port on this device or on every interface, never on ${host} alone, so detection declares nothing for it: pass "127.0.0.1" for this device only, or "0.0.0.0" for every interface and add "${port}" to capabilities.${path}.network in orivon.json`
 
 /** A `<webview>` whose address the code does not write. */
 export const WARN_WEBVIEW = 'the site is not in the code, so detection declares nothing for this <webview>: add its origin to capabilities.web.embed.origins in orivon.json, such as "https://example.com"'

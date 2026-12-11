@@ -98,11 +98,11 @@ describe('a permission main, the preload or a process asks for', () => {
       'jobs/server.js': "const http = require('node:http')\nhttp.createServer(() => undefined).listen(8080)\n"
     }, { processes: ['jobs/server.js'] })))
     expect(found.rows.map((row) => `${row.permission} ${row.value ?? ''} ${row.file}:${String(row.line)}`)).toEqual([
-      'net.tcp.listen.local 8080 jobs/server.js:2',
+      'net.tcp.listen.network 8080 jobs/server.js:2',
       'net.tcp.connect irc.example.com:6667 main.js:2',
       'fs  preload.js:1'
     ])
-    expect(found.capabilities).toEqual({ net: { tcp: { connect: ['irc.example.com:6667'], listen: { local: ['8080'] } } }, fs: {} })
+    expect(found.capabilities).toEqual({ net: { tcp: { connect: ['irc.example.com:6667'], listen: { network: ['8080'] } } }, fs: {} })
     expect([...new Set(found.uses.map((use) => `${use.role} ${use.file}`))]).toEqual(['process jobs/server.js', 'main main.js', 'preload preload.js'])
   })
 })
@@ -207,7 +207,7 @@ const SOCKETS_OFF_IN_BROWSER = {
   'node_modules/swarm-client/index.js': "const sockets = require('./lib/sockets.js')\nmodule.exports = function start () { if (sockets) sockets() }\n",
   'node_modules/swarm-client/lib/sockets.js': "const net = require('net')\nconst dgram = require('dgram')\nmodule.exports = function () {\n  net.connect(6881, 'peer.example.com')\n  const socket = dgram.createSocket('udp4')\n  socket.bind(6771)\n}\n"
 }
-const SOCKET_ROWS = ['net.tcp.connect peer.example.com:6881 node_modules/swarm-client/lib/sockets.js:4', 'net.udp.bind.local 6771 node_modules/swarm-client/lib/sockets.js:6']
+const SOCKET_ROWS = ['net.tcp.connect peer.example.com:6881 node_modules/swarm-client/lib/sockets.js:4', 'net.udp.bind.network 6771 node_modules/swarm-client/lib/sockets.js:6']
 // Every Electron app holds the permission its start waits for, at its electron block where no line of its code asks for it.
 const BOOT_ROW = 'fs  orivon.json:1'
 const rowsOf = (found: { rows: readonly { permission: string, value: string | null, file: string, line: number }[] }): string[] =>
