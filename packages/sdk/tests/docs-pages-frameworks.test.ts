@@ -1,16 +1,20 @@
 // docs/build/frameworks.mdx held to the SDK: each setting row is present in the template `init` writes for its framework, each
 // block of code is what that template holds and compiles, and each row of "Other frameworks" is a row the SDK knows.
+import { mkdirSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
-import { compilerIssues, orivonSdkFile } from './docs-pages-checks.ts'
-import { at, detected, fails, holds, pageOf, plainSite, rowAt, runCli, templateText, treeOf, writeFolder } from './docs-pages-support.ts'
+import * as words from '../src/words.ts'
+import { compilerIssues, orivonSdkFile, withShim } from './docs-pages-checks.ts'
+import { at, detected, holds, pageOf, plainSite, rowAt, runCli, templateText, treeOf, writeFolder } from './docs-pages-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
 const page = await pageOf('frameworks')
+/** The pages of the build section, whose examples a row reads. */
+const PAGES = ['web3sites', 'frameworks', 'port-an-app', 'orivon-functions', 'supported-functions']
 const rowsUnder = (heading: string) => {
   const found = page.tables.find((table) => table.heading === heading)
   if (found === undefined) throw new Error(`frameworks.mdx has no table under ${heading}`)
@@ -28,6 +32,45 @@ const holdsLines = (template: string, wanted: string[]): void => {
 }
 /** The effects of a component's text that open something and have no `return` after the call that opens it. */
 const effectsWithoutCleanup = (text: string): string[] => text.split('useEffect(').slice(1).filter((effect) => /\b(listen|connect|createServer|WebSocket|addEventListener|setInterval)\b/.test(effect) && !/\breturn\b/.test(effect)).map((effect) => effect.split('\n')[0] ?? '')
+
+describe('Five rules for any framework', () => {
+  const rule4 = page.inlineCode.find((code) => code.text === '.gz')
+  if (rule4 === undefined) throw new Error('frameworks.mdx names no .gz in its rules')
+
+  holds(`${at(rule4)} \`build\` merges what it can: a Vite page with a style sheet in two of its chunks and a small image ships one style sheet and no image file`, withShim('aliases', async () => {
+    const dir = writeFolder({
+      'orivon.json': '{ "framework": "vite", "gate": "off" }\n',
+      'package.json': '{ "name": "acme-shop", "version": "1.0.0", "type": "module" }\n',
+      'index.html': '<!doctype html>\n<html><head><title>t</title></head><body><script type="module" src="/src/main.js"></script></body></html>\n',
+      'src/main.js': "import './main.css'\nimport logo from './logo.png'\ndocument.title = logo\nwindow.later = () => import('./later.js')\n",
+      'src/later.js': "import './later.css'\nexport const later = 1\n",
+      'src/main.css': 'body { color: red }\n',
+      'src/later.css': '.later { color: blue }\n',
+      'src/logo.png': 'p'.repeat(6000)
+    })
+    mkdirSync(join(dir, 'node_modules'))
+    symlinkSync(join(REPO_ROOT, 'node_modules/vite'), join(dir, 'node_modules/vite'), 'dir')
+    const run = await runCli(dir, ['build'])
+    expect(run.code, run.text).toBe(0)
+    const shipped = Object.keys(treeOf(join(dir, 'dist')))
+    expect(shipped.filter((path) => path.endsWith('.css'))).toHaveLength(1)
+    expect(shipped.filter((path) => path.endsWith('.png'))).toEqual([])
+  }))
+
+  holds(`${at(rule4)} \`build\` ships no pre-compressed file: one beside its plain file is left out with one warning that counts them, and one with none is named`, async () => {
+    const dir = writeFolder({
+      ...plainSite('document.title = "notes"\n'),
+      'main.js.gz': 'compressed',
+      'main.js.br': 'compressed',
+      'data/notes.json.br': 'compressed'
+    })
+    const run = await runCli(dir, ['build'])
+    expect(run.code, run.text).toBe(0)
+    expect(Object.keys(treeOf(join(dir, 'dist'))).filter((path) => /\.(?:gz|br)$/.test(path))).toEqual([])
+    expect(run.lines).toContain(`warning .orivon/raw: ${words.buildPrecompressedTwins(2)}`)
+    expect(run.lines).toContain(`warning .orivon/raw/data/notes.json.br: ${words.buildPrecompressedAlone('notes.json')}`)
+  })
+})
 
 describe('React', () => {
   const table = rowsUnder('React')
@@ -79,11 +122,11 @@ describe('Next.js', () => {
         expect(templateText('next', 'next.config.ts')).toContain(SETTINGS[index] as string)
       })
     } else {
-      fails(`${rowAt(table, index)} a file of the template that imports a Node or Electron module begins with 'use client'`, () => {
-        const files = treeOf(join(REPO_ROOT, 'templates/web3site-next'))
-        const importing = Object.entries(files).filter(([path, text]) => /^app\//.test(path) && /from '(?:node:|electron)/.test(text))
-        expect(importing.length).toBeGreaterThan(0)
-        expect(importing.filter(([, text]) => !/^\s*'use client'/.test(text)).map(([path]) => path)).toEqual([])
+      holds(`${rowAt(table, index)} each Next example of the pages, among them those that import a Node or Electron module, begins with 'use client', and so does the template's page`, async () => {
+        const examples = (await Promise.all(PAGES.map(pageOf))).flatMap((one) => one.fences).filter((fence) => fence.variant?.framework === 'next')
+        expect(examples.filter((fence) => /from '(?:node:|electron)/.test(fence.body)).length).toBeGreaterThan(0)
+        expect(examples.filter((fence) => !/^'use client'\n/.test(fence.body)).map((fence) => `${fence.file}:${String(fence.line)}`)).toEqual([])
+        expect(templateText('next', 'app/page.tsx')).toMatch(/^'use client'\n/)
       })
     }
   }

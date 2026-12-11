@@ -1,6 +1,7 @@
 // The Vite adapter: starts and builds a project through its own Vite, the one installed in the project and never the SDK's,
 // with the plugin of `vite-plugin.ts` added to whatever the project's configuration holds. The dev server listens on this
-// computer alone, on the port Vite took; a build is written to `.orivon/raw`, and the project's own output folder is left alone.
+// computer alone, on the port Vite took; a build is written to `.orivon/raw`, with the settings of `vite-output.ts` for few files,
+// and the project's own output folder is left alone.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, sep } from 'node:path'
@@ -13,6 +14,7 @@ import { AdapterFailure } from './failure.ts'
 import { exportTarget } from './package-exports.ts'
 import { rawDirOf } from './raw.ts'
 import type { Adapter, AdapterContext } from './types.ts'
+import { fewFiles } from './vite-output.ts'
 import { pluginFor } from './vite-plugin.ts'
 
 export { orivon } from './vite-plugin.ts'
@@ -112,14 +114,14 @@ async function inProduction<T> (task: () => Promise<T>): Promise<T> {
   }
 }
 
-/** What both calls hand Vite: the project's folder, the logger, and the plugin, after whatever the project's own configuration holds. */
-function settingsOf (ctx: AdapterContext, reported: Finding[]): object {
+/** What both calls hand Vite: the project's folder, the logger, and the plugin with any `more`, after whatever the project's own configuration holds. */
+function settingsOf (ctx: AdapterContext, reported: Finding[], more: readonly object[] = []): object {
   return {
     root: ctx.project.dir,
     clearScreen: false,
     logLevel: 'warn',
     customLogger: loggerOf(ctx.log),
-    plugins: [pluginFor({ shim: ctx.shim, report: (finding) => { if (!reported.some((one) => one.file === finding.file && one.what === finding.what)) reported.push(finding) } })]
+    plugins: [pluginFor({ shim: ctx.shim, report: (finding) => { if (!reported.some((one) => one.file === finding.file && one.what === finding.what)) reported.push(finding) } }), ...more]
   }
 }
 
@@ -151,7 +153,7 @@ export const viteAdapter: Adapter = {
     const reported: Finding[] = []
     ctx.log(words.adaptersBuilding(TOOL, vite.version))
     try {
-      await inProduction(() => vite.build({ ...settingsOf(ctx, reported), build: { outDir: rawDir, emptyOutDir: true } }))
+      await inProduction(() => vite.build({ ...settingsOf(ctx, reported, [fewFiles({ shim: ctx.shim, vite: vite.version, log: ctx.log })]), build: { outDir: rawDir, emptyOutDir: true } }))
     } catch (error) {
       throw failureOf(ctx.project, error, reported)
     }

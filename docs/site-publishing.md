@@ -29,6 +29,17 @@ Keep this bundle pinned where it stays reachable: the Store hides a listing whos
 - **Packing is repeatable:** the same folder gives the same file and the same CID, and a changed byte gives another bundle hash and another CID. A rebuild of the same source is the same folder only where the framework's build repeats ([site-repeatable-builds.md](site-repeatable-builds.md)).
 - **The last line** is the SDK's one reminder, written for the Store. A site has no listing; the other half of it, keeping the bundle where it stays reachable, is the next section. For a site `listing` says it plainly: a Web3site is published as the folder orivon-sdk pack writes, at the ipfs:// address of the CID it prints.
 
+## Few files
+
+Orivon and a gateway fetch a site a file at a time, each a round trip and a hash to check, so `build` ships as few files as it can:
+
+- **Vite**, as `build` runs it: one style sheet for a site of one page; a file under 16 KiB, but a script, put into what loads it as a `data:` address; and the shim's modules a page loads only after a dynamic import in one chunk, where Vite would cut one for each set of later modules that shares them. Where your `vite.config` sets `build.cssCodeSplit`, `build.assetsInlineLimit` or a chunk option of the output, yours is kept and `build` prints a line that names it. A Vite before 8 builds with Rollup and gets the first two.
+- **Next.js** 16.5 and later: `withOrivon` sets `experimental.turbopackChunking` where your configuration does not. Seen with next 16.5.1: the template's page loads its scripts from five files where Next alone writes seven.
+- **A folder of pages**: a script the SDK bundles ships as its bundle alone, without the files it was made from, unless a page names one or a script that ships imports it.
+- **Every site** but an Electron app's: no `.gz` or `.br` file, an archive (`.tar.gz`) aside. A gateway hands a file back as it is, never inflated, so a page would read compressed bytes. One beside its plain file is left out with one warning that counts them; one with none is left out and named.
+
+To ship fewer still, split off a chunk only when it is large and rarely needed, and keep a small image or font under 16 KiB.
+
 ## Keep it reachable
 
 The SDK sends the file nowhere, and nothing in Orivon keeps a copy for you. To pin a CID is to ask a node to keep a copy and serve it for as long as you want the site to open. Two ways, with what each costs in [publishing.md](publishing.md#staying-reachable):

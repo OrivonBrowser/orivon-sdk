@@ -2,8 +2,9 @@
 // Node built-ins and `electron` to the shim, and leaves every setting the developer wrote. For webpack that is a `webpack`
 // function, which runs the developer's own first and adds one plugin that answers each request before webpack resolves it. For
 // Turbopack it is an alias for every name, to the files `next-links.ts` writes into the project. On a server every built-in is
-// Node's own, and only `electron` goes to the shim's stand-in for it. It is written against the shape of Next's configuration
-// and of webpack's hooks, with no import of either: the project's own Next.js calls it.
+// Node's own, and only `electron` goes to the shim's stand-in for it. Turbopack also gets the chunking weights of `next-output.ts`,
+// for fewer files, where the configuration has none. It is written against the shape of Next's configuration and of webpack's
+// hooks, with no import of either: the project's own Next.js calls it.
 import { existsSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { isFields } from '../findings.ts'
@@ -11,6 +12,7 @@ import type { Fields } from '../findings.ts'
 import { shimRoot } from '../shim-location.ts'
 import * as words from '../words.ts'
 import { linksOf } from './next-links.ts'
+import { fewerChunks, nextVersionOf } from './next-output.ts'
 import type { Links } from './next-links.ts'
 
 export interface WithOrivonOptions {
@@ -192,9 +194,10 @@ function say (written: NextSettings): void {
 export function withOrivon<Config extends object> (config: Config, options: WithOrivonOptions = {}): Config {
   const project = options.project ?? process.cwd()
   const links = linksOf(project, options.shim ?? shimRoot())
+  const version = nextVersionOf(project)
   const over = (written: NextSettings): NextSettings => {
     say(written)
-    return { ...written, webpack: webpackOf(links, written.webpack), turbopack: turbopackOf(links, project, written.turbopack) }
+    return { ...written, webpack: webpackOf(links, written.webpack), turbopack: turbopackOf(links, project, written.turbopack), ...fewerChunks(written, version) }
   }
   if (typeof config !== 'function') return over(config as NextSettings) as Config
   say({})
