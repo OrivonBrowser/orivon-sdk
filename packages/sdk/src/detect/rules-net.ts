@@ -1,15 +1,14 @@
 // The network rules: the hosts and ports the code connects to, listens on and sends to, read from the arguments of each
 // call as Node takes them (a URL, an options object, or a port and a host), with Node's own defaults (`localhost`, and 443
-// for HTTPS). A server and a socket are declared under the key Orivon asks the person for when the code opens the port,
-// which is the one its refusal names: `local` on a host of this device, `network` on no host or on every interface, and
-// for port 0 the ports a system hands out for it. One on a host the code does not write is declared `local`, the
-// narrower reach, with a warning; one on any other host is a warning alone. A value the code does not write is a warning
-// that says which: the host, the port, or, in a package or built from parts, the address; for a port, it names the key of
-// the host, and `network` where the host is not written either.
+// for HTTPS). A server and a socket are always declared under `local`, the narrower reach, which a listen on every
+// interface falls back to under a grant of `local` alone; one on every interface written out, or on a host the code does
+// not write, is a warning that names `network`, the key to widen to. Port 0, or none, is declared as the ports a system
+// hands out for it, and a server on one other host, which Orivon cannot open, is a warning alone. A value the code does not
+// write is a warning that says which: the host, the port, or, in a package or built from parts, the address.
 import { serverOf } from '../rules/reach-net.ts'
 import * as words from '../words.ts'
 import type { ArgNote, UseNotes } from './args.ts'
-import { declareEach, declareList, eachUse, membersOf, optionsOf, portOf } from './rule.ts'
+import { declareList, eachUse, membersOf, optionsOf, portOf } from './rule.ts'
 import type { Answer, PermissionRule } from './rule.ts'
 import type { Literal, Use } from './types.ts'
 
@@ -101,15 +100,19 @@ function fetchTarget (args: readonly Literal[], notes: UseNotes): Target | undef
   return found.host === null && notes[0]?.head === undefined ? undefined : found
 }
 
-/** Where a listen or a bind opens its port: on this device, on every interface, on a host the code does not write, or on one other host. */
-type Reach = { at: 'local' | 'network' | 'unwritten' } | { at: 'one', host: string }
+/**
+ * Where a listen or a bind opens its port: on this device, on no host given, on every interface written out (the host as
+ * written), on a host the code does not write, or on one other host.
+ */
+type Reach = { at: 'local' | 'none' | 'unwritten' } | { at: 'every' | 'one', host: string }
 
-/** The reach of the host a listen or a bind passes: none, a callback in its place or a value that is not a string is every interface. */
+/** The reach of the host a listen or a bind passes: a callback in its place, an empty one or a value that is not a string is none. */
 function reachOf (value: Literal | undefined, note: ArgNote | null | undefined, present: boolean): Reach {
-  if (!present || note?.fn === true || (value !== null && typeof value !== 'string')) return { at: 'network' }
+  if (!present || note?.fn === true || (value !== null && typeof value !== 'string')) return { at: 'none' }
   if (typeof value !== 'string') return { at: 'unwritten' }
   const host = value.trim().toLowerCase()
-  if (host === '' || EVERY_INTERFACE.has(host)) return { at: 'network' }
+  if (host === '') return { at: 'none' }
+  if (EVERY_INTERFACE.has(host)) return { at: 'every', host }
   return THIS_DEVICE.has(host) ? { at: 'local' } : { at: 'one', host }
 }
 
@@ -120,7 +123,8 @@ function portAsked (value: Literal | undefined, note: ArgNote | null | undefined
 
 /**
  * A server's or a socket's port and host, read as `listen` and `bind` take them (a port and a host, or an options object
- * whose host is `hostKey`), declared under the key Orivon asks for at that host. A pipe is no port, and asks for nothing.
+ * whose host is `hostKey`), declared under `local`, with a warning that names `network` where the code may mean other
+ * computers to reach it. A pipe is no port, and asks for nothing.
  */
 function listening (use: Use, notes: UseNotes, path: string, hostKey: string): Answer[] {
   const [first, second] = use.args
@@ -129,10 +133,10 @@ function listening (use: Use, notes: UseNotes, path: string, hostKey: string): A
   const port = options === undefined ? portAsked(first, notes[0], use.args.length > 0) : portAsked(options['port'], null, 'port' in options)
   const reach = options === undefined ? reachOf(second, notes[1], use.args.length > 1) : reachOf(options[hostKey], null, hostKey in options)
   if (reach.at === 'one') return [{ kind: 'network-reach', text: words.warnOneHost(reach.host, path, port ?? '<port>'), path }]
-  // With no port to declare, the warning names network where the host is not written either: it covers whichever it is.
-  if (port === undefined) return unwritten(use, 'port', options === undefined ? notes[0] : null, `${path}.${reach.at === 'local' ? 'local' : 'network'}`, '<port>', path)
-  const row: Answer = { permission: `${path}.${reach.at === 'network' ? 'network' : 'local'}`, value: port }
-  return reach.at === 'unwritten' ? [row, { kind: 'network-reach', text: words.warnNetworkReach(path, port), path }] : [row]
+  if (port === undefined) return unwritten(use, 'port', options === undefined ? notes[0] : null, `${path}.local`, '<port>', path)
+  const row: Answer = { permission: `${path}.local`, value: port }
+  if (reach.at !== 'every' && reach.at !== 'unwritten') return [row]
+  return [row, { kind: 'network-reach', text: words.warnNetworkReach(reach.at === 'every' ? reach.host : null, path, port), path }]
 }
 
 /** A datagram's destination: `send(msg, port, address)`, `send(msg, offset, length, port, address)`, or `connect(port, address)`. */
@@ -171,13 +175,13 @@ export const NET_RULES: readonly PermissionRule[] = [
     permission: 'net.tcp.listen',
     detected: 'when-written',
     read: eachUse((use) => SERVER_MODULES.has(use.module) && use.member === 'Server.listen', (use, notes) => listening(use, notes, 'net.tcp.listen', 'host')),
-    declare: declareEach('port')
+    declare: declareList('net.tcp.listen.local', 'port')
   },
   {
     permission: 'net.udp.bind',
     detected: 'when-written',
     read: eachUse(membersOf('dgram', 'Socket.bind'), (use, notes) => listening(use, notes, 'net.udp.bind', 'address')),
-    declare: declareEach('port')
+    declare: declareList('net.udp.bind.local', 'port')
   },
   {
     permission: 'net.udp.send',

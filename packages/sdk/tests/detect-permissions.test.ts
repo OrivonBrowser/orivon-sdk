@@ -36,37 +36,31 @@ describe('the permission rules', () => {
     expect(found.warnings).toEqual([])
   })
 
-  it('take a listen on a net, http or https server with a port written in the code as a listen on that port, once for each key and port', () => {
+  it('take a listen on a net, http or https server with a port written in the code as a local listen on that port', () => {
     const found = permissionsOf([
       listen([8080, '127.0.0.1', null]),
       listen([{ port: 9090, host: '127.0.0.1' }], 4, 'src/server.ts', 'net'),
       listen(['8081'], 9, 'src/server.ts', 'https'),
       listen([8080], 20, 'src/Other.tsx'),
-      listen([8080, 'localhost'], 21, 'src/Other.tsx'),
       use({ module: 'dgram', member: 'Socket.bind', args: [6881] })
     ])
-    expect(found.rows.filter((row) => row.permission.startsWith('net.tcp.listen.'))).toEqual([
+    expect(found.rows.filter((row) => row.permission === 'net.tcp.listen.local')).toEqual([
       { permission: 'net.tcp.listen.local', value: '8080', reads: words.READS_TCP_LISTEN_LOCAL, file: 'src/App.tsx', line: 14 },
-      { permission: 'net.tcp.listen.network', value: '8080', reads: words.READS_TCP_LISTEN_NETWORK, file: 'src/Other.tsx', line: 20 },
       { permission: 'net.tcp.listen.local', value: '9090', reads: words.READS_TCP_LISTEN_LOCAL, file: 'src/server.ts', line: 4 },
-      { permission: 'net.tcp.listen.network', value: '8081', reads: words.READS_TCP_LISTEN_NETWORK, file: 'src/server.ts', line: 9 }
+      { permission: 'net.tcp.listen.local', value: '8081', reads: words.READS_TCP_LISTEN_LOCAL, file: 'src/server.ts', line: 9 }
     ])
-    expect(found.capabilities.net?.tcp).toEqual({ listen: { local: ['8080', '9090'], network: ['8080', '8081'] } })
+    expect(found.capabilities.net?.tcp).toEqual({ listen: { local: ['8080', '8081', '9090'] } })
   })
 
   it('warn with the file and line of a listen whose port the code does not write, or writes outside the ports there are, and declare nothing for it', () => {
-    const found = permissionsOf([listen([null], 7, 'main.js', 'net'), listen([70000], 10, 'main.js'), listen([{ port: null, host: 'localhost' }], 12, 'main.js')])
+    const found = permissionsOf([listen([null], 7, 'main.js', 'net'), listen([70000], 10, 'main.js'), listen([{ port: null, host: '127.0.0.1' }], 12, 'main.js')])
     expect(found.rows).toEqual([])
     expect(found.capabilities).toEqual({})
-    expect(found.warnings).toEqual([
-      { kind: 'port', text: words.warnPort('net.tcp.listen.network', '<port>'), file: 'main.js', line: 7 },
-      { kind: 'port', text: words.warnPort('net.tcp.listen.network', '<port>'), file: 'main.js', line: 10 },
-      { kind: 'port', text: words.warnPort('net.tcp.listen.local', '<port>'), file: 'main.js', line: 12 }
-    ])
+    expect(found.warnings).toEqual([7, 10, 12].map((line) => ({ kind: 'port', text: words.warnPort('net.tcp.listen.local', '<port>'), file: 'main.js', line })))
   })
 
   it('merge the capabilities of every rule into one manifest shape', () => {
-    expect(permissionsOf([use({ line: 3 }), listen([8080])]).capabilities).toEqual({ fs: {}, net: { tcp: { listen: { network: ['8080'] } } } })
+    expect(permissionsOf([use({ line: 3 }), listen([8080])]).capabilities).toEqual({ fs: {}, net: { tcp: { listen: { local: ['8080'] } } } })
   })
 })
 
@@ -153,7 +147,7 @@ describe('a connection', () => {
 })
 
 describe('a server and a socket', () => {
-  it('are declared under the key Orivon asks for at their host, and warn of a host that is neither this device nor every interface', () => {
+  it('are always declared under local, and warn when they listen on a host the network reaches; one other address is no row', () => {
     const found = read([
       listen([8080, '0.0.0.0'], 1, 'main.js'),
       listen([{ port: 8081, host: '192.168.1.20' }], 2, 'main.js', 'net'),
@@ -163,11 +157,12 @@ describe('a server and a socket', () => {
       call('dgram', 'Socket.bind', [{ port: 6882, address: '127.0.0.1' }], 6)
     ])
     expect(found.rows.map((row) => row.split(' ').slice(0, 2).join(' '))).toEqual([
-      'net.tcp.listen.network 8080', 'net.tcp.listen.local 8082', 'net.tcp.listen.local 8083', 'net.udp.bind.network 6881', 'net.udp.bind.local 6882'
+      'net.tcp.listen.local 8080', 'net.tcp.listen.local 8082', 'net.tcp.listen.local 8083', 'net.udp.bind.local 6881', 'net.udp.bind.local 6882'
     ])
-    expect(found.warnings).toEqual(['network-reach main.js:2'])
+    expect(found.warnings).toEqual(['network-reach main.js:1', 'network-reach main.js:2', 'network-reach main.js:5'])
+    expect(permissionsOf([listen([8080, '0.0.0.0'], 1, 'main.js')]).warnings[0]?.text).toBe(words.warnNetworkReach('0.0.0.0', 'net.tcp.listen', '8080'))
     expect(permissionsOf([listen([{ port: 8081, host: '192.168.1.20' }], 2, 'main.js')]).warnings[0]?.text).toBe(words.warnOneHost('192.168.1.20', 'net.tcp.listen', '8081'))
-    expect(found.capabilities).toEqual({ net: { tcp: { listen: { network: ['8080'], local: ['8082', '8083'] } }, udp: { bind: { network: ['6881'], local: ['6882'] } } } })
+    expect(found.capabilities).toEqual({ net: { tcp: { listen: { local: ['8080', '8082', '8083'] } }, udp: { bind: { local: ['6881', '6882'] } } } })
   })
 
   it('send datagrams to the host and port of each form of send and of connect, and to localhost when no host is written', () => {
@@ -253,7 +248,7 @@ describe('the permissions that are not about the network', () => {
   })
 
   it('read every permission a row prints in the words of the block', () => {
-    const printed = ['net.https.connect', 'net.tcp.connect', 'net.tcp.listen.local', 'net.tcp.listen.network', 'net.udp.bind.local', 'net.udp.bind.network', 'net.udp.send', 'fs', 'secrets', 'fetch', 'web.embed', 'media.camera', 'media.microphone', 'media.screen', 'integrations.list', 'protocols']
+    const printed = ['net.https.connect', 'net.tcp.connect', 'net.tcp.listen.local', 'net.udp.bind.local', 'net.udp.send', 'fs', 'secrets', 'fetch', 'web.embed', 'media.camera', 'media.microphone', 'media.screen', 'integrations.list', 'protocols']
     expect(Object.keys(READS).sort()).toEqual([...printed].sort())
     expect(Object.values(READS).every((text) => /^[a-z]/.test(text))).toBe(true)
   })
@@ -287,9 +282,10 @@ describe('the words of a warning', () => {
   it('name a key as the Permissions block and Orivon\'s refusal write it, and say it goes under capabilities in orivon.json', () => {
     const texts = [
       words.warnHost('net.tcp.connect', '*:6667'),
-      words.warnPort('net.tcp.listen.network', '<port>'),
+      words.warnPort('net.tcp.listen.local', '<port>'),
       words.warnBuiltAddress('net.udp.bind.local'),
-      words.warnNetworkReach('net.udp.bind', '6771'),
+      words.warnNetworkReach('0.0.0.0', 'net.udp.bind', '6771'),
+      words.warnNetworkReach(null, 'net.tcp.listen', '8080'),
       words.warnOneHost('192.168.1.20', 'net.tcp.listen', '8080'),
       words.WARN_WEBVIEW,
       words.WARN_QUOTA
@@ -298,7 +294,7 @@ describe('the words of a warning', () => {
       expect(text).not.toMatch(/capabilities\.\w/)
       expect(text).toMatch(/ under capabilities in orivon\.json\b/)
     }
-    expect(words.warnPort('net.tcp.listen.network', '<port>')).toContain('add it to net.tcp.listen.network under capabilities in orivon.json')
-    expect(words.warnNetworkReach('net.udp.bind', '6771')).toContain('add "6771" to net.udp.bind.network under capabilities in orivon.json')
+    expect(words.warnPort('net.tcp.listen.local', '<port>')).toContain('add it to net.tcp.listen.local under capabilities in orivon.json')
+    expect(words.warnNetworkReach('0.0.0.0', 'net.udp.bind', '6771')).toContain('add "6771" to net.udp.bind.network under capabilities in orivon.json')
   })
 })

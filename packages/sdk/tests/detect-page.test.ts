@@ -90,8 +90,8 @@ function site (main: string, files: Readonly<Record<string, string>> = {}): Proj
 const ROW_SITES: Readonly<Record<string, { main: string, files?: Record<string, string>, value: unknown }>> = {
   'net.https.connect': { main: "import https from 'node:https'\nhttps.get('https://api.example.com/v1')\n", value: ['api.example.com:443'] },
   'net.tcp.connect': { main: "import net from 'node:net'\nnet.connect(6667, 'irc.libera.chat')\n", value: ['irc.libera.chat:6667'] },
-  'net.tcp.listen': { main: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080, '127.0.0.1')\n", value: { local: ['8080'] } },
-  'net.udp.bind': { main: "import dgram from 'node:dgram'\ndgram.createSocket('udp4').bind(6881, 'localhost')\n", value: { local: ['6881'] } },
+  'net.tcp.listen': { main: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080)\n", value: { local: ['8080'] } },
+  'net.udp.bind': { main: "import dgram from 'node:dgram'\ndgram.createSocket('udp4').bind(6881)\n", value: { local: ['6881'] } },
   'net.udp.send': { main: "import dgram from 'node:dgram'\ndgram.createSocket('udp4').send('ping', 6881, 'router.example.com')\n", value: ['router.example.com:6881'] },
   fs: { main: "import { writeFile } from 'node:fs/promises'\nawait writeFile('note.txt', 'hello')\n", value: {} },
   secrets: { main: "import { safeStorage } from 'electron'\nsafeStorage.encryptString('token')\n", value: {} },
@@ -108,7 +108,7 @@ const WARNING_SITES: readonly { kind: DetectionWarning['kind'], main: string, fi
   { kind: 'host', main: "import net from 'node:net'\nnet.connect(6667, prompt('Which server?'))\n", line: 2 },
   { kind: 'port', main: "import net from 'node:net'\nimport settings from './settings.json'\nnet.connect(settings.port, 'irc.libera.chat')\n", files: { 'settings.json': '{ "port": 6667 }\n' }, line: 3 },
   { kind: 'built-address', main: "import net from 'node:net'\nconst host = ['irc', 'libera', 'chat'].join('.')\nnet.connect(6667, host)\n", line: 3 },
-  { kind: 'network-reach', main: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080, process.env.HOST)\n", line: 2 },
+  { kind: 'network-reach', main: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080, '0.0.0.0')\n", line: 2 },
   { kind: 'webview', main: "document.body.innerHTML = '<webview src=\"' + prompt('Which site?') + '\"></webview>'\n", line: 1 },
   { kind: 'quota', main: "import fs from 'node:fs'\nfs.writeFileSync('library.bin', new Uint8Array(512 * 1024 * 1024))\n", line: 2 }
 ]
@@ -118,7 +118,7 @@ const WORDS: Readonly<Record<string, string>> = {
   host: words.warnHost('net.tcp.connect', '*:6667'),
   port: words.warnPort('net.tcp.connect', 'irc.libera.chat:<port>'),
   'built-address': words.warnBuiltAddress('net.tcp.connect'),
-  'network-reach': words.warnNetworkReach('net.tcp.listen', '8080'),
+  'network-reach': words.warnNetworkReach('0.0.0.0', 'net.tcp.listen', '8080'),
   webview: words.WARN_WEBVIEW,
   quota: words.WARN_QUOTA
 }

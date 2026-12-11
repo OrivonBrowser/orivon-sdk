@@ -77,12 +77,12 @@ describe.skipIf(missing !== '')(`a React project on Vite with the real shim (${m
 
     const source = readFileSync(join(root, 'src/App.tsx'), 'utf8')
     writeFileSync(join(root, 'src/App.tsx'), source.replace("    server.listen(8080, '127.0.0.1'", "    http.createServer().listen(8081)\n    server.listen(8080, '127.0.0.1'"))
-    const added = /^ {2}net\.tcp\.listen\.network 8081 /
+    const added = /^ {2}net\.tcp\.listen\.local 8081 /
     expect(await run.line((line) => added.test(line))).toMatch(added)
     for (;;) {
-      const now = await (await fetch(`${at}/.well-known/orivon.json`)).json() as { capabilities?: { net?: { tcp?: { listen?: { local?: string[], network?: string[] } } } } }
-      if (now.capabilities?.net?.tcp?.listen?.network?.includes('8081') === true) {
-        expect(now.capabilities.net.tcp.listen).toEqual({ local: ['8080'], network: ['8081'] })
+      const now = await (await fetch(`${at}/.well-known/orivon.json`)).json() as { capabilities?: { net?: { tcp?: { listen?: { local?: string[] } } } } }
+      if (now.capabilities?.net?.tcp?.listen?.local?.includes('8081') === true) {
+        expect(now.capabilities.net.tcp.listen.local).toEqual(expect.arrayContaining(['8080', '8081']))
         break
       }
       await new Promise((done) => setTimeout(done, 50))

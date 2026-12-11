@@ -74,11 +74,6 @@ export function merged (into: Tree, from: Tree): Tree {
   return out
 }
 
-/** The values asked for, one list at each permission they were asked under: a listen's under `local` and under `network`. */
-export const declareEach = (order: 'port' | 'text' = 'text') => (asked: readonly Asked[]): Capabilities =>
-  [...new Set(asked.map((one) => one.permission))].reduce<Tree>((all, permission) =>
-    merged(all, declareList(permission, order)(asked.filter((one) => one.permission === permission)) as Tree), {}) as Capabilities
-
 /** Each permission asked for set to `present`, at its own path. */
 export const declarePresent = (present: unknown) => (asked: readonly Asked[]): Capabilities =>
   asked.reduce<Tree>((all, one) => merged(all, atPath(one.permission, present) as Tree), {}) as Capabilities

@@ -68,7 +68,7 @@ describe('a package\'s exports', () => {
     const found = await detect(projectOf(EXPORTS_CONDITIONS))
     expect(rowsOf(found)).toEqual([
       'net.https.connect api.conditional.example:443 node_modules/conditional/browser.mjs:1',
-      'net.udp.bind.network 6881 node_modules/conditional/helper-browser.mjs:2'
+      'net.udp.bind.local 6881 node_modules/conditional/helper-browser.mjs:2'
     ])
     expect(new Set(found.uses.map((use) => use.file))).toEqual(new Set(['node_modules/conditional/browser.mjs', 'node_modules/conditional/helper-browser.mjs']))
   })
@@ -113,7 +113,7 @@ describe('a tsconfig paths alias', () => {
   it('leads to the project\'s own file before a package of the same name, and own code leads on into a package that prefers module', async () => {
     const found = await detect(projectOf(PATHS_AND_PACKAGES))
     expect(rowsOf(found)).toEqual(['net.tcp.connect irc.libera.chat:6667 src/vendor/net-helper.ts:2'])
-    expect(found.warnings).toEqual([{ kind: 'built-address', text: words.warnBuiltAddress('net.tcp.listen.network'), file: 'node_modules/listener/esm/index.js', line: 2 }])
+    expect(found.warnings).toEqual([{ kind: 'built-address', text: words.warnBuiltAddress('net.tcp.listen.local'), file: 'node_modules/listener/esm/index.js', line: 2 }])
     expect(new Set(found.uses.map((use) => `${use.file} ${String(use.own)}`))).toEqual(new Set(['src/vendor/net-helper.ts true', 'node_modules/listener/esm/index.js false']))
   })
 })

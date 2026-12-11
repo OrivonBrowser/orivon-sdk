@@ -92,16 +92,10 @@ describe('the thirteen permissions', () => {
     }
   })
 
-  /**
-   * The rows whose Detected column says a listen and a bind are declared always under `local`: detection declares one on no
-   * host, as the fixture's, or on every interface under `network`, the key Orivon asks the person for and its refusal names.
-   */
-  const UNDER_NETWORK = new Set(['net.tcp.listen', 'net.udp.bind'])
   for (const [index, row] of table.rows.entries()) {
     const name = code(row[0])
     const fixture = PERMISSIONS[name]
-    const mark = UNDER_NETWORK.has(name) ? fails : holds
-    mark(`${rowAt(table, index)} ${name} is detected as the table says (${row[3] ?? ''}), in the shape it is written`, async () => {
+    holds(`${rowAt(table, index)} ${name} is detected as the table says (${row[3] ?? ''}), in the shape it is written`, async () => {
       if (fixture === undefined) throw new Error(`no fixture for ${name}`)
       const found = await detected(plainSite(fixture.code, fixture.script))
       const wanted = fixture.value === undefined ? undefined : atPath(name, fixture.value)
@@ -150,9 +144,7 @@ describe('what detection cannot see', () => {
 
   for (const [index, row] of table.rows.entries()) {
     const fixture = CANNOT_SEE[index]
-    // A server the local network should reach, on every interface, is declared under `network`: there is nothing to warn of.
-    const mark = fixture?.kind === 'network-reach' ? fails : holds
-    mark(`${rowAt(table, index)} ${row[0] ?? ''}: detection warns with the kind '${fixture?.kind ?? ''}' and names the line`, async () => {
+    holds(`${rowAt(table, index)} ${row[0] ?? ''}: detection warns with the kind '${fixture?.kind ?? ''}' and names the line`, async () => {
       if (fixture === undefined) throw new Error('no fixture')
       const found = await detected(plainSite(fixture.code, 'main.js', fixture.extra))
       const warning = found.warnings.find((candidate) => candidate.kind === fixture.kind)
@@ -169,7 +161,7 @@ describe('adding permissions and turning detection off', () => {
   holds(`${at(added)} orivon-sdk merges the file with what it detects, and where both name the same permission the file wins`, async () => {
     const project = projectOf(writeFolder(site(added.body)))
     const { manifest } = composeManifest(project, await detect(project))
-    expect(manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:6697'], listen: { network: ['8080'] } } }, fs: { quotaBytes: 1073741824 } })
+    expect(manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:6697'], listen: { local: ['8080'] } } }, fs: { quotaBytes: 1073741824 } })
   })
 
   holds(`${at(off)} with detectPermissions false the manifest holds what the file declares, and each detected use it does not declare is a warning with its line`, async () => {

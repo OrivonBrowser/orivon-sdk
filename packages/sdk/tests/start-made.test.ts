@@ -19,7 +19,7 @@ const PAGE = '<!doctype html>\n<html><head><title>t</title></head><body><script 
 const KEEPS_FILES = "import { writeFile } from 'node:fs/promises'\nawait writeFile('notes.txt', 'a')\n"
 const LISTENS_TOO = `${KEEPS_FILES}import http from 'node:http'\nhttp.createServer().listen(8080)\n`
 const FS_ROW = /^ {2}fs +keep files in a private folder +main\.js:1$/
-const LISTEN_ROW = /^ {2}net\.tcp\.listen\.network 8080 +accept connections from other computers +main\.js:4$/
+const LISTEN_ROW = /^ {2}net\.tcp\.listen\.local 8080 +accept connections on this device +main\.js:4$/
 
 /** The lines of the Node and Electron support report for the project in `root`, as `start` prints them after its Permissions block. */
 const reportOf = async (root: string): Promise<string[]> => supportReportLines(await detectionOf(loadProject(root).project as Project))
@@ -100,13 +100,13 @@ describe('start in a project its framework serves', () => {
     writeFileSync(join(root, 'main.js'), LISTENS_TOO)
     expect(await run.line((line) => LISTEN_ROW.test(line))).toMatch(LISTEN_ROW)
     const second = await manifestOnce(run.port, (found) => (found.manifest?.['capabilities'] as { net?: unknown } | undefined)?.net !== undefined)
-    expect(second.manifest).toMatchObject({ capabilities: { net: { tcp: { listen: { network: ['8080'] } } } } })
+    expect(second.manifest).toMatchObject({ capabilities: { net: { tcp: { listen: { local: ['8080'] } } } } })
     expect(run.out.filter((line) => line === 'Permissions')).toHaveLength(2)
 
     writeFileSync(join(root, 'notes.md'), 'an edit that changes nothing the source needs\n')
     writeFileSync(join(root, 'orivon.json'), '{ "framework": "html", "name": "Shop" }')
     const third = await manifestOnce(run.port, (found) => found.manifest?.['name'] === 'Shop')
-    expect(third.manifest).toMatchObject({ name: 'Shop', capabilities: { net: { tcp: { listen: { network: ['8080'] } } } } })
+    expect(third.manifest).toMatchObject({ name: 'Shop', capabilities: { net: { tcp: { listen: { local: ['8080'] } } } } })
     expect(run.out.filter((line) => line === 'Permissions')).toHaveLength(2)
     expect(run.out.filter((line) => line.startsWith('Web3site ready'))).toHaveLength(1)
   })
