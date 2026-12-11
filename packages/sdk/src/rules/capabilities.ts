@@ -1,13 +1,16 @@
 // `capabilities` of the manifest: an object, with no key the targeted Orivon's manifest reader would refuse. The browser
 // refuses the whole manifest for one unknown key at any level of it, since every key there asks for an authority, so each
 // level is held to the keys the compatibility table recorded for it. A key's value is not checked here, only that the key is known.
+// An integration's own `capabilities` is the same member, read by the same reader, and then held to its type's rule
+// (`readIntegrationCapabilities`): a type the browser keeps off the network declares no member that reaches one, an account has the
+// camera and no microphone or screen, and a library has no grants at all.
 import { nameOf } from '../compat.ts'
 import type { CapabilityLevel } from '../compat.ts'
 import { hint, isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
-import type { Context } from './context.ts'
+import type { Context, EntryContext } from './context.ts'
 
 function keysOf (value: unknown, level: CapabilityLevel, path: string, target: string): Finding[] {
   if (!isFields(value)) return []
@@ -32,4 +35,30 @@ export function capabilitiesRule (ctx: Context): Finding[] {
   const shape = ctx.target.capabilitiesShape
   if (shape === undefined) return Object.keys(capabilities).length === 0 ? [] : [hint(MANIFEST_PATH, words.capabilityKeysNotRecorded(nameOf(ctx.target)))]
   return keysOf(capabilities, shape, 'capabilities', nameOf(ctx.target))
+}
+
+/** What the browser refuses of the type's grants: a library's, and an account's media or a network-free type's network member. */
+function typeFindings (ec: EntryContext, capabilities: Record<string, unknown>, rule: { networkFreeTypes: string[], networkCapabilities: string[] }): Finding[] {
+  const field = `${ec.at}.capabilities`
+  const type = ec.type ?? ''
+  const network = rule.networkFreeTypes.includes(type) ? rule.networkCapabilities.find((member) => capabilities[member] !== undefined) : undefined
+  if (network !== undefined) return [problem(MANIFEST_PATH, words.networkMemberRefused(field, network, type, rule.networkCapabilities))]
+  const media = capabilities['media']
+  if (type === 'account' && isFields(media) && (media['microphone'] !== undefined || media['screen'] !== undefined)) return [problem(MANIFEST_PATH, words.accountMediaRefused(field))]
+  return []
+}
+
+/** An integration's `capabilities`, and a library's grants, as the browser reads them; nothing against an Orivon whose integrations have no capabilities of their own. */
+export function entryCapabilitiesRule (ec: EntryContext): Finding[] {
+  const rule = ec.ctx.target.integrationCapabilitiesRule
+  if (rule === undefined) return []
+  const { raw } = ec
+  if (ec.type === 'library' && (raw['uses'] !== undefined || raw['capabilities'] !== undefined || raw['background'] !== undefined)) return [problem(MANIFEST_PATH, words.libraryHasNoGrants(ec.at))]
+  const capabilities = raw['capabilities']
+  if (capabilities === undefined) return []
+  const field = `${ec.at}.capabilities`
+  if (!isFields(capabilities)) return [problem(MANIFEST_PATH, words.capabilitiesNotObject(capabilities, field))]
+  const shape = ec.ctx.target.capabilitiesShape
+  const keys = shape === undefined ? [] : keysOf(capabilities, shape, field, nameOf(ec.ctx.target))
+  return keys.length > 0 ? keys : typeFindings(ec, capabilities, rule)
 }

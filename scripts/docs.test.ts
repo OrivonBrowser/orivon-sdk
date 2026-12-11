@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
-import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
+import { findTarget, labelOf, loadCompat } from '../packages/sdk/src/compat.ts'
 import { VISITOR_FOLDER } from '../packages/sdk/src/bundle/visitor.ts'
 import { ELECTRON_FOLDER } from '../packages/sdk/src/electron/app.ts'
 import { IDENTITY_ATTRIBUTES } from '../packages/sdk/src/electron/identity-script.ts'
@@ -98,7 +98,7 @@ describe('cli-site.md', () => {
 
   it('shows the lines `preview` prints, as its words write them, and says what its decision answers a folder with', async () => {
     const text = await page('cli-site')
-    const orivon = 'Orivon at 7b536ff42 (no release)'
+    const orivon = labelOf(loadCompat().at(-1) as Parameters<typeof labelOf>[0])
     const lines = [
       words.previewServing('dist', 'http://127.0.0.1:4781', orivon), words.previewOpen, words.previewNot,
       words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot),
@@ -272,7 +272,7 @@ describe('the pages that name what the repository holds', () => {
     const text = (await read('packages/standards/README.md')).replace(/\s+/g, ' ')
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true).length
     expect(text).toContain('`reservedTwoLetterLabels` (the two-letter labels ISO 3166-1 holds, read from Orivon\'s `src/protocols/iso-3166-codes.ts`)')
-    expect(text).toContain(`The ${['nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six'][recorded - 9] ?? String(recorded)} Orivon sources`)
+    expect(text).toContain(`The ${['nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven'][recorded - 9] ?? String(recorded)} Orivon sources`)
   })
 
 })

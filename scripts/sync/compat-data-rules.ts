@@ -133,10 +133,10 @@ export function readAddressRule (valuesText: string, typesText: string, pinText:
 /** The statements of `contentAddress`: only `ipfs://` and a CID, either version, is a content address; every other form is one of the four reasons it is not. */
 const CONTENT_ADDRESS = [
   "if (typeof address !== 'string') return { ok: false, why: 'invalid' }",
-  String.raw`if (address.startsWith('ipfs://')) { const rest = address.slice('ipfs://'.length) if (CID_PATTERN.test(rest) || CIDV0.test(rest)) return { ok: true, cid: rest } return { ok: false, why: ETH_NAME.test(rest.replace(/\/$/, '')) ? 'name' : 'invalid' } }`,
+  String.raw`if (address.startsWith('ipfs://')) { const rest = address.slice('ipfs://'.length) if (CID_PATTERN.test(rest) || CIDV0.test(rest)) return { ok: true, cid: rest } return { ok: false, why: isNameAddress(rest.replace(/\/$/, '')) ? 'name' : 'invalid' } }`,
   "if (address.startsWith('ipns://')) return { ok: false, why: 'ipns' }",
   "if (address.startsWith('https://') || address.startsWith('http://')) return { ok: false, why: 'web' }",
-  "return { ok: false, why: ETH_NAME.test(address) ? 'name' : 'invalid' }"
+  "return { ok: false, why: isNameAddress(address) ? 'name' : 'invalid' }"
 ] as const
 
 const FEED_CHECK = 'if (!contentAddress(declaration.feed).ok) return refused(feedNotContentAddressed())'

@@ -68,17 +68,33 @@ export interface ContentAddress {
   readonly record?: 'ipfs' | 'bzz'
   /** The block the name was proven at, the newest the light client had verified; absent for a test build's fixture name. */
   readonly block?: number
-  /** Whether every pointer from the name to the CID was verified: false through a DNSLink, or when the node that answered cannot prove its answers. */
+  /** Whether every pointer from the name to the CID was verified: false through a DNSLink, through a key whose latest value only a reader said, or when the node that answered cannot prove its answers. */
   readonly pointersVerified: boolean
-  /** The Ethereum node that said what the name points to: its id, and the name the person sees. Absent: Helios, which proves every answer. */
+  /** The Ethereum node that said what the name points to: its id, the name the person sees, and whether it said it proved the answer. Absent: Helios, which proves every answer (unless `resolver` is there). */
   readonly answeredBy?: { readonly id: string, readonly provider: string, readonly proven: boolean }
+  /**
+   * The name resolver that said what the name points to: the registry id of the row (`row`, the one the Web3 Score providers rate it under), the name its row gave it, its word on whether it proved the
+   * answer, and the handles of the nodes its own reads went through (as main named them to the host), which hold the page to what they are rated at. Never beside `answeredBy`: one of the two said the name.
+   * A reader holds the page to the row's rating now: a pin whose `row` is absent, or is a row the browser no longer holds, reads as a name resolver nobody could check. Absent: no resolver said it.
+   */
+  readonly resolver?: { readonly row?: string, readonly provider: string, readonly proven: boolean, readonly provedBy?: readonly string[] }
+  /**
+   * The installed reader whose word is the CID of a name that leads to a key whose latest value only a reader could read (`pointersVerified` is then false): the registry id of its row. Nothing here read the key's latest value, so the page
+   * rests on the reader as much as on the CID, and a reader holds the page to the row's rating now: a pin whose row the browser no longer holds, or no longer reads as a reader that hashes every block, is held as a page nobody checked.
+   */
+  readonly reader?: { readonly row: string }
 }
 
 /** The longest node id or name a pin records. */
 const MAX_NODE_NAME = 64
 
-/** The light client the verifier runs itself: the one node a pin believes proved its answer. */
-const PROVING_NODE_ID = 'helios'
+/** The longest registry id of a resolver row a pin records: an origin and a declaration id. */
+const MAX_RESOLVER_ROW = 512
+
+/** The most node handles a pin records for a resolver's reads, and the form of one: what main hands the verifier host. */
+const MAX_RESOLVER_NODES = 16
+const NODE_HANDLE = /^[a-z0-9]{1,32}$/
+const isNodeHandles = (v: unknown): v is readonly string[] => isArray(v) && v.length <= MAX_RESOLVER_NODES && v.every((handle) => isString(handle) && NODE_HANDLE.test(handle))
 
 /** Control and format characters (bidi overrides, zero-width joiners): a node name is shown to the person, so it carries none. */
 const UNSHOWABLE = /[\p{Cc}\p{Cf}]/u
@@ -93,9 +109,13 @@ export function parseContentAddress (raw: unknown): ContentAddress | null {
   if (Object.hasOwn(raw, 'block') && (block === undefined || !Number.isSafeInteger(block) || block < 0)) return null
   const answeredBy = parseAnsweredBy(raw)
   if (answeredBy === null || (answeredBy !== undefined && !answeredBy.proven && pointersVerified)) return null
+  const resolver = parseResolver(raw)
+  if (resolver === null || (resolver !== undefined && (answeredBy !== undefined || (!resolver.proven && pointersVerified)))) return null
   const record = ownProperty(raw, 'record', isString)
   if (Object.hasOwn(raw, 'record') && (record === undefined || !CONTENT_RECORDS.has(record))) return null
-  return { cid, via: via as ContentAddress['via'], pointersVerified, ...(block === undefined ? {} : { block }), ...(answeredBy === undefined ? {} : { answeredBy }), ...(record === undefined ? {} : { record: record as 'ipfs' | 'bzz' }) }
+  const reader = parseReader(raw)
+  if (reader === null || (reader !== undefined && pointersVerified)) return null
+  return { cid, via: via as ContentAddress['via'], pointersVerified, ...(block === undefined ? {} : { block }), ...(answeredBy === undefined ? {} : { answeredBy }), ...(resolver === undefined ? {} : { resolver }), ...(reader === undefined ? {} : { reader }), ...(record === undefined ? {} : { record: record as 'ipfs' | 'bzz' }) }
 }
 
 /**
@@ -104,6 +124,31 @@ export function parseContentAddress (raw: unknown): ContentAddress | null {
  */
 export function recordOfPin (pin: Pick<PinRecord, 'content'> | null): 'contenthash' | 'ipfs' | 'bzz' | undefined {
   return pin?.content === undefined ? undefined : pin.content.record ?? 'contenthash'
+}
+
+/** The resolver a pin records as having answered: undefined when it records none, null when what it records is not a resolver this build can show. */
+function parseResolver (raw: object): ContentAddress['resolver'] | null | undefined {
+  if (!Object.hasOwn(raw, 'resolver')) return undefined
+  const held = (raw as { resolver?: unknown }).resolver
+  if (typeof held !== 'object' || held === null) return null
+  const provider = ownProperty(held, 'provider', isString)
+  const proven = ownProperty(held, 'proven', (v): v is boolean => typeof v === 'boolean')
+  if (provider === undefined || provider.length === 0 || provider.length > MAX_NODE_NAME || UNSHOWABLE.test(provider) || proven === undefined) return null
+  const row = ownProperty(held, 'row', isString)
+  if (Object.hasOwn(held, 'row') && (row === undefined || row.length === 0 || row.length > MAX_RESOLVER_ROW || UNSHOWABLE.test(row))) return null
+  const named = { ...(row === undefined ? {} : { row }), provider, proven }
+  if (!Object.hasOwn(held, 'provedBy')) return named
+  const handles = (held as { provedBy?: unknown }).provedBy
+  return isNodeHandles(handles) ? { ...named, provedBy: [...handles] } : null
+}
+
+/** The reader a pin records as having said a key's CID: undefined when it records none, null when what it records is not a row id. */
+function parseReader (raw: object): ContentAddress['reader'] | null | undefined {
+  if (!Object.hasOwn(raw, 'reader')) return undefined
+  const held = (raw as { reader?: unknown }).reader
+  if (typeof held !== 'object' || held === null) return null
+  const row = ownProperty(held, 'row', isString)
+  return row === undefined || row.length === 0 || row.length > MAX_RESOLVER_ROW || UNSHOWABLE.test(row) ? null : { row }
 }
 
 /** The node a pin records as having answered: undefined when it records none, null when what it records is not a node. */
@@ -116,8 +161,6 @@ function parseAnsweredBy (raw: object): ContentAddress['answeredBy'] | null | un
   const proven = ownProperty(held, 'proven', (v): v is boolean => typeof v === 'boolean')
   if (id === undefined || id.length === 0 || id.length > MAX_NODE_NAME || UNSHOWABLE.test(id)) return null
   if (provider === undefined || provider.length === 0 || provider.length > MAX_NODE_NAME || UNSHOWABLE.test(provider) || proven === undefined) return null
-  // A node that is not the light client cannot have proved anything, whatever the record says.
-  if (proven && id !== PROVING_NODE_ID) return null
   return { id, provider, proven }
 }
 

@@ -124,22 +124,21 @@ export interface Manifest {
    */
   readonly consentGranularity?: ConsentGranularity
   /**
-   * Asks for the app's documents to be served cross-origin isolated
-   * (`Cross-Origin-Opener-Policy: same-origin` and
-   * `Cross-Origin-Embedder-Policy: credentialless`), which is what turns on
-   * `SharedArrayBuffer`, a shared `WebAssembly.Memory` and `Atomics.wait` in
-   * a worker: everything a WebAssembly component built with threads needs
-   * (ADR-0036). `true` is the only accepted value; omit it to not ask.
-   * OPT-IN, because isolation costs the app two things the web platform
-   * charges every isolated page: a window it opens can no longer reach it
-   * through `window.opener` (a sign-in popup that reports back that way
-   * breaks), and a cross-origin subresource loads without credentials. An
-   * app that needs neither loses nothing by declaring it; one that needs
-   * either must not.
+   * Asks for the app's documents to be served cross-origin isolated (`Cross-Origin-Opener-Policy:
+   * same-origin` and `Cross-Origin-Embedder-Policy: credentialless`), which is what turns on
+   * `SharedArrayBuffer`, a shared `WebAssembly.Memory` and `Atomics.wait` in a worker: everything a
+   * WebAssembly component built with threads needs (ADR-0036). `true` is the only accepted value; omit it to
+   * not ask. OPT-IN, because isolation costs the app two things the web platform charges every isolated page:
+   * a window it opens can no longer reach it through `window.opener` (a sign-in popup that reports back that
+   * way breaks), and a cross-origin subresource loads without credentials. An app that needs neither loses
+   * nothing by declaring it; one that needs either must not.
    */
   readonly crossOriginIsolated?: true
   /** The one ENS name or DNS host the app calls home, in URL host spelling; a judged score counts only there (ADR-0056). */
   readonly domain?: string
+  /** Other ENS names or DNS hosts, in URL host spelling, serving this same content: 15 at most, only with `domain`, none repeating it or another.
+   * Not a home (installs, updates, grants and storage stay with `domain`, a judged score counts only there, ADR-0056); a Web3 Score provider reads them to check and judge (ADR-0118). */
+  readonly otherDomains?: readonly string[]
   /** Where a person reports a problem with this app, on the publisher's own tracker: one absolute `https:` URL (ADR-0096). */
   readonly support?: { readonly issues: string }
   /**
@@ -181,8 +180,16 @@ export interface PackageInfo {
    * `PACKAGE_LIMITS.pictureBytes`. The browser vets the file by its content as it does `IntegrationBase.icon`, and draws a mark of its own when it refuses it.
    */
   readonly picture?: string
-  /** The package's own page, an HTML file in the bundle: shown at `orivon://integrations/GUI/<name>`, and linked from a site as `orvint://GUI/<name>`. */
+  /** The package's own page, an HTML file in the bundle: shown at `orivon://integrations/GUI/<name>`, and linked from a site as `orvint://GUI/<name>`. It may be the `entry` of one of the site's `dashboard` integrations, which the browser then opens as a tab of its own that runs as the site, and never offers as the dashboard of a new tab. */
   readonly gui?: string
+  /**
+   * The `id` of the declaration of this manifest whose session draws `gui`, and so whose `uses` and grants the page calls with: a `page` integration that is neither a `dashboard` nor an `ai-agent` (the person is
+   * asked about each call of an agent, and a page of the package has no such question), and present only beside a `gui` that is no dashboard's page. The page gets that declaration's `orivonIntegration.use` and nothing else
+   * of it (no `provide`, `net`, `secrets` or `condition`); every call it makes is that declaration's call, asked of the person and answered as one from the declaration's own page. Without it the first of the site's
+   * page integrations that starts draws the page, and the page can call nothing. A manifest that names an id it does not declare, or a declaration of a kind that cannot draw, is refused; a name of a declaration
+   * this Orivon skipped (a type it does not know) is left out of the block alone, as it is in a manifest an earlier build pinned.
+   */
+  readonly guiHost?: string
   /** One absolute `https:` URL, as `support.issues` is. */
   readonly homepage?: string
 }
@@ -329,7 +336,7 @@ export interface FetchCapability {}
  */
 export interface Grant {
   readonly id: GrantId
-  /** Web origin: scheme + host + port. A local file's is its `file:` URL (empty host, no query or fragment); its grants persist like a website's. */
+  /** Web origin: scheme + host + port, or an integration principal (`integration:<origin>#<declarationId>`). A local file's is its `file:` URL (empty host, no query or fragment); its grants persist like a website's. */
   readonly origin: string
   readonly capability: CapabilityKind
   /** What was granted. Empty for capabilities that carry no patterns. */
@@ -343,6 +350,8 @@ export type CapabilityKind =
   | 'tcp.listen.local'
   /** Reachable from the local network, and the internet if forwarded (ADR-0034). */
   | 'tcp.listen.network'
+  /** Open a port on the person's router to the internet, and dial from it (`TcpCapability.router`). Its patterns are port ranges. */
+  | 'tcp.router'
   /** Reachable only from this device (ADR-0034). */
   | 'udp.bind.local'
   /** Reachable from the local network, and the internet if forwarded (ADR-0034). */

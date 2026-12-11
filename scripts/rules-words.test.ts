@@ -36,8 +36,21 @@ describe('the words of the address rules, as the browser\'s source recorded for 
     expect(support).toContain(rejecting(withValue(words.httpsUrlRefused('support.issues', '${problem}', GOT), 'issues')))
   })
 
-  it('has the sentence of a search url that lacks its placeholder once, as searchUrl gives it', async () => {
-    expect(await recorded('integration-types.ts')).toContain(rejecting(withValue(words.searchUrlPlaceholder('${path}', '%s', GOT), 'url')))
+  it('has the sentences of a search url and keyword the browser refuses, as searchUrlRejection, searchUrl and searchKeyword give them', async () => {
+    const types = await recorded('integration-types.ts')
+    for (const reason of [words.SEARCH_URL_SCHEME, words.searchUrlOnce('%s'), words.SEARCH_URL_QUERY_IN_HOST, words.HTTPS_URL_CREDENTIALS, words.SEARCH_URL_NO_HOST, words.HTTPS_URL_NOT_ABSOLUTE, words.HTTPS_URL_UNSAFE]) {
+      expect(types).toContain(`return '${reason}'`)
+    }
+    expect(types).toContain(`return \`${words.httpsUrlLength(2048).replace('2048', '${String(MAX_SEARCH_URL)}')}\``)
+    expect(types).toContain(rejecting(withValue(words.httpsUrlRefused('${path}.url', '${problem}', GOT), 'value')))
+    expect(types).toContain(`skip(\`${withValue(words.searchKeywordGrammar('${path}', 20, GOT).replace('1-20', '1-${String(INTEGRATION_LIMITS.keywordLength)}'), 'value')}\`)`)
+  })
+
+  it('has the sentences of an integration\'s grants its type refuses, as readIntegrationCapabilities and checkConsistency give them', async () => {
+    const capabilities = await recorded('integration-capabilities.ts')
+    expect(capabilities).toContain(rejecting(words.networkMemberRefused('${field}', '${network}', '${type}', ["${NETWORK_CAPABILITIES.join(', ')}"])))
+    expect(capabilities).toContain(rejecting(words.accountMediaRefused('${field}')))
+    expect(await recorded('integrations.ts')).toContain(rejecting(words.libraryHasNoGrants('${path}')))
   })
 
   it('has the sentence of an endpoint that is no server alone, as the data-gathering reader gives it', async () => {

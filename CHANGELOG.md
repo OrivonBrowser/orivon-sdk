@@ -8,6 +8,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `window.orivon` is typed with the five members the synced Orivon adds: `getStandards()`, `resolve(domain)` (records of `ResolvedRecord`),
+  `askCrypto()`, `askAddress(standards)` and `askAddresses(standards)` (addresses as `SharedAddress`). Detection gives `orivon.getStandards()`
+  the `integrations.list` row and the page's `fetch()` of an `ipfs://` or `ipns://` address the `fetch` row, as the browser holds them; the
+  four members that ask the person at the call need no manifest key and get no row (tests in `detect-page.test.ts`). The rows of the Orivon
+  functions page those members keep now hold.
 - In Orivon the visitor page holds a Web3site whose code needs its permissions until the person grants them: before the grant its tab has no Node
   `process`, and a module of Node the site imports throws. `build` marks the second tag `data-wait="grant"` where the manifest declares a capability or
   detection finds an import of a Node module or `electron`; while the tab has no `process`, the gate holds the page as it does for a visitor and says
@@ -500,6 +505,31 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The template `component-rust` carries the synced world (`wit/orivon-integration.wit`): `integration` now imports `answer` (`prove`,
+  `unavailable`), a call's context carries `proof`, `partition` and `site-id`, `uses` has `call-with`, and two worlds add `forgetting` and
+  `clearing`. Its site's bundle hash is unchanged.
+- The test host of `@orivon/integration` gives the page every member of the synced host contract: `condition` (its reports, kept under
+  the browser's rules and read as `conditions`), `refusal`, `limit`, `unavailable` and `unsent` (the error the asker is answered with, and
+  its words as `<name>: <words>`), `onForget` (run by the new `forget()`), `secrets` (sealed under a key of the host alone, granted when the
+  entry declares `capabilities.secrets`) and, when given, `router`; and the context gives `prove` (read as `proofs`) and, when given,
+  `proof`, `row`, `partition` and `siteId`.
+- `docs/types-and-codes.md` lists the seven official codes the synced Orivon adds (`NAMES_OWNER_0_1`, `SEPOLIA_NET_0_1`, `HOODI_NET_0_1`,
+  `SWARM_0_4`, `PINNING_0_1`, `LINK_PAYMENT_0_1`, `CRYPTO_RULES_0_2`) and that a `link-scheme` that `opens` `payment` serves its own code, and the
+  pages that print a line naming the Orivon (`site-checking.md`, `site-routing.md`, `cli-site.md`) name the synced one.
+- `orivon.json` takes the manifest's new root member `otherDomains` as a manifest key, and a listing names the grant a site asks for in
+  `capabilities.net.tcp.router` (opening a port on the person's router) as `tcp.router`, the kind the synced contracts give it.
+- A search `url` is held to the synced Orivon's own rule for it (`searchUrlRejection`, `rules/search.ts`) instead of the https rule: `https`
+  or a scheme of a protocol's grammar that the browser does not keep, the query `%s` exactly once and never in the host, no user name or
+  password, a host, at most 2048 characters, each reason in the browser's words. `check` also refuses a search `keyword` that is not 1 to 20
+  letters, digits, `.`, `_` or `-`, which the browser skips. The sync records the length, the scheme grammar and the keyword grammar in
+  `searchUrlRule`; against an Orivon synced before them a `url` is an https address with `%s` once, as before.
+- `check` reads an integration's own `capabilities`, which the synced Orivon gives every type: the member is held to the keys a site's
+  `capabilities` may hold, an `account` or a `crypto` that declares `net`, `fetch` or `web` is refused, an `account` that asks for the
+  microphone or the screen is refused, and a `library` that declares `uses`, `capabilities` or `background` is refused, each in the browser's
+  words (`entryCapabilitiesRule`, read from the sync's new `integrationCapabilitiesRule`). An Account's own `hid` and `camera` are no longer
+  members: it asks for `devices.hid` and `media.camera` there. `docs/types-and-codes.md` and `docs/manifest.md` name the members each type
+  now has (`tunnelOnly`, `gateways`, `loadRows`, `keyword`, `mode`, `opens`, `identity`, `readsEndpoints`), which `check` holds to the
+  contracts' shapes.
 - `listProject`, the names in a project folder and in each folder of it, is defined once, in `src/project-files.ts`, and `init` and the detection of permissions import it from there. The detection of permissions
   reads `framework` as `start` and `build` do (`frameworkOf`): the name `orivon.json` gives, else the one the folder shows, and a folder of pages only when the project has an `orivon.json` and a page at its
   root. A folder with no `orivon.json` is no longer read as pages by `detect`, and a project whose `orivon.json` names no framework reads the pages of a folder only when `site` names it.
@@ -1392,6 +1422,15 @@ All notable changes to this repository are recorded here. The format follows
   the pages of a tunnel show of its code's words: a `refuse` message quoted for any tunnel, and for a folder loaded for testing
   the words of a thrown error, `the tunnel's code failed; the code said: "<words>"`, cut at 120 characters.
 
+### Removed
+
+- The check of a protocol's `net` list (`rules/net.ts`, its words and tests) and the `--score-hints` lines that read it: Orivon no longer
+  reads `net` on a protocol, whose servers are patterns in the entry's `capabilities.net` as a site's are, and against the synced Orivon a
+  `net` member is an unrecognised field that skips the entry. A protocol is now hinted from the browser's reach table, as every other type
+  is. `@orivon/standards` no longer exports `MAX_NET_NEEDS`, `MAX_NET_SERVER`, `MAX_NET_WHY`, `parseNetServer`, `protocolReachOf` and
+  `ProtocolReach`, the template `protocol` no longer writes `"net": []`, and `docs/types-and-codes.md` and `docs/getting-judged.md` drop
+  what they said of it.
+
 ### Synced from Orivon
 
 - Synced from Orivon at 389060ba5 (no release)
@@ -1404,3 +1443,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced from Orivon at 7b536ff42 (no release)
 - Synced the documentation pages the conformance tests read from the docs checkout at cd642bf13
 - Synced the documentation pages the conformance tests read from the docs checkout at cef30f05a
+- Synced from Orivon at 8b0685c93 (no release)

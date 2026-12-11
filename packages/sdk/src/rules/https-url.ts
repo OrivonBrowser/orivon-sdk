@@ -1,6 +1,6 @@
 // An address the browser's manifest reader holds to its https rule (`httpsUrlRejection`, copied by the sync as a length and a statement list):
-// a search entry's `url` and `suggest`, a data-gathering entry's `endpoint` and the manifest root's `support.issues`, and what the reader asks
-// of two of them after the rule: a search `url` holds its placeholder once, and an `endpoint` that gathers `ipfs` or `bzz` records is a server alone.
+// a search entry's `suggest` (and its `url` against an Orivon with no rule of its own for it, search.ts), a data-gathering entry's `endpoint` and the
+// manifest root's `support.issues`, and what the reader asks of an `endpoint` after the rule: one that gathers `ipfs` or `bzz` records is a server alone.
 // The reasons are tried in the browser's order, and a later rule reads an address only when the https rule accepts it, as the browser reads it.
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -32,14 +32,6 @@ export function httpsUrlRule (ec: EntryContext, key: string): Finding[] {
   if (typeof value !== 'string') return [problem(MANIFEST_PATH, words.mustBeString(field, value))]
   const reason = httpsUrlRejection(value, rule.maxLength, ec.ctx.target.unsafeTextPattern)
   return reason === undefined ? [] : [problem(MANIFEST_PATH, words.httpsUrlRefused(field, reason, value))]
-}
-
-/** A search `url` carries the placeholder exactly once (`searchUrl`); the browser counts it after the https rule accepts the address. */
-export function searchUrlRule (ec: EntryContext): Finding[] {
-  const rule = ec.ctx.target.searchUrlRule
-  const value = ec.raw['url']
-  if (rule === undefined || typeof value !== 'string' || httpsUrlRule(ec, 'url').length > 0) return []
-  return value.split(rule.placeholder).length === 2 ? [] : [problem(MANIFEST_PATH, words.searchUrlPlaceholder(ec.at, rule.placeholder, value))]
 }
 
 /** The `endpoint` of a data-gathering entry that gathers a record type whose sources are asked at paths of their own names a server alone, on the default port unless the server is on this computer. */

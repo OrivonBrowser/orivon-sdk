@@ -11,7 +11,7 @@ For a developer editing `site/.well-known/orivon.json`: which fields of an integ
 | [Limits](#limits) | Stay under what the browser holds |
 | [The `package` block](#the-package-block) | Describe your package to a person |
 
-Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/integrations.md) is the normative description. This page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
+Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/integrations.md) is the normative description. This page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
 
 ## The file
 
@@ -54,7 +54,7 @@ Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/7b
 | `standards` | you, rarely | Codes the site expects to ask for through `orivon.use`. At most 16 |
 | `package` | you, optional | How the package is described to a person ([below](#the-package-block)) |
 
-Other root members belong to sites that are pages for people: `consentGranularity`, `crossOriginIsolated`, `domain`, `support` and `widgets`. An integration does not need them. If you write `support`, it is `{ "issues": "https://..." }` with one https address, and `check` holds it to the browser's rule for one, as it holds a search `url`, a `suggest` and an `endpoint` (see [hosting.md](hosting.md)). A member the targeted Orivon does not know is ignored, and `check` warns.
+Other root members belong to sites that are pages for people: `consentGranularity`, `crossOriginIsolated`, `domain`, `otherDomains`, `support` and `widgets`. An integration does not need them. If you write `support`, it is `{ "issues": "https://..." }` with one https address, and `check` holds it to the browser's rule for one, as it holds a search `url`, a `suggest` and an `endpoint` (see [hosting.md](hosting.md)). A member the targeted Orivon does not know is ignored, and `check` warns.
 
 ## An integration entry
 
@@ -71,11 +71,12 @@ The fields every type has, from the contracts of the synced Orivon:
 | `onTheFly` | yes | `true` lets the integration run for its own site alone, with no install, while the browser has none for what the site needs. For a code with no provider the missing-provider sheet lists it as "Use the site's own <name>", and its host starts when the person presses Continue, before the page's next call; a call whose deadline comes before the host has connected and the page has called `provide` ends as `timeout`, and the log says which ([debugging.md](debugging.md)). A name resolver that has it is never asked for a tab's address ([name-resolvers.md](name-resolvers.md)). For a code your site defines (`CODE@host`) it answers only once the person has added that `standard` entry: until then the page is answered `null` after Allow and shown no sheet ([own-codes.md](own-codes.md#a-node-that-runs-on-the-fly)) |
 | `background` | rarely | `true` asks to keep running with no tab of the site open. It is its own grant, asked at install |
 | `uses` | yes | The codes the integration calls: `{ "code", "optional"?, "why" }`. Each is a grant the person sees at install. `why` is one line the person reads under that grant in the install and update questions, as `<integration name> says: "<why>"`, and on the integration's Details page. A row asks the whole code and cannot narrow a group, so ask the narrowest profile: `ETH_NET_0_1_READONLY` for a chain read (`ETH_NET_0_1` also asks for sending transactions, at a higher risk) |
+| `capabilities` | rarely | What it asks for as a site does, read as the site's `capabilities` and held to the same keys. An `account` or a `crypto` declares no `net`, `fetch` or `web`, and an `account` has `media.camera` and no microphone or screen. A `library` declares none, and no `uses` or `background` |
 | `panel` | rarely | A page the browser draws inside a confirmation it takes part in |
 | `icon` | yes | An image of at most 65,536 bytes, an SVG, PNG, WebP or ICO by its first bytes, as a path in the site |
 
 - **Paths** are relative to the site folder: no leading `/`, no `..`, no `\`, no URL.
-- **Members each type adds** (`namespaces`, `codes`, `schemes`, `kinds`, `feed`, `url`, `address`) are in the table of types. A search `url` carries `%s` once, and a data source's `endpoint` is a server alone for `ipfs` or `bzz` records. A catalogue's `feed` is `ipfs://` and a CID, and a score provider's `address` is an `ipfs://` address, an ENS name or an https address. `check` warns when a `feed` is the CID of none of the site's feed files, and for an address on `example.com`, `example.net` or `example.org`.
+- **Members each type adds** (`namespaces`, `codes`, `schemes`, `kinds`, `feed`, `url`, `address`) are in the table of types. A search `url` carries `%s` once and never in its host, with `https` or a scheme the browser opens and does not keep for itself, and a data source's `endpoint` is a server alone for `ipfs` or `bzz` records. A catalogue's `feed` is `ipfs://` and a CID, and a score provider's `address` is an `ipfs://` address, an ENS name or an https address. `check` warns when a `feed` is the CID of none of the site's feed files, and for an address on `example.com`, `example.net` or `example.org`.
 - **A field the type does not have** is named by `check`, because the browser skips an entry with one.
 
 ### What you change after `init`
@@ -102,7 +103,7 @@ As the browser holds them for the synced Orivon:
 | One file | 64 MiB |
 | All files | 512 MiB |
 
-The rules of the hash, and the names a bundle may not hold, are in Orivon's [bundle hash page](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/bundle-hash.md). `hash` reports each as the browser words it.
+The rules of the hash, and the names a bundle may not hold, are in Orivon's [bundle hash page](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/bundle-hash.md). `hash` reports each as the browser words it.
 
 ## The `package` block
 
@@ -128,7 +129,7 @@ The origin that offers a manifest is one package, and its `id` is the package's 
 | [Hosting](hosting.md) | You choose between a page, a component and data |
 | [Testing](testing.md) | You run the vectors of your codes |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/integrations.md), the entries and grants; [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/bundle-hash.md), how a folder is hashed.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/integrations.md), the entries and grants; [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/bundle-hash.md), how a folder is hashed.
 
 ---
 

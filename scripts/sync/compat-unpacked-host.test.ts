@@ -57,7 +57,8 @@ describe('readUnpackedHostRule', () => {
     expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('else note(what, code, ownText ? detail : undefined)', 'else note(what, code, detail)')))).toContain(said)
     expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace("'refused', code, ownText ? detail : undefined)", "'refused', code, detail)")))).toContain(said)
     expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('ownText ? detail : undefined)', 'ownText ? undefined : detail)')))).toContain(said)
-    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('const ownText = isLoadedForTesting(principal)', 'const ownText = true')))).toContain('createFailureLog no longer holds `const ownText')
+    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('const ownText = !privateSession && isLoadedForTesting(principal)', 'const ownText = true')))).toContain('createFailureLog no longer holds `const ownText')
+    expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('const ownText = !privateSession && ', 'const ownText = ')))).toContain('createFailureLog no longer holds `const ownText')
     expect(failureOf(() => rule(UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE.replace('    replied: (what', '    answered: (what')))).toContain(said)
   })
 

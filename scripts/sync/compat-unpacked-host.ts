@@ -38,7 +38,7 @@ const IS_UNPACKED_HOST = [
 const IS_LOADED_FIRST = ['const parsed = parsePrincipal(principal)', "if (parsed?.kind !== 'integration') return false"] as const
 const IS_LOADED_ORIGIN = /^try \{ const origin = new URL\(parsed\.origin\) return origin\.protocol === '([a-z]+:)' && isUnpackedHost\(origin\.hostname\) \} catch \{ return false \}$/
 
-const OWN_TEXT = 'const ownText = isLoadedForTesting(principal)'
+const OWN_TEXT = 'const ownText = !privateSession && isLoadedForTesting(principal)'
 const OWN_WORDS = 'ownText ? detail : undefined'
 
 /** The `replied` member of what `createFailureLog` returns, which writes the integration's own text only when `ownText` says so. */

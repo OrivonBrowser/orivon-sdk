@@ -1,10 +1,19 @@
 // What each kind of integration can reach, and what a call of each official function lets a logic integration send out.
 // The reasons are in README.md's Design notes.
-import type { IntegrationType } from '../../contracts/index.js'
+import type { Integration, IntegrationType } from '../../contracts/index.js'
+import { declaresSocketKind } from './declared-sockets.js'
+import type { Section } from '../../standards/floors.js'
+import { nodeKindOf } from '../../standards/module-format.js'
 import type { StandardModule } from '../../standards/module-format.js'
 import { OFFICIAL_MODULE_SHA256 } from '../../standards/official/index.js'
 
-/** `logic` reaches no network of its own, `egress` is the network, `open` is data or pages that act as a site does. */
+/**
+ * `logic` reaches no network of its own, `egress` is the network, `open` is data or pages that act as a site does.
+ * The class gates no socket: what a socket may reach is the declaration's `capabilities` and what the person granted, for every type alike. It says
+ * which codes a type may use (`reach-checks.ts`: a network type is refused the codes that reach keys, a type that holds keys is refused the codes that
+ * carry data out), which declarations may sit beside an Account's panel (`account-panel.ts`), and how a call served by the integration is checked
+ * (`standards/hosted-providers.ts`).
+ */
 export type ReachClass = 'logic' | 'egress' | 'open'
 
 export const REACH_CLASS_BY_TYPE: Readonly<Record<IntegrationType, ReachClass>> = {
@@ -28,8 +37,46 @@ export const REACH_CLASS_BY_TYPE: Readonly<Record<IntegrationType, ReachClass>> 
   protocol: 'egress'
 }
 
+/**
+ * Whether an integration may open a connection of its own: its declaration declares a socket kind, or its type acts as a site does (`open`).
+ * One that does neither reaches a network only through the codes it uses, so whatever it sends out, a provider of those codes sends.
+ */
+export function opensConnection (row: { readonly type: IntegrationType, readonly declaration?: Integration }): boolean {
+  return REACH_CLASS_BY_TYPE[row.type] === 'open' || (row.declaration !== undefined && declaresSocketKind(row.declaration))
+}
+
+/**
+ * The types whose call carries what a website's person looked up: a name resolver is asked for the name a tunnelled website opens, a protocol for the address the person opened, a data-gathering source for the
+ * record a name holds (the call carries its value, and `gather-call` names the tunnel of the load). A socket such a host opens
+ * leaves by its host's route, but a call of a code it makes on its own behalf is not nested in the call it was asked, and the callee picks the route of that call from the caller's own site. So a call in a
+ * tunnel is answered by the host's instance on that tunnel, whose own calls carry the tunnel, never by its own host (`hosted-providers.ts`): a name is asked in the tunnel of the walk, and a protocol's three calls
+ * name the tunnel of their load (`route` of `protocol-call`), and a source's calls do the same (`route` of `gather-call`). The own host of a row that can send anything is never handed a call in a tunnel, so the channel's refusal of a request on its own behalf while a call
+ * in another tunnel is answered (`channel.ts`) only backs up a wrong handing out. It is decided by the type, never by which integration it is.
+ */
+export const ANSWERS_ON_CALL_ROUTE: ReadonlySet<IntegrationType> = new Set<IntegrationType>(['name-resolution', 'protocol', 'data-gathering'])
+
 /** The logic types that hold the person's keys or addresses: they may consume nothing that carries data out. */
 export const SECRET_HOLDERS: ReadonlySet<IntegrationType> = new Set<IntegrationType>(['account', 'crypto', 'address-list'])
+
+/**
+ * The types whose pages a tab loads. A tab is a site with the network, so whatever such a type puts in a page can leave, whatever its capabilities
+ * say: a declaration of one counts as carrying data out (`reach-checks.ts`) and is refused every code that reaches keys, as one that declares a network is.
+ */
+export const TAB_PAGE_TYPES: ReadonlySet<IntegrationType> = new Set<IntegrationType>(['protocol'])
+
+/** The sections whose answers decide what a tab loads: a name's record, a scheme's page, the content a gatherer reads for a record. */
+const TAB_SECTIONS: ReadonlySet<Section> = new Set<Section>(['name-resolution', 'protocol', 'data-gathering'])
+
+/**
+ * Whether a tab loads the answer of `group` of `module`: the group is one of `TAB_SECTIONS`, or it reads the files or blocks an address names from the node of a network
+ * the person reaches through their own computer (`nodeKind` `network`). An integration that provides such a group decides what a tab shows and where it goes, so it counts as
+ * carrying data out as a type of `TAB_PAGE_TYPES` does. Read from the module's own words, so a module added later is judged by what it declares and no code is named here.
+ * A group that reads a chain, a price or a model is not one: its answer goes to the code that asked.
+ */
+export function answerReachesTab (module: StandardModule, group: string): boolean {
+  const section = module.groups[group]?.section
+  return section !== undefined && (TAB_SECTIONS.has(section) || (section === 'read' && nodeKindOf(module) === 'network'))
+}
 
 /**
  * `free`: the arguments stay with the provider the person ordered. `sends`: a read whose argument picks the party it
@@ -55,9 +102,18 @@ export const OFFICIAL_FUNCTION_REACH: Readonly<Record<string, Reach>> = {
   'ADDRESS_LIST_0_1.addresses': 'free',
   // Browser-only: the browser asks an integration that serves a scheme for its pages, and no integration can use it.
   ...Object.fromEntries(['canonical', 'mount', 'read'].map((fn) => [`PROTOCOL_0_1.${fn}`, 'free' as const])),
+  'LINK_PAYMENT_0_1.read': 'free',
   'BOLTZ_NET_0_1.pairs': 'free',
   'BOLTZ_NET_0_1.createSubmarine': 'writes',
   'BOLTZ_NET_0_1.swapStatus': 'free',
+  // `read` and `keep` are browser-only: the browser asks the pinning service the person chose to say what it holds, to keep a published folder and to let it go. `setup` (view, connect, forget) is what the package's own page asks.
+  'PINNING_0_1.name': 'free',
+  'PINNING_0_1.states': 'free',
+  'PINNING_0_1.keep': 'writes',
+  'PINNING_0_1.release': 'writes',
+  'PINNING_0_1.view': 'writes',
+  'PINNING_0_1.connect': 'writes',
+  'PINNING_0_1.forget': 'writes',
   'BTC_0_1.getAddresses': 'free',
   'BTC_0_1.getAddressLists': 'free',
   'BTC_0_1.buildTransaction': 'free',
@@ -79,6 +135,10 @@ export const OFFICIAL_FUNCTION_REACH: Readonly<Record<string, Reach>> = {
   'CRYPTO_RULES_0_1.addressFromKey': 'free',
   'CRYPTO_RULES_0_1.prepare': 'free',
   'CRYPTO_RULES_0_1.finish': 'free',
+  'CRYPTO_RULES_0_2.addressFromKey': 'free',
+  'CRYPTO_RULES_0_2.prepare': 'free',
+  'CRYPTO_RULES_0_2.read': 'free',
+  'CRYPTO_RULES_0_2.finish': 'free',
   // The gather group is the browser's alone, and the other group hands its arguments to the source the person ordered for the record type, never to a party they pick.
   ...Object.fromEntries(['mount', 'read', 'report', 'fetch'].map((fn) => [`DATA_GATHERING_0_1.${fn}`, 'free' as const])),
   'ETH_0_1.getAddresses': 'free',
@@ -86,12 +146,16 @@ export const OFFICIAL_FUNCTION_REACH: Readonly<Record<string, Reach>> = {
   'ETH_0_1.signMessage': 'free',
   'ETH_0_1.signTypedData': 'free',
   'ETH_0_1.signTransaction': 'free',
-  // Browser-only: the browser's own EthFS node asks for a series of its transactions to be signed after one confirmation, and no integration can use it.
+  // Browser-only: the browser's own EthFS node asks for a batch of its transactions to be signed after one confirmation, and no integration can use it.
   'ETH_0_1.signTransactions': 'free',
   // The series group is the browser's alone to answer: it puts a series of transactions the person confirmed on a network, and its status and cancel belong to the series they follow.
   'ETH_0_1.sendSeries': 'writes',
   'ETH_0_1.seriesStatus': 'writes',
   'ETH_0_1.seriesCancel': 'writes',
+  // The plan group is the browser's to answer too: it puts a plan of storage transactions the person confirmed on a network, and its status and cancel belong to the plan they follow.
+  'ETH_0_1.sendPlan': 'writes',
+  'ETH_0_1.planStatus': 'writes',
+  'ETH_0_1.planCancel': 'writes',
   'ETH_NET_0_1.chainId': 'free',
   'ETH_NET_0_1.blockNumber': 'free',
   'ETH_NET_0_1.getBalance': 'free',
@@ -119,6 +183,8 @@ export const OFFICIAL_FUNCTION_REACH: Readonly<Record<string, Reach>> = {
   'GNOSIS_NET_0_1.getLogs': 'free',
   'GNOSIS_NET_0_1.getTransactionReceipt': 'free',
   'GNOSIS_NET_0_1.sendRawTransaction': 'writes',
+  // Browser-only: the wallet's and the payments' reads of a test network, and no site can call them. A node that answers them is held to what ETH_NET_0_1's functions are.
+  ...Object.fromEntries(['SEPOLIA_NET_0_1', 'HOODI_NET_0_1'].flatMap((code) => [...['chainId', 'blockNumber', 'getBalance', 'getTransactionCount', 'getCode', 'getStorageAt', 'call', 'estimateGas', 'gasPrice', 'maxPriorityFeePerGas', 'feeHistory', 'getBlock', 'getTransaction', 'getTransactionReceipt', 'getLogs', 'getProof'].map((fn) => [`${code}.${fn}`, 'free' as const]), [`${code}.sendRawTransaction`, 'writes' as const]])),
   // The reads go to the Ethereum node the person ordered, as ETH_NET_0_1's do; a status and a cancel are in the write group with the uploads they follow.
   'ETHFS_0_1.fileExists': 'free',
   'ETHFS_0_1.pointerOf': 'free',
@@ -196,6 +262,8 @@ export const OFFICIAL_FUNCTION_REACH: Readonly<Record<string, Reach>> = {
   'NAMES_0_3.resolve': 'sends',
   // The name picks the party that answers: the namespace's resolver and, for a `.eth` name, a gateway the name's owner chose, as for a lookup.
   'NAMES_PAY_0_1.payTo': 'sends',
+  // The name picks the party that answers, as for a lookup: the namespace's resolver and whatever it reads to say who controls the name.
+  'NAMES_OWNER_0_1.owner': 'sends',
   'NOSTR_0_1.getPublicKey': 'free',
   'NOSTR_0_1.signEvent': 'free',
   'NOSTR_0_1.nip44Encrypt': 'free',
@@ -226,6 +294,20 @@ export const OFFICIAL_FUNCTION_REACH: Readonly<Record<string, Reach>> = {
   'SWARM_0_3.feedCreate': 'writes',
   'SWARM_0_3.feedUpdate': 'writes',
   'SWARM_0_3.batches': 'writes',
+  'SWARM_0_4.get': 'sends',
+  'SWARM_0_4.feedGet': 'sends',
+  // The publish group takes the files themselves, in pieces, uploads them and reports an upload's progress; a feed update is signed from this computer, and batches reads the node's batches.
+  'SWARM_0_4.uploadBegin': 'writes',
+  'SWARM_0_4.uploadChunk': 'writes',
+  'SWARM_0_4.upload': 'writes',
+  'SWARM_0_4.uploadStatus': 'writes',
+  'SWARM_0_4.feedCreate': 'writes',
+  'SWARM_0_4.feedUpdate': 'writes',
+  'SWARM_0_4.batches': 'writes',
+  // The keep group holds a Swarm reference's files on the node that publishes.
+  'SWARM_0_4.pin': 'writes',
+  'SWARM_0_4.unpin': 'writes',
+  'SWARM_0_4.pins': 'writes',
   'THORNODE_NET_0_1.quote': 'free',
   'THORNODE_NET_0_1.inboundAddresses': 'free',
   'THORNODE_NET_0_1.depositStatus': 'free',
@@ -243,10 +325,13 @@ export const CHANNEL_WORDS: Readonly<Record<string, string>> = {
   'BOLTZ_NET_0_1.swap': 'Can send data out through Boltz (make a swap)',
   'BTC_NET_0_1.broadcast': 'Can send data out through Bitcoin (broadcast)',
   'ETH_NET_0_1.broadcast': 'Can send data out through Ethereum (broadcast)',
+  'ETH_0_1.plan': 'Can send data out through the wallet (store data in transactions you confirm)',
   'ETH_0_1.series': 'Can send data out through Ethereum (a series of transactions you confirm)',
   'ETHFS_0_1.write': 'Can send data out through Ethereum (store files with EthFS)',
   'FACILITATOR_0_1.prepare': 'Can send data out through a payment facilitator (prepare a payment)',
   'GNOSIS_NET_0_1.broadcast': 'Can send data out through Gnosis (broadcast)',
+  'SEPOLIA_NET_0_1.broadcast': 'Can send data out through Sepolia (broadcast)',
+  'HOODI_NET_0_1.broadcast': 'Can send data out through Hoodi (broadcast)',
   'IPFS_0_1.read': 'Can send what it sees out through IPFS reads',
   'IPFS_0_1.store': 'Can send data out through IPFS (add)',
   'IPFS_0_2.read': 'Can send what it sees out through IPFS reads',
@@ -262,13 +347,25 @@ export const CHANNEL_WORDS: Readonly<Record<string, string>> = {
   'NAMES_0_2.resolve': 'Can send what it sees out through name lookups',
   'NAMES_0_3.resolve': 'Can send what it sees out through name lookups',
   'NAMES_PAY_0_1.pay-to': 'Can send what it sees out through name lookups',
+  'NAMES_OWNER_0_1.owner': 'Can send what it sees out through name lookups',
   'PASSWORD_0_1.keep': 'Can send data out through saved passwords (save and forget)',
+  'PINNING_0_1.keep': 'Can send data out through a pinning service (keep and let go of a folder)',
+  'PINNING_0_1.setup': 'Can send data out through a pinning service (connect and forget the service)',
   'SWARM_0_1.read': 'Can send what it sees out through Swarm reads',
   'SWARM_0_2.read': 'Can send what it sees out through Swarm reads',
   'SWARM_0_2.publish': 'Can send data out through Swarm (upload a folder, update a feed)',
   'SWARM_0_3.read': 'Can send what it sees out through Swarm reads',
   'SWARM_0_3.publish': 'Can send data out through Swarm (upload a folder, update a feed)',
+  'SWARM_0_4.read': 'Can send what it sees out through Swarm reads',
+  'SWARM_0_4.publish': 'Can send data out through Swarm (upload files, update a feed)',
+  'SWARM_0_4.keep': 'Can send data out through Swarm (keep and let go of a reference\'s files)',
   'WEB_FETCH_0_1.read': 'Can send what it sees out through the addresses of web pages it reads'
+}
+
+/** The words of every group of `moduleCode` that `CHANNEL_WORDS` lists, each once: what the code can send data out through. */
+export function listedChannels (moduleCode: string, groups: ReadonlyArray<{ readonly id: string }>): readonly string[] {
+  const words = groups.flatMap((group) => CHANNEL_WORDS[`${moduleCode}.${group.id}`] ?? [])
+  return [...new Set(words)]
 }
 
 /**

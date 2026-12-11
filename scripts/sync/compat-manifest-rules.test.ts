@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { checkHttpsUrlReader, readEndpointOriginRule, readSearchUrlRule, readSupportIssuesRule } from './compat-manifest-rules.ts'
-import { HTTPS_URL_SOURCE, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_PARSER } from './orivon-fixture.ts'
+import { checkHttpsUrlReader, readEndpointOriginRule, readSupportIssuesRule } from './compat-manifest-rules.ts'
+import { readSearchUrlRule } from './compat-search.ts'
+import { HTTPS_URL_SOURCE, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_PARSER, PROTOCOL_SOURCE } from './orivon-fixture.ts'
 import { SyncError } from './sync-error.ts'
 
 function failureOf (run: () => unknown): string {
@@ -14,25 +15,35 @@ function failureOf (run: () => unknown): string {
 }
 
 describe('readSearchUrlRule', () => {
-  it('names the placeholder, once searchUrl is the statements the SDK reproduces and the search reader asks it of url', () => {
-    expect(readSearchUrlRule(INTEGRATION_TYPES_SOURCE)).toEqual({ placeholder: '%s' })
+  const CONTRACTS = [{ path: 'packages/contracts/src/integration-search.ts', text: "export const SEARCH_KEYWORD_PATTERN = /^[A-Za-z0-9._-]+$/\n" }]
+  const search = (types = INTEGRATION_TYPES_SOURCE, protocol = PROTOCOL_SOURCE, contracts = CONTRACTS): ReturnType<typeof readSearchUrlRule> => readSearchUrlRule(types, protocol, contracts)
+
+  it('names the placeholder, the longest address and the scheme grammar, once searchUrlRejection is the statements the SDK reproduces and the search reader asks it of url', () => {
+    expect(search()).toEqual({ placeholder: '%s', maxLength: 2048, scheme: '^[a-z][a-z0-9]{0,30}$', keyword: '^[A-Za-z0-9._-]+$' })
+    expect(search(INTEGRATION_TYPES_SOURCE, PROTOCOL_SOURCE, [{ path: 'packages/contracts/src/integration-search.ts', text: 'export const SEARCH_KEYWORD_PATTERN = /^[a-z]+$/\n' }]).keyword).toBe('^[a-z]+$')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE, PROTOCOL_SOURCE, []))).toContain('no contracts file declares `const SEARCH_KEYWORD_PATTERN`')
   })
 
-  it('follows a placeholder that changes, and stops when what the message says of it does not change with it', () => {
-    expect(failureOf(() => readSearchUrlRule(INTEGRATION_TYPES_SOURCE.replace("split('%s')", "split('{q}')")))).toContain('searchUrl is no longer')
-    const renamed = INTEGRATION_TYPES_SOURCE.replace("split('%s')", "split('{q}')").replace('as %s:', 'as {q}:')
-    expect(readSearchUrlRule(renamed)).toEqual({ placeholder: '{q}' })
+  it('follows a placeholder, a length and a scheme grammar that change, and stops when what the message says of the placeholder does not change with it', () => {
+    const renamed = INTEGRATION_TYPES_SOURCE.replaceAll("'%s'", "'{q}'").replace('as %s', 'as {q}')
+    expect(search(renamed).placeholder).toBe('{q}')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace("value.split('%s')", "value.split('{q}')")))).toContain('searchUrlRejection is no longer')
+    expect(search(INTEGRATION_TYPES_SOURCE.replace('const MAX_SEARCH_URL = 2048', 'const MAX_SEARCH_URL = 1024')).maxLength).toBe(1024)
+    expect(search(INTEGRATION_TYPES_SOURCE, PROTOCOL_SOURCE.replace('{0,30}$/', '{0,20}$/')).scheme).toBe('^[a-z][a-z0-9]{0,20}$')
   })
 
-  it('stops when the count, the order of the checks or the words change, or the function or its reader is gone', () => {
-    expect(failureOf(() => readSearchUrlRule(INTEGRATION_TYPES_SOURCE.replace('.length !== 2', '.length > 3')))).toContain('searchUrl is no longer')
-    expect(failureOf(() => readSearchUrlRule(INTEGRATION_TYPES_SOURCE.replace('exactly once', 'at least once')))).toContain('searchUrl is no longer')
-    expect(failureOf(() => readSearchUrlRule(INTEGRATION_TYPES_SOURCE.replace("httpsUrl(raw, path, 'url', true)", "httpsUrl(raw, path, 'url')")))).toContain('searchUrl is no longer')
-    expect(failureOf(() => readSearchUrlRule(INTEGRATION_TYPES_SOURCE.replace('function searchUrl', 'function searchAddress')))).toContain('has no function `searchUrl`')
-    expect(failureOf(() => readSearchUrlRule(INTEGRATION_TYPES_SOURCE.replace("url: searchUrl(raw, path), suggest: httpsUrl(raw, path, 'suggest')", "url: httpsUrl(raw, path, 'url'), suggest: httpsUrl(raw, path, 'suggest')")))).toContain('the reader of "search" is no longer')
-    expect(failureOf(() => readSearchUrlRule(INTEGRATION_TYPES_SOURCE.replace("  search: (raw, path)", "  searched: (raw, path)")))).toContain('TYPE_READERS has no reader of "search"')
-    expect(failureOf(() => readSearchUrlRule(INTEGRATION_TYPES_SOURCE.replace('export const TYPE_READERS', 'export const READERS')))).toContain('has no `const TYPE_READERS`')
-    expect(failureOf(() => readSearchUrlRule(INTEGRATION_TYPES_SOURCE.replace("url.split('%s').length !== 2", "count(url) !== 2")))).toContain('no longer counts a placeholder')
+  it('stops when a check, its order or its words change, when searchUrl or the keyword reader changes, or a function or the reader is gone', () => {
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace(".length !== 2) return 'must carry", ".length > 3) return 'must carry")))).toContain('searchUrlRejection is no longer')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace("if (authority.includes('@')) return 'must not carry a user name or password'\n", '')))).toContain('searchUrlRejection is no longer')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace("scheme !== 'https' &&", "scheme !== 'http' &&")))).toContain('searchUrlRejection is no longer')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace('must not carry the query in the host', 'must not carry the query in the server')))).toContain('searchUrlRejection is no longer')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace('const problem = searchUrlRejection(value)', 'const problem = null')))).toContain('searchUrl is no longer')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace('!SEARCH_KEYWORD_PATTERN.test(value)', 'false')))).toContain('searchKeyword is no longer')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace('export function searchUrlRejection', 'export function searchRefusal')))).toContain('has no function `searchUrlRejection`')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace("keyword: searchKeyword(raw, path), ", '')))).toContain('the reader of "search" is no longer')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace("  search: (raw, path)", "  searched: (raw, path)")))).toContain('TYPE_READERS has no reader of "search"')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE.replace("import { SCHEME } from '../../protocols/protocol.js'", "import { SCHEME } from './scheme.js'")))).toContain('no longer imports `SCHEME`')
+    expect(failureOf(() => search(INTEGRATION_TYPES_SOURCE, PROTOCOL_SOURCE.replace('export const SCHEME', 'export const SCHEME_NAME')))).toContain('SCHEME')
   })
 })
 
@@ -52,14 +63,15 @@ describe('readEndpointOriginRule', () => {
   it('stops when the check changes: another condition, another message, a statement added, the order of the operands', () => {
     expect(failureOf(() => readEndpointOriginRule(INTEGRATION_TYPES_SOURCE.replace('!ORIGIN_ONLY.test(endpoint) ||', '')))).toContain('after its list of records, is no longer')
     expect(failureOf(() => readEndpointOriginRule(INTEGRATION_TYPES_SOURCE.replace('a server alone on the default port', 'a server')))).toContain('after its list of records, is no longer')
-    expect(failureOf(() => readEndpointOriginRule(INTEGRATION_TYPES_SOURCE.replace('    return compact({ records, endpoint })', "    if (endpoint === 'x') reject('x')\n    return compact({ records, endpoint })")))).toContain('after its list of records, is no longer')
+    expect(failureOf(() => readEndpointOriginRule(INTEGRATION_TYPES_SOURCE.replace('    return compact({ records, endpoint, loadRows: readLoadRows(raw, path, records) })', "    if (endpoint === 'x') reject('x')\n    return compact({ records, endpoint, loadRows: readLoadRows(raw, path, records) })")))).toContain('after its list of records, is no longer')
+    expect(failureOf(() => readEndpointOriginRule(INTEGRATION_TYPES_SOURCE.replace(', loadRows: readLoadRows(raw, path, records)', '')))).toContain('after its list of records, is no longer')
     expect(failureOf(() => readEndpointOriginRule(INTEGRATION_TYPES_SOURCE.replace('(!ORIGIN_ONLY.test(endpoint) || nonDefaultPortOffComputer(endpoint))', '(nonDefaultPortOffComputer(endpoint) || !ORIGIN_ONLY.test(endpoint))')))).toContain('after its list of records, is no longer')
   })
 
   it('stops when the list of records is asked another way, or the reader is not the block it knew', () => {
     expect(failureOf(() => readEndpointOriginRule(INTEGRATION_TYPES_SOURCE.replace("records?.some((record) => record === 'ipfs' || record === 'bzz')", "records?.includes('ipfs')")))).toContain('no longer asks `records?.some')
     expect(failureOf(() => readEndpointOriginRule(INTEGRATION_TYPES_SOURCE.replace("const records = stringList(raw, path, 'records',", "const records = list(raw, path, 'records',")))).toContain('no longer a block that starts with `const records = stringList')
-    expect(failureOf(() => readEndpointOriginRule(INTEGRATION_TYPES_SOURCE.replace("'data-gathering': (raw, path) => {", "'data-gathering': (raw, path) => ((): Fields => {").replace("    return compact({ records, endpoint })\n  },", "    return compact({ records, endpoint })\n  })(),")))).toContain('no longer a block')
+    expect(failureOf(() => readEndpointOriginRule(INTEGRATION_TYPES_SOURCE.replace("'data-gathering': (raw, path) => {", "'data-gathering': (raw, path) => ((): Fields => {").replace("    return compact({ records, endpoint, loadRows: readLoadRows(raw, path, records) })\n  },", "    return compact({ records, endpoint, loadRows: readLoadRows(raw, path, records) })\n  })(),")))).toContain('no longer a block')
   })
 
   it('stops when the port rule, the origin pattern or the hosts are written another way', () => {

@@ -40,8 +40,7 @@ describe('the six functions', () => {
   })
 
   for (const [index, name] of Object.keys(CALLS).entries()) {
-    const row = name === 'fetch' ? holds : fails
-    row(`${rowAt(table, index)} orivon.${name} is a member of the Orivon type, and answers a promise`, async () => {
+    holds(`${rowAt(table, index)} orivon.${name} is a member of the Orivon type, and answers a promise`, async () => {
       expect(await snippetIssues(`const answer: Promise<unknown> = ${CALLS[name] as string}`)).toEqual([])
     })
   }
@@ -56,8 +55,7 @@ describe('the blocks of code', () => {
   const byHeading = new Map<string, Fence[]>()
   for (const fence of page.fences.filter((candidate) => candidate.lang === 'ts')) byHeading.set(fence.headingId ?? '', [...(byHeading.get(fence.headingId ?? '') ?? []), fence])
   for (const [id, blocks] of byHeading) {
-    const row = id === 'fetch' ? holds : fails
-    row(`${at(blocks[0] ?? place)} the code of the section ${id} type-checks against the Orivon type`, async () => {
+    holds(`${at(blocks[0] ?? place)} the code of the section ${id} type-checks against the Orivon type`, async () => {
       expect(await snippetIssues(blocks.map((block) => block.body.replace(/^import .*\n+/gm, '')).join('\n\n'))).toEqual([])
     })
   }
@@ -90,7 +88,7 @@ describe('orivon.resolve', () => {
   const fields = page.tables.find((table) => table.header[0] === 'Field')
   const wanted = codes(fields?.rows[0]?.[1])
 
-  fails(`${at(fields ?? place)} a record has the three fields type, value and proven`, () => {
+  holds(`${at(fields ?? place)} a record has the three fields type, value and proven`, () => {
     expect([...interfaceMembers('ResolvedRecord').keys()]).toEqual(['type', 'value', 'proven'])
     expect(interfaceMembers('ResolvedRecord').get('proven')).toBe('boolean')
     expect(interfaceMembers('ResolvedRecord').get('value')).toBe('string')
@@ -112,7 +110,7 @@ describe('orivon.askCrypto, orivon.askAddress and orivon.askAddresses', () => {
     expect(listed.filter((code) => !official.has(code))).toEqual([])
   })
 
-  fails(`${at(page.fences.find((fence) => fence.headingId === 'askaddress') ?? place)} an address is shared as { standard, address }`, () => {
+  holds(`${at(page.fences.find((fence) => fence.headingId === 'askaddress') ?? place)} an address is shared as { standard, address }`, () => {
     expect([...interfaceMembers('SharedAddress').keys()]).toEqual(['standard', 'address'])
   })
 })

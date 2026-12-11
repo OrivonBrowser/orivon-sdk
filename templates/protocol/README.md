@@ -9,7 +9,7 @@ browser calls when the person opens one. The package is `{{package}}`. Plain Jav
 |---|---|
 | `site/pages.js` | the table: each name under `{{scheme}}://`, and its pages by path |
 | `site/protocol.js` | the three functions of `PROTOCOL_0_1`: `canonical`, `mount` and `read` |
-| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `schemes`, `loadingScreen`, `net` and `onTheFly` |
+| `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, and the entry's `id`, `name`, `schemes`, `loadingScreen` and `onTheFly` |
 | `orivon.json` | the site folder and the Store listing's fields only you can write: `listing.git` first, then `description` and the rest |
 | `test/protocol.test.ts` | the assertions about your table |
 
@@ -33,10 +33,9 @@ answer's shape, bounds and consistency. A request carries nothing about the pers
 
 A real protocol fetches its pages from somewhere. Two ways, each declared in the manifest so the person sees it when installing:
 
-- **Servers of your own, in `net`.** Each entry is `{ "server": "host:port", "optional": true, "why": "..." }`. The integration
-  reaches that server over `https`, its name checked against its certificate, and no other: `host.net.connectSecure({ host, port })` on
-  the host `defineIntegration` returns. This template declares `"net": []`, so it reaches nothing; leave the field out and its sockets
-  reach any public server, which suits a protocol whose peers cannot be listed.
+- **Servers of your own, in the entry's `capabilities`.** An integration names each server it reaches in `capabilities.net`, as a
+  site does (`docs/site-manifest.md` in your clone of the SDK), and reaches it with `host.net.connectSecure({ host, port })` on the host
+  `defineIntegration` returns. This template declares no `capabilities`, so it reaches no server.
 - **Codes, in `uses`.** Each entry is `{ "code": "IPFS_0_1", "why": "..." }`, and `context.use('IPFS_0_1')` returns the code's
   functions or `null`. The person grants each one at install.
 

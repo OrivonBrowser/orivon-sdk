@@ -39,14 +39,17 @@ import type {
   WebContext
 } from './handles.ts'
 import type { OrivonApp, OrivonSite } from './app.ts'
+import type { OrivonAskAddress, OrivonAskAddresses, OrivonAskCrypto } from './ask.ts'
 import type { OrivonFetch } from './fetch.ts'
 import type { OrivonIntegrations } from './installed.ts'
-import type { ConnectOptions, SecureConnectOptions } from './net-options.ts'
+import type { ConnectOptions, SecureConnectOptions, SecureListenOptions } from './net-options.ts'
 import type { OrivonPay } from './pay.ts'
+import type { OrivonResolve } from './resolve.ts'
+import type { SecureTcpServer } from './secure-listen.ts'
 import type { OrivonTrust } from './trust.ts'
-import type { OrivonUse } from './standards.ts'
+import type { OrivonGetStandards, OrivonUse } from './standards.ts'
 
-export type { ConnectOptions, SecureConnectOptions }
+export type { ConnectOptions, SecureConnectOptions, SecureListenOptions }
 
 /** The root object injected into an app's page as `orivon`. */
 export interface Orivon {
@@ -72,6 +75,11 @@ export interface Orivon {
   readonly pay: OrivonPay
   /** Read any address the way a tab would load it (`fetch.ts`); needs the `fetch` grant. */
   readonly fetch: OrivonFetch
+  readonly getStandards: OrivonGetStandards
+  readonly resolve: OrivonResolve
+  readonly askCrypto: OrivonAskCrypto
+  readonly askAddress: OrivonAskAddress
+  readonly askAddresses: OrivonAskAddresses
 }
 
 /**
@@ -152,6 +160,27 @@ export interface OrivonNet {
    * `'network'`).
    */
   listen(opts: { port: number, scope?: BindScope }): Promise<TcpServer>
+  /**
+   * Opens a listener exactly as `listen` does and serves TLS on it: the
+   * handshake runs IN THE BROKER with the encryption stack already in the
+   * shipped runtime (ADR-0017, ADR-0120), and the app reads and writes
+   * plaintext. The app supplies its own certificate and key
+   * (`SecureListenOptions`, ./net-options.js).
+   *
+   * The grant is `listen`'s own, `tcp.listen.local` or `tcp.listen.network`
+   * by `scope`, and there is no capability of its own: what a grant shows a
+   * person is who can reach the port, and TLS on top changes nothing about
+   * that. (`connectSecure` has its own grant because its matching rule
+   * differs from `connect`'s.)
+   *
+   * Rejects as `listen` does, and with `'invalid'` for an option of the wrong
+   * type, an oversized or unknown one, missing credentials, or credentials
+   * the runtime cannot load (a key that does not match its certificate, a
+   * wrong passphrase). Not offered: several certificates chosen by SNI,
+   * replacing a running listener's certificate, session-ticket and
+   * resumption options.
+   */
+  listenSecure(opts: SecureListenOptions): Promise<SecureTcpServer>
   /**
    * Binds a UDP socket on `port`, checked against `udp.bind.local` or
    * `udp.bind.network` depending on `scope` (ADR-0034). Same `scope`

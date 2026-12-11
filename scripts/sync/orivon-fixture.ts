@@ -6,9 +6,11 @@ import type { StandardModule } from '../../packages/standards/src/module-format.
 import { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE } from './orivon-fixture-data.ts'
 import { CSP_SOURCE } from './orivon-fixture-csp.ts'
 import { CONTENT_TYPE_SOURCE, PATH_DECISION_POLICY, PATH_SOURCE } from './orivon-fixture-serve.ts'
+import { INTEGRATION_CAPABILITIES_SOURCE, INTEGRATION_TYPES_SOURCE } from './orivon-fixture-types.ts'
 import { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, CONTRACTS_CAPABILITIES, CONTRACTS_DEVICES, CONTRACTS_EMBED, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE, PRESENCE_SOURCE } from './orivon-fixture-capabilities.ts'
 
 export { CSP_SOURCE }
+export { INTEGRATION_CAPABILITIES_SOURCE, INTEGRATION_TYPES_SOURCE }
 export { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE }
 export { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, DEVICES_SOURCE, EMBED_SOURCE, FIXTURE_CAPABILITIES_SHAPE, MEDIA_SOURCE, PRESENCE_SOURCE } from './orivon-fixture-capabilities.ts'
 
@@ -66,6 +68,10 @@ import type { ProtocolIntegration } from './integration-protocols.js'
 export const INTEGRATION_TYPES = ['name-resolution', 'tunnel', 'extension', 'data-gathering', 'protocol'] as const
 
 export const INTEGRATION_LIMITS = { declarations: 16, nameLength: 60, iconBytes: 65536 } as const
+
+export const NETWORK_CAPABILITIES = ['net', 'fetch', 'web'] as const
+
+export const NETWORK_FREE_TYPES = ['name-resolution'] as const
 
 export type IntegrationHosting = 'page' | 'component' | 'data'
 
@@ -200,6 +206,12 @@ export function effectiveHosting (declaration: Integration): IntegrationHosting 
     default: return 'page'
   }
 }
+
+/** A pinned module needs its hash and a hash needs its file; a library carries no grants. */
+function checkConsistency (type: IntegrationType, common: Fields, own: Fields, path: string): void {
+  if (common.hosting === 'component' && module === undefined) reject(\`\${path}.module is required when hosting is "component"\`)
+  if (type === 'library' && (common.uses !== undefined || common.capabilities !== undefined || common.background !== undefined)) reject(\`\${path} is a library, which has no grants of its own: it declares none of uses, capabilities and background\`)
+}
 `
 
 export const MANIFEST_PARSER = `import { MANIFEST_PATH, MAX_BUNDLE_ENTRIES } from '../../broker/policy/canonical-path.js'
@@ -237,6 +249,9 @@ export const REACH_CLASS_BY_TYPE: Readonly<Record<IntegrationType, ReachClass>> 
 
 export const PROTOCOL_SOURCE = `/** A top-level domain label: a letter first, letters, digits and hyphens, no trailing hyphen. */
 export const TOP_LEVEL_DOMAIN = /^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+/** A scheme becomes a host label. */
+export const SCHEME = /^[a-z][a-z0-9]{0,30}$/
 
 export const OTHER = 1
 `
@@ -291,40 +306,6 @@ export function readSupport (value: Record<string, unknown>): { readonly issues:
 }
 `
 
-export const INTEGRATION_TYPES_SOURCE = `import { address, httpsUrl, compact, stringList, skip } from './integration-values.js'
-import { describeValue, reject } from './manifest.js'
-
-function searchUrl (raw: Fields, path: string): string {
-  const url = httpsUrl(raw, path, 'url', true) as string
-  if (url.split('%s').length !== 2) reject(\`\${path}.url must carry the query exactly once, as %s: \${describeValue(url)}\`)
-  return url
-}
-
-const ORIGIN_ONLY = /^https:\\/\\/[^/?#]+\\/?$/
-
-/** The fence dials port 443 only, except for a server on this computer in a test build. */
-function nonDefaultPortOffComputer (endpoint: string): boolean {
-  const { port, hostname } = new URL(endpoint)
-  return port !== '' && hostname !== 'localhost' && hostname !== '127.0.0.1' && hostname !== '[::1]'
-}
-
-export const TYPE_READERS = {
-  'data-gathering': (raw, path) => {
-    const records = stringList(raw, path, 'records', (item, at) => { if (recordTypeDefinition(item) === undefined) skip(\`\${at} is not a record type this Orivon defines: \${describeValue(item)}\`) }, true)
-    const endpoint = httpsUrl(raw, path, 'endpoint')
-    // An IPFS or Swarm source is asked for blocks at paths of its own, so the declaration names the server, never a page of it.
-    if (endpoint !== undefined && records?.some((record) => record === 'ipfs' || record === 'bzz') && (!ORIGIN_ONLY.test(endpoint) || nonDefaultPortOffComputer(endpoint))) reject(\`\${path}.endpoint must be the address of a server alone on the default port, such as https://host, got \${describeValue(endpoint)}\`)
-    return compact({ records, endpoint })
-  },
-  'web3-score': (raw, path) => compact({
-    address: address(raw, path, 'address'),
-    outputs: stringList(raw, path, 'outputs', (item, at) => { if (!OUTPUT_KIND.test(item)) reject(\`\${at} must be a lower-case word, got \${describeValue(item)}\`) }, false, MAX_OUTPUTS)
-  }),
-  catalogue: (raw, path) => ({ feed: address(raw, path, 'feed') }),
-  search: (raw, path) => compact({ url: searchUrl(raw, path), suggest: httpsUrl(raw, path, 'suggest') })
-}
-`
-
 export const INTEGRATION_VALUES_SOURCE = `import { httpsUrlRejection } from './support.js'
 import { describeValue, reject } from './manifest.js'
 import { CID_PATTERN } from '../../broker/policy/pin.js'
@@ -374,13 +355,14 @@ export const MAX_MANIFEST_BYTES = (MAX_BUNDLE_ENTRIES - 2) * 64 + 16 * 1024
 export function orivonTree (): Record<string, string> {
   const standards: Record<string, string> = {}
   for (const name of ['module-format', 'type-spec', 'floors', 'call-shape', 'conformance', 'canonical-json', 'validate-module', 'validate-support',
-    'validate-decoder', 'validate-meter', 'wasm-limits', 'meter', 'net-need']) standards[`src/standards/${name}.ts`] = `export const ${name.replace(/-/g, '_')} = 1\n`
+    'validate-decoder', 'validate-meter', 'wasm-limits', 'meter', 'validate-confirm']) standards[`src/standards/${name}.ts`] = `export const ${name.replace(/-/g, '_')} = 1\n`
   return {
     'src/contracts/index.ts': "export { INTEGRATION_TYPES } from './integrations.js'\n",
     'src/contracts/capability-api.ts': '// A page reaches this as window.orivon, and window.open is not ours.\nexport interface Orivon { readonly version: 0 }\n',
     'src/contracts/integration-host.ts': "// A host document reaches this as `window.orivonIntegration`.\nimport type { Orivon } from './capability-api.js'\nexport interface OrivonIntegrationHost { readonly orivon: Orivon }\n",
     'src/contracts/integrations.ts': CONTRACTS_INTEGRATIONS,
     'src/contracts/integration-protocols.ts': CONTRACTS_PROTOCOLS,
+    'src/contracts/integration-search.ts': "export const SEARCH_KEYWORD_PATTERN = /^[A-Za-z0-9._-]+$/\n",
     'src/contracts/manifest.ts': CONTRACTS_MANIFEST,
     'src/contracts/devices.ts': CONTRACTS_DEVICES,
     'src/contracts/embed.ts': CONTRACTS_EMBED,
@@ -415,6 +397,7 @@ export function orivonTree (): Record<string, string> {
     'src/integrations/reserved.ts': ENGINE_RULE_SOURCE,
     'src/loader/manifest/support.ts': HTTPS_URL_SOURCE,
     'src/loader/manifest/integration-types.ts': INTEGRATION_TYPES_SOURCE,
+    'src/loader/manifest/integration-capabilities.ts': INTEGRATION_CAPABILITIES_SOURCE,
     'src/loader/manifest/integration-values.ts': INTEGRATION_VALUES_SOURCE,
     'src/broker/policy/pin.ts': PIN_SOURCE,
     'src/integrations/catalogue-feed.ts': CATALOGUE_FEED_SOURCE,

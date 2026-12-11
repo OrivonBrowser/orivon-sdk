@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compatEntry, generateCompat, parseCompat, serializeCompat, withEntry } from './gen-compat.ts'
 import type { CompatEntry, CompatInputs } from './gen-compat.ts'
-import { CATALOGUE_FEED_SOURCE, ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PIN_SOURCE, PROTOCOL_SOURCE, PROVIDER_CHECKS_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE, CSP_SOURCE, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, FIXTURE_CAPABILITIES_SHAPE, orivonTree } from './orivon-fixture.ts'
+import { CATALOGUE_FEED_SOURCE, INTEGRATION_CAPABILITIES_SOURCE, ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PIN_SOURCE, PROTOCOL_SOURCE, PROVIDER_CHECKS_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE, CSP_SOURCE, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, FIXTURE_CAPABILITIES_SHAPE, orivonTree } from './orivon-fixture.ts'
 import { CAPABILITY_SOURCES } from './compat-capabilities.ts'
 import { applyTransforms } from './transform.ts'
 import { SyncError } from './sync-error.ts'
@@ -14,7 +14,7 @@ const INPUTS: CompatInputs = {
   orivonVersion: '1.2.3',
   published: true,
   syncedAt: '2026-05-05T00:00:00.000Z',
-  contracts: ['integrations.ts', 'integration-protocols.ts', 'standards.ts', 'manifest.ts', 'devices.ts', 'embed.ts'].map((name) => ({
+  contracts: ['integrations.ts', 'integration-protocols.ts', 'integration-search.ts', 'standards.ts', 'manifest.ts', 'devices.ts', 'embed.ts'].map((name) => ({
     path: `packages/contracts/src/${name}`,
     text: applyTransforms(tree[`src/contracts/${name}`] as string, ['tsSpecifiers'], { from: `src/contracts/${name}`, to: `packages/contracts/src/${name}` })
   })),
@@ -31,6 +31,7 @@ const INPUTS: CompatInputs = {
   httpsUrlSource: HTTPS_URL_SOURCE,
   integrationTypesSource: INTEGRATION_TYPES_SOURCE,
   integrationValuesSource: INTEGRATION_VALUES_SOURCE,
+  integrationCapabilitiesSource: INTEGRATION_CAPABILITIES_SOURCE,
   pinSource: PIN_SOURCE,
   catalogueFeedSource: CATALOGUE_FEED_SOURCE,
   providerChecksSource: PROVIDER_CHECKS_SOURCE,
@@ -59,7 +60,7 @@ describe('compatEntry', () => {
   const entry = compatEntry(INPUTS)
 
   it('holds the commit, the version, whether it is published and the time as given, in the order a reader looks for them', () => {
-    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'capabilitiesShape', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'httpsUrlRule', 'searchUrlRule', 'endpointOriginRule', 'supportIssuesRule', 'addressRule', 'feedRule', 'scoreFilesRule', 'unpackedHostRule', 'pagePolicy', 'publicSuffixList', 'developerMode'])
+    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'capabilitiesShape', 'integrationCapabilitiesRule', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'httpsUrlRule', 'searchUrlRule', 'endpointOriginRule', 'supportIssuesRule', 'addressRule', 'feedRule', 'scoreFilesRule', 'unpackedHostRule', 'pagePolicy', 'publicSuffixList', 'developerMode'])
     expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', published: true, syncedAt: '2026-05-05T00:00:00.000Z' })
     expect(compatEntry({ ...INPUTS, orivonVersion: null, published: false })).toMatchObject({ orivonVersion: null, published: false })
   })
@@ -133,6 +134,15 @@ describe('compatEntry', () => {
     expect(entry.integrationShape.types['protocol']?.find((property) => property.name === 'net')).toEqual({ name: 'net', required: false })
   })
 
+  it('leaves netNeedShape out for an Orivon whose protocol declares no net', () => {
+    const contracts = INPUTS.contracts.map((file) => (file.path.endsWith('integration-protocols.ts')
+      ? { ...file, text: file.text.replace(/export interface IntegrationNet \{[^}]*\}\n\n/, '').replace("  readonly net?: 'any' | readonly IntegrationNet[]\n", '') }
+      : file))
+    const without = compatEntry({ ...INPUTS, contracts })
+    expect('netNeedShape' in without).toBe(false)
+    expect(without.integrationShape.types['protocol']?.map((property) => property.name)).not.toContain('net')
+  })
+
   it('says what each type can reach, from the browser\'s own table', () => {
     expect(entry.reachClass).toEqual({ 'name-resolution': 'logic', tunnel: 'egress', extension: 'open', 'data-gathering': 'egress', protocol: 'egress' })
   })
@@ -141,7 +151,7 @@ describe('compatEntry', () => {
     expect(entry.namespaceLabelPattern).toBe('^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$')
     expect(entry.unsafeTextPattern).toBe(UNSAFE_PATTERN)
     expect(entry.httpsUrlRule).toEqual({ maxLength: 2048 })
-    expect(entry.searchUrlRule).toEqual({ placeholder: '%s' })
+    expect(entry.searchUrlRule).toEqual({ placeholder: '%s', maxLength: 2048, scheme: '^[a-z][a-z0-9]{0,30}$', keyword: '^[A-Za-z0-9._-]+$' })
     expect(entry.endpointOriginRule).toEqual({ pattern: '^https:\\/\\/[^/?#]+\\/?$', records: ['ipfs', 'bzz'], localHosts: ['localhost', '127.0.0.1', '[::1]'] })
     expect(entry.supportIssuesRule).toBe(true)
     expect(entry.addressRule).toMatchObject({ cid: '^b[a-z2-7]{20,200}$', maxEthName: 253 })
@@ -165,7 +175,7 @@ describe('compatEntry', () => {
     expect(failureOf(() => compatEntry({ ...INPUTS, engineRuleSource: ENGINE_RULE_SOURCE.replace("import { parse } from 'tldts'\n", '') }))).toContain('no longer imports `parse` from exactly one package')
     expect(failureOf(() => compatEntry({ ...INPUTS, httpsUrlSource: HTTPS_URL_SOURCE.replace("url.protocol !== 'https:'", "url.protocol !== 'http:'") }))).toContain('httpsUrlRejection is no longer')
     expect(failureOf(() => compatEntry({ ...INPUTS, httpsUrlSource: HTTPS_URL_SOURCE.replace('const problem = httpsUrlRejection(issues)', 'const problem = null') }))).toContain('readSupport is no longer')
-    expect(failureOf(() => compatEntry({ ...INPUTS, integrationTypesSource: INTEGRATION_TYPES_SOURCE.replace('.length !== 2', '.length !== 3') }))).toContain('searchUrl is no longer')
+    expect(failureOf(() => compatEntry({ ...INPUTS, integrationTypesSource: INTEGRATION_TYPES_SOURCE.replace('.length !== 2', '.length !== 3') }))).toContain('searchUrlRejection is no longer')
     expect(failureOf(() => compatEntry({ ...INPUTS, integrationValuesSource: INTEGRATION_VALUES_SOURCE.replace('const problem = httpsUrlRejection(value)', 'const problem = null') }))).toContain('httpsUrl is no longer')
     expect(failureOf(() => compatEntry({ ...INPUTS, integrationTypesSource: INTEGRATION_TYPES_SOURCE.replace('!ORIGIN_ONLY.test(endpoint) ||', '') }))).toContain('is no longer')
   })

@@ -35,8 +35,8 @@ export interface CompatEntry {
   manifestShape: { root: ShapeProperty[] }
   /** The keys the manifest reader accepts at each level of `capabilities`, which it refuses the whole manifest for any other of; an entry synced before the field existed says nothing, and the rule that reads it checks nothing. */
   capabilitiesShape?: CapabilityLevel
-  /** The members of a server a protocol reaches; an entry synced before the field existed says nothing. */
-  netNeedShape?: ShapeProperty[]
+  /** What an integration's own `capabilities` is held to beyond those keys: the types that may declare no member that reaches a network, and those members; an entry synced before integrations had capabilities of their own says nothing, and the rule that reads it checks nothing. */
+  integrationCapabilitiesRule?: { networkFreeTypes: string[], networkCapabilities: string[] }
   reservedTopLevelDomains: string[]
   /** The two-letter labels ISO 3166-1 holds, a country's own; an entry synced before the field existed says nothing. */
   reservedTwoLetterLabels?: string[]
@@ -50,7 +50,7 @@ export interface CompatEntry {
   /** The longest address the manifest reader accepts where it asks for an https: URL, whose other rules the SDK reproduces; an entry synced before the field existed leaves the rule off. */
   httpsUrlRule?: { maxLength: number }
   /** The placeholder a search entry's `url` carries exactly once; an entry synced before the field existed leaves the rule off. */
-  searchUrlRule?: { placeholder: string }
+  searchUrlRule?: { placeholder: string, maxLength?: number, scheme?: string, keyword?: string }
   /** What a data-gathering entry's `endpoint` is when its `records` hold one of `records`: it matches `pattern` (a server alone), and names a port only on a host of `localHosts`; an entry synced before the field existed leaves the rule off. */
   endpointOriginRule?: { pattern: string, records: string[], localHosts: string[] }
   /** Whether the manifest root's `support.issues` is held to the https rule; an entry synced before the field existed leaves the rule off. */

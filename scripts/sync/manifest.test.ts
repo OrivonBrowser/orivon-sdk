@@ -15,7 +15,7 @@ describe('MANIFEST', () => {
     const standards = MANIFEST.filter((entry) => entry.to.startsWith('packages/standards/'))
     expect(standards.map((entry) => entry.from).sort()).toEqual([
       'src/broker/policy/standard-code.ts',
-      ...['call-shape', 'canonical-json', 'conformance', 'floors', 'meter', 'module-format', 'net-need', 'registry', 'type-spec', 'validate-decoder', 'validate-meter',
+      ...['call-shape', 'canonical-json', 'conformance', 'floors', 'meter', 'module-format', 'registry', 'type-spec', 'validate-confirm', 'validate-decoder', 'validate-meter',
         'validate-module', 'validate-support', 'wasm-limits'].map((name) => `src/standards/${name}.ts`),
       'src/standards/decoders/hidden-characters.ts',
       'src/standards/official/*.json',
@@ -60,7 +60,7 @@ describe('MANIFEST', () => {
     expect(manifestYields(`${DOCS_DIR}src/components/NodeSupport/data.js`)).toBe(true)
   })
 
-  it('records the twenty-six sources the compatibility table is read from, per commit, outside any package', () => {
+  it('records the twenty-seven sources the compatibility table is read from, per commit, outside any package', () => {
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true)
     expect(recorded.map((entry) => [entry.from, entry.to])).toEqual([
       ['src/main/integrations/install-plan.ts', COMPAT_INPUTS_DIR],
@@ -80,6 +80,7 @@ describe('MANIFEST', () => {
       ['src/loader/manifest/support.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/integration-types.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/integration-values.ts', COMPAT_INPUTS_DIR],
+      ['src/loader/manifest/integration-capabilities.ts', COMPAT_INPUTS_DIR],
       ['src/broker/policy/pin.ts', COMPAT_INPUTS_DIR],
       ['src/integrations/catalogue-feed.ts', COMPAT_INPUTS_DIR],
       ['src/main/integrations/provider-checks.ts', COMPAT_INPUTS_DIR],

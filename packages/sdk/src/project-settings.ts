@@ -17,7 +17,7 @@ export type Gate = (typeof GATES)[number]
 export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon'] as const
 
 /** The keys of the manifest that `orivon.json` may write: every root member of the contracts' `Manifest` but `assets`, which `hash` writes. */
-export const MANIFEST_KEYS = ['orivonApiVersion', 'id', 'name', 'version', 'entry', 'capabilities', 'consentGranularity', 'crossOriginIsolated', 'domain', 'support', 'integrations', 'package', 'standards', 'widgets'] as const
+export const MANIFEST_KEYS = ['orivonApiVersion', 'id', 'name', 'version', 'entry', 'capabilities', 'consentGranularity', 'crossOriginIsolated', 'domain', 'otherDomains', 'support', 'integrations', 'package', 'standards', 'widgets'] as const
 
 /** What a key left out is taken as. */
 export const DEFAULTS = { port: 4780, out: 'dist', electronOut: 'dist-orivon', gate: 'page' } as const

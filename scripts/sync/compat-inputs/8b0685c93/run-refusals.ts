@@ -23,12 +23,16 @@ export type RunRefusalCode =
   | 'conformance-failed'
   | 'contract-declaration'
   | 'contract-code'
+  | 'gateway-declaration'
+  | 'listen-declaration'
+  | 'listen-unread'
   | 'component-stream'
   | 'account-transport'
   | 'node-unchecked'
   | 'node-not-started'
   | 'node-not-stopped'
   | 'other-bundle'
+  | 'files-changed'
   | 'already-added'
   | 'declared-differently'
   | 'page-hash-differs'
@@ -42,6 +46,24 @@ export type RunRefusalCode =
   | 'too-many-rows'
   | 'not-saved'
 
+/**
+ * The codes that say nothing about what a site carries: Orivon could not reach something, start something or write something at this moment, and a later try may find
+ * it otherwise. A caller that tries again by itself (the pre-install at a profile's start) does not count such a refusal as a try. Every other code, and one this list
+ * does not name, is lasting: it is about the files, the declarations or what this build can do, and a later try meets it again.
+ */
+const PASSING: ReadonlySet<RunRefusalCode> = new Set<RunRefusalCode>([
+  'node-not-started',
+  'node-not-stopped',
+  'provider-silent',
+  'feed-unreadable',
+  'bundle-unavailable',
+  'listen-unread',
+  'not-saved'
+])
+
+/** Whether a refusal with `code` comes and goes (see `PASSING`). */
+export const isPassingRefusal = (code: string): boolean => PASSING.has(code as RunRefusalCode)
+
 export interface RunRefusal {
   readonly code: RunRefusalCode
   readonly words: string
@@ -53,8 +75,11 @@ export interface RunRefusal {
 
 const refusal = (code: RunRefusalCode, words: string): RunRefusal => ({ code, words })
 
-export const providerSilent = (): RunRefusal =>
-  refusal('provider-silent', 'This score provider did not answer.')
+/** `detail` says what the check met (the read that failed, the time that ran out), for the report and the log; it is never shown in the question. */
+export const providerSilent = (detail?: string): RunRefusal => ({
+  ...refusal('provider-silent', 'This score provider did not answer.'),
+  ...(detail === undefined ? {} : { detail })
+})
 
 export const providerMalformed = (subject: string): RunRefusal =>
   refusal('provider-malformed', `This score provider's ${subject} files are not in the Web3 Score format.`)
@@ -66,7 +91,7 @@ export const feedNotContentAddressed = (): RunRefusal =>
   refusal('feed-not-content-addressed', 'This catalogue\'s feed is not at a content address. Orivon reads a feed only by the ipfs:// identifier of its file, so what it lists cannot change after you add it.')
 
 export const badSearch = (): RunRefusal =>
-  refusal('bad-search', 'This search engine\'s address cannot be searched with: it has to be an https address with %s where the search goes.')
+  refusal('bad-search', 'This search engine\'s address cannot be searched with: it has to be an https address, or one of a protocol Orivon opens, with %s where the search goes.')
 
 export const bundleUnavailable = (origin: string, reason: string): RunRefusal =>
   refusal('bundle-unavailable', `Orivon could not download the files ${origin} publishes: ${reason}`)
@@ -101,6 +126,23 @@ export const conformanceFailed = (name: string, code: string, failed: number, ra
 export const contractDeclarationRefused = (name: string, subject: string, why: string): RunRefusal =>
   ({ ...refusal('contract-declaration', `${name} was not added. ${subject} is refused: ${why}.`), update: `${name} was not updated, so nothing of this site was. ${subject} is refused: ${why}.` })
 
+/** `subject` is the gateway refused ("Its gateway names.example"), and `why` finishes the sentence. The host is one the manifest reader accepted, so it holds only lower-case letters, digits, hyphens and dots. */
+export const gatewayDeclarationRefused = (name: string, subject: string, why: string): RunRefusal =>
+  ({ ...refusal('gateway-declaration', `${name} was not added. ${subject} is refused: ${why}.`), update: `${name} was not updated, so nothing of this site was. ${subject} is refused: ${why}.` })
+
+/** `subject` is the listener refused ("Its listener on port 1633"), and `why` finishes the sentence. */
+export const listenDeclarationRefused = (name: string, subject: string, why: string): RunRefusal =>
+  ({ ...refusal('listen-declaration', `${name} was not added. ${subject} is refused: ${why}.`), update: `${name} was not updated, so nothing of this site was. ${subject} is refused: ${why}.` })
+
+const UNREAD_WHY = 'Orivon could not read the ports the integrations it carries declare to listen on, so it cannot check the ports this one declares. Try again; if it fails again, reinstalling Orivon repairs its files.'
+
+/**
+ * The ranges the integrations this build ships declare to listen on could not be read, so a declaration that lists one cannot be checked against them: a later try reads them again, and files of this build that stay
+ * unreadable are repaired by reinstalling it. The code stays among the passing ones: the only try that counts passing codes, the profile's pre-install, meets it when a read failed at that moment, never for a package the build ships.
+ */
+export const listenRangesUnread = (name: string): RunRefusal =>
+  ({ ...refusal('listen-unread', `${name} was not added. ${UNREAD_WHY}`), update: `${name} was not updated, so nothing of this site was. ${UNREAD_WHY}` })
+
 /** The same words for a declaration the chain does not bear out: what the person's node showed of the contract is not what the integration says. */
 export const contractCodeRefused = (name: string, subject: string, why: string): RunRefusal =>
   ({ ...refusal('contract-code', `${name} was not added. ${subject} is refused: ${why}.`), update: `${name} was not updated, so nothing of this site was. ${subject} is refused: ${why}.` })
@@ -120,14 +162,20 @@ export const listUnusable = (name: string, code: string, why: string): RunRefusa
 export const nodeUnchecked = (name: string): RunRefusal =>
   refusal('node-unchecked', `This version of Orivon cannot test ${name} yet, so it does not add it.`)
 
-export const nodeNotStarted = (name: string): RunRefusal =>
-  refusal('node-not-started', `Orivon could not start ${name} to test it, so it is not added.`)
+/** `reason` is why the host did not start (what the pool or the page said); it travels as the refusal's detail, never in the words. */
+export const nodeNotStarted = (name: string, reason?: string): RunRefusal => ({
+  ...refusal('node-not-started', `Orivon could not start ${name} to test it, so it is not added.`),
+  ...(reason === undefined || reason === '' ? {} : { detail: reason })
+})
 
 export const nodeNotStopped = (name: string): RunRefusal =>
   refusal('node-not-stopped', `Orivon could not stop ${name} after testing it, so it is not added.`)
 
 export const otherBundle = (origin: string): RunRefusal =>
   refusal('other-bundle', `Update the integrations of ${origin} first: they run another version of its files.`)
+
+export const filesChanged = (origin: string): RunRefusal =>
+  refusal('files-changed', `The files of ${origin} changed after they were read for the question about its integrations that hold keys, so nothing was updated. Try again.`)
 
 export const keptOtherBundle = (origin: string, kind: KeptBundleKind): RunRefusal =>
   refusal('other-bundle', keptBundle(origin, kind).words)
@@ -176,7 +224,7 @@ export const notSaved = (): RunRefusal =>
 export function inUpdate (refused: RunRefusal): RunRefusal {
   switch (refused.code) {
     case 'node-unchecked': return refusal('node-unchecked', 'This version of Orivon cannot test an integration of this site that runs as a page, so nothing of this site was updated.')
-    case 'node-not-started': return refusal('node-not-started', 'Orivon could not start an integration of this site to test it, so nothing of this site was updated.')
+    case 'node-not-started': return { ...refusal('node-not-started', 'Orivon could not start an integration of this site to test it, so nothing of this site was updated.'), ...(refused.detail === undefined ? {} : { detail: refused.detail }) }
     case 'node-not-stopped': return refusal('node-not-stopped', 'Orivon could not stop an integration of this site after testing it, so nothing of this site was updated.')
     default: return refused.update === undefined ? refused : refusal(refused.code, refused.update)
   }

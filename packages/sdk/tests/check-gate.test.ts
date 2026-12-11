@@ -92,8 +92,8 @@ describe('pack and listing refuse what check refuses', () => {
     }
   })
 
-  it('count a problem of the project that hash cannot see, a net that is no list', async () => {
-    const root = await hashed([{ type: 'protocol', id: 'p', name: 'P', schemes: ['web3'], net: 'any', entry: 'index.html' }])
+  it('count a problem of the project that hash cannot see, a tunnel that carries no tcp', async () => {
+    const root = await hashed([{ type: 'tunnel', id: 't', name: 'T', kinds: ['udp'], entry: 'index.html' }])
     expect((await run(root, NO_ENV, 'pack')).out).toEqual([refusal(1, 'orivon-sdk pack')])
   })
 })

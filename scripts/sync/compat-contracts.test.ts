@@ -109,6 +109,13 @@ describe('readIntegrationShape', () => {
     expect(failureOf(() => readIntegrationShape(twice, TYPES))).toContain('two interfaces have the type "tunnel"')
   })
 
+  it('reads a type whose interface another contracts file holds, as the files of the account and search types do', () => {
+    const moved = changed('integrations.ts', (text) => text.replace(/export interface TunnelIntegration [^}]*\}\n\n/, ''))
+    const tunnel = { path: 'packages/contracts/src/integration-tunnel.ts', text: "import type { IntegrationBase } from './integrations.ts'\n\nexport interface TunnelIntegration extends IntegrationBase {\n  readonly type: 'tunnel'\n  readonly kinds: readonly ('tcp' | 'udp')[]\n}\n" }
+    expect(moved.some((file) => file.text.includes('TunnelIntegration extends'))).toBe(false)
+    expect(readIntegrationShape([...moved, tunnel], TYPES)).toEqual(shape)
+  })
+
   it('names a type of INTEGRATION_TYPES that no interface carries, as a third file would cause', () => {
     expect(failureOf(() => readIntegrationShape(FILES, [...TYPES, 'dashboard']))).toContain('INTEGRATION_TYPES lists dashboard, which no interface extending IntegrationBase has as its type')
   })
@@ -158,6 +165,14 @@ describe('readNetNeedShape', () => {
       { name: 'optional', required: false },
       { name: 'why', required: true }
     ])
+  })
+
+  it('says nothing for an Orivon whose protocol declares no net, and stops when a net is declared with no IntegrationNet', () => {
+    const gone = changed('integration-protocols.ts', (text) => text.replace(/export interface IntegrationNet \{[^}]*\}\n\n/, '').replace("  readonly net?: 'any' | readonly IntegrationNet[]\n", ''))
+    expect(gone.find((file) => file.path.endsWith('integration-protocols.ts'))?.text).not.toContain('net')
+    expect(readNetNeedShape(gone)).toBeUndefined()
+    const kept = changed('integration-protocols.ts', (text) => text.replace(/export interface IntegrationNet \{[^}]*\}\n\n/, ''))
+    expect(failureOf(() => readNetNeedShape(kept))).toContain('declares no interface IntegrationNet')
   })
 
   it('names the file or the interface it cannot find, and a member that is not a typed property', () => {

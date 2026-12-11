@@ -62,13 +62,13 @@ A page can ask only for what the manifest declares: `grants.request` answers fal
 | `secrets` | `{}` | Encrypt and decrypt with a key for this site alone, with `orivon.secrets` |
 | `media` | `{ "camera": true }` | Capture the `camera`, the `microphone` or the `screen`; each is a flag and `true` is the only value |
 | `trust` | `{ "score": true }` | Ask the person's Web3 Score providers how an address is rated, with `orivon.trust` |
-| `fetch` | `{}` | Read any address the way a tab loads it, with `orivon.fetch` |
-| `integrations` | `{ "list": true }` | List what is installed with `orivon.integrations.installed`; asking the person to add a package needs no grant |
+| `fetch` | `{}` | Read any address the way a tab loads it, with `orivon.fetch`, and with the page's `fetch()` for an address that is not `http` or `https` (`ipfs://...`) |
+| `integrations` | `{ "list": true }` | List what is installed with `orivon.integrations.installed`, and the standards the browser answers with `orivon.getStandards()`; asking the person to add a package needs no grant |
 | `install` | `{ "id": true }` | Get this computer's id for this site alone with `orivon.app.clientId`, unavailable while usage statistics are off |
 | `devices` | `{ "hid": [{ "vendorId": 4660 }] }` | Use the USB HID devices that match a filter, through the web's `navigator.hid` |
 | `protocols` | `["magnet"]` | Be offered links of a scheme, heard with `onOpenUrl`; the person chooses per scheme which app opens it |
 
-`clipboard` is declared in the contracts and the browser refuses it: reading the clipboard is not built, so `check` says it is not a key Orivon reads. `grants.request({ capability })` takes the kind a grant is named with: `tcp.connect`, `tcp.listen.local`, `tcp.listen.network`, `udp.bind.local`, `udp.bind.network`, `udp.send`, `https.connect`, `fs`, `id`, `web.context`, `web.embed`, `media.camera`, `media.microphone`, `media.screen`, `secrets`, `trust.score`, `fetch`, `integrations.list`, `install.id`, `devices.hid`.
+`clipboard` is declared in the contracts and the browser refuses it: reading the clipboard is not built, so `check` says it is not a key Orivon reads. `grants.request({ capability })` takes the kind a grant is named with: `tcp.connect`, `tcp.listen.local`, `tcp.listen.network`, `tcp.router`, `udp.bind.local`, `udp.bind.network`, `udp.send`, `https.connect`, `fs`, `id`, `web.context`, `web.embed`, `media.camera`, `media.microphone`, `media.screen`, `secrets`, `trust.score`, `fetch`, `integrations.list`, `install.id`, `devices.hid`.
 
 ## Other servers
 

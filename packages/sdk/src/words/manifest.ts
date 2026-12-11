@@ -20,7 +20,7 @@ export const idSurrogate = (got: string): string => `id contains an unpaired UTF
 export const idTooLong = (length: number, max: number): string => `id is ${String(length)} characters, past the ${String(max)} allowed`
 export const nameEmpty = (got: string): string => `name must contain a non-whitespace character, got ${shown(got)}`
 export const versionNotSemver = (got: string): string => `version does not parse as orderable semver: ${shown(got)}`
-export const capabilitiesNotObject = (got: unknown): string => `capabilities must be an object, got ${shown(got)}`
+export const capabilitiesNotObject = (got: unknown, path = 'capabilities'): string => `${path} must be an object, got ${shown(got)}`
 export const capabilityKeyUnknown = (path: string, accepted: readonly string[], target: string): string => `${path} is not a key ${target} reads there (${accepted.length === 0 ? 'it reads none' : `it reads ${orList(accepted)}`}): it refuses the whole manifest`
 export const capabilityKeysNotRecorded = (target: string): string => `capabilities: ${target} was synced before the keys it reads inside capabilities were recorded, so none is checked: check against a later Orivon with --target`
 export const notAFile = (field: string, value: string): string => `${field} names ${shown(value)}, which is not a file in the site folder`

@@ -25,6 +25,11 @@ describe('grantsOf', () => {
     expect(grantsOf({ capabilities: { integrations: { list: true }, install: { id: true } } })).toEqual(['integrations.list', 'install.id'])
   })
 
+  it('names the port a site may open on the person\'s router by the kind its grant is named with', () => {
+    expect(grantsOf({ capabilities: { net: { tcp: { listen: { network: ['4000'] }, router: ['4000-4010'] } } } })).toEqual(['tcp.listen.network', 'tcp.router'])
+    expect(grantsOf({ capabilities: { net: { tcp: { router: [] } } } })).toEqual([])
+  })
+
   it('adds the standards the manifest lists after the kinds, once each, and ignores what is not text', () => {
     expect(grantsOf({ capabilities: { id: {} }, standards: ['ETH_NET_0_1_READONLY', 7, 'ETH_NET_0_1_READONLY', 'TRADE_0_1@bisq.eth'] })).toEqual(['id', 'ETH_NET_0_1_READONLY', 'TRADE_0_1@bisq.eth'])
   })

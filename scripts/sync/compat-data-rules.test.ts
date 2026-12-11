@@ -74,6 +74,7 @@ describe('readFeedRule', () => {
     expect(failureOf(() => feed(CATALOGUE_FEED_SOURCE.replace("if (address.startsWith('https://') || address.startsWith('http://')) return { ok: false, why: 'web' }", "if (address.startsWith('http://')) return { ok: false, why: 'web' }")))).toContain('contentAddress is no longer')
     expect(failureOf(() => feed(CATALOGUE_FEED_SOURCE.replace('if (CID_PATTERN.test(rest) || CIDV0.test(rest)) return', 'if (CID_PATTERN.test(rest) || rest.endsWith(".eth")) return')))).toContain('contentAddress is no longer')
     expect(failureOf(() => feed(CATALOGUE_FEED_SOURCE.replace('export function contentAddress', 'export function addressOf')))).toContain('has no function `contentAddress`')
+    expect(failureOf(() => feed(CATALOGUE_FEED_SOURCE.replace("why: isNameAddress(address) ? 'name'", "why: address.endsWith('.eth') ? 'name'")))).toContain('contentAddress is no longer')
   })
 
   it('stops when the CID patterns of the feed and of the manifest reader differ, or the pin file is not where it was', () => {

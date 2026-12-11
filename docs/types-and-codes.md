@@ -7,10 +7,10 @@ For a developer choosing what to write: the eighteen integration types, the offi
 | [The eighteen types](#the-eighteen-types) | Pick a type, see what it declares and how it is hosted |
 | [Official codes](#official-codes) | See which codes exist and what each is for |
 | [Which types provide which codes](#which-types-provide-which-codes) | Know where a code goes in the manifest |
-| [Namespaces and net servers](#namespaces-and-net-servers) | Write the two members that say where an entry answers and what it reaches |
+| [Namespaces](#namespaces) | Write the member that says where a name resolver answers |
 | [A code of your own](#a-code-of-your-own) | Find the page that defines a code that is not official |
 
-The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/integrations.md) is the normative source.
+The type table and the code tables are the compatibility table of the Orivon this SDK version is synced to (`packages/standards/generated/compat.json`). Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/integrations.md) is the normative source.
 
 ## The eighteen types
 
@@ -18,24 +18,24 @@ A type decides three things: what the integration supplies, which members its en
 
 | Type | Supplies | Declares (`*` required) | Default hosting | Template |
 |---|---|---|---|---|
-| `account` | Key holding and signing | `descriptors*`, `hid` | page | none |
+| `account` | Key holding and signing | `descriptors*` | page | none |
 | `crypto` | One crypto code each; the browser keeps one per code | `codes*` | page | none |
 | `address-list` | Addresses for a crypto code | `codes*` | page | none |
 | `payment` | Payment legs, answered over `FACILITATOR_0_1` | `legs*` | page | none |
-| `network-node` | Network codes, with fallback among the nodes the person has | `codes*`, `local`, `runner` | page | `network-node` |
+| `network-node` | Network codes, with fallback among the nodes the person has | `codes*`, `local`, `runner`, `tunnelOnly` | page | `network-node` |
 | `tunnel` | A stream to host:port for the browser's own traffic | `kinds*` (`tcp`, `udp`) | page | `tunnel` |
-| `name-resolution` | The records of a namespace such as `.sol`, and the account a name is paid to ([name-resolvers.md](name-resolvers.md)) | `namespaces*`, `codes`, `contracts` | page | `name-resolution` |
-| `data-gathering` | The bytes of a record type such as `arw` | `records*`, `endpoint` | page | none |
+| `name-resolution` | The records of a namespace such as `.sol`, and the account a name is paid to ([name-resolvers.md](name-resolvers.md)) | `namespaces*`, `codes`, `contracts`, `gateways` | page | `name-resolution` |
+| `data-gathering` | The bytes of a record type such as `arw` | `records*`, `endpoint`, `loadRows` | page | none |
 | `web3-score` | Judgements about sites | `address*`, `outputs` | data | `web3-score` |
 | `extension` | A Chrome extension that acts on websites | `crx*`, `hash*` | none: it runs as an extension | none |
 | `library` | A shared WebAssembly module with no state and no grants | `library*`, `module*`, `hash*` | component | none |
 | `standard` | The definition of one standard code | `code*`, `module*`, `hash*` | data | none |
 | `catalogue` | Browser-wide suggestions from a content-addressed feed | `feed*` | data | `catalogue` |
 | `dashboard` | The new-tab page | nothing | page | none |
-| `search` | An address-bar engine | `url*` (with `%s` for the query), `suggest` | data | `search` |
-| `link-scheme` | Opens links of schemes such as `magnet` | `schemes*` | page | none |
+| `search` | An address-bar engine | `url*` (with `%s` for the query), `suggest`, `keyword`, `mode` (`web2`, `web3`) | data | `search` |
+| `link-scheme` | Opens links of schemes such as `magnet` | `schemes*`, `opens` (`payment`) | page | none |
 | `ai-agent` | The assistant: turns what the person says into calls to codes; no network of its own | `panel*` | page | none |
-| `protocol` | The pages of the address schemes it lists, such as `web3://`, over `PROTOCOL_0_1` | `schemes*`, `net`, `followsNames`, `loadingScreen` | page | `protocol` |
+| `protocol` | The pages of the address schemes it lists, such as `web3://`, over `PROTOCOL_0_1` | `schemes*`, `followsNames`, `loadingScreen`, `loadRows`, `identity`, `readsEndpoints` | page | `protocol` |
 
 ### What the synced Orivon runs
 
@@ -70,6 +70,7 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `NAMES_0_2` | The same, and change where your own names point |
 | `NAMES_0_3` | The same as 0_1, down to the address of the server a name is at |
 | `NAMES_PAY_0_1` | Find which account a name is paid to, on the coin the caller names |
+| `NAMES_OWNER_0_1` | Find which account controls a name, always beside a code that looks names up |
 
 ### Network node
 
@@ -77,6 +78,8 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 |---|---|
 | `ETH_NET_0_1` | Read the Ethereum chain, and send a transaction already signed |
 | `GNOSIS_NET_0_1` | Read Gnosis Chain, and send a transaction already signed |
+| `SEPOLIA_NET_0_1` | Read the Sepolia test network, and send a transaction already signed. Only the browser's own wallet and payments ask it |
+| `HOODI_NET_0_1` | The same, for the Hoodi test network |
 | `BTC_NET_0_1` | Read the Bitcoin chain, and send a transaction already signed |
 | `ETH_PRICE_0_1` | The price of ether in a fiat currency |
 | `BTC_PRICE_0_1` | The price of bitcoin in a fiat currency |
@@ -87,6 +90,8 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `SWARM_0_1` | Read files from Swarm |
 | `SWARM_0_2` | As 0_1, plus publishing a folder and a lasting address for it |
 | `SWARM_0_3` | As 0_2, plus reading what a lasting address names now |
+| `SWARM_0_4` | Read files from Swarm and from the newest update of a feed, publish a folder, and keep what a reference names |
+| `PINNING_0_1` | Keep a published folder at the pinning service the person chose, and let it go |
 | `LLM_0_1` | Ask a language model the person connected to answer a conversation |
 | `BOLTZ_NET_0_1` | Swap fees and swaps from Bitcoin to Lightning at Boltz. Only the browser's own payments ask it |
 | `THORNODE_NET_0_1` | Quote swaps and follow deposits on THORChain. Only the browser's own payments ask it |
@@ -109,6 +114,7 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `DATA_GATHERING_0_1` | data-gathering | Load the content a record names, one file at a time, checked by its source |
 | `WEB3_SCORE_0_1` | web3-score | Ask the person's Web3 Score providers what they say about other sites |
 | `PROTOCOL_0_1` | protocol | The pages of an address scheme served by an installed integration. Only the browser calls it |
+| `LINK_PAYMENT_0_1` | link-scheme | What a link of a scheme that asks for a payment, such as a `bitcoin:` link, asks to be paid. Only the browser calls it |
 
 ### Core: answered by the browser
 
@@ -117,6 +123,7 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `ADDRESS_LIST_0_1` | What an Address list tells the wallet about itself |
 | `CRYPTO_ACCESS_0_1` | Which cryptocurrencies this browser supports |
 | `CRYPTO_RULES_0_1` | What a Crypto does for the wallet: addresses, the request an Account signs |
+| `CRYPTO_RULES_0_2` | As 0_1, plus the facts the person reads of a call of a coin |
 | `PAY_0_1` | Whether a site may ask for a payment. Reached through `orivon.pay` |
 | `INTEGRATION_LIST_0_1` | The installed integrations and how each is doing, for a dashboard |
 | `WEB_FETCH_0_1` | Read a public web page as text, from an address the person was asked about |
@@ -126,13 +133,13 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 
 - **Four types list their codes in `codes`:** `name-resolution` (kind name-resolution), `network-node` (kind network-node), `crypto` and `address-list` (kind crypto).
 - **A `name-resolution` entry with no `codes`** provides `NAMES_0_1`.
-- **Five types serve the one code of their own kind:** `account`, `payment`, `data-gathering`, `web3-score` and `protocol`.
+- **Six types serve the one code of their own kind:** `account`, `payment`, `data-gathering`, `web3-score`, `protocol`, and a `link-scheme` that `opens` `payment`.
 - **The other types serve none.** A `tunnel` registers an opener with `provideTunnel`, and the browser reads or opens the rest.
 - **`check` refuses** a code of another kind, and a code of kind `core`.
 
-## Namespaces and net servers
+## Namespaces
 
-`check` reads these two members as the browser does. Each refusal below is a problem; a warning is said to be one.
+`check` reads `namespaces` as the browser does. Each refusal below is a problem; a warning is said to be one.
 
 **`namespaces` of a `name-resolution` entry** is a list with at least one name, each `*` or a dot and a label:
 
@@ -140,16 +147,6 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 - **Never** a name the browser keeps for special use (`.local`, `.test`, `.orivon`, ...) or a two-letter label ISO 3166-1 holds (`.uk`, `.io`).
 - **A warning** for a top-level domain ICANN delegates (`.box`, `.com`, `.onion`) and for `*`: the internet's DNS answers them, so the browser installs a resolver of them below its own engine row, and asks it only once the person moves it above. `example.box` keeps opening the ordinary site until then. `.eth`, `.wallet` and `.crypto` are not delegated and get no warning. The list is the public suffix list of the Orivon the SDK is synced to (`tldts`).
 - **`*`** stands for every top-level domain no other resolver claims: the resolver is asked for every name. `check` accepts it, with the warning above, and `init` refuses it (it asks for a dot and a label), so write `*` in the manifest.
-
-**`net` of a `protocol` entry** says which servers its sockets may reach; no other type has it.
-
-| Value of `net` | The entry reaches | `--score-hints` |
-|---|---|---|
-| Left out | Any public server | Level 3 at most |
-| `[]` | No server | Eligible for Level 4 |
-| A list | The servers it names | Level 3 at most |
-
-A list has at most 8 needs, each `{ "server": "host:port", "why": "...", "optional": true }`. The `server` is lower-case, with at least two labels, a last label that is not all digits, and a port from 1 to 65535 with no leading zero: no wildcard, address, path or range, and each one once. The `why` is 1 to 160 characters the person reads under that server's row in the install and update questions, as `<integration name> says: "<why>"` (after `Off until you turn it on.` for an optional one), and `optional` is `true` or `false`. `"net": "any"` is not a value: leave `net` out.
 
 ## A code of your own
 
@@ -164,7 +161,7 @@ A site defines its own code as `CODE@host`: a `standard` entry names it and its 
 | [Hosting](hosting.md) | You choose between a page, a component and data |
 | [Templates](templates.md) | You want a starter project for a type |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/7b536ff429ec4ca5f12e9e8cde26806b28682152/docs/architecture/standard-boundary-module.md), the grammar and the module format.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/integrations.md), the types and their entries; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 

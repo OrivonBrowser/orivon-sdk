@@ -153,6 +153,36 @@ describe('the permission table of the Web3sites page', () => {
   })
 })
 
+describe('the members of orivon the Orivon functions page names, and the page\'s own fetch', () => {
+  it.each([
+    ['resolve', "const records = await orivon.resolve('freetube.orivonstack.eth')\n"],
+    ['askCrypto', 'const standards = await orivon.askCrypto()\n'],
+    ['askAddress', "const account = await orivon.askAddress(['ETH_0_1', 'BTC_0_1'])\n"],
+    ['askAddresses', "const accounts = await window.orivon.askAddresses(['ETH_0_1', 'BTC_0_1'])\n"]
+  ])('orivon.%s asks the person at the call and needs no manifest key: detection reads the call and gives it no row', async (member, main) => {
+    const found = await detect(site(main))
+    expect(found.uses.map((use) => `${use.module}.${use.member ?? ''}`)).toContain(`orivon.${member}`)
+    expect(found.capabilities).toEqual({})
+    expect(found.warnings).toEqual([])
+  })
+
+  it('orivon.getStandards needs integrations.list, which the browser holds it to', async () => {
+    expect((await detect(site('const standards = await window.orivon.getStandards()\n'))).capabilities).toEqual({ integrations: { list: true } })
+  })
+
+  it.each([
+    ['an ipfs:// address', 'const file = await fetch(`ipfs://${cid}/metadata.json`)\n'],
+    ['an ipns:// address', "const index = await fetch('ipns://docs.ipfs.tech/index.html')\n"]
+  ])('the page\'s fetch() of %s is read by the browser as orivon.fetch for a site that holds fetch: detection gives the fetch row', async (_case, main) => {
+    const found = await detect(site(`const cid = 'bafy'\n${main}`))
+    expect(found.capabilities).toEqual({ fetch: {} })
+  })
+
+  it('the page\'s fetch() of a bare name is the site\'s own address, which the browser leaves to the page: no row', async () => {
+    expect((await detect(site("const page = await fetch('docs.orivonstack.eth')\n"))).capabilities).toEqual({})
+  })
+})
+
 describe('what the Web3sites page says detection cannot see', () => {
   it('is a warning kind for each row, in the table\'s order, whose words start with the reason the page gives', () => {
     expect(WARNING_SITES.map((row) => row.kind)).toEqual(['host', 'port', 'built-address', 'network-reach', 'webview', 'quota'])

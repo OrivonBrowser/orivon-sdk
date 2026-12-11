@@ -50,6 +50,11 @@ export const HTTPS_URL_SCHEME = 'must be an https: URL written with "https://"'
 export const HTTPS_URL_CREDENTIALS = 'must not carry a user name or password'
 export const httpsUrlRefused = (at: string, reason: string, got: string): string => `${at} ${reason}: ${shown(got)}`
 export const searchUrlPlaceholder = (at: string, placeholder: string, got: string): string => `${at}.url must carry the query exactly once, as ${placeholder}: ${shown(got)}`
+export const SEARCH_URL_SCHEME = 'must start with https:// or with the lower-case scheme of an address Orivon opens, which is not one the browser keeps for itself'
+export const searchUrlOnce = (placeholder: string): string => `must carry the query exactly once, as ${placeholder}`
+export const SEARCH_URL_QUERY_IN_HOST = 'must not carry the query in the host: a typed search must never choose which server is contacted'
+export const SEARCH_URL_NO_HOST = 'must name a host'
+export const searchKeywordGrammar = (at: string, max: number, got: unknown): string => `${at}.keyword must be 1-${String(max)} letters, digits, dots, underscores or hyphens, got ${shown(got)}`
 export const endpointNotOrigin = (at: string, got: string): string => `${at}.endpoint must be the address of a server alone on the default port, such as https://host, got ${shown(got)}`
 export const addressRefused = (at: string, got: string): string => `${at} must be an ipfs:// address, an ENS name or an https: URL, got ${shown(got)}`
 export const feedNotContentAddressed = (at: string, got: string, refusal: string): string => `${at}.feed is ${shown(got)}, which the install refuses: ${refusal}`
@@ -72,10 +77,10 @@ export const supportNotObject = (got: unknown): string => `support must be an ob
 export const SUPPORT_NEEDS_ISSUES = 'support.issues is required when support is present'
 export const textUnsafe = (path: string): string => `${path} contains an unsafe character (a control code, bidi override or zero-width character)`
 export const textBlank = (path: string): string => `${path} must contain a non-whitespace character`
-export const listTooLong = (path: string, count: number, max: number): string => `${path} has ${String(count)} entries, more than the ${String(max)} allowed`
-export const netServerGrammar = (at: string, got: unknown): string =>
-  `${at}.server must be one lower-case host name and one port, such as rpc.example.org:9545 (no wildcard, address, path or range), got ${shown(got)}`
-export const netServerRepeats = (at: string, got: string): string => `${at}.server repeats an earlier need: ${shown(got)}`
+export const networkMemberRefused = (field: string, member: string, type: string, members: readonly string[]): string =>
+  `${field}.${member} is refused: a ${type} integration may declare no network member (${members.join(', ')})`
+export const accountMediaRefused = (field: string): string => `${field}.media is refused: an account integration may ask for the camera, and has no microphone or screen`
+export const libraryHasNoGrants = (at: string): string => `${at} is a library, which has no grants of its own: it declares none of uses, capabilities and background`
 export const tunnelNeedsTcp = (at: string): string => `${at}.kinds must include "tcp": a tunnel carries the browser's own traffic over it`
 export const SCHEME_RULE_PROTOCOL = 'a lower-case letter, then lower-case letters and digits, at most 31 characters in all'
 export const SCHEME_RULE_LINK = 'a lower-case letter, then lower-case letters, digits, "+", "." or "-"'
@@ -84,9 +89,6 @@ export const hostingNotRun = (at: string, type: string, hosting: string, runs: r
   `${at}: ${target} does not run a ${type} integration hosted as "${hosting}"${runs.length === 0 ? ' (it runs none of that type)' : ` (it runs ${orList(runs)})`}`
 export const codeUnknownToTarget = (at: string, code: string, target: string): string => `${at} ${shown(code)} is a code ${target} does not have, and no standard entry of this manifest defines it`
 
-export const hintNet = (at: string, id: string): string => `${at} (${id}) reaches servers of its own: a provider rates an integration that does at Level 3 at most`
-export const hintAnyServer = (at: string, id: string): string =>
-  `${at} (${id}) declares no net list, so its sockets reach any public server: a provider rates an integration that reaches servers of its own at Level 3 at most; list the servers in net to narrow it`
 export const hintMayReach = (at: string, id: string, type: string): string =>
   `${at} (${id}) is a ${type}, which can reach servers of its own: a provider rates one that relies on a server at Level 3 at most, and check cannot tell whether yours does`
 export const hintNoGit = (): string => `${PROJECT_FILE} has no listing.git: a provider reads the source from it, and an integration with none is rated Level 1 at most`
