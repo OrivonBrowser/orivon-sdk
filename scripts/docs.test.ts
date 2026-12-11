@@ -464,7 +464,7 @@ describe('site-desktop.md, the dev server of the shell', () => {
     expect(text).toContain("`start` runs `desktop:dev`, Vite's dev server with the same settings, and serves its page behind the boot: an edit of a component reaches the open page by Vite's hot reload, and `desktop:build` is not run.")
     expect(text).toContain('`npm run desktop:dev` in one terminal')
     const dev = await read('packages/sdk/src/electron/dev.ts')
-    expect(dev).toContain("`electron.build` is not run: the pages are the dev server's.")
+    expect(dev).toContain("The pages are the dev server's, so `electron.build` runs only where a part")
     expect(dev).toContain('whose own hot reload goes on')
   })
 })
