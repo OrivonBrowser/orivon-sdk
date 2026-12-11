@@ -1,0 +1,99 @@
+// How a use meets the support table: the row that speaks for it, and the name the report prints it under, which is
+// `<module>.<member>` as the table writes them. `fs` and `node:fs` are one module, so a use of `sqlite` finds `node:sqlite`.
+// Electron's exports with a module of their own are `electron.<export>`; the rest are members of `electron`.
+import type { Use } from '../detect/types.ts'
+import * as words from '../words.ts'
+import type { SupportLevel, SupportRow, SupportTable } from './support-table.ts'
+
+/** What the report says of a use: a level, or `unknown` for a member the table has no row for; the name; the note before `{0}` is filled. */
+export interface Verdict { level: Exclude<SupportLevel, 'full'> | 'unknown', name: string, note: string }
+
+interface Module { name: string, rows: ReadonlyMap<string, SupportRow> }
+
+export interface TableIndex {
+  /** Node's modules by their name without `node:`. */
+  node: ReadonlyMap<string, Module>
+  /** Electron's modules by their name: `electron`, `electron.app`. */
+  electron: ReadonlyMap<string, Module>
+  /** Each built-in a tab does not have, by its name without `node:`, to the name the table writes. */
+  missingNode: ReadonlyMap<string, string>
+  /** Each export of `electron` a tab does not have. */
+  missingElectron: ReadonlySet<string>
+  versions: { node: string, electron: string }
+}
+
+const bare = (name: string): string => (name.startsWith('node:') ? name.slice('node:'.length) : name)
+
+/** `table` arranged for a lookup by module and member. */
+export function indexOf (table: SupportTable): TableIndex {
+  const node = new Map<string, Module>()
+  const electron = new Map<string, Module>()
+  for (const module of table.modules) {
+    const rows = new Map(module.rows.flatMap((row) => row.members.map((member) => [member, row] as const)))
+    if (module.runtime === 'node') node.set(bare(module.name), { name: module.name, rows })
+    else electron.set(module.name, { name: module.name, rows })
+  }
+  return {
+    node,
+    electron,
+    missingNode: new Map(table.missing.node.map((name) => [bare(name), name])),
+    missingElectron: new Set(table.missing.electron.map((name) => name.replace(/^electron\./, ''))),
+    versions: { node: table.node, electron: table.electron }
+  }
+}
+
+/** A row's verdict under `name`: none for a row that works in full. */
+const ofRow = (row: SupportRow, name: string): Verdict | undefined => (row.level === 'full' ? undefined : { level: row.level, name, note: row.report })
+
+/**
+ * A use of a Node module. A whole-module read (an import, `default`) says nothing of a member, and a method of an object a call
+ * made (`Server.listen`) is reported where the call made it, so neither has a line. The import of a built-in a tab does not have
+ * has one, and a member the table has no row for is not one of the Node the table follows.
+ */
+function nodeVerdict (index: TableIndex, use: Use): Verdict | undefined {
+  const module = index.node.get(bare(use.module))
+  if (module === undefined) {
+    const missing = index.missingNode.get(bare(use.module))
+    return missing !== undefined && use.member === null ? { level: 'unsupported', name: missing, note: words.SUPPORT_NO_MODULE } : undefined
+  }
+  if (use.member === null || use.member === 'default' || use.member.includes('.')) return undefined
+  const row = module.rows.get(use.member)
+  const name = `${module.name}.${use.member}`
+  return row === undefined ? { level: 'unknown', name, note: words.supportNoRow('Node', index.versions.node) } : ofRow(row, name)
+}
+
+/** The members of an export's module that may speak for the path after the export: the whole path, then each shorter tail (a member reached through an object, `defaultSession.setProxy`), then each shorter head (`commandLine.appendSwitch`). */
+function candidates (path: readonly string[]): string[] {
+  const tails = path.map((_part, from) => path.slice(from).join('.'))
+  const heads = path.slice(1).map((_part, cut) => path.slice(0, path.length - 1 - cut).join('.'))
+  return [...tails, ...heads]
+}
+
+/**
+ * A use of `electron`, while the table holds Electron's modules (until then none is reported). The export itself, read or made
+ * with `new`, is its row of `electron` or the `constructor` of its module; a read of an export whose module has neither, such
+ * as `app` passed on, has no line.
+ */
+function electronVerdict (index: TableIndex, member: string | null): Verdict | undefined {
+  if (index.electron.size === 0 || member === null) return undefined
+  const [head = '', ...path] = member.split('.')
+  const unknown: Verdict = { level: 'unknown', name: `electron.${head}`, note: words.supportNoRow('Electron', index.versions.electron) }
+  if (index.missingElectron.has(head)) return { level: 'unsupported', name: `electron.${head}`, note: words.SUPPORT_NO_EXPORT }
+  const own = index.electron.get(`electron.${head}`)
+  const whole = index.electron.get('electron')?.rows.get(head)
+  if (own === undefined) return whole === undefined ? unknown : ofRow(whole, `electron.${head}`)
+  if (path.length === 0) {
+    const row = whole ?? own.rows.get('constructor')
+    return row === undefined ? undefined : ofRow(row, `electron.${head}`)
+  }
+  for (const name of candidates(path)) {
+    const row = own.rows.get(name)
+    if (row !== undefined) return ofRow(row, `${own.name}.${name}`)
+  }
+  return { ...unknown, name: `electron.${member}` }
+}
+
+/** What the report says of `use`, or nothing: a use of a module the table does not list (the page's own APIs, a package) has no line. */
+export function verdictOf (index: TableIndex, use: Use): Verdict | undefined {
+  return use.module === 'electron' ? electronVerdict(index, use.member) : nodeVerdict(index, use)
+}

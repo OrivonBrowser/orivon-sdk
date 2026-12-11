@@ -25,6 +25,7 @@ import { detectionOf } from '../manifest/compose.ts'
 import { loadProject, makingOf, readProject } from '../project.ts'
 import type { Project, Start } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
+import { isReportRow } from '../report/support.ts'
 import { shimRoot } from '../shim-location.ts'
 import * as words from '../words.ts'
 import { siteReport } from './site-report.ts'
@@ -237,7 +238,8 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
 
 export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, options: DevSiteOptions): Promise<number> {
   // Every line this command prints carries a value of the project's own file (the command, the address, the folder): what a terminal acts on is shown as its code point.
-  const io: Io = { ...shell, out: (line) => { shell.out(words.withCodePoints(line)) } }
+  // A row of the support report already shows each of its values by its code points, and keeps the mark of its level.
+  const io: Io = { ...shell, out: (line) => { shell.out(isReportRow(line) ? line : words.withCodePoints(line)) } }
   const { file } = project
   const { dir: root, settings } = project.project
   const making = makingOf(project.project)

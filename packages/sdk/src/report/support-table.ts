@@ -4,6 +4,7 @@
 export type SupportLevel = 'full' | 'partial' | 'different' | 'security' | 'unsupported'
 
 export interface SupportRow {
+  /** An Electron row of the file may leave it out where its `behaviour` gives it; `report/read-table.ts` fills it in. */
   level: SupportLevel
   members: string[]
   /** The row's words in the docs table, markdown. */
