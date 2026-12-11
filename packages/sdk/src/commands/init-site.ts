@@ -2,10 +2,10 @@
 // there stops it; an Electron app gets `orivon.json` with the `electron` block alone and no other file is touched
 // (`init-electron.ts`), and a flag that chooses a new project or answers a question of a site is refused there by name; the root
 // of a workspace that is no project it knows, one of whose packages is an Electron app, is told which folder to run it in
-// (`init-workspace.ts`), and writes nothing; a framework it knows gets `orivon.json` naming it, with what makes the framework write a static site,
-// one sentence about addresses and the framework's routing caveat; a folder of pages gets `"framework": "html"`; a project
-// with a build of its own it does not know is asked how it builds; anything else is a new project, written from a framework
-// template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) gets `"framework"`
+// (`init-workspace.ts`), and writes nothing; a framework it knows gets `orivon.json` naming it, with what makes the framework
+// write a static site, one sentence about addresses and the framework's routing caveat; a folder of pages gets `"framework":
+// "html"`; a project with a build of its own it does not know is asked how it builds; anything else is a new project, written
+// from a framework template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) gets `"framework"`
 // alone, and one built by its commands gets its `build` and `start` beside it. It edits no file the framework owns: what it
 // writes is new, and the only lines it adds to an existing file are the out folder and `.orivon/` in `.gitignore`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
