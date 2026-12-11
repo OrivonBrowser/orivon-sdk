@@ -7,6 +7,13 @@ export const adaptersShimNotBuilt = (folder: string): string => `the shim at ${s
 export const adaptersNoVite = 'this project is built with Vite, and vite is not installed in it: run npm install here, or add "build" and "start" commands to orivon.json'
 export const adaptersViteUnreadable = (reason: string): string => `the vite installed in this project could not be loaded: ${reason}`
 export const adaptersBuilding = (tool: string, version: string): string => `> ${tool} ${version} build`
+const FEWER = {
+  css: 'one style sheet for a site of one page',
+  assets: 'a file under 16 KiB put into what loads it',
+  chunks: 'the shim\'s modules a page loads later in one chunk'
+} as const
+/** A setting of the project's Vite configuration that the adapter would otherwise set so that the build writes fewer files. */
+export const adaptersViteKept = (option: string, what: keyof typeof FEWER): string => `kept ${option} as your Vite configuration sets it, in place of ${FEWER[what]}`
 export const adaptersFailed = (tool: string, reason: string): string => `${tool} stopped: ${reason}`
 export const adaptersNoAddress = (tool: string): string => `${tool} started and names no port it listens on`
 export const adaptersNoCommand = (key: string): string => `orivon.json names no ${key} command for this project, and its framework has none the SDK runs`

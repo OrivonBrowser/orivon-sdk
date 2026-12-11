@@ -1,7 +1,7 @@
 // A folder of pages made ready to serve or to pack: each file copied as it is, and each script of a page that loads a Node
 // module, `electron` or calls `require()` bundled by the SDK's own bundler into a file beside it, with the page's tag pointed
-// at that file. One pass brings the output folder to what the pages folder holds now and writes only what changed, so `start`
-// runs it again after every edit.
+// at that file; the script files a bundle replaced are not copied (`static-few.ts`). One pass brings the output folder to what
+// the pages folder holds now and writes only what changed, so `start` runs it again after every edit.
 import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -22,6 +22,7 @@ import { FRAMEWORKS } from '../frameworks.ts'
 import type { Project } from '../project.ts'
 import { DEFAULTS, STATE_FOLDER } from '../project-settings.ts'
 import * as words from '../words.ts'
+import { bundledSources } from './static-few.ts'
 import { scriptScan, stampOf } from './static-scan.ts'
 import type { AdapterContext } from './types.ts'
 
@@ -262,6 +263,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
       if (text !== undefined) texts.set(file.relative, text)
     }
     for (const key of [...kept.keys()]) if (!jobs.has(key)) kept.delete(key)
+    const left = bundledSources(listed, texts, new Set((await Promise.all(jobs.values())).flatMap((result) => result?.inputs ?? [])), fileIn)
     for (const output of outputs) {
       if (wrote.get(output) !== 'bundle') changed.push(output)
       wrote.set(output, 'bundle')
@@ -272,6 +274,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
         findings.push(problem(shownOf(file.absolute), words.pageFileTaken))
         continue
       }
+      if (left.has(file.relative)) continue
       wanted.add(file.relative)
       const text = texts.get(file.relative)
       const stamp = text === undefined ? file.stamp : createHash('sha256').update(text).digest('hex')

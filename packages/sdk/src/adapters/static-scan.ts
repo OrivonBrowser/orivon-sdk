@@ -36,6 +36,26 @@ export function stampOf (path: string): string | undefined {
   }
 }
 
+/** The file a relative `specifier` of the file `from` loads: the path as written, else with each extension of `TRIED`; undefined when none is a file. */
+function fileOf (from: string, specifier: string): string | undefined {
+  const base = resolve(dirname(from), specifier.replace(/[?#].*$/, ''))
+  return TRIED.map((extension) => base + extension).find((path) => stampOf(path) !== undefined)
+}
+
+const isRelative = (specifier: string): boolean => specifier.startsWith('./') || specifier.startsWith('../')
+
+/** The files the script at `file` loads by a relative address, by `import`, `export ... from`, `import()` or `require()`; none for a file that cannot be read. */
+export function importedFiles (file: string): string[] {
+  let text: string
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    return []
+  }
+  if (!LOADS.test(text)) return []
+  return scanSource(text, file).imports.flatMap((one) => (isRelative(one.specifier) ? [fileOf(file, one.specifier)].filter((found) => found !== undefined) : []))
+}
+
 export interface ScriptScan {
   /** Whether the script `text`, written in `file` (its own file, or the page that holds it), is one the SDK bundles. */
   needs (text: string, file: string, kind: 'classic' | 'module'): boolean
@@ -49,7 +69,7 @@ export function scriptScan (packages: ReadonlySet<string>): ScriptScan {
     const scan = scanSource(text, file, { packages })
     return {
       needs: scan.uses.length > 0 || (REQUIRES.test(text) && scan.imports.length > 0),
-      relative: scan.imports.map((one) => one.specifier).filter((specifier) => specifier.startsWith('./') || specifier.startsWith('../'))
+      relative: scan.imports.map((one) => one.specifier).filter(isRelative)
     }
   }
   const ofFile = (file: string, stamp: string): Loads => {
@@ -66,9 +86,8 @@ export function scriptScan (packages: ReadonlySet<string>): ScriptScan {
       const seen = new Set([file])
       const queue = first.relative.map((specifier) => ({ specifier, from: file }))
       for (let next = queue.shift(); next !== undefined && seen.size < MOST_FILES; next = queue.shift()) {
-        const base = resolve(dirname(next.from), next.specifier)
-        const found = TRIED.map((extension) => base + extension).find((path) => !seen.has(path) && stampOf(path) !== undefined)
-        const stamp = found === undefined ? undefined : stampOf(found)
+        const found = fileOf(next.from, next.specifier)
+        const stamp = found === undefined || seen.has(found) ? undefined : stampOf(found)
         if (found === undefined || stamp === undefined) continue
         seen.add(found)
         const loads = ofFile(found, stamp)

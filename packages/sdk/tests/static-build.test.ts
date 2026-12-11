@@ -17,7 +17,7 @@ const filesIn = (dir: string): string[] =>
 const unhashed = (path: string): string => path.replace(/\.[0-9a-f]{8}\.js$/, '.<hash>.js')
 
 describe('the static adapter builds', () => {
-  it('a folder of pages: every file copied, the scripts that load a Node module or call require bundled beside it, and the tags pointed at the bundles', async () => {
+  it('a folder of pages: the scripts that load a Node module or call require bundled beside them, the tags pointed at the bundles, and every other file copied but the scripts a bundle holds', async () => {
     const project = projectOf(PAGES)
     const lines: string[] = []
     const { rawDir } = await staticAdapter.build(contextOf(project, 'build', lines))
@@ -25,8 +25,7 @@ describe('the static adapter builds', () => {
     expect(lines).toEqual([])
     const files = filesIn(rawDir)
     expect(files.map(unhashed)).toEqual([
-      '.well-known/security.txt', 'about/index.html', 'index.html', 'index.script1.<hash>.js', 'js/app.<hash>.js', 'js/app.js', 'js/dep.mjs',
-      'js/mod.<hash>.js', 'js/mod.mjs', 'js/plain.js', 'js/umd.js', 'lib/label.js', 'style.css'
+      '.well-known/security.txt', 'about/index.html', 'index.html', 'index.script1.<hash>.js', 'js/app.<hash>.js', 'js/mod.<hash>.js', 'js/plain.js', 'js/umd.js', 'style.css'
     ])
     const named = (pattern: string): string => files.find((file) => unhashed(file) === pattern) ?? 'none'
 
@@ -44,13 +43,28 @@ describe('the static adapter builds', () => {
     expect(module).toMatch(/^document\.title = label\(await readFile\("\/notes\.txt", "utf8"\)\);$/m)
     expect(read(rawDir, named('js/app.<hash>.js')).startsWith('(() => {')).toBe(true)
     expect(read(rawDir, named('js/mod.<hash>.js'))).toContain('// js/dep.mjs')
-    for (const file of ['js/app.js', 'js/mod.mjs', 'js/dep.mjs', 'js/umd.js', 'lib/label.js', 'style.css']) expect(read(rawDir, file), file).toBe(PAGES[file as keyof typeof PAGES])
+    for (const file of ['js/plain.js', 'js/umd.js', 'style.css']) expect(read(rawDir, file), file).toBe(PAGES[file as keyof typeof PAGES])
     for (const file of files) expect(read(rawDir, file).includes('orivon-start'), `${file} has nothing of the reload script`).toBe(false)
 
     const first = new Map(files.map((file) => [file, readFileSync(join(rawDir, file))]))
     const again = await staticAdapter.build(contextOf(project, 'build', lines))
     expect(filesIn(again.rawDir)).toEqual(files)
     for (const file of files) expect(readFileSync(join(rawDir, file)).equals(first.get(file) as Buffer), `${file} is the same bytes`).toBe(true)
+  })
+
+  it('a script a bundle holds when a page still names it or a script that is shipped imports it, and every file a bundle holds that is no script', async () => {
+    const project = projectOf({
+      'orivon.json': '{ "framework": "html" }\n',
+      'index.html': '<!doctype html>\n<title>Home</title>\n<script type="module" src="./app.js"></script>\n',
+      'about.html': '<!doctype html>\n<title>About</title>\n<link rel="modulepreload" href="./shared.js">\n<script type="module" src="./plain.js"></script>\n',
+      'app.js': "import { join } from 'node:path'\nimport { label } from './ui.js'\nimport { shared } from './shared.js'\nimport data from './data.json' with { type: 'json' }\ndocument.title = label(join(shared, data.name))\n",
+      'plain.js': "import { label } from './ui.js'\ndocument.title = label('about')\n",
+      'ui.js': 'export const label = (text) => `Notes: ${text}`\n',
+      'shared.js': "export const shared = 'shared'\n",
+      'data.json': '{ "name": "notes" }\n'
+    })
+    const { rawDir } = await staticAdapter.build(contextOf(project, 'build'))
+    expect(filesIn(rawDir).map(unhashed)).toEqual(['about.html', 'app.<hash>.js', 'data.json', 'index.html', 'plain.js', 'shared.js', 'ui.js'])
   })
 
   it('refuses a page whose script loads a Node module the shim has none for, by the page and the line, and one that links elsewhere', async () => {

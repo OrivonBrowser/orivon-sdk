@@ -134,6 +134,12 @@ export const buildNoOutputNoRun = 'is not a folder, and --no-run runs no command
 export const buildNoEntry = (entry: string): string => `holds no ${shown(entry)}, the entry page the manifest names: set entry in orivon.json, or build.output to the folder the build writes`
 export const buildManifestReplaced = 'was replaced by the manifest orivon-sdk build composes from orivon.json at the root of the project: a copy in a folder the build reads from, such as public/, is never read'
 export const buildCopied = (output: string, site: string, files: number): string => `Copied ${output} to ${site}: ${counted(files, 'file')}`
+/** The finding is about the output folder: its `.gz` and `.br` copies of files it also holds are not shipped. */
+export const buildPrecompressedTwins = (files: number): string =>
+  `${counted(files, 'pre-compressed file')} (.gz, .br) left out, each beside its plain file, which is shipped: a gateway hands a file back as it is, never inflated`
+/** The finding is about a `.gz` or `.br` file with no plain file beside it; `plain` is the name of the file it is a copy of. */
+export const buildPrecompressedAlone = (plain: string): string =>
+  `left out: a pre-compressed copy with no ${shown(plain)} beside it, and a gateway hands a file back as it is, so a page that fetched it would get compressed bytes: ship ${shown(plain)} itself`
 export const buildNoPages = 'The output holds no HTML page, so no page was prepared'
 export const buildAllFit = (pages: number): string => `${pages === 1 ? 'The page already fits' : `All ${String(pages)} pages already fit`}, with the link to the manifest written`
 export const buildPrepared = (pages: number, scripts: number, handlers: number): string => {

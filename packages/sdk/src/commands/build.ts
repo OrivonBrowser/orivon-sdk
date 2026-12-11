@@ -1,13 +1,13 @@
 // `orivon-sdk build`: what the project's source needs said first (the Permissions block), then the project built, by its own
 // build command or by the adapter of its framework (what a command wrote read first for a page script with a Node built-in left
-// in it, which its bundler's config lacks the SDK's plugin for), the folder that wrote staged in `.orivon/`, that folder's pages fitted
-// to the policy Orivon serves a site under and given the visitor page, the manifest composed from `orivon.json` and what the
-// source needs written into it, the folder put in place as the out folder (`dist/`) and declared as `hash` declares it, with
-// `.orivon/build.json` saying what it was built from. A command whose own output is the out folder has it moved to `.orivon/raw`
-// first, and an adapter builds there. Each step that can refuse runs before the out folder of the last build is replaced, so
-// a build that stops there leaves that folder and its record as they were.
+// in it, which its bundler's config lacks the SDK's plugin for), the folder that wrote staged in `.orivon/` with no `.gz` or `.br`
+// copy in it, that folder's pages fitted to the policy Orivon serves a site under and given the visitor page, the manifest composed
+// from `orivon.json` and what the source needs written into it, the folder put in place as the out folder (`dist/`) and declared
+// as `hash` declares it, with `.orivon/build.json` saying what it was built from. A command whose own output is the out folder
+// has it moved to `.orivon/raw` first, and an adapter builds there. Each step that can refuse runs before the out folder of the
+// last build is replaced, so a build that stops there leaves that folder and its record as they were.
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { clearOwnOut, isFolder, rawOf, runCommand } from '../adapters/command.ts'
 import { failureFindings } from '../adapters/failure.ts'
 import { adapterFor } from '../adapters/index.ts'
@@ -18,6 +18,7 @@ import { RECORD_FILE, RECORD_PATH, digestOfFiles, gateRecord, outIsBuilt, output
 import { sourceDigest, sourceOf } from '../bundle/build-source.ts'
 import type { Source } from '../bundle/build-source.ts'
 import { isInlineFile } from '../bundle/page.ts'
+import { plainOf, withoutPrecompressed } from '../bundle/precompressed.ts'
 import { prepareAndWrite } from '../bundle/prepare.ts'
 import { fitTree } from '../bundle/tree.ts'
 import type { FittedTree } from '../bundle/tree.ts'
@@ -26,7 +27,7 @@ import { walkSite } from '../bundle/walk.ts'
 import type { BundleFile } from '../bundle/walk.ts'
 import type { Detection } from '../detect/types.ts'
 import { placeIdentity } from '../electron/identity-script.ts'
-import { hint, problem } from '../findings.ts'
+import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
 import { detectionOf } from '../manifest/compose.ts'
@@ -65,6 +66,22 @@ function readOutput (raw: string, output: string, entry: string): { files: Bundl
   if (walked.problems.length > 0) return { files: [], findings: walked.problems.map((found) => problem(found.file === MANIFEST_PATH ? output : `${output}/${found.file}`, found.what)) }
   const named = fileName(entry)
   return walked.files.some((file) => file.relative === named) ? { files: walked.files, findings: [] } : { files: [], findings: [problem(output, words.buildNoEntry(entry))] }
+}
+
+/**
+ * The files of the output that are staged: all but the pre-compressed ones (`bundle/precompressed.ts`), with a warning that counts those
+ * beside their plain file and one that names each with none. An Electron app's own files are the Electron stage's, and stay as they are.
+ */
+function shipped (project: Project, output: string, files: readonly BundleFile[]): { files: readonly BundleFile[], findings: Finding[] } {
+  if (project.settings.electron !== undefined) return { files, findings: [] }
+  const found = withoutPrecompressed(files)
+  return {
+    files: found.files,
+    findings: [
+      ...(found.twins === 0 ? [] : [warning(output, words.buildPrecompressedTwins(found.twins))]),
+      ...found.alone.map((path) => warning(`${output}/${path}`, words.buildPrecompressedAlone(basename(plainOf(path)))))
+    ]
+  }
 }
 
 /** `files` copied into a new folder `staging`, the bytes of each and never its mode or its time, but for the manifest the output may hold, which the composed one replaces. */
@@ -150,17 +167,18 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
     return 1
   }
   const { source } = composed
-  const left = made.byCommand ? pluginFinding(project, made.output, output.files) : undefined
-  show(io, [...composed.findings, ...(left === undefined ? [] : [left])])
+  const { files, findings: compressed } = shipped(project, made.output, output.files)
+  const left = made.byCommand ? pluginFinding(project, made.output, files) : undefined
+  show(io, [...composed.findings, ...compressed, ...(left === undefined ? [] : [left])])
   if (left?.level === 'problem') return 1
   const gate = gateOf(project.settings)
-  const taken = gate.mode === 'off' ? [] : visitorTaken(made.output, output.files)
+  const taken = gate.mode === 'off' ? [] : visitorTaken(made.output, files)
   if (taken.length > 0) {
     show(io, taken)
     return 1
   }
   const outputHash = digestOfFiles(output.files)
-  const installed = install(project, output.files, source, gate, (staging) => placeIdentity({ project, detected, dir: staging, shim: shimRoot(io.env) }))
+  const installed = install(project, files, source, gate, (staging) => placeIdentity({ project, detected, dir: staging, shim: shimRoot(io.env) }))
   if (installed.fitted === undefined) {
     show(io, installed.findings)
     return 1
@@ -171,10 +189,10 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
     return 1
   }
   const { declaration } = prepared.prepared
-  const replaced = output.files.some((file) => file.relative === MANIFEST_PATH)
-  io.out(words.buildCopied(made.output, project.settings.out, output.files.length - (replaced ? 1 : 0)))
+  const replaced = files.some((file) => file.relative === MANIFEST_PATH)
+  io.out(words.buildCopied(made.output, project.settings.out, files.length - (replaced ? 1 : 0)))
   if (replaced) show(io, [hint(`${made.output}/${MANIFEST_PATH}`, words.buildManifestReplaced)])
-  io.out(pagesLine(output.files, installed.fitted))
+  io.out(pagesLine(files, installed.fitted))
   for (const line of visitorLine(gate, installed.fitted)) io.out(line)
   show(io, installed.findings)
   const written = writeRecord(project, {
