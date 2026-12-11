@@ -2,7 +2,7 @@
 
 For a developer choosing a starting point: what each template of this SDK version writes, and what it needs.
 
-`orivon-sdk init <folder> --template <name>` writes one of the first nine, each a working project with its own test, README and licence. `orivon-sdk init` in a folder that holds no project writes one of the last eight ([below](#init-in-a-new-folder)).
+`orivon-sdk init <folder> --template <name>` writes one of the first nine, each a working project with its own test, README and licence. `orivon-sdk init` in a folder that holds no project writes one of the last eight ([site-init.md](site-init.md#init-in-a-new-folder)).
 
 ## The seventeen templates
 
@@ -67,28 +67,13 @@ namespace `check` refuses, an answer that misses its pattern. No template, two `
 
 When standard input is a pipe or a file, each question no flag answers takes the next line, one per question in the order the terminal asks them (`printf 'com.acme.names\nAcme names\n.acme\nNAMES_0_3\n' | orivon-sdk init names --template name-resolution`). An empty line takes the default, and so does each question left once the input has ended, or when nothing is on it (`< /dev/null`). A refused line is exit 1: nobody is there to ask again. `--yes` asks nothing and reads nothing, which is how a script takes every default.
 
-## `init` in a project
-
-In a folder that holds a `package.json`, `init` with no `<dir>` and no `--template` takes the project for one row of the table in `src/frameworks.ts` (Next.js, Nuxt, SvelteKit, Astro, React Router, Gatsby, Angular, Create React App, Parcel, Vite, or plain HTML), the first row that matches by a dependency or a config file at the root, so a framework comes before the one it is built on. It writes `orivon.json` (`framework`, the row's id, or for Vite `react`, `vue` or `svelte` when the project depends on one; for a framework built by its commands, `build`; `start` with the dev server's `url`; `port`, the one `orivon-sdk start` serves on, only when the dev server holds 4780, as the next of 4782 and 4783; `out` only when the framework's own output lies inside `dist`, as `dist-orivon`), and prints what it detected, the build and dev commands it wrote, for Next.js, Nuxt, SvelteKit and React Router what makes the framework write a static site, one sentence about where Orivon serves a site and the addresses it needs, one caveat about pages and routes, and the next three commands. A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) is written as `framework` alone: `start` and `build` run its own Vite, so no command is written and no script of the project is run. A flag (`--build`, `--output`, `--dev` or `--dev-url`) says how the project builds or serves, and then `build` and `start` are written as for any other framework. The manifest's `id`, `name` and `version` come from `package.json` when `build` composes it. It runs nothing of the project and edits no file the framework owns; the lines it adds to an existing file are `.orivon/` and an `out` it wrote, in `.gitignore`.
-
-- **An Electron app**, a `package.json` that depends on `electron` and names a `main`, comes before every row. `init` prints `Electron app found` and a row for each key of the `electron` block it writes alone in `orivon.json`, and edits no other file, not even `.gitignore`: `main`, the source a webpack entry or `tsconfig.json`'s `outDir` builds into that `main`, else the file itself, with the `ipcMain` handlers of it and the files it imports; `preload`, the file main names in `webPreferences.preload` (its source when a config builds it), else a webpack entry made for a preload, with the names it gives `window`; `page`, the HTML main's window loads (`loadFile`, a `file://` address), else the page `HtmlWebpackPlugin` or Vite writes; `build`, the widest script that builds the page and neither starts Electron nor packages the app, else such a `build` script; `start`, a script that serves the page with webpack's or Vite's dev server, with its address; and the output folder `dist-orivon/`. A key it cannot find reads `none found`, with what to write by hand where the key is needed.
-- **Plain HTML** is an `index.html` in `site/`, `public/`, `www/` or `docs/`, in a project with no `build` script. It writes `site` in place of `build`, and puts the manifest, with an `id`, `name` and `version` taken from `package.json` where the manifest rules take them, in that folder at `.well-known/orivon.json`. It writes `"framework": "html"`. Pages at the project root are taken as they are: `orivon.json` holds `"framework": "html"` and nothing else, and no other file is written or changed.
-- **A project with a `build` script no row matches**, or one given any of the four flags below, is asked three things, each also a flag: the build command (`--build`), the folder it writes (`--output`), and the command that serves it while you edit with its address (`--dev` and `--dev-url`). `--yes` takes the project's own `build` script as the command. Without a terminal a missing `--build` or `--output` is exit 2. A flag also overrides what a row says.
-- **A row not confirmed** against the framework's current documentation says so after the caveat about pages and routes. A row's facts are printed and written, never applied: the table can be wrong without breaking a project.
-- **Exit 1:** `orivon.json` or the site's manifest already there (nothing is written), a `package.json` that cannot be read, a value the project file refuses, an Electron app whose `main` or `page` is left to write by hand (`orivon.json` holds the rest). **Exit 2:** a folder with no template, a flag `init` has no question for, `--framework` or `--lang` in a folder that holds a project.
-
-## `init` in a new folder
-
-In a folder with no `orivon.json`, no framework of the table, no pages and no `build` script, `init` writes a new Web3site from a framework template. `--framework` chooses it (`react`, `vue`, `svelte` or `next`) and `--lang` its language (`ts` or `js`). At a terminal it asks each choice no flag makes (React and TypeScript by default; `--yes` takes both); with no terminal and no `--yes` a choice left open is exit 2.
-
-It never writes over a file that is there: such a file is named and nothing at all is written (exit 1). It merges the template's `package.json` into the folder's own: each key, script and dependency the file lacks is added and named, and a key it has keeps its value, named when the template's differs. A package a dependency list names is left where it is, so `npm install orivon-sdk` before `init` stays; with none, `init` adds `orivon-sdk` at its own version to `devDependencies`. It adds the lines of the template's `.gitignore` to the folder's, then runs `install` with the folder's package manager (its `packageManager`, else its lock file, else npm) and prints its lines. A failed install is exit 1, with what was written kept.
-
 ## Next
 
 | Read | When |
 |---|---|
 | [The manifest](manifest.md) | You change a field of the template's manifest |
 | [Types and codes](types-and-codes.md) | Your integration is none of the eight |
+| [`init` in a folder](site-init.md) | You add Orivon to a project, or start a Web3site where there is none |
 | [The command line](cli.md) | You want every flag and exit code |
 
 In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/integrations.md), what each integration type is and supplies.

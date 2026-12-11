@@ -60,7 +60,7 @@ orivon-sdk init [--framework <name>] [--lang <ts|js>] [--yes]
 
 > in a folder that holds no project, write a new Web3site from a framework template and install it
 
-With no `<dir>` and no `--template`: in a project it overwrites nothing (exit 1), and a `build` script no row knows needs `--build` and `--output` without a terminal (exit 2); with no project it writes React. More: [templates.md](templates.md#init-in-a-project).
+With no `<dir>` and no `--template`: in a project it overwrites nothing (exit 1), and a `build` script no row knows needs `--build` and `--output` without a terminal (exit 2); with no project it writes React. More: [templates.md](site-init.md#init-in-a-project).
 
 ## `check`
 

@@ -144,12 +144,12 @@ describe('packages/sdk/README.md', () => {
     expect(page).toContain(`**In this repository today: ${list(names.map((name) => `\`${name}\``))}.**`)
   })
 
-  it('has init in a project at templates.md, whole, and the links to it lead to its heading', () => {
+  it('has init in a project at site-init.md, whole, and the links to it lead to its heading', () => {
     expect(page).not.toContain('\n## `init` in a project\n')
-    expect(page).toContain('(../../docs/templates.md#init-in-a-project)')
-    expect(read(CLI)).toContain('(templates.md#init-in-a-project)')
-    expect(hasHeading('docs/templates.md', 'init-in-a-project')).toBe(true)
-    const moved = section(read('docs/templates.md'), '`init` in a project').replace(/\s+/g, ' ')
+    expect(page).toContain('(../../docs/site-init.md#init-in-a-project)')
+    expect(read(CLI)).toContain('(site-init.md#init-in-a-project)')
+    expect(hasHeading('docs/site-init.md', 'init-in-a-project')).toBe(true)
+    const moved = section(read('docs/site-init.md'), '`init` in a project').replace(/\s+/g, ' ')
     for (const part of ['the first row that matches by a dependency or a config file at the root', 'It writes `orivon.json` (`framework`, the row\'s id, or for Vite `react`, `vue` or `svelte` when the project depends on one; for a framework built by its commands, `build`; `start` with the dev server\'s `url`; `port`, the one `orivon-sdk start` serves on, only when the dev server holds 4780, as the next of 4782 and 4783', 'the lines it adds to an existing file are `.orivon/` and an `out` it wrote, in `.gitignore`', 'A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) is written as `framework` alone', 'A flag (`--build`, `--output`, `--dev` or `--dev-url`) says how the project builds or serves, and then `build` and `start` are written as for any other framework', '**Plain HTML** is an `index.html` in `site/`, `public/`, `www/` or `docs/`', 'Pages at the project root are taken as they are', '**A project with a `build` script no row matches**, or one given any of the four flags below, is asked three things', '**Exit 1:** `orivon.json` or the site\'s manifest already there']) expect(moved, part).toContain(part)
   })
 })

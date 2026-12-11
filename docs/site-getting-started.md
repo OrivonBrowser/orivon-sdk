@@ -143,7 +143,7 @@ The address a visitor opens, and a name for it, are in [site-publishing.md](site
 
 For a project whose `package.json` has a `build` script and no framework of the table, `init` says `no framework recognised in this project: the answers given say how it builds` and asks for what the framework did not say: `Build command` and `Folder the build writes`, then, to use `dev`, `Command that serves it while you edit (empty for none)` and `Address it answers at`. Each is also a flag, `--build`, `--output`, `--dev` and `--dev-url`; with no terminal to ask, `init` names the missing ones and exits 2. A project with a build and no `start` section is refused by `dev`, which says which two keys to add; `build` and `preview` need none.
 
-A folder that holds no framework, no pages and no `build` script gets a new project: `init` writes a Web3site in React, Vue or Svelte on Vite (React unless `--framework` says otherwise), merged into the `package.json` there, and installs it ([templates.md](templates.md#init-in-a-new-folder)).
+A folder that holds no framework, no pages and no `build` script gets a new project: `init` writes a Web3site in React, Vue or Svelte on Vite (React unless `--framework` says otherwise), merged into the `package.json` there, and installs it ([templates.md](site-init.md#init-in-a-new-folder)).
 
 ## What your page imports
 

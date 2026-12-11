@@ -6,7 +6,7 @@ For a developer who wants the project that opens in Orivon to run as a desktop a
 npx orivon-sdk init --desktop
 ```
 
-In a folder that holds no project, `init --desktop` writes a new Web3site in React, Vue or Svelte (`--framework`, `--lang` and `--yes` as [`init` in a new folder](templates.md#init-in-a-new-folder) takes them) and a desktop shell beside it, and installs once. In a folder that already holds a Web3site built through Vite, it adds the shell alone. A component that imports `node:fs` or `electron` then runs in both places as it is written, and `isOrivon()` of `orivon-sdk` answers `true` in Orivon and `false` on the desktop.
+In a folder that holds no project, `init --desktop` writes a new Web3site in React, Vue or Svelte (`--framework`, `--lang` and `--yes` as [`init` in a new folder](site-init.md#init-in-a-new-folder) takes them) and a desktop shell beside it, and installs once. In a folder that already holds a Web3site built through Vite, it adds the shell alone. A component that imports `node:fs` or `electron` then runs in both places as it is written, and `isOrivon()` of `orivon-sdk` answers `true` in Orivon and `false` on the desktop.
 
 `init --desktop --dry-run` names every file and every key it would write, and writes nothing.
 

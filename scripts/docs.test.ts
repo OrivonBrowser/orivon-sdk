@@ -13,6 +13,7 @@ import { IDENTITY_ATTRIBUTES } from '../packages/sdk/src/electron/identity-scrip
 import { HELD_KIND, HELD_TYPE } from '../packages/sdk/src/electron/page-hold.ts'
 import { DEFAULT_SETTINGS, GATES, parseProjectText } from '../packages/sdk/src/project.ts'
 import { DEFAULTS } from '../packages/sdk/src/project-settings.ts'
+import { spec as initSpec } from '../packages/sdk/src/commands/init.ts'
 import { MAX_DISK_FILES } from '../packages/sdk/src/dev/proxy-store.ts'
 import { GRACE_MS } from '../packages/sdk/src/dev/server-process.ts'
 import { NOTICE_MS } from '../packages/sdk/src/dev/wait.ts'
@@ -22,7 +23,7 @@ import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop', 'site-init']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -331,6 +332,27 @@ describe('site-desktop.md', () => {
     expect(text).toContain(`\`${DEFAULTS.electronOut}/\``)
     expect(text).toContain('(site-electron.md)')
     expect(Buffer.byteLength(text)).toBeLessThanOrEqual(12288)
+  })
+})
+
+describe('site-init.md', () => {
+  it('holds the two sections of `init` in a folder, which templates.md leaves out and links', async () => {
+    const text = await page('site-init')
+    const templates = await page('templates')
+    for (const heading of ['init` in a project', 'init` in a new folder']) {
+      expect(text, heading).toContain(`\n## \`${heading}\n`)
+      expect(templates, heading).not.toContain(`\n## \`${heading}\n`)
+    }
+    expect(templates).toContain('[site-init.md](site-init.md#init-in-a-new-folder)')
+    expect(templates).toContain('| [`init` in a folder](site-init.md) |')
+    expect(text).toContain('(templates.md#what-init-writes)')
+  })
+
+  it('says init --desktop is for a Web3site Vite builds, as the command and its words do', async () => {
+    expect(initSpec.switches).toEqual(expect.arrayContaining(['desktop', 'dry-run']))
+    expect(words.initDesktopNotVite('x')).toContain('adds a desktop app to a React, Vue or Svelte project that Vite builds')
+    expect(words.initDesktopHere).toContain('works in the folder it runs in')
+    expect(await page('site-init')).toContain('`init --desktop` adds a desktop app beside a Web3site, in a new folder or in a project that Vite builds ([site-desktop.md](site-desktop.md)).')
   })
 })
 

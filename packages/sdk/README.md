@@ -21,8 +21,8 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | Command | What it does |
 |---|---|
 | `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template under `templates/`, asking the questions the flags leave open (none with `--yes`), copies the page runtime in, declares the bundle and prints the next three commands. |
-| `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [templates.md](../../docs/templates.md#init-in-a-project). |
-| `init [--framework <name>] [--lang <ts\|js>] [--yes]` | A new Web3site where there is no project ([templates.md](../../docs/templates.md#init-in-a-new-folder)). |
+| `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [site-init.md](../../docs/site-init.md#init-in-a-project). |
+| `init [--framework <name>] [--lang <ts\|js>] [--yes]` | A new Web3site where there is no project ([site-init.md](../../docs/site-init.md#init-in-a-new-folder)). |
 | `build [--no-run] [--config <path>]` | Runs the project's `build.command`, copies its output to `<out>`, fits its pages and gives them the visitor page, writes the manifest `orivon.json` composes and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
