@@ -28,7 +28,7 @@ then the commands to run next. The line that starts `Addresses` says where Orivo
 
 ## 4. `orivon-sdk dev`, while you edit
 
-For a project whose `orivon.json` holds `framework` alone, it starts the project's own Vite and prints what `docs/site-dev.md` shows under "A project started through its framework"; the rest of this step is a project built by its commands. It starts the project's own dev server behind a proxy that makes its pages run as Orivon runs an installed site:
+For a project whose `orivon.json` holds `framework` alone, it starts the project's own Vite and prints what `docs/site-start.md` shows; the rest of this step is a project built by its commands. It starts the project's own dev server behind a proxy that makes its pages run as Orivon runs an installed site:
 
 ```
 Starting your dev server: npm run dev

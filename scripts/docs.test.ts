@@ -23,7 +23,7 @@ import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop', 'site-init']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop', 'site-init', 'site-start', 'visitor-page-promise']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -310,9 +310,10 @@ describe('site-electron.md', () => {
     expect(text).toContain(`parts of at most ${String(FILES_PART_BYTES / 1024 / 1024)} MiB`)
   })
 
-  it('is where the page of a project started through its framework sends an Electron app', async () => {
-    expect(await page('site-dev')).toContain('(site-electron.md)')
+  it('is where the page of a project started through its framework sends an Electron app, and that page is not the page of the dev server', async () => {
+    expect(await page('site-start')).toContain('(site-electron.md)')
     expect(Buffer.byteLength(await page('site-electron'))).toBeLessThanOrEqual(12288)
+    expect(Buffer.byteLength(await page('site-start'))).toBeLessThanOrEqual(12288)
     expect(Buffer.byteLength(await page('site-dev'))).toBeLessThanOrEqual(12288)
   })
 })
@@ -332,6 +333,30 @@ describe('site-desktop.md', () => {
     expect(text).toContain(`\`${DEFAULTS.electronOut}/\``)
     expect(text).toContain('(site-electron.md)')
     expect(Buffer.byteLength(text)).toBeLessThanOrEqual(12288)
+  })
+})
+
+describe('visitor-page-promise.md', () => {
+  it('is what the visitor page promises and does not, which the page of the visitor page leaves out and links', async () => {
+    const text = await page('visitor-page-promise')
+    expect(text.split('\n')[0]).toBe('# What the visitor page promises')
+    expect(text).toContain('**No script of the site runs before the visitor continues.**')
+    expect(text).toContain('Not promised:')
+    expect(text).toContain('(visitor-page.md)')
+    const visitor = await page('visitor-page')
+    expect(visitor).not.toContain('## What is promised, and what is not')
+    expect(visitor).toContain('[what the visitor page promises](visitor-page-promise.md)')
+  })
+})
+
+describe('site-start.md', () => {
+  it('is the page of a project started through its framework, which the page of the dev server leaves out and links', async () => {
+    const text = await page('site-start')
+    expect(text.split('\n')[0]).toBe('# A project started through its framework')
+    expect(text).toContain('(site-dev.md)')
+    const dev = await page('site-dev')
+    expect(dev).not.toContain('## A project started through its framework')
+    expect(dev).toContain('[site-start.md](site-start.md)')
   })
 })
 

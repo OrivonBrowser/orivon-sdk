@@ -57,7 +57,7 @@ The line that starts `Addresses` says where Orivon serves a site and that addres
 orivon-sdk dev
 ```
 
-For a project whose file holds `framework` alone, the SDK starts the project's own Vite and prints what [site-dev.md](site-dev.md#a-project-started-through-its-framework) shows. What follows is a project built by its commands. It starts your dev server and prints:
+For a project whose file holds `framework` alone, the SDK starts the project's own Vite and prints what [site-start.md](site-start.md#a-project-started-through-its-framework) shows. What follows is a project built by its commands. It starts your dev server and prints:
 
 ```
 Starting your dev server: npm run dev
@@ -78,7 +78,7 @@ Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Or
 orivon-sdk build
 ```
 
-For a project whose file holds `framework` alone, `build` runs the project's own Vite, with no command of yours ([site-dev.md](site-dev.md#a-project-started-through-its-framework)). What follows is a project built by its commands.
+For a project whose file holds `framework` alone, `build` runs the project's own Vite, with no command of yours ([site-start.md](site-start.md#a-project-started-through-its-framework)). What follows is a project built by its commands.
 
 ```
 > npm run build
