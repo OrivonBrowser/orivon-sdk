@@ -205,6 +205,17 @@ describe('what init, start and build do', () => {
     expect(Object.keys(tree)).toEqual(expect.arrayContaining(['dist/index.html', 'dist/.well-known/orivon.json']))
     expect(JSON.parse(tree['dist/.well-known/orivon.json'] ?? 'null')).toMatchObject({ assets: expect.any(Object) })
   })
+
+  const fewest = page.inlineCode.find((code) => code.text === 'dist/' && code.heading === 'Your first Web3site')
+  holds(`${fewest === undefined ? heading('Your first Web3site').file : at(fewest)} \`build\` writes as few files as possible: a page whose script imports a Node module and a file of its own ships one script, the bundle, and not the files it was made from`, async () => {
+    const dir = writeFolder({
+      ...plainSite("import { join } from 'node:path'\nimport { label } from './label.js'\ndocument.title = label(join('a', 'b'))\n"),
+      'label.js': 'export const label = (text) => `Notes: ${text}`\n'
+    })
+    const run = await runCli(dir, ['build'])
+    expect(run.code, run.text).toBe(0)
+    expect(Object.keys(treeOf(join(dir, 'dist'))).filter((path) => path.endsWith('.js') && !path.startsWith('orivon-gate/'))).toEqual([expect.stringMatching(/^main\.[0-9a-f]{8}\.js$/)])
+  })
 })
 
 describe('the manifest metadata', () => {
