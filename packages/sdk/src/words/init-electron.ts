@@ -29,4 +29,7 @@ export const electronMainByHand = (named: string): string =>
   `${byHand('main', `package.json names ${named}, which is not here, and no config init reads says what it is built from`)}, as its source or as ${named} with the command that writes it as electron.build`
 export const electronPreloadByHand = (file: string, line: number): string => byHand('preload', `init cannot tell the source of the file ${file}:${String(line)} sets as webPreferences.preload`)
 export const electronPageByHand = byHand('page', 'main loads no page init can read, and no config says which page it writes')
+/** `page` is the file the handler of `scheme` names, where it names one. */
+export const electronPageOwnScheme = (scheme: string, page: string | undefined): string =>
+  `${byHand('page', `main loads its page over ${scheme}://, a scheme it serves itself, which a tab does not serve`)}, as the file ${scheme}:// answers with${page === undefined ? '' : ` (its handler names ${page})`}`
 export const electronBuildByHand = (page: string): string => byHand('build', `no script init reads builds ${page}`)

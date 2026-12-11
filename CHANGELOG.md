@@ -578,6 +578,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `init` in an Electron app whose main loads an address of a scheme it serves itself (`protocol.handle('app', ...)`, then
+  `loadURL('app://...')`) takes no page main loads as a file (a placeholder shown while it starts, or a page of development): the `page` row
+  says the page is served over the app's own scheme and is written by hand, and names the file the handler's code writes out where it writes
+  one (`build/client-build/index.html`, or the `index.html` of a folder it names). A page a bundler config writes is still taken.
 - `init` in an Electron app reads the command line: `--framework` and `--lang` are refused by name as in any folder that holds a project, and
   `--build`, `--output`, `--dev` and `--dev-url` with a usage error that says the `electron` block is read from the app's own files, where
   they were ignored without a word. `--yes` is taken; `--dry-run` goes with `--desktop`, as everywhere. `start --no-run` in an Electron app

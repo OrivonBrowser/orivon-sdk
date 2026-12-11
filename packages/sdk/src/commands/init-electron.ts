@@ -36,7 +36,7 @@ function rowsOf (found: Found): string[][] {
     found.main === undefined ? [rows.main, none, words.electronMainByHand(found.named)] : [rows.main, found.main.path, ...(found.main.handlers === 0 ? [] : [words.electronHandlers(found.main.handlers)])],
     found.preload !== undefined ? [rows.preload, found.preload.path, ...(found.preload.exposed.length === 0 ? [] : [words.electronExposed(found.preload.exposed)])]
       : [rows.preload, none, ...(found.preloadUnread === undefined ? [] : [words.electronPreloadByHand(found.preloadUnread.file, found.preloadUnread.line)])],
-    found.page === undefined ? [rows.page, none, words.electronPageByHand] : [rows.page, found.page],
+    found.page === undefined ? [rows.page, none, found.servedOver === undefined ? words.electronPageByHand : words.electronPageOwnScheme(found.servedOver.scheme, found.servedOver.page)] : [rows.page, found.page],
     found.build !== undefined ? [rows.build, found.build] : [rows.build, none, ...(found.page !== undefined && found.pageBuilt ? [words.electronBuildByHand(found.page)] : [])],
     found.start === undefined ? [rows.start, none] : [rows.start, found.start.command, found.start.address],
     [rows.output, `${DEFAULTS.electronOut}/`, ...(inDist ? [words.electronOutBeside] : [])]

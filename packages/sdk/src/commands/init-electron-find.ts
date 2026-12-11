@@ -14,6 +14,7 @@ import { namedConfigs, scriptsOf, scriptsReader } from './init-electron-scripts.
 import { managerOf } from './init-workspace.ts'
 
 const HTML = /\.html?$/i
+const SCHEME = /^([A-Za-z][A-Za-z0-9+.-]*):/
 
 /** What init found of an Electron app; a key it did not find is absent. */
 export interface Found {
@@ -27,6 +28,8 @@ export interface Found {
   page?: string
   /** Whether the page is a file a build writes, not one in the source. */
   pageBuilt: boolean
+  /** The scheme of its own main loads its page over, and the page its handler names where it names one: no page main loads as a file is taken then. */
+  servedOver?: { scheme: string, page?: string }
   build?: string
   start?: { command: string, address: string }
   /** The files of the project main and the preload read from the app's folder by a path their code writes out: none is in `electron.files` yet. */
@@ -76,7 +79,12 @@ export function findElectron (root: string, pkg: Fields, files: readonly string[
   if (preload !== undefined) found.preload = { path: preload.source, ...(preload.built === preload.source ? {} : { built: preload.built }), exposed: exposed?.names ?? [] }
   else if (setting[0] !== undefined) found.preloadUnread = { file: setting[0].file, line: setting[0].line }
   found.unlisted = unlistedOf(root, [...read.reads, ...(exposed?.reads ?? [])], mainPlaceFor(pkg['main'], mainPath), [])
-  const loaded = read.loads.flatMap((load) => load.values.map((value) => fileNamed(root, value, load.kind))).find((path) => path !== undefined && HTML.test(path))
+  // A window that loads an address of a scheme main serves itself shows the page that handler answers with: a file it loads as well
+  // is one it shows meanwhile, or in development.
+  const schemes = read.loads.filter((load) => load.kind === 'url').flatMap((load) => load.values).map((value) => SCHEME.exec(value)?.[1]?.toLowerCase())
+  const own = read.served.find((one) => schemes.includes(one.scheme))
+  if (own !== undefined) found.servedOver = own
+  const loaded = own !== undefined ? undefined : read.loads.flatMap((load) => load.values.map((value) => fileNamed(root, value, load.kind))).find((path) => path !== undefined && HTML.test(path))
   return withPage(found, root, configs, scripts, pkg, files, loaded)
 }
 
