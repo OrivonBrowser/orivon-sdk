@@ -45,10 +45,9 @@ Synced from Orivon at 7b536ff42 (no release)
 <tr>
 <td valign="top">
 
-### 📦 Eleven templates
+### 📦 Thirteen templates
 
-A working project for each common kind of integration, and three for a Web3site: plain pages, and React in TypeScript or
-JavaScript. All MIT. You never start from zero.
+A working project for each common kind of integration, and five for a Web3site. All MIT. You never start from zero.
 
 </td>
 <td valign="top">
@@ -128,8 +127,7 @@ flowchart LR
 | `site` | A Web3site with no build: one page that saves a note in the site's private storage |
 | `web3site-react` | A Web3site in React and TypeScript on Vite |
 | `web3site-react-js` | The same in JavaScript |
-| `web3site-next` | A Web3site in Next.js and TypeScript, written as a static export |
-| `web3site-next-js` | The same in JavaScript |
+| `web3site-next`, `web3site-next-js` | The same two in Next.js |
 
 `orivon-sdk init <folder> --template <name>` writes one. [Templates](docs/templates.md) says what each needs;
 [types and codes](docs/types-and-codes.md) lists every integration type, templated or not.

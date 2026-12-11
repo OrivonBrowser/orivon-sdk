@@ -2,9 +2,9 @@
 
 For a developer choosing a starting point: what each template of this SDK version writes, and what it needs.
 
-`orivon-sdk init <folder> --template <name>` writes one of the first nine, each a working project with its own test, README and licence. `orivon-sdk init` in a folder that holds no project writes one of the last two ([below](#init-in-a-new-folder)).
+`orivon-sdk init <folder> --template <name>` writes one of the first nine, each a working project with its own test, README and licence. `orivon-sdk init` in a folder that holds no project writes one of the last four ([below](#init-in-a-new-folder)).
 
-## The eleven templates
+## The thirteen templates
 
 | Template | What you get | Hosting |
 |---|---|---|
