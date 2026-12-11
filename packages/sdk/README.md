@@ -20,30 +20,25 @@ way of running the command goes through, says so in one line and exits 1 on an o
 
 | Command | What it does |
 |---|---|
-| `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template under `templates/`, asking the questions the flags leave open (none with `--yes`), copies the page runtime in, declares the bundle and prints the next three commands. |
+| `init <dir> --template <name> [--<question> <answer>]... [--yes]` | Writes a new project from a template: [cli.md](../../docs/cli.md#init), [templates.md](../../docs/templates.md#what-init-writes). |
 | `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [site-init.md](../../docs/site-init.md#init-in-a-project). |
 | `init [--framework <name>] [--lang <ts\|js>] [--yes]` | A new Web3site where there is no project ([site-init.md](../../docs/site-init.md#init-in-a-new-folder)). |
-| `build [--no-run] [--config <path>]` | Runs the project's `build.command`, copies its output to `<out>`, fits its pages and gives them the visitor page, writes the manifest `orivon.json` composes and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
-| `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser reads it and says what the browser refuses, and what the Orivon it targets will not run. |
+| `build [--no-run] [--config <path>]` | Makes the site from the project's `build.command`, fits its pages and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
+| `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser does and says what it refuses ([commands.md](commands.md#check)). |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
-| `hash [--check] [--config <path>]` | Writes the manifest's `assets[]` and `.well-known/orivon-ddoc.json` from the files of the site folder and prints the bundle hash. With `--check` it writes nothing and fails when either file is stale. |
-| `pack [--kubo] [--config <path>]` | Writes the site folder as a CAR file in the out folder and prints its CID and the package hash. With `--kubo` it asks Kubo for the CID too. It stops, saying to run `check`, when `check` finds a problem. |
-| `test [--live] [--code <CODE>] [--entry <id>] [--config <path>]` | Runs the official vectors of each code a page-hosted integration declares, through the browser's own host and runner, in Node. |
-| `start [--no-watch] [--recipe] [--no-run] [--config <path>]` | Keeps the bundle hash fresh while the site folder changes and says where to load the folder in Orivon; with `--recipe`, prints how to run it from source. In a project with a `build`, runs your dev server behind a proxy that makes its pages run as an installed site's do, and `--no-run` leaves starting that server to you ([site-dev.md](../../docs/site-dev.md)). |
+| `hash [--check] [--config <path>]` | Declares the bundle: writes `assets[]` and `.well-known/orivon-ddoc.json`, prints the bundle hash; `--check` writes nothing and fails when either is stale ([commands.md](commands.md#hash)). |
+| `pack [--kubo] [--config <path>]` | Writes the site folder as a CAR file and prints its CID and the package hash ([commands.md](commands.md#pack)). |
+| `test [--live] [--code <CODE>] [--entry <id>] [--config <path>]` | Runs the official vectors of each code a page-hosted integration declares ([commands.md](commands.md#test)). |
+| `start [--no-watch] [--recipe] [--no-run] [--config <path>]` | Keeps the bundle hash fresh and says where to load the folder in Orivon; with a `build`, runs your dev server behind a proxy ([cli.md](../../docs/cli.md#dev), [site-dev.md](../../docs/site-dev.md)). |
 | `dev [--no-watch] [--recipe] [--no-run] [--config <path>]` | The older name for `start`: the same command. |
 | `preview [--port <n>] [--quiet] [--config <path>]` | Serves the site folder on 127.0.0.1 and answers each path the way Orivon answers an installed site ([cli-site.md](../../docs/cli-site.md#preview)). |
-| `listing [--interactions-id <n>] [--config <path>]` | Writes `.orivon/listing.draft.json`, the fields of the Store's publish page, from the manifest, `.orivon/pack.json` and `orivon.json`, and says whether the Store's own reader accepts it. It stops, saying to run `check`, when `check` finds a problem. |
+| `listing [--interactions-id <n>] [--config <path>]` | Writes the Store listing draft and says whether the Store's own reader accepts it ([commands.md](commands.md#listing)). |
 
 `orivon-sdk help`, `--help` and `-h` print the list; `--version` and `-v` print this SDK's version and the Orivon it is synced to. What each command checks, writes and prints is in [commands.md](commands.md).
 
 ### Exit codes
 
-| Code | Meaning |
-|---|---|
-| 0 | Nothing found. A warning or a hint does not change the code. |
-| 1 | At least one problem was found. That includes a project file whose `orivon` names no synced Orivon, and a `pack` or `listing` that stopped because `check` finds a problem. |
-| 2 | The command line was wrong: an unknown command or option, a missing value or folder, an unknown template, an unknown `--target`, a `test --code` or `--entry` that names nothing the manifest has. |
-
+0 nothing found (a warning or a hint does not change it), 1 at least one problem was found, 2 the command line was wrong. [cli.md](../../docs/cli.md#exit-codes) says what each includes.
 
 ## The project file
 
@@ -61,7 +56,7 @@ holds it. The file and each key are optional. Folders it names are relative to i
 |---|---|
 | `site` | The folder holding `.well-known/orivon.json`, for a site with no build. |
 | `out` | Where `build` writes the site: `dist`, or `dist-orivon` with `electron`. `.orivon/` holds the record and what `pack` writes. |
-| `orivon` | Optional. What `check` targets by default: a commit prefix of 7 digits or more that the compatibility table lists, or a release version. Default the newest entry. A name the table lacks is a problem of the project file (exit 1), and a usage error in `--target` (exit 2). |
+| `orivon` | Optional. What `check` targets by default: a commit prefix of 7 digits or more that the compatibility table lists, or a release version. Default the newest entry. A name it lacks: [versioning.md](../../docs/versioning.md#the-compatibility-table). |
 | `listing` | The publisher's fields: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is held to [the table in `docs/cli.md`](../../docs/cli.md#the-project-file). |
 | `build`, `start`, `port`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
 | `framework`, `detectPermissions`, `identifyAsElectron`, `electron` | Read and checked (`src/project-settings.ts`). |
@@ -104,6 +99,8 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 | `src/commands/` | `init.ts`, `init-site.ts`, `init-scaffold.ts`, `build.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
 | `src/frameworks.ts`, `src/framework-detect.ts`, `src/project-scripts.ts`, `src/site-project.ts` | the table of frameworks `init` knows, its choice of a row, a package manager and a script, and the text of the two files it writes |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
+| `src/adapters/`, `src/electron/` | what makes a site: Vite, Next.js (`withOrivon`), a folder of pages, a command, a bundler plugin; and an Electron app as a site |
+| `src/detect/`, `src/report/` | what a project's source asks of Orivon, and the support report `start` and `build` print of it |
 | `src/dev/` | what `dev` does in a project with a build: the proxy in front of your dev server (`proxy.ts`, with `proxy-guard.ts` for who may use it, `proxy-headers.ts`, `proxy-upstream.ts` for how it reaches the dev server, `proxy-upgrade.ts` for the hot-reload socket, `proxy-body.ts` for a request's body, `proxy-store.ts`, `proxy-log.ts`, `proxy-reload.ts`), the fitting of its pages (`proxy-fit.ts`), the dev server as a process (`server-process.ts`, with `tree-end.ts` to end what it started on Windows) and the wait for its address (`wait.ts`) |
 | `src/preview/` | what `preview` does: which file answers a path (`answer.ts`, the browser's own decision over the files the folder holds) and the server on loopback (`serve.ts`) |
 | `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) what `hash` and `pack` start from (`prepare.ts`), the fitting of a site's pages (`page.ts`, `tree.ts`), what `build` writes and reads back (`build-record.ts`, `build-source.ts`), and the visitor page (`visitor.ts`) |

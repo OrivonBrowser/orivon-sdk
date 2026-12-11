@@ -132,6 +132,13 @@ describe('packages/sdk/README.md', () => {
     }
   })
 
+  it('names, in its Layout, every folder of src/, and the page of the exit codes is the command line page', () => {
+    const layout = section(page, 'Layout')
+    for (const folder of readdirSync(join(ROOT, 'packages/sdk/src'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)) expect(layout, folder).toContain(`\`src/${folder}/`)
+    expect(page).toContain('[cli.md](../../docs/cli.md#exit-codes)')
+    expect(hasHeading('docs/cli.md', 'exit-codes')).toBe(true)
+  })
+
   it('lists every command help lists, in the usage help prints, and no other', () => {
     const rows = section(page, 'Commands').split('\n').filter((line) => line.startsWith('| `')).map((line) => /^\| `([^`]*)` \|/.exec(line)?.[1]?.replaceAll('\\|', '|'))
     expect(rows.sort()).toEqual(HELP_ROWS.map(([usage]) => usage).sort())

@@ -216,10 +216,11 @@ describe('the project file example', () => {
   })
 
   it('has a README of the command line whose exit code 2 includes an unknown target and a `test` flag that names nothing, as the command line page says', async () => {
-    for (const text of [await read('packages/sdk/README.md'), await page('cli')]) {
-      expect(text).toContain('an unknown template, an unknown `--target`, a `test --code` or `--entry` that names nothing the manifest has.')
-      expect(text).toContain('a project file whose `orivon` names no synced Orivon')
-    }
+    const cli = await page('cli')
+    expect(cli).toContain('an unknown template, an unknown `--target`, a `test --code` or `--entry` that names nothing the manifest has.')
+    expect(cli).toContain('a project file whose `orivon` names no synced Orivon')
+    expect(cli).toContain('\n## Exit codes\n')
+    expect(await read('packages/sdk/README.md')).toContain('2 the command line was wrong. [cli.md](../../docs/cli.md#exit-codes) says what each includes.')
     expect(await page('versioning')).toContain('| A name the table does not hold in `orivon` | A problem of the project file (exit 1)')
   })
 })
@@ -243,6 +244,16 @@ describe('the pages that name what the repository holds', () => {
 
   it('count the pages of docs/ as the README of the repository does', async () => {
     expect(await read('README.md')).toContain(`the ${numberWord(PAGES.length)} developer pages`)
+  })
+
+  it('are each linked from the table of pages in the README of the repository, so a reader finds every page', async () => {
+    const readme = await read('README.md')
+    for (const name of PAGES) expect(readme, name).toContain(`(docs/${name}.md)`)
+  })
+
+  it('link every page of docs/ from the table of the README of the repository, so that none is counted and left out', async () => {
+    const readme = await read('README.md')
+    for (const name of PAGES) expect(readme, name).toContain(`](docs/${name}.md)`)
   })
 
   it('count the templates as templates.md and the README of the repository do, and list each of them in the table of both', async () => {
@@ -357,6 +368,33 @@ describe('site-start.md', () => {
     const dev = await page('site-dev')
     expect(dev).not.toContain('## A project started through its framework')
     expect(dev).toContain('[site-start.md](site-start.md)')
+  })
+})
+
+describe('versioning.md, how the sync works', () => {
+  it('holds what the README of the repository said of the sync, which the README leaves out and links, and the pages that pointed at it point here', async () => {
+    const text = await page('versioning')
+    expect(text).toContain('\n### How the sync works\n')
+    expect(text).toContain('[How the sync works](#how-the-sync-works)')
+    const readme = await read('README.md')
+    expect(readme).not.toContain('Where the rules come from')
+    expect(readme).toContain('(docs/versioning.md#how-the-sync-works)')
+    for (const file of ['CONTRIBUTING.md', 'PRE-RELEASE.md']) {
+      expect(await read(file), file).toContain('docs/versioning.md#how-the-sync-works')
+      expect(await read(file), file).not.toContain('README.md#where-the-rules-come-from-the-sync')
+    }
+  })
+
+  it('names, for each package the sync copies into, an entry of the sync manifest that lands there, and the check that fails on a hand edit', async () => {
+    const text = await page('versioning')
+    for (const [row, folder] of [['`@orivon/contracts`', 'contracts'], ['`@orivon/standards`', 'standards'], ['`@orivon/sdk`', 'sdk']] as const) {
+      expect(text, row).toContain(`| ${row} |`)
+      expect(MANIFEST.some((entry) => entry.to.startsWith(`packages/${folder}/`)), folder).toBe(true)
+    }
+    const { scripts } = JSON.parse(await read('package.json')) as { scripts: Record<string, string> }
+    expect(scripts['check:synced']).toBeDefined()
+    expect(text).toContain('`npm run check:synced` fails on a change to one')
+    expect(text).toContain('Maintainers sync when Orivon changes ([CONTRIBUTING.md](../CONTRIBUTING.md#the-sync))')
   })
 })
 
