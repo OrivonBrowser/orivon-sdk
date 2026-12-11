@@ -568,6 +568,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `init` in an Electron app reads the command line: `--framework` and `--lang` are refused by name as in any folder that holds a project, and
+  `--build`, `--output`, `--dev` and `--dev-url` with a usage error that says the `electron` block is read from the app's own files, where
+  they were ignored without a word. `--yes` is taken; `--dry-run` goes with `--desktop`, as everywhere. `start --no-run` in an Electron app
+  says the app is started from its `electron` block, where it said "through its framework".
 - `electron.main`, `preload` and a file of `processes` may name a file the app's own build (`electron.build`) writes, as `page` does: in a
   folder where that build has never run, `build` and `start` run it first and bundle the part where it wrote it. A part still missing once
   the build has run stops them by name, as before; an app with no build of its own is told before anything runs. `start` with a dev server
