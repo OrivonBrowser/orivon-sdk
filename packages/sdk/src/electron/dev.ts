@@ -187,6 +187,11 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     throw error
   }
   ctx.log(words.electronAssembled(layout.pages.length, electron.preload !== undefined, (electron.processes ?? []).length))
+  let closed = false
+  // The proxy cannot be told that the dev server is gone, and answers that it is unreached: the developer is told why.
+  void server.process.ended.then((how) => {
+    if (!closed) ctx.log(words.findingLine(problem(words.PROJECT_FILE, words.electronStartGone(command, 'code' in how ? how.code : 'signal' in how ? how.signal : how.failed))))
+  })
 
   const listeners = new Set<() => void>()
   /** The findings of the last making, as lines: one that is still there after an edit is not said again. */
@@ -196,7 +201,6 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     for (const line of new Set(lines)) if (!said.has(line)) ctx.log(line)
     said = new Set(lines)
   }
-  let closed = false
   let timer: NodeJS.Timeout | undefined
   let running: Promise<void> | undefined
   let again = false

@@ -97,6 +97,14 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     expect(() => process.kill(pid, 0), 'the dev server is gone').toThrow()
   })
 
+  it('says so when the dev server ends while start runs', async () => {
+    const { run, dir } = await startDevToy()
+    process.kill(Number(readFileSync(join(dir, 'dev-server.pid'), 'utf8')), 'SIGTERM')
+    // The shell the command runs in reports the end of the program it started as its own exit, 128 and the signal's number, unless it became that program.
+    const lines = ['SIGTERM', 143].map((how) => words.findingLine({ level: 'problem', file: 'orivon.json', what: words.electronStartGone('node dev-server.js', how) }))
+    await until('the end of the dev server is said', () => run.out.some((line) => lines.includes(line)))
+  })
+
   it('says so and starts nothing when the dev server ends before it prints where it serves', async () => {
     const project = toyProject({ ...DEV_TOY, 'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'index.html', start: 'node -e "process.exit(3)"' } }) })
     const run = await start(project.dir, [], {}, { env: { ...ENV, ORIVON_SHIM_ROOT: SHIM } })

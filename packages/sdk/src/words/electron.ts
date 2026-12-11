@@ -51,6 +51,9 @@ export const electronStartWaiting = (command: string, address: string | undefine
 export const electronStartEnded = (command: string, code: number): string =>
   `electron.start ${shown(command)} exited with ${String(code)} before it printed the address it serves at: fix what it printed above, then run start again`
 export const electronStartSignal = (command: string, signal: string): string => `electron.start ${shown(command)} was ended by ${signal} before it printed the address it serves at`
+/** `ended` is the code the command exited with, or the signal that ended it. */
+export const electronStartGone = (command: string, ended: number | string): string =>
+  `electron.start ${shown(command)} ${typeof ended === 'number' ? `exited with ${String(ended)}` : `was ended by ${ended}`}, so the pages are not served: run start again`
 export const electronStartNotStarted = (command: string, reason: string): string => `electron.start ${shown(command)} could not be started: ${reason}`
 export const electronStartHttps = (command: string, address: string): string =>
   `electron.start ${shown(command)} serves at ${shown(address)}, and start puts its proxy in front of a dev server that answers over http: serve the page over http`
