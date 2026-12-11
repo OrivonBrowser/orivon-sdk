@@ -33,6 +33,18 @@ All notable changes to this repository are recorded here. The format follows
   shim's compiled modules (kept out of the dependency optimizer, so a pre-bundled package and the page share one copy), a worker gets a plugin of its
   own, SSR keeps Node's modules, a built-in the shim has no module for stops the build by name, and the shim's licence notice is put back into
   minified files. A project a command builds, and one no framework is found for, build as before. `docs/site-dev.md` has the section.
+- `orivon-sdk build` and `start` make an Electron app: a project whose `orivon.json` has an `electron` block is made by an adapter of its own
+  (`src/electron/`, the maker `electron` of `makingOf`). `electron.build` runs first. The folder of the first `electron.page` is the site, read and
+  never written, and that page is the manifest's `entry`. The main process, the preload and each file of `electron.processes` are bundled from
+  source over one shared runtime into `orivon-electron/`, each under the hash of its bytes, as a classic script or, where the code needs one, an ES
+  module. The shim's boot script is written there with the call that hands it its configuration (`src/electron/boot-config.ts`, which a test holds
+  equal to the shim's declaration), and each listed page has its scripts held (`type="orivon/held"`) behind the boot script until the main process
+  has run, with a link that fetches each file meanwhile. The out folder is `dist-orivon/`. `start` makes the same in `.orivon/start` with `dev`
+  set, serves it behind the proxy and makes it again when a file of the project changes; a problem after an edit leaves the pages as they were.
+  A site with no `electron` block whose own source imports `electron` gets the shim's identity script from `build`, as the first script of each
+  page that runs one, unless `identifyAsElectron` is `false`; `start` does not place it yet. `electron.files` are not carried yet, and
+  `electron.start` is read and not run. A test opens the site built from a toy app in the page the shim tests its own boot in, and holds the order
+  the app records to the order it records in Electron. `docs/site-electron.md` is the page.
 - One project file, `orivon.json` at the project's root: the SDK's settings (`framework`, `detectPermissions`, `identifyAsElectron`,
   `electron`, `build`, `start`, `port`, `out`, `gate`, `site`, `listing`, `orivon`) beside the manifest's own keys, each optional, and the
   file too. `build` composes the site's manifest from those keys, with `id`, `name` and `version` from `package.json` where the file writes

@@ -134,7 +134,7 @@ flowchart LR
 
 ## Documentation
 
-These are the twenty-five developer pages, each true for the Orivon named at the top.
+These are the twenty-six developer pages, each true for the Orivon named at the top.
 
 | | Page | Read it to |
 |---|---|---|

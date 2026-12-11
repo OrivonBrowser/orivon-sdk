@@ -7,7 +7,11 @@ import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
 import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
 import { VISITOR_FOLDER } from '../packages/sdk/src/bundle/visitor.ts'
+import { ELECTRON_FOLDER } from '../packages/sdk/src/electron/app.ts'
+import { IDENTITY_ATTRIBUTES } from '../packages/sdk/src/electron/identity-script.ts'
+import { HELD_KIND, HELD_TYPE } from '../packages/sdk/src/electron/page-hold.ts'
 import { DEFAULT_SETTINGS, GATES, parseProjectText } from '../packages/sdk/src/project.ts'
+import { DEFAULTS } from '../packages/sdk/src/project-settings.ts'
 import { GRACE_MS } from '../packages/sdk/src/dev/server-process.ts'
 import { NOTICE_MS } from '../packages/sdk/src/dev/wait.ts'
 import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL } from '../packages/sdk/src/git-address.ts'
@@ -16,7 +20,7 @@ import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -271,6 +275,24 @@ describe('the pages that name what the repository holds', () => {
     expect(text).toContain(`The ${['nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six'][recorded - 9] ?? String(recorded)} Orivon sources`)
   })
 
+})
+
+describe('site-electron.md', () => {
+  it('shows the line `build` prints for an app as its words write it, and names the folder, the held scripts and the identity tag as the build writes them', async () => {
+    const text = await page('site-electron')
+    expect(text).toContain(`\n${words.electronAssembled(1, true, 0)}\n`)
+    expect(text).toContain(`\`${ELECTRON_FOLDER}/\``)
+    expect(text).toContain(`\`${DEFAULTS.electronOut}/\``)
+    for (const kind of ['classic', 'module']) expect(text).toContain(`<script type="${HELD_TYPE}" ${HELD_KIND}="${kind}" src="${kind}.js"></script>`)
+    expect(text).toContain(`${IDENTITY_ATTRIBUTES.electron}="44.9.3" ${IDENTITY_ATTRIBUTES.chrome}=""`)
+    expect(text).toContain(words.electronChanged)
+  })
+
+  it('is where the page of a project started through its framework sends an Electron app', async () => {
+    expect(await page('site-dev')).toContain('(site-electron.md)')
+    expect(Buffer.byteLength(await page('site-electron'))).toBeLessThanOrEqual(12288)
+    expect(Buffer.byteLength(await page('site-dev'))).toBeLessThanOrEqual(12288)
+  })
 })
 
 describe('listing.git and the recipe of dev', () => {
