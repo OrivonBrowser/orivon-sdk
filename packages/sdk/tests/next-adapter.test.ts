@@ -2,7 +2,7 @@
 // where it is told and writes a static export, and says what a plan file tells it to. What the real Next.js does with what
 // `withOrivon` adds is held by `next-real.test.ts`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { AdapterFailure } from '../src/adapters/failure.ts'
@@ -66,7 +66,7 @@ async function main () {
   server.listen(port, host, () => {
     console.log('   - Local:         http://' + host + ':' + String(port))
     console.log('   - Network:       http://' + host + ':' + String(port))
-    ready = new Promise((resolve) => setTimeout(resolve, 150)).then(settings).then(() => { console.log(' \\u2713 Ready in 5ms') })
+    ready = new Promise((resolve) => setTimeout(resolve, 150)).then(settings).then(() => { console.log('\\u001B[?25h\\n \\u001B[32m\\u2713\\u001B[39m Ready in 5ms') })
   })
 }
 
@@ -162,8 +162,13 @@ describe('the Next.js adapter', () => {
 
   it('names a built-in the shim has no module for with the file that imports it, as either bundler reports it', async () => {
     const wanted = [problem('app/page.tsx', words.adaptersUnmapped('node:cluster'))]
-    expect(await built(FILES, { exit: 1, errors: ['', '> Build error occurred', 'Error: Turbopack build failed with 1 errors:', './app/page.tsx:3:1', 'the chunking context (unknown) does not support external modules (request: node:cluster)', '  1 | \'use client\''] })).toEqual(wanted)
-    expect(await built(FILES, { exit: 1, errors: ['Failed to compile.', '', './app/page.tsx', `Module not found: ${words.adaptersUnmapped('node:cluster')}`, '', '> Build failed because of webpack errors'] })).toEqual(wanted)
+    const turbopack = (file: string): string[] => ['', '> Build error occurred', 'Error: Turbopack build failed with 1 error:', file, 'Error: Code generation for chunk item errored', `An error occurred while generating the chunk item [project]/${file.slice(2)} [app-client] (ecmascript)`, '', 'Caused by:', '- the chunking context (unknown) does not support external modules (request: node:cluster)']
+    expect(await built(FILES, { exit: 1, errors: turbopack('./app/page.tsx') })).toEqual(wanted)
+    expect(await built(FILES, { exit: 1, errors: ['Failed to compile.', '', './app/page.tsx', `Module not found: ${words.adaptersUnmapped('node:cluster')}`, '', 'https://nextjs.org/docs/messages/module-not-found', '', '> Build failed because of webpack errors'] })).toEqual(wanted)
+    // Turbopack names the file from its root, which is a folder above the project when a lock file is there.
+    const project = nextProject()
+    writeFileSync(join(project.dir, 'plan.json'), JSON.stringify({ exit: 1, errors: turbopack(`./${basename(project.dir)}/app/page.tsx`) }))
+    expect(await findingsOf(nextAdapter.build(contextOf(project, 'build', shim)))).toEqual(wanted)
   }, 30_000)
 
   it('carries the lines under a reason that ends with a colon, and says so when Next.js ends and gives none', async () => {
@@ -180,7 +185,9 @@ describe('the Next.js adapter', () => {
       expect(started.upstream).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/)
       expect(await (await fetch(`${started.upstream}/`)).text()).toBe('page of the stand-in')
       expect(ranOf(project)).toEqual({ command: 'dev', rest: ['-H', '127.0.0.1', '-p', new URL(started.upstream).port], shim, mode: 'development' })
+      // Without the colours and the cursor a terminal is sent, and without the line that held nothing else.
       expect(ctx.lines).toContain(' ✓ Ready in 5ms')
+      expect(ctx.lines.filter((line) => line.includes('\u001B') || line.trim() === '')).toEqual([])
       // Next's own address is not the one to open: the SDK's is, and says so itself.
       expect(ctx.lines.filter((line) => line.includes('http://'))).toEqual([])
     } finally {

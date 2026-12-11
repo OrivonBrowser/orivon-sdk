@@ -9,7 +9,7 @@ import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { createInterface } from 'node:readline'
 import { commandEnv } from '../command-env.ts'
 import { startServer } from '../dev/server-process.ts'
@@ -47,9 +47,9 @@ const OWN_FOLDER = '.next'
 /** A path no page has: any answer to it says the server has read its configuration, and nothing is compiled for it. */
 const PROBE = '/_next/static/orivon-sdk-ready'
 const RETRY_MS = 100
-// The colours a terminal is sent, which a line of a finding does not carry.
+// The colours a terminal is sent and the showing of its cursor, which a line of a finding does not carry.
 // eslint-disable-next-line no-control-regex
-const COLOURS = /\u001B\[[0-9;]*[A-Za-z]/g
+const COLOURS = /\u001B\[[0-9;?]*[A-Za-z]/g
 /** What Next says of its own address, which is not the one to open: the SDK's proxy says its own. */
 const OWN_ADDRESS = /^\s*- (?:Local|Network):/
 const REASON = /^\s*\w*Error: (.+)$/
@@ -176,10 +176,18 @@ async function answers (upstream: string, signal: AbortSignal): Promise<boolean>
   return false
 }
 
-/** The file of the project a line such as `./app/page.tsx:3:1` names, when it names one. */
+/**
+ * The file of the project a line such as `./app/page.tsx:3:1` names, when it names one. Turbopack writes the path from the
+ * folder it takes for the root, which is the project's or one above it.
+ */
 function fileAt (project: Project, line: string | undefined): string | undefined {
   const found = AT_FILE.exec(line?.trim() ?? '')?.[1]
-  return found !== undefined && existsSync(join(project.dir, found)) ? found : undefined
+  if (found === undefined) return undefined
+  for (let folder = project.dir; ; folder = dirname(folder)) {
+    const path = relative(project.dir, join(folder, found))
+    if (path !== '' && !path.startsWith('..') && !isAbsolute(path) && existsSync(join(folder, found))) return path.split(sep).join('/')
+    if (dirname(folder) === folder) return undefined
+  }
 }
 
 /** The built-in the shim has no module for that `line` reports, as Turbopack says it or as the plugin `withOrivon` gives webpack does. */
