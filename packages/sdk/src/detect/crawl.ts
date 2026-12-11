@@ -8,6 +8,7 @@
 // from another is read from that module's exports.
 import { realpathSync } from 'node:fs'
 import { extname, relative, sep } from 'node:path'
+import type ts from 'typescript'
 import type { UseNotes } from './args.ts'
 import { fromKey, openCache } from './cache.ts'
 import type { DetectionCache, Kept } from './cache.ts'
@@ -28,6 +29,10 @@ export interface CrawlOptions {
   builtins?: (specifier: string, importer: string, side: Side) => boolean
   /** The folder the cache is kept in; with none, nothing is kept. */
   cache?: string
+  /** `false`: the walk keeps to the project's own files, and neither resolves nor reads a package they import. */
+  packages?: boolean
+  /** Filled with the tree of each file of the project's own the walk parses, by its absolute path, for a caller that reads the code further. */
+  trees?: Map<string, ts.SourceFile>
 }
 
 export interface Crawled {
@@ -37,10 +42,12 @@ export interface Crawled {
   files: string[]
   /** The files this run read, from the project folder: the ones the cache could not answer for. */
   read: string[]
-  /** The files this run parsed, from the project folder. */
+  /** Each parse this run made, by its file from the project folder: a file parsed twice is named twice. */
   parsed: string[]
   /** What the scanner noted of the arguments of a use that do not fold, for the uses that have a note. */
   notes: ReadonlyMap<Use, UseNotes>
+  /** Where the project's own code of main, the preload or a process loads a module by a name it computes as it runs. */
+  computed: { file: string, line: number }[]
 }
 
 /** What a file must end with to be read as code. */
@@ -51,6 +58,7 @@ const PAGE_WORDS = /\bfetch\s*\(|<webview|UserMedia|DisplayMedia|orivon|Orivon/
 
 /** The side the code of `role` runs on. */
 export const sideOf = (role: Use['role']): Side => (role === 'page' ? 'browser' : 'node')
+const otherSide = (side: Side): Side => (side === 'browser' ? 'node' : 'browser')
 
 /** What the scanner reads of a file: its text, the name it is parsed under (whose extension says how), and the uses its markup holds. */
 interface Source { text: string, parseAs: string, markup: ScannedUse[] }
@@ -74,18 +82,26 @@ function packageScan (source: Source, packages: { has: (specifier: string) => bo
   return { scan: { uses: [], imports: loads }, parsed: false }
 }
 
-/** Every use the files reached from `entries` hold, by file, line and column, and the files they were taken from. */
+/**
+ * Every use the files reached from `entries` hold, by file, line and column, and the files they were taken from. A file two
+ * roles reach is walked for each, since what it imports may lead elsewhere on each side; it is read once, and its uses are
+ * given once, unless what its code asked (a built-in's name that means a package on one side only) reads otherwise there.
+ */
 export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawled {
   const { dir, resolver } = options
   const cache: DetectionCache = openCache(options.cache, dir)
   const builtins = options.builtins ?? (() => false)
+  const withPackages = options.packages !== false
   const realDir = realOf(dir)
-  const scans = new Map<string, FileScan>()
+  const scans = new Map<string, Kept>()
   const walked = new Set<string>()
   const files = new Set<string>()
   const parsed: string[] = []
   const uses: Use[] = []
   const notes = new Map<Use, UseNotes>()
+  /** The readings whose uses are given, by file. */
+  const given = new Map<string, Set<FileScan>>()
+  const computed = new Map<string, { file: string, line: number }>()
   const queue = [...entries]
 
   /** `file` from the project folder, posix; a package's file is named by its real path, so it is written from the folder's. */
@@ -106,29 +122,40 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     return entry.text === undefined && isComponent(entry.file) ? componentCode(text, entry.file) : { text, parseAs: entry.file, markup: [] }
   }
 
-  /** What `entry` uses and loads on `side`: from this run, from the cache, or read now. */
+  /** Where the tree of `entry`, a file of the project's own, goes when the caller asks for trees. */
+  const treeOf = (entry: Entry): ((tree: ts.SourceFile) => void) | undefined => {
+    const trees = options.trees
+    return trees === undefined || entry.text !== undefined ? undefined : (tree) => { trees.set(entry.file, tree) }
+  }
+
+  /** What `entry` uses and loads on `side`: from this run (the other side's reading where nothing it asked reads otherwise here), from the cache, or read now. */
   const scanOf = (entry: Entry, side: Side): FileScan => {
     const inPackage = entry.package !== null
-    const reading = inPackage ? `${side} package` : side
+    const readingOf = (on: Side): string => (inPackage ? `${on} package` : on)
+    const reading = readingOf(side)
     const key = `${reading}\0${entry.file}`
     const done = scans.get(key)
-    if (done !== undefined) return done
+    if (done !== undefined) return done.scan
     const packages = { has: (specifier: string): boolean => (inPackage && side === 'browser' && resolver.swapsName(specifier, entry.file)) || builtins(specifier, entry.file, side) }
     const valid = (kept: Kept): boolean => kept.asked.every(([specifier, answer]) => packages.has(specifier) === answer) &&
       kept.deps.every(([file, hash]) => cache.hashOf(fromKey(dir, file)) === hash)
-    let scan = cache.kept(entry.file, reading, entry.text, valid)
-    if (scan === undefined) {
+    const other = scans.get(`${readingOf(otherSide(side))}\0${entry.file}`)
+    const shared = other !== undefined && valid(other) ? other : undefined
+    const fromCache = shared === undefined ? cache.kept(entry.file, reading, entry.text, valid) : undefined
+    let kept = shared ?? fromCache
+    if (kept === undefined) {
       const asked = new Map<string, boolean>()
       const deps = new Map<string, string>()
       const asking = { has: (specifier: string): boolean => { const answer = packages.has(specifier); asked.set(specifier, answer); return answer } }
       const source = sourceOf(entry)
-      const read = inPackage ? packageScan(source, asking) : { scan: scanSource(source.text, source.parseAs, { packages: asking, imported: importedFrom(entry.file, deps) }), parsed: true }
+      const read = inPackage ? packageScan(source, asking) : { scan: scanSource(source.text, source.parseAs, { packages: asking, imported: importedFrom(entry.file, deps), tree: treeOf(entry) }), parsed: true }
       if (read.parsed) parsed.push(entry.file)
-      scan = source.markup.length === 0 ? read.scan : { ...read.scan, uses: [...read.scan.uses, ...source.markup] }
-      cache.keep(entry.file, reading, entry.text, { scan, asked: [...asked], deps: [...deps] })
+      const scan = source.markup.length === 0 ? read.scan : { ...read.scan, uses: [...read.scan.uses, ...source.markup] }
+      kept = { scan, asked: [...asked], deps: [...deps] }
     }
-    scans.set(key, scan)
-    return scan
+    if (kept !== fromCache) cache.keep(entry.file, reading, entry.text, kept)
+    scans.set(key, kept)
+    return kept.scan
   }
 
   for (let at = 0; at < queue.length; at += 1) {
@@ -141,19 +168,26 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     const scan = scanOf(entry, side)
     const file = shown(entry.file)
     files.add(file)
-    for (const { notes: noted, ...scannedUse } of entry.markup === undefined ? scan.uses : [...scan.uses, ...entry.markup]) {
-      const use: Use = { ...scannedUse, file, own: entry.package === null, package: entry.package, role: entry.role }
-      uses.push(use)
-      if (noted !== undefined) notes.set(use, noted)
+    const done = given.get(entry.file) ?? new Set<FileScan>()
+    given.set(entry.file, done)
+    if (!done.has(scan)) {
+      done.add(scan)
+      for (const { notes: noted, ...scannedUse } of entry.markup === undefined ? scan.uses : [...scan.uses, ...entry.markup]) {
+        const use: Use = { ...scannedUse, file, own: entry.package === null, package: entry.package, role: entry.role }
+        uses.push(use)
+        if (noted !== undefined) notes.set(use, noted)
+      }
     }
+    if (entry.package === null && side === 'node') for (const { line } of scan.computed ?? []) computed.set(`${file}:${String(line)}`, { file, line })
     for (const found of scan.imports) {
-      const resolved = resolver.resolve(found.specifier, entry.file, { side, inPackage: entry.package !== null })
+      const resolved = resolver.resolve(found.specifier, entry.file, { side, inPackage: entry.package !== null, packages: withPackages })
       if (resolved.kind === 'own') queue.push({ file: resolved.file, role: entry.role, package: null })
-      else if (resolved.kind === 'package' && resolved.file !== null) queue.push({ file: resolved.file, role: entry.role, package: resolved.name })
+      else if (resolved.kind === 'package' && resolved.file !== null && withPackages) queue.push({ file: resolved.file, role: entry.role, package: resolved.name })
     }
   }
   cache.save()
   const order = (a: Use, b: Use): number => (a.file === b.file ? a.line - b.line || a.column - b.column : a.file < b.file ? -1 : 1)
   const named = (list: readonly string[]): string[] => [...new Set(list.map(shown))].sort()
-  return { uses: uses.sort(order), files: [...files].sort(), read: named(cache.read), parsed: named(parsed), notes }
+  const places = [...computed.values()].sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1))
+  return { uses: uses.sort(order), files: [...files].sort(), read: named(cache.read), parsed: parsed.map(shown).sort(), notes, computed: places }
 }

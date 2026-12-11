@@ -114,7 +114,7 @@ describe('start', () => {
     expect(lines.filter((line) => line.startsWith('Web3site ready'))).toEqual([atPort(ready.body, port)])
   }))
 
-  fails(`${at(report)} prints the support report of FreeTube's five calls, byte for byte, and then the ready line: none of them stops it`, async () => {
+  holds(`${at(report)} prints the support report of FreeTube's five calls, byte for byte, and then the ready line: none of them stops it`, async () => {
     const { text, port } = await startOutput(freetubeProject())
     expect(blockAfter(text, 'Node and Electron support').split('\n\n')[0]).toBe(report.body)
     expect(text).toContain(atPort(ready.body, port))
@@ -188,10 +188,10 @@ describe('apps with more parts', () => {
 describe('permissions', () => {
   const block = fence('json', '{\n  "capabilities"')
 
-  fails(`${at(page.headings.find((heading) => heading.text === 'Permissions') ?? block)} detection reads the main process and the preload as well as the page`, async () => {
+  holds(`${at(page.headings.find((heading) => heading.text === 'Permissions') ?? block)} detection reads the main process and the preload as well as the page`, async () => {
     const use = (_file: string, host: string): string => `import net from 'node:net'\nnet.connect(6667, '${host}')\n`
     const found = await detect(projectOf(writeFolder(electronSite({ 'main.js': use('main', 'main.example.com'), 'preload.js': use('preload', 'preload.example.com') }))))
-    expect(found.uses.filter((entry) => entry.module === 'net').map((entry) => `${entry.role}:${entry.file}`).sort()).toEqual(['main:main.js', 'preload:preload.js'])
+    expect(found.uses.filter((entry) => entry.module === 'net' && entry.member === 'connect').map((entry) => `${entry.role}:${entry.file}`).sort()).toEqual(['main:main.js', 'preload:preload.js'])
   })
 
   holds(`${at(block)} the capability the block declares is one the manifest schema accepts`, () => {

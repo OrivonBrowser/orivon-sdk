@@ -2,14 +2,17 @@
 // data for each framework of `frameworks.ts` and each name `orivon.json` takes says which files are entries: a page's
 // scripts (a page's inline script is read in place, the rest of the page blanked so its lines and columns stay the page's
 // own, and its `<webview>` tags are uses of their own), SvelteKit's routes, or the modules under Next's 'use client'
-// boundary (`page-modules.ts`). A framework whose entries are not read is named, with where the project names it.
+// boundary (`page-modules.ts`). A framework whose entries are not read is named, with where the project names it. An
+// Electron app (an `electron` block in orivon.json) starts from its main process, its preload and each of its processes,
+// each run as Node, and from the scripts of each page it lists, as the app's build has written them.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { readPage } from '../bundle/page-read.ts'
+import { layoutOf } from '../electron/app.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
 import type { Framework } from '../frameworks.ts'
 import { frameworkOf } from '../project.ts'
-import type { Project } from '../project.ts'
+import type { ElectronSettings, Project } from '../project.ts'
 import { clientModules, svelteKitModules } from './page-modules.ts'
 import type { ScannedUse } from './scan.ts'
 import type { Use } from './types.ts'
@@ -134,8 +137,22 @@ function siteFolder (project: Project): string | undefined {
   return folders.map((folder) => join(project.dir, folder)).find((dir) => existsSync(join(dir, 'index.html')))
 }
 
-/** The entries of `project`, by its framework's row; none for a framework whose entries are not read, which is then named. */
+/** The entries of an Electron app: main, the preload and each process, then every script of each page there is yet; `/` in a page's address is the site's root, the folder of the first page. */
+function electronEntries (project: Project, electron: ElectronSettings): Entry[] {
+  const at = (path: string): string => join(project.dir, path)
+  const source = (path: string, role: Use['role']): Entry[] => (existsSync(at(path)) ? [{ file: at(path), role, package: null }] : [])
+  const root = at(layoutOf(electron).folder)
+  return [
+    ...source(electron.main, 'main'),
+    ...(electron.preload === undefined ? [] : source(electron.preload, 'preload')),
+    ...(electron.processes ?? []).flatMap((path) => source(path, 'process')),
+    ...(typeof electron.page === 'string' ? [electron.page] : electron.page).map(at).filter((page) => existsSync(page)).flatMap((page) => pageEntries(page, root, false))
+  ]
+}
+
+/** The entries of `project`: an Electron app's, else by its framework's row; none for a framework whose entries are not read, which is then named. */
 export function entriesOf (project: Project): Entries {
+  if (project.settings.electron !== undefined) return { entries: electronEntries(project, project.settings.electron) }
   const id = entriesFrameworkOf(project)
   const rule = id === undefined ? null : ENTRY_RULES[id] ?? null
   if (rule === null) {

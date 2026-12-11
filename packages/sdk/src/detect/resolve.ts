@@ -12,8 +12,12 @@ import type { Resolved, Side } from './packages.ts'
 
 export type { Resolved, Side } from './packages.ts'
 
-/** How an import is read: on the side its code runs on (a page by default), and whether the importing file is a package's. */
-export interface ResolveHow { side?: Side, inPackage?: boolean }
+/**
+ * How an import is read: on the side its code runs on (a page by default), and whether the importing file is a package's.
+ * `packages: false` keeps to the project's own files: a bare name is one only by an alias of the project's, and nothing of
+ * a package, its package.json included, is read.
+ */
+export interface ResolveHow { side?: Side, inPackage?: boolean, packages?: boolean }
 
 export interface Resolver {
   resolve: (specifier: string, from: string, how?: ResolveHow) => Resolved
@@ -108,6 +112,10 @@ export function projectResolver (dir: string): Resolver {
       if (how.inPackage === true) return packages.resolveFrom(specifier, from, side)
       const bare = !specifier.startsWith('.') && !specifier.startsWith('/')
       const config = configFor(from)
+      if (how.packages === false && bare) {
+        const alias = ownAlias(specifier, from, config)
+        return alias === undefined ? { kind: 'missing' } : { kind: 'own', file: alias }
+      }
       const found = ts.resolveModuleName(specifier, from, config.options, ts.sys, config.cache).resolvedModule
       const inPackage = found !== undefined && (found.isExternalLibraryImport === true || NODE_MODULES.test(found.resolvedFileName))
       const file = found === undefined || inPackage ? undefined : runnable(found.resolvedFileName)
@@ -115,7 +123,7 @@ export function projectResolver (dir: string): Resolver {
       const alias = bare && !inPackage ? ownAlias(specifier, from, config) : undefined
       if (alias !== undefined) return { kind: 'own', file: alias }
       if (bare) return packages.resolveName(specifier, from, side)
-      if (inPackage) return packages.resolveFrom(specifier, from, side)
+      if (inPackage) return how.packages === false ? { kind: 'missing' } : packages.resolveFrom(specifier, from, side)
       const path = resolve(dirname(from), specifier)
       return isFile(path) ? { kind: 'own', file: path } : { kind: 'missing' }
     },

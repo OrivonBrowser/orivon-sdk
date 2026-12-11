@@ -42,8 +42,8 @@ export interface DetectionCache {
   hashOf (file: string, given?: string): string | undefined
   /** The text of `file`, read at most once a run. */
   textOf (file: string, given?: string): string
-  /** What the `reading` of `file` gave, when the file is as it was read and `valid` holds of what the reading depended on. */
-  kept (file: string, reading: string, given: string | undefined, valid: (kept: Kept) => boolean): FileScan | undefined
+  /** The `reading` of `file`, when the file is as it was read and `valid` holds of what the reading depended on. */
+  kept (file: string, reading: string, given: string | undefined, valid: (kept: Kept) => boolean): Kept | undefined
   keep (file: string, reading: string, given: string | undefined, kept: Kept): void
   /** The constants `file` exports, and the hash of the bytes they were read from. */
   exportsOf (file: string, read: (text: string) => ReadonlyMap<string, Literal>): { exports: ReadonlyMap<string, Literal>, hash: string }
@@ -149,7 +149,7 @@ export function openCache (folder: string | undefined, dir: string): DetectionCa
     kept (path, reading, given, valid) {
       if (hashOf(path, given) === undefined) return undefined
       const kept = fresh.get(keyOf(path))?.readings?.[reading]
-      return kept !== undefined && valid(kept) ? kept.scan : undefined
+      return kept !== undefined && valid(kept) ? kept : undefined
     },
     keep (path, reading, given, kept) {
       const hash = hashOf(path, given)

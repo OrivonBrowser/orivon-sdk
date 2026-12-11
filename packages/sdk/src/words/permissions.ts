@@ -43,6 +43,9 @@ export const WARN_WEBVIEW = 'the site is not in the code, so detection declares 
 /** A file the code writes, or sizes, with a size it sets. */
 export const WARN_QUOTA = 'a size is your decision, so detection asks for no set amount of disk space: to have one, add quotaBytes to capabilities.fs in orivon.json, such as 1073741824 for 1 GiB'
 
+/** A module that main, the preload or a process loads by a name the code computes as it runs. */
+export const WARN_COMPUTED_MODULE = 'the module\'s name is not in the code, so detection cannot see what it uses: add the permissions it needs to capabilities in orivon.json'
+
 /** A project on a framework whose entries detection does not read. */
 export const detectionReadNothing = (framework: string): string =>
   `detection does not read ${framework} projects yet, so it found no permission: the manifest's capabilities are the ones orivon.json declares`
