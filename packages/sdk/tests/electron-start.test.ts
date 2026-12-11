@@ -95,7 +95,8 @@ const STAMPING = {
     "fs.writeFileSync('dist/index.html', '<!doctype html>\\n<title>App</title>\\n<script src=\"plain.js\"></script>\\n')",
     "fs.writeFileSync('dist/plain.js', 'window.plain = true\\n')",
     "fs.writeFileSync('build.record', String(Date.now()))",
-    "if (fs.existsSync('slow')) setTimeout(() => undefined, 4000)",
+    "fs.writeFileSync('build.pid', String(process.pid))",
+    "if (fs.existsSync('slow')) setTimeout(() => undefined, 20000)",
     ''
   ].join('\n'),
   'main.js': readFileSync(join(TOY, 'main.js'), 'utf8')
@@ -120,17 +121,21 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter starts an app whose own comma
     }
   })
 
-  it('closes while the command runs for an edit: the command is ended, and the making it was part of says nothing more', async () => {
+  it('closes while the command runs for an edit: the command and what it started are ended, and the making it was part of says nothing more', async () => {
     const project = projectOf(STAMPING)
     const lines: string[] = []
     const runs = (): number => lines.filter((line) => line === words.buildRunning('node build.js')).length
     const running = await electronAdapter.start(contextOf(project, 'start', lines))
     writeFileSync(join(project.dir, 'slow'), '')
+    const first = readFileSync(join(project.dir, 'build.pid'), 'utf8')
     await until('the command to run again for the edit', () => runs() === 2)
+    await until('the process the command started to say which it is', () => readFileSync(join(project.dir, 'build.pid'), 'utf8') !== first)
+    const pid = Number(readFileSync(join(project.dir, 'build.pid'), 'utf8'))
     const said = lines.length
     const from = Date.now()
     await running.close()
-    expect(Date.now() - from, 'close does not wait for the command to end by itself').toBeLessThan(3000)
+    expect(Date.now() - from, 'close does not wait for the command to end by itself').toBeLessThan(5000)
+    expect(() => process.kill(pid, 0), 'the process the command started is gone').toThrow()
     await new Promise<void>((resolve) => { setTimeout(resolve, 300) })
     expect(lines.slice(said)).toEqual([])
   })

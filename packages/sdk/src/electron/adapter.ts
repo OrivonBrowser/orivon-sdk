@@ -4,7 +4,6 @@
 // (`assemble.ts`). `start` does the same into a folder of its own, serves it, and makes the app again after each edit, which
 // reloads the open pages. The folder the app's own command writes is read and never written: it belongs to the desktop build.
 import { spawn } from 'node:child_process'
-import type { ChildProcess } from 'node:child_process'
 import { statSync, watch } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
 import { join, sep } from 'node:path'
@@ -17,6 +16,8 @@ import type { Adapter, AdapterContext } from '../adapters/types.ts'
 import { ownBundler } from '../bundle/own-bundler.ts'
 import type { OwnBundler } from '../bundle/own-bundler.ts'
 import { commandEnv } from '../command-env.ts'
+import { startServer } from '../dev/server-process.ts'
+import type { ServerProcess } from '../dev/server-process.ts'
 import { countOf, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { ElectronSettings } from '../project.ts'
@@ -81,26 +82,46 @@ function appOf (ctx: AdapterContext, folder: string): App {
   // of `electron` of its own would talk to no one. Each reads the folder of its own file, as in a window of the app.
   const pages = pagesOf(ctx, join(project.dir, layout.folder), out, { shimModules: 'shared', dirname: 'source-folder', define: { 'process.env.NODE_ENV': '"production"' } })
   let bundler: Promise<OwnBundler> | undefined
-  let command: ChildProcess | undefined
+  let command: ServerProcess | undefined
   let commandEnded = 0
   let madeOnce = false
   let stopped = false
   /** Ends a making that `stop` overtook: nothing of it is said. */
   const unlessStopped = (): void => { if (stopped) throw new AdapterFailure([]) }
 
-  /** The app's own command, run as the developer would run it; why it did not succeed, or undefined when it did. */
-  const run = (text: string): Promise<string | undefined> => new Promise((done) => {
-    ctx.log(words.buildRunning(text))
+  /**
+   * The app's own command, started. Under `start` it is started as a dev server is, in a group of its own, so that `stop` ends
+   * everything it started. Under `build` it shares the terminal with this process, and an interrupt there reaches both.
+   */
+  const launch = (text: string): ServerProcess => {
+    if (ctx.mode === 'start') return startServer({ command: text, root: project.dir, env: process.env, output: 'inherit' })
     const child = spawn(text, { cwd: project.dir, env: commandEnv(project.dir, process.env), shell: true, stdio: 'inherit' })
-    command = child
-    const ended = (why: string | undefined): void => {
-      command = undefined
-      commandEnded = Date.now()
-      done(why)
+    return {
+      ended: new Promise((resolve) => {
+        child.once('error', (error) => { resolve({ failed: error.message }) })
+        child.once('exit', (code, signal) => { resolve(signal === null ? { code: code ?? 1 } : { signal }) })
+      }),
+      stop: () => {
+        child.kill()
+        return Promise.resolve()
+      }
     }
-    child.once('error', (error) => { ended(words.electronBuildNotStarted(text, error.message)) })
-    child.once('close', (code, signal) => { ended(signal !== null ? words.electronBuildSignal(text, signal) : code === 0 ? undefined : words.electronBuildFailed(text, code ?? 1)) })
-  })
+  }
+
+  /** The app's own command, run as the developer would run it; why it did not succeed, or undefined when it did. */
+  const run = async (text: string): Promise<string | undefined> => {
+    ctx.log(words.buildRunning(text))
+    const running = launch(text)
+    command = running
+    const ended = await running.ended
+    // What the command started and left behind ends with it.
+    await running.stop()
+    command = undefined
+    commandEnded = Date.now()
+    if ('failed' in ended) return words.electronBuildNotStarted(text, ended.failed)
+    if ('signal' in ended) return words.electronBuildSignal(text, ended.signal)
+    return ended.code === 0 ? undefined : words.electronBuildFailed(text, ended.code)
+  }
 
   async function make (): Promise<Made> {
     const before = [...layout.outside.map((page) => problem(words.PROJECT_FILE, words.electronPageOutside(page, layout.folder))), ...partsRefused(project, electron, ctx.shim)]
@@ -139,10 +160,10 @@ function appOf (ctx: AdapterContext, folder: string): App {
     make,
     stop () {
       stopped = true
-      command?.kill()
+      void command?.stop()
     },
     async close () {
-      command?.kill()
+      await command?.stop()
       const made = bundler
       bundler = undefined
       if (made !== undefined) await made.then((one) => one.close(), () => undefined)
