@@ -2,7 +2,7 @@
 // `electron` block, what `start` and `build` print and write for one, and `isOrivon`.
 import { join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
-import { brokenLinks, compilerIssues, orivonSdkExports, reportMemberRows, schemaIssues } from './docs-pages-checks.ts'
+import { brokenLinks, compilerIssues, orivonSdkExports, reportMemberRows, schemaIssues, withShim } from './docs-pages-checks.ts'
 import { electronSite, freetubeConfig, freetubeProject } from './docs-pages-fixtures.ts'
 import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, holds, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, writeFolder } from './docs-pages-support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
@@ -109,10 +109,10 @@ describe('start', () => {
   const ready = fence('text', 'Web3site ready')
   const report = fence('text', 'Node and Electron support')
 
-  fails(`${at(ready)} prints the ready line alone on its line`, async () => {
+  holds(`${at(ready)} prints the ready line alone on its line`, withShim('electron/boot', async () => {
     const { lines, port } = await startOutput(electronSite())
     expect(lines.filter((line) => line.startsWith('Web3site ready'))).toEqual([atPort(ready.body, port)])
-  })
+  }))
 
   fails(`${at(report)} prints the support report of FreeTube's five calls, byte for byte, and then the ready line: none of them stops it`, async () => {
     const { text, port } = await startOutput(freetubeProject())
@@ -127,15 +127,15 @@ describe('what build writes for an Electron app', () => {
   const heading = page.headings.find((candidate) => candidate.text === 'Build it')
   const place = heading === undefined ? at(page.fences[0] as { file: string, line: number }) : at(heading)
 
-  fails(`${place} \`build\` writes the Web3site into dist-orivon, beside the desktop build in dist, and exits 0`, async () => {
+  holds(`${place} \`build\` writes the Web3site into dist-orivon, beside the desktop build in dist, and exits 0`, withShim('electron/boot', async () => {
     const dir = writeFolder(electronSite())
     const run = await runCli(dir, ['build'])
     const tree = treeOf(dir)
     expect(run.code).toBe(0)
     expect(Object.keys(tree)).toEqual(expect.arrayContaining(['dist/index.html', 'dist-orivon/index.html']))
-  })
+  }))
 
-  fails(`${place} the build holds the boot script, the shared runtime, the main process and the preload, and the page's scripts are held until they have run`, async () => {
+  holds(`${place} the build holds the boot script, the shared runtime, the main process and the preload, and the page's scripts are held until they have run`, withShim('electron/boot', async () => {
     const dir = writeFolder(electronSite())
     await runCli(dir, ['build'])
     const out = Object.fromEntries(Object.entries(treeOf(dir)).filter(([path]) => path.startsWith('dist-orivon/')).map(([path, text]) => [path.slice('dist-orivon/'.length), text]))
@@ -144,16 +144,16 @@ describe('what build writes for an Electron app', () => {
     const index = (config['pages'] as { path: string }[])[0]?.path ?? ''
     expect(out[index]).toContain('type="orivon/held"')
     expect((out[index] ?? '').indexOf('orivon-electron/boot.')).toBeLessThan((out[index] ?? '').indexOf('orivon/held'))
-  })
+  }))
 
-  fails(`${place} an app without a preload leaves it out`, async () => {
+  holds(`${place} an app without a preload leaves it out`, withShim('electron/boot', async () => {
     const files = electronSite()
     const { 'preload.js': _preload, ...rest } = files
     const dir = writeFolder({ ...rest, 'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'dist/index.html', build: 'node build.js' } }) })
     await runCli(dir, ['build'])
     const out = Object.fromEntries(Object.entries(treeOf(dir)).filter(([path]) => path.startsWith('dist-orivon/')).map(([path, text]) => [path.slice('dist-orivon/'.length), text]))
     expect(bootConfigOf(out)['preload']).toBeNull()
-  })
+  }))
 })
 
 describe('apps with more parts', () => {
@@ -164,16 +164,19 @@ describe('apps with more parts', () => {
     return Object.fromEntries(Object.entries(treeOf(dir)).filter(([path]) => path.startsWith('dist-orivon/')).map(([path, text]) => [path.slice('dist-orivon/'.length), text]))
   }
 
-  fails(`${rowAt(more, 0)} the first page is the tab, and the others run hidden beside it`, async () => {
+  holds(`${rowAt(more, 0)} the first page is the tab, and the others run hidden beside it`, withShim('electron/boot', async () => {
     const out = await outOf(electronSite({ 'build.js': TWO_PAGES }, { page: ['dist/index.html', 'dist/hidden.html'] }))
-    expect(bootConfigOf(out)['pages']).toEqual([{ path: 'index.html', hidden: false }, { path: 'hidden.html', hidden: true }])
-  })
+    expect(bootConfigOf(out)['pages']).toEqual([{ path: 'index.html', hidden: false, require: false }, { path: 'hidden.html', hidden: true, require: false }])
+    for (const path of ['index.html', 'hidden.html']) expect(out[path], `${path} waits for the main process`).toContain('type="orivon/held"')
+  }))
 
-  fails(`${rowAt(more, 1)} each file of processes is bundled, and the boot configuration names where it went`, async () => {
+  holds(`${rowAt(more, 1)} each file of processes is bundled, and the boot configuration names where it went`, withShim('electron/boot', async () => {
     const out = await outOf(electronSite({ 'server.js': "console.log('server')\n" }, { processes: ['server.js'] }))
     expect(Object.keys(out).some((path) => /^orivon-electron\/process-0\.[0-9a-z]+\.js$/.test(path))).toBe(true)
-    expect((bootConfigOf(out)['processes'] as Record<string, string>)['server.js']).toMatch(/^orivon-electron\/process-0\./)
-  })
+    const placed = (bootConfigOf(out)['processes'] as Record<string, { url: string, format: string }>)['server.js']
+    expect(placed?.url).toMatch(/^orivon-electron\/process-0\./)
+    expect(out[placed?.url ?? ''], 'the configuration names a file the build wrote').toBeDefined()
+  }))
 
   fails(`${rowAt(more, 2)} the files of files are shipped with the Web3site, where the app looks for them`, async () => {
     const out = await outOf(electronSite({ 'migrations/001.sql': 'select 1;\n' }, { files: ['migrations'] }))

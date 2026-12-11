@@ -107,20 +107,20 @@ describe('what holds for Electron', () => {
   }))
 
   const reads = where(/^- \*\*A site that imports `electron`/)
-  fails(`${reads} a site that imports electron reads as Electron, with the version this table follows when the project installs none`, async () => {
+  holds(`${reads} a site that imports electron reads as Electron, with the version this table follows when the project installs none`, withShim('electron/boot', async () => {
     const config = await builtBoot(electronSite())
     expect(config['identity']).toMatchObject({ identify: true, electron: expect.stringMatching(/^44(\.|$)/) })
-  })
+  }))
 
-  fails(`${reads} the version is the one of the electron the project installs`, async () => {
+  holds(`${reads} the version is the one of the electron the project installs`, withShim('electron/boot', async () => {
     const config = await builtBoot(electronSite({ 'node_modules/electron/package.json': '{ "name": "electron", "version": "41.2.0" }\n' }))
     expect(config['identity']).toMatchObject({ electron: '41.2.0' })
-  })
+  }))
 
-  fails(`${where(/^- \*\*`identifyAsElectron: false`/)} identifyAsElectron false in orivon.json turns that off`, async () => {
+  holds(`${where(/^- \*\*`identifyAsElectron: false`/)} identifyAsElectron false in orivon.json turns that off`, withShim('electron/boot', async () => {
     const config = await builtBoot(electronSite({ 'orivon.json': JSON.stringify({ identifyAsElectron: false, electron: { main: 'main.js', preload: 'preload.js', page: 'dist/index.html', build: 'node build.js' } }) }))
     expect(config['identity']).toMatchObject({ identify: false })
-  })
+  }))
 })
 
 describe('the sections the page links to', () => {
