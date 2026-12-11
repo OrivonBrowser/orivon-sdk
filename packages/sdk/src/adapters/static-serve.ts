@@ -1,7 +1,8 @@
 // The server the static adapter runs for `start`: one loopback port over the folder the pages were made ready in, each request
 // answered by the rules an installed site is answered by (`src/preview/answer.ts`). A page goes out fitted as `build` fits it,
 // with one more tag: a script of the server's own that reloads the page when the server says the files changed, over a stream
-// of server-sent events. That script and what a fitted page moves into files are answered from memory and never written.
+// of server-sent events (`dev/proxy-reload.ts`). That script and what a fitted page moves into files are answered from memory and
+// never written.
 import { isUtf8 } from 'node:buffer'
 import { createReadStream } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
@@ -11,25 +12,12 @@ import type { AddressInfo } from 'node:net'
 import { pipeline } from 'node:stream'
 import { fitPage } from '../bundle/page.ts'
 import { walkSite } from '../bundle/walk.ts'
+import { RELOAD_CODE, RELOAD_EVENTS, RELOAD_SCRIPT, RELOAD_TAG, reloadStreams } from '../dev/proxy-reload.ts'
 import { requestRefusal } from '../host-guard.ts'
 import { answerRequest, holdSite } from '../preview/answer.ts'
 import type { Held } from '../preview/answer.ts'
 import * as words from '../words.ts'
 
-/** The script a served page loads to reload itself, and the stream it listens to: two addresses of the server's own, at the site's root. */
-export const RELOAD_SCRIPT = 'orivon-start/reload.js'
-const RELOAD_EVENTS = 'orivon-start/events'
-const RELOAD_TAG = `<script src="/${RELOAD_SCRIPT}"></script>`
-/** The first line the stream sends names what the page was made from; a later line that names something else means the files changed, or the server is another one. */
-const RELOAD_CODE = `(() => {
-  const events = new EventSource(new URL('events', document.currentScript.src))
-  let made
-  events.onmessage = (event) => {
-    if (made !== undefined && made !== event.data) location.reload()
-    made = event.data
-  }
-})()
-`
 const METHODS = ['GET', 'HEAD']
 const TEXT = 'text/plain; charset=utf-8'
 const SCRIPT = 'text/javascript; charset=utf-8'
@@ -85,19 +73,13 @@ const decoded = (text: string): string => {
 /** The path a page is fitted at, from the site's root, by the address it was asked at: `/a/b` is `a/b`, `/a/b/` is `a/b/index.html`. */
 const pagePathOf = (path: string): string => (path.endsWith('/') ? `${path}index.html` : path).replace(/^\/+/, '')
 
-/** One line of the stream: the name of what the pages are made from now. */
-const eventOf = (made: string): string => `data: ${made}\n\n`
-
 export async function servePages (options: ServeOptions): Promise<ServedPages> {
-  const started = Date.now().toString(36)
-  let passes = 0
   let held: Held | undefined
   /** What the pages answered since the last change moved into files, by the path each is asked at. */
   const moved = new Map<string, string>()
   /** What was said since the last change, so a page asked twice says its findings once. */
   const said = new Set<string>()
-  const streams = new Set<ServerResponse>()
-  const made = (): string => `${started}.${String(passes)}`
+  const streams = reloadStreams()
   const say = (line: string): void => {
     if (said.has(line)) return
     said.add(line)
@@ -135,14 +117,7 @@ export async function servePages (options: ServeOptions): Promise<ServedPages> {
     }
     const path = decoded(target.split(/[?#]/, 1)[0] ?? '')
     if (path === `/${RELOAD_EVENTS}`) {
-      res.writeHead(200, base('text/event-stream'))
-      if (head) {
-        res.end()
-        return
-      }
-      res.write(eventOf(made()))
-      streams.add(res)
-      res.on('close', () => { streams.delete(res) })
+      streams.open(res, head)
       return
     }
     const own = path === `/${RELOAD_SCRIPT}` ? RELOAD_CODE : moved.get(path)
@@ -202,11 +177,10 @@ export async function servePages (options: ServeOptions): Promise<ServedPages> {
       held = undefined
       moved.clear()
       said.clear()
-      passes += 1
-      for (const stream of streams) stream.write(eventOf(made()))
+      streams.changed()
     },
     close: () => new Promise((closed) => {
-      for (const stream of streams) stream.end()
+      streams.close()
       server.close(() => { closed() })
       server.closeAllConnections()
     })

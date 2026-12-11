@@ -9,10 +9,13 @@
 // is printed once, for a few lines of a page and a few pages, and only for a page that no page of another site started loading. No kind of
 // line is unbounded, the dev server's stops are said and counted apart for the developer's own requests and for the rest, and a request that a page
 // of another site started changes nothing the proxy says or knows of the dev server, and cannot push out the files the developer's pages named.
+// A project changes the pages it fits in one place, the page hook (`PageHook`): a fitted page goes out as the hook gives it back, and the files
+// the hook names are kept as the fitted page's are, for whoever asked, under the same bound.
 import { STATUS_CODES, createServer, request } from 'node:http'
 import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
 import type { LookupFunction } from 'node:net'
 import type { Duplex } from 'node:stream'
+import type { PageFile } from '../bundle/page.ts'
 import { warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { askerOf } from '../host-guard.ts'
@@ -26,6 +29,7 @@ import type { Refusal } from './proxy-guard.ts'
 import { sendBody } from './proxy-body.ts'
 import { MOST_UNREACHED, boundedLines, fileNamesShown, pageFindings, reachLines } from './proxy-log.ts'
 import { fittedHeaders, isPageRequest, passedHeaders, requestHeaders } from './proxy-headers.ts'
+import { RELOAD_EVENTS, reloadStreams } from './proxy-reload.ts'
 import { createStores } from './proxy-store.ts'
 import { codeOf, pipeUpgrade, refuseUpgrade } from './proxy-upgrade.ts'
 import type { Reach } from './proxy-upgrade.ts'
@@ -42,6 +46,28 @@ export interface DevProxyOptions {
   log?: (line: string) => void
   /** How the dev server's host is turned into addresses; this computer's own lookup, with the loopback of each family added for `localhost`, by default. */
   lookup?: LookupFunction
+  /** What changes each page the proxy fitted before it is sent; none by default. */
+  pages?: PageHook
+}
+
+/** A page as the hook gives it back. */
+export interface ChangedPage {
+  text: string
+  /** The files the page now names besides the ones fitting made, each with its path from the site's root. */
+  files: PageFile[]
+  /** What to say about the page, as the proxy says what fitting it found. */
+  findings: Finding[]
+}
+
+export interface PageHook {
+  /** The page at `path`, from the site's root, as the proxy fitted it: what to send in its place. Called for each whole HTML page the dev server answered. */
+  change (text: string, path: string): ChangedPage
+  /**
+   * Set by a hook whose pages change without an edit the dev server sees: calls `changed` each time they do, until the function it
+   * returns is called. The proxy then answers the reload stream (`RELOAD_EVENTS`, `proxy-reload.ts`) itself, for any page but one of
+   * another site, and sends each open stream the event that reloads its page.
+   */
+  watch?: (changed: () => void) => () => void
 }
 
 export interface DevProxy {
@@ -114,6 +140,9 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   /** The port the browser reaches the proxy at, known once it listens. */
   let ownPort = options.port
   const stores = createStores()
+  /** The reload stream of a hook whose pages change by themselves, and the way to stop hearing from it. */
+  const reloads = options.pages?.watch === undefined ? undefined : reloadStreams()
+  const unwatch = options.pages?.watch?.(() => { reloads?.changed() })
   /** The connections to the dev server that requests which can be repeated share; every other request has one of its own. */
   const pool = createPool()
   const piped = new Set<Duplex>()
@@ -139,6 +168,18 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
   /** What a request that a page of another site started reports of the dev server: nothing, so such a page cannot change what the proxy says of it, or holds it to be. */
   const quiet: Reach = { answered: () => undefined, failed: () => undefined }
   const reachFor = (asker: Asker): Reach => (asker === 'another' ? quiet : reaches[asker])
+
+  /** What the page hook gives back for a page the proxy fitted, with what fitting it made; the page as fitted, with why, when the hook throws. */
+  function changed (body: Buffer, files: readonly PageFile[], found: readonly Finding[], path: string): { body: Buffer, files: PageFile[], findings: Finding[] } {
+    const hook = options.pages
+    if (hook === undefined) return { body, files: [...files], findings: [...found] }
+    try {
+      const page = hook.change(body.toString('utf8'), path)
+      return { body: Buffer.from(page.text, 'utf8'), files: [...files, ...page.files], findings: [...found, ...page.findings] }
+    } catch (error) {
+      return { body, files: [...files], findings: [...found, warning(path, words.devProxyFitFailed(error instanceof Error ? error.message : String(error)))] }
+    }
+  }
 
   function answerManifest (req: IncomingMessage, res: ServerResponse): void {
     const head = req.method === 'HEAD'
@@ -263,9 +304,10 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
             res.end(received)
             return
           }
-          stores.keep(fitted.files, asker)
-          say(...fitted.findings.map((finding) => fileNamesShown(finding, fitted.files)))
-          if (writeHead(up, status, fittedHeaders(up.rawHeaders, fitted.body.length))) res.end(fitted.body)
+          const sent = changed(fitted.body, fitted.files, fitted.findings, pagePath)
+          stores.keep(sent.files, asker)
+          say(...sent.findings.map((finding) => fileNamesShown(finding, sent.files)))
+          if (writeHead(up, status, fittedHeaders(up.rawHeaders, sent.body.length))) res.end(sent.body)
         }).catch(fail)
       }
       up.on('data', hold)
@@ -341,6 +383,10 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
         answerManifest(req, res)
         return
       }
+      if (reading && reloads !== undefined && pathname === `/${RELOAD_EVENTS}` && askerOf(req.rawHeaders) !== 'another') {
+        reloads.open(res, req.method === 'HEAD')
+        return
+      }
       const path = decoded(pathname)
       const file = reading && path !== undefined ? stores.get(path.replace(/^\//, '')) : undefined
       if (file !== undefined) sendText(res, 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }, file, req.method === 'HEAD')
@@ -370,6 +416,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
       server.listen(options.port, '127.0.0.1', () => { server.off('error', fail); done() })
     })
   } catch (error) {
+    unwatch?.()
     pool.destroy()
     throw error
   }
@@ -380,6 +427,8 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     port: typeof address === 'object' && address !== null ? address.port : options.port,
     found: upstream.found,
     close: () => closing ??= new Promise<void>((done) => {
+      unwatch?.()
+      reloads?.close()
       for (const socket of piped) socket.destroy()
       pool.destroy()
       server.close(() => { done() })
