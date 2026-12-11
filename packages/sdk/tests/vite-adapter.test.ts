@@ -64,7 +64,7 @@ describe.skipIf(!existsSync(VITE))('the Vite adapter', () => {
     const project = viteProject({ ...FILES, 'src/main.js': "import cluster from 'node:cluster'\nconsole.log(cluster)\n" })
     const failed = await viteAdapter.build(contextOf(project, 'build', shim)).then(() => undefined, (error: unknown) => error)
     expect(failed).toBeInstanceOf(AdapterFailure)
-    expect((failed as AdapterFailure).findings).toEqual([problem('src/main.js', words.adaptersUnmapped('node:cluster'))])
+    expect((failed as AdapterFailure).findings).toEqual([problem('src/main.js:1', words.adaptersUnmapped('node:cluster'))])
   }, 60_000)
 
   it('serves the project from this computer alone, at the port Vite took, with the shim\'s file for a built-in', async () => {

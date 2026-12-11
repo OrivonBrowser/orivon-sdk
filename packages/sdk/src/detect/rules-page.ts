@@ -16,11 +16,12 @@ const SCHEME = /^[a-z][a-z0-9+.-]*$/
 const PAGE_SCHEMES = new Set(['http', 'https', 'data', 'blob', 'about'])
 const USER_MEDIA = new Set(['navigator.mediaDevices.getUserMedia', 'navigator.getUserMedia', 'navigator.webkitGetUserMedia'])
 
-const fsUse = (use: Use): boolean => use.own && FS.has(use.module)
+/** A use of fs that asks for it: in the project's own code its load, in a package a use of one of its functions, since a package often loads fs for code a page never runs. */
+const fsUse = (use: Use): boolean => FS.has(use.module) && (use.own || use.member !== null)
 
 /**
- * `fs` for each file of the project's own that loads it, except a file whose every use of it is a call on a path the person
- * picked in a dialog: the pick is the permission, for that file alone.
+ * `fs` for each file that asks for it, except a file whose every use of it is a call on a path the person picked in a dialog:
+ * the pick is the permission, for that file alone.
  */
 function readFs (uses: readonly Use[], notes: NotesOf): { use: Use, answer: Answer }[] {
   const byFile = new Map<string, Use[]>()

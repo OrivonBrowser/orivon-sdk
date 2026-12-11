@@ -1,7 +1,8 @@
 // The permissions a site's uses need: one rule for each row of the permission table of the Web3sites page, in its order,
 // and the reading of the uses through them. A permission is a row for each distinct value, at the first use that asks for
-// it, and the capabilities that declare the values; a use whose value the code does not write is a warning with its line,
-// unless orivon.json already declares that capability, which is then the developer's own answer.
+// it (the project's own before a package's), and the capabilities that declare the values; a use whose value the code does
+// not write is a warning with its line, once for each package where a package builds the address, unless orivon.json
+// already declares that capability, which is then the developer's own answer.
 import type { Capabilities } from '@orivon/contracts'
 import * as words from '../words.ts'
 import type { UseNotes } from './args.ts'
@@ -34,11 +35,18 @@ export const READS: Readonly<Record<string, string>> = {
   protocols: words.READS_PROTOCOLS
 }
 
-/** By file, then line, then column: the order rows and warnings are read and printed in. */
+/** By file, then line, then column: the order rows and warnings are printed in. */
 export function byPlace (a: { file: string, line: number, column?: number }, b: { file: string, line: number, column?: number }): number {
   if (a.file !== b.file) return a.file < b.file ? -1 : 1
   return a.line - b.line || (a.column ?? 0) - (b.column ?? 0)
 }
+
+/** The project's own uses before the packages', each by place: the order uses are read in, so a row names the project's own line where there is one. */
+const ownFirst = (a: Use, b: Use): number => Number(!a.own) - Number(!b.own) || byPlace(a, b)
+
+/** What makes a warning the same as one already given: its place, or for an address a package builds, the package. */
+const warningKey = (use: Use, kind: DetectionWarning['kind'], text: string): string =>
+  kind === 'built-address' && !use.own ? `${kind}\0package\0${use.package ?? ''}\0${text}` : `${kind}\0${use.file}\0${String(use.line)}\0${text}`
 
 /** Whether `capabilities` writes anything at the dotted `path`. */
 function declares (capabilities: unknown, path: string): boolean {
@@ -59,7 +67,7 @@ export interface PermissionsOptions {
 
 /** The permission rows, the capabilities that declare them and the warnings, from `uses`: a row for each distinct value, where it is first used. */
 export function permissionsOf (uses: readonly Use[], options: PermissionsOptions = {}): { rows: PermissionRow[], capabilities: Capabilities, warnings: DetectionWarning[] } {
-  const ordered = [...uses].sort(byPlace)
+  const ordered = [...uses].sort(ownFirst)
   const notes: NotesOf = (use) => options.notes?.get(use)
   const rows: PermissionRow[] = []
   const warnings: DetectionWarning[] = []
@@ -67,9 +75,9 @@ export function permissionsOf (uses: readonly Use[], options: PermissionsOptions
   let capabilities: Record<string, unknown> = {}
   for (const rule of PERMISSION_RULES) {
     const asked = new Map<string, Asked>()
-    for (const { use, answer } of rule.read(ordered, notes).sort((a, b) => byPlace(a.use, b.use))) {
+    for (const { use, answer } of rule.read(ordered, notes).sort((a, b) => ownFirst(a.use, b.use))) {
       if (isUnwritten(answer)) {
-        const key = `${answer.kind}\0${use.file}\0${String(use.line)}\0${answer.text}`
+        const key = warningKey(use, answer.kind, answer.text)
         if (!declares(options.declared, answer.path) && !seen.has(key)) warnings.push({ kind: answer.kind, text: answer.text, file: use.file, line: use.line })
         seen.add(key)
         continue

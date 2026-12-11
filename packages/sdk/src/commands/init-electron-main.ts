@@ -2,7 +2,7 @@
 // every file of the project it imports, for its ipcMain handlers, the pages its windows load and the preload each window
 // names (each as the paths the code writes out); and the preload with its imports, for the names it gives the page's window.
 import { readFileSync } from 'node:fs'
-import { relative, sep } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { crawl } from '../detect/crawl.ts'
 import { keyOf } from '../detect/fold.ts'
@@ -24,10 +24,13 @@ export interface MainRead {
 const HANDLERS = new Set(['ipcMain.handle', 'ipcMain.handleOnce', 'ipcMain.on', 'ipcMain.once', 'ipcMain.addListener'])
 const LOADS: Readonly<Record<string, 'file' | 'url'>> = { loadFile: 'file', loadURL: 'url' }
 
-/** The files reached from `file`, the entry of `role`, and the uses they hold: own code only. */
-function crawled (root: string, file: string, role: Use['role'], packages: ReadonlySet<string>): { files: string[], uses: Use[] } {
-  const { files, uses } = crawl([{ file, role, package: null }], { dir: root, resolver: projectResolver(root), packages })
-  return { files: [file, ...files.filter((one) => one !== file)], uses }
+const IN_PACKAGE = /(?:^|\/)node_modules\//
+
+/** The files reached from `file`, the entry of `role`, and the uses they hold: own code only, whatever the packages it imports hold. */
+function crawled (root: string, file: string, role: Use['role']): { files: string[], uses: Use[] } {
+  const { files, uses } = crawl([{ file, role, package: null }], { dir: root, resolver: projectResolver(root) })
+  const own = files.filter((one) => !IN_PACKAGE.test(one)).map((one) => join(root, one))
+  return { files: [file, ...own.filter((one) => one !== file)], uses: uses.filter((use) => use.own) }
 }
 
 /** Whether `property` is the `preload` of a `webPreferences` object. */
@@ -41,8 +44,8 @@ function isPreloadSetting (property: ts.Node): property is ts.PropertyAssignment
  * What main, at `main` (absolute), and the project's files it imports show: `dirnameOf` is the folder `__dirname` stands for
  * in a file of them when the app runs, which is the built file's folder when a bundler or tsc writes main elsewhere.
  */
-export function readMain (root: string, main: string, dirnameOf: (file: string) => string, packages: ReadonlySet<string>): MainRead {
-  const { files, uses } = crawled(root, main, 'main', packages)
+export function readMain (root: string, main: string, dirnameOf: (file: string) => string): MainRead {
+  const { files, uses } = crawled(root, main, 'main')
   const loads: MainRead['loads'] = []
   const preloads: MainRead['preloads'] = []
   for (const file of files) {
@@ -64,8 +67,8 @@ export function readMain (root: string, main: string, dirnameOf: (file: string) 
 }
 
 /** The names the preload at `preload` (absolute), and the project's files it imports, give the page's window through `contextBridge.exposeInMainWorld`. */
-export function exposedBy (root: string, preload: string, packages: ReadonlySet<string>): string[] {
-  const names = crawled(root, preload, 'preload', packages).uses
+export function exposedBy (root: string, preload: string): string[] {
+  const names = crawled(root, preload, 'preload').uses
     .filter((use) => use.module === 'electron' && use.member === 'contextBridge.exposeInMainWorld')
     .map((use) => use.args[0])
   return [...new Set(names.filter((name): name is string => typeof name === 'string'))]

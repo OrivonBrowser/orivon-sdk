@@ -1,64 +1,134 @@
-// The walk from a project's entries through what each file imports: every file is read once and scanned, its uses kept
-// with their place and role, and each import it loads followed when it is the project's own code. A component of Vue or
-// Svelte is read as its scripts in place, with its template's `<webview>` tags (`sfc.ts`). An import that leads
-// into a package is handed to `intoPackage`, which answers the files of the package to read as well: none, until
-// packages are read. A constant one module of the project imports from another is read from that module's exports.
-import { readFileSync } from 'node:fs'
+// The walk from a project's entries through every module each file loads by a written name: the project's own files, and
+// from them the files of the packages they import, each on the side its code runs on (a page's as a browser build takes
+// them, the main process's and the preload's as Node does). Each file is read once and its uses kept with their place and
+// role; a use in a package is not the project's own and names the package. A package's file is first read for what it
+// loads: one that loads no built-in and names none of the page's functions the rules read is not parsed, though what it
+// loads is followed. A component of Vue or Svelte is read as its scripts in place, with its template's `<webview>` tags
+// (`sfc.ts`). The cache (`cache.ts`) answers for a file that has not changed. A constant one module of the project imports
+// from another is read from that module's exports.
+import { realpathSync } from 'node:fs'
 import { extname, relative, sep } from 'node:path'
 import type { UseNotes } from './args.ts'
+import { fromKey, openCache } from './cache.ts'
+import type { DetectionCache, Kept } from './cache.ts'
 import type { Entry } from './entries.ts'
-import type { Resolver } from './resolve.ts'
-import { scanSource } from './scan.ts'
-import type { FileScan } from './scan.ts'
+import { loadsIn } from './loads.ts'
+import type { Resolver, Side } from './resolve.ts'
+import { moduleOf, scanSource } from './scan.ts'
+import type { FileScan, ScannedUse } from './scan.ts'
 import { componentCode, isComponent } from './sfc.ts'
 import { exportedConstants } from './source.ts'
 import type { Literal, Use } from './types.ts'
-
-/** An import the crawl met that leads into a package. */
-export interface PackageImport { name: string, file: string | null, from: Entry }
 
 export interface CrawlOptions {
   /** The project folder: a use's file is written from it. */
   dir: string
   resolver: Resolver
-  /** The packages the project depends on, which a bare name such as `buffer` then means. */
-  packages: ReadonlySet<string>
-  /** The files of a package that the crawl reads too. */
-  intoPackage?: (found: PackageImport) => readonly Entry[]
+  /** Whether a bare name of a built-in means a package where `importer` stands (`builtins.ts`); never, without one. */
+  builtins?: (specifier: string, importer: string, side: Side) => boolean
+  /** The folder the cache is kept in; with none, nothing is kept. */
+  cache?: string
 }
 
 export interface Crawled {
   /** Every use the files hold, by file, line and column. */
   uses: Use[]
-  /** Every file read. */
+  /** Every file the uses were taken from, from the project folder. */
   files: string[]
+  /** The files this run read, from the project folder: the ones the cache could not answer for. */
+  read: string[]
+  /** The files this run parsed, from the project folder. */
+  parsed: string[]
   /** What the scanner noted of the arguments of a use that do not fold, for the uses that have a note. */
   notes: ReadonlyMap<Use, UseNotes>
 }
 
 /** What a file must end with to be read as code. */
-const CODE = new Set(['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx'])
+const CODE = new Set(['.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.mts', '.cts'])
 const NODE_MODULES = /[\\/]node_modules[\\/]/
+/** What makes a package's file worth a parse beyond what it loads: a call of `fetch`, a `<webview>` tag, or a name of the page's other functions that a rule reads. */
+const PAGE_WORDS = /\bfetch\s*\(|<webview|UserMedia|DisplayMedia|orivon|Orivon/
 
-/** Every use the files reached from `entries` hold, by file, line and column, and every file read. */
+/** The side the code of `role` runs on. */
+export const sideOf = (role: Use['role']): Side => (role === 'page' ? 'browser' : 'node')
+
+/** What the scanner reads of a file: its text, the name it is parsed under (whose extension says how), and the uses its markup holds. */
+interface Source { text: string, parseAs: string, markup: ScannedUse[] }
+
+/** Whether `entry` is read as code: a text it carries, or a file whose extension is code's or a component's that is not a file of the project's own in node_modules. */
+const isCode = (entry: Entry): boolean =>
+  entry.text !== undefined || ((CODE.has(extname(entry.file).toLowerCase()) || isComponent(entry.file)) && !(entry.package === null && NODE_MODULES.test(entry.file)))
+
+function realOf (path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    return path
+  }
+}
+
+/** A package's file read for what it loads first, and parsed only when it loads a built-in or names one of the page's functions. */
+function packageScan (source: Source, packages: { has: (specifier: string) => boolean }): { scan: FileScan, parsed: boolean } {
+  const loads = loadsIn(source.text)
+  if (loads.some((load) => moduleOf(load.specifier, packages) !== undefined) || PAGE_WORDS.test(source.text)) return { scan: scanSource(source.text, source.parseAs, { packages }), parsed: true }
+  return { scan: { uses: [], imports: loads }, parsed: false }
+}
+
+/** Every use the files reached from `entries` hold, by file, line and column, and the files they were taken from. */
 export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawled {
-  const scanned = new Map<string, FileScan>()
-  const exports = new Map<string, ReadonlyMap<string, Literal>>()
+  const { dir, resolver } = options
+  const cache: DetectionCache = openCache(options.cache, dir)
+  const builtins = options.builtins ?? (() => false)
+  const realDir = realOf(dir)
+  const scans = new Map<string, FileScan>()
   const walked = new Set<string>()
+  const files = new Set<string>()
+  const parsed: string[] = []
   const uses: Use[] = []
   const notes = new Map<Use, UseNotes>()
   const queue = [...entries]
 
-  /** The constant `name` that the module `specifier` exports, when it is a module of the project and reads as code. */
-  const importedFrom = (from: string) => (specifier: string, name: string): Literal | undefined => {
-    const resolved = options.resolver.resolve(specifier, from)
+  /** `file` from the project folder, posix; a package's file is named by its real path, so it is written from the folder's. */
+  const shown = (file: string): string => relative(file.startsWith(`${realDir}${sep}`) && !file.startsWith(`${dir}${sep}`) ? realDir : dir, file).split(sep).join('/')
+
+  /** The constant `name` that the module `specifier` exports, when it is a module of the project and reads as code; `deps` keeps the file it was read from. */
+  const importedFrom = (from: string, deps: Map<string, string>) => (specifier: string, name: string): Literal | undefined => {
+    const resolved = resolver.resolve(specifier, from)
     if (resolved.kind !== 'own' || !CODE.has(extname(resolved.file).toLowerCase())) return undefined
-    let constants = exports.get(resolved.file)
-    if (constants === undefined) {
-      constants = exportedConstants(readFileSync(resolved.file, 'utf8'), resolved.file)
-      exports.set(resolved.file, constants)
+    const { exports, hash } = cache.exportsOf(resolved.file, (text) => exportedConstants(text, resolved.file))
+    deps.set(shown(resolved.file), hash)
+    return exports.get(name)
+  }
+
+  /** The one place a file's text is read and given to the scanner: an entry's own text, else the file's, a component's as its scripts in place with its template's tags. */
+  const sourceOf = (entry: Entry): Source => {
+    const text = cache.textOf(entry.file, entry.text)
+    return entry.text === undefined && isComponent(entry.file) ? componentCode(text, entry.file) : { text, parseAs: entry.file, markup: [] }
+  }
+
+  /** What `entry` uses and loads on `side`: from this run, from the cache, or read now. */
+  const scanOf = (entry: Entry, side: Side): FileScan => {
+    const inPackage = entry.package !== null
+    const reading = inPackage ? `${side} package` : side
+    const key = `${reading}\0${entry.file}`
+    const done = scans.get(key)
+    if (done !== undefined) return done
+    const packages = { has: (specifier: string): boolean => (inPackage && side === 'browser' && resolver.swapsName(specifier, entry.file)) || builtins(specifier, entry.file, side) }
+    const valid = (kept: Kept): boolean => kept.asked.every(([specifier, answer]) => packages.has(specifier) === answer) &&
+      kept.deps.every(([file, hash]) => cache.hashOf(fromKey(dir, file)) === hash)
+    let scan = cache.kept(entry.file, reading, entry.text, valid)
+    if (scan === undefined) {
+      const asked = new Map<string, boolean>()
+      const deps = new Map<string, string>()
+      const asking = { has: (specifier: string): boolean => { const answer = packages.has(specifier); asked.set(specifier, answer); return answer } }
+      const source = sourceOf(entry)
+      const read = inPackage ? packageScan(source, asking) : { scan: scanSource(source.text, source.parseAs, { packages: asking, imported: importedFrom(entry.file, deps) }), parsed: true }
+      if (read.parsed) parsed.push(entry.file)
+      scan = source.markup.length === 0 ? read.scan : { ...read.scan, uses: [...read.scan.uses, ...source.markup] }
+      cache.keep(entry.file, reading, entry.text, { scan, asked: [...asked], deps: [...deps] })
     }
-    return constants.get(name)
+    scans.set(key, scan)
+    return scan
   }
 
   for (let at = 0; at < queue.length; at += 1) {
@@ -66,27 +136,24 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     const key = `${entry.role}\0${entry.file}`
     if (walked.has(key)) continue
     walked.add(key)
-    if (entry.text === undefined && ((!CODE.has(extname(entry.file).toLowerCase()) && !isComponent(entry.file)) || (entry.package === null && NODE_MODULES.test(entry.file)))) continue
-    let scan = scanned.get(entry.file)
-    if (scan === undefined) {
-      const text = entry.text ?? readFileSync(entry.file, 'utf8')
-      const code = entry.text === undefined && isComponent(entry.file) ? componentCode(text, entry.file) : { text, parseAs: entry.file, markup: entry.markup ?? [] }
-      scan = scanSource(code.text, code.parseAs, { packages: options.packages, imported: importedFrom(entry.file) })
-      scan = code.markup.length === 0 ? scan : { ...scan, uses: [...scan.uses, ...code.markup] }
-      scanned.set(entry.file, scan)
-    }
-    const file = relative(options.dir, entry.file).split(sep).join('/')
-    for (const { notes: noted, ...scannedUse } of scan.uses) {
+    if (!isCode(entry)) continue
+    const side = sideOf(entry.role)
+    const scan = scanOf(entry, side)
+    const file = shown(entry.file)
+    files.add(file)
+    for (const { notes: noted, ...scannedUse } of entry.markup === undefined ? scan.uses : [...scan.uses, ...entry.markup]) {
       const use: Use = { ...scannedUse, file, own: entry.package === null, package: entry.package, role: entry.role }
       uses.push(use)
       if (noted !== undefined) notes.set(use, noted)
     }
     for (const found of scan.imports) {
-      const resolved = options.resolver.resolve(found.specifier, entry.file)
-      if (resolved.kind === 'own') queue.push({ file: resolved.file, role: entry.role, package: entry.package })
-      else if (resolved.kind === 'package') queue.push(...(options.intoPackage?.({ name: resolved.name, file: resolved.file, from: entry }) ?? []))
+      const resolved = resolver.resolve(found.specifier, entry.file, { side, inPackage: entry.package !== null })
+      if (resolved.kind === 'own') queue.push({ file: resolved.file, role: entry.role, package: null })
+      else if (resolved.kind === 'package' && resolved.file !== null) queue.push({ file: resolved.file, role: entry.role, package: resolved.name })
     }
   }
+  cache.save()
   const order = (a: Use, b: Use): number => (a.file === b.file ? a.line - b.line || a.column - b.column : a.file < b.file ? -1 : 1)
-  return { uses: uses.sort(order), files: [...scanned.keys()].sort(), notes }
+  const named = (list: readonly string[]): string[] => [...new Set(list.map(shown))].sort()
+  return { uses: uses.sort(order), files: [...files].sort(), read: named(cache.read), parsed: named(parsed), notes }
 }

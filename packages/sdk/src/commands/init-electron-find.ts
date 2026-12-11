@@ -2,7 +2,6 @@
 // (`init-electron-configs.ts`), the code of main and the preload (`init-electron-main.ts`) and the scripts
 // (`init-electron-scripts.ts`). It reads with TypeScript's parser, so `init-electron.ts` loads it only for an Electron app.
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import { isFields } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import { packageManagerOf, runScript } from '../project-scripts.ts'
 import { builtFrom, inProject, isFile, readConfigs } from './init-electron-configs.ts'
@@ -10,7 +9,6 @@ import type { Config } from './init-electron-configs.ts'
 import { exposedBy, readMain } from './init-electron-main.ts'
 import { namedConfigs, scriptsOf, scriptsReader } from './init-electron-scripts.ts'
 
-const DEPENDENCY_LISTS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']
 const HTML = /\.html?$/i
 
 /** What init found of an Electron app; a key it did not find is absent. */
@@ -28,8 +26,6 @@ export interface Found {
   build?: string
   start?: { command: string, address: string }
 }
-
-const packagesOf = (pkg: Fields): Set<string> => new Set(DEPENDENCY_LISTS.flatMap((list) => (isFields(pkg[list]) ? Object.keys(pkg[list]) : [])))
 
 /** The project-relative file a path a window or a preload setting names stands for: a `file://` address read as its path, a relative path from the app's folder. */
 function fileNamed (root: string, value: string, kind: 'file' | 'url'): string | undefined {
@@ -49,7 +45,6 @@ function fileNamed (root: string, value: string, kind: 'file' | 'url'): string |
 export function findElectron (root: string, pkg: Fields, files: readonly string[]): Found {
   const scripts = scriptsOf(pkg)
   const configs = readConfigs(root, files, namedConfigs(scripts))
-  const packages = packagesOf(pkg)
   const given = String(pkg['main']).trim()
   const named = inProject(root, given) ?? given
   const sourceOf = (path: string): string | undefined => builtFrom(configs, path)?.source ?? (isFile(join(root, path)) ? path : undefined)
@@ -63,7 +58,7 @@ export function findElectron (root: string, pkg: Fields, files: readonly string[
     const built = mainFrom.config.builtDirOf?.(inProject(root, file) ?? '')
     return built === undefined ? dirname(join(root, named)) : join(root, built)
   }
-  const read = readMain(root, join(root, mainPath), dirnameOf, packages)
+  const read = readMain(root, join(root, mainPath), dirnameOf)
   found.main = { path: mainPath, handlers: read.handlers }
   const builtAndSource = (path: string | undefined): { built: string, source: string } | undefined => {
     const source = path === undefined ? undefined : sourceOf(path)
@@ -71,7 +66,7 @@ export function findElectron (root: string, pkg: Fields, files: readonly string[
   }
   const setting = read.preloads.map((one) => ({ ...one, found: one.values.map((value) => builtAndSource(fileNamed(root, value, 'file'))).find((path) => path !== undefined) }))
   const preload = setting.find((one) => one.found !== undefined)?.found ?? (setting.length > 0 ? undefined : configs.flatMap((config) => config.entries).find((entry) => entry.preload))
-  if (preload !== undefined) found.preload = { path: preload.source, ...(preload.built === preload.source ? {} : { built: preload.built }), exposed: exposedBy(root, join(root, preload.source), packages) }
+  if (preload !== undefined) found.preload = { path: preload.source, ...(preload.built === preload.source ? {} : { built: preload.built }), exposed: exposedBy(root, join(root, preload.source)) }
   else if (setting[0] !== undefined) found.preloadUnread = { file: setting[0].file, line: setting[0].line }
   const loaded = read.loads.flatMap((load) => load.values.map((value) => fileNamed(root, value, load.kind))).find((path) => path !== undefined && HTML.test(path))
   return withPage(found, root, configs, scripts, pkg, files, loaded)

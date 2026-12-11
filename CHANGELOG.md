@@ -21,6 +21,16 @@ All notable changes to this repository are recorded here. The format follows
   options. A build for Node keeps Node's modules and gets the stand-in for `electron`. The SDK runs neither bundler: such a project names its commands in
   `orivon.json`. `build` reads the page scripts a project's own command wrote: a built-in still imported is a problem, one loaded by a call
   or a bundler's stand-in a warning, each naming the plugin line to add.
+- Detection reads the packages a site imports, from the project's own code into `node_modules`: each file as a browser build takes it (`exports`
+  and `imports` with the browser's conditions, the `browser` field's entry and swaps, `module`, `main`; Node's for an Electron app's main process
+  and preload), and a use in a package carries the package's name, file and line (`src/detect/packages.ts`, `crawl.ts`). A package's file is
+  parsed only when it loads a built-in or names a page function a rule reads. In a package `fs` is asked for where it is used, not where it is
+  loaded, an address it builds is one warning for the package and the permission, and a row names the project's own line where there is one.
+  What each file gave is kept in `.orivon/cache/detect.json` by its bytes, so a run reads no file that has not changed, and a cache another
+  build of the SDK wrote is not read (`src/detect/cache.ts`). A bare name of a built-in is the built-in unless the shim has no module for it and
+  a package of that name is installed, one rule for the Vite plugin and detection (`src/adapters/builtin-or-package.ts`); the Vite plugin names
+  the line that imports a built-in the shim has no module for. A tsconfig `paths` alias leads to a `.vue` or `.svelte` file, and SvelteKit's
+  `$lib` to `src/lib` before SvelteKit has written its tsconfig.
 - The tests of the five pages of the build section, one `it` for each promise a page makes, and `npm run docs:rows`, which prints how many rows each page has, how many still expect to fail, and which.
 - `orivon-sdk init` in a folder that holds no project writes a new Web3site in React on Vite, from the template `web3site-react` (TypeScript) or its
   JavaScript twin `web3site-react-js` (`--lang js`), which `npm run generate:templates` makes by taking the types out and `npm run check:templates`
