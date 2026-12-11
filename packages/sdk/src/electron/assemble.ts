@@ -21,6 +21,7 @@ import type { BootConfig } from './boot-config.ts'
 import { BUILT_FILE, bundleParts, hashed, partsRefused } from './bundles.ts'
 import type { AppParts, PartsResult } from './bundles.ts'
 import { identityOf } from './identity.ts'
+import { inflatePages } from './inflate.ts'
 import { holdPage, siteFile } from './page-hold.ts'
 
 export interface AssembleInput {
@@ -175,6 +176,7 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
     if (held.text !== text) writes.set(page.path, held.text)
   }
   if (findings.some((finding) => finding.level === 'problem')) return { problems: findings, inputs: made.inputs }
+  findings.push(...inflatePages({ project, folder: layout.folder, rawDir, inputs: made.inputs }))
 
   try {
     for (const [path, text] of writes) {
