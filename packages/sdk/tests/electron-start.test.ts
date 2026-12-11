@@ -8,7 +8,7 @@ import type { BootConfig } from '../src/electron/boot-config.ts'
 import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { SHIM_BOOTS, TOY, toyProject } from './electron-support.ts'
-import { contextOf } from './own-bundler-support.ts'
+import { contextOf, projectOf } from './own-bundler-support.ts'
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 
@@ -82,5 +82,56 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter starts, with a shim that has 
     expect((await fetch(`${upstream}/${before}`)).status).toBe(200)
     writeFileSync(join(project.dir, 'main.js'), readFileSync(join(TOY, 'main.js'), 'utf8'))
     await until('the app is made again once the file is mended', async () => bootOf(await text('/')) !== before)
+  })
+})
+
+/** An app whose own command writes its page into `dist/`, and beside it a file at the project's root each time it runs, as a compiler that keeps a record of its last run does. */
+const STAMPING = {
+  'package.json': JSON.stringify({ name: 'stamping-app', version: '1.0.0', main: 'main.js' }),
+  'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'dist/index.html', build: 'node build.js' } }),
+  'build.js': [
+    "const fs = require('node:fs')",
+    "fs.mkdirSync('dist', { recursive: true })",
+    "fs.writeFileSync('dist/index.html', '<!doctype html>\\n<title>App</title>\\n<script src=\"plain.js\"></script>\\n')",
+    "fs.writeFileSync('dist/plain.js', 'window.plain = true\\n')",
+    "fs.writeFileSync('build.record', String(Date.now()))",
+    "if (fs.existsSync('slow')) setTimeout(() => undefined, 4000)",
+    ''
+  ].join('\n'),
+  'main.js': readFileSync(join(TOY, 'main.js'), 'utf8')
+}
+
+describe.skipIf(!SHIM_BOOTS)('the electron adapter starts an app whose own command writes into the project', () => {
+  it('runs the command once for each edit: a file the command itself writes outside its pages is no edit', async () => {
+    const project = projectOf(STAMPING)
+    const lines: string[] = []
+    const runs = (): number => lines.filter((line) => line === words.buildRunning('node build.js')).length
+    const quiet = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 900) })
+    const running = await electronAdapter.start(contextOf(project, 'start', lines))
+    try {
+      await quiet()
+      expect(runs(), 'the command ran once to make the app, and its own file started no other run').toBe(1)
+      writeFileSync(join(project.dir, 'main.js'), `${STAMPING['main.js']}\nconsole.log('edited')\n`)
+      await until('the command to run again for the edit', () => runs() === 2)
+      await quiet()
+      expect(runs(), 'one run for the one edit').toBe(2)
+    } finally {
+      await running.close()
+    }
+  })
+
+  it('closes while the command runs for an edit: the command is ended, and the making it was part of says nothing more', async () => {
+    const project = projectOf(STAMPING)
+    const lines: string[] = []
+    const runs = (): number => lines.filter((line) => line === words.buildRunning('node build.js')).length
+    const running = await electronAdapter.start(contextOf(project, 'start', lines))
+    writeFileSync(join(project.dir, 'slow'), '')
+    await until('the command to run again for the edit', () => runs() === 2)
+    const said = lines.length
+    const from = Date.now()
+    await running.close()
+    expect(Date.now() - from, 'close does not wait for the command to end by itself').toBeLessThan(3000)
+    await new Promise<void>((resolve) => { setTimeout(resolve, 300) })
+    expect(lines.slice(said)).toEqual([])
   })
 })

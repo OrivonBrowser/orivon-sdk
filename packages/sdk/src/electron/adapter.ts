@@ -31,7 +31,7 @@ import { bundleParts, partsRefused } from './bundles.ts'
 const SERVED = 'start'
 /** How long after the last change of a file the app is made again: an editor that saves writes more than once. */
 const SETTLE_MS = 100
-/** How long after the app's own command ended a change of a file is still taken for the command's own, where it writes into the folder that is watched. */
+/** How long after the app's own command ended a change of a file is still taken for the command's own: the notice of a write comes after the write. */
 const OWN_WRITES_MS = 250
 /** The folders of a project whose files are no source of the app. */
 const UNWATCHED = ['node_modules', '.git', STATE_FOLDER]
@@ -48,10 +48,17 @@ interface App {
   electron: ElectronSettings
   layout: AppLayout
   pages: Pages
-  /** Whether a change of a file now is the app's own command writing, in a project where it writes into the folder that is watched. */
+  /**
+   * Whether a change of a file now is taken for the app's own command writing: while it runs, and just after. A command may write
+   * outside its pages too (a compiler's record of its last run), and a making that such a write started would start the next. A
+   * file the developer saves meanwhile is taken for the command's as well, and is read at the next edit.
+   */
   ownWrite (): boolean
   /** Makes the app in the folder: the command, the pages, the stage. Rejects with an `AdapterFailure` when the command fails or leaves no page. */
   make (): Promise<Made>
+  /** Ends the app's own command if it runs, and has a making that is under way end at its next step, with nothing to say. */
+  stop (): void
+  /** Lets go of the bundler and of the pages; for when no making is under way. */
   close (): Promise<void>
 }
 
@@ -77,6 +84,9 @@ function appOf (ctx: AdapterContext, folder: string): App {
   let command: ChildProcess | undefined
   let commandEnded = 0
   let madeOnce = false
+  let stopped = false
+  /** Ends a making that `stop` overtook: nothing of it is said. */
+  const unlessStopped = (): void => { if (stopped) throw new AdapterFailure([]) }
 
   /** The app's own command, run as the developer would run it; why it did not succeed, or undefined when it did. */
   const run = (text: string): Promise<string | undefined> => new Promise((done) => {
@@ -97,6 +107,7 @@ function appOf (ctx: AdapterContext, folder: string): App {
     if (before.length > 0) throw new AdapterFailure(before)
     if (electron.build !== undefined) {
       const failed = await run(electron.build)
+      unlessStopped()
       if (failed !== undefined) throw new AdapterFailure([problem(words.PROJECT_FILE, failed)])
     }
     const absent = layout.pages.filter((page) => !isFile(join(project.dir, layout.folder, page.path)))
@@ -106,14 +117,17 @@ function appOf (ctx: AdapterContext, folder: string): App {
       bundler = undefined
       throw error
     })
+    unlessStopped()
     const input = { project, electron, outDir: out, bundle, shim: ctx.shim }
     // The first pass over the pages empties the folder. From then on the parts are bundled before a page is touched, so when one
     // cannot be, the pages stay as the last making left them.
     const early = madeOnce ? await bundleParts(input) : undefined
     if (early !== undefined && early.parts === undefined) return { findings: early.findings, boot: undefined, changed: 0 }
+    unlessStopped()
     const passed = await pages.pass()
     madeOnce = true
-    const assembled = placeParts({ project, rawDir: out, dev: ctx.mode === 'start', shim: ctx.shim }, early ?? await bundleParts(input))
+    const parts = early ?? await bundleParts(input)
+    const assembled = placeParts({ project, rawDir: out, dev: ctx.mode === 'start', shim: ctx.shim }, parts)
     return { findings: [...passed.findings, ...assembled.problems], boot: assembled.boot, changed: passed.changed.length }
   }
 
@@ -121,8 +135,12 @@ function appOf (ctx: AdapterContext, folder: string): App {
     electron,
     layout,
     pages,
-    ownWrite: () => electron.build !== undefined && layout.folder === '' && (command !== undefined || Date.now() - commandEnded < OWN_WRITES_MS),
+    ownWrite: () => electron.build !== undefined && (command !== undefined || Date.now() - commandEnded < OWN_WRITES_MS),
     make,
+    stop () {
+      stopped = true
+      command?.kill()
+    },
     async close () {
       command?.kill()
       const made = bundler
@@ -211,10 +229,11 @@ export const electronAdapter: Adapter = {
         closed = true
         clearTimeout(timer)
         watcher?.close()
-        const closing = app.close()
+        // A making under way holds the bundler and the pages: it ends first, and then they are let go.
+        app.stop()
         await running
         await served.close()
-        await closing
+        await app.close()
       }
     }
   },
