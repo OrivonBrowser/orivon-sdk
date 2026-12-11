@@ -4,12 +4,14 @@
 // (`dev: true`); each page of the list the dev server answers is held behind that boot as the proxy sends it (`holdPage`, through
 // the proxy's page hook), and the boot and the bundles are answered from memory beside it. Whether a page calls `require` is read
 // from the dev server, as `build` reads it from the built page: such a page is given `require` by the boot, and the scripts the dev
-// server serves are not bundled again, so a call of `require` in them is answered by the runtime when it runs. An edit of a file a
-// bundle was made from bundles the parts again and reloads the open pages; any other edit is the dev server's, whose own hot reload
-// goes on. `electron.build` is not run: the pages are the dev server's.
-import { readFileSync, realpathSync, rmSync, watch } from 'node:fs'
+// server serves are not bundled again, so a call of `require` in them is answered by the runtime when it runs. The files the app
+// reads by path (`electron.files`) are packed as `build` packs them and named in the boot's config; the index, the parts and what a
+// bundle needs beside it (`sqlite3.wasm`) stay in the folder and are answered from there. An edit of a file a bundle was made from
+// bundles the parts again, an edit of a listed file packs the files again, and either reloads the open pages; any other edit is the
+// dev server's, whose own hot reload goes on. `electron.build` is not run: the pages are the dev server's.
+import { readFileSync, readdirSync, realpathSync, rmSync, watch } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import { join, posix, relative, resolve, sep } from 'node:path'
 import { AdapterFailure, failureFindings } from '../adapters/failure.ts'
 import { callsRequire } from '../adapters/static-scan.ts'
 import type { Adapter, AdapterContext } from '../adapters/types.ts'
@@ -22,6 +24,7 @@ import type { OwnBundler } from '../bundle/own-bundler.ts'
 import type { Ended } from '../dev/server-process.ts'
 import type { PageHook } from '../dev/proxy.ts'
 import { RELOAD_CODE, RELOAD_SCRIPT, RELOAD_TAG } from '../dev/proxy-reload.ts'
+import type { DiskFile } from '../dev/proxy-store.ts'
 import { NOTICE_MS } from '../dev/wait.ts'
 import { countOf, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -31,9 +34,11 @@ import * as words from '../words.ts'
 import { ELECTRON_FOLDER, layoutOf } from './app.ts'
 import type { AppLayout } from './app.ts'
 import { bootScript } from './assemble.ts'
-import { bundleParts, partsRefused } from './bundles.ts'
+import { BUILT_FILE, bundleParts, partsRefused } from './bundles.ts'
 import type { AppParts } from './bundles.ts'
 import { reached, startDevServer } from './dev-server.ts'
+import { packFiles } from './files-pack.ts'
+import type { PackedFiles } from './files-pack.ts'
 import { holdPage } from './page-hold.ts'
 
 /** How long after the last change of a file the parts are bundled again: an editor that saves writes more than once. */
@@ -45,7 +50,13 @@ const RELOAD_FILE: PageFile = { path: RELOAD_SCRIPT, text: RELOAD_CODE }
 /** What one making leaves for the pages: the boot they are held behind, and every file the proxy answers beside them. */
 interface Made {
   boot: string
+  /** The boot and the scripts it loads, held in memory. */
   files: PageFile[]
+  /** What stays in the folder: the index and the parts of the packed files, and what a bundle needs beside it. */
+  disk: DiskFile[]
+  /** The scripts and the index of the packed files, by name: what tells a making that changed the one from a making that changed the other. */
+  scripts: string
+  index: string | undefined
 }
 
 type Started = Awaited<ReturnType<Adapter['start']>>
@@ -140,26 +151,50 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
   let bundler: Promise<OwnBundler> | undefined
   /** The source files the last makings read: an edit of one of them makes the app again. */
   let inputs = new Set<string>()
+  /** How many edits of a listed file were seen, the packing of the files as they were at one count of them, and that count: packing reads every listed file, so it is done again only after such an edit. */
+  let edits = 0
+  let packed: PackedFiles | undefined
+  let packedAt = -1
+  const entries = (electron.files ?? []).map((entry) => posix.normalize(entry).replace(/\/+$/, ''))
+  const written = [project.outDir, project.stateDir].map((folder) => relative(project.dir, folder).split(sep).join('/'))
+  /** Whether `name`, from the project's folder, is a file `electron.files` lists: an entry or below one, and in no folder the SDK writes. */
+  const isListed = (name: string): boolean =>
+    !written.some((folder) => name === folder || name.startsWith(`${folder}/`)) && entries.some((entry) => entry === '.' || name === entry || name.startsWith(`${entry}/`))
 
-  /** The parts bundled, the pages read from the dev server at `upstream`, and the boot made; nothing for the pages when there is a problem. */
+  /**
+   * The parts bundled, the pages read from the dev server at `upstream`, the listed files packed, and the boot made; nothing for the
+   * pages when there is a problem, and nothing of the making before is removed then. A making that succeeds removes the scripts and the
+   * packed files of the one before, as `build` does (`BUILT_FILE`).
+   */
   async function make (upstream: string): Promise<{ made?: Made, findings: Finding[] }> {
     bundler ??= ownBundler(project, shim)
     const bundle = await bundler.catch((error: unknown) => {
       bundler = undefined
       throw error
     })
-    rmSync(join(out, ELECTRON_FOLDER), { recursive: true, force: true })
     const parts = await bundleParts({ project, electron, outDir: out, bundle, shim })
     inputs = new Set([...inputs, ...parts.inputs.map(real)])
     if (parts.parts === undefined) return { findings: parts.findings }
     const read = await readPages(upstream, layout)
-    const findings = [...parts.findings, ...read.findings]
-    if (countOf(read.findings, 'problem') > 0) return { findings }
-    // The files of `electron.files` are packed by `build` alone: an app served by its own dev server starts without them.
-    const boot = bootScript({ project, rawDir: out, dev: true, shim }, layout, parts.parts, null, read.requires)
-    const files = [boot, ...partFiles(parts.parts).map((path) => ({ path, text: readFileSync(join(out, path), 'utf8') }))]
+    const seen = edits
+    if (packed === undefined || packedAt !== seen) packed = packFiles(project, out)
+    packedAt = seen
+    const { files: index, written: kept, findings: said } = packed
+    const findings = [...parts.findings, ...read.findings, ...said]
+    if (countOf(said, 'problem') > 0) packed = undefined
+    if (countOf(findings, 'problem') > 0) return { findings }
+    const boot = bootScript({ project, rawDir: out, dev: true, shim }, layout, parts.parts, index, read.requires)
+    const scripts = partFiles(parts.parts)
+    const files = [boot, ...scripts.map((path) => ({ path, text: readFileSync(join(out, path), 'utf8') }))]
+    const disk: DiskFile[] = []
+    for (const entry of readdirSync(join(out, ELECTRON_FOLDER), { withFileTypes: true })) {
+      const path = `${ELECTRON_FOLDER}/${entry.name}`
+      if (!entry.isFile() || scripts.includes(path)) continue
+      if (BUILT_FILE.test(entry.name) && !kept.includes(path)) rmSync(join(out, path), { force: true })
+      else disk.push({ path, file: join(out, path) })
+    }
     inputs = new Set(parts.inputs.map(real))
-    return { made: { boot: boot.path, files }, findings }
+    return { made: { boot: boot.path, files, disk, scripts: scripts.join(' '), index: index?.index }, findings }
   }
 
   const server = startDevServer(command, project.dir, process.env)
@@ -172,6 +207,8 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
   ctx.log(words.buildRunning(command))
   let current: Made | undefined
   let upstream: string
+  /** The findings of the last making, as lines: one that is still there after an edit is not said again. */
+  let said = new Set<string>()
   try {
     const interrupted = interrupts()
     const found = await reached(server, interrupted.signal, (address) => { ctx.log(words.electronStartWaiting(command, address)) }, NOTICE_MS).finally(() => { interrupted.release() })
@@ -182,6 +219,7 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     const first = await make(upstream)
     if (first.made === undefined) throw new AdapterFailure(first.findings)
     for (const finding of first.findings) ctx.log(words.findingLine(finding))
+    said = new Set(first.findings.map((finding) => words.findingLine(finding)))
     current = first.made
   } catch (error) {
     await letGo()
@@ -195,8 +233,6 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
   })
 
   const listeners = new Set<() => void>()
-  /** The findings of the last making, as lines: one that is still there after an edit is not said again. */
-  let said = new Set<string>()
   const say = (findings: readonly Finding[]): void => {
     const lines = findings.map((finding) => words.findingLine(finding))
     for (const line of new Set(lines)) if (!said.has(line)) ctx.log(line)
@@ -213,8 +249,9 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
         if (closed) return
         say(next.findings)
         if (next.made !== undefined && next.made.boot !== current?.boot) {
+          const filesAlone = next.made.scripts === current?.scripts && next.made.index !== current.index
           current = next.made
-          ctx.log(words.electronStartChanged)
+          ctx.log(filesAlone ? words.electronStartFilesChanged : words.electronStartChanged)
           for (const listener of listeners) listener()
         }
       } catch (error) {
@@ -234,7 +271,11 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
   }
   let watcher: FSWatcher | undefined
   try {
-    watcher = watch(project.dir, { recursive: true }, (_event, name) => { if (name === null || inputs.has(join(root, name.split('/').join(sep)))) edited() })
+    watcher = watch(project.dir, { recursive: true }, (_event, name) => {
+      const listed = entries.length > 0 && (name === null || isListed(name.split(sep).join('/')))
+      if (listed) edits += 1
+      if (name === null || listed || inputs.has(join(root, name.split('/').join(sep)))) edited()
+    })
     watcher.on('error', (error) => { ctx.log(words.electronWatchFailed(project.dir, error.message)) })
   } catch (error) {
     ctx.log(words.electronWatchFailed(project.dir, (error as Error).message))
@@ -247,7 +288,7 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
       const held = holdPage(text, path, made.boot)
       if (countOf(held.findings, 'problem') > 0) return { text, files: [], findings: held.findings }
       const reloading = fitPage(held.text, path, { form: 'relative', aheadOfCode: RELOAD_TAG, placedScript: RELOAD_SCRIPT })
-      return { text: reloading.text, files: [...held.files, ...reloading.files, RELOAD_FILE, ...made.files], findings: [...held.findings, ...reloading.findings] }
+      return { text: reloading.text, files: [...held.files, ...reloading.files, RELOAD_FILE, ...made.files], findings: [...held.findings, ...reloading.findings], disk: made.disk }
     },
     watch (changed) {
       listeners.add(changed)

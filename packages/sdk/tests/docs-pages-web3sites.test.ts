@@ -197,6 +197,19 @@ describe('what init, start and build do', () => {
     expect(JSON.parse(answer.text)).toMatchObject({ capabilities: { net: { tcp: { listen: { local: ['8080'] } } } } })
   })
 
+  holds(`${at(heading('Permissions'))} Orivon reads the manifest before any of your code runs: the page \`start\` serves for the first example names the manifest and waits for the grant ahead of every script of the site`, async () => {
+    const answer = await servedAt(react(), '/')
+    expect(answer.status).toBe(200)
+    const tags = [...answer.text.matchAll(/<(?:script|link)\b[^>]*>/g)].map((found) => found[0])
+    const link = tags.findIndex((tag) => tag.startsWith('<link rel="orivon-manifest"'))
+    const gate = tags.findIndex((tag) => /^<script src="[^"]*orivon-gate\/gate\.js"[^>]* data-wait="grant"/.test(tag))
+    const own = tags.map((tag, index) => ({ tag, index })).filter(({ tag }) => tag.startsWith('<script') && !/orivon-gate\/|orivon-start\/wait\//.test(tag))
+    expect(link, 'the link Orivon finds the manifest by').toBeGreaterThan(-1)
+    expect(gate, 'the tag that holds the page in Orivon until the person has answered').toBeGreaterThan(link)
+    expect(own.length).toBeGreaterThan(0)
+    for (const script of own) expect(script.index, script.tag).toBeGreaterThan(gate)
+  })
+
   fails(`${at(heading('Your first Web3site'))} \`build\` compiles the site into dist, with the permissions manifest and the hash tree of its files`, async () => {
     const dir = writeFolder(react())
     const run = await runCli(dir, ['build'])

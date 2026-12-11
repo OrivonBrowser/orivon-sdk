@@ -3,6 +3,8 @@
 // something else, after a change or from another server, reloads the page. The static adapter's server answers the stream for the
 // pages it serves (`adapters/static-serve.ts`); the proxy answers it for a page hook whose pages change without an edit the dev
 // server sees (`proxy.ts`). Both are on loopback, and the stream holds a connection open, so the streams open at once are counted.
+// A page of a site that waits for its permissions loads the same script at a second address, ahead of the visitor page's tags, so it
+// runs while the page is held; the stream beside that address is the proxy's, and tells the page when what the site asks for changed.
 import type { ServerResponse } from 'node:http'
 
 /** The script a served page loads to reload itself, and the stream it listens to: two addresses at the site's root. */
@@ -18,6 +20,14 @@ export const RELOAD_CODE = `(() => {
   }
 })()
 `
+
+/**
+ * The script and the stream of a page that waits for its permissions. The script is `RELOAD_CODE`, which listens to the `events` beside
+ * its own address, so this stream is told apart from the one of the pages' own changes.
+ */
+export const WAIT_SCRIPT = 'orivon-start/wait/reload.js'
+export const WAIT_EVENTS = 'orivon-start/wait/events'
+export const WAIT_TAG = `<script src="/${WAIT_SCRIPT}"></script>`
 
 /** More than the tabs a developer keeps open on one site; a stream asked past it is refused, and its page does not reload. */
 export const MOST_STREAMS = 64
