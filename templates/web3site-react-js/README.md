@@ -13,7 +13,7 @@ never the twin, and `npm run check:templates` fails on a twin that is not what i
 | `src/main.tsx` | Mounts the app in Strict Mode behind a hash router (`createHashRouter`), so a route opens the same way in Orivon, on a static host and through a gateway |
 | `src/App.tsx` | The page's component, which a developer replaces with their own: a clock whose effect closes, in its cleanup, the timer it opens |
 | `vite.config.ts` | Vite with the React plugin, and no other setting |
-| `tsconfig.json` | Strict TypeScript for the page, with Node's types (a component may import `node:http`) and Vite's |
+| `tsconfig.json` | Strict TypeScript for the page, with Node's types (a component may import `node:http`), Vite's, and orivon-sdk's (`orivon-sdk/globals` in `types`), so the global `orivon` is typed in every file with nothing imported. `types` is where the project names the types no file imports, as it names Vite's |
 | `orivon.json` | `{"framework": "react"}`, the one setting that is not a default |
 | `package.json` | Merged into the folder's own: init adds each script and dependency the file lacks, keeps every key it already has, and says what it added; it adds `orivon-sdk` too, at its own version, when no dependency list names it |
 | `.gitignore` | `node_modules/`, `dist/` and `.orivon/`, added to the folder's own when it has one |

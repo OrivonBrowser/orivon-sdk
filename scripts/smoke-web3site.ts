@@ -3,7 +3,9 @@
 // `orivon-sdk init --yes`, which writes the project and installs it from the template's frozen lock (`smoke.lock.json`, so the
 // same packages build the same bytes), then `build`, `check` and `pack`, whose CID the template freezes. Then the page's first
 // example, as the synced page holds it for the template's framework and language, goes into the page file: the framework's own
-// type check reads it, `build` builds it, and detection finds the server it starts. A template whose build id
+// type check reads it, `build` builds it, and detection finds the server it starts. Before it, in a template written in TypeScript,
+// the first example of the Orivon functions page goes there with no import, and the type check must read `orivon` as orivon-sdk
+// types it (`smoke-types.ts`). A template whose build id
 // is the commit (Next.js) gets one first, the same one every time. A template that holds a desktop shell (`desktop/`) then
 // takes it, with the first example still its page: `init --desktop` in the project just built, then `build`, `check` and `pack`
 // again. The page must be one build in both places, and the site must still declare the port the example listens on. Nothing
@@ -17,6 +19,7 @@ import { pathToFileURL } from 'node:url'
 import { SDK_VERSION } from '../packages/sdk/src/version.ts'
 import { readPageFrom } from './docs-page-extract.ts'
 import { REPO_ROOT } from './lib.ts'
+import { GLOBALS_EXPORT, orivonProblems, typeCheck } from './smoke-types.ts'
 
 const CLI = join(REPO_ROOT, 'packages', 'sdk', 'src', 'cli.ts')
 export const LOCK_FILE = 'smoke.lock.json'
@@ -26,7 +29,7 @@ const STAND_IN = 'orivon-sdk'
 /** What `npm install` is told: the cache first, and no audit, funding note or update check, which reach the network. */
 const NPM_QUIET = { npm_config_prefer_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false', npm_config_update_notifier: 'false' }
 /** What a template's configuration imports from the package, answered by the stand-in from this repository's sources. */
-const STAND_IN_EXPORTS = { './next': './next.js', './vite': './vite.js', './package.json': './package.json' }
+const STAND_IN_EXPORTS = { './next': './next.js', './vite': './vite.js', ...GLOBALS_EXPORT, './package.json': './package.json' }
 const WITH_ORIVON = join(REPO_ROOT, 'packages', 'sdk', 'src', 'adapters', 'next.ts')
 const VITE_PLUGIN = join(REPO_ROOT, 'packages', 'sdk', 'src', 'adapters', 'vite.ts')
 const WITH_ORIVON_TYPES = 'export declare function withOrivon<Config extends object> (config: Config, options?: { shim?: string, project?: string }): Config\n'
@@ -57,12 +60,6 @@ const FIRST_EXAMPLE_LISTENS = { permission: 'net.tcp.listen.local 8080', line: '
 /** The local ports a manifest's capabilities declare a listener on, as text; what the first example's are. */
 const listensOn = (capabilities: unknown): string | undefined => JSON.stringify((capabilities as { net?: { tcp?: { listen?: { local?: string[] } } } } | undefined)?.net?.tcp?.listen?.local)
 const FIRST_EXAMPLE_PORTS = '["8080"]'
-/** The type check a framework's project runs on its own files, from its `node_modules`: `tsc` reads no `.vue` or `.svelte` file. */
-const TYPE_CHECK: Readonly<Record<string, readonly string[]>> = {
-  vue: ['vue-tsc/bin/vue-tsc.js', '--noEmit', '-p', '.'],
-  svelte: ['svelte-check/bin/svelte-check', '--tsconfig', './tsconfig.json', '--fail-on-warnings']
-}
-const TSC = ['typescript/bin/tsc', '--noEmit', '-p', '.']
 
 /** The first example in `framework` and `lang` as the synced page has it: a framework the page shows in TypeScript alone takes that one for JavaScript too. */
 export async function firstExampleOf (framework: string, lang: string): Promise<string | undefined> {
@@ -130,11 +127,8 @@ async function firstExample (project: string, meta: Meta): Promise<string[]> {
   if (example === undefined) return [`the Web3sites page holds no first example for ${meta.framework}`]
   writeFileSync(join(project, meta.page), `${example}\n`)
   const problems: string[] = []
-  if (meta.lang === 'ts') {
-    const [checker = '', ...flags] = TYPE_CHECK[meta.framework] ?? TSC
-    const checked = spawnSync(process.execPath, [join(project, 'node_modules', checker), ...flags], { cwd: project, encoding: 'utf8', env: shellEnv() })
-    if (checked.status !== 0) problems.push(`${checker.split('/')[0] as string} of the first example in ${meta.page} ended with exit ${String(checked.status)}: ${`${checked.stdout}${checked.stderr}`.trim().split('\n').slice(-6).join(' | ')}`)
-  }
+  const failed = meta.lang === 'ts' ? typeCheck(project, meta.framework, shellEnv()) : undefined
+  if (failed !== undefined) problems.push(`the first example in ${meta.page}: ${failed}`)
   const built = build(project)
   if (built !== undefined) problems.push(`with the first example in ${meta.page}: ${built}`)
   const { loadProject, detect, composeManifest } = await detecting()
@@ -268,6 +262,7 @@ export async function smokeWeb3site (name: string, lock = false): Promise<Web3si
     const at = meta.lang === 'js' && name.endsWith('-js') ? `as smoke.jsCid in templates/${name.slice(0, -3)}/template.json, then run npm run generate:templates` : `in templates/${name}/template.json`
     if (meta.cid === undefined) problems.push(`templates/${name}/template.json holds no smoke.cid: freeze ${packed.cid} ${at}`)
     else if (meta.cid !== packed.cid) problems.push(`the built site packs to ${packed.cid} and templates/${name}/template.json freezes ${meta.cid}: if the template, its lock or build changed on purpose, freeze the new CID ${at}`)
+    if (meta.lang === 'ts') problems.push(...await orivonProblems(project, meta.framework, meta.page, join(parent, STAND_IN), shellEnv()))
     problems.push(...await firstExample(project, meta))
     if (problems.length === 0 && existsSync(join(REPO_ROOT, 'templates', name, SHELL_FOLDER))) {
       problems.push(...desktop(project))
