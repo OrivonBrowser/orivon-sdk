@@ -568,6 +568,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- An ES module the SDK's own bundler writes that holds the SQLite engine waits for the engine before the code it was made from runs: the entry
+  is bundled behind a module that imports the shim's `sqlite/ready` first and passes on what the entry exports (a CommonJS file's
+  `module.exports` as the default, an ES module's names and its default). So the first statement of an Electron app's process, or of a page's
+  module script, may open a database, in a CommonJS file the app's own build wrote as in an ES module, and in a process another one loads by its
+  path (`own-bundler-engine.test.ts`, `electron-process-engine.test.ts`).
 - The site of an Electron app no longer carries the code of its desktop side as plain files: what `electron.main`, `preload` and `processes`
   name, the project's own files they import (as detection's crawl reads them) and the file the `main` of `package.json` names are left out of
   the folder of its pages under `build` and `start`, unless a page names one, a script the site ships imports one, or a page, style sheet or

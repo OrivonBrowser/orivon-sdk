@@ -1,11 +1,12 @@
 // The SDK's own bundler: turns a page's, a main process's, a preload's or a process's source into scripts that run in a tab, with
 // the shim's modules bundled in or shared with one runtime that the boot loads. It is esbuild with the shim's own plugin, which
 // resolves Node's modules and `electron`; what this file adds is the choice of esbuild, names in the bundle that do not depend on
-// where it was built, the file name that carries the bundle's hash, and every refusal as a finding.
+// where it was built, the file name that carries the bundle's hash, the wait for the SQLite engine ahead of an entry whose bundle
+// holds it, and every refusal as a finding.
 import { createHash } from 'node:crypto'
 import { copyFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, extname, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { BuildFailure, BuildOptions, Loader, Message, Metafile, OutputFile, Plugin } from 'esbuild-wasm'
 import { isFields, problem, warning } from '../findings.ts'
@@ -91,8 +92,14 @@ export const PROCESS_EXPORTS = '__orivonElectronProcess'
 const RUNTIME_REQUIRE = 'globalThis.__orivonElectron.runtime.require('
 /** The namespace of an entry whose text was handed in, and what its entry point is written as. */
 const WRITTEN = 'orivon-written'
+/** The namespace of the module an entry that holds the SQLite engine is built behind, and what its entry point is written as. */
+const WAITING = 'orivon-waiting'
+/** How either of the two is named: `namespace:entry name`. */
+const NOT_A_FILE = new RegExp(`^(?:${WRITTEN}|${WAITING}):`)
 /** The package whose engine fetches `sqlite3.wasm` beside the module that holds its code. */
 const SQLITE_ENGINE = '/@sqlite.org/sqlite-wasm/'
+/** The shim's module that waits for the engine, by the name its plugin resolves: one `await` outside every function, so what is imported after it runs once the engine has started. */
+const SQLITE_READY = 'orivon-node-shim/sqlite-ready'
 const HASH_LENGTH = 8
 const LOADERS: Readonly<Record<string, Loader>> = { '.ts': 'ts', '.mts': 'ts', '.cts': 'ts', '.tsx': 'tsx', '.jsx': 'jsx' }
 
@@ -119,15 +126,41 @@ async function shimBundler (shim: string): Promise<{ bundler: ShimBundler, name:
   throw new Error(words.bundleShimNoPlugin(shim))
 }
 
-/** Answers each entry whose text was handed in: its path in the bundle is its entry name, and its imports resolve from the folder of its source file. */
-function writtenPlugin (texts: ReadonlyMap<string, { text: string, source: string }>): Plugin {
+/** An entry that is no file read as it is: its text, and the source file whose folder its imports resolve from. */
+interface EntryText { text: string, source: string }
+
+/**
+ * The module an entry that holds the SQLite engine is built behind. The engine starts asynchronously and a database opens at once,
+ * so the shim's module that waits for the engine is imported first, and the entry, named `from`, after it: whatever the entry's
+ * first statement is, the engine is there. What the entry exports is passed on as the entry alone would export it: a CommonJS
+ * file's `module.exports` as the default, an ES module's names, with its default where it has one.
+ */
+function waitingText (from: string, entry: { commonJs: boolean, default: boolean }): string {
+  const named = JSON.stringify(from)
+  const passedOn = entry.commonJs ? [`export default require(${named})`] : [`export * from ${named}`, ...(entry.default ? [`export { default } from ${named}`] : [])]
+  return [`import ${JSON.stringify(SQLITE_READY)}`, ...passedOn, ''].join('\n')
+}
+
+/**
+ * Answers each entry that is no file read as it is, by its entry name: one whose text was handed in (`written`), and the module one
+ * that holds the SQLite engine is built behind (`waiting`), which imports the entry itself, a written one by the name of its
+ * entry point.
+ */
+function entryPlugin (written: ReadonlyMap<string, EntryText>, waiting: ReadonlyMap<string, EntryText>): Plugin {
   return {
     name: WRITTEN,
     setup (build) {
-      build.onResolve({ filter: new RegExp(`^${WRITTEN}:`) }, (args) => (args.kind === 'entry-point' ? { path: args.path.slice(WRITTEN.length + 1), namespace: WRITTEN } : undefined))
+      build.onResolve({ filter: NOT_A_FILE }, (args) => {
+        const at = args.path.indexOf(':')
+        return args.kind === 'entry-point' || args.namespace === WAITING ? { path: args.path.slice(at + 1), namespace: args.path.slice(0, at) } : undefined
+      })
       build.onLoad({ filter: /.*/, namespace: WRITTEN }, (args) => {
-        const entry = texts.get(args.path)
+        const entry = written.get(args.path)
         return entry === undefined ? undefined : { contents: entry.text, loader: LOADERS[extname(entry.source).toLowerCase()] ?? 'js', resolveDir: dirname(entry.source) }
+      })
+      build.onLoad({ filter: /.*/, namespace: WAITING }, (args) => {
+        const entry = waiting.get(args.path)
+        return entry === undefined ? undefined : { contents: entry.text, loader: 'js', resolveDir: dirname(entry.source) }
       })
     }
   }
@@ -167,18 +200,19 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
     const nothing = (problems: Finding[], topLevelAwait = false, inputs: readonly string[] = sources): OwnBundleResult => ({ files: {}, inputs: [...new Set(inputs)].sort(), topLevelAwait, problems, notes: [...notes] })
     if ((input.shimModules === 'shared' || input.dirname !== null) && !await buildsShared()) return nothing([problem(shimShown, words.bundleShimNotShared(shim))])
     const texts = new Map(names.flatMap((name, index) => (written[name] === undefined ? [] : [[name, { text: written[name], source: sources[index] as string }] as const])))
-    /** Where a message of esbuild's is about: the file from the project folder and the line; a handed-in entry is shown as the file its text is written in. */
+    /** Where a message of esbuild's is about: the file from the project folder and the line; an entry that is no file read as it is is shown as its source file. */
     const placeOf = (message: Message): string => {
       const at = message.location
       if (at === null) return first
       const named = at.namespace === '' || at.namespace === 'file' ? at.file : `${at.namespace}:${at.file}`
-      const entry = named.startsWith(`${WRITTEN}:`) ? texts.get(named.slice(WRITTEN.length + 1)) : undefined
-      return `${entry === undefined ? stableName(named, root, shimDir, shimName) ?? named : shown(entry.source)}:${String(at.line)}`
+      const entry = NOT_A_FILE.test(named) ? sources[names.indexOf(named.replace(NOT_A_FILE, ''))] : undefined
+      return `${entry === undefined ? stableName(named, root, shimDir, shimName) ?? named : shown(entry)}:${String(at.line)}`
     }
     const warningsOf = (messages: readonly Message[]): Finding[] => messages.map((message) => warning(placeOf(message), message.text))
-    const options: BuildOptions = {
+    /** The options of one build; `waiting` holds, by entry name, the module each entry that holds the SQLite engine is built behind. */
+    const optionsFor = (waiting: ReadonlyMap<string, EntryText>): BuildOptions => ({
       absWorkingDir: root,
-      entryPoints: names.map((name, index) => ({ in: texts.has(name) ? `${WRITTEN}:${name}` : sources[index] as string, out: name })),
+      entryPoints: names.map((name, index) => ({ in: waiting.has(name) ? `${WAITING}:${name}` : texts.has(name) ? `${WRITTEN}:${name}` : sources[index] as string, out: name })),
       outdir: input.outDir,
       bundle: true,
       write: false,
@@ -189,13 +223,15 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
       platform: input.role === 'page' && input.shimModules === 'bundled' ? 'browser' : 'node',
       define: input.define,
       alias: input.alias,
-      plugins: [writtenPlugin(texts), bundler.orivonShimPlugin({ modules: input.shimModules, role: input.role, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
+      plugins: [entryPlugin(texts, waiting), bundler.orivonShimPlugin({ modules: input.shimModules, role: input.role, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
       // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
       // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
       ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {})
-    }
+    })
+    type Built = { outputFiles: OutputFile[], metafile: Metafile, warnings: Message[] } | { errors: Message[], warnings: Message[] }
     /** One build; `awaits` says whether an `await` outside every function is taken, and esbuild's own parser says where there is one when it is not. */
-    const attempt = async (awaits: boolean): Promise<{ outputFiles: OutputFile[], metafile: Metafile, warnings: Message[] } | { errors: Message[], warnings: Message[] }> => {
+    const attempt = async (awaits: boolean, waiting: ReadonlyMap<string, EntryText> = new Map()): Promise<Built> => {
+      const options = optionsFor(waiting)
       try {
         const built = await engine.esbuild.build({ ...options, ...(awaits ? {} : { supported: { ...options.supported, 'top-level-await': false } }) })
         return { outputFiles: built.outputFiles ?? [], metafile: built.metafile as Metafile, warnings: built.warnings }
@@ -205,6 +241,16 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
         return { errors, warnings: warnings ?? [] }
       }
     }
+    /** What a build that failed said, as nothing written: each error but an `await` outside every function, which `topLevelAwait` carries. */
+    const refused = (failed: { errors: Message[], warnings: Message[] }, topLevelAwait: boolean): OwnBundleResult => {
+      const said = failed.errors.filter((error) => !error.text.startsWith(words.BUNDLE_AWAIT))
+      const located = failed.errors.flatMap((error) => (error.location !== null && (error.location.namespace === '' || error.location.namespace === 'file') && !NAMESPACED.test(error.location.file) ? [resolve(root, error.location.file)] : []))
+      const problems = said.map((error) => problem(placeOf(error), words.BUNDLE_UNMAPPED.exec(error.text)?.[1] ?? error.text))
+      return nothing([...problems, ...warningsOf(failed.warnings)], topLevelAwait, [...sources, ...located])
+    }
+    /** What a build wrote for the entry `name`, as its metafile tells it. */
+    const chunkOf = (metafile: Metafile, name: string): Metafile['outputs'][string] | undefined => metafile.outputs[posix(relative(root, join(input.outDir, `${name}.js`)))]
+    const holdsEngine = (metafile: Metafile, name: string): boolean => Object.keys(chunkOf(metafile, name)?.inputs ?? {}).some((held) => `/${held}`.includes(SQLITE_ENGINE))
     let built = await attempt(false)
     let topLevelAwait = false
     if ('errors' in built) {
@@ -215,11 +261,19 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
         built = await attempt(true)
       }
     }
-    if ('errors' in built) {
-      const failed = built.errors.filter((error) => !error.text.startsWith(words.BUNDLE_AWAIT))
-      const located = built.errors.flatMap((error) => (error.location !== null && (error.location.namespace === '' || error.location.namespace === 'file') && !NAMESPACED.test(error.location.file) ? [resolve(root, error.location.file)] : []))
-      const problems = failed.map((error) => problem(placeOf(error), words.BUNDLE_UNMAPPED.exec(error.text)?.[1] ?? error.text))
-      return nothing([...problems, ...warningsOf(built.warnings)], topLevelAwait, [...sources, ...located])
+    if ('errors' in built) return refused(built, topLevelAwait)
+    if (input.format === 'esm') {
+      // Which entries hold the engine is known only from a bundle, and so is what each exports: such an entry is built a second time.
+      const { metafile } = built
+      const waiting = new Map(names.flatMap((name, index) => {
+        const chunk = chunkOf(metafile, name)
+        if (chunk === undefined || !holdsEngine(metafile, name)) return []
+        const entry = { commonJs: metafile.inputs[chunk.entryPoint ?? '']?.format === 'cjs', default: chunk.exports.includes('default') }
+        const source = sources[index] as string
+        return [[name, { text: waitingText(texts.has(name) ? `${WRITTEN}:${name}` : `./${basename(source)}`, entry), source }] as const]
+      }))
+      if (waiting.size > 0) built = await attempt(true, waiting)
+      if ('errors' in built) return refused(built, topLevelAwait)
     }
 
     const { metafile, outputFiles } = built
@@ -234,11 +288,10 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
       if (output === undefined) return nothing([problem(shown(sources[index] as string), words.bundleNoOutput)], topLevelAwait)
       const text = withStableNames(output.text, inputNames, root, shimDir, shimName)
       const file = `${name}.${createHash('sha256').update(text, 'utf8').digest('hex').slice(0, HASH_LENGTH)}.js`
-      const holds = Object.keys(metafile.outputs[posix(relative(root, output.path))]?.inputs ?? {})
       try {
         mkdirSync(dirname(join(input.outDir, file)), { recursive: true })
         writeFileSync(join(input.outDir, file), text)
-        if (holds.some((held) => `/${held}`.includes(SQLITE_ENGINE))) {
+        if (holdsEngine(metafile, name)) {
           if (input.format === 'iife') problems.push(warning(shown(sources[index] as string), words.bundleSqliteInScript))
           else for (const asset of bundler.shimAssets?.() ?? []) copyFileSync(asset.path, join(input.outDir, dirname(file), asset.name))
         }
