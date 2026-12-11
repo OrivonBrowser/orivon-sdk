@@ -7,8 +7,6 @@
 // imports `electron` that it runs in Electron (`electron/identity-script.ts`). A site whose code needs its permissions has each
 // page wait for them as its built page does: whether it waits is read from the project as it is now, and said in one line when an
 // edit changes it. It says the one address to open, and ends everything on Ctrl+C, or when the command's dev server ends.
-import { watch } from 'node:fs'
-import { sep } from 'node:path'
 import { failureFindings } from '../adapters/failure.ts'
 import { adapterFor } from '../adapters/index.ts'
 import type { Adapter } from '../adapters/types.ts'
@@ -33,6 +31,7 @@ import type { Project, Start } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
 import { isReportRow } from '../report/support.ts'
 import { shimRoot } from '../shim-location.ts'
+import { watchTree } from '../watch-tree.ts'
 import * as words from '../words.ts'
 import { siteReport } from './site-report.ts'
 
@@ -165,12 +164,11 @@ function watchProject (project: Project, quietMs: number, changed: () => Promise
     running = false
   }
   try {
-    const watcher = watch(project.dir, { recursive: true }, (_event, name) => {
-      if (typeof name === 'string' && isUnread(name.split(sep).join('/'))) return
+    const watcher = watchTree(project.dir, (name) => {
+      if (name !== null && isUnread(name)) return
       clearTimeout(timer)
       timer = setTimeout(() => { void settle() }, quietMs)
     })
-    watcher.on('error', () => undefined)
     return () => {
       clearTimeout(timer)
       watcher.close()

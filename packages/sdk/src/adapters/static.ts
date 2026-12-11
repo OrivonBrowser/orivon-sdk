@@ -1,12 +1,13 @@
 // The static adapter, for a project that is a folder of pages: `build` makes the pages ready in the project's state folder,
 // copied as they are but for the scripts the SDK bundles (`static-pages.ts`); `start` does the same into a folder of its own,
 // serves it (`static-serve.ts`), and makes the pages again when a file of the folder changes, which reloads the open pages.
-import { readFileSync, watch } from 'node:fs'
-import type { FSWatcher } from 'node:fs'
-import { join, sep } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { countOf, isFields } from '../findings.ts'
 import type { Project } from '../project.ts'
 import { MANIFEST_PATH } from '../site.ts'
+import { watchTree } from '../watch-tree.ts'
+import type { TreeWatch } from '../watch-tree.ts'
 import * as words from '../words.ts'
 import { RAW } from './raw.ts'
 import { pagesFolder, pagesOf } from './static-pages.ts'
@@ -70,10 +71,9 @@ export const staticAdapter: Adapter = {
         }).catch((error: unknown) => { ctx.log(words.staticPassFailed(error instanceof Error ? error.message : String(error))) })
       }, SETTLE_MS)
     }
-    let watcher: FSWatcher | undefined
+    let watcher: TreeWatch | undefined
     try {
-      watcher = watch(pages.dir, { recursive: true }, (_event, name) => { if (name === null || pages.holds(name.split(sep).join('/'))) again() })
-      watcher.on('error', (error) => { ctx.log(words.staticWatchFailed(pages.dir, error.message)) })
+      watcher = watchTree(pages.dir, (name) => { if (name === null || pages.holds(name)) again() }, (error) => { ctx.log(words.staticWatchFailed(pages.dir, error.message)) })
     } catch (error) {
       ctx.log(words.staticWatchFailed(pages.dir, (error as Error).message))
     }
