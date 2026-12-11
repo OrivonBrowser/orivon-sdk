@@ -232,6 +232,8 @@ describe('main', () => {
     const ran = await init(root)
     expect(ran.code).toBe(1)
     expect(row(ran.out, 'main')).toEqual(['main', words.electronNoneFound, words.electronMainByHand('dist/main.js')])
+    expect(words.electronMainByHand('dist/main.js'), 'the key takes the built file too, which build looks for once the app\'s own build has run').toBe(
+      'package.json names dist/main.js, which is not here, and no config init reads says what it is built from: write electron.main in orivon.json by hand, as its source or as dist/main.js with the command that writes it as electron.build')
     expect(written(root)).toEqual({ electron: {} })
     expect(ran.out.at(-1)).toBe(words.electronWrote)
   })

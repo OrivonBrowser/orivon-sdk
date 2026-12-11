@@ -1,7 +1,8 @@
 // The electron adapter, for a project whose `orivon.json` has an `electron` block. `build` runs the app's own command when it has
 // one, makes the pages of the folder that command writes ready in the project's state folder (`adapters/static-pages.ts`, with each
 // script that loads a Node module or `electron` bundled over the app's one runtime), and runs the Electron stage on them
-// (`assemble.ts`). `start` does the same into a folder of its own, serves it, and makes the app again after each edit, which
+// (`assemble.ts`). The main process, the preload and a process may be files that command writes too: they are looked for once
+// it has run. `start` does the same into a folder of its own, serves it, and makes the app again after each edit, which
 // reloads the open pages; an app whose page has a dev server of its own (`electron.start`) is started with it instead (`dev.ts`).
 // The folder the app's own command writes is read and never written: it belongs to the desktop build. The files of the app's
 // desktop side in its pages' folder (`desktop-files.ts`) are no files of the site: they reach the tab as bundles.
@@ -25,7 +26,7 @@ import type { Finding } from '../findings.ts'
 import type { ElectronSettings } from '../project.ts'
 import { DEFAULTS, STATE_FOLDER } from '../project-settings.ts'
 import * as words from '../words.ts'
-import { layoutOf } from './app.ts'
+import { layoutOf, sourcesOf } from './app.ts'
 import type { AppLayout } from './app.ts'
 import { placeParts } from './assemble.ts'
 import { bundleParts, partsRefused } from './bundles.ts'
@@ -129,12 +130,18 @@ function appOf (ctx: AdapterContext, folder: string): App {
   }
 
   async function make (): Promise<Made> {
-    const before = [...layout.outside.map((page) => problem(words.PROJECT_FILE, words.electronPageOutside(page, layout.folder))), ...partsRefused(project, electron, ctx.shim)]
+    const outside = layout.outside.map((page) => problem(words.PROJECT_FILE, words.electronPageOutside(page, layout.folder)))
+    // A file `orivon.json` names as source may be one the app's own build writes, as its pages are: where one is missing and the
+    // app has a build, the build runs first, and a part it leaves missing is the problem it is in an app with no build.
+    const awaited = electron.build !== undefined && sourcesOf(electron).some((path) => !isFile(join(project.dir, path)))
+    const before = awaited ? outside : [...outside, ...partsRefused(project, electron, ctx.shim)]
     if (before.length > 0) throw new AdapterFailure(before)
     if (electron.build !== undefined) {
       const failed = await run(electron.build)
       unlessStopped()
       if (failed !== undefined) throw new AdapterFailure([problem(words.PROJECT_FILE, failed)])
+      const left = awaited ? partsRefused(project, electron, ctx.shim) : []
+      if (left.length > 0) throw new AdapterFailure(left)
     }
     const absent = layout.pages.filter((page) => !isFile(join(project.dir, layout.folder, page.path)))
     if (absent.length > 0) throw new AdapterFailure(absent.map((page) => problem(words.PROJECT_FILE, words.electronNoPage(page.source, electron.build))))

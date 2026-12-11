@@ -205,8 +205,8 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
   }
   const first = await read(project)
   // An Electron app's own build writes files the reading takes (the scripts of its pages, a main process that build makes), and
-  // its adapter runs that build as it starts: what is said and served is then the reading made once it has started.
-  const readOnceStarted = project.settings.electron?.build !== undefined && project.settings.electron.start === undefined
+  // its adapter may run that build as it starts: what is said and served is then the reading made once it has started.
+  const readOnceStarted = project.settings.electron?.build !== undefined
   if (!readOnceStarted || first.manifest === undefined) say(first.lines)
   if (first.manifest === undefined) return 1
   let manifest: Buffer | undefined = first.manifest

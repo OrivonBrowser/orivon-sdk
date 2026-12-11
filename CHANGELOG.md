@@ -568,6 +568,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `electron.main`, `preload` and a file of `processes` may name a file the app's own build (`electron.build`) writes, as `page` does: in a
+  folder where that build has never run, `build` and `start` run it first and bundle the part where it wrote it. A part still missing once
+  the build has run stops them by name, as before; an app with no build of its own is told before anything runs. `start` with a dev server
+  of the page (`electron.start`) runs the build once, before anything else, only when a part is missing, and says what it reads from the
+  project once it has. `init` says, where `package.json`'s `main` is not there and no config names its source, that the key takes the
+  source or that file with the command that writes it as `electron.build`.
 - Every Electron app declares `fs`, the permission its start waits for. The script that starts the main process holds the page until the
   Web3site may keep files in a private folder, so an app whose code asked for no file was built into a site that never started. Detection
   now gives an Electron app the `fs` row and capability whatever its code asks for: at the line of its own code that asks for it where there
