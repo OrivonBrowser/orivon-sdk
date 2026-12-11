@@ -71,7 +71,7 @@ describe('the printed blocks', () => {
     expect(blockAfter(text, 'Permissions')).toBe(atPort(blockOf('text', 'Permissions', 'Permissions').body, port))
   })
 
-  fails(`${at(blockOf('text', 'What start and build tell you', 'Node and Electron support'))} \`start\` prints the support report of the four calls, byte for byte`, async () => {
+  holds(`${at(blockOf('text', 'What start and build tell you', 'Node and Electron support'))} \`start\` prints the support report of the four calls, byte for byte`, async () => {
     const { text } = await startOutput(reportSite())
     expect(blockAfter(text, 'Node and Electron support')).toBe(blockOf('text', 'What start and build tell you', 'Node and Electron support').body)
   })
@@ -249,9 +249,9 @@ describe('what start and build tell you', () => {
     expect(labels).toEqual(expect.arrayContaining(table.rows.map((row) => row[0] as string)))
   })
 
-  reportMemberRows(at(blockOf('text', 'What start and build tell you', 'Node and Electron support')), blockOf('text', 'What start and build tell you', 'Node and Electron support').body, new Set(['electron.globalShortcut']))
+  reportMemberRows(at(blockOf('text', 'What start and build tell you', 'Node and Electron support')), blockOf('text', 'What start and build tell you', 'Node and Electron support').body, new Set())
 
-  fails(`${at(table)} the packages you import are checked too: a call inside node_modules is named with the file and line of the package`, async () => {
+  holds(`${at(table)} the packages you import are checked too: a call inside node_modules is named with the file and line of the package`, async () => {
     const files = {
       ...plainSite("import 'pkg'\n", 'src/main.ts'),
       'package.json': JSON.stringify({ name: 'acme-shop', version: '1.0.0', dependencies: { pkg: '1.0.0' } }),
@@ -262,7 +262,7 @@ describe('what start and build tell you', () => {
     expect(blockAfter(text, 'Node and Electron support')).toMatch(/✕ unsupported +electron\.globalShortcut +node_modules\/pkg\/index\.js:2\b/)
   })
 
-  fails(`${at(table)} the report never stops a build: build ends with exit 0 over code that calls an unsupported function, and prints the report`, async () => {
+  holds(`${at(table)} the report never stops a build: build ends with exit 0 over code that calls an unsupported function, and prints the report`, async () => {
     const dir = writeFolder(plainSite("import { globalShortcut } from 'electron'\nglobalShortcut.register('CommandOrControl+X', () => undefined)\n"))
     const built = await runCli(dir, ['build'])
     expect(built.code).toBe(0)
