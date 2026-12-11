@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { VISITOR_FILES, VISITOR_FOLDER, visitorBytes } from '../src/bundle/visitor.ts'
 import { doctorChecks } from '../src/commands/doctor.ts'
+import { spec as initSpec } from '../src/commands/init.ts'
 import { INIT_FOLDER_KEEPS } from '../src/words/init.ts'
 import { HELP_ROWS } from '../src/words.ts'
 import * as words from '../src/words.ts'
@@ -82,6 +83,7 @@ describe('docs/cli.md, init --desktop', () => {
     expect(init).toContain(`\n\`\`\`\n${USAGE}\n\`\`\`\n`)
     expect(init).toContain('> add a desktop app to the Web3site in this folder, or write a new Web3site with one; --dry-run names what it would write and writes nothing')
     expect(init).toContain('[site-desktop.md](site-desktop.md) says what it writes.')
+    expect(initSpec.switches).toEqual(expect.arrayContaining(['desktop', 'dry-run']))
     expect(words.initDesktopFlag('x')).toContain('takes --framework and --lang for a new project, --yes and --dry-run')
     expect(hasHeading('docs/site-desktop.md', 'one-project-a-web3site-and-a-desktop-app')).toBe(true)
     const empty = temporary()

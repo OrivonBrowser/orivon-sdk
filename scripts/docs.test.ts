@@ -13,7 +13,6 @@ import { IDENTITY_ATTRIBUTES } from '../packages/sdk/src/electron/identity-scrip
 import { HELD_KIND, HELD_TYPE } from '../packages/sdk/src/electron/page-hold.ts'
 import { DEFAULT_SETTINGS, GATES, parseProjectText } from '../packages/sdk/src/project.ts'
 import { DEFAULTS } from '../packages/sdk/src/project-settings.ts'
-import { spec as initSpec } from '../packages/sdk/src/commands/init.ts'
 import { MAX_DISK_FILES } from '../packages/sdk/src/dev/proxy-store.ts'
 import { GRACE_MS } from '../packages/sdk/src/dev/server-process.ts'
 import { NOTICE_MS } from '../packages/sdk/src/dev/wait.ts'
@@ -447,7 +446,6 @@ describe('site-init.md', () => {
   })
 
   it('says init --desktop is for a Web3site Vite builds, as the command and its words do', async () => {
-    expect(initSpec.switches).toEqual(expect.arrayContaining(['desktop', 'dry-run']))
     expect(words.initDesktopNotVite('x')).toContain('adds a desktop app to a React, Vue or Svelte project that Vite builds')
     expect(words.initDesktopHere).toContain('works in the folder it runs in')
     expect(await page('site-init')).toContain('`init --desktop` adds a desktop app beside a Web3site, in a new folder or in a project that Vite builds ([site-desktop.md](site-desktop.md)).')
