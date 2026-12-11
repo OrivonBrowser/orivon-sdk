@@ -203,18 +203,24 @@ describe('withOrivon', () => {
     expect(await later()).toMatchObject({ output: 'export', turbopack: { resolveAlias: expect.any(Object) } })
   })
 
-  it('says it ran, in the file the environment names, so the adapter knows the configuration is wrapped', () => {
+  it('says it ran and where the configuration writes its export, in the file the environment names', () => {
     const project = projectDir()
     const said = join(project, 'applied')
     const before = process.env[APPLIED_VARIABLE]
     process.env[APPLIED_VARIABLE] = said
     try {
       withOrivon({}, { shim, project })
+      expect(JSON.parse(readFileSync(said, 'utf8'))).toEqual({})
+      withOrivon({ output: 'export', distDir: 'site', trailingSlash: true }, { shim, project })
+      expect(JSON.parse(readFileSync(said, 'utf8'))).toEqual({ output: 'export', distDir: 'site' })
+      const later = withOrivon(() => ({ output: 'export' }), { shim, project })
+      expect(JSON.parse(readFileSync(said, 'utf8'))).toEqual({})
+      later()
+      expect(JSON.parse(readFileSync(said, 'utf8'))).toEqual({ output: 'export' })
     } finally {
       if (before === undefined) delete process.env[APPLIED_VARIABLE]
       else process.env[APPLIED_VARIABLE] = before
     }
-    expect(existsSync(said)).toBe(true)
   })
 
   it('throws the sentence that says so for a shim with no compiled modules', () => {

@@ -67,8 +67,6 @@ const BUNDLER: OwnBundler = { bundle: (input: OwnBundleInput) => Promise.reject(
 
 /** Every function of these files that is not built, with the call that proves it and the error it throws. */
 const NOT_BUILT: readonly (readonly [string, () => unknown])[] = [
-  ['next adapter: not built', () => nextAdapter.start(CONTEXT)],
-  ['next adapter: not built', () => nextAdapter.build(CONTEXT)],
   ['webpack adapter: not built', () => webpackAdapter.start(CONTEXT)],
   ['webpack adapter: not built', () => webpackAdapter.build(CONTEXT)],
   ['esbuild adapter: not built', () => esbuildAdapter.start(CONTEXT)],

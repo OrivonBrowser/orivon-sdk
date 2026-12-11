@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AdapterFailure } from '../src/adapters/failure.ts'
 import { adapterFor } from '../src/adapters/index.ts'
 import { commandAdapter } from '../src/adapters/command.ts'
+import { nextAdapter } from '../src/adapters/next.ts'
 import { staticAdapter } from '../src/adapters/static.ts'
 import { viteAdapter } from '../src/adapters/vite.ts'
 import { problem } from '../src/findings.ts'
@@ -14,13 +15,14 @@ import { projectOf } from './adapter-support.ts'
 const PACKAGE = '{ "name": "acme-shop", "version": "1.0.0" }'
 const named = (framework: string, more: object = {}) => projectOf({ 'orivon.json': JSON.stringify({ framework, ...more }), 'package.json': PACKAGE })
 
-/** The adapter of each name `framework` takes: the project's own Vite, the SDK's own pages, or the commands of the framework's row. */
-const BY_NAME: Readonly<Record<string, 'vite' | 'static' | 'command'>> = {
+/** The adapter of each name `framework` takes: the project's own Vite or Next.js, the SDK's own pages, or the commands of the framework's row. */
+const BY_NAME: Readonly<Record<string, 'vite' | 'next' | 'static' | 'command'>> = {
   vite: 'vite', react: 'vite', vue: 'vite', svelte: 'vite',
+  next: 'next',
   html: 'static', plain: 'static',
-  next: 'command', nuxt: 'command', sveltekit: 'command', astro: 'command', 'react-router': 'command', gatsby: 'command', angular: 'command', cra: 'command', parcel: 'command'
+  nuxt: 'command', sveltekit: 'command', astro: 'command', 'react-router': 'command', gatsby: 'command', angular: 'command', cra: 'command', parcel: 'command'
 }
-const ADAPTERS = { vite: viteAdapter, static: staticAdapter, command: commandAdapter }
+const ADAPTERS = { vite: viteAdapter, next: nextAdapter, static: staticAdapter, command: commandAdapter }
 
 describe('adapterFor', () => {
   it('has an adapter for every name the framework key takes', () => {
@@ -42,7 +44,7 @@ describe('adapterFor', () => {
       expect(making?.start?.url, row.id).toBe(row.dev?.url)
       expect(making?.build?.command, row.id).not.toContain('{')
     }
-    expect(makingOf(named('next'))).toEqual({ maker: 'command', build: { command: 'next build', output: 'out' }, start: { command: 'next dev', url: 'http://localhost:3000' }, output: 'out' })
+    expect(makingOf(named('nuxt'))).toEqual({ maker: 'command', build: { command: 'nuxt generate', output: '.output/public' }, start: { command: 'nuxt dev', url: 'http://localhost:3000' }, output: '.output/public' })
   })
 
   it('reads the framework from the folder when the file names none', async () => {
@@ -52,7 +54,7 @@ describe('adapterFor', () => {
     const config = projectOf({ 'orivon.json': '{}', 'vite.config.ts': '' })
     expect(await adapterFor(config)).toBe(viteAdapter)
     const next = projectOf({ 'orivon.json': '{}', 'package.json': '{ "name": "a", "dependencies": { "next": "16.0.0" } }' })
-    expect(await adapterFor(next)).toBe(commandAdapter)
+    expect(await adapterFor(next)).toBe(nextAdapter)
   })
 
   it('reads a folder as one of pages only with an orivon.json and a page at its root', async () => {
@@ -66,6 +68,13 @@ describe('adapterFor', () => {
     const project = named('react', { build: { command: 'vite build', output: 'dist' }, start: { command: 'vite', url: 'http://localhost:5173' } })
     expect(await adapterFor(project)).toBe(commandAdapter)
     expect(makingOf(project)).toEqual({ maker: 'command', build: { command: 'vite build', output: 'dist' }, start: { command: 'vite', url: 'http://localhost:5173' }, output: 'dist' })
+  })
+
+  it('gives a Next.js project its own Next.js, with the folder Next writes a static export to, and a build command of its own in place of it', async () => {
+    expect(makingOf(named('next'))).toEqual({ maker: 'next', output: 'out' })
+    const written = named('next', { build: { command: 'next build --webpack', output: 'out' } })
+    expect(await adapterFor(written)).toBe(commandAdapter)
+    expect(makingOf(named('next', { start: { command: 'next dev', url: 'http://localhost:3000' } }))).toEqual({ maker: 'next', start: { command: 'next dev', url: 'http://localhost:3000' }, output: 'out' })
   })
 
   it('keeps a start the file writes beside a framework that builds', () => {

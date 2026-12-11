@@ -4,7 +4,7 @@
 // Turbopack it is an alias for every name, to the files `next-links.ts` writes into the project. On a server every built-in is
 // Node's own, and only `electron` goes to the shim's stand-in for it. It is written against the shape of Next's configuration
 // and of webpack's hooks, with no import of either: the project's own Next.js calls it.
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { isFields } from '../findings.ts'
 import type { Fields } from '../findings.ts'
@@ -40,7 +40,7 @@ export interface NextSettings {
   [key: string]: unknown
 }
 
-/** The variable that names a file `withOrivon` writes when it runs: how the SDK knows a project's configuration calls it. */
+/** The variable that names a file `withOrivon` writes when it runs: how the SDK knows a project's configuration calls it, and what that configuration exports. */
 export const APPLIED_VARIABLE = 'ORIVON_NEXT_APPLIED'
 
 /**
@@ -172,6 +172,19 @@ function turbopackOf (links: Links, project: string, written: unknown): Fields {
 }
 
 /**
+ * Writes the file the environment names, when it names one: that `withOrivon` ran, and where the configuration it was handed
+ * writes a static export. The file is put in place whole, since more than one of Next's processes reads the configuration.
+ */
+function say (written: NextSettings): void {
+  const file = process.env[APPLIED_VARIABLE]
+  if (file === undefined || file === '') return
+  const told = { ...(typeof written['output'] === 'string' ? { output: written['output'] } : {}), ...(typeof written['distDir'] === 'string' ? { distDir: written['distDir'] } : {}) }
+  const partial = `${file}.${String(process.pid)}.part`
+  writeFileSync(partial, JSON.stringify(told))
+  renameSync(partial, file)
+}
+
+/**
  * The Next.js configuration `config` with what sends a page's Node built-ins and `electron` to the shim: `export default
  * withOrivon(nextConfig)` in `next.config`. A configuration written as a function is answered with a function. Throws the
  * sentence that says so when the shim ships no compiled modules.
@@ -179,10 +192,12 @@ function turbopackOf (links: Links, project: string, written: unknown): Fields {
 export function withOrivon<Config extends object> (config: Config, options: WithOrivonOptions = {}): Config {
   const project = options.project ?? process.cwd()
   const links = linksOf(project, options.shim ?? shimRoot())
-  const said = process.env[APPLIED_VARIABLE]
-  if (said !== undefined && said !== '') writeFileSync(said, '')
-  const over = (written: NextSettings): NextSettings => ({ ...written, webpack: webpackOf(links, written.webpack), turbopack: turbopackOf(links, project, written.turbopack) })
+  const over = (written: NextSettings): NextSettings => {
+    say(written)
+    return { ...written, webpack: webpackOf(links, written.webpack), turbopack: turbopackOf(links, project, written.turbopack) }
+  }
   if (typeof config !== 'function') return over(config as NextSettings) as Config
+  say({})
   const made = (...given: unknown[]): unknown => {
     const answer: unknown = (config as (...given: unknown[]) => unknown)(...given)
     return answer instanceof Promise ? answer.then((settled: NextSettings) => over(settled)) : over(answer as NextSettings)
