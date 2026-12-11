@@ -49,9 +49,8 @@ describe('the six functions', () => {
     })
   }
 
-  // The contracts declare the global as `Orivon | undefined`, and the page's examples call it unguarded: until orivon-sdk's types say it
-  // is always there, or the examples guard it, each call is an error under `strict`.
-  fails(`${at(table)} orivon-sdk brings the types: with them every example of the page type-checks as written, \`orivon\` always there`, async () => {
+  // The page's examples call the global unguarded: orivon-sdk's types declare it in `OrivonPresence`, so it is `Orivon`, not `Orivon | undefined`.
+  holds(`${at(table)} orivon-sdk brings the types: with them every example of the page type-checks as written, \`orivon\` always there`, async () => {
     const sections = [...bySection.values()].map((blocks) => `{\n${sectionCode(blocks)}\n}`)
     expect(await snippetIssues(sections.join('\n'), { packageGlobals: true })).toEqual([])
   })

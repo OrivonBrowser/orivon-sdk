@@ -49,6 +49,18 @@ describe('the package root as a consumer imports it', () => {
     }
   }, SLOW)
 
+  it('leaves the global orivon possibly undefined, in each of its spellings, for a program that imports only the package', async () => {
+    const dir = await consumerDirectory()
+    try {
+      const file = join(dir, 'unchecked.ts')
+      const root = relative(dir, join(PACKAGE, 'index.ts')).replaceAll('\\', '/')
+      await writeFile(file, `import type { Orivon } from '${root}'\nexport type Api = Orivon\nexport const bare = (): unknown => orivon.fetch('a.eth')\nexport const onWindow = (): unknown => window.orivon.fetch('a.eth')\nexport const onGlobal = (): unknown => globalThis.orivon.fetch('a.eth')\n`)
+      expect(diagnose([file])).toEqual(["'orivon' is possibly 'undefined'.", "'window.orivon' is possibly 'undefined'.", "'globalThis.orivon' is possibly 'undefined'."])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }, SLOW)
+
   it('refuses a call that the declared types do not allow', async () => {
     const dir = await consumerDirectory()
     try {

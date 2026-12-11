@@ -20,7 +20,9 @@ Orivon; the next sync brings it.
 - `globals.d.ts`: the two globals the browser injects. A page gets `window.orivon`; the sealed
   document of a page-hosted integration also gets `window.orivonIntegration`. Both are absent in any
   other document, so both are typed as possibly `undefined`. Importing anything from the package
-  root brings these declarations along.
+  root brings these declarations along. A program whose pages are written to run in Orivon declares
+  `orivon: Orivon` in the interface `OrivonPresence`, and the global `orivon` is then typed as always
+  there; `orivon-sdk` does.
 - `manifest.schema.json`: a JSON Schema for the manifest at `/.well-known/orivon.json`, written by the sync from `interface Manifest` and the keys the browser reads inside `capabilities`. It is closed there, where the browser refuses the whole manifest for an unknown key, and open elsewhere, as the browser is. Import it as `@orivon/contracts/manifest.schema.json`, or point an editor at the file.
 - `surface.txt`: the contracts with their comments removed, as Orivon records them, so a reader can
   see the whole surface in one file.

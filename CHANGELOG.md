@@ -505,6 +505,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- In a project that installs `orivon-sdk`, the global `orivon` is typed `Orivon`, not `Orivon | undefined`, bare, on `window` and on
+  `globalThis`, so the examples of the Orivon functions page type-check as written. `@orivon/contracts` gains the empty interface
+  `OrivonPresence`, which `orivon-sdk/globals` fills; a program that imports only `@orivon/contracts` still reads `orivon` as possibly
+  `undefined`. At run time `orivon` is still absent outside Orivon: `isOrivon()` tells.
 - The template `component-rust` carries the synced world (`wit/orivon-integration.wit`): `integration` now imports `answer` (`prove`,
   `unavailable`), a call's context carries `proof`, `partition` and `site-id`, `uses` has `call-with`, and two worlds add `forgetting` and
   `clearing`. Its site's bundle hash is unchanged.

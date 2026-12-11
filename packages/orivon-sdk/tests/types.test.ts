@@ -24,6 +24,12 @@ describe('what a project that installed orivon-sdk is told by its compiler', () 
     expect(ok).toBe(true)
   })
 
+  it('types the global orivon as always there, the same on window and globalThis, so a call needs no check first', () => {
+    const { ok, said } = compile('present')
+    expect(said).toBe('')
+    expect(ok).toBe(true)
+  })
+
   it('types window.orivon from orivon-sdk/globals alone', () => {
     const { ok, said } = compile('globals')
     expect(said).toBe('')
