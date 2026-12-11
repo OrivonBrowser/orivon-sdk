@@ -192,7 +192,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
   const { file, project } = site
   for (const name of [...FOLDER_SWITCHES, COMMAND_SWITCH]) {
     if (parsed.switches.has(name)) {
-      io.err(words.usageError(name === COMMAND_SWITCH ? words.startFlagNotHere(`--${name}`) : words.devFlagWithBuild(`--${name}`)))
+      io.err(words.usageError(name === COMMAND_SWITCH ? words.startFlagNotHere(`--${name}`, project.settings.electron === undefined ? 'framework' : 'electron') : words.devFlagWithBuild(`--${name}`)))
       return 2
     }
   }

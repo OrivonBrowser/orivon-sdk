@@ -12,6 +12,10 @@ export const electronHandlers = (count: number): string => counted(count, 'ipcMa
 export const electronExposed = (names: readonly string[]): string => names.map((name) => `window.${name}`).join(', ')
 export const electronOutBeside = 'dist/ belongs to the desktop build'
 export const electronWrote = `Wrote ${PROJECT_FILE}`
+/** What `initChoiceNotNew` names for a folder that holds an Electron app. */
+export const initElectronApp = 'an Electron app'
+export const initElectronFlag = (flag: string): string =>
+  `--${flag} answers a question init asks of a site, and this folder holds an Electron app, whose block init reads from the app's own files: run init without it, then change the electron block it writes in ${PROJECT_FILE}`
 
 // What to write by hand, for a key init did not find: the third cell of its row.
 const byHand = (key: string, why: string): string => `${why}: write electron.${key} in ${PROJECT_FILE} by hand`

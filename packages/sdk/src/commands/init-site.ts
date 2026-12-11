@@ -1,6 +1,6 @@
 // `orivon-sdk init` with no folder and no template, in the folder it runs in. It decides in this order: an `orivon.json` that is
 // there stops it; an Electron app gets `orivon.json` with the `electron` block alone and no other file is touched
-// (`init-electron.ts`); a framework it knows gets `orivon.json` naming it, with what makes the framework write a static site,
+// (`init-electron.ts`), and a flag that chooses a new project or answers a question of a site is refused there by name; a framework it knows gets `orivon.json` naming it, with what makes the framework write a static site,
 // one sentence about addresses and the framework's routing caveat; a folder of pages gets `"framework": "html"`; a project
 // with a build of its own it does not know is asked how it builds; anything else is a new project, written from a framework
 // template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) gets `"framework"`
@@ -26,7 +26,7 @@ import { factsOf, fillRow, manifestTextOf, outFolderFor, projectTextOf, startPor
 import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
 import type { OwnScript } from '../words.ts'
-import { initElectron } from './init-electron.ts'
+import { initElectron, isElectronApp } from './init-electron.ts'
 import { CHOICE_FLAGS, ignoreFolders, scaffold } from './init-scaffold.ts'
 
 /** The flags `init` takes in a project, each the answer to one question asked when a framework is not recognised. */
@@ -157,8 +157,16 @@ function rowPlan (row: Framework, parsed: Parsed, files: readonly string[], fact
 /** The name `orivon.json` gives the framework of `row`: for Vite the library the project is built around when it is one of three. */
 const frameworkName = (row: Framework, pkg: Fields): string => (row.id === 'vite' ? VITE_LIBRARIES.find((library) => hasDependency(pkg, library)) : undefined) ?? row.id
 
-/** What `init` does with an Electron app (`init-electron.ts`): the exit code, or undefined for a project that is not one. */
-function electronApp (root: string, pkg: Fields, files: readonly string[], io: Io): Promise<number> | undefined {
+/**
+ * What `init` does with an Electron app (`init-electron.ts`): the exit code, or undefined for a project that is not one. Its block is
+ * read from the app's own files, so a flag that chooses a new project or answers a question of a site is refused by name.
+ */
+function electronApp (parsed: Parsed, root: string, pkg: Fields, files: readonly string[], io: Io): Promise<number> | number | undefined {
+  if (!isElectronApp(pkg)) return undefined
+  const chosen = CHOICE_FLAGS.find((one) => parsed.values[one] !== undefined)
+  if (chosen !== undefined) return usage(io, words.initChoiceNotNew(chosen, words.initElectronApp))
+  const asked = SITE_FLAGS.find((one) => parsed.values[one] !== undefined)
+  if (asked !== undefined) return usage(io, words.initElectronFlag(asked))
   return initElectron(root, pkg, files, io)
 }
 
@@ -187,7 +195,7 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   const own = 'pkg' in read ? read.pkg : undefined
   const pkg = own ?? {}
   const files = listProject(root)
-  const electron = electronApp(root, pkg, files, io)
+  const electron = electronApp(parsed, root, pkg, files, io)
   if (electron !== undefined) return electron
   const found = detect(files, pkg)
   // A project that says how it builds is not plain HTML, whatever its folders hold.
