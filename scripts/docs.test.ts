@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
-import { findTarget, loadCompat } from '../packages/sdk/src/compat.ts'
+import { findTarget, labelOf, loadCompat } from '../packages/sdk/src/compat.ts'
 import { VISITOR_FOLDER } from '../packages/sdk/src/bundle/visitor.ts'
 import { DEFAULT_SETTINGS, GATES, parseProjectText } from '../packages/sdk/src/project.ts'
 import { GRACE_MS } from '../packages/sdk/src/dev/server-process.ts'
@@ -94,7 +94,7 @@ describe('cli-site.md', () => {
 
   it('shows the lines `preview` prints, as its words write them, and says what its decision answers a folder with', async () => {
     const text = await page('cli-site')
-    const orivon = 'Orivon at 7b536ff42 (no release)'
+    const orivon = labelOf(loadCompat().at(-1) as Parameters<typeof labelOf>[0])
     const lines = [
       words.previewServing('dist', 'http://127.0.0.1:4781', orivon), words.previewOpen, words.previewNot,
       words.previewRequest('GET', '/', 200, 'index.html', words.previewWhyRoot),

@@ -51,7 +51,7 @@ orivon-sdk preview [--port <n>] [--quiet] [--config <path>]
 Serves the folder you will publish (`<out>` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. What it prints:
 
 ```
-Serving dist at http://127.0.0.1:4781 the way Orivon at 7b536ff42 (no release) answers an installed site
+Serving dist at http://127.0.0.1:4781 the way Orivon at 8b0685c93 (no release) answers an installed site
 Open that address in Orivon. Ctrl+C stops it.
 It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.
 GET /  200  index.html (the entry)

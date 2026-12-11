@@ -70,6 +70,7 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `NAMES_0_2` | The same, and change where your own names point |
 | `NAMES_0_3` | The same as 0_1, down to the address of the server a name is at |
 | `NAMES_PAY_0_1` | Find which account a name is paid to, on the coin the caller names |
+| `NAMES_OWNER_0_1` | Find which account controls a name, always beside a code that looks names up |
 
 ### Network node
 
@@ -77,6 +78,8 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 |---|---|
 | `ETH_NET_0_1` | Read the Ethereum chain, and send a transaction already signed |
 | `GNOSIS_NET_0_1` | Read Gnosis Chain, and send a transaction already signed |
+| `SEPOLIA_NET_0_1` | Read the Sepolia test network, and send a transaction already signed. Only the browser's own wallet and payments ask it |
+| `HOODI_NET_0_1` | The same, for the Hoodi test network |
 | `BTC_NET_0_1` | Read the Bitcoin chain, and send a transaction already signed |
 | `ETH_PRICE_0_1` | The price of ether in a fiat currency |
 | `BTC_PRICE_0_1` | The price of bitcoin in a fiat currency |
@@ -87,6 +90,8 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `SWARM_0_1` | Read files from Swarm |
 | `SWARM_0_2` | As 0_1, plus publishing a folder and a lasting address for it |
 | `SWARM_0_3` | As 0_2, plus reading what a lasting address names now |
+| `SWARM_0_4` | Read files from Swarm and from the newest update of a feed, publish a folder, and keep what a reference names |
+| `PINNING_0_1` | Keep a published folder at the pinning service the person chose, and let it go |
 | `LLM_0_1` | Ask a language model the person connected to answer a conversation |
 | `BOLTZ_NET_0_1` | Swap fees and swaps from Bitcoin to Lightning at Boltz. Only the browser's own payments ask it |
 | `THORNODE_NET_0_1` | Quote swaps and follow deposits on THORChain. Only the browser's own payments ask it |
@@ -109,6 +114,7 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `DATA_GATHERING_0_1` | data-gathering | Load the content a record names, one file at a time, checked by its source |
 | `WEB3_SCORE_0_1` | web3-score | Ask the person's Web3 Score providers what they say about other sites |
 | `PROTOCOL_0_1` | protocol | The pages of an address scheme served by an installed integration. Only the browser calls it |
+| `LINK_PAYMENT_0_1` | link-scheme | What a link of a scheme that asks for a payment, such as a `bitcoin:` link, asks to be paid. Only the browser calls it |
 
 ### Core: answered by the browser
 
@@ -117,6 +123,7 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 | `ADDRESS_LIST_0_1` | What an Address list tells the wallet about itself |
 | `CRYPTO_ACCESS_0_1` | Which cryptocurrencies this browser supports |
 | `CRYPTO_RULES_0_1` | What a Crypto does for the wallet: addresses, the request an Account signs |
+| `CRYPTO_RULES_0_2` | As 0_1, plus the facts the person reads of a call of a coin |
 | `PAY_0_1` | Whether a site may ask for a payment. Reached through `orivon.pay` |
 | `INTEGRATION_LIST_0_1` | The installed integrations and how each is doing, for a dashboard |
 | `WEB_FETCH_0_1` | Read a public web page as text, from an address the person was asked about |
@@ -126,7 +133,7 @@ A code is `NAME_MAJOR_MINOR`, such as `NAMES_0_3`. It may carry a profile and a 
 
 - **Four types list their codes in `codes`:** `name-resolution` (kind name-resolution), `network-node` (kind network-node), `crypto` and `address-list` (kind crypto).
 - **A `name-resolution` entry with no `codes`** provides `NAMES_0_1`.
-- **Five types serve the one code of their own kind:** `account`, `payment`, `data-gathering`, `web3-score` and `protocol`.
+- **Six types serve the one code of their own kind:** `account`, `payment`, `data-gathering`, `web3-score`, `protocol`, and a `link-scheme` that `opens` `payment`.
 - **The other types serve none.** A `tunnel` registers an opener with `provideTunnel`, and the browser reads or opens the rest.
 - **`check` refuses** a code of another kind, and a code of kind `core`.
 

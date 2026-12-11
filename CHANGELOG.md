@@ -475,6 +475,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `docs/types-and-codes.md` lists the seven official codes the synced Orivon adds (`NAMES_OWNER_0_1`, `SEPOLIA_NET_0_1`, `HOODI_NET_0_1`,
+  `SWARM_0_4`, `PINNING_0_1`, `LINK_PAYMENT_0_1`, `CRYPTO_RULES_0_2`) and that a `link-scheme` that `opens` `payment` serves its own code, and the
+  pages that print a line naming the Orivon (`site-checking.md`, `site-routing.md`, `cli-site.md`) name the synced one.
 - `orivon.json` takes the manifest's new root member `otherDomains` as a manifest key, and a listing names the grant a site asks for in
   `capabilities.net.tcp.router` (opening a port on the person's router) as `tcp.router`, the kind the synced contracts give it.
 - A search `url` is held to the synced Orivon's own rule for it (`searchUrlRejection`, `rules/search.ts`) instead of the https rule: `https`
