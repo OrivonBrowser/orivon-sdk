@@ -91,3 +91,49 @@ export const electronStartHttps = (command: string, address: string): string =>
 export const electronStartNoPage = (page: string, address: string, answered: number | string): string =>
   `electron.page names ${shown(page)}, and the dev server electron.start started answers ${shown(address)} ${typeof answered === 'number' ? `with ${String(answered)}` : `with nothing (${answered})`}, not with the page: name the page by the path the dev server serves it at, from the folder of the first page`
 export const electronStartChanged = 'a file the main process, the preload or a process is made from changed: they were bundled again, and the open pages reload'
+
+/** The two parts whose source the app's own bundler config speaks for, as a sentence calls each. */
+const SIDE = { main: 'the main process', preload: 'the preload' } as const
+export type HarvestPart = keyof typeof SIDE
+/** How much of a replaced value one line shows. */
+const VALUE_SHOWN = 120
+const cut = (value: string): string => (value.length > VALUE_SHOWN ? `${value.slice(0, VALUE_SHOWN)}...(${String(value.length)} chars)` : value)
+const AS_THE_BUILD = "as this config has the app's own build do"
+/** Said at the app's own bundler config, once for each value read from it: `value` is the code the name is replaced by. */
+export const electronHarvestDefine = (part: HarvestPart, name: string, value: string): string => `${SIDE[part]} is bundled with ${name} replaced by ${cut(value)}, ${AS_THE_BUILD}`
+/** A value Vite reads from a file of variables: said by the file, since a line of a terminal is no place for what it holds. */
+export const electronHarvestEnvFile = (part: HarvestPart, name: string, file: string): string => `${SIDE[part]} is bundled with ${name} replaced by its value in ${file}, as Vite does`
+export const electronHarvestAlias = (part: HarvestPart, name: string, target: string): string => `${SIDE[part]} is bundled with ${shown(name)} resolved to ${shown(target)}, ${AS_THE_BUILD}`
+export const electronHarvestIgnored = (part: HarvestPart, name: string): string => `${SIDE[part]} is bundled with ${shown(name)} as an empty module, ${AS_THE_BUILD}`
+export const electronHarvestOwned = (part: HarvestPart, names: readonly string[]): string =>
+  `this config replaces ${names.join(', ')} in ${SIDE[part]}: ${names.length === 1 ? 'it is' : 'they are'} left to the SDK, which bundles NODE_ENV as "production" and has the tab answer the rest when the app runs`
+/** Why a value of a config is not one the SDK's bundler takes a setting for. */
+export const HARVEST_UNREAD = {
+  code: 'code that is more than a value or a name',
+  function: 'a function, which makes the value when the app is built',
+  name: 'a name that is more than names joined by dots',
+  made: 'a value made when the app is built'
+} as const
+export const electronHarvestUnread = (part: HarvestPart, name: string, why: string): string =>
+  `this config replaces ${name} in ${SIDE[part]} with ${why}: the SDK's bundler takes no setting for it, so ${name} is bundled as written`
+export const electronHarvestAliasUnread = (part: HarvestPart, name: string): string =>
+  `this config resolves ${shown(name)} in ${SIDE[part]} in a way the SDK's bundler takes no setting for (a pattern, a path that is not absolute, or a name it refuses): an import of it is resolved as written`
+const UNHARVESTED = "the main process and the preload were bundled without what the app's own build replaces, so a name this config defines is left as written"
+export const electronHarvestFailed = (reason: string): string => `this config could not be read (${reason}): ${UNHARVESTED}`
+export const electronHarvestEnded = (status: number | string): string => `this config ended the process it was read in (${typeof status === 'number' ? `exit ${String(status)}` : status}): ${UNHARVESTED}`
+export const electronHarvestTimeout = (milliseconds: number): string => `this config did not answer in ${String(milliseconds / 1000)} s and was ended: ${UNHARVESTED}`
+export const electronHarvestNotStarted = (reason: string): string => `no process could be started to read this config in (${reason}): ${UNHARVESTED}`
+
+/** Said at the first place the source reads the name. */
+export const electronFreeName = (name: string): string =>
+  `${name} is declared nowhere, and neither a page nor Node has a global of that name: it is bundled as globalThis.${name}, which reads undefined where the plain name would stop the app (a value the app's own build writes into its built file is not written here)`
+/** Said at the line that asks the loader; `loader` is the package asked. */
+export const electronAddonLoader = (loader: string): string =>
+  `this asks ${shown(loader)} for a native addon, which no bundle holds: it was given a loader that throws when it is asked, so the app runs until it needs the addon`
+/** What that loader throws in the app, followed by what it was asked for. */
+export const electronAddonAsked = 'a native addon was asked for, which a bundle does not hold'
+/** Said at the first of the files. */
+export const electronInflated = (count: number): string =>
+  `${counted(count, 'file')} of the page folder ${count === 1 ? 'is' : 'are'} kept compressed (.br or .gz) with no plain copy beside ${count === 1 ? 'it' : 'them'}, for the main process to inflate in its scheme handler: in a tab the page fetches a file itself, so the site holds ${count === 1 ? 'it' : 'each one'} inflated, under its own name`
+export const electronNotInflated = (count: number): string =>
+  `${counted(count, 'file')} named as compressed could not be inflated, and ${count === 1 ? 'is' : 'are'} shipped as ${count === 1 ? 'it is' : 'they are'}`

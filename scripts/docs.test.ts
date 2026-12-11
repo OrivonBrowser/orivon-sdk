@@ -21,7 +21,7 @@ import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -286,8 +286,16 @@ describe('site-electron.md', () => {
     expect(text).toContain(`\`${DEFAULTS.electronOut}/\``)
     for (const kind of ['classic', 'module']) expect(text).toContain(`<script type="${HELD_TYPE}" ${HELD_KIND}="${kind}" src="${kind}.js"></script>`)
     expect(text).toContain(`${IDENTITY_ATTRIBUTES.electron}="44.9.3" ${IDENTITY_ATTRIBUTES.chrome}=""`)
+    expect(text).toContain(`\nhint build/webpack.main.config.js: ${words.electronHarvestDefine('main', 'APP_LABEL', '"Toy"')}\n`)
+    expect(text).toContain('(site-electron-start.md)')
+  })
+
+  it('says on the page of `start` the lines it prints when an edit makes the app again, as its words write them', async () => {
+    const text = await page('site-electron-start')
+    expect(text).toContain('(site-electron.md)')
     expect(text).toContain(words.electronChanged)
     expect(text).toContain(words.electronStartChanged)
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(12288)
   })
 
   it('says the line `build` prints for packed files as its words write it, and the count past which it warns, at the pace the boot writes', async () => {

@@ -100,9 +100,9 @@ All notable changes to this repository are recorded here. The format follows
   has run, with a link that fetches each file meanwhile. The out folder is `dist-orivon/`. `start` makes the same in `.orivon/start` with `dev`
   set, serves it behind the proxy and makes it again when a file of the project changes; a problem after an edit leaves the pages as they were.
   A site with no `electron` block whose own source imports `electron` gets the shim's identity script from `build`, as the first script of each
-  page that runs one, unless `identifyAsElectron` is `false`; `start` does not place it yet.
-  `electron.start` is read and not run. A test opens the site built from a toy app in the page the shim tests its own boot in, and holds the order
-  the app records to the order it records in Electron. `docs/site-electron.md` is the page.
+  page that runs one, unless `identifyAsElectron` is `false`, and `start` places it in each page as the proxy sends it. A test opens the site
+  built from a toy app in the page the shim tests its own boot in, and holds the order the app records to the order it records in Electron.
+  `docs/site-electron.md` is the page.
 - Detection reads the expressions of a `.vue` or `.svelte` template in place, so a call written only in a template is a use at its line and
   column, as one in JSX is: Vue's `{{ }}` and the values of its directives (`v-on`/`@`, `v-bind`/`:`, `v-if`, `v-show`, `v-model`, the list of
   `v-for`, ...), Svelte's `{...}`, the expressions of its blocks and its directives' values. A name means there what the component's script
@@ -118,9 +118,6 @@ All notable changes to this repository are recorded here. The format follows
   reads them, an `import()` of a path the build cannot read becomes a call of the Worker's `require`, and when one process needs an ES module every
   process is one. A process that holds the SQLite engine in an app whose `orivon.json` does not set `crossOriginIsolated` is a warning: a build
   never sets it.
-  page that runs one, unless `identifyAsElectron` is `false`, and `start` places it in each page as the proxy sends it. `electron.files` are not
-  carried yet. A test opens the site built from a toy app in the page the shim tests its own boot in, and holds the order
-  the app records to the order it records in Electron. `docs/site-electron.md` is the page.
 - `orivon-sdk start` runs an Electron app's own dev server for its page (`electron.start`, a server of the page alone such as Vite's), as a
   site's dev server is run, reads the loopback address it prints, and puts the proxy in front of it; `electron.build` does not run. The main
   process, the preload and each process are bundled as `build` bundles them, the boot is made with the same configuration (`dev` set), and each
@@ -130,6 +127,16 @@ All notable changes to this repository are recorded here. The format follows
   The proxy changes a page in one place, its page hook (`PageHook`, `src/dev/proxy.ts`), whose files it keeps under the bound it keeps for a
   fitted page's, and it answers the reload stream for a hook whose pages change by themselves. A top-level `start` beside an `electron` block
   is a problem that names `electron.start`.
+- The main process and the preload of an Electron app are bundled with what the app's own build puts into them. For an app whose `package.json`
+  names another file than `electron.main` as `main`, `build` and `start` read the bundler config that builds them, in a process of its own in the
+  project's folder with a time limit (`src/electron/harvest.ts`, `harvest-child.ts`): webpack's `DefinePlugin`, `EnvironmentPlugin` and
+  `resolve.alias`, Vite's `define`, `resolve.alias` and `import.meta.env`, electron-vite's two sections, and the names Electron Forge defines for
+  each window. Each value kept is a hint at the config, each one the bundler takes no setting for is a warning, and so is a config that throws,
+  ends its process or does not answer; `process.platform`, `process.arch`, `process.type` and `NODE_ENV` stay the SDK's. A name nothing declares
+  is bundled as a member of `globalThis`, with a warning at the first line that reads it (`free-names.ts`); `bindings` and `node-gyp-build` are
+  bundled as a loader that throws when it is asked (`stand-ins.ts`); and a `.br` or `.gz` file of the page folder with no plain file beside it,
+  in an app whose main process inflates in a scheme handler, is written inflated under its own name in the site (`inflate.ts`). `electron.main`
+  may name the file the app's own build wrote: it is bundled the same way and no config is read.
 - One project file, `orivon.json` at the project's root: the SDK's settings (`framework`, `detectPermissions`, `identifyAsElectron`,
   `electron`, `build`, `start`, `port`, `out`, `gate`, `site`, `listing`, `orivon`) beside the manifest's own keys, each optional, and the
   file too. `build` composes the site's manifest from those keys, with `id`, `name` and `version` from `package.json` where the file writes

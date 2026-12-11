@@ -60,35 +60,26 @@ The boot script stands in the head ahead of every other code of the page, behind
 
 `__dirname` in the main process and the preload is the app's folder as the app would see it installed: the folder of `main` when `package.json` names another file as its `main`, else the folder of each source file. In a process and in a script of a page it is the folder of the source file.
 
-## What `start` does
+## What the main process and the preload are bundled with
 
-For an app with no `electron.start`, `orivon-sdk start` makes the same thing in `.orivon/start`, serves it behind the proxy and prints the ready line ([your dev server](site-dev.md)). The configuration says that it is `start`, so a main process that opens no window is said in the page.
+An app with a build of its own (its `package.json` names another file than `electron.main` as `main`) has a bundler config that puts values into that source. `build` reads them from the config, so the SDK's bundle of the same source holds the same:
 
-- **An edit** in the project (outside `node_modules`, `.git`, `.orivon` and the out folder) makes the app again once the folder has been quiet for a tenth of a second: `electron.build` runs, the parts are bundled, the pages held. The line is `a file of the project changed: the app was built again, and the open pages reload`. A file written while `electron.build` runs is taken for the command's own, which may write outside its pages, and is read at the next edit.
-- **A problem after an edit** (a command that fails, a part that does not bundle) is printed, and the pages are served as they were until the next edit mends it. A problem at the first making ends `start`.
-
-### With the app's own dev server
-
-`electron.start` is a command that serves the page alone, as Vite's dev server does:
-
-```json
-{
-  "electron": {
-    "main": "src/main/index.js",
-    "page": "dist/index.html",
-    "build": "vite build",
-    "start": "vite"
-  }
-}
+```
+hint build/webpack.main.config.js: the main process is bundled with APP_LABEL replaced by "Toy", as this config has the app's own build do
 ```
 
-- **The command runs** as a site's dev server does, in a process group of its own, and `electron.build` does not run. `orivon.json` names no address for it: `start` reads the first `http://` address on `localhost`, `127.0.0.1` or `[::1]` that the command prints, waits until it answers there, and puts the proxy in front of it.
-- **Each page of the list** is asked of the dev server by its path in the folder of the first page (`dist/index.html` is `/index.html`), and held behind the boot as the proxy sends it, as `build` holds it, with the reload script ahead of both. The boot, the runtime and the bundles are answered from memory. A page the list does not name is sent as the dev server writes it, and a listed page the dev server does not answer stops `start`.
-- **An edit of a file the main process, the preload or a process is made from** bundles them again: `a file the main process, the preload or a process is made from changed: they were bundled again, and the open pages reload`. Any other edit is the dev server's, and its own hot reload goes on.
-- **A page that calls `require`** is read on the dev server as `build` reads the built page: the page and each script it names. The boot then gives the page `require`, and the scripts the dev server serves are not bundled again: each `require` in them is answered by the runtime when it runs.
-- **Ctrl+C** ends the dev server and everything it started.
+- **Which config.** A webpack config whose entry is `main` or `preload` (one a script names with `--config`, or a `webpack*.config.*` in the project's folder or a folder of it), `vite.config.*` or the one a script names, `electron.vite.config.*`, and `forge.config.*` with the configs its webpack or Vite plugin names. Each is run in a process of its own, in the project's folder, with `NODE_ENV=production`, for 30 seconds at most. A config that throws, ends that process or does not answer is a warning at its file, and the app is bundled without it.
+- **What is read.** webpack's `DefinePlugin`, `EnvironmentPlugin` and `resolve.alias`; Vite's `define`, `resolve.alias` and `import.meta.env` (its own members, and the variables of the `.env` files and of the environment that `envPrefix` lets through); the names Electron Forge defines for each window, such as `MAIN_WINDOW_WEBPACK_ENTRY`. Each one is a hint at the config, as above.
+- **What is not.** A value that is code and no value (`Date.now()`), a function, an alias that is a pattern or a relative path: each is a warning at the config, and the name stays as written. The options given to `vite-plugin-electron` are not read. `process.platform`, `process.arch`, `process.type` and `process.env.NODE_ENV` are the SDK's whatever the config gives them.
+- **A name nothing declares**, which a script of your build writes into the built file after the bundler ran, would stop the app at the line that reads it. It is bundled as a member of `globalThis`, which reads `undefined`, with a warning at that line.
+- **`bindings` and `node-gyp-build`** are bundled as a loader that throws when it is asked for an addon, with a warning at the line that asks: a package that has another way takes it.
+- **A file kept compressed** (`.br`, `.gz`) with no plain file beside it, in an app whose main process inflates in a scheme handler (`protocol.handle`): in a tab the page fetches the file itself, so the site holds it inflated under its own name. One hint says how many.
 
-A `start` key of its own beside the `electron` block is a problem: it is a site's dev server, with an address, and an app's goes in `electron.start`.
+`electron.main` may also name the file your own build wrote (`dist/main.js`): it is bundled the same way, and no config is read, since that file holds every value already.
+
+## What `start` does
+
+`orivon-sdk start` makes the same app in `.orivon/start`, serves it behind the proxy, and makes it again after each edit, which reloads the open pages. An app whose page has a dev server of its own names it in `electron.start`, and `start` runs it and holds each page it answers: [an Electron app under `start`](site-electron-start.md).
 
 ## What stops a build, and what does not
 

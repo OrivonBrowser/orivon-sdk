@@ -14,6 +14,7 @@ import * as words from '../words.ts'
 import type { ElectronPart } from '../words.ts'
 import { ELECTRON_FOLDER, mainPlaceOf } from './app.ts'
 import type { BundleRef } from './boot-config.ts'
+import { appBundler } from './part-bundler.ts'
 
 const HASH_LENGTH = 8
 /** The files of the site's Electron folder that a build writes and a later build may leave behind: each of these names, with a hash; and the index and the parts of the packed files. */
@@ -102,11 +103,13 @@ export async function bundleParts (input: { project: Project, electron: Electron
   const place = mainPlaceOf(project, electron)
   /** The sources whose bundle holds the SQLite engine. */
   const engines = new Set<string>()
+  const app = await appBundler(project, electron, input.bundle)
+  findings.push(...app.findings)
 
   async function part (name: string, source: string, role: OwnBundleInput['role'], dirname: OwnBundleInput['dirname'], first: BundleRef['format'] = 'iife'): Promise<BundleRef | undefined> {
     const entry = `${ELECTRON_FOLDER}/${name}`
     const ask = (format: OwnBundleInput['format']): Promise<OwnBundleResult> =>
-      input.bundle.bundle({ entries: { [entry]: join(project.dir, source) }, outDir, role, format, shimModules: 'shared', define: { 'process.env.NODE_ENV': '"production"' }, alias: {}, dirname })
+      app.bundle({ entries: { [entry]: join(project.dir, source) }, outDir, role, format, shimModules: 'shared', define: { 'process.env.NODE_ENV': '"production"' }, alias: {}, dirname })
     let format: BundleRef['format'] = first
     let result = await ask(format)
     if (result.problems.some((finding) => finding.what === words.bundleSqliteInScript)) engines.add(source)
