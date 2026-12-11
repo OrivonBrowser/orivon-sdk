@@ -1,0 +1,11 @@
+{
+  "name": "web3site-svelte-js",
+  "kind": "web3site",
+  "description": "A Web3site in Svelte on Vite: what init writes in a folder that holds no project yet.",
+  "framework": "svelte",
+  "lang": "js",
+  "page": "src/App.svelte",
+  "smoke": {
+    "cid": "bafybeih3xrbfppayxgblsrasdtxp5f2fk3r2drfw4q4m3ciprmuoziwmpq"
+  }
+}

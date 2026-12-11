@@ -1,0 +1,20 @@
+{
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "orivon-sdk start",
+    "build": "orivon-sdk build"
+  },
+  "dependencies": {
+    "vue": "3.5.47",
+    "vue-router": "5.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@vitejs/plugin-vue": "6.1.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.2",
+    "vue-tsc": "3.4.1"
+  }
+}

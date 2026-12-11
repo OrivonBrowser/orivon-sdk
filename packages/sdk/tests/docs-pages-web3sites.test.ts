@@ -283,7 +283,7 @@ describe('the examples', () => {
   })
 
   /** The framework templates `init` can write today, as `<framework>/<language>`. */
-  const TEMPLATES_BUILT = new Set(['react/ts'])
+  const TEMPLATES_BUILT = new Set(['react/ts', 'vue/ts', 'vue/js', 'svelte/ts', 'svelte/js'])
   /** The frameworks whose files detection reads where the framework starts: a detection row holds once its template is written too. */
   const DETECTION_READS = new Set(['react', 'vue', 'svelte', 'next'])
   for (const fence of variants) {

@@ -1,0 +1,11 @@
+{
+  "name": "web3site-vue-js",
+  "kind": "web3site",
+  "description": "A Web3site in Vue on Vite, with the hash history: what init writes in a folder that holds no project yet.",
+  "framework": "vue",
+  "lang": "js",
+  "page": "src/App.vue",
+  "smoke": {
+    "cid": "bafybeieprucco4asdljulegwpz6xl6nehsjqhug7ubi2iybywpsgnioslu"
+  }
+}

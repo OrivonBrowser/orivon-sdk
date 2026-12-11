@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { javascriptName, stripTypes } from './strip-types.ts'
+import { javascriptName, stripComponentTypes, stripTypes } from './strip-types.ts'
 
 describe('stripTypes', () => {
   it('takes out annotations, assertions and the non-null mark, and leaves every line, comment and space of the code', () => {
@@ -100,6 +100,49 @@ describe('stripTypes', () => {
   it('leaves JavaScript as it is', () => {
     const source = "import { readFile } from 'node:fs/promises'\n\nexport async function load () {\n  return readFile('a.txt', 'utf8')\n}\n"
     expect(stripTypes(source, 'a.ts')).toBe(source)
+  })
+})
+
+describe('stripComponentTypes', () => {
+  it('takes the types out of each TypeScript script block of a Vue component and its lang, and leaves the template and every line', () => {
+    const source = [
+      '<script setup lang="ts">',
+      "import { onMounted, shallowRef } from 'vue'",
+      "import { router } from './router.ts'",
+      '',
+      'interface Row { id: string }',
+      'const rows = shallowRef<Row[]>([])',
+      "onMounted(() => { rows.value = [{ id: 'a' }] as Row[] })",
+      '</script>',
+      '',
+      '<template>',
+      '  <p v-for="row in rows" :key="row.id">{{ row.id }}</p>',
+      '</template>',
+      ''
+    ].join('\n')
+    expect(stripComponentTypes(source, 'src/App.vue')).toBe([
+      '<script setup>',
+      "import { onMounted, shallowRef } from 'vue'",
+      "import { router } from './router.js'",
+      '',
+      'const rows = shallowRef([])',
+      "onMounted(() => { rows.value = [{ id: 'a' }] })",
+      '</script>',
+      '',
+      '<template>',
+      '  <p v-for="row in rows" :key="row.id">{{ row.id }}</p>',
+      '</template>',
+      ''
+    ].join('\n'))
+  })
+
+  it('does the same in a Svelte component, whose script is indented, and leaves a script block in JavaScript and the markup alone', () => {
+    const source = "<script lang='ts' module>\n  export const name: string = 'a'\n</script>\n\n<script>\n  let count = $state(0)\n</script>\n\n<button onclick={() => count++}>{count}</button>\n"
+    expect(stripComponentTypes(source, 'src/App.svelte')).toBe("<script module>\n  export const name = 'a'\n</script>\n\n<script>\n  let count = $state(0)\n</script>\n\n<button onclick={() => count++}>{count}</button>\n")
+  })
+
+  it('refuses what has no JavaScript form at the line of the component it stands on', () => {
+    expect(() => stripComponentTypes('<template><p /></template>\n\n<script setup lang="ts">\nenum Color { Red }\n</script>\n', 'src/App.vue')).toThrow('src/App.vue:4: an enum has no JavaScript form')
   })
 })
 

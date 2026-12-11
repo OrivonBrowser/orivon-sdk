@@ -123,6 +123,25 @@ export function stripTypes (source: string, fileName: string): string {
   return text + source.slice(at)
 }
 
+/** A `<script>` block of a component, its opening tag in `open` and its code in `body`. */
+const SCRIPT_BLOCK = /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g
+const TYPESCRIPT_LANG = /\s+lang=(["'])ts\1/
+
+/**
+ * A Vue or Svelte component (`.vue`, `.svelte`) without its types: each script block whose tag says `lang="ts"` loses that
+ * attribute and is stripped as `stripTypes` strips a file, at the lines it stands on in the component, so a refusal names the
+ * component's own line. The markup is left as it is, so a template holds no TypeScript of its own.
+ */
+export function stripComponentTypes (source: string, fileName: string): string {
+  return source.replace(SCRIPT_BLOCK, (whole, open: string, body: string, close: string, at: number) => {
+    if (!TYPESCRIPT_LANG.test(open)) return whole
+    const before = '\n'.repeat(source.slice(0, at + open.length).split('\n').length - 1)
+    const stripped = stripTypes(`${before}${body}`, fileName)
+    if (!stripped.startsWith(before)) throw new Error(`${fileName}: the lines above a script block moved as its types were taken out`)
+    return `${open.replace(TYPESCRIPT_LANG, '')}${stripped.slice(before.length)}${close}`
+  })
+}
+
 /**
  * The cuts with each run of touching line cuts made one; a run with a blank line on both sides takes the one after it, so taking
  * out a declaration that stood between two blank lines leaves one.
