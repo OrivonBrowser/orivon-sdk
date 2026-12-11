@@ -173,6 +173,51 @@ describe('what detection cannot see in main and the preload', () => {
   })
 })
 
+/** A package whose `browser` field turns its sockets off: a browser build of it opens none, a Node build opens both. */
+const SOCKETS_OFF_IN_BROWSER = {
+  'node_modules/swarm-client/package.json': JSON.stringify({ name: 'swarm-client', version: '1.0.0', main: 'index.js', browser: { './lib/sockets.js': false, net: false, dgram: false } }),
+  'node_modules/swarm-client/index.js': "const sockets = require('./lib/sockets.js')\nmodule.exports = function start () { if (sockets) sockets() }\n",
+  'node_modules/swarm-client/lib/sockets.js': "const net = require('net')\nconst dgram = require('dgram')\nmodule.exports = function () {\n  net.connect(6881, 'peer.example.com')\n  const socket = dgram.createSocket('udp4')\n  socket.bind(6771)\n}\n"
+}
+const SOCKET_ROWS = ['net.tcp.connect peer.example.com:6881 node_modules/swarm-client/lib/sockets.js:4', 'net.udp.bind.local 6771 node_modules/swarm-client/lib/sockets.js:6']
+const rowsOf = (found: { rows: readonly { permission: string, value: string | null, file: string, line: number }[] }): string[] =>
+  found.rows.map((row) => `${row.permission} ${row.value ?? ''} ${row.file}:${String(row.line)}`)
+
+describe('the pages of an Electron app, read on the side they are bundled for', () => {
+  it('reach the sockets of a package that a browser build leaves out, since the SDK bundles them for Node', async () => {
+    const found = await detect(projectOf(app({ 'index.html': '<!doctype html>\n<script src="page.js"></script>\n', 'page.js': "const start = require('swarm-client')\nstart()\n", ...SOCKETS_OFF_IN_BROWSER })))
+    expect(rowsOf(found)).toEqual(SOCKET_ROWS)
+  })
+
+  it('reach them through a file of the app outside the folder of its pages that a page loads', async () => {
+    const found = await detect(projectOf(app({
+      'static/index.html': '<!doctype html>\n<script>require(\'../renderer/main.js\')</script>\n',
+      'renderer/main.js': "require('swarm-client')()\n",
+      ...SOCKETS_OFF_IN_BROWSER
+    }, { page: 'static/index.html' })))
+    expect(rowsOf(found)).toEqual(SOCKET_ROWS)
+  })
+
+  it('leave an ordinary site\'s page read as a browser build takes it: the sockets are not there', async () => {
+    const found = await detect(projectOf({ 'orivon.json': '{}\n', 'index.html': '<!doctype html>\n<script type="module" src="page.js"></script>\n', 'page.js': "import start from 'swarm-client'\nstart()\n", ...SOCKETS_OFF_IN_BROWSER }))
+    expect(rowsOf(found)).toEqual([])
+  })
+
+  it('leave the source of a framework\'s page in a project that is a desktop app as well read as its framework bundles it, for the browser', async () => {
+    const found = await detect(projectOf({
+      'package.json': JSON.stringify({ name: 'both-app', version: '1.0.0', main: 'main.cjs', devDependencies: { vite: '8.0.0' } }),
+      'orivon.json': JSON.stringify({ framework: 'vite', electron: { main: 'main.cjs', page: 'dist/index.html' } }),
+      'main.cjs': "const { app } = require('electron')\napp.whenReady()\n",
+      'index.html': '<!doctype html>\n<script type="module" src="/src/main.js"></script>\n',
+      'src/main.js': "import start from 'swarm-client'\nstart()\n",
+      'dist/index.html': '<!doctype html>\n<script type="module" src="/assets/index.js"></script>\n',
+      'dist/assets/index.js': "document.title = 'built'\n",
+      ...SOCKETS_OFF_IN_BROWSER
+    }))
+    expect(rowsOf(found)).toEqual([])
+  })
+})
+
 describe('the support report of an Electron app', () => {
   const TABLE: SupportTable = {
     schema: 1,

@@ -573,6 +573,10 @@ All notable changes to this repository are recorded here. The format follows
   `module.exports` as the default, an ES module's names and its default). So the first statement of an Electron app's process, or of a page's
   module script, may open a database, in a CommonJS file the app's own build wrote as in an ES module, and in a process another one loads by its
   path (`own-bundler-engine.test.ts`, `electron-process-engine.test.ts`).
+- Detection reads the pages of an Electron app on the side the SDK bundles them for, Node's: a page in the folder of the app's pages, and every
+  file it loads, find a package by Node's fields and conditions, and a package's `browser` field swaps nothing there, so a socket a package opens
+  only under Node is a permission row (`net.tcp.connect`, and `net.udp.bind.local` with the port it binds). A site's page, and the source of a
+  framework's page in a project that is a desktop app as well, are still read as a browser build takes them (`detect-electron.test.ts`).
 - The site of an Electron app no longer carries the code of its desktop side as plain files: what `electron.main`, `preload` and `processes`
   name, the project's own files they import (as detection's crawl reads them) and the file the `main` of `package.json` names are left out of
   the folder of its pages under `build` and `start`, unless a page names one, a script the site ships imports one, or a page, style sheet or
