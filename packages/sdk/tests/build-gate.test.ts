@@ -13,8 +13,8 @@ import { BUILT, ENV, built, handBuilt, pagesBuilt, pagesCopy, projectText, snaps
 
 vi.setConfig({ testTimeout: 60_000 })
 
-/** What the project of three pages makes with the visitor page: the bundle hash moves when a file of `@orivon/site`'s gate/ does, or the form of the addresses `build` writes into a page (its tags, its link to the manifest, the files that hold a moved script) does, on purpose. */
-const PAGES_BUNDLE_LINE = 'Bundle sha256:a0eb5fcc5f1beaec35de07c44030b55164177b1d5f7a8bc4566934bb349ba584 · 16 files · 69763 bytes'
+/** What the project of three pages makes with the visitor page: the bundle hash moves when a file of `@orivon/site`'s gate/ does, or the form or the place of what `build` writes into a page (its tags, its link to the manifest, the files that hold a moved script) does, on purpose. */
+const PAGES_BUNDLE_LINE = 'Bundle sha256:9aad555794b8fe6430d17f9cf36bcdef8a77be53d2c131f8b7a84bcd0036e48e · 16 files · 71627 bytes'
 /** The committed project with one page, with the gate off, as it was before the visitor page: its hash must not move. */
 const BEFORE_LINE = 'Bundle sha256:6fa643e7d7368a3b5545e3467fa83c0a96dfbb40a5866ff53681b93858ecebb6 · 5 files · 661 bytes'
 const VISITOR_LINE = 'Visitor page on 3 pages (mode page): a browser that is not Orivon is told what this site needs'
@@ -22,6 +22,7 @@ const NOSCRIPT = visitorBytes('noscript.html').toString('utf8')
 const PAGE_PATHS = ['index.html', 'docs/guide/index.html', 'docs/page.html']
 
 const tags = (up: string, attributes = ''): string => `<script src="${up}orivon-gate/core.js"></script><script src="${up}orivon-gate/gate.js"${attributes}></script>`
+const link = (up: string): string => `<link rel="orivon-manifest" href="${up}.well-known/orivon.json">`
 const readPageOf = (root: string, path: string): string => readFileSync(join(root, 'dist', path), 'utf8')
 
 /** The page `build` wrote with no visitor page, from the same project. */
@@ -37,12 +38,12 @@ describe('build, with the visitor page on every page', () => {
     expect(treeOf(join(root, 'dist', 'orivon-gate'))).toEqual([...VISITOR_FILES].sort())
   })
 
-  it('puts the two tags once in each page, ahead of its first script and stylesheet and after its title, with the ../ the page needs and from the root under a <base> at the root', async () => {
+  it('puts the two tags once in each page, ahead of its first script and stylesheet and after its title and the link to the manifest, with the ../ the page needs and from the root under a <base> at the root', async () => {
     const { root } = await pagesBuilt()
     const index = readPageOf(root, 'index.html')
-    expect(index).toContain(`  <title>Pages</title>\n  ${tags('')}\n  <link rel="stylesheet" href="./assets/app.css">\n`)
-    expect(readPageOf(root, 'docs/guide/index.html')).toContain(`  <title>Guide</title>\n  ${tags('../../')}\n  <link rel="stylesheet" href="../../assets/app.css">\n`)
-    expect(readPageOf(root, 'docs/page.html')).toContain(`<base href="/">\n<title>Docs page</title>\n${tags('/')}\n<script src="/page.inline.`)
+    expect(index).toContain(`  <title>Pages</title>\n  ${link('')}\n  ${tags('')}\n  <link rel="stylesheet" href="./assets/app.css">\n`)
+    expect(readPageOf(root, 'docs/guide/index.html')).toContain(`  <title>Guide</title>\n  ${link('../../')}\n  ${tags('../../')}\n  <link rel="stylesheet" href="../../assets/app.css">\n`)
+    expect(readPageOf(root, 'docs/page.html')).toContain(`<base href="/">\n<title>Docs page</title>\n${link('/')}\n${tags('/')}\n<script src="/page.inline.`)
     for (const path of PAGE_PATHS) expect((readPageOf(root, path).match(/orivon-gate\/gate\.js/g) ?? []).length, path).toBe(1)
   })
 
@@ -51,10 +52,10 @@ describe('build, with the visitor page on every page', () => {
     for (const path of PAGE_PATHS) expect(readPageOf(root, path), path).toContain(`<body>${NOSCRIPT}`)
   })
 
-  it('changes no other byte of a page: each page is the one built with the gate off, with the tags and the text put in', async () => {
+  it('changes no other byte of a page: each page is the one built with the gate off, with the tags and the text put in and the link to the manifest ahead of the tags', async () => {
     const off = await withoutGate()
     const { root } = await pagesBuilt()
-    const placed = (path: string, before: string, up: string, indent: string): string => readPageOf(off, path).replace(`${indent}${before}`, `${indent}${tags(up)}\n${indent}${before}`).replace('<body>', `<body>${NOSCRIPT}`)
+    const placed = (path: string, before: string, up: string, indent: string): string => readPageOf(off, path).replace(`${indent}${link(up)}\n</head>`, '</head>').replace(`${indent}${before}`, `${indent}${link(up)}\n${indent}${tags(up)}\n${indent}${before}`).replace('<body>', `<body>${NOSCRIPT}`)
     expect(readPageOf(root, 'index.html')).toBe(placed('index.html', '<link rel="stylesheet"', '', '  '))
     expect(readPageOf(root, 'docs/guide/index.html')).toBe(placed('docs/guide/index.html', '<link rel="stylesheet"', '../../', '  '))
     expect(readPageOf(root, 'docs/page.html')).toBe(placed('docs/page.html', '<script src="/page.inline.', '/', ''))

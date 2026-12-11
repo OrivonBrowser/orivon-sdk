@@ -1,9 +1,12 @@
-// The visitor page: five files of `@orivon/site`, in its gate/ folder, that tell a visitor whose browser is not Orivon what a Web3site needs. `build`
-// copies them byte for byte into `orivon-gate/` of the site (a name with no leading dot, since some hosts serve no dot folder) and writes two tags
-// into every page and the text for a visitor with no JavaScript. The files are read from the installed package, as `init` finds the runtime it vendors.
+// The visitor page: five files of `@orivon/site`, in its gate/ folder, that tell a visitor whose browser is not Orivon what a Web3site needs, and
+// hold in Orivon a site whose code needs its permissions until they are granted. `build` copies them byte for byte into `orivon-gate/` of the site
+// (a name with no leading dot, since some hosts serve no dot folder) and writes two tags into every page and the text for a visitor with no
+// JavaScript. The files are read from the installed package, as `init` finds the runtime it vendors.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { createRequire, isBuiltin } from 'node:module'
 import { join, relative, sep } from 'node:path'
+import type { Capabilities } from '@orivon/contracts'
+import type { Detection } from '../detect/types.ts'
 import type { Gate } from '../project.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -20,11 +23,20 @@ export const VISITOR_FILES = ['core.js', 'gate.js', 'gate.css', 'orivon-mark.png
 /** The second script, from the site's root: the one a page loads and `check` and `build` know the page by. */
 export const VISITOR_SCRIPT = `${VISITOR_FOLDER}/gate.js`
 
-/** What a project's `gate` comes to: the mode and the two values the second tag carries. */
+/** What a project's `gate` comes to: the mode and the two values the second tag carries, and whether the site waits for its permissions in Orivon (`waitsForGrant`). */
 export interface VisitorSettings {
   mode: Gate
   address?: string
   mount?: string
+  wait?: boolean
+}
+
+/**
+ * Whether a site's code needs its permissions before it runs: its manifest declares a capability, or its source imports a module of Node or
+ * `electron`, which throws in Orivon until the person has granted them. The visitor page of such a site waits for the grant in Orivon.
+ */
+export function waitsForGrant (capabilities: Capabilities | undefined, detected: Detection): boolean {
+  return Object.keys(capabilities ?? {}).length > 0 || detected.uses.some((use) => use.module === 'electron' || isBuiltin(`node:${use.module}`))
 }
 
 const require = createRequire(import.meta.url)
@@ -46,10 +58,10 @@ export const isVisitorFile = (path: string): boolean => VISITOR_FILES.some((name
 /** `value` as the text of an attribute written in double quotes. */
 export const escapeAttribute = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
-/** The two tags for a page that resolves its addresses against `folder`, written in `form`: the first script, then the second with the attributes that have a value (`page` is the mode when it is left out). */
+/** The two tags for a page that resolves its addresses against `folder`, written in `form`: the first script, then the second with the attributes that have a value (`page` is the mode when it is left out, and `data-wait="grant"` marks a site that waits). */
 export function visitorTags (folder: string, settings: VisitorSettings, form: AddressForm = 'relative'): string {
   const up = siteAddress(VISITOR_FOLDER, folder, form)
-  const attributes = [['mode', settings.mode === 'page' ? undefined : settings.mode], ['address', settings.address], ['mount', settings.mount]]
+  const attributes = [['mode', settings.mode === 'page' ? undefined : settings.mode], ['address', settings.address], ['mount', settings.mount], ['wait', settings.wait === true ? 'grant' : undefined]]
     .flatMap(([name, value]) => (value === undefined ? [] : [` data-${name as string}="${escapeAttribute(value)}"`])).join('')
   return `<script src="${up}/core.js"></script><script src="${up}/gate.js"${attributes}></script>`
 }
@@ -57,10 +69,10 @@ export function visitorTags (folder: string, settings: VisitorSettings, form: Ad
 /** The text a visitor with no JavaScript is shown, as the package holds it. */
 export const visitorNoscript = (): string => visitorBytes('noscript.html').toString('utf8')
 
-/** What `fitPage` places for the visitor page: nothing when the mode is off. */
+/** What `fitPage` places for the visitor page: nothing when the mode is off. The link to the manifest goes ahead of the tags, since a page they hold reads nothing after them. */
 export function visitorOptions (settings: VisitorSettings): PageOptions {
   if (settings.mode === 'off') return {}
-  return { aheadOfCode: (folder, form) => visitorTags(folder, settings, form), firstInBody: visitorNoscript(), placedScript: VISITOR_SCRIPT, loadsSheetAndImage: true }
+  return { aheadOfCode: (folder, form) => visitorTags(folder, settings, form), linkFirst: true, firstInBody: visitorNoscript(), placedScript: VISITOR_SCRIPT, loadsSheetAndImage: true }
 }
 
 /** Whether the file at `absolute`, which stands at `relative` from the site's root, is anything but the package's own file of that name. */

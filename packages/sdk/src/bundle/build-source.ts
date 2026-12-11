@@ -5,19 +5,22 @@ import type { Detection } from '../detect/types.ts'
 import type { Finding } from '../findings.ts'
 import { NO_DETECTION, composeManifest, manifestText } from '../manifest/compose.ts'
 import type { Project } from '../project.ts'
+import { waitsForGrant } from './visitor.ts'
 
 export interface Source {
   /** The bytes of the manifest the site holds. */
   bytes: Buffer
   /** What the entry page is called. */
   entry: string
+  /** Whether the site's code needs its permissions before it runs, so that its visitor page waits for them in Orivon. */
+  waits: boolean
 }
 
 /** The manifest of `project`, or the problems that stop it; warnings come with it. */
 export function sourceOf (project: Project, detected: Detection): { source?: Source, findings: Finding[] } {
   const { manifest, problems } = composeManifest(project, detected)
   if (problems.some((found) => found.level === 'problem')) return { findings: problems }
-  return { source: { bytes: Buffer.from(manifestText(manifest), 'utf8'), entry: manifest.entry }, findings: problems }
+  return { source: { bytes: Buffer.from(manifestText(manifest), 'utf8'), entry: manifest.entry, waits: waitsForGrant(manifest.capabilities, detected) }, findings: problems }
 }
 
 /**

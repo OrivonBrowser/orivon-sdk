@@ -34,10 +34,10 @@ describe('a page whose own scripts or style sheets are written from the root', (
     for (const path of ['index.html', 'inbox/index.html', 'docs/guide/deep/page.html']) expect(placed(head, path), path).toEqual({ tags: ROOT_TAGS, link: ROOT_LINK })
   })
 
-  it('has the tags and the link at the same place a relative page has them, ahead of the first code and at the end of the head', () => {
+  it('has the tags and the link at the same place a relative page has them, the link just ahead of the tags, ahead of the first code', () => {
     const text = fitPage(page('<script type="module" src="/a.js"></script>'), 'x/index.html', OPTIONS).text
-    expect(text).toContain(`<title>t</title>\n${ROOT_TAGS}\n<script type="module" src="/a.js"></script>`)
-    expect(text).toContain(`${ROOT_LINK}\n</head>`)
+    expect(text).toContain(`<title>t</title>\n${ROOT_LINK}\n${ROOT_TAGS}\n<script type="module" src="/a.js"></script>`)
+    expect(text.split('orivon-manifest')).toHaveLength(2)
   })
 })
 

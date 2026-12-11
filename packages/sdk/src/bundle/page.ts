@@ -30,6 +30,12 @@ export interface PageOptions {
    */
   aheadOfCode?: string | ((folder: string, form: AddressForm) => string)
   /**
+   * Set when the text placed ahead of code can hold the page, which then reads nothing after it, as the visitor page holds a site in Orivon
+   * until its grant: the link to the manifest, by which Orivon finds what to grant, is placed just ahead of that text where it would stand
+   * behind it, and also where the page's own link stands behind it.
+   */
+  linkFirst?: boolean
+  /**
    * The form of the addresses `fitPage` writes of its own, the link to the manifest among them. Left out, the page decides (`addressFormOf`, which holds
    * the table): by what its own scripts and style sheets are. A caller that fits a page at the address of its own file, as the dev proxy does, asks for `relative`.
    */
@@ -406,17 +412,22 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
         if (gaps.directives.length > 0) note(state, at, warning(path, words.pageMetaPolicyVisitor(page.lineAt(at), gaps.directives, gaps.shows)))
       }
     }
-    if (existingLink === undefined) {
-      const at = Math.max(page.headEnd, base?.open?.end ?? 0)
-      place(at, `<link rel="orivon-manifest" href="${manifestHref(folderAt(state, at), form)}">`, 1)
+    const aheadAt = firstCode?.open?.start ?? page.headEnd
+    const linkFirst = placesAhead && options.linkFirst === true
+    /** The page's own link, where it stands behind the text that can hold the page: it is never read there, so one goes ahead of that text too. */
+    const ownBehind = linkFirst && existingLink?.open !== undefined && existingLink.open.start > aheadAt
+    if (existingLink === undefined || ownBehind) {
+      const end = Math.max(page.headEnd, base?.open?.end ?? 0)
+      const at = linkFirst ? Math.min(end, aheadAt) : end
+      // Where the link and the text ahead of code fall at one place, the link goes first.
+      place(at, `<link rel="orivon-manifest" href="${manifestHref(folderAt(state, at), form)}">`, linkFirst ? -1 : 1)
     } else if (existingLink.open !== undefined) {
       const href = existingLink.attrs.get('href') ?? ''
       if (!leadsToManifest(href, folderAt(state, existingLink.open.start))) note(state, existingLink.open.start, warning(path, words.pageManifestLinkElsewhere(page.lineAt(existingLink.open.start), href)))
     }
     if (holdsAlready && loadsPlacedAt !== undefined) note(state, loadsPlacedAt, problem(path, words.pageVisitorTwice(page.lineAt(loadsPlacedAt), options.placedScript ?? '')))
     else if (options.aheadOfCode !== undefined) {
-      const at = firstCode?.open?.start ?? page.headEnd
-      place(at, typeof options.aheadOfCode === 'string' ? options.aheadOfCode : options.aheadOfCode(folderAt(state, at), form), 0)
+      place(aheadAt, typeof options.aheadOfCode === 'string' ? options.aheadOfCode : options.aheadOfCode(folderAt(state, aheadAt), form), 0)
     }
     if (options.firstInBody !== undefined && !holdsAlready) splices.push({ from: page.bodyStart, to: page.bodyStart, text: options.firstInBody, rank: 2 })
     for (const [element, edit] of state.tags) if (element.open !== undefined) splices.push(...tagSplices(source, element, element.open, edit))

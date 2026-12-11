@@ -259,6 +259,8 @@ export interface PageOptions {
   /** The data attributes of the gate's script tag. */
   data?: Record<string, string>
   inOrivon?: boolean
+  /** The page has Node's `process`, as an Orivon tab has once the person granted the site its permissions. */
+  process?: boolean
   framed?: boolean
   /** What session storage does: works (the default), throws on access, is full (reads work, writes throw) or ignores a write without a word. */
   storage?: 'works' | 'throws' | 'full' | 'ignores'
@@ -405,6 +407,7 @@ export function loadPage (options: PageOptions = {}): Page {
   sandbox['self'] = sandbox
   sandbox['top'] = options.framed === true ? {} : sandbox
   if (options.inOrivon === true) sandbox['orivon'] = { version: 1 }
+  if (options.process === true) sandbox['process'] = { env: {} }
   const blocked = (): never => { throw new Error('SecurityError: the document is sandboxed') }
   const [entry, older] = options.reloaded === true ? ['reload', 1] : options.reloaded === 'back' ? ['back_forward', 2] : ['navigate', 0]
   const timing = options.timing ?? 'entry'

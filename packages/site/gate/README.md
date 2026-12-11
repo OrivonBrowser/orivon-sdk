@@ -1,9 +1,9 @@
 # `gate/`: the page a visitor without Orivon sees
 
 A built Web3site carries these files so that a visitor whose browser is not Orivon is told what the site needs and can open it in Orivon, in place of a
-page that cannot run. Inside Orivon, and in a frame, the gate does nothing. MIT-licensed, like the rest of `@orivon/site`. **Provisional**: it is tested
-against a fake page and in Chromium, Firefox and WebKit ([Tests](#tests)); no browser and system is measured against a real Orivon yet ([Not measured](../tests/README.md#not-measured)).
-`orivon-sdk build` copies these files into a built site and places the tags and the `noscript.html` text in every page, as the next section says.
+page that cannot run. In a frame the gate does nothing, and inside Orivon it only holds a site marked `data-wait` until its grant. MIT-licensed, like the
+rest of `@orivon/site`. **Provisional**: it is tested against a fake page and in Chromium, Firefox and WebKit ([Tests](#tests)); no browser and system is
+measured against a real Orivon yet ([Not measured](../tests/README.md#not-measured)).
 
 | File | What it is |
 |---|---|
@@ -24,14 +24,13 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 <script src="orivon-gate/gate.js" data-address="mysite.eth"></script>
 ```
 
-- **Where:** after `<meta charset>`, `<base>`, `<title>`, the `og:` tags and the icons; before the first other `<script>`, `modulepreload` and stylesheet. The
-  gate keeps the parsed title and tags as they are, so link previews are unchanged.
+- **Where:** after `<meta charset>`, `<base>`, `<title>`, the `og:` tags, the icons and `<link rel="orivon-manifest">`, which a page the gate holds
+  would not read after the tags; before the first other `<script>`, `modulepreload` and stylesheet. The gate keeps the parsed title and tags as they
+  are, so link previews are unchanged.
 - **The addresses** of the two tags are written as the page writes its own files: relative (`orivon-gate/core.js`, `../orivon-gate/core.js` from a folder)
   or from the root (`/orivon-gate/core.js`). The relative form holds under any path, a gateway's `/ipfs/<cid>/` included, and fails where the page is
-  answered at an address that names no file (`/inbox/42`); the root form holds at every such address and fails under a path. `orivon-sdk build` follows the
-  page's own scripts: the root form where they are all written from the root, which a path loses already, else the relative form; a page with no script of
-  its own follows its style sheets, and with no file of its own gets the relative form. `<base href="/">` first in `<head>` says the site stands at the root
-  of its address, and `build` then writes the root form.
+  answered at an address that names no file (`/inbox/42`); the root form holds at every such address and fails under a path. Which form `orivon-sdk build`
+  writes: [the visitor page](../../../docs/visitor-page.md#what-build-writes).
 - **`noscript.html`** goes in `<body>`, as it is.
 - **`gate.js`** finds `gate.css` and `orivon-mark.png` beside itself, from its own address, so the folder can sit under any path, an IPFS path gateway's
   `/ipfs/<cid>/` included. The site's Content Security Policy must allow its own scripts, styles and images, which any policy that lets the site load its
@@ -43,12 +42,13 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 | `data-mode` | `page` (the default): outside Orivon the page replaces the site until the visitor continues. `card`: the site runs, with a card in a corner that can be closed for the tab's session. `off`: nothing |
 | `data-address` | Where Orivon opens this site when the visitor is on an ordinary domain: a `.eth` name, `ipfs://<name>` or `ipns://<name>`, nothing after the name. Without it, a site on an ordinary domain has no address to hand over (next section) |
 | `data-mount` | The path the site is served under on an ordinary host, with no trailing slash (`/repo` on `user.github.io/repo/`). It is left out of the address Orivon opens |
+| `data-wait` | `grant`: in Orivon, until the person grants the site its permissions (the tab then has Node's `process`), the site is held under a page that says so. `build` writes it for a site that declares a capability or imports Node or `electron` |
 
 ## What the visitor gets
 
 | Where | `page` mode | `card` mode |
 |---|---|---|
-| Inside Orivon, in a frame, or `off` | Nothing is drawn or held | Nothing is drawn or held |
+| Inside Orivon without `data-wait`, in a frame, or `off` | Nothing is drawn or held | Nothing is drawn or held |
 | Another browser, nothing remembered | The page; the site does not start | The site, and the card |
 | After **Continue in this browser** | The site, and the card: it folds to a round chip and never closes | Not offered: the site already runs |
 | After the card was closed | The page again: only Continue takes the page away | Nothing |
@@ -105,7 +105,7 @@ every page of a site it builds, with the folder `orivon-gate/` and the attribute
 It never changes the site's title, `og:` tags or icons, never makes a request to any host but the site's own, never stores anything but the choice above,
 writes no markup as text, runs no text as code, leaves nothing on `window`, listens for no key and does not count `beforeunload` as a sign that Orivon
 opened. An exception (a refused shadow root, a missing first script, a page that cannot be written to) leaves the site loading as if the gate were absent; an
-exception after the site was held starts the site through Continue.
+exception after the site was held starts the site through Continue, but for a site that waits for its grant.
 
 ## The two scripts
 

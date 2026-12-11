@@ -8,6 +8,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- In Orivon the visitor page holds a Web3site whose code needs its permissions until the person grants them: before the grant its tab has no Node
+  `process`, and a module of Node the site imports throws. `build` marks the second tag `data-wait="grant"` where the manifest declares a capability or
+  detection finds an import of a Node module or `electron`; while the tab has no `process`, the gate holds the page as it does for a visitor and says
+  the site is waiting for its permissions (`decide` in `gate/core.js` answers `wait`), and the reload that follows the grant starts it. Nothing changes
+  outside Orivon, or in Orivon for a site without the mark, and `gate` `off` places nothing, so nothing waits. Where the visitor page is placed, the
+  link to the manifest now stands just ahead of its two tags, since a page the gate holds reads nothing after them. `docs/visitor-page.md` has the
+  section.
 - The tests of the five pages of the build section, one `it` for each promise a page makes, and `npm run docs:rows`, which prints how many rows each page has, how many still expect to fail, and which.
 - `orivon-sdk init` in a folder that holds no project writes a new Web3site in React on Vite, from the template `web3site-react` (TypeScript) or its
   JavaScript twin `web3site-react-js` (`--lang js`), which `npm run generate:templates` makes by taking the types out and `npm run check:templates`

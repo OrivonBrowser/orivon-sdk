@@ -15,11 +15,12 @@ export type State = 'idle' | 'opening' | 'opened' | 'not-installed' | 'unsure'
 export type Effect = 'open' | 'download' | 'continue'
 
 export interface Where { hostname: string, pathname: string, search: string, hash: string }
-export interface Config { mode: Mode, address: string, mount: string }
-export interface Facts { framed: boolean, inOrivon: boolean, mode: string, state: string | undefined }
+export interface Config { mode: Mode, address: string, mount: string, wait?: true }
+/** `wait`: the tag says the site waits for its permissions in Orivon; `node`: the page has Node's `process`. */
+export interface Facts { framed: boolean, inOrivon: boolean, mode: string, state: string | undefined, wait?: boolean, node?: boolean }
 export interface Action { id: 'open' | 'again' | 'download' | 'copy' | 'continue', label: string, disabled: boolean }
 export interface View { heading: string, line: string, hint: string, actions: Action[] }
-export interface ViewFacts { link: string | undefined, name: string, phone?: boolean, copied?: boolean }
+export interface ViewFacts { link: string | undefined, name: string, phone?: boolean, copied?: boolean, wait?: boolean }
 export interface Event { type: string, focused?: boolean, row?: string }
 export interface Env {
   set: (fn: () => void, ms: number) => unknown
@@ -43,7 +44,7 @@ export interface Core {
   inOrivon: (win: unknown) => boolean
   isFramed: (win: unknown) => boolean
   configOf: (data: unknown) => Config
-  decide: (facts: Facts) => 'none' | 'page' | 'card'
+  decide: (facts: Facts) => 'none' | 'page' | 'card' | 'wait'
   targetOf: (location: Where, config: Partial<Config>) => string | undefined
   mountOf: (location: Where, config: Partial<Config>) => string
   nameOf: (target: string) => string
