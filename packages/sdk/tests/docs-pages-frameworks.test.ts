@@ -1,6 +1,7 @@
 // docs/build/frameworks.mdx held to the SDK: each setting row is present in the template `init` writes for its framework, each
 // block of code is what that template holds and compiles, and each row of "Other frameworks" is a row the SDK knows.
 import { spawnSync } from 'node:child_process'
+import type { SpawnSyncReturns } from 'node:child_process'
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -200,11 +201,14 @@ describe('Next.js', () => {
 
   const nodePage = async (): Promise<string> => (await pageOf('web3sites')).fences.find((fence) => fence.variant?.example === 'NodeModules' && fence.variant.framework === 'next')?.body ?? ''
   holds(`${rowAt(table, 3)} without withOrivon, Next's own build stops at the page that imports a Node module; with it, the same page builds`, withPackages(templateNeeds('next', true), async () => {
-    const next = join(fixturePackage('next') as string, 'dist/bin/next')
+    // Next's own program, the project's copy and in production mode, as the SDK's build runs it: the fixture's copy, run in the project, stops at the prerender of the page (`Cannot read properties of null (reading 'useContext')`).
+    const build = (dir: string): SpawnSyncReturns<string> => spawnSync(process.execPath, [join(dir, 'node_modules/next/dist/bin/next'), 'build'], { cwd: dir, encoding: 'utf8', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'production' } })
     const bare = await installedTemplate('next', null, 'app/page.tsx', await nodePage(), { 'next.config.ts': config.body.replace(/export default withOrivon\(nextConfig\)/, 'export default nextConfig') })
-    expect(spawnSync(process.execPath, [next, 'build'], { cwd: bare, encoding: 'utf8', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } }).status, 'without withOrivon').not.toBe(0)
+    const stopped = build(bare)
+    expect(stopped.status, 'without withOrivon').not.toBe(0)
+    expect(`${stopped.stdout}${stopped.stderr}`, 'without withOrivon, at the Node module').toMatch(/does not support external modules \(request: node:/)
     const wrapped = await installedTemplate('next', null, 'app/page.tsx', await nodePage())
-    const built = spawnSync(process.execPath, [next, 'build'], { cwd: wrapped, encoding: 'utf8', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } })
+    const built = build(wrapped)
     expect(built.status, `${built.stdout}${built.stderr}`).toBe(0)
   }), 300_000)
 
