@@ -185,7 +185,7 @@ export const MODULES = [
       ["different", "randomFill, randomFillSync", "The platform's own random source. Only a `Buffer` or `Uint8Array` can be filled: a `Uint32Array` or an `ArrayBuffer` throws."],
       ["different", "getHashes", "Names algorithms the page build of `createHash` refuses: `DSA` is one."],
       ["security", "Cipheriv, Decipheriv, createCipheriv, createDecipheriv", "Runs as JavaScript in the page, not as OpenSSL. Do not assume constant-time behaviour with a secret key. Only the common ciphers work (AES in CBC, CTR, CFB, OFB and GCM, and triple DES), and single DES is accepted although Node refuses it."],
-      ["security", "Sign, Verify, createSign, createVerify", "Runs as JavaScript in the page, not as OpenSSL. Do not assume constant-time behaviour with a secret key. ECDSA signatures are deterministic, so their bytes differ from Node's. RSA-PSS and the `ieee-p1363` encoding are not supported."],
+      ["security", "Sign, Verify, createSign, createVerify", "Runs as JavaScript in the page, not as OpenSSL. Do not assume constant-time behaviour with a secret key. ECDSA signatures are deterministic, so their bytes differ from Node's. RSA-PSS is not supported, and `dsaEncoding: 'ieee-p1363'` in `sign` or `verify` is refused by name."],
       ["security", "DiffieHellman, DiffieHellmanGroup, createDiffieHellman, createDiffieHellmanGroup, getDiffieHellman, createECDH", "Runs as JavaScript in the page, not as OpenSSL. Do not assume constant-time behaviour with a secret key. `createECDH` has 6 curves, secp256k1 and P-256 among them."],
       ["security", "publicEncrypt, publicDecrypt, privateEncrypt, privateDecrypt", "Runs as JavaScript in the page, not as OpenSSL. Do not assume constant-time behaviour with a secret key."],
       ["none", "timingSafeEqual", "Bring your own constant-time comparison."],
@@ -233,7 +233,7 @@ export const MODULES = [
     name: "stream/promises",
     about: "The promise forms of pipeline and finished",
     rows: [
-      ["partial", "pipeline, finished", "Reject generator stages and `{ signal }`."],
+      ["partial", "pipeline, finished", "`pipeline` rejects a generator or async function stage and an options object (`{ signal }`, `{ end }`), and `finished` rejects `{ signal }`, each by name, before it takes a stream."],
     ],
   },
   {
