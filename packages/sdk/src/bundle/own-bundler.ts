@@ -2,7 +2,7 @@
 // the shim's modules bundled in or shared with one runtime that the boot loads. It is esbuild with the shim's own plugin, which
 // resolves Node's modules and `electron`; what this file adds is the choice of esbuild, names in the bundle that do not depend on
 // where it was built, the file name that carries the bundle's hash, the wait for the SQLite engine ahead of an entry whose bundle
-// holds it, and every refusal as a finding.
+// holds it, the minified bundle `build` writes, and every refusal as a finding.
 import { createHash } from 'node:crypto'
 import { copyFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -29,6 +29,11 @@ export interface OwnBundleInput {
   alias: Record<string, string>
   /** What `__dirname` and `__filename` answer in each module. */
   dirname: 'main-folder' | 'source-folder' | null
+  /**
+   * Written as `build` writes a script: minified, with the names of functions and classes kept, so a stack trace names them and
+   * points to a column of one line. Left out or `false` the bundle is readable, as `start` writes it, with a comment above each module.
+   */
+  minify?: boolean
 }
 
 /**
@@ -42,6 +47,12 @@ export interface BundleNote {
   file: string
   line: number
 }
+
+/** What a bundle is asked beyond the entries: what `build` asks of every bundle it writes, and `start` does not. */
+export type Release = Pick<OwnBundleInput, 'minify'>
+
+/** What `build` asks of a bundle that `start` does not: it is minified. */
+export const releaseOf = (mode: 'start' | 'build'): Release => (mode === 'build' ? { minify: true } : {})
 
 export interface OwnBundleResult {
   /** Entry name to the file written, relative to `outDir`. Empty when there is a problem, and when a script was asked for and the code awaits outside every function. */
@@ -226,7 +237,9 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
       plugins: [entryPlugin(texts, waiting), bundler.orivonShimPlugin({ modules: input.shimModules, role: input.role, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
       // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
       // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
-      ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {})
+      ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {}),
+      // The notice of a package that asks for one stays at the end of the file, as in a bundle that is read.
+      ...(input.minify === true ? { minify: true, keepNames: true, legalComments: 'eof' as const } : {})
     })
     type Built = { outputFiles: OutputFile[], metafile: Metafile, warnings: Message[] } | { errors: Message[], warnings: Message[] }
     /** One build; `awaits` says whether an `await` outside every function is taken, and esbuild's own parser says where there is one when it is not. */

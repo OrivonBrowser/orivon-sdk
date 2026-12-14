@@ -68,6 +68,8 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has 
     expect(main).toContain(SHARED)
     expect(main).toContain('globalThis.__orivonElectron.runtime.require("fs")')
     expect(main, 'no module of the shim is inside the bundle').not.toContain('src/shim/fs/')
+    expect(main, 'minified: no comment names a module, and the bundle is a few long lines').not.toContain('// main.js')
+    expect(main.trimEnd().split('\n').length).toBeLessThan(10)
     expect(read(rawDir, named(rawDir, 'orivon-electron/preload.<hash>.js'))).toContain(SHARED)
     expect(read(rawDir, named(rawDir, 'orivon-electron/runtime.<hash>.js'))).toBe(read(SHIM, 'dist/electron/runtime.js'))
     expect(bootConfig(rawDir)).toMatchObject({
@@ -95,7 +97,7 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has 
     const linkTo = (href: string): string => (fetchLinksFor(boot) === 'held' ? `<link rel="${HELD_REL}" ${HELD_LINK_REL}="preload" as="script" href="${href}">` : `<link rel="preload" as="script" href="${href}">`)
     expect(read(rawDir, 'index.html')).toContain(`<script type="orivon/held" data-orivon-type="classic" src="plain.js"></script>\n${linkTo(renderer)}\n<script type="orivon/held" data-orivon-type="classic" src="${renderer}"></script>`)
     expect(read(rawDir, renderer)).toContain(SHARED)
-    expect(read(rawDir, renderer), 'a script of the page reads the folder of its own file').toContain('.env.config.appPath + "/dist"')
+    expect(read(rawDir, renderer), 'a script of the page reads the folder of its own file').toContain('.env.config.appPath+"/dist"')
     expect(bootConfig(rawDir).pages).toEqual([{ path: 'index.html', hidden: false, require: true }])
     expect(filesIn(join(project.dir, 'dist')), 'the folder the command wrote is as the command wrote it').toEqual(['index.html', 'plain.js', 'renderer.js'])
     expect(read(project.dir, 'dist/index.html')).not.toContain('orivon')

@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, relative, resolve, sep } from 'node:path'
-import type { OwnBundleInput, OwnBundleResult, OwnBundler } from '../bundle/own-bundler.ts'
+import type { OwnBundleInput, OwnBundleResult, OwnBundler, Release } from '../bundle/own-bundler.ts'
 import { problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { ElectronSettings, Project } from '../project.ts'
@@ -91,9 +91,9 @@ export function partsRefused (project: Project, electron: ElectronSettings, shim
  * The parts of the app bundled into `<outDir>/orivon-electron/`, and the runtime copied there. A part is a classic script, or an
  * ES module where its code needs one: it awaits outside every function, or holds the SQLite engine, which finds its WebAssembly
  * beside a module only. A stand-in the bundler made for a module no bundle can hold is a warning of the file and the line that
- * load it. Nothing of a page is read or written here.
+ * load it. With a `release`, each part is written as `build` writes it. Nothing of a page is read or written here.
  */
-export async function bundleParts (input: { project: Project, electron: ElectronSettings, outDir: string, bundle: OwnBundler, shim: string }): Promise<PartsResult> {
+export async function bundleParts (input: { project: Project, electron: ElectronSettings, outDir: string, bundle: OwnBundler, shim: string, release?: Release }): Promise<PartsResult> {
   const { project, electron, outDir } = input
   const scripts = shimScripts(input.shim)
   if (scripts === undefined) return { findings: [problem(words.PROJECT_FILE, words.electronShimNoBoot(input.shim))], inputs: [] }
@@ -109,7 +109,7 @@ export async function bundleParts (input: { project: Project, electron: Electron
   async function part (name: string, source: string, role: OwnBundleInput['role'], dirname: OwnBundleInput['dirname'], first: BundleRef['format'] = 'iife'): Promise<BundleRef | undefined> {
     const entry = `${ELECTRON_FOLDER}/${name}`
     const ask = (format: OwnBundleInput['format']): Promise<OwnBundleResult> =>
-      app.bundle({ entries: { [entry]: join(project.dir, source) }, outDir, role, format, shimModules: 'shared', define: { 'process.env.NODE_ENV': '"production"' }, alias: {}, dirname })
+      app.bundle({ entries: { [entry]: join(project.dir, source) }, outDir, role, format, shimModules: 'shared', define: { 'process.env.NODE_ENV': '"production"' }, alias: {}, dirname, ...input.release })
     let format: BundleRef['format'] = first
     let result = await ask(format)
     if (result.problems.some((finding) => finding.what === words.bundleSqliteInScript)) engines.add(source)

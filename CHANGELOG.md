@@ -578,6 +578,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` minifies what the SDK bundles itself: an Electron app's main process, preload and processes, and a script of a page that loads a Node
+  module or `electron`. The names of functions and classes are kept (`keepNames`, about 4% of the minified size), so a stack trace names them
+  as it does in the readable bundle and a position in it is a column of one long line. `start` writes the same scripts readable, with a comment
+  above each module that names its file. The notice of a package that asks for one stays at the end of the file. A main process or a preload is
+  bundled once to read what it needs (a name nothing declares, a package that loads a native addon) and once more minified; the readable
+  bundle is no file of the site. A script a framework's own build writes is left as that build wrote it. `docs/site-publishing.md` has the
+  section.
 - A listen or a bind is declared under the key Orivon asks the person for at its host. A server or a datagram socket on no host, on `0.0.0.0` or on
   `::` is `net.tcp.listen.network` or `net.udp.bind.network`; one on `127.0.0.1`, `localhost` or `::1` is `local`. A port 0, or none, is the
   ports a system hands out for one, `49152-65535`, under the key of its host, with no warning. A host the code does not write (read from a

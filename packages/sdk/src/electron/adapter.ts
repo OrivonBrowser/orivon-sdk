@@ -17,7 +17,7 @@ import { pagesOf } from '../adapters/static-pages.ts'
 import type { Pages } from '../adapters/static-pages.ts'
 import { servePages } from '../adapters/static-serve.ts'
 import type { Adapter, AdapterContext } from '../adapters/types.ts'
-import { ownBundler } from '../bundle/own-bundler.ts'
+import { ownBundler, releaseOf } from '../bundle/own-bundler.ts'
 import type { OwnBundler } from '../bundle/own-bundler.ts'
 import { commandEnv } from '../command-env.ts'
 import { startServer } from '../dev/server-process.ts'
@@ -154,7 +154,7 @@ function appOf (ctx: AdapterContext, folder: string): App {
       throw error
     })
     unlessStopped()
-    const input = { project, electron, outDir: out, bundle, shim: ctx.shim }
+    const input = { project, electron, outDir: out, bundle, shim: ctx.shim, release: releaseOf(ctx.mode) }
     // The first pass over the pages empties the folder. From then on the parts are bundled before a page is touched, so when one
     // cannot be, the pages stay as the last making left them.
     const early = madeOnce ? await bundleParts(input) : undefined

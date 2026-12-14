@@ -16,12 +16,12 @@ export interface Bundled extends PartsResult {
   text (part: 'main' | 'preload'): string
 }
 
-/** The parts of `project` bundled into a new folder. */
-export async function partsOf (project: Project, outDir: string = folder()): Promise<Bundled> {
+/** The parts of `project` bundled into a new folder, as `build` writes them when `minify` is set. */
+export async function partsOf (project: Project, outDir: string = folder(), minify = false): Promise<Bundled> {
   const electron = project.settings.electron as ElectronSettings
   const bundle = await ownBundler(project, SHIM)
   try {
-    const made = await bundleParts({ project, electron, outDir, bundle, shim: SHIM })
+    const made = await bundleParts({ project, electron, outDir, bundle, shim: SHIM, ...(minify ? { release: { minify: true } } : {}) })
     return { ...made, outDir, text: (part) => readFileSync(join(outDir, made.parts?.[part]?.url ?? 'no such part'), 'utf8') }
   } finally {
     await bundle.close()
