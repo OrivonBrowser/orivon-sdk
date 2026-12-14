@@ -84,7 +84,7 @@ describe('the page\'s React example', () => {
 
 describe('a port', () => {
   it('held in a constant of the file is the constant\'s value', async () => {
-    expect(await rowsOf('listen-const', PAGES)).toEqual(['net.tcp.listen.local 8080 main.js:5'])
+    expect(await rowsOf('listen-const', PAGES)).toEqual(['net.tcp.listen.network 8080 main.js:5'])
   })
 
   it('held in a constant another module of the project exports is that constant\'s value', async () => {
@@ -98,7 +98,7 @@ describe('a port', () => {
   it('the code does not write is a warning with its file and line, and no permission', async () => {
     const found = await detect(fixture('listen-unknown', PAGES))
     expect(found.rows.map((row) => row.permission)).toEqual(['fs'])
-    expect(found.warnings).toEqual([{ kind: 'port', text: words.warnPort('net.tcp.listen.local', '<port>'), file: 'main.js', line: 7 }])
+    expect(found.warnings).toEqual([{ kind: 'port', text: words.warnPort('net.tcp.listen.network', '<port>'), file: 'main.js', line: 7 }])
     expect(found.capabilities).toEqual({ fs: {} })
   })
 })
@@ -120,9 +120,9 @@ describe('fs', () => {
 describe('the entries of a project', () => {
   it('of plain HTML are every page\'s scripts, inline ones read in place, and not a script of another host or of data', async () => {
     const found = await detect(fixture('plain-pages', PAGES))
-    expect(found.rows.map((row) => `${row.permission} ${row.file}:${String(row.line)}`)).toEqual(['net.tcp.listen.local about.js:3', 'fs index.html:10'])
+    expect(found.rows.map((row) => `${row.permission} ${row.file}:${String(row.line)}`)).toEqual(['net.tcp.listen.network about.js:3', 'fs index.html:10'])
     expect(found.uses.find((use) => use.file === 'index.html')).toMatchObject({ module: 'fs/promises', member: null, line: 10, column: 7 })
-    expect(found.capabilities).toEqual({ fs: {}, net: { tcp: { listen: { local: ['8081'] } } } })
+    expect(found.capabilities).toEqual({ fs: {}, net: { tcp: { listen: { network: ['8081'] } } } })
   })
 
   it('are a row of data for every framework the SDK knows and for each name orivon.json takes', () => {

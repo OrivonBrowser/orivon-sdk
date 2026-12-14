@@ -192,17 +192,17 @@ function torrentApp (): Project {
 }
 
 describe('detection of a torrent client\'s sockets', () => {
-  it('declares the port a socket on a property binds, under local, and warns, naming the line, of each port it cannot read', async () => {
+  it('declares the port a socket on a property binds, under the key of every interface, and warns, naming the line, of each port it cannot read', async () => {
     const found = await detect(torrentApp())
     expect(found.rows.filter((row) => row.permission.startsWith('net.')).map((row) => `${row.permission} ${row.value ?? ''} ${row.file}:${String(row.line)}`)).toEqual([
-      'net.udp.bind.local 6771 node_modules/announcer/index.js:14'
+      'net.udp.bind.network 6771 node_modules/announcer/index.js:14'
     ])
     expect(found.warnings.map((warning) => `${warning.kind} ${warning.file}:${String(warning.line)} ${warning.text}`)).toEqual([
-      `built-address node_modules/pool/index.js:8 ${words.warnBuiltAddress('net.tcp.listen.local')}`,
-      `built-address node_modules/router/index.js:11 ${words.warnBuiltAddress('net.udp.bind.local')}`,
+      `built-address node_modules/pool/index.js:8 ${words.warnBuiltAddress('net.tcp.listen.network')}`,
+      `built-address node_modules/router/index.js:11 ${words.warnBuiltAddress('net.udp.bind.network')}`,
       `built-address node_modules/router/index.js:15 ${words.warnBuiltAddress('net.udp.send')}`
     ])
-    expect(found.capabilities).toMatchObject({ net: { udp: { bind: { local: ['6771'] } } } })
+    expect(found.capabilities).toMatchObject({ net: { udp: { bind: { network: ['6771'] } } } })
     expect(FREE_PORTS).toBe('49152-65535')
   })
 })

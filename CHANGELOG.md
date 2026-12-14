@@ -578,6 +578,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A listen or a bind is declared under the key Orivon asks the person for at its host. A server or a datagram socket on no host, on `0.0.0.0` or on
+  `::` is `net.tcp.listen.network` or `net.udp.bind.network`; one on `127.0.0.1`, `localhost` or `::1` is `local`. A port 0, or none, is the
+  ports a system hands out for one, `49152-65535`, under the key of its host, with no warning. A host the code does not write (read from a
+  setting) is declared under `local`, the narrower reach, with a warning that names `network`, the key to widen to; one other address
+  (`192.168.1.20`) is a warning alone, since Orivon opens a port on this device or on every interface. A person who grants `local` alone still
+  runs a server that asked for `network`, on this device only. A detected range is covered by a written range that holds it whole (`1024-65535`
+  covers `49152-65535`). A torrent client such as WebTorrent Desktop declares `net.tcp.listen.network 49152-65535` and
+  `net.udp.bind.network 6771` from its code.
 - The TypeScript templates name `orivon-sdk/types/electron` where they name `orivon-sdk/globals`: in `types` of `tsconfig.json` for React,
   Vue and Svelte, in `orivon-env.d.ts` for Next.js. The Web3sites page's Electron example (`import { clipboard, dialog } from 'electron'`)
   type-checks in a project `init` writes, with no Electron installed; it stopped on TS2307, `Cannot find module 'electron'`. The name

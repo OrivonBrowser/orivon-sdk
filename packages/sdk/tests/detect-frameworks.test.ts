@@ -136,7 +136,7 @@ describe('a Vite project of Vue or Svelte', () => {
   it('reads each component its entries import, a component a component imports too, each use at its line in the file written', async () => {
     const server = '<template>\n  <p>{{ url }}</p>\n</template>\n\n<script setup lang="ts">\nimport http from \'node:http\'\nconst url = \'http://127.0.0.1:9090\'\nhttp.createServer(() => undefined).listen(9090)\n</script>\n'
     const dir = writeFolder({ ...SMALLEST['vue']?.(true), 'src/App.vue': '<template>\n  <Server />\n</template>\n<script setup lang="ts">\nimport Server from \'./components/Server.vue\'\n</script>\n', 'src/components/Server.vue': server, 'src/Unused.vue': '<script setup>\nimport fs from \'node:fs\'\n</script>\n' })
-    expect(rowsOf(await detect(projectOf(dir)))).toEqual(['net.tcp.listen.local 9090 src/components/Server.vue:8'])
+    expect(rowsOf(await detect(projectOf(dir)))).toEqual(['net.tcp.listen.network 9090 src/components/Server.vue:8'])
   })
 
   it('has a <webview> of a component\'s template as a use of the page, at its line', async () => {
@@ -170,7 +170,7 @@ describe('a SvelteKit project', () => {
     }))
     const found = await detect(projectOf(dir))
     expect([...new Set(found.uses.map((use) => use.file))].sort()).toEqual(['src/hooks.client.ts', 'src/routes/(app)/blog/+page@.svelte', 'src/routes/+page.svelte', 'src/routes/about/+page.ts'])
-    expect(rowsOf(found)).toEqual(['net.tcp.listen.local 8080 src/routes/+page.svelte:5', 'net.udp.bind.local 5353 src/routes/about/+page.ts:4'])
+    expect(rowsOf(found)).toEqual(['net.tcp.listen.network 8080 src/routes/+page.svelte:5', 'net.udp.bind.network 5353 src/routes/about/+page.ts:4'])
     expect(found.warnings).toEqual([])
   })
 
@@ -199,7 +199,7 @@ describe('a Next project', () => {
     }))
     const found = await detect(projectOf(dir))
     expect([...new Set(found.uses.map((use) => use.file))].sort()).toEqual(['components/Strict.tsx', 'lib/server.ts'])
-    expect(rowsOf(found)).toEqual(['fs components/Strict.tsx:4', 'net.tcp.listen.local 8080 lib/server.ts:4'])
+    expect(rowsOf(found)).toEqual(['fs components/Strict.tsx:4', 'net.tcp.listen.network 8080 lib/server.ts:4'])
     expect(found.warnings).toEqual([])
   })
 
