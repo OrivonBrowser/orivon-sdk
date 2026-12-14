@@ -136,6 +136,9 @@ if (!isOrivon()) {
 
 Detection reads `main.js` and the preload as well as the page.  
 It reads the page as `build` bundles it, for Node, so a package that turns its sockets off for browsers still asks for them.  
+`build` reads the app after the app's own build has run, so the first build of a fresh clone declares what every later one does.  
+A socket or a server a package keeps on a property is read where the code opens it, in the same file.  
+A port the code takes from its caller, as a torrent client's, is a warning that names the line and the key to add.  
 What it cannot see, you add in `orivon.json`, as for [any Web3site](./web3sites#add-permissions-yourself).  
 In Orivon, a listen, a bind or a connect your permissions do not cover fails with an error that names the key to add, and the port or the host it asked for.
 

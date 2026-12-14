@@ -68,7 +68,7 @@ const servers = await orivon.resolve('example.com')
 |---|---|
 | `type` | What the record points to: `ipv4` or `ipv6` for a server, `ipfs`, `bzz`, `arw`, `ethfs` or `magnet` for content, `web3` for a contract that serves the site, `https` or `http` for another address |
 | `value` | The address, in the form its protocol writes it |
-| `proven` | `true` when the browser proved the answer on the person's machine, as its light client does for a `.eth` name. `false` when it took a server's word, as with ordinary DNS |
+| `proven` | `true` when the browser proved the answer on the person's machine, as its light client does for a `.eth` name. `false` when it took a server's word, as with ordinary DNS. The records of one answer share one value, `true` only when the whole answer was proven |
 
 A name with no records resolves to an empty array.
 
