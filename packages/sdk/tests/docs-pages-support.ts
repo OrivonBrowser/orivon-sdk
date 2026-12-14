@@ -14,6 +14,7 @@ import type { TestContext } from 'vitest'
 import { readPageFrom } from '../../../scripts/docs-page-extract.ts'
 import type { Page } from '../../../scripts/docs-page-extract.ts'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { templatePlan } from '../src/commands/init-scaffold.ts'
 import { detect } from '../src/detect/index.ts'
 import type { Detection } from '../src/detect/types.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
@@ -201,20 +202,19 @@ export function templateDir (framework: string, language: string | null): string
   return join(REPO_ROOT, 'templates', `web3site-${framework}${language === 'js' ? '-js' : ''}`)
 }
 
-/** A copy of the template's files in a new folder under `parent` with `file` written as `text`; throws when the template does not exist. */
+/**
+ * A copy of the template's files in a new folder under `parent`, as `init` writes them into a project, with `file` written as `text`:
+ * what `init` keeps out (the template's own `template.json`, `smoke.test.ts` and `smoke.lock.json`, its README and licence, and the desktop
+ * shell) is not here either, so a type check of the folder never reads the smoke's test; throws when the template does not exist.
+ */
 export function templateWith (framework: string, language: string | null, file: string, text: string, parent = tmpdir()): string {
   const source = templateDir(framework, language)
   if (!existsSync(source)) throw new Error(`there is no template at ${source}`)
   const files: Record<string, string> = {}
-  const visit = (relative: string): void => {
-    for (const entry of readdirSync(join(source, relative), { withFileTypes: true })) {
-      if (entry.name === 'node_modules') continue
-      const path = join(relative, entry.name)
-      if (entry.isDirectory()) visit(path)
-      else files[path] = readFileSync(join(source, path), 'utf8')
-    }
+  for (const { from, to } of templatePlan(parent, source).paths) {
+    if (from.split('/').includes('node_modules')) continue
+    files[to] = readFileSync(join(source, from), 'utf8')
   }
-  visit('')
   return writeFolder({ ...files, [file]: text }, parent)
 }
 

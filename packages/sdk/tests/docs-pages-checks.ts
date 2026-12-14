@@ -2,7 +2,7 @@
 // example against the compiler, the table of Node and Electron support the pages show, and a framework's template built and
 // type-checked with what it installs, where the environment names a `node_modules` that holds it.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { builtinModules, createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -351,11 +351,37 @@ const WITH_ORIVON_TYPES = 'export declare function withOrivon<Config extends obj
 const GIT = [['init', '--quiet'], ['-c', 'user.name=docs', '-c', 'user.email=docs@example.com', '-c', 'commit.gpgsign=false', 'commit', '--quiet', '--allow-empty', '--message', 'docs']]
 
 /**
+ * `from` and what is in it written at `to` as hard links, so a project holds the files of a folder of packages without a copy of
+ * them; a file that cannot be linked (another disk) is copied, and a link is made again as it was read. Not the entries of the top
+ * folder named in `leave`.
+ */
+function linkTree (from: string, to: string, leave: ReadonlySet<string> = new Set()): void {
+  mkdirSync(to, { recursive: true })
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    if (leave.has(entry.name)) continue
+    const source = join(from, entry.name)
+    const target = join(to, entry.name)
+    if (entry.isDirectory()) linkTree(source, target)
+    else if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target)
+    else {
+      try {
+        linkSync(source, target)
+      } catch {
+        copyFileSync(source, target)
+      }
+    }
+  }
+}
+
+/**
  * The template of `framework` in `language` with `file` written as `text`, as `init` leaves it once installed: what it builds and
  * checks with linked into its `node_modules` from the fixture modules (the router a stand-in where they hold none), this repository's
  * `typescript` and Node's types, and an `orivon-sdk` that answers `orivon-sdk/globals`, `/types/electron`, `/vite` and `/next` from
- * this repository, as the smoke's does. A Next project is made beside the fixture modules, since Turbopack reads no file outside the folder that holds
- * it, and is a git repository with one commit, which its `generateBuildId` reads. `extra` are more files of the project.
+ * this repository, as the smoke's does. A Next project is made beside the fixture modules and holds the files of its packages as
+ * hard links to theirs, not as symbolic links: it is a git repository of its own (its `generateBuildId` reads the commit), and Next
+ * takes no lock file above a git repository for the root of a build, so the folder of the project is the root, which Turbopack
+ * reads no file outside of and in which it refuses a link that leaves it.
+ * `extra` are more files of the project.
  */
 export async function installedTemplate (framework: string, language: string | null, file: string, text: string, extra: Readonly<Record<string, string>> = {}): Promise<string> {
   const needs = TEMPLATE_PACKAGES[framework]
@@ -368,7 +394,8 @@ export async function installedTemplate (framework: string, language: string | n
     mkdirSync(dirname(join(dir, 'node_modules', name)), { recursive: true })
     symlinkSync(from, join(dir, 'node_modules', name), 'dir')
   }
-  if (!next) for (const name of [...needs.build, ...needs.checker, ...needs.types]) if (fixturePackage(name) !== undefined) link(name, fixturePackage(name) as string)
+  if (next) linkTree(modules, join(dir, 'node_modules'), new Set(['orivon-sdk']))
+  else for (const name of [...needs.build, ...needs.checker, ...needs.types]) if (fixturePackage(name) !== undefined) link(name, fixturePackage(name) as string)
   for (const name of ['typescript', '@types/node']) if (!existsSync(join(dir, 'node_modules', name))) link(name, join(REPO_ROOT, 'node_modules', name))
   if (needs.router !== undefined) {
     const router = fixturePackage(needs.router)
