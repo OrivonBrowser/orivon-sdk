@@ -8,6 +8,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- A datagram socket that sends and that the code never binds is declared as the bind Node makes at its first send: port 0 on every interface,
+  `net.udp.bind.network` with `49152-65535`, at the line of that send, beside the row of the send itself. A socket is the one object a call of
+  `dgram.createSocket` made, followed through the names and the properties that hold it: another socket the code binds does not answer for it, and
+  one bound anywhere in the file asks for no more than its bind says. A socket the code is given as an argument is not seen, as before.
 - Detection reads a `fetch` whose address comes back from a function of the same file. Where every `return` of the function (an arrow's
   body included, through `await` and through a function that returns another's answer) writes an address, the page's `fetch` declares each
   `https:` host it names, and an address of the site's own stays no row; where one `return` does not fold, `start` and `build` warn at the line of

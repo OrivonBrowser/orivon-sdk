@@ -5,19 +5,12 @@ import { describe, expect, it } from 'vitest'
 import { detect } from '../src/detect/index.ts'
 import * as words from '../src/words.ts'
 import { projectOf } from './adapter-support.ts'
+import { readSite, siteFiles } from './detect-site-support.ts'
 
-/** The rows and the warnings detection gives a page whose one script is `main.js`, as `permission value file:line` and `kind file:line`. */
-async function read (main: string): Promise<{ rows: string[], warnings: string[] }> {
-  const found = await detect(projectOf({
-    'orivon.json': '{ "framework": "html" }\n',
-    'package.json': '{ "name": "acme-notes", "version": "1.0.0" }\n',
-    'index.html': '<!doctype html>\n<html><body><script type="module" src="./main.js"></script></body></html>\n',
-    'main.js': main
-  }))
-  return {
-    rows: found.rows.map((row) => `${row.permission} ${row.value ?? ''} ${row.file}:${String(row.line)}`),
-    warnings: found.warnings.map((warning) => `${warning.kind} ${warning.file}:${String(warning.line)}`)
-  }
+/** The rows and the warnings detection gives a page whose one script is `main.js`. */
+const read = async (main: string): Promise<{ rows: string[], warnings: string[] }> => {
+  const { rows, warnings } = await readSite(main)
+  return { rows, warnings }
 }
 
 describe('a fetch whose address comes back from a function of the same file', () => {
@@ -65,12 +58,7 @@ describe('a fetch whose address comes back from a function of the same file', ()
   })
 
   it('warns once for a function whose every return is unread, with the words of a host that is not written', async () => {
-    const project = projectOf({
-      'orivon.json': '{ "framework": "html" }\n',
-      'package.json': '{ "name": "acme-notes", "version": "1.0.0" }\n',
-      'index.html': '<!doctype html>\n<html><body><script type="module" src="./main.js"></script></body></html>\n',
-      'main.js': 'const settings = JSON.parse(localStorage.getItem("settings"))\nconst feed = () => settings.feed\nawait fetch(feed())\nawait fetch(feed())\n'
-    })
+    const project = projectOf(siteFiles('const settings = JSON.parse(localStorage.getItem("settings"))\nconst feed = () => settings.feed\nawait fetch(feed())\nawait fetch(feed())\n'))
     const found = await detect(project)
     expect(found.warnings).toEqual([
       { kind: 'host', text: words.warnHost('net.https.connect', 'host:port'), file: 'main.js', line: 3 },
@@ -85,12 +73,7 @@ describe('a fetch whose address comes back from a function of the same file', ()
   })
 
   it('is answered by the orivon.json that declares the host: the warning is left out', async () => {
-    const project = projectOf({
-      'orivon.json': '{ "framework": "html", "capabilities": { "net": { "https": { "connect": ["*:443"] } } } }\n',
-      'package.json': '{ "name": "acme-notes", "version": "1.0.0" }\n',
-      'index.html': '<!doctype html>\n<html><body><script type="module" src="./main.js"></script></body></html>\n',
-      'main.js': 'const feed = () => globalThis.feedAddress\nfetch(feed())\n'
-    })
+    const project = projectOf(siteFiles('const feed = () => globalThis.feedAddress\nfetch(feed())\n', {}, '{ "framework": "html", "capabilities": { "net": { "https": { "connect": ["*:443"] } } } }\n'))
     expect((await detect(project)).warnings).toEqual([])
   })
 
