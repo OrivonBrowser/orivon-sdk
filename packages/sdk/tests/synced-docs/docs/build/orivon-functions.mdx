@@ -72,7 +72,7 @@ const servers = await orivon.resolve('example.com')
 
 A name with no records resolves to an empty array.
 
-The first call asks the person.
+The first call asks the person. If they decline, it rejects with the code `denied`.
 
 ## orivon.askCrypto() {/* #askcrypto */}
 

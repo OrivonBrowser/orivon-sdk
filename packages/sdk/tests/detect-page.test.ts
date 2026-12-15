@@ -1,7 +1,7 @@
 // The two tables of the Web3sites page that detection answers to, held to the rules: each permission of the table is a rule in
 // the table's order, detected as its Detected column says and declared in the shape its Written as column writes; each row
 // of "What detection cannot see" is a warning kind whose words start with the reason the page gives. Each row has a small
-// project that shows it. The tables are the page's text (docs/build/web3sites.mdx at docs commit cd642bf) as it writes them.
+// project that shows it. The tables are the page's text (docs/build/web3sites.mdx) as it writes them.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -21,8 +21,8 @@ const PERMISSION_TABLE = `
 |---|---|---|---|
 | \`net.https.connect\` | \`["api.example.com:443"]\` | \`fetch\`, \`https\` and \`tls\` connections to the hosts listed | When the address is written in your code |
 | \`net.tcp.connect\` | \`["irc.libera.chat:6667"]\` | Plain TCP connections, with \`net.connect\` | When the host and port are written in your code |
-| \`net.tcp.listen\` | \`{ "local": ["8080"] }\` | A server on the ports listed: \`http.createServer\`, \`net.createServer\` | When the port is a number, and always as \`local\` |
-| \`net.udp.bind\` | \`{ "local": ["6881-6889"] }\` | UDP sockets on the ports listed, with \`dgram\` | When the port is a number, and always as \`local\` |
+| \`net.tcp.listen\` | \`{ "local": ["8080"] }\` | A server on the ports listed: \`http.createServer\`, \`net.createServer\` | When the port is a number: \`local\` for a server on \`127.0.0.1\`, \`localhost\` or \`::1\`, \`network\` for one on no host, \`0.0.0.0\` or \`::\`. A port 0, or none, is declared as \`49152-65535\` |
+| \`net.udp.bind\` | \`{ "local": ["6881-6889"] }\` | UDP sockets on the ports listed, with \`dgram\` | When the port is a number: \`local\` for a socket bound to \`127.0.0.1\`, \`localhost\` or \`::1\`, \`network\` for one bound to no address, \`0.0.0.0\` or \`::\`. A port 0, or none, is declared as \`49152-65535\` |
 | \`net.udp.send\` | \`["*:*"]\` | The hosts a UDP socket may send to | When the host and port are written in your code |
 | \`fs\` | \`{ "quotaBytes": 104857600 }\` | Files in a folder that belongs to the site alone. A file elsewhere is reachable only when the person picks it, as through Electron's \`dialog\` | Yes. Add \`quotaBytes\` yourself to ask for a set amount of space |
 | \`secrets\` | \`{}\` | Encrypting the site's own data with a key the system keyring protects, with Electron's \`safeStorage\` | Yes |
@@ -40,7 +40,7 @@ const CANNOT_SEE_TABLE = `
 | \`net.connect(port, host)\`, with a host the person types in | The host is not in the code |
 | A port read from a settings file | The port is not in the code |
 | An address a package builds from parts | There is no whole address to read |
-| A server the local network should reach | Detection always picks the narrower reach, this device only |
+| A server on a host read from a setting | Detection picks the narrower reach, this device only |
 | A \`<webview>\` that shows an address the person types in | The site is not in the code |
 | A set amount of disk space | A size is your decision |
 `

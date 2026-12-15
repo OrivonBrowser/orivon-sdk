@@ -40,7 +40,7 @@ export const warnBuiltAddress = (path: string): string =>
 
 /** A server or a socket on a host the code does not write, which detection declares for this device. */
 export const warnNetworkReach = (path: string, port: string): string =>
-  `detection always picks the narrower reach, this device only, when the host is not in the code: if the local network should reach it, add "${port}" to ${path}.network under capabilities in orivon.json`
+  `detection picks the narrower reach, this device only, when the host is not in the code: if the local network should reach it, add "${port}" to ${path}.network under capabilities in orivon.json`
 
 /** A server or a socket on one host that is neither this device nor every interface. */
 export const warnOneHost = (host: string, path: string, port: string): string =>

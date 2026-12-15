@@ -20,8 +20,8 @@ export interface PermissionFixture {
 export const PERMISSIONS: Readonly<Record<string, PermissionFixture>> = {
   'net.https.connect': { code: "import https from 'node:https'\nhttps.get('https://api.example.com/v1')\n", value: ['api.example.com:443'], hidden: "import https from 'node:https'\nhttps.get(process.argv[2])\n" },
   'net.tcp.connect': { code: "import net from 'node:net'\nnet.connect(6667, 'irc.libera.chat')\n", value: ['irc.libera.chat:6667'], hidden: "import net from 'node:net'\nnet.connect(Number(process.argv[2]), process.argv[3])\n" },
-  'net.tcp.listen': { code: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080)\n", value: { local: ['8080'] }, hidden: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(Number(process.argv[2]))\n" },
-  'net.udp.bind': { code: "import dgram from 'node:dgram'\ndgram.createSocket('udp4').bind(6881)\n", value: { local: ['6881'] }, hidden: "import dgram from 'node:dgram'\ndgram.createSocket('udp4').bind(Number(process.argv[2]))\n" },
+  'net.tcp.listen': { code: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080, '127.0.0.1')\n", value: { local: ['8080'] }, hidden: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(Number(process.argv[2]))\n" },
+  'net.udp.bind': { code: "import dgram from 'node:dgram'\ndgram.createSocket('udp4').bind(6881, '127.0.0.1')\n", value: { local: ['6881'] }, hidden: "import dgram from 'node:dgram'\ndgram.createSocket('udp4').bind(Number(process.argv[2]))\n" },
   'net.udp.send': { code: "import dgram from 'node:dgram'\ndgram.createSocket('udp4').send('x', 6881, 'router.example.com')\n", value: ['router.example.com:6881'], hidden: "import dgram from 'node:dgram'\ndgram.createSocket('udp4').send('x', Number(process.argv[2]), process.argv[3])\n" },
   'fs': { code: "import fs from 'node:fs'\nfs.existsSync('a')\n", value: {} },
   'secrets': { code: "import { safeStorage } from 'electron'\nsafeStorage.encryptString('x')\n", value: {} },
@@ -38,7 +38,7 @@ export const CANNOT_SEE: readonly { kind: string, code: string, extra?: Record<s
   { kind: 'host', code: "import net from 'node:net'\nnet.connect(6667, prompt('Which server?'))\n" },
   { kind: 'port', code: "import net from 'node:net'\nimport settings from './settings.json'\nnet.connect(settings.port, 'irc.libera.chat')\n", extra: { 'settings.json': '{ "port": 6667 }\n' } },
   { kind: 'built-address', code: "import net from 'node:net'\nconst host = ['irc', 'libera', 'chat'].join('.')\nnet.connect(6667, host)\n" },
-  { kind: 'network-reach', code: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080, '0.0.0.0')\n" },
+  { kind: 'network-reach', code: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080, process.env.HOST)\n" },
   { kind: 'webview', code: "document.body.innerHTML = '<webview src=\"' + prompt('Which site?') + '\"></webview>'\n" },
   { kind: 'quota', code: "import fs from 'node:fs'\nfs.writeFileSync('big.bin', new Uint8Array(512 * 1024 * 1024))\n" }
 ]

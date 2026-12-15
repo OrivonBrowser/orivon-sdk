@@ -138,6 +138,27 @@ describe('start', () => {
 
 describe('what build writes for an Electron app', () => {
   const heading = page.headings.find((candidate) => candidate.text === 'Build it')
+
+  holds(`${where(/^`build` writes the Web3site into `dist-orivon\/`, beside the desktop build in `dist\/`/)} \`build\` writes the main process and the preload minified, and a source map beside each only where keepSourceMaps is true in orivon.json`, withShim('electron/boot', async () => {
+    const built = async (files: Record<string, string>): Promise<Record<string, string>> => {
+      const dir = writeFolder(files)
+      const run = await runCli(dir, ['build'])
+      expect(run.code, run.text).toBe(0)
+      return treeOf(dir)
+    }
+    const parts = (tree: Record<string, string>): string[] => Object.keys(tree).filter((path) => /^dist-orivon\/orivon-electron\/(?:main|preload)\.[0-9a-f]{8}\.js$/.test(path))
+    const site = electronSite()
+    const left = await built(site)
+    expect(parts(left)).toHaveLength(2)
+    for (const path of parts(left)) {
+      expect(left[path], path).not.toContain('// main.js')
+      expect((left[path] ?? '').trimEnd().split('\n').length, `${path} is a few long lines`).toBeLessThan(10)
+    }
+    expect(Object.keys(left).filter((path) => path.endsWith('.map')), 'no source map unless the key is true').toEqual([])
+    const kept = await built({ ...site, 'orivon.json': JSON.stringify({ ...JSON.parse(site['orivon.json'] ?? '{}') as object, keepSourceMaps: true }) })
+    expect(Object.keys(kept).filter((path) => path.endsWith('.map')).sort()).toEqual(parts(kept).map((path) => `${path}.map`).sort())
+  }))
+
   const place = heading === undefined ? at(page.fences[0] as { file: string, line: number }) : at(heading)
 
   holds(`${place} \`build\` writes the Web3site into dist-orivon, beside the desktop build in dist, and exits 0`, withShim('electron/boot', async () => {

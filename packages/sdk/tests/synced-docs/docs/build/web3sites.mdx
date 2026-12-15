@@ -63,7 +63,9 @@ To build it:
 npx orivon-sdk build
 ```
 
-`build` compiles the site into `dist/`, which is a build optimized for Orivon development, such as generating as few files as possible (optimizing IPFS loading), permissions manifest and hash tree for files verification from Orivon clients
+`build` compiles the site into `dist/`, which is a build optimized for Orivon development, such as generating as few files as possible (optimizing IPFS loading), permissions manifest and hash tree for files verification from Orivon clients  
+The scripts it bundles itself, such as an Electron app's main process, are minified: a stack trace in one still names its functions, and points to a column of one long line  
+`start` leaves them readable
 
 
 ## Node in your components
@@ -139,7 +141,7 @@ These are some examples where orivon-sdk won't generate autonomously a complete 
 | `net.connect(port, host)`, with a host the person types in | The host is not in the code |
 | A port read from a settings file | The port is not in the code |
 | An address a package builds from parts | There is no whole address to read |
-| A server on `0.0.0.0`, or on a host read from a setting, that the local network should reach | Detection always picks the narrower reach, this device only |
+| A server on a host read from a setting | Detection picks the narrower reach, this device only |
 | A `<webview>` that shows an address the person types in | The site is not in the code |
 | A set amount of disk space | A size is your decision |
 
@@ -181,8 +183,8 @@ The manifest then holds exactly what `orivon.json` declares. `start` and `build`
 |---|---|---|---|
 | `net.https.connect` | `["api.example.com:443"]` | `fetch`, `https` and `tls` connections to the hosts listed | When the address is written in your code |
 | `net.tcp.connect` | `["irc.libera.chat:6667"]` | Plain TCP connections, with `net.connect` | When the host and port are written in your code |
-| `net.tcp.listen` | `{ "local": ["8080"] }` | A server on the ports listed: `http.createServer`, `net.createServer` | When the port is a number, and always as `local`. A port 0, or none, is declared as `49152-65535` |
-| `net.udp.bind` | `{ "local": ["6881-6889"] }` | UDP sockets on the ports listed, with `dgram` | When the port is a number, and always as `local`. A port 0, or none, is declared as `49152-65535` |
+| `net.tcp.listen` | `{ "local": ["8080"] }` | A server on the ports listed: `http.createServer`, `net.createServer` | When the port is a number: `local` for a server on `127.0.0.1`, `localhost` or `::1`, `network` for one on no host, `0.0.0.0` or `::`. A port 0, or none, is declared as `49152-65535` |
+| `net.udp.bind` | `{ "local": ["6881-6889"] }` | UDP sockets on the ports listed, with `dgram` | When the port is a number: `local` for a socket bound to `127.0.0.1`, `localhost` or `::1`, `network` for one bound to no address, `0.0.0.0` or `::`. A port 0, or none, is declared as `49152-65535` |
 | `net.udp.send` | `["*:*"]` | The hosts a UDP socket may send to | When the host and port are written in your code |
 | `fs` | `{ "quotaBytes": 104857600 }` | Files in a folder that belongs to the site alone. A file elsewhere is reachable only when the person picks it, as through Electron's `dialog` | Yes. Add `quotaBytes` yourself to ask for a set amount of space |
 | `secrets` | `{}` | Encrypting the site's own data with a key the system keyring protects, with Electron's `safeStorage` | Yes |
@@ -200,6 +202,8 @@ A network pattern is `host:port`:
 - **A wildcard has limits.** It never reaches a private or loopback address, or a reserved port such as mail or DNS. Name the address or the port to reach it: `127.0.0.1:6697`.
 - **A server listens on port 1024 or higher.** Under `local` only programs on the same computer reach it. Under `network` the local network does too.
 - **A server listens on this device or on every interface.** One on an address that is neither cannot listen in Orivon, and detection warns.
+- **A server on every interface asks for `network`, one on this device for `local`.** One on a host read from a setting is declared as `local`, with a warning that names `network`, since the browser asks for whichever that host turns out to be. Where only `local` is granted, a server that asked for `network` listens on this device alone.
+- **A port 0 is a free port.** Orivon picks it inside the ranges you declare.
 
 Ask for as little as the site needs. The person reads each permission before granting it, and a narrow one reads better:
 
@@ -222,6 +226,7 @@ Everything here is optional: what you leave out comes from your `package.json`.
 | `consentGranularity` | The person always gets one switch per permission. `"per-capability"` removes the warning that turning one off may break the site. Use it when your code works without one of them |
 | `crossOriginIsolated` | `true` turns on what threaded WebAssembly needs. Some Node functions need it, and [Supported functions](./supported-functions) says which |
 | `identifyAsElectron` | `false` forces orivon-sdk to hide Electron detection so that the scripts will build assuming it is off |
+| `keepSourceMaps` | `true` ships the source maps your own build wrote, and has orivon-sdk write one beside each script it bundles. Left out, `build` ships none, and says how many it left out. A script keeps the line that names its map |
 
 ## What start and build tell you
 
@@ -258,7 +263,7 @@ Some ideas that could run already at Orivon are listed here, feel free to stimul
 
 - **Telegram bot** that runs in its owner's tab: `https` to reach Telegram, `fs` to remember, no server to rent, and the token never leaves their computer.
 - **Tor in a tab**: [torsocks.eth.limo](https://torsocks.eth.limo).
-- **Webtorrent client:** [webtorrent.orivon.eth.limo](https://webtorrent.eth.limo), with `net` and `dgram` for peers and `fs` for the files.
+- **Webtorrent client:** [webtorrent.orivon.eth.limo](https://webtorrent.orivon.eth.limo), with `net` and `dgram` for peers and `fs` for the files.
 - **Web3 Node:** Bitcoin node, Lightning Network client, Monero node etc... running in a tab
 - **Local file drop:** `http.createServer` under the `network` reach, and every phone on the same Wi-Fi can open the page and send a file.
 - **P2P Chat client:** IRC, Matrix or Nostr over `tls`, with no relay or CORS proxy in between.
