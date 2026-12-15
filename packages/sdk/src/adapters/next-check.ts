@@ -20,7 +20,7 @@ type Node = TypeScript.Node
 type ObjectLiteral = TypeScript.ObjectLiteralExpression
 
 /** The names Next.js reads a configuration from, in the order it looks for them. */
-export const CONFIG_FILES = ['next.config.js', 'next.config.mjs', 'next.config.ts', 'next.config.mts']
+const CONFIG_FILES = ['next.config.js', 'next.config.mjs', 'next.config.ts', 'next.config.mts']
 /** The name a project with no configuration is told to write one under: a file Next.js reads as a module whatever the package says. */
 export const NO_CONFIG = 'next.config.mjs'
 export const WRAPPER = 'withOrivon'
