@@ -26,6 +26,18 @@ export const capabilityKeysNotRecorded = (target: string): string => `capabiliti
 /** A `"*"` in a list of ports a site listens or binds on, which the browser refuses the whole manifest for: only a port or a range names one. */
 export const bindPortWildcard = (path: string, kind: 'listen' | 'bind'): string =>
   `${path} is "*", and a ${kind} takes a port or a range of ports, never "*": Orivon refuses the whole manifest for it, so write the ports the site ${kind}s on, such as "8080" or "6660-6699"`
+/** A host of a connect or a send with a `*` anywhere but the whole first label, written once: `suggestion` is the pattern that reaches every name under a domain. */
+export const hostStarMisplaced = (path: string, pattern: string, suggestion: string): string =>
+  `${path} is ${shown(pattern)}, and a "*" in a host is only the whole first label, written once, as in "*.example.com": Orivon refuses the whole manifest for any other, so write ${shown(suggestion)}, which reaches every name under its domain, or name each host in full`
+/** A `*.` over a public suffix, which every site under it shares: `example` is a pattern over a domain of the person's own below it. */
+export const hostPublicSuffix = (path: string, pattern: string, suffix: string, example: string): string =>
+  `${path} is ${shown(pattern)}, and ${shown(suffix)} is a public suffix, shared by every site under it: Orivon refuses the whole manifest for a "*." over one, so write the domain you reach, such as ${shown(example)}, or name each host in full`
+/** A `*.` over an address, which has no names under it. */
+export const hostAddressAfterStar = (path: string, pattern: string, address: string, port: string): string =>
+  `${path} is ${shown(pattern)}, and "*." goes before a domain name, not an address: Orivon refuses the whole manifest for it, so write the address itself, ${shown(`${address}:${port}`)}`
+/** A `*.` over a name of one label or none. */
+export const hostOneLabelAfterStar = (path: string, pattern: string, rest: string): string =>
+  `${path} is ${shown(pattern)}, and the name after "*." needs two labels or more, as in "*.example.com", where ${shown(rest)} has fewer: Orivon refuses the whole manifest for it, so name each host in full`
 export const notAFile = (field: string, value: string): string => `${field} names ${shown(value)}, which is not a file in the site folder`
 export const mustBeArray = (path: string, got: unknown): string => `${path} must be an array, got ${shown(got)}`
 export const mustNotBeEmpty = (path: string): string => `${path} must not be empty when present -- omit the field instead`

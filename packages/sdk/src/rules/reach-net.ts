@@ -5,6 +5,8 @@
 import { isFields } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import { libraryWrites } from '../framework-addresses.ts'
+import { normalizeHost } from '../synced/canonical-host.ts'
+import { parsePattern } from './host-pattern.ts'
 
 export interface Server {
   /** `host:port`, the way a pattern writes it. */
@@ -23,12 +25,6 @@ const SCRIPT_ADDRESS = /(?<=["'`])https:\/\/((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\
 const WRITTEN_AS_LINK = /(?:\b(?:href|link)\s*[:=]|["'](?:href|link)\\*["']\s*[:=,])\s*\\*$/
 const LOOKBACK = 24
 
-/** A host as a pattern is matched against it: ASCII letters in lower case, no brackets round an IPv6 address, no root dot. */
-function normal (host: string): string {
-  const lower = host.trim().replace(/[A-Z]/g, (letter) => letter.toLowerCase()).replace(/^\[(.*)\]$/, '$1')
-  return lower.length > 1 && lower.endsWith('.') ? lower.slice(0, -1) : lower
-}
-
 /**
  * The server an `https:` address names, or undefined for any other address; with `scheme` `http`, an `http:` address, whose port
  * is 80 where it names none. A `wss:` address is not judged: `https.connect` opens no WebSocket.
@@ -36,21 +32,9 @@ function normal (host: string): string {
 export function serverOf (address: string, scheme: 'https' | 'http' = 'https'): Server | undefined {
   if (!new RegExp(`^${scheme}:`, 'i').test(address) || !URL.canParse(address)) return undefined
   const url = new URL(address)
-  const host = normal(url.hostname)
+  const host = normalizeHost(url.hostname)
   const port = url.port === '' ? (scheme === 'https' ? 443 : 80) : Number(url.port)
   return { name: `${host.includes(':') ? `[${host}]` : host}:${String(port)}`, host, port }
-}
-
-/** The host and the port of a pattern, or undefined for text that is not one. An IPv6 host is written in brackets. */
-function parsePattern (pattern: string): { host: string, port: string } | undefined {
-  const text = pattern.trim()
-  const bracketed = text.startsWith('[')
-  const end = text.indexOf(']')
-  if (bracketed && (end === -1 || text[end + 1] !== ':')) return undefined
-  const split = bracketed ? end + 1 : text.lastIndexOf(':')
-  const host = text.slice(0, split)
-  const port = text.slice(split + 1)
-  return split < 1 || port === '' || (!bracketed && host.includes(':')) ? undefined : { host: normal(host), port }
 }
 
 function portCovers (spec: string, port: number): boolean {
@@ -90,7 +74,7 @@ export const declaresNet = (manifest: Fields): boolean => capabilitiesOf(manifes
 export function scriptServers (text: string): string[] {
   const names = new Set<string>()
   for (const match of text.matchAll(SCRIPT_ADDRESS)) {
-    const host = normal(match[1] ?? '')
+    const host = normalizeHost(match[1] ?? '')
     const before = text.slice(Math.max(0, match.index - LOOKBACK), match.index - 1)
     if (!WRITTEN_AS_LINK.test(before) && !libraryWrites(host, match[2] ?? '')) names.add(host)
   }

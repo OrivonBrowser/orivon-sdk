@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `start`, `build` and `check` take a sub-domain wildcard, `*.example.com`, in `capabilities.net.https.connect`, `net.tcp.connect` and `net.udp.send`
+  (any port the list takes), and refuse each other host that writes `*`, as a problem at the line of `orivon.json` (or of the site's manifest) that names
+  the key, the pattern and what to write instead: a `*` anywhere but the whole first label, once (`a.*.example.com`, `*example.com`, `**.example.com`),
+  and a `*.` over a public suffix by the whole list with its private section (`*.com`, `*.co.uk`, `*.github.io`, read with `tldts`), over an address
+  (`*.93.184.216.34`) or over a name of one label (`*.localhost`). Before, they said nothing and the browser refused the whole manifest. The one reader
+  of a pattern's host is `src/rules/host-pattern.ts`; `manifest.schema.json` takes any string there, as it did.
 - The conformance suite holds the new sentences of the Build pages about `net.fetch`: the Supported functions page's bullet that `net.fetch` and a
   session's `fetch` need the host's permission, which orivon-sdk declares from the address written in your code, and the Web3sites page's permissions
   table, which names `net.fetch` and a session's `fetch` under `net.https.connect` and `net.fetch` of an `http:` address under `net.tcp.connect`: three

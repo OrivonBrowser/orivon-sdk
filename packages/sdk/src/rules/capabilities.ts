@@ -1,7 +1,8 @@
 // `capabilities` of the manifest: an object, with no key the targeted Orivon's manifest reader would refuse. The browser
 // refuses the whole manifest for one unknown key at any level of it, since every key there asks for an authority, so each
 // level is held to the keys the compatibility table recorded for it. A key's value is not checked here, only that the key is known;
-// the one value it checks is a `"*"` in a list of ports a site listens or binds on, which the browser refuses the manifest for.
+// the values it checks are a `"*"` in a list of ports a site listens or binds on and a `*` in a host of a connect or a send, which the browser
+// refuses the manifest for: a host takes `*` alone and `*.` before a domain (`rules/host-pattern.ts`), and nothing else.
 // An integration's own `capabilities` is the same member, read by the same reader, and then held to its type's rule
 // (`readIntegrationCapabilities`): a type the browser keeps off the network declares no member that reaches one, an account has the
 // camera and no microphone or screen, and a library has no grants at all.
@@ -13,6 +14,7 @@ import type { JsonPath } from '../json-position.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
 import type { Context, EntryContext } from './context.ts'
+import { hostSpecOf, parsePattern } from './host-pattern.ts'
 
 function keysOf (value: unknown, level: CapabilityLevel, path: string, target: string): Finding[] {
   if (!isFields(value)) return []
@@ -51,7 +53,35 @@ function portWildcards (capabilities: Fields, place: (path: JsonPath) => string)
   })
 }
 
-/** The keys of `capabilities` the targeted Orivon reads, and each `"*"` where a listen or a bind takes ports, whether or not the keys were recorded. */
+/** The lists of `host:port` patterns, each as the keys that lead to it from `capabilities`. */
+const HOST_LISTS: readonly (readonly string[])[] = [['net', 'https', 'connect'], ['net', 'tcp', 'connect'], ['net', 'udp', 'send']]
+
+/** The words for a host that writes `*` where only `*` alone, or `*.` before a domain, may stand, each with what to write instead. */
+function hostRefusal (at: string, pattern: string, parsed: { host: string, port: string }, spec: ReturnType<typeof hostSpecOf>): string | undefined {
+  if (spec.kind !== 'refused') return undefined
+  switch (spec.why) {
+    case 'star-misplaced': return words.hostStarMisplaced(at, pattern, `*.${spec.rest === '' ? 'example.com' : spec.rest}:${parsed.port}`)
+    case 'public-suffix': return words.hostPublicSuffix(at, pattern, spec.rest, `*.example.${spec.rest}:${parsed.port}`)
+    case 'address': return words.hostAddressAfterStar(at, pattern, spec.rest, parsed.port)
+    case 'one-label': return words.hostOneLabelAfterStar(at, pattern, spec.rest)
+  }
+}
+
+/** Each host of a connect or a send that writes `*` where the browser refuses the whole manifest for it. */
+function hostWildcards (capabilities: Fields, place: (path: JsonPath) => string): Finding[] {
+  return HOST_LISTS.flatMap((path) => {
+    const list = path.reduce<unknown>((node, key) => (isFields(node) ? node[key] : undefined), capabilities)
+    if (!Array.isArray(list)) return []
+    return list.flatMap((item: unknown, index): Finding[] => {
+      const parsed = typeof item === 'string' ? parsePattern(item) : undefined
+      if (typeof item !== 'string' || parsed === undefined) return []
+      const what = hostRefusal(`capabilities.${path.join('.')}[${String(index)}]`, item, parsed, hostSpecOf(parsed.host))
+      return what === undefined ? [] : [problem(place(['capabilities', ...path, index]), what)]
+    })
+  })
+}
+
+/** The keys of `capabilities` the targeted Orivon reads, each `"*"` where a listen or a bind takes ports and each `*` a host may not write, whether or not the keys were recorded. */
 export function capabilitiesRule (ctx: Context): Finding[] {
   const capabilities = ctx.manifest['capabilities']
   if (capabilities === undefined) return []
@@ -60,7 +90,8 @@ export function capabilitiesRule (ctx: Context): Finding[] {
   const keys = shape === undefined
     ? (Object.keys(capabilities).length === 0 ? [] : [hint(MANIFEST_PATH, words.capabilityKeysNotRecorded(nameOf(ctx.target)))])
     : keysOf(capabilities, shape, 'capabilities', nameOf(ctx.target))
-  return [...keys, ...portWildcards(capabilities, ctx.place ?? (() => MANIFEST_PATH))]
+  const place = ctx.place ?? (() => MANIFEST_PATH)
+  return [...keys, ...portWildcards(capabilities, place), ...hostWildcards(capabilities, place)]
 }
 
 /** What the browser refuses of the type's grants: a library's, and an account's media or a network-free type's network member. */

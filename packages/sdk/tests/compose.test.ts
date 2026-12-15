@@ -156,6 +156,28 @@ describe('a listen or a bind that takes "*"', () => {
   })
 })
 
+describe('a host of a connect or a send that writes "*"', () => {
+  const written = '{\n  "capabilities": {\n    "net": {\n      "https": { "connect": ["*.example.com:443", "*.co.uk:443"] },\n      "tcp": { "connect": ["a.*.example.com:443"] },\n      "udp": { "send": ["*.localhost:5000"] }\n    }\n  }\n}\n'
+
+  it('is a problem about orivon.json at the line that writes it, so that start and build stop with it, and a sub-domain wildcard beside it is none', () => {
+    expect(composeManifest(projectOf(written), NO_DETECTION).problems).toEqual([
+      problem('orivon.json:4', words.hostPublicSuffix('capabilities.net.https.connect[1]', '*.co.uk:443', 'co.uk', '*.example.co.uk:443')),
+      problem('orivon.json:5', words.hostStarMisplaced('capabilities.net.tcp.connect[0]', 'a.*.example.com:443', '*.example.com:443')),
+      problem('orivon.json:6', words.hostOneLabelAfterStar('capabilities.net.udp.send[0]', '*.localhost:5000', 'localhost'))
+    ])
+  })
+
+  it('is no problem as a sub-domain wildcard of a domain, with any port, in each of the three lists', () => {
+    const ok = { capabilities: { net: { https: { connect: ['*.example.com:443', '*.googlevideo.com:*'] }, tcp: { connect: ['*.example.org:6660-6699'] }, udp: { send: ['*.example.net:5000', '*:*'] } } } }
+    expect(composeManifest(projectOf(ok), NO_DETECTION).problems).toEqual([])
+  })
+
+  it('is refused with detectPermissions off as well: the file\'s capabilities are the manifest\'s alone', () => {
+    const off = projectOf({ detectPermissions: false, capabilities: { net: { https: { connect: ['*.github.io:443'] } } } })
+    expect(composeManifest(off, NO_DETECTION).problems).toEqual([problem('orivon.json:1', words.hostPublicSuffix('capabilities.net.https.connect[0]', '*.github.io:443', 'github.io', '*.example.github.io:443'))])
+  })
+})
+
 describe('what is wrong with the result', () => {
   it('is a problem about orivon.json, as the manifest\'s reader says it', () => {
     expect(composeManifest(projectOf({ version: 'one' }), NO_DETECTION).problems).toEqual([problem('orivon.json', words.versionNotSemver('one'))])

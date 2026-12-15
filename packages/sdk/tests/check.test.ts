@@ -219,6 +219,15 @@ describe('check run', () => {
     expect(out.filter((line) => line.startsWith('problem '))).toHaveLength(1)
   })
 
+  it('refuses a host of the site\'s manifest that writes "*" where only a domain may follow it, at the line the file writes it, and takes a sub-domain wildcard of a domain', async () => {
+    const folder = copyOfGood()
+    const file = join(folder, 'site/.well-known/orivon.json')
+    writeFileSync(file, readFileSync(file, 'utf8').replace('"capabilities": {}', '"capabilities": {\n    "net": { "https": { "connect": [\n      "*.example.com:443",\n      "*.co.uk:443"\n    ] } }\n  }'))
+    const { io, out } = capture(folder)
+    expect(await run(parsed(), io)).toBe(1)
+    expect(out.filter((line) => line.startsWith('problem '))).toEqual([`problem ${MANIFEST_PATH}:11: ${words.hostPublicSuffix('capabilities.net.https.connect[1]', '*.co.uk:443', 'co.uk', '*.example.co.uk:443')}`])
+  })
+
   it('reads the project folder --config names as the orivon.json inside it, with or without a slash', async () => {
     for (const given of ['good', 'good/']) {
       const { io, out } = capture(FIXTURES)
