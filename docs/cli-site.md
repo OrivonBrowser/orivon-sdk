@@ -13,7 +13,7 @@ The usage and the one-line description of each command are the ones `orivon-sdk 
 ## `build`
 
 ```
-orivon-sdk build [--no-run] [--config <path>]
+orivon-sdk build [--no-run] [--full] [--config <path>]
 ```
 
 > run the project's build command, copy its output to <out>, fit its pages and declare the bundle; --no-run builds from an output already there

@@ -578,6 +578,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The support report of `start` and `build` prints less of a large project. A row is printed for each function the project's own code uses
+  (anything outside `node_modules`) and for each function that does not work at all, wherever it is; what else a package uses is one line for
+  the package, `ws: 4 functions work slightly differently`, counted by function, with the functions the table has no row for counted
+  in the same line, and a line under the summary says `--full` prints a row for each. The summary and its counts are of every row and the exit code
+  is unchanged. `start --full` and `build --full` take the flag; for a folder `start` loads as it is, which has no report, it is a usage error.
+  `docs/site-start.md` has the bullet.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its

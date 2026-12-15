@@ -236,7 +236,7 @@ describe('the block', () => {
       use('fs', 'existsSync', { file: 'src/a.ts', line: 9 }),
       use('fs', 'existsSync', { file: 'src/a.ts', line: 9, column: 20 }),
       use('child_process', 'execSync', { file: 'node_modules/pkg/index.js', line: 1, own: false, package: 'pkg' })
-    ], NODE))
+    ], NODE, { full: true }))
     expect(rows.map((cells) => `${cells[1] ?? ''} ${cells[2] ?? ''}`)).toEqual([
       'fs.existsSync src/a.ts:9',
       'fs.existsSync src/b.ts:1',

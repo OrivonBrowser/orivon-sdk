@@ -22,7 +22,7 @@ import * as words from '../words.ts'
 import { runSite } from './dev-site.ts'
 import type { DevSiteOptions } from './dev-site.ts'
 
-export const spec: CommandSpec = { values: ['config'], switches: ['no-watch', 'recipe', 'no-run'] }
+export const spec: CommandSpec = { values: ['config'], switches: ['no-watch', 'recipe', 'no-run', 'full'] }
 
 export interface DevOptions extends WriteSeams, DevSiteOptions {
   /** The compatibility table that says whether the targeted Orivon loads a folder; the one the package ships by default. */
@@ -130,6 +130,10 @@ export async function run (parsed: Parsed, io: Io, options: DevOptions = {}): Pr
   if (project !== undefined && makingOf(project) !== undefined) return runSite(parsed, io, { project, file: loaded.shown }, options)
   if (project !== undefined && parsed.switches.has('no-run')) {
     io.err(words.usageError(words.devFlagNeedsBuild('--no-run')))
+    return 2
+  }
+  if (parsed.switches.has('full')) {
+    io.err(words.usageError(words.devFlagNeedsSite('--full')))
     return 2
   }
   const sentence = parsed.switches.has('recipe') ? undefined : siteSentence(project)

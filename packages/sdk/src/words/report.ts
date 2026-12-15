@@ -19,6 +19,19 @@ export const supportSummary = (unsupported: number, review: number): string => `
 /** What stands for the call's first argument in a note that names it, when the code does not write it as a value. */
 export const FIRST_ARGUMENT_UNWRITTEN = 'it'
 
+/** The line of a package whose other lines the report leaves out: how many of its functions work differently, and how many the table has no row for. */
+export function supportPackageLine (name: string, differ: number, unknown: number): string {
+  const functions = (count: number): string => `${String(count)} ${count === 1 ? 'function' : 'functions'}`
+  const clauses = [
+    differ === 0 ? '' : `${functions(differ)} ${differ === 1 ? 'works' : 'work'} slightly differently`,
+    unknown === 0 ? '' : `${differ === 0 ? functions(unknown) : String(unknown)} ${unknown === 1 ? 'has' : 'have'} no row in the support table`
+  ]
+  return `${name}: ${clauses.filter((clause) => clause !== '').join(' and ')}`
+}
+
+/** The line under the summary of a report that left out lines: how to print them. */
+export const SUPPORT_FULL_HINT = 'Add --full to list the functions of those packages.'
+
 /** The note of an import of a built-in that a tab does not have, and of a use of an export of `electron` it does not have. */
 export const SUPPORT_NO_MODULE = 'a tab has no such module: the import fails'
 export const SUPPORT_NO_EXPORT = 'a tab has no such export of electron'
