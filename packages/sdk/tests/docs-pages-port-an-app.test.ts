@@ -1,14 +1,18 @@
 // docs/build/port-an-app.mdx held to the SDK: the command lines, what `init` prints and writes for an Electron app, the keys of the
 // `electron` block, what `start` and `build` print and write for one, and `isOrivon`.
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, vi } from 'vitest'
 import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows, schemaIssues, withShim } from './docs-pages-checks.ts'
 import { electronSite, freetubeConfig, freetubeProject } from './docs-pages-fixtures.ts'
-import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, holds, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, writeFolder } from './docs-pages-support.ts'
+import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, holds, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, whileServing, writeFolder } from './docs-pages-support.ts'
+import { FIXTURES } from './support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { detect } from '../src/detect/index.ts'
 import { loadProject } from '../src/project.ts'
+import * as words from '../src/words.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -125,6 +129,16 @@ describe('start', () => {
 
   reportMemberRows(at(report), report.body, new Set())
 
+  holds(`${where(/^An address that is no file of the site is answered with the first page/)} with a \`start\` command, the answer at an address that is no file is that server's, and the main process runs there as on the first page`, withShim('electron/boot', async () => {
+    const page = '<!doctype html>\n<html><head><title>Toy</title><script src="app.js"></script></head><body></body></html>\n'
+    const files = electronSite({ 'index.html': page, 'app.js': 'document.title = "app"\n', 'dev-server.js': readFileSync(`${FIXTURES}electron-dev/dev-server.js`, 'utf8') }, { start: 'node dev-server.js' })
+    const [first, route] = await whileServing(files, async (port) => await Promise.all(['/', '/budget'].map(async (path) => await (await fetch(`http://127.0.0.1:${String(port)}${path}`)).text())))
+    const boot = /src="\/?(orivon-electron\/boot\.[0-9a-f]{8}\.js)"/
+    expect(route, 'the dev server answered it').toContain('toy dev server')
+    expect(boot.exec(route ?? '')?.[1], 'the boot that starts the main process stands ahead of the page there').toBe(boot.exec(first ?? '')?.[1] ?? 'no boot on the first page')
+    expect(route, 'the page\'s own script waits for it').toContain('<script type="orivon/held" data-orivon-type="classic" src="app.js"></script>')
+  }))
+
   holds(`${where(/^`start` and `build` print the same two reports as for any Web3site/)} \`build\` prints the same two reports as \`start\` for FreeTube: the permissions, and the Node and Electron support whose lines the page shows`, withShim('electron/boot', async () => {
     const [started, built] = await Promise.all([startOutput(freetubeProject()), runCli(writeFolder(freetubeProject()), ['build'], undefined, 60_000)])
     expect(built.code, built.text).toBe(0)
@@ -233,6 +247,34 @@ describe('apps with more parts', () => {
     // `path.join(__dirname, 'migrations')` is where the file lands.
     expect(index.files.map((file) => `${String(config['appPath'])}/${file.path}`)).toEqual([`${String(config['mainDirname'])}/migrations/001.sql`])
     expect(index.parts.map((part) => out[part.url]).join('')).toBe('select 1;\n')
+  }))
+
+  holds(`${rowAt(more, 1)} a process is bundled as main is: a name nothing declares, which the app's own build would write, is said at its line in both and reads undefined`, withShim('electron/boot', async () => {
+    const files = electronSite({ 'main.js': `${electronSite()['main.js'] ?? ''}globalThis.stamp = BUILD_STAMP\n`, 'server.js': 'globalThis.stamp = BUILD_STAMP\n' }, { processes: ['server.js'] })
+    const dir = writeFolder(files)
+    const run = await runCli(dir, ['build'])
+    for (const file of ['main.js:3', 'server.js:1']) expect(run.text).toContain(words.findingLine({ level: 'warning', file, what: words.electronFreeName('BUILD_STAMP') }))
+    const out = treeOf(join(dir, 'dist-orivon'))
+    const placed = (bootConfigOf(out)['processes'] as Record<string, { url: string }>)['server.js']
+    expect(out[placed?.url ?? '']).toContain('globalThis.BUILD_STAMP')
+  }))
+
+  holds(`${where(/^A page of the folder that `page` does not list is a file of the site/)} such a page is not held, and its script carries the Node module it loads`, withShim('electron/boot', async () => {
+    const build = [
+      "const fs = require('node:fs')",
+      "fs.mkdirSync('dist', { recursive: true })",
+      "fs.writeFileSync('dist/index.html', '<!doctype html><html><body><script src=\"page.js\"></script></body></html>')",
+      "fs.writeFileSync('dist/page.js', 'document.title = \"app\"')",
+      "fs.writeFileSync('dist/about.html', '<!doctype html><html><body><script src=\"join.js\"></script></body></html>')",
+      "fs.writeFileSync('dist/join.js', 'window.joined = require(\"node:path\").join(\"a\", \"b\")')",
+      ''
+    ].join('\n')
+    const out = await outOf(electronSite({ 'build.js': build }))
+    expect(out['about.html']).not.toContain('orivon/held')
+    const script = /<script\b[^>]* src="(join\.[0-9a-f]{8}\.js)"/.exec(out['about.html'] ?? '')?.[1] ?? 'no bundle'
+    const window: Record<string, unknown> = {}
+    runInNewContext(out[script] ?? '', { window })
+    expect(window['joined'], 'it runs with no boot and no runtime before it').toBe('a/b')
   }))
 })
 

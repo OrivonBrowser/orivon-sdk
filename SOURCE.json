@@ -687,7 +687,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "6b1090ccac23d0ad1e7c21217e50c462a0bd3f9d",
+    "commit": "1dba19f0215c26056c3157a2d190470da8ac4f20",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -717,8 +717,8 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/port-an-app.mdx": {
         "from": "docs/build/port-an-app.mdx",
-        "upstream": "sha256:3ad71ccb24cf33c6a5b21e8b9646303a991dddef08c66356ce1c765970bc9125",
-        "here": "sha256:3ad71ccb24cf33c6a5b21e8b9646303a991dddef08c66356ce1c765970bc9125"
+        "upstream": "sha256:88cf47db71beaaaa86d62e956e5aaaa2f306a308fe7c48565d1222e41a6d9728",
+        "here": "sha256:88cf47db71beaaaa86d62e956e5aaaa2f306a308fe7c48565d1222e41a6d9728"
       },
       "packages/sdk/tests/synced-docs/docs/build/supported-functions.mdx": {
         "from": "docs/build/supported-functions.mdx",
