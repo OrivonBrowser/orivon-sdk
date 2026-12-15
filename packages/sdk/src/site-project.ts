@@ -76,9 +76,10 @@ function fits (rule: (ctx: Context) => Finding[], member: string, value: unknown
 
 /**
  * The `id`, `name` and `version` of a manifest that writes none: package.json's name, version and id where the rules take them, else
- * the folder's name and 0.1.0. A site's id is any text the browser takes, so the package's own name is the id when `pack` can name a
+ * the folder's name and 0.1.0. The name people read is the `productName` where package.json has one, as Electron's is, and else the
+ * name. A site's id is any text the browser takes, so the package's own name is the id when `pack` can name a
  * file after it; a scoped name is written with dots (`@acme/shop` is `acme.shop`), then the folder's name, and a name under
- * `com.example.` when none is taken. The id never comes from a `domain`, so naming one later does not change the site.
+ * `com.example.` when none is taken. The id never comes from a `domain` or a `productName`, so neither changes the site.
  */
 export function packageFields (pkg: Fields, folder: string): { id: string, name: string, version: string } {
   const target = findTarget(loadCompat())
@@ -86,7 +87,7 @@ export function packageFields (pkg: Fields, folder: string): { id: string, name:
   const dotted = named.toLowerCase().replace(/^@/, '').replace(/\//g, '.').split('.').map(labelOf).filter((label) => label !== '').join('.')
   const ids = [named, dotted, labelOf(folder)]
   const id = ids.find((candidate) => candidate !== '' && CAR_NAME.test(candidate) && fits(idRule, 'id', candidate, target)) ?? FALLBACK_ID
-  const name = [pkg['name'], folder].find((candidate): candidate is string => typeof candidate === 'string' && candidate.trim() !== '' && fits(nameRule, 'name', candidate, target)) ?? 'site'
+  const name = [pkg['productName'], pkg['name'], folder].find((candidate): candidate is string => typeof candidate === 'string' && candidate.trim() !== '' && fits(nameRule, 'name', candidate, target)) ?? 'site'
   const version = typeof pkg['version'] === 'string' && fits(versionRule, 'version', pkg['version'], target) ? pkg['version'] : '0.1.0'
   return { id, name, version }
 }

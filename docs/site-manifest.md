@@ -19,7 +19,7 @@ The manifest is a JSON file a site serves at `/.well-known/orivon.json`. It says
 
 | Your project | The manifest you edit | What writes into the site |
 |---|---|---|
-| Has a `build` in `orivon.json`, as a framework's does | The manifest keys of `orivon.json`, at the root of the project, with `id`, `name` and `version` from `package.json` where it writes none | `build` writes them to `<out>/.well-known/orivon.json` without `$schema` or a key of the SDK, and `hash`, which `build` runs, adds `assets` and writes `.well-known/orivon-ddoc.json` |
+| Has a `build` in `orivon.json`, as a framework's does | The manifest keys of `orivon.json`, at the root of the project, with `id`, `name` (its `productName` where it has one) and `version` from `package.json` where it writes none | `build` writes them to `<out>/.well-known/orivon.json` without `$schema` or a key of the SDK, and `hash`, which `build` runs, adds `assets` and writes `.well-known/orivon-ddoc.json` |
 | Has none: the `site` template, plain HTML | `site/.well-known/orivon.json` | `hash`, which you run after each edit under `site/` |
 
 `assets` lists the other files of the site: leave it to `hash`, and `orivon.json` must not hold one. The ddoc holds the bundle hash, which identifies this exact folder (one changed byte changes it). With a build, never edit the copy under `<out>`: the next build replaces the folder.

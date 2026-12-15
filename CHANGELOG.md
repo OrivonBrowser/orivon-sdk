@@ -578,6 +578,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A site's name, where `orivon.json` writes none, is the `productName` of `package.json` before its `name`, as Electron names an app: the person is
+  asked about "FreeTube" and "Actual", not "freetube" and "desktop-electron". The id still comes from the name. `docs/site-manifest.md` says so.
 - The support report of `start` and `build` prints less of a large project. A row is printed for each function the project's own code uses
   (anything outside `node_modules`) and for each function that does not work at all, wherever it is; what else a package uses is one line for
   the package, `ws: 4 functions work slightly differently`, counted by function, with the functions the table has no row for counted
