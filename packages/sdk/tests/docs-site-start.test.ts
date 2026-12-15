@@ -113,16 +113,16 @@ describe('site-getting-started.md, init', () => {
     const text = await read(PAGE)
     expect(text).toContain('It writes one file, `orivon.json`, and adds `.orivon/`, where the SDK keeps its own files, to your `.gitignore`; it edits nothing else, and it stops when `orivon.json` exists.')
     expect(text).toContain('`id`, `name` and `version` come from your `package.json` until you write them in `orivon.json`')
-    expect(text).toContain('The SDK builds and starts a Vite project, and React, Vue and Svelte on it, through its own Vite, so the file names the framework and no command, and none of your `package.json` scripts is run.')
-    expect(text).toContain('A project built by its commands (Next.js, Nuxt, SvelteKit, Astro, Angular and the other rows of the table) gets its `build` and `start` beside `framework`')
+    expect(text).toContain('The SDK builds and starts a Vite project, and React, Vue and Svelte on it, through its own Vite, and a Next.js project through its own Next.js, so the file names the framework and no command, and none of your `package.json` scripts is run.')
+    expect(text).toContain('A project built by its commands (Nuxt, SvelteKit, Astro, Angular and the other rows of the table) gets its `build` and `start` beside `framework`')
     expect(text).toContain('and so does any project given `--build`, `--output`, `--dev` or `--dev-url`')
   })
 
   it('says what `dev` and `build` do for a file that holds the framework alone, and the page it points at has that part', async () => {
     const text = await read(PAGE)
     expect(text.match(/For a project whose file holds `framework` alone/g)).toHaveLength(2)
-    expect(text).toContain('the SDK starts the project\'s own Vite and prints what [site-start.md](site-start.md#a-project-started-through-its-framework) shows')
-    expect(text).toContain('`build` runs the project\'s own Vite, with no command of yours ([site-start.md](site-start.md#a-project-started-through-its-framework))')
+    expect(text).toContain('the SDK starts the project\'s own Vite or Next.js and prints what [site-start.md](site-start.md#a-project-started-through-its-framework) shows')
+    expect(text).toContain('`build` runs the project\'s own Vite or Next.js, with no command of yours ([site-start.md](site-start.md#a-project-started-through-its-framework))')
     expect(anchorsOf(await read('docs/site-start.md'))).toContain('a-project-started-through-its-framework')
   })
 

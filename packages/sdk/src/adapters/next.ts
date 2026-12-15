@@ -1,9 +1,11 @@
 // The Next.js adapter: starts and builds a project through its own Next.js, the one installed in the project and never the
-// SDK's, run as a process the way `next dev` and `next build` are. The project's configuration carries `withOrivon`
+// SDK's, run as a process the way `next dev` and `next build` are. Before Next.js runs, the project is checked (`next-check.ts`):
+// each setting it lacks is one problem, and Next.js does not run. The project's configuration carries `withOrivon`
 // (`next-config.ts`), which sends a page's built-ins to the shim under either of Next's bundlers and says, in a file this
-// adapter names through the environment, that it ran and where the configuration writes a static export. The dev server
-// listens on this computer alone, on a free port; a build's static export is moved to `.orivon/raw`. Next's own bundler is
-// never chosen here: the project's Next.js runs with the one it runs with by default.
+// adapter names through the environment, that it ran and where the configuration writes a static export: what the check could
+// not read in the file is found missing there, after Next.js ran. The dev server listens on this computer alone, on a free port;
+// a build's static export is moved to `.orivon/raw`. Next's own bundler is never chosen here: the project's Next.js runs with
+// the one it runs with by default.
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
@@ -20,7 +22,8 @@ import type { Project } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
 import { SHIM_ROOT_VARIABLE } from '../shim-location.ts'
 import * as words from '../words.ts'
-import { AdapterFailure } from './failure.ts'
+import { AdapterFailure, failureFindings } from './failure.ts'
+import { NO_CONFIG, WRAPPER, configOf, nextSettingsMissing } from './next-check.ts'
 import { APPLIED_VARIABLE } from './next-config.ts'
 import { RAW, rawDirOf } from './raw.ts'
 import { shimModules } from './shim-modules.ts'
@@ -33,11 +36,6 @@ const TOOL = 'Next.js'
 const PACKAGE = 'next'
 const PACKAGE_FILE = 'package.json'
 const LOOPBACK = '127.0.0.1'
-/** The names Next reads a configuration from, in the order it looks for them. */
-const CONFIG_FILES = ['next.config.js', 'next.config.mjs', 'next.config.ts', 'next.config.mts']
-/** The name a project with no configuration is told to write one under: a file Next reads as a module whatever the package says. */
-const NO_CONFIG = 'next.config.mjs'
-const WRAPPER = 'withOrivon'
 /** Where `withOrivon` says it ran, under the project's `.orivon`. */
 const APPLIED = 'next-applied.json'
 const EXPORT = 'export'
@@ -88,8 +86,18 @@ function nextOf (project: Project): Installed {
   }
 }
 
-/** The project's configuration file, by name. */
-const configOf = (project: Project): string | undefined => CONFIG_FILES.find((name) => existsSync(join(project.dir, name)))
+/** The Next.js of a project that lacks no setting the SDK's build needs; otherwise rejects with each setting it lacks, after the Next.js it lacks too. */
+async function checked (project: Project): Promise<Installed> {
+  const missing = await nextSettingsMissing(project)
+  try {
+    const next = nextOf(project)
+    if (missing.length === 0) return next
+  } catch (error) {
+    if (missing.length === 0) throw error
+    missing.unshift(...failureFindings(error))
+  }
+  throw new AdapterFailure(missing)
+}
 
 /** Whether the project's configuration names `withOrivon` at all: one that does and stopped before it ran failed for a reason of its own. */
 function namesWrapper (project: Project): boolean {
@@ -233,7 +241,7 @@ function failureOf (ctx: AdapterContext, said: readonly string[], ended: Ended, 
 export const nextAdapter: Adapter = {
   id: 'next',
   async start (ctx) {
-    const next = nextOf(ctx.project)
+    const next = await checked(ctx.project)
     const applied = appliedFile(ctx.project)
     const port = await freePort()
     const upstream = `http://${LOOPBACK}:${String(port)}`
@@ -267,7 +275,7 @@ export const nextAdapter: Adapter = {
   },
   async build (ctx) {
     const { project } = ctx
-    const next = nextOf(project)
+    const next = await checked(project)
     const applied = appliedFile(project)
     ctx.log(words.adaptersBuilding(TOOL, next.version))
     const said: string[] = []

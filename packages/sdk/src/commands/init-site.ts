@@ -5,19 +5,21 @@
 // (`init-workspace.ts`), and writes nothing; a framework it knows gets `orivon.json` naming it, with what makes the framework
 // write a static site, one sentence about addresses and the framework's routing caveat; a folder of pages gets `"framework":
 // "html"`; a project with a build of its own it does not know is asked how it builds; anything else is a new project, written
-// from a framework template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and Svelte on it) gets `"framework"`
-// alone, and one built by its commands gets its `build` and `start` beside it. It edits no file the framework owns: what it
+// from a framework template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and Svelte on it, and
+// Next.js) gets `"framework"` alone, and one built by its commands gets its `build` and `start` beside it; a Next.js project that
+// lacks a setting the SDK's build needs is told so in one line, and `build` names each. It edits no file the framework owns: what it
 // writes is new, and the only lines it adds to an existing file are the out folder and `.orivon/` in `.gitignore`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { Parsed } from '../args.ts'
+import { nextSettingsMissing } from '../adapters/next-check.ts'
 import { VISITOR_FOLDER, visitorFolderTaken, visitorTags, writeVisitorFiles } from '../bundle/visitor.ts'
 import { detect, detectedBy, hasDependency } from '../framework-detect.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Framework } from '../frameworks.ts'
 import type { Io } from '../main.ts'
-import { DEFAULT_SETTINGS, makingOf, parseProjectText } from '../project.ts'
+import { DEFAULT_SETTINGS, loadProject, makingOf, parseProjectText } from '../project.ts'
 import { listProject } from '../project-files.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
 import { USUAL_BUILD, USUAL_DEV, runScript, scriptRunning } from '../project-scripts.ts'
@@ -124,15 +126,19 @@ function advice (row: Framework): string[] {
   ]
 }
 
-/**
- * Whether `build` and `start` make a project of `framework` through an adapter, not through commands: what `makingOf` says of a
- * project that writes the framework and nothing else. A Next.js project that exists is left to its commands: its adapter stops on a
- * configuration that does not call `withOrivon`, which `init` writes in a new project and never into a configuration it did not write.
- */
+/** Whether `build` and `start` make a project of `framework` through an adapter, not through commands: what `makingOf` says of a project that writes the framework and nothing else. */
 function builtByAdapter (framework: string, root: string, pkg: Fields): boolean {
   const settings = { ...DEFAULT_SETTINGS, framework }
   const maker = makingOf({ dir: root, file: null, settings, manifestSource: {}, packageJson: pkg, stateDir: join(root, STATE_FOLDER), outDir: join(root, settings.out) })?.maker
-  return maker !== undefined && maker !== 'command' && maker !== 'next'
+  return maker !== undefined && maker !== 'command'
+}
+
+/** The one line about the settings a project `build` makes through its own Next.js still lacks, which `build` names each of; none for any other project, and for one that lacks none. */
+async function nextMissingLine (root: string): Promise<string[]> {
+  const { project } = loadProject(root)
+  if (project === undefined || makingOf(project)?.maker !== 'next') return []
+  const missing = await nextSettingsMissing(project)
+  return missing.length === 0 ? [] : [words.initNextMissing(missing.length, [...new Set(missing.map((finding) => finding.file.replace(/:\d+$/, '')))])]
 }
 
 /**
@@ -253,6 +259,7 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   const ignored = asItIs ? [] : ignoreFolders(root, made ? [outFolderFor(plan.build?.output), STATE_FOLDER] : [STATE_FOLDER])
   if (ignored.length > 0) lines.push(words.initIgnored(ignored))
   if (gateFolder !== undefined) lines.push(words.initVisitorCopied(gateFolder), ...words.initVisitorTags(plan.site as string, visitorTags('', { mode: 'page' })))
+  lines.push(...await nextMissingLine(root))
   for (const line of [...lines, ...words.initNextSite(made || asItIs)]) io.out(line)
   return 0
 }

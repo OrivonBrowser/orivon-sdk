@@ -174,7 +174,8 @@ describe('init in a project, with a framework it knows', () => {
     expect(ran.out).toContain(words.initIgnored(['dist-orivon', '.orivon']))
     const next = copyOf('next')
     await init(next)
-    expect(configOf(next)).toMatchObject({ build: { command: 'next build', output: 'out' }, out: 'dist' })
+    expect(configOf(next)).toMatchObject({ framework: 'next', out: 'dist' })
+    expect(configOf(next).build).toBeUndefined()
   })
 
   it('adds the out folder and .orivon to a .gitignore the project has, each once, and makes none the project lacks', async () => {

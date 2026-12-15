@@ -1,15 +1,18 @@
-// `init` in a project of a framework the SDK builds itself (a Vite project, and React, Vue or Svelte on it) writes `{"framework": ...}`
-// and no command: `start` and `build` run that project through its adapter, and a written `build` would make the project built by its
-// own commands, whose Node imports get no shim. A row built by its commands keeps its `build` and `start`, and so does a project whose
-// developer passes one of the four flags.
+// `init` in a project of a framework the SDK builds itself (a Vite project, and React, Vue or Svelte on it, and a Next.js project) writes
+// `{"framework": ...}` and no command: `start` and `build` run that project through its adapter, and a written `build` would make the
+// project built by its own commands, whose Node imports get no shim. A Next.js project that lacks a setting the SDK's build needs is
+// told so in one line. A row built by its commands keeps its `build` and `start`, and so does a project whose developer passes one of
+// the four flags.
 import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { nextSettingsMissing } from '../src/adapters/next-check.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import { main } from '../src/main.ts'
 import { loadProject, makingOf } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
+import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
 
@@ -33,6 +36,41 @@ async function init (root: string, argv: string[] = []): Promise<{ code: number,
 
 const written = (root: string): Record<string, unknown> => JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as Record<string, unknown>
 const row = (id: string): (typeof FRAMEWORKS)[number] => FRAMEWORKS.find((one) => one.id === id) as (typeof FRAMEWORKS)[number]
+
+/** The configuration `create-next-app` writes in TypeScript, with a static export. */
+const NEXT_CONFIG = 'import type { NextConfig } from "next";\n\nconst nextConfig: NextConfig = {\n  output: "export",\n};\n\nexport default nextConfig;\n'
+const NEXT_SCRIPTS = { dev: 'next dev', build: 'next build', start: 'next start', lint: 'eslint' }
+
+describe('init in a Next.js project that exists', () => {
+  it('writes the framework alone, which start and build make through the project\'s own Next.js, and none of its scripts', async () => {
+    const root = projectOf({ scripts: NEXT_SCRIPTS, dependencies: { next: '16.5.1', react: '19.3.1' } }, { 'next.config.ts': NEXT_CONFIG })
+    const ran = await init(root)
+    expect(ran.err).toEqual([])
+    expect(ran.code).toBe(0)
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'next' }, null, 2)}\n`)
+    expect(makingOf(loadProject(root).project as Project)?.maker).toBe('next')
+    expect(ran.out.some((line) => line.startsWith('build: ') || line.startsWith('start: ') || line.includes('package.json script'))).toBe(false)
+  })
+
+  it('says in one line, before the next commands, how many settings the check finds missing and in which files, and that build names each with its line', async () => {
+    const root = projectOf({ scripts: NEXT_SCRIPTS, dependencies: { next: '16.5.1', react: '19.3.1' } }, { 'next.config.ts': NEXT_CONFIG })
+    const ran = await init(root)
+    const lacks = await nextSettingsMissing(loadProject(root).project as Project)
+    expect(lacks.map((finding) => finding.file)).toEqual(['next.config.ts:7', 'package.json'])
+    const line = words.initNextMissing(2, ['next.config.ts', 'package.json'])
+    expect(ran.out.filter((said) => said === line)).toEqual([line])
+    expect(ran.out.slice(ran.out.indexOf(line) + 1)).toEqual(words.initNextSite(true))
+    expect(line).toContain('orivon-sdk build and start stop')
+  })
+
+  it('says nothing of the check in a project that lacks no setting', async () => {
+    const config = "import { withOrivon } from 'orivon-sdk/next'\n\nexport default withOrivon({ output: 'export' })\n"
+    const root = projectOf({ scripts: NEXT_SCRIPTS, dependencies: { next: '16.5.1' }, devDependencies: { 'orivon-sdk': SDK_VERSION } }, { 'next.config.mjs': config })
+    const ran = await init(root)
+    expect(ran.code).toBe(0)
+    expect(ran.out.slice(-5)).toEqual([words.initRepeatableLine(row('next').repeatable as string), ...words.initNextSite(true)])
+  })
+})
 
 describe('init in a project of a framework the SDK builds itself', () => {
   it.each([
@@ -85,7 +123,7 @@ describe('init in a project of a framework the SDK builds itself', () => {
       seen.push(`${one.id}:${String(maker)}`)
     }
     expect(seen).toContain('vite:vite')
-    expect(seen).toContain('next:command')
+    expect(seen).toContain('next:next')
     expect(seen).toContain('sveltekit:command')
   })
 

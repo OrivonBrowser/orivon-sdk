@@ -588,6 +588,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `init` in a Next.js project that exists writes `framework` alone, as `init` does in a new one, so `start` and `build` make it through its own
+  Next.js and `withOrivon`: `init` wrote its `build` and `start` commands, and a page that imported a Node module stopped with Next.js's
+  `Module not found: Can't resolve 'fs'`. `start` and `build` check the project before Next.js runs and stop with each setting still missing, the line
+  to add named, and with the Next.js it lacks beside them; `init` says in one line how many settings are still missing, and in which files. Once
+  they are added, the project builds as a new one does. A Next.js project whose `orivon.json` writes `build` is still made by that command. The
+  routing line `init` prints for Next.js says that `withOrivon` sets `images.unoptimized` where the configuration names no image loader.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its

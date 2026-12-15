@@ -127,9 +127,10 @@ describe('first-run.md, what each command prints', () => {
     expect(JSON.parse(readFileSync(join(framework, 'orivon.json'), 'utf8'))).toEqual({ framework: 'vite' })
     expect([projectFile().build.command, projectFile().start.command]).toEqual(['npm run build', 'npm run dev'])
     expect(init.out).toContain(words.initBuildLine('npm run build', 'dist'))
-    expect(page).toContain('For a project whose `orivon.json` holds `framework` alone, it starts the project\'s own Vite and prints what `docs/site-start.md` shows')
-    expect(page).toContain('For a project whose `orivon.json` holds `framework` alone, `build` runs the project\'s own Vite and no command of yours')
-    expect(page).toContain('For Vite, and React, Vue and Svelte on it, which the SDK builds itself, `orivon.json` holds `framework` alone')
+    expect(page).toContain('For a project whose `orivon.json` holds `framework` alone, it starts the project\'s own Vite or Next.js and prints what `docs/site-start.md` shows')
+    expect(page).toContain('For a project whose `orivon.json` holds `framework` alone, `build` runs the project\'s own Vite or Next.js and no command of yours')
+    expect(page).toContain('For Vite, and React, Vue and Svelte on it, and Next.js, which the SDK builds itself, `orivon.json` holds `framework` alone')
+    expect(page).toContain('In a Next.js project `build` first names each setting `next.config.*` or `package.json` still lacks, with the line to add.')
     expect(page).toContain('the `build` and `start` sections')
   })
 

@@ -1,10 +1,11 @@
 // `init` in a project writes the project's own script, run by the package manager the project shows, as the build and dev
 // command when a script of package.json runs the row's command; the scripts below are the ones each framework's own tool wrote
 // into a new project. A command given by a flag, and a row no script runs as the row writes it, stay as they were. A framework the SDK
-// builds itself (Vite) gets no command, so none of its scripts is written.
+// builds itself (Vite, Next.js) gets no command, so none of its scripts is written.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { isFields } from '../src/findings.ts'
 import { parseProjectText } from '../src/project.ts'
 import type { ProjectSettings } from '../src/project.ts'
 import { main } from '../src/main.ts'
@@ -103,11 +104,6 @@ const MADE_BY_THE_TOOL: Record<string, { pkg: Record<string, unknown>, files?: s
     build: ['build', 'vite build'],
     dev: ['dev', 'vite dev']
   },
-  'Next.js (create-next-app)': {
-    pkg: { name: 'next', dependencies: { next: '16.0.0' }, scripts: { dev: 'next dev', build: 'next build', start: 'next start', lint: 'eslint' } },
-    build: ['build', 'next build'],
-    dev: ['dev', 'next dev']
-  },
   'Nuxt (nuxi init)': {
     pkg: { name: 'nuxt', dependencies: { nuxt: '^4.0.0' }, scripts: { build: 'nuxt build', dev: 'nuxt dev', generate: 'nuxt generate', preview: 'nuxt preview', postinstall: 'nuxt prepare' } },
     build: ['generate', 'nuxt generate'],
@@ -129,16 +125,17 @@ const MADE_BY_THE_TOOL: Record<string, { pkg: Record<string, unknown>, files?: s
 /** What the tools of the frameworks the SDK builds itself wrote into a new project: init writes the framework and takes none of these scripts. */
 const BUILT_BY_THE_SDK: Record<string, Record<string, unknown>> = {
   'Vite React (create-vite react-ts)': { name: 'react', devDependencies: { vite: '^8.4.0' }, scripts: { dev: 'vite', build: 'tsc -b && vite build', lint: 'oxlint', preview: 'vite preview' } },
-  'Vite Vue (create-vite vue)': { name: 'vue', devDependencies: { vite: '^8.4.0' }, scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' } }
+  'Vite Vue (create-vite vue)': { name: 'vue', devDependencies: { vite: '^8.4.0' }, scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' } },
+  'Next.js (create-next-app)': { name: 'next', dependencies: { next: '16.0.0' }, scripts: { dev: 'next dev', build: 'next build', start: 'next start', lint: 'eslint' } }
 }
 
 describe('init in a project of a framework the SDK builds itself', () => {
-  it.each(Object.entries(BUILT_BY_THE_SDK))('writes the framework of %s and none of its scripts: build runs Vite, not the project\'s build script, so its type check is not run', async (_name, pkg) => {
+  it.each(Object.entries(BUILT_BY_THE_SDK))('writes the framework of %s and none of its scripts: build runs Vite or Next.js, not the project\'s build script, so its type check is not run', async (_name, pkg) => {
     const root = projectOf(pkg)
     const ran = await init(root)
     expect(ran.err).toEqual([])
     expect(ran.code).toBe(0)
-    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'vite' }, null, 2)}\n`)
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: isFields(pkg['dependencies']) && 'next' in pkg['dependencies'] ? 'next' : 'vite' }, null, 2)}\n`)
     expect(ran.out.some((line) => line.startsWith('build: ') || line.startsWith('start: ') || line.includes('package.json script'))).toBe(false)
   })
 })
