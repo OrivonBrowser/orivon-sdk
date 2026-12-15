@@ -687,7 +687,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "0a050714e0dbf1972274b22b9eb552dca061a933",
+    "commit": "e5ed43b738829f0b9b5ed914adcb58894d3b0566",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -712,28 +712,28 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/orivon-functions.mdx": {
         "from": "docs/build/orivon-functions.mdx",
-        "upstream": "sha256:c6f93b0c18da20668e4820c7693b1c03e289b9d5129d454c055024781f2ce30b",
-        "here": "sha256:c6f93b0c18da20668e4820c7693b1c03e289b9d5129d454c055024781f2ce30b"
+        "upstream": "sha256:c6488813440fed601e3bb4abe164da32a990099c419281f4325708b988067fda",
+        "here": "sha256:c6488813440fed601e3bb4abe164da32a990099c419281f4325708b988067fda"
       },
       "packages/sdk/tests/synced-docs/docs/build/port-an-app.mdx": {
         "from": "docs/build/port-an-app.mdx",
-        "upstream": "sha256:6cf51d3c0a9daac7a70c26290d42bc7833509b84ceb0c9c6fe1a41cc496bb220",
-        "here": "sha256:6cf51d3c0a9daac7a70c26290d42bc7833509b84ceb0c9c6fe1a41cc496bb220"
+        "upstream": "sha256:5304745dcbfbfa68d6a830958bbfd4443e09a7d31a1fbb9e88bf17594631547a",
+        "here": "sha256:5304745dcbfbfa68d6a830958bbfd4443e09a7d31a1fbb9e88bf17594631547a"
       },
       "packages/sdk/tests/synced-docs/docs/build/supported-functions.mdx": {
         "from": "docs/build/supported-functions.mdx",
-        "upstream": "sha256:a91088378a9912ee60e558f5cda2a95c089170bf046aeaefef01b0d71e300a19",
-        "here": "sha256:a91088378a9912ee60e558f5cda2a95c089170bf046aeaefef01b0d71e300a19"
+        "upstream": "sha256:eaa1325edbc7817f68150e4f62df3b46a143f6d3c15d407bcfb0d1f2f12ce087",
+        "here": "sha256:eaa1325edbc7817f68150e4f62df3b46a143f6d3c15d407bcfb0d1f2f12ce087"
       },
       "packages/sdk/tests/synced-docs/docs/build/web3sites.mdx": {
         "from": "docs/build/web3sites.mdx",
-        "upstream": "sha256:28107d36a0f87ec7f743f6e7288bef0f37433d61cb1a576665ac37fa860e75a5",
-        "here": "sha256:28107d36a0f87ec7f743f6e7288bef0f37433d61cb1a576665ac37fa860e75a5"
+        "upstream": "sha256:f38fc5bc041395e9a3c74104daa82f309488f8813798fbb067c41d7022897127",
+        "here": "sha256:f38fc5bc041395e9a3c74104daa82f309488f8813798fbb067c41d7022897127"
       },
       "packages/sdk/tests/synced-docs/src/components/NodeSupport/data.js": {
         "from": "src/components/NodeSupport/data.js",
-        "upstream": "sha256:59dee29518d91dfeaf5ff2a5fff2ad67fe150538d1afe3aa00e77d8b79fd9790",
-        "here": "sha256:59dee29518d91dfeaf5ff2a5fff2ad67fe150538d1afe3aa00e77d8b79fd9790"
+        "upstream": "sha256:2c2c3241d2cf806ca54c0a9190015897d375253afb088cb57a51c7738609521b",
+        "here": "sha256:2c2c3241d2cf806ca54c0a9190015897d375253afb088cb57a51c7738609521b"
       }
     }
   }

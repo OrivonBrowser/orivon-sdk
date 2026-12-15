@@ -236,7 +236,7 @@ Not every Node or Electron function works in a page the way it does in Node or E
 
 ```text
 Node and Electron support
-  ✕ unsupported   electron.globalShortcut   src/keys.ts:8       a tab cannot take keys from other apps
+  ✕ unsupported   electron.net.request      src/api.ts:8        throws: use net.fetch
   ◐ partial       fs.readFileSync           src/settings.ts:4   a read over 2 MiB is refused
   ≠ different     os.hostname               src/About.tsx:9     answers a fixed placeholder
   ! security      tls.connect               src/mail.ts:21      minVersion is dropped: the browser negotiates TLS

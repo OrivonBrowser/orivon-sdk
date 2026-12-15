@@ -92,7 +92,8 @@ orivon-sdk puts the whole app in one page, in this order:
 3. **`preload` runs next.** `contextBridge.exposeInMainWorld` puts its API on `window`, so FreeTube's page finds `window.ftElectron` as it does on the desktop. An app without a preload leaves it out.
 4. **`page` runs last**, with both already in place. All three share one world, bounded by the Web3site's permissions.
 5. **The first window is the tab.** Its first `loadURL` or `loadFile` answers the page already open. A later one moves the page to another path under the same scheme and host, and rejects for any other address. Another window throws an error that names it, unless `page` [lists its page](#apps-with-more-parts).
-6. **Desktop setup does nothing.** A menu bar, a tray icon, a single-instance lock or a scheme the app serves with `protocol.handle` has no place in a tab, so the call does nothing and the report lists it.
+6. **A window without web security reads other sites.** FreeTube opens its window with `webSecurity: false`, so its page reads YouTube's answers. Those requests go out through the Web3site's permissions, with the cookies main set and never the person's own.
+7. **Desktop setup does nothing.** A menu bar, a tray icon, a single-instance lock or a scheme the app serves with `protocol.handle` has no place in a tab, so the call does nothing and the report lists it.
 
 Each of these is a default  
 `orivon.json` changes a file or a command, and `isOrivon()` changes what the app does in Orivon, as [the report](#read-the-report) shows next
@@ -146,7 +147,7 @@ It reads the page as `build` bundles it, for Node, so a package that turns its s
 A socket or a server a package keeps on a property is read where the code opens it, in the same file.  
 A port the code takes from its caller, as a torrent client's, is a warning that names the line and the key to add.  
 What it cannot see, you add in `orivon.json`, as for [any Web3site](./web3sites#add-permissions-yourself).  
-In Orivon, a listen, a bind or a connect your permissions do not cover fails with an error that names the key to add, and the port or the host it asked for.
+In Orivon, a listen, a bind or a connect your permissions do not cover fails with Node's `EACCES` error, which names the key to add, and the port or the host it asked for.
 
 Every port declares `fs`: the main process starts only once the Web3site may keep files. Where no line of the app asks for it, the permissions `start` and `build` print show it at the `electron` block of `orivon.json`.
 
@@ -176,7 +177,7 @@ An app with more parts names them in three more keys of `electron`. FreeTube nee
 
 | The app | Add to `electron` | What orivon-sdk does |
 |---|---|---|
-| Opens a hidden window that works beside the main one, as WebTorrent does | `"page": ["static/main.html", "static/webtorrent.html"]` | The first page is the tab. The others run hidden beside it |
+| Opens a hidden window that works beside the main one, as WebTorrent does | `"page": ["static/main.html", "static/webtorrent.html"]` | The first page is the tab. The others run hidden beside it, each with its own Node modules and `process`, as each window of Electron has. What one window sends another arrives as a copy |
 | Starts a process of its own, as Actual Budget does with `utilityProcess.fork` | `"processes": ["server.ts", "build/loot-core/lib-dist/electron/bundle.desktop.js"]` | Bundles each file as `main` is bundled and runs it as a Worker. A file a process loads by a path its code builds is listed too, as Actual Budget's backend is. A process that opens a SQLite database needs `"crossOriginIsolated": true` at the top of `orivon.json` |
 | Reads files from its own install folder while it runs, as FreeTube does | `"files": ["dist/static/external-player-map.json", "dist/botGuardScript.js"]` | Ships them with the Web3site, where the app looks for them |
 
