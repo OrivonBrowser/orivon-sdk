@@ -26,6 +26,19 @@ export interface TableIndex {
 
 const bare = (name: string): string => (name.startsWith('node:') ? name.slice('node:'.length) : name)
 
+/**
+ * The methods every object and every function has (`hasOwnProperty`, `toString`, `call`, `bind`). Read off a module (`buffer.hasOwnProperty`,
+ * `stream.call`) one is the language's, no member of the module a table could have a row for. Data properties such as `name` are not here:
+ * a module may have one.
+ */
+const PROTOTYPE_METHODS: ReadonlySet<string> = new Set([Object.prototype, Function.prototype]
+  .flatMap((prototype) => Object.getOwnPropertyNames(prototype).filter((name) => typeof Object.getOwnPropertyDescriptor(prototype, name)?.value === 'function')))
+
+/** `name` as a member the table has no row for, or nothing where the name ends in a method every object has. */
+function unknownRow (name: string, runtime: 'Node' | 'Electron', version: string): Verdict | undefined {
+  return PROTOTYPE_METHODS.has(name.slice(name.lastIndexOf('.') + 1)) ? undefined : { level: 'unknown', name, note: words.supportNoRow(runtime, version) }
+}
+
 /** `table` arranged for a lookup by module and member. */
 export function indexOf (table: SupportTable): TableIndex {
   const node = new Map<string, Module>()
@@ -64,7 +77,7 @@ function nodeVerdict (index: TableIndex, use: Use): Verdict | undefined {
   if (use.member === null || use.member === 'default' || use.member.includes('.')) return undefined
   const row = module.rows.get(use.member)
   const name = `${module.name}.${use.member}`
-  return row === undefined ? { level: 'unknown', name, note: words.supportNoRow('Node', index.versions.node) } : ofRow(row, name)
+  return row === undefined ? unknownRow(name, 'Node', index.versions.node) : ofRow(row, name)
 }
 
 /** The members of an export's module that may speak for the path after the export: the whole path, then each shorter tail (a member reached through an object, `defaultSession.setProxy`), then each shorter head (`commandLine.appendSwitch`). */
@@ -82,14 +95,13 @@ function candidates (path: readonly string[]): string[] {
 function electronVerdict (index: TableIndex, member: string | null): Verdict | undefined {
   if (index.electron.size === 0 || member === null) return undefined
   const [head = '', ...path] = member.split('.')
-  const unknown: Verdict = { level: 'unknown', name: `electron.${head}`, note: words.supportNoRow('Electron', index.versions.electron) }
   if (index.missingElectron.has(head)) return { level: 'unsupported', name: `electron.${head}`, note: words.SUPPORT_NO_EXPORT }
   const own = index.electron.get(`electron.${head}`)
   const whole = index.electron.get('electron')?.rows.get(head)
   if (own === undefined) {
     if (whole !== undefined) return ofRow(whole, `electron.${head}`)
     const remote = REMOTE_MEMBERS.has(head) ? index.electron.get('electron')?.rows.get('remote') : undefined
-    return remote === undefined ? unknown : ofRow(remote, 'electron.remote')
+    return remote === undefined ? unknownRow(`electron.${head}`, 'Electron', index.versions.electron) : ofRow(remote, 'electron.remote')
   }
   if (path.length === 0) {
     const row = whole ?? own.rows.get('constructor')
@@ -99,7 +111,7 @@ function electronVerdict (index: TableIndex, member: string | null): Verdict | u
     const row = own.rows.get(name)
     if (row !== undefined) return ofRow(row, `${own.name}.${name}`)
   }
-  return { ...unknown, name: `electron.${member}` }
+  return unknownRow(`electron.${member}`, 'Electron', index.versions.electron)
 }
 
 /** A use of `@electron/remote/main`, while the table holds Electron's modules: its member's row, and a member with none is unknown. */
@@ -107,7 +119,7 @@ function remoteMainVerdict (index: TableIndex, member: string | null): Verdict |
   if (index.electron.size === 0 || member === null) return undefined
   const row = index.electron.get(REMOTE_MAIN)?.rows.get(member)
   const name = `${REMOTE_MAIN}.${member}`
-  return row === undefined ? { level: 'unknown', name, note: words.supportNoRow('Electron', index.versions.electron) } : ofRow(row, name)
+  return row === undefined ? unknownRow(name, 'Electron', index.versions.electron) : ofRow(row, name)
 }
 
 /** What the report says of `use`, or nothing: a use of a module the table does not list (the page's own APIs, a package) has no line. */

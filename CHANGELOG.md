@@ -578,6 +578,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The support report prints no `? unknown` line for a method every object or function has, read off a module (`buffer.hasOwnProperty`,
+  `stream.call`): such a name is the language's, and no table has a row for it. A row the table has under such a name still speaks, and a name
+  that is data (`app.name`) is still reported where the table has no row.
 - A site's name, where `orivon.json` writes none, is the `productName` of `package.json` before its `name`, as Electron names an app: the person is
   asked about "FreeTube" and "Actual", not "freetube" and "desktop-electron". The id still comes from the name. `docs/site-manifest.md` says so.
 - The support report of `start` and `build` prints less of a large project. A row is printed for each function the project's own code uses
