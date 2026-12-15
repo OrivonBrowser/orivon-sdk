@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
-import { atPath, brokenLinks, lineOf, pageLevelsOf, shimAliases, shimSupport, supportData, tableFromData, tableMismatches, withShim } from './docs-pages-checks.ts'
+import { atPath, brokenLinks, levelsOf, lineOf, pageLevelsOf, shimAliases, shimSupport, sourceOf, supportData, tableFromData, tableMismatches, withShim } from './docs-pages-checks.ts'
 import { electronSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
+import { IPC_BUS, Point, busOf, platformObject, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
 import { bootConfigOf, detected, fails, holds, pageOf, plainSite, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
 import { supportReport } from '../src/report/support.ts'
 import type { Use } from '../src/detect/types.ts'
@@ -99,6 +100,15 @@ describe('what holds for Electron', () => {
     expect(own.filter((module) => none.has(module.name)).map((module) => module.name)).toEqual([])
   })
 
+  // The page writes that an export that works in full is one line under `electron`, as one that works not at all is. `ipcMain` works in full,
+  // and the table gives it a module of its own with every member at full (the shim's `support.json` rows of `electron.ipcMain`).
+  fails(`${where(/^- \*\*An export works in part, in full or not at all/)} an export that works in full is one line under electron, as one that works not at all is (fails: electron.ipcMain works in full and is a module of its own, whose every row is full, with no line of electron for it)`, async () => {
+    const data = await supportData()
+    const bare = new Set(data.electronModules.find((module) => module.name === 'electron')?.rows.flatMap((row) => row.names.map((name) => `electron.${name}`)))
+    const whole = data.electronModules.filter((module) => module.name !== 'electron' && !bare.has(module.name) && module.rows.every((row) => row.status === 'full')).map((module) => module.name)
+    expect(whole).toEqual([])
+  })
+
   holds(`${where(/^- \*\*`@electron\/remote` is the same module/)} @electron/remote is the same module as electron`, withShim('aliases', () => {
     const { modules } = shimAliases()
     expect(modules['@electron/remote']).toBeDefined()
@@ -133,6 +143,130 @@ describe('what holds for Electron', () => {
   holds(`${where(/^- \*\*`identifyAsElectron: false`/)} identifyAsElectron false in orivon.json turns that off`, withShim('electron/boot', async () => {
     const config = await builtBoot(electronSite({ 'orivon.json': JSON.stringify({ identifyAsElectron: false, electron: { main: 'main.js', preload: 'preload.js', page: 'dist/index.html', build: 'node build.js' } }) }))
     expect(config['identity']).toMatchObject({ identify: false })
+  }))
+})
+
+describe('what holds for Electron, as the shim keeps it', () => {
+  const names = where(/^- \*\*A name is written as it reads/)
+  holds(`${names} a member of an object the module makes is written under the module too: electron.BrowserWindow.loadURL, electron.webContents.send and electron.session.setProxy are members of the table's modules, in the page's table and in the shim's support.json`, withShim('support.json', async () => {
+    for (const name of ['electron.BrowserWindow.loadURL', 'electron.webContents.send', 'electron.session.setProxy']) {
+      expect(await pageLevelsOf(name), `${name} in the page's table`).not.toEqual([])
+      expect(levelsOf(name, shimSupport().modules), `${name} in the shim's table`).not.toEqual([])
+    }
+  }))
+
+  const both = where(/^- \*\*One page does both jobs/)
+  const notCloned = /throws `([^`]+)` at the send/.exec(sourceOf('supported-functions'))?.[1] ?? 'the page says no error'
+  holds(`${both} ipcMain and ipcRenderer are the same page, so a handler answers its caller directly: in the shim's IPC bus ipcRenderer.invoke gets what ipcMain.handle answers, and every row of electron.ipcMain is full in its support.json`, withShimSource(IPC_BUS, async (support) => {
+    const { tasks, bus, tab } = busOf(support)
+    bus.ipcMain.handle('ask', () => 'answer')
+    const asked = tab.ipcRenderer.invoke('ask')
+    await tasks.drain()
+    expect(await asked).toBe('answer')
+    const rows = shimSupport().modules.find((module) => module.name === 'electron.ipcMain')?.rows ?? []
+    expect(rows.map((row) => row.level).filter((level) => level !== 'full')).toEqual([])
+  }))
+
+  holds(`${both} what they send is copied as Electron's IPC copies it: an instance of a class arrives as a plain object of its own data, a Buffer as a Uint8Array (the shim's IPC bus, driven as its own tests drive it)`, withShimSource(IPC_BUS, async (support) => {
+    const { tasks, bus, tab } = busOf(support)
+    let heard: unknown[] = []
+    bus.ipcMain.on('send', (_event, ...args) => { heard = args })
+    const point = new Point()
+    tab.ipcRenderer.send('send', point, Buffer.from('ab'))
+    await tasks.drain()
+    const [copy, bytes] = heard as [Record<string, unknown>, Uint8Array]
+    expect(copy).not.toBe(point)
+    expect(Object.getPrototypeOf(copy)).toBe(Object.prototype)
+    expect(copy).toEqual({ x: 1, y: 2 })
+    expect('norm' in copy).toBe(false)
+    expect(Object.getPrototypeOf(bytes)).toBe(Uint8Array.prototype)
+    expect(Array.from(bytes)).toEqual([97, 98])
+  }))
+
+  for (const [what, make] of [['a function', () => () => undefined], ['a promise', () => Promise.resolve(1)], ['an object of the platform, as a DOM node is to main', platformObject]] as const) {
+    holds(`${both} ${what} throws ${notCloned} at the send, and nothing of the message is delivered (the shim's IPC bus)`, withShimSource(IPC_BUS, async (support) => {
+      const { tasks, bus, tab } = busOf(support)
+      const heard: unknown[] = []
+      bus.ipcMain.on('send', (_event, ...args) => { heard.push(args) })
+      expect(() => { tab.ipcRenderer.send('send', 1, make()) }).toThrow(notCloned)
+      await tasks.drain()
+      expect(heard).toEqual([])
+    }))
+  }
+
+  // What main sends is copied by the same algorithm, and what it cannot copy throws Electron's other message, "Failed to serialize arguments"
+  // (`src/shim-electron/ipc-copy.ts`, NOT_SERIALIZED): the page names the page's message only.
+  fails(`${both} what main sends obeys the same sentence: webContents.send and event.reply of a function throw An object could not be cloned. at the send (fails: they throw Electron's own message for them, "Failed to serialize arguments", so the page's sentence is true of what the page sends and not of what main sends)`, withShimSource(IPC_BUS, async (support) => {
+    const { tasks, bus, tab } = busOf(support)
+    let replied: unknown
+    bus.ipcMain.on('ask', (event) => { try { (event as { reply: (channel: string, ...args: unknown[]) => void }).reply('answer', () => undefined) } catch (error) { replied = error } })
+    expect(() => { tab.send('x', () => undefined) }).toThrow(notCloned)
+    tab.ipcRenderer.send('ask')
+    await tasks.drain()
+    expect((replied as Error | undefined)?.message).toBe(notCloned)
+  }))
+
+  holds(`${both} the copy is written in the shim's support.json: ipcMain.handle says what arrives and what throws, ipcRenderer.send and webContents.send say their arguments are copied`, shimSays('electron.ipcMain', 'handle', 'full', ["an instance of a class arrives as a plain object of its own data, a `Buffer` as a `Uint8Array`", `throws \`${notCloned}\` at the send`]))
+
+  const tab = where(/^- \*\*The tab is the window/)
+  holds(`${tab} the first BrowserWindow is the tab, and a second one throws an error that names it unless orivon.json lists its page: the shim's support.json row of BrowserWindow says so`, shimSays('electron', 'BrowserWindow', 'partial', ['The first window constructed is the tab', 'A later window throws an error that names it, unless `orivon.json` lists a page for it']))
+
+  holds(`${tab} a menu bar, a tray icon and a scheme served with protocol.handle do nothing: the support.json rows say a menu is built and never shown, a tray listener is never called, and protocol.handle does nothing`, withShim('support.json', () => {
+    expect(shimRowsOf('electron.Menu', 'setApplicationMenu')[0]?.note).toContain('built and never shown')
+    expect(shimRowsOf('electron.Tray', 'on')[0]?.note).toContain('never called')
+    const handle = shimRowsOf('electron.protocol', 'handle')[0]
+    expect([handle?.level, handle?.note]).toEqual(['different', expect.stringContaining('Does nothing')])
+  }))
+
+  const view = where(/^- \*\*A `WebContentsView` is a page of its own/)
+  holds(`${view} a WebContentsView is a page of its own in a frame of the tab, which loads a page orivon.json lists, about:blank or a data: page that main scripts with executeJavaScript, and whose requests go out in the view's session through the shim's http or https, where the host needs the network permission (the shim's support.json row)`, shimSays('electron', 'WebContentsView', 'partial', [
+    'in a frame of the tab', 'a page `orivon.json` lists', '`about:blank`', 'a `data:` address of HTML', 'main scripts it with `executeJavaScript`',
+    "through the shim's `http` or `https` in the view's session", 'the host needs the network permission'
+  ]))
+
+  holds(`${view} the view is drawn over the tab while it is in the first window's contentView, and a page of another site is refused with an error that names it (the shim's support.json rows of WebContentsView and BrowserWindow.contentView)`, withShim('support.json', () => {
+    expect(shimRowsOf('electron', 'WebContentsView')[0]?.note).toContain('A page of another site is refused with an error that names it')
+    expect(shimRowsOf('electron', 'WebContentsView')[0]?.report).toContain('another site is refused')
+    const contentView = shimRowsOf('electron.BrowserWindow', 'contentView')[0]
+    expect([contentView?.level, contentView?.note]).toEqual(['partial', expect.stringContaining("drawn over the tab's page")])
+    expect(contentView?.note).toContain("first window's `contentView`")
+  }))
+
+  const security = where(/^- \*\*`webSecurity: false` lets a page read other sites/)
+  holds(`${security} in a window opened with webSecurity false the page's fetch and its asynchronous XMLHttpRequest reach another origin through the shim's http or https, with the host's network permission and the window's session cookies, never the person's, through its webRequest hooks (the shim's support.json row of BrowserWindow)`, shimSays('electron', 'BrowserWindow', 'partial', [
+    "With `webSecurity: false` the window's page reads other sites' answers, as in Electron", "its `fetch`, and its asynchronous `XMLHttpRequest`", "through the shim's `http` or `https`",
+    'which needs the network permission of the host', "the cookies of the window's session, never the person's", 'through its `webRequest` hooks'
+  ]))
+
+  holds(`${security} a view made with webSecurity false reads another origin without the cross-site rule, and the session's webRequest hooks are called for the fetch and the XMLHttpRequest of a window opened with it (the shim's support.json rows of WebContentsView and session.webRequest)`, withShim('support.json', () => {
+    expect(shimRowsOf('electron', 'WebContentsView')[0]?.note).toContain('an answer of another origin is read only where CORS allows that origin, unless the view was made with `webSecurity: false`')
+    for (const member of ['webRequest.onBeforeRequest', 'webRequest.onBeforeSendHeaders', 'webRequest.onHeadersReceived']) {
+      expect(shimRowsOf('electron.session', member)[0]?.note, member).toContain('the `fetch` and asynchronous `XMLHttpRequest` to another origin of a window in it opened with `webSecurity: false`')
+    }
+    expect(shimRowsOf('electron.session', 'cookies.get')[0]?.note).toContain('never the person\'s browser cookies')
+  }))
+
+  const remote = where(/^- \*\*`@electron\/remote` is the same module/)
+  holds(`${remote} in a hidden window, data main answers is copied into the window, and a function or another object is a stand-in that calls the main process (the shim's support.json row of remote)`, shimSays('electron', 'remote', 'different', [
+    'In the page of a hidden window', 'every value of main\'s arrives as the page\'s own', 'data copied, and a function or another object a stand-in whose calls reach main\'s'
+  ]))
+
+  const network = where(/^- \*\*`net\.fetch` is the main process's network/)
+  holds(`${network} net.fetch and a session's fetch reach another site through the shim's http or https without the cross-site rule, with the host's network permission, the session's cookies and webRequest hooks and never the person's cookies, and an address of the site's own is the page's own fetch (the shim's support.json rows of net.fetch and session.fetch)`, withShim('support.json', () => {
+    const net = shimRowsOf('electron.net', 'fetch')[0]
+    expect([net?.level, net?.note]).toEqual(['partial', expect.stringContaining("goes through the shim's `http` or `https`")])
+    for (const phrase of ['No cross-site rule applies', "the host needs the site's network permission", "the person's own browser cookies never go", "with the default session's cookies, its `webRequest` listeners", "A request to the site's own origin is the page's own `fetch`"]) expect(net?.note, phrase).toContain(phrase)
+    const session = shimRowsOf('electron.session', 'fetch')[0]
+    expect([session?.level, session?.note]).toEqual(['partial', expect.stringContaining("with this session's cookies, `webRequest` hooks and user agent")])
+    expect(session?.note).toContain("one to the site's own origin is the page's own `fetch`")
+  }))
+
+  const chrome = where(/^- \*\*Servers still see Chrome/)
+  holds(`${chrome} the User-Agent the browser sends carries no Electron token, and setUserAgent changes it only for the requests the session sends itself: its fetch to another site and each request of a window in it without web security (the shim's support.json rows of session.setUserAgent and webContents.getUserAgent)`, withShim('support.json', () => {
+    const set = shimRowsOf('electron.session', 'setUserAgent')[0]
+    expect(set?.note).toContain("A request the shim sends in the session (its `fetch` to another origin, the page of a window in it without web security) carries the one `setUserAgent` was given; before it, and on every other request, the browser's own leaves")
+    expect(shimRowsOf('electron.webContents', 'getUserAgent')[0]?.note).toContain("requests leave with the browser's own user agent")
+    expect(shimRowsOf('electron.net', 'fetch')[0]?.note).toContain('the user agent `setUserAgent` gave, if any')
   }))
 })
 

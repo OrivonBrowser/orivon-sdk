@@ -2,7 +2,7 @@
 // block of code is what that template holds and compiles, and each row of "Other frameworks" is a row the SDK knows.
 import { spawnSync } from 'node:child_process'
 import type { SpawnSyncReturns } from 'node:child_process'
-import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
@@ -10,12 +10,13 @@ import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { withOrivon } from '../src/adapters/next-config.ts'
 import { detect } from '../src/detect/index.ts'
 import { problem } from '../src/findings.ts'
+import { loadProject } from '../src/project.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { smallShim } from './adapter-support.ts'
 import { builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fixturePackage, installedTemplate, lineOf, orivonSdkFile, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
-import { at, detected, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, writeFolder } from './docs-pages-support.ts'
+import { NAVIGATION, at, detected, getAs, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -98,6 +99,18 @@ describe('Five rules for any framework', () => {
     expect(Object.keys(treeOf(join(dir, 'dist'))).filter((path) => /\.(?:gz|br)$/.test(path))).toEqual(['data/notes.json.br'])
     expect(run.lines).toContain(`warning .orivon/raw: ${words.buildPrecompressedTwins(2)}`)
     expect(run.lines).toContain(`warning .orivon/raw/data/notes.json.br: ${words.buildPrecompressedAlone('notes.json')}`)
+  })
+})
+
+describe('Route with the hash', () => {
+  holds(`${where(/^\*\*3\. Route with the hash\./)} a route written as a path has no file of its own, and under preview it is answered with the site's first page; a host that only looks for a file by that name has none to give`, async () => {
+    const dir = writeFolder(plainSite('document.title = "inbox"\n'))
+    expect((await runCli(dir, ['build'])).code).toBe(0)
+    const dist = treeOf(join(dir, 'dist'))
+    expect(Object.keys(dist).filter((path) => path.startsWith('inbox'))).toEqual([])
+    await whilePreviewing(dir, async (port) => {
+      expect(await getAs(port, '/inbox/42', NAVIGATION)).toEqual({ status: 200, text: dist['index.html'] })
+    })
   })
 })
 
@@ -266,6 +279,18 @@ describe('Next.js', () => {
     expect(scripts.some(([, text]) => text.includes('irc.libera.chat')), 'the client code is').toBe(true)
     expect(scripts.flatMap(([path, text]) => builtInsLoaded(text).map((name) => `${path} ${name}`))).toEqual([])
   }), 300_000)
+
+  const nextProcess = where(/^In a Next page the global `process` is Next's own/)
+  holds(`${nextProcess} in a Next page the global process is Next's own stand-in, with process.env and nextTick (read from the installed Next: its process polyfill takes the page's process when it has an env, else its own stand-in, which has both)`, withPackages(['next'], async () => {
+    const next = fixturePackage('next') as string
+    const polyfill = await import(pathToFileURL(join(next, 'dist/build/polyfills/process.js')).href) as { default: unknown }
+    const standIn = await import(pathToFileURL(join(next, 'dist/compiled/process/browser.js')).href) as { default: { env: unknown, nextTick: unknown } }
+    expect(standIn.default.env).toBeTypeOf('object')
+    expect(standIn.default.nextTick).toBeTypeOf('function')
+    expect(polyfill.default).toBeDefined()
+    const wrapper = readFileSync(join(next, 'dist/build/polyfills/process.js'), 'utf8')
+    expect(wrapper).toContain("require('next/dist/compiled/process')")
+  }))
 })
 
 describe('Vue', () => {
@@ -295,8 +320,17 @@ describe('Vue', () => {
     holdsLines(templateText('vue', 'src/router.ts'), [lines(router.body)[0] as string, 'export const router = createRouter({', 'history: createWebHashHistory(),'])
   })
 
-  holds(`${at(router)} the block is TypeScript the compiler parses`, async () => {
-    expect(await compilerIssues(writeFolder({}), 'src/router.ts', router.body)).toEqual([])
+  holds(`${at(router)} the template's src/router.ts holds every line of the block: the App route and the comment that says why the routes live after the #`, () => {
+    holdsLines(templateText('vue', 'src/router.ts'), lines(router.body))
+  })
+
+  holds(`${rowAt(table, 2)} the template keeps a timer, as it keeps a server or a socket, in a plain variable that onMounted fills and onUnmounted clears, never in ref or reactive`, () => {
+    const text = templateText('vue', 'src/App.vue')
+    expect(text).toMatch(/\blet timer\b/)
+    expect(text).toMatch(/timer = setInterval\(/)
+    expect(text).toMatch(/clearInterval\(timer\)/)
+    expect(text).not.toMatch(/\btimer\w*\s*=\s*(?:ref|reactive)\(/)
+    expect(text).toContain('A timer, a server or a socket is held in a plain variable (or a shallowRef)')
   })
 })
 
@@ -367,6 +401,28 @@ describe('Other frameworks', () => {
     expect(Object.values(run.scripts).some((text) => text.includes('irc.libera.chat')), 'the page is shipped').toBe(true)
     expect(Object.entries(run.scripts).flatMap(([path, text]) => builtInsLoaded(text).map((name) => `${path} ${name}`))).toEqual([])
   }), 300_000)
+
+  holds(`${anything} importing a Node or Electron module works with Vite and orivon() from orivon-sdk/vite: the project's own build ships the page with the shim's modules in it`, withShim('aliases', async () => {
+    const vite = pathToFileURL(join(REPO_ROOT, 'node_modules/vite/dist/node/index.js')).href
+    const plugin = pathToFileURL(orivonSdkFile('./vite')).href
+    const build = [
+      `const vite = await import(${JSON.stringify(vite)})`,
+      `const { orivon } = await import(${JSON.stringify(plugin)})`,
+      "await vite.build({ root: process.cwd(), configFile: false, logLevel: 'silent', plugins: [orivon()], build: { outDir: 'out', emptyOutDir: true, minify: false } })"
+    ].join('\n')
+    const files = { ...commandProject('', NODE_PAGE), 'index.html': '<!doctype html>\n<html><body><script type="module" src="/src/page.js"></script></body></html>\n', 'build.mjs': `${build}\n` }
+    const run = await shipped(files)
+    expect(run.code, run.text).toBe(0)
+    expect(Object.values(run.scripts).some((text) => text.includes('irc.libera.chat')), 'the page is shipped').toBe(true)
+    expect(Object.entries(run.scripts).flatMap(([path, text]) => builtInsLoaded(text).map((name) => `${path} ${name}`))).toEqual([])
+  }), 120_000)
+
+  holds(`${anything} the commands are named in orivon.json: build takes a command and the output folder, and start a command and the url it answers at`, () => {
+    const dir = writeFolder({ 'orivon.json': JSON.stringify({ build: { command: 'node build.mjs', output: 'out' }, start: { command: 'node serve.mjs', url: 'http://127.0.0.1:5173' } }), 'package.json': '{ "name": "acme-shop", "version": "1.0.0" }\n' })
+    const loaded = loadProject(dir)
+    expect(loaded.findings.filter((finding) => finding.level === 'problem')).toEqual([])
+    expect(loaded.project?.settings).toMatchObject({ build: { command: 'node build.mjs', output: 'out' }, start: { command: 'node serve.mjs', url: 'http://127.0.0.1:5173' } })
+  })
 
   holds(`${at(table)} a Node or Electron module is imported in a build with Vite, webpack or esbuild: orivon-sdk gives each its plugin, orivon() (Next's withOrivon is the row of the Next block)`, async () => {
     for (const bundler of ['./vite', './webpack', './esbuild']) {

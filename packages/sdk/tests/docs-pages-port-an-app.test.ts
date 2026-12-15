@@ -5,15 +5,17 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, vi } from 'vitest'
-import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows, schemaIssues, withShim } from './docs-pages-checks.ts'
+import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows, schemaIssues, shimSupport, tableFromData, withShim } from './docs-pages-checks.ts'
 import { electronSite, freetubeConfig, freetubeProject } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
+import { IPC_BUS, expectIpcCopy, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
 import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, holds, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, whileServing, writeFolder } from './docs-pages-support.ts'
 import { FIXTURES } from './support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { detect } from '../src/detect/index.ts'
 import { loadProject } from '../src/project.ts'
 import * as words from '../src/words.ts'
+import { supportReport } from '../src/report/support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -341,6 +343,177 @@ describe('isOrivon', () => {
     }
   })
 
+})
+
+/** The capabilities that declare each key a refusal names, as `orivon.json` writes them. */
+const KEYS: Readonly<Record<string, Record<string, unknown>>> = {
+  'net.tcp.listen.local': { net: { tcp: { listen: { local: ['8080'] } } } },
+  'net.udp.bind.network': { net: { udp: { bind: { network: ['6881'] } } } },
+  'net.tcp.connect': { net: { tcp: { connect: ['irc.libera.chat:6667'] } } }
+}
+
+/** An Electron app of one file of main: `main` is its source, and `files` more of the project's files. */
+const appOf = (main: string, files: Readonly<Record<string, string>> = {}): Record<string, string> => ({
+  'package.json': JSON.stringify({ name: 'toy', version: '1.0.0', main: 'main.js', devDependencies: { electron: '43.4.0' } }),
+  'main.js': main,
+  ...files
+})
+
+describe('init in a repository of several packages, and where it finds nothing', () => {
+  holds(`${where(/^In a repository of several packages, run `init` in the app's own package/)} at the root of the repository, init names the app's package and writes nothing`, async () => {
+    const files = {
+      'package.json': JSON.stringify({ name: 'repo', version: '1.0.0', private: true, workspaces: ['packages/*'] }),
+      ...Object.fromEntries(Object.entries(appOf("const { BrowserWindow } = require('electron')\nnew BrowserWindow({}).loadFile('index.html')\n", { 'index.html': '<!doctype html>\n' })).map(([path, text]) => [`packages/desktop/${path}`, text]))
+    }
+    const dir = writeFolder(files)
+    const run = await runCli(dir, ['init'])
+    expect(run.lines).toContain(words.findingLine({ level: 'problem', file: 'package.json', what: words.initWorkspaceApp('packages/desktop') }))
+    expect(treeOf(dir)).toEqual(files)
+  })
+
+  const none = where(/^Where `init` finds no `main` or `page`, its row reads `none found`/)
+  holds(`${none} where main loads a page init cannot read, the page row reads none found and says what to write by hand, orivon.json is still written with the keys init found, and the exit code is 1`, async () => {
+    const dir = writeFolder(appOf("const { BrowserWindow } = require('electron')\nnew BrowserWindow({}).loadURL(process.argv[2])\n"))
+    const run = await runCli(dir, ['init'])
+    expect(run.code, run.text).toBe(1)
+    expect(run.lines.find((line) => /^ {2}page\b/.test(line))).toContain(words.electronNoneFound)
+    expect(run.text).toContain(words.electronPageByHand)
+    expect(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null')).toEqual({ electron: { main: 'main.js' } })
+  })
+
+  holds(`${where(/^\| `main` \| The file the main process starts from/)} main may name a file the app's own build writes: build, and start, run that build before they look for it`, withShim('electron/boot', async () => {
+    const built: Record<string, string> = { ...electronSite({}, { main: 'dist/main.js' }), 'build.js': `${electronSite()['build.js'] ?? ''}require('node:fs').writeFileSync('dist/main.js', ${JSON.stringify(electronSite()['main.js'])})\n` }
+    const { 'main.js': _source, ...files } = built
+    const run = await runCli(writeFolder(files), ['build'])
+    expect(run.code, run.text).toBe(0)
+    const started = await startOutput(files)
+    expect(started.lines.filter((line) => line.startsWith('problem')), started.text).toEqual([])
+    expect(started.lines.some((line) => line.startsWith('Web3site ready')), started.text).toBe(true)
+  }))
+})
+
+describe('what a window loads, and what the shim says of a window without web security', () => {
+  holds(`${where(/^5\. \*\*The first window is the tab/)} the first loadURL or loadFile answers the page already open, a later one moves the page to another path under the same scheme and host and rejects for any other address, and another window throws an error that names it unless page lists its page (the shim's support.json rows of webContents.loadURL and BrowserWindow)`, withShim('support.json', () => {
+    const load = shimRowsOf('electron.webContents', 'loadURL')[0]?.note
+    expect(load).toContain('The first load keeps the address, lets the page run and fires the load events')
+    expect(load).toContain('A later one moves the page to another path, query or hash under the same scheme and host')
+    expect(load).toContain('rejects with an error that names it for any other address')
+    expect(shimRowsOf('electron', 'BrowserWindow')[0]?.note).toContain('A later window throws an error that names it, unless `orivon.json` lists a page for it')
+  }))
+
+  const web = where(/^6\. \*\*A window without web security reads other sites/)
+  holds(`${web} FreeTube's window with webSecurity false reads other sites' answers: the requests go out through the Web3site's network permission, with the cookies main set and never the person's own, and pass the hooks main set on session.webRequest (the shim's support.json rows of BrowserWindow and session)`, withShim('support.json', () => {
+    const window = shimRowsOf('electron', 'BrowserWindow')[0]?.note
+    for (const phrase of ["With `webSecurity: false` the window's page reads other sites' answers", 'which needs the network permission of the host', "the cookies of the window's session, never the person's", 'through its `webRequest` hooks']) expect(window, phrase).toContain(phrase)
+    expect(shimRowsOf('electron.session', 'webRequest.onBeforeRequest')[0]?.note).toContain('the `fetch` and asynchronous `XMLHttpRequest` to another origin of a window in it opened with `webSecurity: false`')
+    expect(shimRowsOf('electron.session', 'cookies.get')[0]?.note).toContain("never the person's browser cookies")
+  }))
+
+  holds(`${where(/^7\. \*\*Desktop setup does nothing/)} a menu bar, a tray icon, a single-instance lock and a scheme served with protocol.handle do nothing and the report lists them: the shim's support.json says each is built and never shown, never called, one instance, or not served, at a level the report prints`, withShim('support.json', () => {
+    expect(shimRowsOf('electron.Menu', 'setApplicationMenu')[0]?.note).toContain('built and never shown')
+    expect(shimRowsOf('electron.Tray', 'on')[0]?.note).toContain('never called')
+    expect(shimRowsOf('electron.app', 'requestSingleInstanceLock')[0]?.report).toBe('always the one instance')
+    const handle = shimRowsOf('electron.protocol', 'handle')[0]
+    expect([handle?.level, handle?.report]).toEqual(['different', 'does nothing: {0}:// is not served'])
+  }))
+})
+
+describe('the levels of the report, and what a port declares', () => {
+  const levels = tableOf('Level')
+  const unsupported = levels.rows.findIndex((row) => row[0] === 'Unsupported')
+  const unknown = levels.rows.findIndex((row) => row[0] === 'Unknown')
+  holds(`${rowAt(levels, unknown)} a call the table has no row for prints as unknown, with its name, and is counted among the lines to review`, async () => {
+    const table = await tableFromData()
+    const lines = supportReport([{ module: 'fs', member: 'noSuchFunction', args: [], file: 'main.js', line: 3, column: 1, own: true, package: null, role: 'main' }], table)
+    expect(lines.some((line) => line.includes('? unknown') && line.includes('fs.noSuchFunction'))).toBe(true)
+    expect(lines.at(-1)).toMatch(/\b1 to review$/)
+  })
+
+  holds(`${rowAt(levels, unsupported)} a Node module Orivon has none of, such as cluster, fails the build where your own code imports it: cluster is a module the shim's support.json lacks, and build exits 1 naming it`, withShim('support.json', async () => {
+    expect(shimSupport().missing.node).toContain('cluster')
+    const run = await runCli(writeFolder({ ...electronSite({ 'main.js': "const cluster = require('node:cluster')\nconsole.log(cluster.isPrimary)\n" }) }), ['build'])
+    expect(run.code, run.text).toBe(1)
+    expect(run.text).toContain('cluster')
+  }))
+
+  const refused = where(/^In Orivon, a listen, a bind or a connect your permissions do not cover/)
+  holds(`${refused} a listen, a bind or a connect the permissions do not cover fails with Node's EACCES error, which names the key to add and the port or the host it asked for (the shim's refusal, given the browser's answer)`, withShimSource('src/shim/net/refused.ts', (refusal) => {
+    const { refusedOpen, refusedConnect } = refusal as { refusedOpen: (error: unknown, syscall: 'listen' | 'bind', host: string | undefined, port: number) => Error & Record<string, unknown> | undefined, refusedConnect: (error: unknown, host: string, port: number, secure: boolean) => Error & Record<string, unknown> | undefined }
+    const denied = { code: 'denied', message: 'no permission covers it' }
+    const listen = refusedOpen(denied, 'listen', '127.0.0.1', 8080)
+    const bind = refusedOpen(denied, 'bind', undefined, 6881)
+    const connect = refusedConnect(denied, 'irc.libera.chat', 6667, false)
+    expect([listen?.code, bind?.code, connect?.code]).toEqual(['EACCES', 'EACCES', 'EACCES'])
+    expect(listen?.message).toMatch(/8080.*net\.tcp\.listen\.local/)
+    expect(bind?.message).toMatch(/6881.*net\.udp\.bind\.network/)
+    expect(connect?.message).toContain('irc.libera.chat:6667 in the hosts of net.tcp.connect')
+    for (const [name, capabilities] of Object.entries(KEYS)) expect(schemaIssues({ capabilities }), name).toEqual([])
+  }))
+
+  holds(`${where(/^Every port declares `fs`/)} every port declares fs: the manifest holds it, and where no line of the app asks for it the Permissions block of start and build shows it at the electron block of orivon.json`, withShim('electron/boot', async () => {
+    const dir = writeFolder(electronSite())
+    const run = await runCli(dir, ['build'])
+    expect(run.code, run.text).toBe(0)
+    const block = blockAfter(run.text, 'Permissions')
+    expect(block).toMatch(/^ {2}fs\s+.*\borivon\.json:\d+$/m)
+    const manifest = JSON.parse(treeOf(dir)['dist-orivon/.well-known/orivon.json'] ?? 'null') as { capabilities: Record<string, unknown> }
+    expect(manifest.capabilities).toHaveProperty('fs')
+  }))
+
+  const muted = where(/^- \*\*Multicast and broadcast/)
+  holds(`${muted} multicast and broadcast stay behind: the shim's support.json says dgram has no multicast, its membership calls throw, and setBroadcast does nothing`, shimSays('dgram', 'createSocket', 'different', ['There is no multicast', '`addMembership` and the other membership calls throw', '`setBroadcast`', 'do nothing']))
+})
+
+describe('what an app with more parts is given', () => {
+  const parts = where(/^For `files`, `build` names each file main, the preload or a process reads/)
+  holds(`${parts} build names each file main reads by a path its code writes, with the entry to add to files, as it names FreeTube's external player map and its PO token script`, withShim('electron/boot', async () => {
+    const main = "const path = require('node:path')\nconst fs = require('node:fs')\nfs.readFileSync(path.join(__dirname, 'external-player-map.json'))\nfs.readFileSync(path.join(__dirname, 'botGuardScript.js'))\n"
+    const files = electronSite({ 'main.js': main, 'external-player-map.json': '{}\n', 'botGuardScript.js': '// script\n' })
+    const run = await runCli(writeFolder(files), ['build'])
+    expect(run.code, run.text).toBe(0)
+    for (const file of ['external-player-map.json', 'botGuardScript.js']) expect(run.text, file).toContain(words.electronUnlistedRead(file))
+    const listed = await runCli(writeFolder(electronSite({ 'main.js': main, 'external-player-map.json': '{}\n', 'botGuardScript.js': '// script\n' }, { files: ['external-player-map.json', 'botGuardScript.js'] })), ['build'])
+    expect(listed.text).not.toContain('electron.files does not list')
+  }))
+
+  const left = where(/^The plain copies of main, the preload and the processes are left out of the site/)
+  const BUILT_MAIN = `${electronSite()['build.js'] ?? ''}fs.writeFileSync('dist/main.js', ${JSON.stringify(electronSite()['main.js'])})\nfs.writeFileSync('dist/preload.js', ${JSON.stringify(electronSite()['preload.js'])})\n`
+  const desktop = (more: Record<string, string> = {}): Record<string, string> => {
+    const { 'main.js': _main, 'preload.js': _preload, ...rest } = electronSite({ 'build.js': BUILT_MAIN, ...more }, { main: 'dist/main.js', preload: 'dist/preload.js' })
+    return rest
+  }
+  holds(`${left} the plain copies of main and the preload that the app's build wrote beside its page are left out of the site, and one a page's script writes the path of stays`, withShim('electron/boot', async () => {
+    const out = async (files: Record<string, string>): Promise<string[]> => {
+      const dir = writeFolder(files)
+      const run = await runCli(dir, ['build'])
+      expect(run.code, run.text).toBe(0)
+      return Object.keys(treeOf(join(dir, 'dist-orivon')))
+    }
+    expect((await out(desktop())).filter((path) => /^(?:main|preload)\.js$/.test(path))).toEqual([])
+    const named = await out(desktop({ 'build.js': `${BUILT_MAIN}fs.writeFileSync('dist/page.js', 'window.preloadAt = new URL("preload.js", location.href)')\n` }))
+    expect(named.filter((path) => /^(?:main|preload)\.js$/.test(path))).toEqual(['preload.js'])
+  }))
+
+  holds(`${where(/^A file listed in `files` stays beside its packed copy/)} a file listed in files stays a file of the site, and is packed as well`, withShim('electron/boot', async () => {
+    const dir = writeFolder(electronSite({ 'dist/static/map.json': '{ "a": 1 }\n', 'build.js': `${electronSite()['build.js'] ?? ''}` }, { files: ['dist/static/map.json'] }))
+    const run = await runCli(dir, ['build'])
+    expect(run.code, run.text).toBe(0)
+    const out = treeOf(join(dir, 'dist-orivon'))
+    expect(out['static/map.json']).toBe('{ "a": 1 }\n')
+    expect(bootConfigOf(out)['files']).not.toBeNull()
+  }))
+
+  holds(`${where(/^A later window that loads one throws an error that names it/)} a later window that loads a page the folder holds and page does not list throws an error that names it (the shim's support.json row of BrowserWindow)`, shimSays('electron', 'BrowserWindow', 'partial', ['A later window throws an error that names it, unless `orivon.json` lists a page for it']))
+
+  const hidden = where(/^\| Opens a hidden window that works beside the main one/)
+  holds(`${hidden} the hidden windows run beside the tab, each with its own Node modules and process: the shim's support.json says a listed page has its own runtime and modules, as a later window's page has`, shimSays('electron', 'WebContentsView', 'partial', ['a page `orivon.json` lists, which has its own runtime and modules as a later window\'s page has']))
+
+  holds(`${hidden} what a window and main send each other arrives as Electron's IPC copies it: an instance of a class as a plain object of its own data, a Buffer as a Uint8Array, and a function or a DOM node throws An object could not be cloned (the shim's IPC bus, and the copy a hidden window's page makes of it: support.json says both)`, withShimSource(IPC_BUS, async (support) => {
+    await expectIpcCopy(support, 'An object could not be cloned.')
+    expect(shimRowsOf('electron.ipcRenderer', 'send')[0]?.note).toContain('Their arguments are copied as Electron\'s IPC copies them, in the tab as in a hidden window')
+  }))
+
+  holds(`${where(/^An app with more parts names them in three more keys of `electron`/)} FreeTube needs files for the script its PO token runs in a WebContentsView: the table's WebContentsView row is a page of its own that a data: page scripts`, shimSays('electron', 'WebContentsView', 'partial', ['a `data:` address of HTML, written into the frame so main scripts it with `executeJavaScript`']))
 })
 
 describe('the sections the page links to', () => {

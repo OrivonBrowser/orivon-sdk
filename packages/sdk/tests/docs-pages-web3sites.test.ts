@@ -5,6 +5,7 @@ import { createConnection } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
+import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { detect } from '../src/detect/index.ts'
 import { warning } from '../src/findings.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
@@ -13,7 +14,7 @@ import { builtCopy, projectFile } from './build-support.ts'
 import { importBuilt } from './own-bundler-support.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
-import { at, atPort, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
+import { NAVIGATION, at, atPort, getAs, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whilePreviewing, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import { orivon } from '../src/adapters/vite-plugin.ts'
 import { loadProject, makingOf } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
@@ -230,6 +231,20 @@ describe('a network pattern', () => {
     expect(issues(connect('irc.libera.chat:6697', 'irc.libera.chat:6660-6699', 'irc.libera.chat:*'))).toEqual([])
   })
 
+  holds(`${where(/^- \*\*The port\*\* is one number/)} a listen or a bind takes a port or a range, never *: the contract of the manifest's BindScopes rejects "*" for net.tcp.listen and net.udp.bind (start and build do not refuse it themselves: the manifest schema takes it)`, () => {
+    const text = readFileSync(join(REPO_ROOT, 'packages/contracts/src/manifest-net.ts'), 'utf8').replace(/^\s*(?:\/\*\*|\*\/|\*)\s?/gm, '').replace(/\s+/g, ' ')
+    expect(text).toContain('Each list follows `TcpCapability.connect`\'s existing port rules: `"*"` is REJECTED, a declared range is required')
+    expect(text).toMatch(/readonly listen\?: BindScopes/)
+    expect(text).toMatch(/readonly bind\?: BindScopes/)
+    expect(issues(listen('local', '8080', '6660-6699'))).toEqual([])
+  })
+
+  holds(`${where(/^- \*\*A server listens on this device or on every interface/)} a server on an address that is neither this device nor every interface cannot listen in Orivon, and detection warns, naming the host and the keys to use`, async () => {
+    const found = await detected(plainSite("import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080, '192.168.1.5')\n"))
+    expect(found.warnings.map((warning) => warning.text)).toEqual([words.warnOneHost('192.168.1.5', 'net.tcp.listen', '8080')])
+    expect(found.capabilities).toEqual({})
+  })
+
   holds(`${at(span('127.0.0.1:6697'))} an address is named as host:port, and the manifest schema takes it`, () => {
     expect(issues(connect('127.0.0.1:6697'))).toEqual([])
   })
@@ -316,6 +331,16 @@ describe('adding permissions and turning detection off', () => {
     const { manifest, problems } = composeManifest(project, await detect(project))
     expect(manifest.capabilities).toEqual({})
     expect(problems.filter((finding) => finding.level === 'warning').map((finding) => finding.file)).toEqual(expect.arrayContaining([expect.stringMatching(/^main\.js:\d+$/)]))
+  })
+
+  holds(`${where(/^The manifest then holds exactly what `orivon.json` declares\. `start` and `build` still warn/)} with detectPermissions false the Permissions block lists the declarations of orivon.json alone, and a use the file does not declare is a warning`, async () => {
+    const files = { ...plainSite("import net from 'node:net'\nnet.connect(6667, 'irc.libera.chat')\n"), 'orivon.json': JSON.stringify({ framework: 'html', detectPermissions: false, capabilities: { fs: {} } }) }
+    const [started, built] = await Promise.all([startOutput(files), runCli(writeFolder(files), ['build'])])
+    for (const [command, text] of [['start', started.text], ['build', built.text]] as const) {
+      const block = blockAfter(text, 'Permissions').split('\n').slice(1).map((line) => line.trim().split(/\s{2,}/)[0] ?? '')
+      expect(block.filter((line) => line !== '' && !/^\d/.test(line)), command).toEqual(['fs'])
+      expect(text, command).toMatch(/warning main\.js:2: .*net\.tcp\.connect/)
+    }
   })
 
   holds(`${where(/^orivon-sdk merges this file with what it detects, and `start` and `build` print the result/)} \`start\` and \`build\` print the merged result: each permission of the manifest, the file's where both name one`, async () => {
@@ -437,6 +462,22 @@ describe('what init, start and build do', () => {
     const run = await runCli(dir, ['build'])
     expect(run.code, run.text).toBe(0)
     expect(Object.keys(treeOf(join(dir, 'dist'))).filter((path) => path.endsWith('.js') && !path.startsWith('orivon-gate/'))).toEqual([expect.stringMatching(/^main\.[0-9a-f]{8}\.js$/)])
+  })
+})
+
+describe('preview', () => {
+  holds(`${where(/^`orivon-sdk preview` serves `dist\/`/)} preview serves dist/ as Orivon answers an installed site and prints the address to open in Orivon: a file as build wrote it, and the first page for a path that is no file`, async () => {
+    const dir = writeFolder(plainSite('document.title = "notes"\n'))
+    const built = await runCli(dir, ['build'])
+    expect(built.code, built.text).toBe(0)
+    const entry = readFileSync(join(dir, 'dist/index.html'), 'utf8')
+    await whilePreviewing(dir, async (port, printed) => {
+      const address = `http://127.0.0.1:${String(port)}`
+      expect(printed).toContain(`Serving dist at ${address}`)
+      expect(printed).toContain(words.previewOpen)
+      expect(await getAs(port, '/index.html')).toEqual({ status: 200, text: entry })
+      expect(await getAs(port, '/notes/42', NAVIGATION)).toEqual({ status: 200, text: entry })
+    })
   })
 })
 
