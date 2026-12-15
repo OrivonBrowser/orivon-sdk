@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
 import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows, schemaIssues, withShim } from './docs-pages-checks.ts'
 import { electronSite, freetubeConfig, freetubeProject } from './docs-pages-fixtures.ts'
+import { expectDefaultThenFull } from './docs-pages-report.ts'
 import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, holds, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, writeFolder } from './docs-pages-support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { detect } from '../src/detect/index.ts'
@@ -124,6 +125,12 @@ describe('start', () => {
   })
 
   reportMemberRows(at(report), report.body, new Set())
+
+  holds(`${where(/^The app's own code is listed in full/)} \`start\` and \`build\` print every line of the app's own code and of every function that does not work at all, one line for the rest of each package as the page shows it, and every line with \`--full\``, async () => {
+    const example = page.inlineCode.find((span) => /^ws: /.test(span.text))
+    if (example === undefined) throw new Error('port-an-app.mdx shows no line for a package')
+    await expectDefaultThenFull(example.text)
+  })
 
   holds(`${where(/^`start` and `build` print the same two reports as for any Web3site/)} \`build\` prints the same two reports as \`start\` for FreeTube: the permissions, and the Node and Electron support whose lines the page shows`, withShim('electron/boot', async () => {
     const [started, built] = await Promise.all([startOutput(freetubeProject()), runCli(writeFolder(freetubeProject()), ['build'], undefined, 60_000)])

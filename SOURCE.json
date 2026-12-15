@@ -687,7 +687,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "6b1090ccac23d0ad1e7c21217e50c462a0bd3f9d",
+    "commit": "36d69f524430c1e39c24167eaa4fd7e1d6e490c0",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -717,18 +717,18 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/port-an-app.mdx": {
         "from": "docs/build/port-an-app.mdx",
-        "upstream": "sha256:3ad71ccb24cf33c6a5b21e8b9646303a991dddef08c66356ce1c765970bc9125",
-        "here": "sha256:3ad71ccb24cf33c6a5b21e8b9646303a991dddef08c66356ce1c765970bc9125"
+        "upstream": "sha256:2c603c2268d346eb95acc5243bdbe8405e32a2883a7e4302c11c9fb44a9cd58c",
+        "here": "sha256:2c603c2268d346eb95acc5243bdbe8405e32a2883a7e4302c11c9fb44a9cd58c"
       },
       "packages/sdk/tests/synced-docs/docs/build/supported-functions.mdx": {
         "from": "docs/build/supported-functions.mdx",
-        "upstream": "sha256:a91088378a9912ee60e558f5cda2a95c089170bf046aeaefef01b0d71e300a19",
-        "here": "sha256:a91088378a9912ee60e558f5cda2a95c089170bf046aeaefef01b0d71e300a19"
+        "upstream": "sha256:8addc98bec280a017649fb2cbc25c6b4a1afc7ba984361eff2615e3b612d9651",
+        "here": "sha256:8addc98bec280a017649fb2cbc25c6b4a1afc7ba984361eff2615e3b612d9651"
       },
       "packages/sdk/tests/synced-docs/docs/build/web3sites.mdx": {
         "from": "docs/build/web3sites.mdx",
-        "upstream": "sha256:cd259b1fd7b6d92a40d1278b6858b5081837129246658a9911bf07a6fff7a679",
-        "here": "sha256:cd259b1fd7b6d92a40d1278b6858b5081837129246658a9911bf07a6fff7a679"
+        "upstream": "sha256:758e6064efc70068af7ca6a6e905ab37031096b129a014a64260ea13c65d7635",
+        "here": "sha256:758e6064efc70068af7ca6a6e905ab37031096b129a014a64260ea13c65d7635"
       },
       "packages/sdk/tests/synced-docs/src/components/NodeSupport/data.js": {
         "from": "src/components/NodeSupport/data.js",
