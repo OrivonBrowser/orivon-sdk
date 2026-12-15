@@ -8,6 +8,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `build` warns, once at the line of each `utilityProcess.fork` of the app's own main process, preload or processes, when `electron.processes` does
+  not list the file it starts, and names the key to add (`starts "jobs/sync.js" as a process, which electron.processes does not list ...`); in Orivon
+  such a start throws an error, and `build` passed in silence. The path is read as a read of a file's path is (`__dirname` as the bundle answers
+  it, `app.getAppPath()`, a constant, a template, a `?:` on `process.env.NODE_ENV` taken as "production") and looked up as the shim looks a fork up:
+  a file under the app's folder names the key equal to its path or one that differs only by its script extension, a file under main's folder names
+  each key that is that file in any folder. A path outside the project, and one the code builds as it runs where `electron.processes` lists some
+  process, are left unsaid; one built as it runs where it lists none is said with no file to name.
 - A datagram socket that sends and that the code never binds is declared as the bind Node makes at its first send: port 0 on every interface,
   `net.udp.bind.network` with `49152-65535`, at the line of that send, beside the row of the send itself. A socket is the one object a call of
   `dgram.createSocket` made, followed through the names and the properties that hold it: another socket the code binds does not answer for it, and
