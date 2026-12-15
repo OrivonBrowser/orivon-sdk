@@ -584,6 +584,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- In a project that installs `orivon-sdk`, the global `orivon`, bare or on `window` or `globalThis`, is typed possibly `undefined`, as the contracts
+  declare it, since it is `undefined` in any other browser: a call needs a check first, or the import `import { orivon } from 'orivon-sdk'`, which is
+  typed `Orivon`. The framework templates still name `orivon-sdk/globals`, which types `window.orivon` in a file that imports nothing.
 - Detection reads `orivon` imported from `orivon-sdk` or `@orivon/site` (by name, renamed, or through the namespace) as the page's `orivon`:
   `import { orivon } from 'orivon-sdk'` and `orivon.fetch(...)` add the `fetch` permission, as the global does. An `orivon` another package exports is
   not read.
@@ -683,10 +686,6 @@ All notable changes to this repository are recorded here. The format follows
   data-orivon-rel="preload|modulepreload" ...>`, when the shim's boot reads `data-orivon-rel`: such a boot puts each link back once its gate has
   passed, so a page that waits for the person's answer fetches nothing it does not use, and the browser has no unused preload to warn about. With
   a boot that does not, the links are written as before (`fetchLinksFor`, `electron/page-hold.ts`).
-- In a project that installs `orivon-sdk`, the global `orivon` is typed `Orivon`, not `Orivon | undefined`, bare, on `window` and on
-  `globalThis`, so the examples of the Orivon functions page type-check as written. `@orivon/contracts` gains the empty interface
-  `OrivonPresence`, which `orivon-sdk/globals` fills; a program that imports only `@orivon/contracts` still reads `orivon` as possibly
-  `undefined`. At run time `orivon` is still absent outside Orivon: `isOrivon()` tells.
 - The template `component-rust` carries the synced world (`wit/orivon-integration.wit`): `integration` now imports `answer` (`prove`,
   `unavailable`), a call's context carries `proof`, `partition` and `site-id`, `uses` has `call-with`, and two worlds add `forgetting` and
   `clearing`. Its site's bundle hash is unchanged.

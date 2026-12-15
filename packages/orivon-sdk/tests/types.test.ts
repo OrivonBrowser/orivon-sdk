@@ -24,8 +24,8 @@ describe('what a project that installed orivon-sdk is told by its compiler', () 
     expect(ok).toBe(true)
   })
 
-  it('types the global orivon as always there, the same on window and globalThis, so a call needs no check first', () => {
-    const { ok, said } = compile('present')
+  it('types the global orivon as possibly undefined, the same on window and globalThis, since it is in any other browser: a call needs a check first', () => {
+    const { ok, said } = compile('maybe')
     expect(said).toBe('')
     expect(ok).toBe(true)
   })
