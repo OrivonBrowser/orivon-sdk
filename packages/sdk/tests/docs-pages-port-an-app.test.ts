@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, vi } from 'vitest'
-import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows, schemaIssues, shimSupport, tableFromData, withShim } from './docs-pages-checks.ts'
+import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows, schemaIssues, shimSupport, sourceOf, tableFromData, withShim } from './docs-pages-checks.ts'
 import { electronSite, freetubeConfig, freetubeProject } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
 import { IPC_BUS, expectIpcCopy, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
@@ -508,8 +508,9 @@ describe('what an app with more parts is given', () => {
   const hidden = where(/^\| Opens a hidden window that works beside the main one/)
   holds(`${hidden} the hidden windows run beside the tab, each with its own Node modules and process: the shim's support.json says a listed page has its own runtime and modules, as a later window's page has`, shimSays('electron', 'WebContentsView', 'partial', ['a page `orivon.json` lists, which has its own runtime and modules as a later window\'s page has']))
 
-  holds(`${hidden} what a window and main send each other arrives as Electron's IPC copies it: an instance of a class as a plain object of its own data, a Buffer as a Uint8Array, and a function or a DOM node throws An object could not be cloned (the shim's IPC bus, and the copy a hidden window's page makes of it: support.json says both)`, withShimSource(IPC_BUS, async (support) => {
-    await expectIpcCopy(support, 'An object could not be cloned.')
+  const [, notCloned = 'the page names no message for what a window sends', notSerialized = 'the page names no message for what main sends'] = /throws `([^`]+)` when a window sends it and `([^`]+)` when main does/.exec(sourceOf('port-an-app')) ?? []
+  holds(`${hidden} what a window and main send each other arrives as Electron's IPC copies it: an instance of a class as a plain object of its own data, a Buffer as a Uint8Array, and a function or a DOM node throws ${notCloned} when a window sends it and ${notSerialized} when main does (the shim's IPC bus, and the copy a hidden window's page makes of it: support.json says both)`, withShimSource(IPC_BUS, async (support) => {
+    await expectIpcCopy(support, notCloned, notSerialized)
     expect(shimRowsOf('electron.ipcRenderer', 'send')[0]?.note).toContain('Their arguments are copied as Electron\'s IPC copies them, in the tab as in a hidden window')
   }))
 

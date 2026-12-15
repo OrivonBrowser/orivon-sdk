@@ -64,9 +64,10 @@ export class Point {
 
 /**
  * What the shim's IPC bus makes of what a page sends main: an instance of a class arrives as a plain object of its own data, a `Buffer`
- * as a `Uint8Array`, and a function, a promise or an object of the platform throws `notCloned` at the send, with nothing delivered.
+ * as a `Uint8Array`, and a function, a promise or an object of the platform throws `notCloned` at the send, with nothing delivered; the
+ * same values sent by main with `webContents.send` throw `notSerialized`.
  */
-export async function expectIpcCopy (module: Record<string, unknown>, notCloned: string): Promise<void> {
+export async function expectIpcCopy (module: Record<string, unknown>, notCloned: string, notSerialized: string): Promise<void> {
   const { tasks, bus, tab } = busOf(module)
   const heard: unknown[][] = []
   bus.ipcMain.on('send', (_event, ...args) => { heard.push(args) })
@@ -80,7 +81,10 @@ export async function expectIpcCopy (module: Record<string, unknown>, notCloned:
   expect('norm' in copy).toBe(false)
   expect(Object.getPrototypeOf(bytes)).toBe(Uint8Array.prototype)
   expect(Array.from(bytes)).toEqual([97, 98])
-  for (const make of [() => () => undefined, () => Promise.resolve(1), platformObject]) expect(() => { tab.ipcRenderer.send('send', 1, make()) }).toThrow(notCloned)
+  for (const make of [() => () => undefined, () => Promise.resolve(1), platformObject]) {
+    expect(() => { tab.ipcRenderer.send('send', 1, make()) }).toThrow(notCloned)
+    expect(() => { tab.send('send', 1, make()) }).toThrow(notSerialized)
+  }
   await tasks.drain()
   expect(heard).toHaveLength(1)
 }

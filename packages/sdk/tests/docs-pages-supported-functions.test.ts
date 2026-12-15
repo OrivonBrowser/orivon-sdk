@@ -194,17 +194,20 @@ describe('what holds for Electron, as the shim keeps it', () => {
     }))
   }
 
-  // What main sends is copied by the same algorithm, and what it cannot copy throws Electron's other message, "Failed to serialize arguments"
-  // (`src/shim-electron/ipc-copy.ts`, NOT_SERIALIZED): the page names the page's message only.
-  fails(`${both} what main sends obeys the same sentence: webContents.send and event.reply of a function throw An object could not be cloned. at the send (fails: they throw Electron's own message for them, "Failed to serialize arguments", so the page's sentence is true of what the page sends and not of what main sends)`, withShimSource(IPC_BUS, async (support) => {
-    const { tasks, bus, tab } = busOf(support)
-    let replied: unknown
-    bus.ipcMain.on('ask', (event) => { try { (event as { reply: (channel: string, ...args: unknown[]) => void }).reply('answer', () => undefined) } catch (error) { replied = error } })
-    expect(() => { tab.send('x', () => undefined) }).toThrow(notCloned)
-    tab.ipcRenderer.send('ask')
-    await tasks.drain()
-    expect((replied as Error | undefined)?.message).toBe(notCloned)
-  }))
+  // What main sends is copied by the same algorithm, and what it cannot copy throws Electron's other message (`src/shim-electron/ipc-copy.ts`,
+  // NOT_SERIALIZED): the page names both, the page's own and main's.
+  const notSerialized = /What main sends with `webContents\.send` or `event\.reply` throws `([^`]+)`/.exec(sourceOf('supported-functions'))?.[1] ?? 'the page says no message for what main sends'
+  for (const [what, make] of [['a function', () => () => undefined], ['a promise', () => Promise.resolve(1)], ['an object of the platform, as a DOM node is', platformObject]] as const) {
+    holds(`${both} what main sends obeys the same copy: webContents.send and event.reply of ${what} throw ${notSerialized} at the send, as the page says`, withShimSource(IPC_BUS, async (support) => {
+      const { tasks, bus, tab } = busOf(support)
+      let replied: unknown
+      bus.ipcMain.on('ask', (event) => { try { (event as { reply: (channel: string, ...args: unknown[]) => void }).reply('answer', make()) } catch (error) { replied = error } })
+      expect(() => { tab.send('x', make()) }).toThrow(notSerialized)
+      tab.ipcRenderer.send('ask')
+      await tasks.drain()
+      expect((replied as Error | undefined)?.message).toBe(notSerialized)
+    }))
+  }
 
   holds(`${both} the copy is written in the shim's support.json: ipcMain.handle says what arrives and what throws, ipcRenderer.send and webContents.send say their arguments are copied`, shimSays('electron.ipcMain', 'handle', 'full', ["an instance of a class arrives as a plain object of its own data, a `Buffer` as a `Uint8Array`", `throws \`${notCloned}\` at the send`]))
 
