@@ -5,6 +5,7 @@ import { createConnection } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
+import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { detect } from '../src/detect/index.ts'
 import { warning } from '../src/findings.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
@@ -230,6 +231,20 @@ describe('a network pattern', () => {
     expect(issues(connect('irc.libera.chat:6697', 'irc.libera.chat:6660-6699', 'irc.libera.chat:*'))).toEqual([])
   })
 
+  holds(`${where(/^- \*\*The port\*\* is one number/)} a listen or a bind takes a port or a range, never *: the contract of the manifest's BindScopes rejects "*" for net.tcp.listen and net.udp.bind (start and build do not refuse it themselves: the manifest schema takes it)`, () => {
+    const text = readFileSync(join(REPO_ROOT, 'packages/contracts/src/manifest-net.ts'), 'utf8').replace(/^\s*(?:\/\*\*|\*\/|\*)\s?/gm, '').replace(/\s+/g, ' ')
+    expect(text).toContain('Each list follows `TcpCapability.connect`\'s existing port rules: `"*"` is REJECTED, a declared range is required')
+    expect(text).toMatch(/readonly listen\?: BindScopes/)
+    expect(text).toMatch(/readonly bind\?: BindScopes/)
+    expect(issues(listen('local', '8080', '6660-6699'))).toEqual([])
+  })
+
+  holds(`${where(/^- \*\*A server listens on this device or on every interface/)} a server on an address that is neither this device nor every interface cannot listen in Orivon, and detection warns, naming the host and the keys to use`, async () => {
+    const found = await detected(plainSite("import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080, '192.168.1.5')\n"))
+    expect(found.warnings.map((warning) => warning.text)).toEqual([words.warnOneHost('192.168.1.5', 'net.tcp.listen', '8080')])
+    expect(found.capabilities).toEqual({})
+  })
+
   holds(`${at(span('127.0.0.1:6697'))} an address is named as host:port, and the manifest schema takes it`, () => {
     expect(issues(connect('127.0.0.1:6697'))).toEqual([])
   })
@@ -316,6 +331,16 @@ describe('adding permissions and turning detection off', () => {
     const { manifest, problems } = composeManifest(project, await detect(project))
     expect(manifest.capabilities).toEqual({})
     expect(problems.filter((finding) => finding.level === 'warning').map((finding) => finding.file)).toEqual(expect.arrayContaining([expect.stringMatching(/^main\.js:\d+$/)]))
+  })
+
+  holds(`${where(/^The manifest then holds exactly what `orivon.json` declares\. `start` and `build` still warn/)} with detectPermissions false the Permissions block lists the declarations of orivon.json alone, and a use the file does not declare is a warning`, async () => {
+    const files = { ...plainSite("import net from 'node:net'\nnet.connect(6667, 'irc.libera.chat')\n"), 'orivon.json': JSON.stringify({ framework: 'html', detectPermissions: false, capabilities: { fs: {} } }) }
+    const [started, built] = await Promise.all([startOutput(files), runCli(writeFolder(files), ['build'])])
+    for (const [command, text] of [['start', started.text], ['build', built.text]] as const) {
+      const block = blockAfter(text, 'Permissions').split('\n').slice(1).map((line) => line.trim().split(/\s{2,}/)[0] ?? '')
+      expect(block.filter((line) => line !== '' && !/^\d/.test(line)), command).toEqual(['fs'])
+      expect(text, command).toMatch(/warning main\.js:2: .*net\.tcp\.connect/)
+    }
   })
 
   holds(`${where(/^orivon-sdk merges this file with what it detects, and `start` and `build` print the result/)} \`start\` and \`build\` print the merged result: each permission of the manifest, the file's where both name one`, async () => {
