@@ -27,7 +27,7 @@ function projectIn (dir: string, settings: Partial<ProjectSettings> = {}): Proje
   return {
     dir,
     file: null,
-    settings: { detectPermissions: true, identifyAsElectron: true, port: 4780, out: 'dist', gate: 'page', ...settings },
+    settings: { detectPermissions: true, identifyAsElectron: true, keepSourceMaps: false, port: 4780, out: 'dist', gate: 'page', ...settings },
     manifestSource: {},
     packageJson: existsSync(packageFile) ? JSON.parse(readFileSync(packageFile, 'utf8')) as Record<string, unknown> : null,
     stateDir,

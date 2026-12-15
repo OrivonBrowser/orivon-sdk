@@ -17,7 +17,7 @@ import type { SupportTable } from '../src/report/support-table.ts'
 const PROJECT: Project = {
   dir: '/work/site',
   file: '/work/site/orivon.json',
-  settings: { detectPermissions: true, identifyAsElectron: true, port: 4780, out: 'dist', gate: 'page' },
+  settings: { detectPermissions: true, identifyAsElectron: true, keepSourceMaps: false, port: 4780, out: 'dist', gate: 'page' },
   manifestSource: { name: 'Site' },
   packageJson: null,
   stateDir: '/work/site/.orivon',

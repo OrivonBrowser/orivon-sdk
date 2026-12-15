@@ -172,7 +172,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
         define: bundles.define ?? { 'process.env.NODE_ENV': JSON.stringify(ctx.mode === 'build' ? 'production' : 'development') },
         alias: {},
         dirname: bundles.dirname ?? null,
-        ...releaseOf(ctx.mode)
+        ...releaseOf(project, ctx.mode)
       }, job.written === undefined ? {} : { [job.name]: job.written })
     } catch (error) {
       findings.push(problem(shownOf(job.source), (error as Error).message))

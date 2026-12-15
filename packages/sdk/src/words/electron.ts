@@ -1,5 +1,5 @@
 // What the SDK says while it builds an Electron app for Orivon: the command it runs, the files it bundles, and what it cannot.
-import { atLine, counted, shown } from './shared.ts'
+import { atLine, counted, shown, sizeOf } from './shared.ts'
 
 /** The parts of an Electron app `orivon.json` names as source, as a sentence calls each. */
 const PART = { main: 'the main process', preload: 'the preload', processes: 'a process' } as const
@@ -59,11 +59,6 @@ export const electronFilesSpecial = 'is neither a file nor a folder, so electron
 export const electronFilesName = 'has a backslash in its name, which a packed path cannot hold, since the app reads it by a path of / separators: rename it'
 export const electronFilesUnreadable = (reason: string): string => `cannot be read, so electron.files cannot pack it: ${reason}`
 
-/** `1.5 KiB`, `12.0 MiB`, or the bytes themselves under a KiB. */
-const sizeOf = (bytes: number): string => {
-  if (bytes < 1024) return counted(bytes, 'byte')
-  return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / 1024 / 1024).toFixed(1)} MiB`
-}
 /** The line of a build that packs files: how many, how large, in how many parts. */
 /** A file main, the preload or a process reads from the app's folder by a path the code writes out, which `electron.files` does not list. */
 export const electronUnlistedRead = (path: string): string =>

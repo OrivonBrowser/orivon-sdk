@@ -1,7 +1,7 @@
 // What `build` says, and what the page fitting says: `fitPage` and `fitTree` make an HTML page fit the policy Orivon
 // serves a registered site under (no inline script, no `on...=` attribute), and say what they could not move. A finding
 // names its page, so each sentence starts with the line.
-import { NOT_IN_ORIVON, atLine as at, counted, shown } from './shared.ts'
+import { NOT_IN_ORIVON, atLine as at, counted, shown, sizeOf } from './shared.ts'
 
 export const pageNotUtf8 = `is not valid UTF-8 text, so it was left as written: an inline script or an on... attribute in it ${NOT_IN_ORIVON}`
 export const pageBaseOutside = (line: number, href: string): string =>
@@ -140,6 +140,9 @@ export const buildPrecompressedTwins = (files: number): string =>
 /** The finding is about a `.gz` or `.br` file with no plain file beside it; `plain` is the name of the file it is a copy of. */
 export const buildPrecompressedAlone = (plain: string): string =>
   `left out: a pre-compressed copy with no ${shown(plain)} beside it, and a gateway hands a file back as it is, so a page that fetched it would get compressed bytes: ship ${shown(plain)} itself`
+/** The finding is about the output folder: the source maps it holds are not shipped, and the key that ships them. */
+export const buildSourceMapsLeftOut = (maps: number, bytes: number): string =>
+  `${counted(maps, 'source map')} (${sizeOf(bytes)}) left out, a script that names one works without it and keeps the line that names it: set keepSourceMaps to true in orivon.json to ship them`
 export const buildNoPages = 'The output holds no HTML page, so no page was prepared'
 export const buildAllFit = (pages: number): string => `${pages === 1 ? 'The page already fits' : `All ${String(pages)} pages already fit`}, with the link to the manifest written`
 export const buildPrepared = (pages: number, scripts: number, handlers: number): string => {

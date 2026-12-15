@@ -1,6 +1,6 @@
-// The SDK's own bundler as `build` asks it: minified, with the names of functions kept. What `start` asks for is the plain
-// bundle, which `own-bundler.test.ts` holds.
-import { writeFileSync } from 'node:fs'
+// The SDK's own bundler as `build` asks it: minified, with the names of functions kept, and with a source map beside each script
+// when the project keeps them. What `start` asks for is the plain bundle, which `own-bundler.test.ts` holds.
+import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ownBundler } from '../src/bundle/own-bundler.ts'
@@ -78,6 +78,52 @@ describe('the SDK\'s own bundler, asked as build asks it', () => {
       const text = read(one, first.files['js/app'])
       expect(read(join(elsewhere.dir, '.orivon/raw'), second.files['js/app'])).toBe(text)
       for (const place of [project.dir, elsewhere.dir, SHIM_REAL, SHIM]) expect(text.includes(place), `the script names ${place}`).toBe(false)
+    } finally {
+      await other.close()
+    }
+  })
+
+  it('writes no source map and names none unless it is asked to, minified or not', async () => {
+    const out = folder()
+    const made = await bundler.bundle({ ...pageInput(ENTRY(project), out, 'esm'), minify: true })
+    expect(readdirSync(join(out, 'js'))).toEqual([made.files['js/app']?.replace('js/', '')])
+    expect(read(out, made.files['js/app'])).not.toContain('sourceMappingURL')
+  })
+
+  it('writes a source map beside each script when it is asked to, named in the script\'s last line, with the sources as the project names them', async () => {
+    const out = folder()
+    const made = await bundler.bundle({ ...pageInput(ENTRY(project), out, 'esm'), minify: true, sourceMaps: true })
+    expect(made.problems).toEqual([])
+    const file = made.files['js/app'] ?? ''
+    expect(existsSync(join(out, `${file}.map`))).toBe(true)
+    const text = read(out, file)
+    expect(text.trimEnd().split('\n').at(-1)).toBe(`//# sourceMappingURL=${file.replace('js/', '')}.map`)
+    const map = JSON.parse(read(out, `${file}.map`)) as { version: number, file: string, sources: string[], sourcesContent: string[], mappings: string }
+    expect(map.version).toBe(3)
+    expect(map.file).toBe(file.replace('js/', ''))
+    expect(map.mappings.length).toBeGreaterThan(0)
+    expect(map.sources).toContain('js/app.js')
+    expect(map.sources).toContain('js/lib/describe.js')
+    expect(map.sources.some((source) => source.startsWith('node_modules/@orivon/shim/')), 'a file of the shim is named as the shim\'s package').toBe(true)
+    for (const source of map.sources) {
+      expect(source.startsWith('/') || source.startsWith('../'), `${source} is named by the way out of the project`).toBe(false)
+      for (const place of [project.dir, SHIM_REAL, SHIM]) expect(source.includes(place), `${source} names ${place}`).toBe(false)
+    }
+    expect(map.sourcesContent[map.sources.indexOf('js/lib/describe.js')]).toContain('bad row')
+  })
+
+  it('writes the same script and the same map from the same source in another folder', async () => {
+    const elsewhere = projectOf(FILES)
+    const other = await ownBundler(elsewhere, SHIM)
+    try {
+      const one = folder()
+      const two = join(elsewhere.dir, '.orivon/raw')
+      const first = await bundler.bundle({ ...pageInput(ENTRY(project), one, 'esm'), minify: true, sourceMaps: true })
+      const second = await other.bundle({ ...pageInput(ENTRY(elsewhere), two, 'esm'), minify: true, sourceMaps: true })
+      expect(second.files).toEqual(first.files)
+      const file = first.files['js/app'] ?? ''
+      expect(read(two, file)).toBe(read(one, file))
+      expect(read(two, `${file}.map`)).toBe(read(one, `${file}.map`))
     } finally {
       await other.close()
     }

@@ -44,6 +44,8 @@ To ship fewer still, split off a chunk only when it is large and rarely needed, 
 
 `build` minifies the scripts it bundles itself: an Electron app's main process, preload and processes, and a page script that loads a Node module or `electron`. The names of functions and classes are kept, so a stack trace names them, and a position in it is a column of one long line. `start` writes the same scripts readable, with a comment above each module that names its file. A script your framework's own build writes is as that build wrote it.
 
+`build` leaves the source maps out of the site, since the maps of a build are often half its bytes. A file named `.map` that holds a source map is not shipped, a script that names one keeps its last line as it was written, and `build` says how many maps it left out. `"keepSourceMaps": true` in `orivon.json` ships them, and has `build` write a map beside each script it bundles itself, named in the script's last line.
+
 ## Keep it reachable
 
 The SDK sends the file nowhere, and nothing in Orivon keeps a copy for you. To pin a CID is to ask a node to keep a copy and serve it for as long as you want the site to open. Two ways, with what each costs in [publishing.md](publishing.md#staying-reachable):

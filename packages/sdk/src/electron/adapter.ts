@@ -154,7 +154,7 @@ function appOf (ctx: AdapterContext, folder: string): App {
       throw error
     })
     unlessStopped()
-    const input = { project, electron, outDir: out, bundle, shim: ctx.shim, release: releaseOf(ctx.mode) }
+    const input = { project, electron, outDir: out, bundle, shim: ctx.shim, release: releaseOf(project, ctx.mode) }
     // The first pass over the pages empties the folder. From then on the parts are bundled before a page is touched, so when one
     // cannot be, the pages stay as the last making left them.
     const early = madeOnce ? await bundleParts(input) : undefined

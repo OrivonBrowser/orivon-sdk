@@ -54,6 +54,16 @@ describe('the Electron stage of a build', () => {
     expect(read(project.dir, 'index.html'), 'the page of the project is as its author wrote it').not.toContain('orivon')
   })
 
+  it('takes the source map of a script away with the script when the script is no longer one of the parts', async () => {
+    const project = toyProject()
+    const rawDir = rawOf(project)
+    mkdirSync(join(rawDir, 'orivon-electron'), { recursive: true })
+    for (const file of ['main.00000000.js', 'main.00000000.js.map', 'process-4.11111111.js.map', 'notes.map']) writeFileSync(join(rawDir, 'orivon-electron', file), 'old')
+    const made = await assemblePort({ project, rawDir, bundle: recordingBundler(), shim: bootShim() })
+    expect(made.problems).toEqual([])
+    expect(filesIn(rawDir).filter((file) => file.startsWith('orivon-electron/')).map(unhashed)).toEqual(['orivon-electron/boot.<hash>.js', 'orivon-electron/main.<hash>.js', 'orivon-electron/notes.map', 'orivon-electron/preload.<hash>.js', 'orivon-electron/runtime.<hash>.js'])
+  })
+
   it('holds the links that fetch the held scripts when the shim\'s boot puts held links back once its gate has passed', async () => {
     const project = toyProject()
     const rawDir = rawOf(project)

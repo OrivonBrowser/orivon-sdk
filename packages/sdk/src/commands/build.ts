@@ -21,6 +21,7 @@ import type { Source } from '../bundle/build-source.ts'
 import { isInlineFile } from '../bundle/page.ts'
 import { plainOf, withoutPrecompressed } from '../bundle/precompressed.ts'
 import { prepareAndWrite } from '../bundle/prepare.ts'
+import { withoutSourceMaps } from '../bundle/source-maps.ts'
 import { fitTree } from '../bundle/tree.ts'
 import type { FittedTree } from '../bundle/tree.ts'
 import { visitorOptions, visitorTaken, writeVisitorFiles } from '../bundle/visitor.ts'
@@ -70,17 +71,23 @@ function readOutput (raw: string, output: string, entry: string): { files: Bundl
 }
 
 /**
- * The files of the output that are staged: all but the pre-compressed ones (`bundle/precompressed.ts`), with a warning that counts those
- * beside their plain file and one that names each with none. An Electron app's own files are the Electron stage's, and stay as they are.
+ * The files of the output that are staged: all but the source maps, unless `keepSourceMaps` is set (`bundle/source-maps.ts`), with a
+ * hint that counts them. An Electron app's own files are the Electron stage's, and stay as they are, but for the maps. The other
+ * sites' lose their pre-compressed ones too (`bundle/precompressed.ts`), with a warning that counts those beside their plain file and
+ * one that names each with none.
  */
 function shipped (project: Project, output: string, files: readonly BundleFile[]): { files: readonly BundleFile[], findings: Finding[] } {
-  if (project.settings.electron !== undefined) return { files, findings: [] }
-  const found = withoutPrecompressed(files)
+  const maps = project.settings.keepSourceMaps ? undefined : withoutSourceMaps(files)
+  const said = maps === undefined || maps.left.length === 0 ? [] : [hint(output, words.buildSourceMapsLeftOut(maps.left.length, maps.bytes))]
+  const staged = maps?.files ?? files
+  if (project.settings.electron !== undefined) return { files: staged, findings: said }
+  const found = withoutPrecompressed(staged)
   return {
     files: found.files,
     findings: [
       ...(found.twins === 0 ? [] : [warning(output, words.buildPrecompressedTwins(found.twins))]),
-      ...found.alone.map((path) => warning(`${output}/${path}`, words.buildPrecompressedAlone(basename(plainOf(path)))))
+      ...found.alone.map((path) => warning(`${output}/${path}`, words.buildPrecompressedAlone(basename(plainOf(path))))),
+      ...said
     ]
   }
 }

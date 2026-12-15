@@ -578,6 +578,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
+  in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
+  out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its
+  build wrote it (`//# sourceMappingURL=app.js.map`), so developer tools ask for a file the site does not hold. Where the key is `true`, the maps of the
+  project's own build are shipped, and `build` writes a map beside each script it bundles itself (`main.<hash>.js.map`), named in the script's last
+  line, with its sources named as the bundle's own comments name them (`src/main.ts`, `node_modules/@orivon/shim/...`) so one source gives one map
+  wherever it is built. The map of a script the build no longer ships goes with it. `docs/site-publishing.md` has the section.
 - `build` minifies what the SDK bundles itself: an Electron app's main process, preload and processes, and a script of a page that loads a Node
   module or `electron`. The names of functions and classes are kept (`keepNames`, about 4% of the minified size), so a stack trace names them
   as it does in the readable bundle and a position in it is a column of one long line. `start` writes the same scripts readable, with a comment
