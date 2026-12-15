@@ -199,6 +199,21 @@
     return where(place ?? {})?.mount ?? mountIn(config)
   }
 
+  /**
+   * Whether the page at `place` is served from this computer, where Orivon asks again at the next load of a site the person declined:
+   * over http or https, a loopback host (`localhost` and each name under it, `127.0.0.0/8`, `::1`, `127.x` written as IPv6), or a
+   * `.eth` name over plain http, which Orivon answers from this computer, in its developer mode only. A decline of any other site is
+   * kept until the person asks for the question back in Orivon's settings.
+   */
+  function isLocal (place) {
+    const protocol = text(place?.protocol)
+    const host = text(place?.hostname).toLowerCase().replace(/\.$/, '')
+    if (protocol !== 'http:' && protocol !== 'https:') return false
+    if (host === 'localhost' || host.endsWith('.localhost') || /^127(?:\.\d{1,3}){3}$/.test(host)) return true
+    if (host === '[::1]' || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(host)) return true
+    return protocol === 'http:' && /^(?:[a-z0-9][a-z0-9-]*\.)+eth$/.test(host)
+  }
+
   // ---- What shows ----
 
   /** Whether `win` is an Orivon tab's window: an object `orivon` with a numeric `version`, which is what every Orivon tab has. */
@@ -313,22 +328,24 @@
     notInstalled: 'Orivon is not installed. Starting the download\u2026',
     unsure: 'Did Orivon open?',
     waiting: 'This Web3site is waiting for its permissions',
-    needs: 'It needs them to run. If you declined them, reload this page to be asked again.'
+    // Settings, Site settings, Web3sites you refused and Ask again are the browser's own words for the place and its button.
+    needs: "It needs them to run. If you declined them, open Site settings in Orivon's Settings, press Ask again beside this site under Web3sites you refused, then reload this page.",
+    needsLocal: 'It needs them to run. If you declined them, reload this page to be asked again.'
   })
 
   /**
    * What the page shows in `state`: a heading, a line, a hint that goes before the download and the actions, each `open`, `again`,
    * `download`, `copy` or `continue` with its label and whether it is held down. `facts` is the `link` (undefined where there is
    * none), the `name` of what is opening, `phone` (true on a phone or a tablet, which offers the download in place of Open in Orivon),
-   * `copied` (true once the address was copied, where there is no link) and `wait` (true for the page that waits for the grant in Orivon,
-   * which says so in any state and offers nothing to press).
+   * `copied` (true once the address was copied, where there is no link), `wait` (true for the page that waits for the grant in Orivon,
+   * which says so in any state and offers nothing to press) and `local` (true where that page is served from this computer, `isLocal`).
    */
   function viewOf (state, facts) {
     const link = facts?.link
     const act = (id, label, disabled) => ({ id, label, disabled: disabled === true })
     const view = (hint, line, actions) => ({ heading: WORDS.title, line, hint, actions })
     const way = [act('download', WORDS.download), ...(link === undefined ? [] : [act('again', WORDS.again)]), act('continue', WORDS.continueShort)]
-    if (facts?.wait === true) return { heading: WORDS.waiting, line: WORDS.needs, hint: '', actions: [] }
+    if (facts?.wait === true) return { heading: WORDS.waiting, line: facts.local === true ? WORDS.needsLocal : WORDS.needs, hint: '', actions: [] }
     switch (state) {
       case 'opening': return view('', WORDS.opening, [...(link === undefined ? [] : [act('open', WORDS.open, true)]), act('continue', WORDS.continueShort)])
       case 'opened': return view(WORDS.nothing, WORDS.opened(text(facts?.name)), way)
@@ -392,7 +409,7 @@
   }
 
   const core = Object.freeze({
-    LINK, DOWNLOAD, WAIT_MS, WORDS, inOrivon, isFramed, configOf, decide, targetOf, mountOf, nameOf, linkFor, downloadFor, reduce, createMachine, viewOf, createMemory
+    LINK, DOWNLOAD, WAIT_MS, WORDS, inOrivon, isFramed, configOf, decide, targetOf, mountOf, isLocal, nameOf, linkFor, downloadFor, reduce, createMachine, viewOf, createMemory
   })
 
   // ---- Hand-off ----

@@ -616,6 +616,25 @@ All notable changes to this repository are recorded here. The format follows
   in the same line, and a line under the summary says `--full` prints a row for each. The summary and its counts are of every row and the exit code
   is unchanged. `start --full` and `build --full` take the flag; for a folder `start` loads as it is, which has no report, it is a usage error.
   `docs/site-start.md` has the bullet.
+- In Orivon, the page that holds a site waiting for its permissions says what to do after a decline where the site is served. On a published
+  address, where Orivon keeps a decline until the person asks for the question back, its line is "It needs them to run. If you declined them,
+  open Site settings in Orivon's Settings, press Ask again beside this site under Web3sites you refused, then reload this page." Served from this
+  computer (a loopback host, as `start` serves it, or a `.eth` name over plain http), where Orivon asks again at the next load, it still says to
+  reload. `core.js` adds `isLocal(place)` and the word `needsLocal`; `docs/visitor-page.md` quotes both lines.
+- `start` with an Electron app's own dev server (`electron.start`) holds an HTML answer at a route behind the boot as the first page, as
+  Orivon answers the built site there, so a reload at `/budget` keeps the main process: a route is an address whose last part has no dot
+  and that is no file of the page folder, nor a folder of it with an index page. `build` and `start` bundle the scripts of a page
+  `electron.page` does not list with their own modules, as a plain site's are (`shimModules: 'bundled'`): no boot loads the runtime
+  before such a page, and its scripts threw where they asked it for a module. A script that a listed and an unlisted page share is
+  bundled once for each.
+- A process an Electron app lists (`electron.processes`) is bundled with what its main process is: the values and aliases the app's own
+  build gives main (read from its config, `harvest.ts`), a member of `globalThis` for each name nothing declares, and a module that throws
+  by name for a package that loads a native addon through `bindings` or `node-gyp-build`, each said at its line. A process that read such
+  a constant failed with no word, and one that loaded an addon failed where main would have been told.
+- `desktop-both.test.ts`, which runs where `ORIVON_SDK_FIXTURE_MODULES` names Vite and the frameworks, holds what `build` writes for a project
+  `init --desktop` made: the Web3site's page starts the script the project's own build wrote, the file the desktop app loads, and no second
+  script is made of it, since it asks for each Node module by name when it runs (`vite-desktop.ts`). It expected a second script, which `build`
+  stopped making once a script whose only uses are the page's own functions is left as built.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its
@@ -1662,3 +1681,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 6b1090cca
 - Synced the documentation pages the conformance tests read from the docs checkout at 0a050714e
 - Synced the documentation pages the conformance tests read from the docs checkout at 36d69f524
+- Synced the documentation pages the conformance tests read from the docs checkout at 1dba19f02

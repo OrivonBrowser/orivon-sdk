@@ -81,7 +81,7 @@ Open the address and test the port
 
 On each edit orivon-sdk runs `build` again and reloads the page  
 With a `start` command, edits show live, as in any Web3site  
-An address that is no file of the site is answered with the first page, as an installed Web3site answers it, unless `start` names a dev server: then it is that server's answer
+An address that is no file of the site is answered with the first page, as an installed Web3site answers it; with a `start` command it is that server's answer, and the main process runs there as on the first page
 
 ### Default porting behavior
 
@@ -177,7 +177,7 @@ An app with more parts names them in three more keys of `electron`. FreeTube nee
 | The app | Add to `electron` | What orivon-sdk does |
 |---|---|---|
 | Opens a hidden window that works beside the main one, as WebTorrent does | `"page": ["static/main.html", "static/webtorrent.html"]` | The first page is the tab. The others run hidden beside it |
-| Starts a process of its own, as Actual Budget does with `utilityProcess.fork` | `"processes": ["server.ts", "build/loot-core/lib-dist/electron/bundle.desktop.js"]` | Bundles each file and runs it as a Worker. A file a process loads by a path its code builds is listed too, as Actual Budget's backend is. A process that opens a SQLite database needs `"crossOriginIsolated": true` at the top of `orivon.json` |
+| Starts a process of its own, as Actual Budget does with `utilityProcess.fork` | `"processes": ["server.ts", "build/loot-core/lib-dist/electron/bundle.desktop.js"]` | Bundles each file as `main` is bundled and runs it as a Worker. A file a process loads by a path its code builds is listed too, as Actual Budget's backend is. A process that opens a SQLite database needs `"crossOriginIsolated": true` at the top of `orivon.json` |
 | Reads files from its own install folder while it runs, as FreeTube does | `"files": ["dist/static/external-player-map.json", "dist/botGuardScript.js"]` | Ships them with the Web3site, where the app looks for them |
 
 `init` cannot find these, so you add them yourself  
@@ -187,7 +187,7 @@ A file a page or a package reads, or one read by a path the code builds, is not 
 A page that calls `require()` itself needs no key: orivon-sdk bundles its scripts  
 The plain copies of main, the preload and the processes are left out of the site unless a page names, imports or writes one  
 A file listed in `files` stays beside its packed copy  
-A page of the folder that `page` does not list is a file of the site and runs without the main process  
+A page of the folder that `page` does not list is a file of the site and runs without the main process: its scripts carry the Node modules they load  
 A later window that loads one throws an error that names it
 
 ## What stays behind

@@ -32,7 +32,7 @@ interface Core {
   mountOf: (place: Place, config: { address?: string, mount?: string }) => string
   createMemory: (env: { storage: () => Storage, history: { state: unknown, replaceState: (state: unknown, title: string) => void }, mount: string }) => { read: () => string | undefined, write: (value: string) => boolean }
   reduce: (state: string, event: { type: string, focused?: boolean, row?: string }) => { state: string, effect?: string }
-  viewOf: (state: string, facts: { link: string | undefined, name: string, phone?: boolean, copied?: boolean, wait?: boolean }) => View
+  viewOf: (state: string, facts: { link: string | undefined, name: string, phone?: boolean, copied?: boolean, wait?: boolean, local?: boolean }) => View
 }
 
 /** The functions of the package's `core.js`, handed over as the second script receives them. */
@@ -167,8 +167,9 @@ describe('visitor-page.md, in Orivon before the grant', () => {
 
   it('quotes the words of the page that waits as core.js writes them, and the mark build writes for it', async () => {
     const text = await page()
-    for (const key of ['waiting', 'needs']) expect(text, key).toContain(`"${word(key)}"`)
+    for (const key of ['waiting', 'needs', 'needsLocal']) expect(text, key).toContain(`"${word(key)}"`)
     expect(core.viewOf('idle', { link: LINK, name: '', wait: true })).toEqual({ heading: word('waiting'), line: word('needs'), hint: '', actions: [] })
+    expect(core.viewOf('idle', { link: LINK, name: '', wait: true, local: true })).toEqual({ heading: word('waiting'), line: word('needsLocal'), hint: '', actions: [] })
     expect(visitorTags('', { mode: 'page', wait: true })).toContain(' data-wait="grant"></script>')
     expect(text).toContain('`build` adds `data-wait="grant"` to the second tag')
     expect(text).toContain('## In Orivon, before the grant')

@@ -72,7 +72,10 @@ function renamed (address: string, name: string): string {
 interface Listed { relative: string, absolute: string, stamp: string }
 
 /** One script to bundle: `name` is where its bundle goes, from the site's root and without extension; `written` its text when it is written in a page. */
-interface Job { name: string, source: string, format: 'iife' | 'esm', written?: string }
+interface Job { name: string, source: string, format: 'iife' | 'esm', shimModules: OwnBundleInput['shimModules'], written?: string }
+
+/** What tells two jobs apart: one script is bundled once for each way its pages ask for it. */
+const keyOf = (job: Job): string => `${job.format}\n${job.shimModules}\n${job.name}`
 
 export interface PagesPass {
   findings: Finding[]
@@ -90,8 +93,12 @@ export interface Pages {
   close (): Promise<void>
 }
 
-/** How the scripts of the pages are bundled where it is not as a page of its own is: the pages of an Electron app share the app's one runtime. */
-export type PageBundles = Partial<Pick<OwnBundleInput, 'shimModules' | 'dirname' | 'define'>>
+/**
+ * How the scripts of the pages are bundled where it is not as a page of its own is: the pages of an Electron app share the app's one
+ * runtime. `pages` (from the folder's root) names the pages that do; a page it leaves out has its modules bundled in (`bundled`), as a
+ * page of a plain site has, since no boot loads the runtime before it. Every page does when it is left out.
+ */
+export type PageBundles = Partial<Pick<OwnBundleInput, 'shimModules' | 'dirname' | 'define'> & { pages: readonly string[] }>
 
 /**
  * The pages of `dir`, made ready in `out`, which is emptied by the first pass. `desktop`, for the pages of an Electron app, answers
@@ -150,7 +157,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
 
   /** The bundle of `job`: the one kept while every file it was made from is as it was, else made now. */
   async function bundled (job: Job, findings: Finding[]): Promise<OwnBundleResult | undefined> {
-    const key = `${job.format}\n${job.name}`
+    const key = keyOf(job)
     const had = kept.get(key)
     if (had !== undefined && had.written === job.written && had.stamps === stampsOf(had.result.inputs)) {
       findings.push(...had.result.problems)
@@ -168,7 +175,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
         outDir: out,
         role: 'page',
         format: job.format,
-        shimModules: bundles.shimModules ?? 'bundled',
+        shimModules: job.shimModules,
         define: bundles.define ?? { 'process.env.NODE_ENV': JSON.stringify(ctx.mode === 'build' ? 'production' : 'development') },
         alias: {},
         dirname: bundles.dirname ?? null,
@@ -208,6 +215,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
     const folder = folderOf(file.relative)
     const base = page.elements.find((element) => element.html && element.name === 'base' && element.attrs.has('href'))
     const baseDir = base === undefined ? folder : baseFolder(base.attrs.get('href') ?? '', folder)
+    const shimModules = bundles.pages === undefined || bundles.pages.includes(file.relative) ? bundles.shimModules ?? 'bundled' : 'bundled'
     const splices: Splice[] = []
     let inline = 0
     for (const element of page.elements) {
@@ -226,12 +234,12 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
           continue
         }
         inline += 1
-        job = { name: `${withoutExtension(file.relative)}.script${String(inline)}`, source: file.absolute, format, written }
+        job = { name: `${withoutExtension(file.relative)}.script${String(inline)}`, source: file.absolute, format, shimModules, written }
       } else {
         const target = baseDir === undefined ? undefined : fileIn(address, baseDir)
         if (target === undefined || !holds(target) || stampOf(join(dir, target)) === undefined) continue
         if (!scan.needs(readFileSync(join(dir, target), 'utf8'), join(dir, target), kind)) continue
-        job = { name: withoutExtension(target), source: join(dir, target), format }
+        job = { name: withoutExtension(target), source: join(dir, target), format, shimModules }
       }
       const repeated = repeatedOnScript(element, kind)
       if (repeated.length > 0) {
@@ -256,7 +264,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
     list('', listed, findings)
     const jobs = new Map<string, Promise<OwnBundleResult | undefined>>()
     const run = (job: Job): Promise<OwnBundleResult | undefined> => {
-      const key = `${job.format}\n${job.name}`
+      const key = keyOf(job)
       const running = jobs.get(key) ?? bundled(job, findings)
       jobs.set(key, running)
       return running

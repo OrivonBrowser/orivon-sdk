@@ -14,13 +14,13 @@ export type Remembered = 'continue' | 'closed'
 export type State = 'idle' | 'opening' | 'opened' | 'not-installed' | 'unsure'
 export type Effect = 'open' | 'download' | 'continue'
 
-export interface Where { hostname: string, pathname: string, search: string, hash: string }
+export interface Where { protocol?: string, hostname: string, pathname: string, search: string, hash: string }
 export interface Config { mode: Mode, address: string, mount: string, wait?: true }
 /** `wait`: the tag says the site waits for its permissions in Orivon; `node`: the page has Node's `process`. */
 export interface Facts { framed: boolean, inOrivon: boolean, mode: string, state: string | undefined, wait?: boolean, node?: boolean }
 export interface Action { id: 'open' | 'again' | 'download' | 'copy' | 'continue', label: string, disabled: boolean }
 export interface View { heading: string, line: string, hint: string, actions: Action[] }
-export interface ViewFacts { link: string | undefined, name: string, phone?: boolean, copied?: boolean, wait?: boolean }
+export interface ViewFacts { link: string | undefined, name: string, phone?: boolean, copied?: boolean, wait?: boolean, local?: boolean }
 export interface Event { type: string, focused?: boolean, row?: string }
 export interface Env {
   set: (fn: () => void, ms: number) => unknown
@@ -47,6 +47,7 @@ export interface Core {
   decide: (facts: Facts) => 'none' | 'page' | 'card' | 'wait'
   targetOf: (location: Where, config: Partial<Config>) => string | undefined
   mountOf: (location: Where, config: Partial<Config>) => string
+  isLocal: (location: Partial<Where> | undefined) => boolean
   nameOf: (target: string) => string
   linkFor: (target: string) => string | undefined
   downloadFor: (link: string | undefined) => string
@@ -113,7 +114,7 @@ export const KEY = 'k51qzi5uqu5dm0v7zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 /** A location as `window.location` reports one: the parts of an address, already percent-encoded by the URL parser. */
 export function at (address: string): Where {
   const url = new URL(address)
-  return { hostname: url.hostname, pathname: url.pathname, search: url.search, hash: url.hash }
+  return { protocol: url.protocol, hostname: url.hostname, pathname: url.pathname, search: url.search, hash: url.hash }
 }
 
 /** `text` with the character at each of `positions` written as the escape of its code, as an address that a gateway keeps as it was sent spells a name. */

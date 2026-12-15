@@ -85,7 +85,7 @@ describe('the hand-off to the second script', () => {
     expect(Object.isFrozen(core.WORDS)).toBe(true)
     expect(() => { (core as unknown as Record<string, unknown>).decide = () => 'none' }).toThrow()
     expect(Object.keys(core).sort()).toEqual([
-      'DOWNLOAD', 'LINK', 'WAIT_MS', 'WORDS', 'configOf', 'createMachine', 'createMemory', 'decide', 'downloadFor', 'inOrivon', 'isFramed', 'linkFor', 'mountOf', 'nameOf', 'reduce', 'targetOf', 'viewOf'
+      'DOWNLOAD', 'LINK', 'WAIT_MS', 'WORDS', 'configOf', 'createMachine', 'createMemory', 'decide', 'downloadFor', 'inOrivon', 'isFramed', 'isLocal', 'linkFor', 'mountOf', 'nameOf', 'reduce', 'targetOf', 'viewOf'
     ])
   })
 

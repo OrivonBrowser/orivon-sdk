@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadPage } from './gate-dom.ts'
 import type { Page, PageOptions } from './gate-dom.ts'
-import { sharedCore } from './gate-harness.ts'
+import { CID, at, sharedCore } from './gate-harness.ts'
+import type { Where } from './gate-harness.ts'
 
 // The page that waits for the grant. In Orivon a site's tab has no Node `process` until the person grants the site its permissions,
 // and the grant reloads the tab. A site whose second tag carries `data-wait="grant"` (which `build` writes for a site that uses Node or
@@ -80,15 +81,30 @@ describe('the mark on the script tag', () => {
 })
 
 describe('what the page that waits says', () => {
-  it('is the waiting line as its heading, the sentence that says the site needs them and how to be asked again, and nothing to press, in any state', () => {
+  it('is the waiting line as its heading, the sentence that says the site needs them and how to be asked again where it is served, and nothing to press, in any state', () => {
     for (const state of ['idle', 'opening', 'opened', 'unsure', 'x']) {
       for (const facts of [{ link: 'orivon:open?u=site.eth', name: 'site.eth' }, { link: undefined, name: '', phone: true, copied: true }]) {
         expect(core.viewOf(state, { ...facts, wait: true }), state).toEqual({ heading: words.waiting, line: words.needs, hint: '', actions: [] })
+        expect(core.viewOf(state, { ...facts, wait: true, local: false }), state).toEqual({ heading: words.waiting, line: words.needs, hint: '', actions: [] })
+        expect(core.viewOf(state, { ...facts, wait: true, local: true }), state).toEqual({ heading: words.waiting, line: words.needsLocal, hint: '', actions: [] })
       }
     }
     expect(core.viewOf('idle', { link: undefined, name: '', wait: false }).heading).toBe(words.title)
+    expect(core.viewOf('idle', { link: undefined, name: '', wait: false, local: true }).line).toBe(words.line)
     expect(words.waiting).toBe('This Web3site is waiting for its permissions')
-    expect(words.needs).toBe('It needs them to run. If you declined them, reload this page to be asked again.')
+    // A published Web3site the person declined opens as a plain website until they ask for the question back: the button and
+    // the places are the browser's own words (its Settings, the section Site settings, the list Web3sites you refused).
+    expect(words.needs).toBe("It needs them to run. If you declined them, open Site settings in Orivon's Settings, press Ask again beside this site under Web3sites you refused, then reload this page.")
+    // A page served from this computer that the person declined stays a plain page, and its next load asks again.
+    expect(words.needsLocal).toBe('It needs them to run. If you declined them, reload this page to be asked again.')
+  })
+
+  it('tells a page served from this computer, which Orivon asks again at its next load, from a published one', () => {
+    const local = ['http://127.0.0.1:4780/', 'http://127.0.0.1:4780/budget?x=1#y', 'https://127.0.0.1/', 'http://127.9.8.7/', 'http://localhost:5173/', 'http://LOCALHOST./', 'http://app.localhost/', 'http://[::1]:8080/', 'http://[::ffff:127.0.0.1]/', 'http://chat.example.eth/']
+    for (const address of local) expect(core.isLocal(at(address)), address).toBe(true)
+    const published = ['https://vitalik.eth.limo/', 'https://vitalik.eth/', 'https://example.com/', `https://${CID}.ipfs.dweb.link/`, `https://ipfs.io/ipfs/${CID}/`, 'http://192.168.1.20:8080/', 'http://10.0.0.1/', 'http://0.0.0.0:4780/', 'http://[::]/', 'http://[::2]/', 'http://[::ffff:8.8.8.8]/', 'http://127.0.0.1.example.com/', 'http://localhost.example.com/', 'http://example.com/', 'file:///home/a/index.html', 'orivon://settings/']
+    for (const address of published) expect(core.isLocal(at(address)), address).toBe(false)
+    for (const place of [undefined, {}, { hostname: '127.0.0.1' }, { protocol: 'http:', hostname: 7 }]) expect(core.isLocal(place as unknown as Where), JSON.stringify(place)).toBe(false)
   })
 })
 
@@ -124,6 +140,12 @@ describe('the page in each case', () => {
       expect(page.status()).toEqual({ line: words.needs, hint: '' })
       expect(page.controls()).toEqual([])
       expect(page.world.errors).toEqual([])
+      // The same site served from this computer, as `start` serves it, says to reload.
+      const here = loadPage({ ...options, address: 'http://127.0.0.1:4780/' })
+      here.settle()
+      expect(here.box()?.getAttribute('data-state')).toBe('wait')
+      expect(here.status()).toEqual({ line: words.needsLocal, hint: '' })
+      expect(here.world.errors).toEqual([])
       return
     }
     expect(page.host(), 'nothing is drawn').toBeUndefined()

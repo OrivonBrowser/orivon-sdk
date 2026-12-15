@@ -331,7 +331,7 @@ describe('an app the SDK bundles as it is', () => {
 })
 
 describe('the parts of an app that has such a config', () => {
-  it("are bundled with what it replaces, the SDK's own values over the config's, and a process as it is asked", async () => {
+  it("are bundled with what it replaces, the SDK's own values over the config's, and a process with what main is bundled with", async () => {
     const config = [
       "const webpack = require('webpack')",
       "const part = (name) => ({ name, entry: `./src/${name}.js`, resolve: { alias: { '@lib': `${__dirname}/src/lib` } }, plugins: [new webpack.DefinePlugin({ PART: JSON.stringify(name), 'process.env.NODE_ENV': '\"development\"' })] })",
@@ -345,7 +345,7 @@ describe('the parts of an app that has such a config', () => {
     const asked = Object.fromEntries(bundle.asked.map((input) => [input.role, { define: input.define, alias: input.alias }]))
     expect(asked['main']).toEqual({ define: { PART: '"main"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': join(project.dir, 'src/lib') } })
     expect(asked['preload']).toEqual({ define: { PART: '"preload"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': join(project.dir, 'src/lib') } })
-    expect(asked['process']).toEqual({ define: { 'process.env.NODE_ENV': '"production"' }, alias: {} })
+    expect(asked['process'], 'a process the app starts reads the constants and the names main reads').toEqual({ define: { PART: '"main"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': join(project.dir, 'src/lib') } })
     expect(made.findings[0], 'what the config gave is said before anything of a bundle').toEqual({ level: 'hint', file: 'webpack.config.js', what: words.electronHarvestDefine('main', 'PART', '"main"') })
     expect(bundle.asked).toHaveLength(3)
   })

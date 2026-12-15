@@ -3,6 +3,7 @@
 // that a second build writes byte for byte again.
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
 import { AdapterFailure } from '../src/adapters/failure.ts'
 import { adapterFor } from '../src/adapters/index.ts'
@@ -101,6 +102,31 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has 
     expect(bootConfig(rawDir).pages).toEqual([{ path: 'index.html', hidden: false, require: true }])
     expect(filesIn(join(project.dir, 'dist')), 'the folder the command wrote is as the command wrote it').toEqual(['index.html', 'plain.js', 'renderer.js'])
     expect(read(project.dir, 'dist/index.html')).not.toContain('orivon')
+  })
+
+  it('bundles the scripts of a page the list does not name as a page of its own, which runs without the main process, and the same script of a listed page over the runtime', async () => {
+    const build = [
+      "const fs = require('node:fs')",
+      "fs.mkdirSync('dist', { recursive: true })",
+      "fs.writeFileSync('dist/index.html', '<!doctype html>\\n<title>App</title>\\n<script src=\"join.js\"></script>\\n')",
+      "fs.writeFileSync('dist/about.html', '<!doctype html>\\n<title>About</title>\\n<script src=\"join.js\"></script>\\n')",
+      "fs.writeFileSync('dist/join.js', 'window.joined = require(\"node:path\").join(\"a\", \"b\")\\n')",
+      ''
+    ].join('\n')
+    const project = projectOf({ ...BUILT_APP, 'build.js': build })
+    const { rawDir } = await electronAdapter.build(contextOf(project, 'build', []))
+    const scriptOf = (page: string): string => /<script\b[^>]* src="(join\.[0-9a-f]{8}\.js)"/.exec(read(rawDir, page))?.[1] ?? 'none'
+    const listed = scriptOf('index.html')
+    const unlisted = scriptOf('about.html')
+    expect(read(rawDir, listed), 'a listed page asks the runtime the boot loads').toContain('globalThis.__orivonElectron.runtime.require("path")')
+    expect(read(rawDir, 'about.html'), 'a page the list does not name is not held').not.toContain('orivon/held')
+    expect(unlisted, 'the same script is bundled once for each way').not.toBe(listed)
+    expect(read(rawDir, unlisted), 'a page the list does not name holds its modules').not.toContain('__orivonElectron')
+    // It runs where the page runs, with no boot and no runtime before it.
+    const window: Record<string, unknown> = {}
+    runInNewContext(read(rawDir, unlisted), { window })
+    expect(window['joined']).toBe('a/b')
+    expect(bootConfig(rawDir).pages.map((page) => page.path)).toEqual(['index.html'])
   })
 
   it('writes a source map beside each script it bundles when orivon.json keeps them, and none when it does not', async () => {

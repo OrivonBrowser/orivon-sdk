@@ -152,7 +152,7 @@
 
     const target = core.targetOf(window.location, config)
     const link = target === undefined ? undefined : core.linkFor(target)
-    const facts = { link, name: core.nameOf(target), phone: isPhone(), copied: false, wait: waits }
+    const facts = { link, name: core.nameOf(target), phone: isPhone(), copied: false, wait: waits, local: waits && core.isLocal(window.location) }
     const asset = (file) => new URL(file, String(tag.src)).href
     /** Whether the page is what shows: a page that cannot be held shows the card. */
     let isPage = mode === 'page' || waits

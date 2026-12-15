@@ -90,4 +90,13 @@ describe.skipIf(!SHIM_BOOTS)("in the app's own file", () => {
     expect(said(made.findings, 'warning')).toEqual([{ file: 'main.js:3', what: words.electronAddonLoader('bindings') }])
     expect(runBundle(made.text('main'))['__result']).toBe(`${words.electronAddonAsked}: own`)
   })
+
+  it('an addon asked for through a loader in a process is said at the line that asks, and throws there when the process runs, as in the main process', async () => {
+    const worker = "let addon\ntry {\n  addon = require('bindings')('own')\n} catch (error) {\n  addon = error.message\n}\nglobalThis.__result = addon\n"
+    const files = { ...app('\n', LOADERS), 'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'index.html', processes: ['worker.js'] } }), 'worker.js': worker }
+    const made = await partsOf(projectOf(files))
+    expect(said(made.findings, 'problem')).toEqual([])
+    expect(said(made.findings, 'warning')).toEqual([{ file: 'worker.js:3', what: words.electronAddonLoader('bindings') }])
+    expect(runBundle(made.processText('worker.js'))['__result']).toBe(`${words.electronAddonAsked}: own`)
+  })
 })

@@ -113,11 +113,13 @@ async function build (dir: string): Promise<string> {
   expect(scripts, 'the page is one script').toHaveLength(1)
   const script = scripts[0] as string
   expect(readFileSync(join(dir, 'dist/index.html'), 'utf8'), 'a page loaded from a file names its script beside it').toContain(`src="./${script}"`)
-  // Built once: the Web3site holds the script the desktop app loads, byte for byte, and its page starts the script the SDK made
-  // of that one, which gives it the page's `process` where Electron's window has one already.
+  // Built once: the Web3site holds the script the desktop app loads, byte for byte, and its page starts that script as it is. The
+  // script asks for each Node module by name when it runs (`vite-desktop.ts`), of the runtime the boot loads first, so the SDK
+  // has nothing to bundle in it again.
   expect(readFileSync(join(dir, 'dist-orivon', script)).equals(readFileSync(join(dir, 'dist', script)))).toBe(true)
   const held = /<script type="orivon\/held"[^>]* src="\.\/([^"]+)"/.exec(readFileSync(join(dir, 'dist-orivon/index.html'), 'utf8'))?.[1]
-  expect(unhashed(held ?? ''), 'the page of the Web3site starts a script made of the one script').toBe(script.replace(/\.js$/, '.<hash>.js'))
+  expect(held, 'the page of the Web3site starts the one script').toBe(script)
+  expect(filesIn(join(dir, 'dist-orivon')).filter((file) => file.startsWith('assets/') && file.endsWith('.js')), 'no second script is made of it').toEqual([script])
   return held as string
 }
 
