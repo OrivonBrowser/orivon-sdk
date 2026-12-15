@@ -173,11 +173,11 @@ The [five rules](./frameworks#five-rules-for-any-framework) for any framework ho
 
 ## Apps with more parts
 
-An app with more parts names them in three more keys of `electron`. FreeTube needs one of them, `files`, for its external player and its PO token:
+An app with more parts names them in three more keys of `electron`. FreeTube needs one of them, `files`, for its external player and for the script its PO token runs in a `WebContentsView`:
 
 | The app | Add to `electron` | What orivon-sdk does |
 |---|---|---|
-| Opens a hidden window that works beside the main one, as WebTorrent does | `"page": ["static/main.html", "static/webtorrent.html"]` | The first page is the tab. The others run hidden beside it, each with its own Node modules and `process`, as each window of Electron has. What one window sends another arrives as a copy |
+| Opens a hidden window that works beside the main one, as WebTorrent does | `"page": ["static/main.html", "static/webtorrent.html"]` | The first page is the tab. The others run hidden beside it, each with its own Node modules and `process`, as each window of Electron has. What a window and main send each other arrives as Electron's IPC copies it: an instance of a class as a plain object of its own data, a `Buffer` as a `Uint8Array`, and a function or a DOM node throws `An object could not be cloned.` |
 | Starts a process of its own, as Actual Budget does with `utilityProcess.fork` | `"processes": ["server.ts", "build/loot-core/lib-dist/electron/bundle.desktop.js"]` | Bundles each file as `main` is bundled and runs it as a Worker. A file a process loads by a path its code builds is listed too, as Actual Budget's backend is. A process that opens a SQLite database needs `"crossOriginIsolated": true` at the top of `orivon.json` |
 | Reads files from its own install folder while it runs, as FreeTube does | `"files": ["dist/static/external-player-map.json", "dist/botGuardScript.js"]` | Ships them with the Web3site, where the app looks for them |
 

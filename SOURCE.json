@@ -687,7 +687,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "8ceb7e661f5f9cce999da5348037cf8177c5ef44",
+    "commit": "2bbede96ac788b0f2068c9d078cf473b72f28aa8",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -717,13 +717,13 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/port-an-app.mdx": {
         "from": "docs/build/port-an-app.mdx",
-        "upstream": "sha256:10adfeb68db25d93f870999d2b4ce60a39c992d0409bee0b7984362a6d40f8cf",
-        "here": "sha256:10adfeb68db25d93f870999d2b4ce60a39c992d0409bee0b7984362a6d40f8cf"
+        "upstream": "sha256:8acbd06dd5f6509b23ead31213085366dadc9498c37265d250c17a9f3df6f530",
+        "here": "sha256:8acbd06dd5f6509b23ead31213085366dadc9498c37265d250c17a9f3df6f530"
       },
       "packages/sdk/tests/synced-docs/docs/build/supported-functions.mdx": {
         "from": "docs/build/supported-functions.mdx",
-        "upstream": "sha256:59f651fc53fda8a91421a6b468ee9efa34a24e6a317261399fd379d270a766d8",
-        "here": "sha256:59f651fc53fda8a91421a6b468ee9efa34a24e6a317261399fd379d270a766d8"
+        "upstream": "sha256:7eeb3f1ab430a1ab5642b6bf7e2fc84ab0aa323e1de19f5238a8fd692b8f2526",
+        "here": "sha256:7eeb3f1ab430a1ab5642b6bf7e2fc84ab0aa323e1de19f5238a8fd692b8f2526"
       },
       "packages/sdk/tests/synced-docs/docs/build/web3sites.mdx": {
         "from": "docs/build/web3sites.mdx",
@@ -732,8 +732,8 @@
       },
       "packages/sdk/tests/synced-docs/src/components/NodeSupport/data.js": {
         "from": "src/components/NodeSupport/data.js",
-        "upstream": "sha256:013bad3cc5911ce2e28e8cbf6971beaf98044056429ad853b2939592d5bd11b3",
-        "here": "sha256:013bad3cc5911ce2e28e8cbf6971beaf98044056429ad853b2939592d5bd11b3"
+        "upstream": "sha256:74159f96a3d207b89f117b402dffd317e52262b2cc962204fc4055b4483f5188",
+        "here": "sha256:74159f96a3d207b89f117b402dffd317e52262b2cc962204fc4055b4483f5188"
       }
     }
   }
