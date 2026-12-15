@@ -38,7 +38,7 @@ All notable changes to this repository are recorded here. The format follows
   the shim's modules a page loads after a dynamic import in one chunk (Rolldown's `output.codeSplitting`, Vite 8 and later); a setting the project's
   Vite configuration writes for one of the three is kept, and named in a line. `withOrivon` sets Turbopack's `experimental.turbopackChunking` on
   Next.js 16.5 and later where the configuration has none. A folder of pages ships a bundled script without the files it was made from. No `.gz` or
-  `.br` file is shipped (an Electron app's files aside): one beside its plain file is counted in a warning, one alone is named.
+  `.br` copy of a file the site holds is shipped (an Electron app's files aside): they are counted in one warning.
   `docs/site-publishing.md` has the section.
 - `orivon-sdk start` makes each page of a site whose code needs its permissions wait for them as its built page does. Where the manifest declares a
   capability or the source imports a Node module or `electron` (`waitsForGrant`, as `build` reads it) and `gate` is not `off`, the proxy places the
@@ -594,6 +594,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` keeps a `.gz` or `.br` file that has no plain file beside it, as it keeps a `.tar.gz`, and names it in a warning (`kept as it is, with no
+  notes.json beside it`); it left such a file out of the site, where a lone `backup.json.gz` is a file the site means to ship and its plain name was
+  never there. A copy beside its plain file (`app.js.gz` beside `app.js`) is left out and counted as before, an Electron app's files are untouched,
+  and a gateway still hands the kept file back compressed, which the warning says.
 - A package's `browser` field is followed by the Vite plugin as detection follows it. A package whose field turns a built-in off (`"fs": false`)
   or maps it to a file of its own gets that, as a plain Vite build gives it, where the plugin sent the name to the shim: the shim's `fs` was in the
   page and the package ran it, while detection read the field and declared no `fs` for the package, so its calls were refused at run time with no
