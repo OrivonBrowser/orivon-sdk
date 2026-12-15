@@ -147,7 +147,7 @@ orivon-sdk test [--live] [--code <CODE>] [--entry <id>] [--config <path>]
 ## `start`
 
 ```
-orivon-sdk start [--no-watch] [--recipe] [--no-run] [--config <path>]
+orivon-sdk start [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]
 ```
 
 > keep the hash fresh and say where to load the folder in Orivon, or proxy your dev server
@@ -157,7 +157,7 @@ The command [`dev`](#dev) describes, under its newer name.
 ## `dev`
 
 ```
-orivon-sdk dev [--no-watch] [--recipe] [--no-run] [--config <path>]
+orivon-sdk dev [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]
 ```
 
 > the older name for start

@@ -62,3 +62,4 @@ export const devServerSignalledFirst = (command: string, signal: string, url: st
   `start.command ${shown(command)} was ended by ${signal} before anything answered at ${url}: run orivon-sdk dev again`
 export const devFlagWithBuild = (flag: string): string => `${flag} is for a project with no build, whose folder dev loads in Orivon: a project with a build runs its dev server instead`
 export const devFlagNeedsBuild = (flag: string): string => `${flag} is for a project with a build, whose dev server dev starts: this project has none`
+export const devFlagNeedsSite = (flag: string): string => `${flag} is for a project start builds or serves from its source, which has a support report: this folder is loaded as it is`

@@ -24,14 +24,14 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | `init [--build <command>] [--output <folder>] [--dev <command>] [--dev-url <address>] [--yes]` | Adds Orivon to the project in this folder: [site-init.md](../../docs/site-init.md#init-in-a-project). |
 | `init [--framework <name>] [--lang <ts\|js>] [--yes]` | A new Web3site where there is no project ([site-init.md](../../docs/site-init.md#init-in-a-new-folder)). |
 | `init --desktop [--framework <name>] [--lang <ts\|js>] [--dry-run] [--yes]` | A desktop app beside the Web3site ([site-desktop.md](../../docs/site-desktop.md)). |
-| `build [--no-run] [--config <path>]` | Makes the site from the project's `build.command`, fits its pages and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
+| `build [--no-run] [--full] [--config <path>]` | Makes the site from the project's `build.command`, fits its pages and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
 | `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser does and says what it refuses ([commands.md](commands.md#check)). |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `hash [--check] [--config <path>]` | Declares the bundle: writes `assets[]` and the ddoc, prints the bundle hash; `--check` writes nothing and fails when either is stale ([commands.md](commands.md#hash)). |
 | `pack [--kubo] [--config <path>]` | Writes the site folder as a CAR file and prints its CID and the package hash ([commands.md](commands.md#pack)). |
 | `test [--live] [--code <CODE>] [--entry <id>] [--config <path>]` | Runs the official vectors of each code a page-hosted integration declares ([commands.md](commands.md#test)). |
-| `start [--no-watch] [--recipe] [--no-run] [--config <path>]` | Keeps the bundle hash fresh and says where to load the folder in Orivon; with a `build`, runs your dev server behind a proxy ([site-dev.md](../../docs/site-dev.md)). |
-| `dev [--no-watch] [--recipe] [--no-run] [--config <path>]` | The older name for `start`: the same command. |
+| `start [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]` | Keeps the bundle hash fresh and says where to load the folder in Orivon; with a `build`, runs your dev server behind a proxy ([site-dev.md](../../docs/site-dev.md)). |
+| `dev [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]` | The older name for `start`: the same command. |
 | `preview [--port <n>] [--quiet] [--config <path>]` | Serves the site folder on 127.0.0.1 and answers each path the way Orivon answers an installed site ([cli-site.md](../../docs/cli-site.md#preview)). |
 | `listing [--interactions-id <n>] [--config <path>]` | Writes the Store listing draft and says whether the Store's own reader accepts it ([commands.md](commands.md#listing)). |
 

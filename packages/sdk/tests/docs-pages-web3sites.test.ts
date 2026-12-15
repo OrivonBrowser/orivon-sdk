@@ -12,6 +12,7 @@ import { atPath, brokenLinks, builtInsLoaded, builtTemplate, checkedTemplate, co
 import { builtCopy, projectFile } from './build-support.ts'
 import { importBuilt } from './own-bundler-support.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
+import { expectDefaultThenFull } from './docs-pages-report.ts'
 import { at, atPort, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import { orivon } from '../src/adapters/vite-plugin.ts'
 import { loadProject, makingOf } from '../src/project.ts'
@@ -604,6 +605,12 @@ describe('what start and build tell you', () => {
     }
     const { text } = await startOutput(files)
     expect(blockAfter(text, 'Node and Electron support')).toMatch(/✕ unsupported +electron\.globalShortcut +node_modules\/pkg\/index\.js:2\b/)
+  })
+
+  holds(`${where(/^Your own code is listed in full/)} \`start\` and \`build\` print every line of your own code and of every function that does not work at all, one line for the rest of each package as the page shows it, and every line with \`--full\``, async () => {
+    const example = page.inlineCode.find((span) => /^ws: /.test(span.text))
+    if (example === undefined) throw new Error('web3sites.mdx shows no line for a package')
+    await expectDefaultThenFull(example.text)
   })
 
   holds(`${at(table)} the report never stops a build: build ends with exit 0 over code that calls an unsupported function, and prints the report`, async () => {

@@ -42,7 +42,7 @@ import { SDK_VERSION } from '../version.ts'
 import * as words from '../words.ts'
 import { siteReport } from './site-report.ts'
 
-export const spec: CommandSpec = { values: ['config'], switches: ['no-run'] }
+export const spec: CommandSpec = { values: ['config'], switches: ['no-run', 'full'] }
 
 /** The folder the next out folder is made in, in `.orivon/`. */
 const STAGING = 'staging'
@@ -272,7 +272,7 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
   /** What the source needs as it is now, said. */
   const read = async (): Promise<Detection> => {
     const detected = await detectionOf(project)
-    for (const line of siteReport(project, detected)) io.out(line)
+    for (const line of siteReport(project, detected, { full: parsed.switches.has('full') })) io.out(line)
     return detected
   }
   // An Electron app's own build writes files the reading takes: the scripts of its pages, and a main process that build makes.

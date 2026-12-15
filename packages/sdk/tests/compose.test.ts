@@ -54,6 +54,17 @@ describe('the fields composeManifest fills', () => {
     expect(problems).toEqual([])
   })
 
+  it('names a site by the productName of package.json before its name, as Electron does, and takes the id from the name alone', () => {
+    const { manifest } = composeManifest(projectOf({}, { name: 'freetube', productName: 'FreeTube', version: '0.24.0' }), NO_DETECTION)
+    expect(manifest).toMatchObject({ id: 'freetube', name: 'FreeTube', version: '0.24.0' })
+    expect(composeManifest(projectOf({ name: 'Notes' }, { name: 'freetube', productName: 'FreeTube' }), NO_DETECTION).manifest.name).toBe('Notes')
+  })
+
+  it('takes the name of package.json where its productName is empty or is not text', () => {
+    expect(composeManifest(projectOf({}, { name: 'notes', productName: '  ' }), NO_DETECTION).manifest.name).toBe('notes')
+    expect(composeManifest(projectOf({}, { name: 'notes', productName: 7 }), NO_DETECTION).manifest.name).toBe('notes')
+  })
+
   it('takes what orivon.json writes over package.json', () => {
     const { manifest } = composeManifest(projectOf({ id: 'com.acme.notes', name: 'Notes', version: '2.0.0', entry: 'app.html' }, { name: 'notes', version: '1.2.3' }), NO_DETECTION)
     expect(manifest).toMatchObject({ id: 'com.acme.notes', name: 'Notes', version: '2.0.0', entry: 'app.html' })

@@ -602,6 +602,20 @@ All notable changes to this repository are recorded here. The format follows
   or maps it to a file of its own gets that, as a plain Vite build gives it, where the plugin sent the name to the shim: the shim's `fs` was in the
   page and the package ran it, while detection read the field and declared no `fs` for the package, so its calls were refused at run time with no
   warning. A name the field does not mention, a name written with `node:`, the project's own code and a server build go as they went.
+- A note of the support report that names the call's first argument reads `<argument>` where the code does not write the argument as a value,
+  not `it`: `does nothing: <argument>:// is not served` and `the person chooses which site opens <argument> links` read as the placeholders they are
+  where they read `it:// is not served` and `opens it links`, and the notes of `fs.writeFile`, `dns.lookup` and `crypto` keep reading well.
+- The support report prints no `? unknown` line for a method every object or function has, read off a module (`buffer.hasOwnProperty`,
+  `stream.call`): such a name is the language's, and no table has a row for it. A row the table has under such a name still speaks, and a name
+  that is data (`app.name`) is still reported where the table has no row.
+- A site's name, where `orivon.json` writes none, is the `productName` of `package.json` before its `name`, as Electron names an app: the person is
+  asked about "FreeTube" and "Actual", not "freetube" and "desktop-electron". The id still comes from the name. `docs/site-manifest.md` says so.
+- The support report of `start` and `build` prints less of a large project. A row is printed for each function the project's own code uses
+  (anything outside `node_modules`) and for each function that does not work at all, wherever it is; what else a package uses is one line for
+  the package, `ws: 4 functions work slightly differently`, counted by function, with the functions the table has no row for counted
+  in the same line, and a line under the summary says `--full` prints a row for each. The summary and its counts are of every row and the exit code
+  is unchanged. `start --full` and `build --full` take the flag; for a folder `start` loads as it is, which has no report, it is a usage error.
+  `docs/site-start.md` has the bullet.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its
@@ -1647,3 +1661,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 132263829
 - Synced the documentation pages the conformance tests read from the docs checkout at 6b1090cca
 - Synced the documentation pages the conformance tests read from the docs checkout at 0a050714e
+- Synced the documentation pages the conformance tests read from the docs checkout at 36d69f524

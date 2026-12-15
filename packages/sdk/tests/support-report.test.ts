@@ -92,7 +92,7 @@ describe('a line for each kind of use', () => {
     ], NODE))
     expect(rows.map((cells) => cells[3])).toEqual([
       'missing folders above data/notes.json are created',
-      'missing folders above it are created',
+      'missing folders above <argument> are created',
       'missing folders above 7 are created',
       `missing folders above ${'x'.repeat(40)}... are created`
     ])
@@ -236,7 +236,7 @@ describe('the block', () => {
       use('fs', 'existsSync', { file: 'src/a.ts', line: 9 }),
       use('fs', 'existsSync', { file: 'src/a.ts', line: 9, column: 20 }),
       use('child_process', 'execSync', { file: 'node_modules/pkg/index.js', line: 1, own: false, package: 'pkg' })
-    ], NODE))
+    ], NODE, { full: true }))
     expect(rows.map((cells) => `${cells[1] ?? ''} ${cells[2] ?? ''}`)).toEqual([
       'fs.existsSync src/a.ts:9',
       'fs.existsSync src/b.ts:1',

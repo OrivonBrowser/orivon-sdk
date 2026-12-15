@@ -251,6 +251,9 @@ Node and Electron support
 | Different | It runs without an error, but not the way Node or Electron does it |
 | Security | It works, but something other than your code does the sensitive part, such as the browser negotiating TLS. Check that your assumptions still hold |
 
+Your own code is listed in full, and so is every function that does not work at all, wherever it is  
+For the rest of each package the report prints one line, such as `ws: 4 functions work slightly differently`, and `--full` prints a line for each
+
 You learn before anyone opens the site which imported package may fail, which of your own calls may, and why.  
 The report never stops a build, a package often carries a function it never calls
 
