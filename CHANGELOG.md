@@ -30,6 +30,19 @@ All notable changes to this repository are recorded here. The format follows
   reading `version`), with one sentence that says the page is not running in Orivon and names `isOrivon()`. A bundler leaves it out of a page that
   imports only `isOrivon`. `@orivon/site` reads `globalThis.orivon` once as it is loaded; the pages that said it touches no global until a function
   is called say it needs no window.
+- Two conformance rows hold the Next.js section of the Frontend frameworks page: `withOrivon` sets `images: { unoptimized: true }` in a static
+  export whose config names no image loader, and in a Next.js project that existed before `init`, `build` and `start` stop before Next.js runs with
+  one line for each setting the build needs that is still missing, naming the file and the line to add.
+- A Next.js project is checked before Next.js runs (`nextSettingsMissing`, `packages/sdk/src/adapters/next-check.ts`): `next.config.*` and
+  `package.json` are read, and each setting the SDK's Next.js build still lacks is one problem with the file, the line where it goes when the file
+  shows one, and the line to add. The settings: `withOrivon(...)` around the export (`export default withOrivon(nextConfig)` with
+  `import { withOrivon } from 'orivon-sdk/next'`, or `module.exports` and `require` in CommonJS), `output: 'export'` (in place of another `output`
+  at that one's line), no `cacheComponents: true` or `partialPrefetching: true`, which a static export stops with, and `"orivon-sdk"` in
+  `devDependencies` where the configuration imports `withOrivon` from it and the project neither names nor has it. A configuration the file does not
+  show whole (an export read from another file of the project, an `output` computed or spread in) is not asked for. `withOrivon` sets
+  `images.unoptimized` where the configuration writes a static export and its `images` name no `loader`, `loaderFile` or `unoptimized`, so a page
+  that uses `next/image` exports with no image server; nothing asks for it. The adapter's own findings for a configuration that does not call
+  `withOrivon` or writes no static export say the line to add in the same words.
 - `init` at the root of a workspace (`workspaces` in `package.json`, as a list or as `{ "packages": [...] }`, or a `pnpm-workspace.yaml`)
   that is no project it knows names the package that is an Electron app as the folder to run `init` in, or lists every such package, and
   writes nothing: it said the folder had no framework and asked for `--output`. In a package that names no package manager and holds no lock
@@ -650,6 +663,12 @@ All notable changes to this repository are recorded here. The format follows
 - The Orivon functions page says to import `orivon` from orivon-sdk, that the browser also gives every page `window.orivon` for a page with no build
   step, and that outside Orivon each function rejects with a message that names `isOrivon()`, and each example that calls `orivon.` starts with the
   import. The framework templates' smoke puts the first example in the page component with its import at the top of the file.
+- `init` in a Next.js project that exists writes `framework` alone, as `init` does in a new one, so `start` and `build` make it through its own
+  Next.js and `withOrivon`: `init` wrote its `build` and `start` commands, and a page that imported a Node module stopped with Next.js's
+  `Module not found: Can't resolve 'fs'`. `start` and `build` check the project before Next.js runs and stop with each setting still missing, the line
+  to add named, and with the Next.js it lacks beside them; `init` says in one line how many settings are still missing, and in which files. Once
+  they are added, the project builds as a new one does. A Next.js project whose `orivon.json` writes `build` is still made by that command. The
+  routing line `init` prints for Next.js says that `withOrivon` sets `images.unoptimized` where the configuration names no image loader.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its
@@ -1696,3 +1715,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at efd0c9f29
 - Synced the documentation pages the conformance tests read from the docs checkout at e5ed43b73
 - Synced the documentation pages the conformance tests read from the docs checkout at 14d13479c
+- Synced the documentation pages the conformance tests read from the docs checkout at 3cc071674

@@ -3,8 +3,10 @@
 // function, which runs the developer's own first and adds one plugin that answers each request before webpack resolves it. For
 // Turbopack it is an alias for every name, to the files `next-links.ts` writes into the project. On a server every built-in is
 // Node's own, and only `electron` goes to the shim's stand-in for it. Turbopack also gets the chunking weights of `next-output.ts`,
-// for fewer files, where the configuration has none. It is written against the shape of Next's configuration and of webpack's
-// hooks, with no import of either: the project's own Next.js calls it.
+// for fewer files, where the configuration has none. A configuration that writes a static export and names no image loader gets
+// `images.unoptimized`: Next.js stops such an export at a page that uses `next/image`, whose default loader needs a server. It is
+// written against the shape of Next's configuration and of webpack's hooks, with no import of either: the project's own Next.js
+// calls it.
 import { existsSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { isFields } from '../findings.ts'
@@ -80,6 +82,9 @@ const IN_PACKAGE = /[\\/]node_modules[\\/]/
 const PROCESS = 'process'
 /** How webpack marks a request that stands for a global a file names and never imports. */
 const PROVIDED = 'provided'
+const STATIC_EXPORT = 'export'
+/** The settings of `images` that choose how an image is served, any of which the developer's own choice is. */
+const IMAGE_CHOICES = ['loader', 'loaderFile', 'unoptimized']
 
 /** One request for a module, as webpack hands it to a plugin before it resolves it. */
 interface Asked {
@@ -173,6 +178,13 @@ function turbopackOf (links: Links, project: string, written: unknown): Fields {
   return { ...own, resolveAlias: { ...alias, ...(isFields(own['resolveAlias']) ? own['resolveAlias'] : {}) } }
 }
 
+/** The `images` of a configuration `written` that writes a static export and chooses no way to serve an image: each file as it is. */
+function imagesOf (written: NextSettings): { images?: Fields } {
+  const own = written['images'] ?? {}
+  if (written['output'] !== STATIC_EXPORT || !isFields(own) || IMAGE_CHOICES.some((key) => own[key] !== undefined)) return {}
+  return { images: { ...own, unoptimized: true } }
+}
+
 /**
  * Writes the file the environment names, when it names one: that `withOrivon` ran, and where the configuration it was handed
  * writes a static export. The file is put in place whole, since more than one of Next's processes reads the configuration.
@@ -197,7 +209,7 @@ export function withOrivon<Config extends object> (config: Config, options: With
   const version = nextVersionOf(project)
   const over = (written: NextSettings): NextSettings => {
     say(written)
-    return { ...written, webpack: webpackOf(links, written.webpack), turbopack: turbopackOf(links, project, written.turbopack), ...fewerChunks(written, version) }
+    return { ...written, webpack: webpackOf(links, written.webpack), turbopack: turbopackOf(links, project, written.turbopack), ...fewerChunks(written, version), ...imagesOf(written) }
   }
   if (typeof config !== 'function') return over(config as NextSettings) as Config
   say({})

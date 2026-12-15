@@ -65,7 +65,7 @@ import.meta.hot?.dispose(() => server.close())
 | Setting | Why |
 |---|---|
 | `output: 'export'` | Rule 1: Next writes a static site |
-| `images: { unoptimized: true }` | `next/image` otherwise expects an optimiser on a server |
+| `images: { unoptimized: true }` | `next/image` otherwise expects an optimiser on a server. `withOrivon` sets it when the config names no image loader |
 | `generateBuildId` returning your commit | Next puts a random id in every build. With a fixed one, the same source builds to the same bytes and keeps its IPFS address. Commit before you build: in a folder with no commit, `build` stops and says so |
 | `withOrivon(...)` around the config | Next's build otherwise stops at an import of a Node or Electron module |
 | `'use client'` at the top of a file that imports a Node or Electron module | See below |
@@ -83,6 +83,8 @@ const nextConfig: NextConfig = {
 
 export default withOrivon(nextConfig)
 ```
+
+In a project that existed before `init`, `build` and `start` check it first: they stop with one line for each setting the build needs that is still missing, naming the file and the line to add.
 
 **A Server Component runs on your computer, not the visitor's.** In a static export it runs once, during `build`. An `fs.readFile` there reads your own disk and freezes the answer into the page. Code that must run for the person who opens the site goes in a Client Component.
 

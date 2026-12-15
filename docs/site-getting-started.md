@@ -45,7 +45,7 @@ It writes one file, `orivon.json`, and adds `.orivon/`, where the SDK keeps its 
 { "framework": "vite" }
 ```
 
-The SDK builds and starts a Vite project, and React, Vue and Svelte on it, through its own Vite, so the file names the framework and no command, and none of your `package.json` scripts is run. A project built by its commands (Next.js, Nuxt, SvelteKit, Astro, Angular and the other rows of the table) gets its `build` and `start` beside `framework`, with your `package.json` script run by your package manager where one runs the framework's command, and so does any project given `--build`, `--output`, `--dev` or `--dev-url`.
+The SDK builds and starts a Vite project, and React, Vue and Svelte on it, through its own Vite, and a Next.js project through its own Next.js, so the file names the framework and no command, and none of your `package.json` scripts is run. A project built by its commands (Nuxt, SvelteKit, Astro, Angular and the other rows of the table) gets its `build` and `start` beside `framework`, with your `package.json` script run by your package manager where one runs the framework's command, and so does any project given `--build`, `--output`, `--dev` or `--dev-url`.
 
 The manifest, the file that says what the site is, is composed from it: `id`, `name` and `version` come from your `package.json` until you write them in `orivon.json` ([site-manifest.md](site-manifest.md)).
 
@@ -57,7 +57,7 @@ The line that starts `Addresses` says where Orivon serves a site and that addres
 orivon-sdk dev
 ```
 
-For a project whose file holds `framework` alone, the SDK starts the project's own Vite and prints what [site-start.md](site-start.md#a-project-started-through-its-framework) shows. What follows is a project built by its commands. It starts your dev server and prints:
+For a project whose file holds `framework` alone, the SDK starts the project's own Vite or Next.js and prints what [site-start.md](site-start.md#a-project-started-through-its-framework) shows. What follows is a project built by its commands. It starts your dev server and prints:
 
 ```
 Starting your dev server: npm run dev
@@ -78,7 +78,7 @@ Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Or
 orivon-sdk build
 ```
 
-For a project whose file holds `framework` alone, `build` runs the project's own Vite, with no command of yours ([site-start.md](site-start.md#a-project-started-through-its-framework)). What follows is a project built by its commands.
+For a project whose file holds `framework` alone, `build` runs the project's own Vite or Next.js, with no command of yours ([site-start.md](site-start.md#a-project-started-through-its-framework)). What follows is a project built by its commands.
 
 ```
 > npm run build

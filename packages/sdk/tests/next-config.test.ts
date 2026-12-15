@@ -48,6 +48,18 @@ describe('withOrivon', () => {
     expect(written).toEqual({ output: 'export', images: { unoptimized: true }, generateBuildId, trailingSlash: true })
   })
 
+  it('serves next/image\'s files as they are in a static export whose images name no loader, and leaves any other configuration\'s images as written', () => {
+    const project = projectDir()
+    const imagesOf = (written: NextSettings): unknown => withOrivon(written, { shim, project })['images']
+    expect(imagesOf({ output: 'export' })).toEqual({ unoptimized: true })
+    expect(imagesOf({ output: 'export', images: { remotePatterns: [] } })).toEqual({ remotePatterns: [], unoptimized: true })
+    for (const images of [{ unoptimized: false }, { loader: 'custom', loaderFile: './image-loader.ts' }, { loaderFile: './image-loader.ts' }]) {
+      expect(imagesOf({ output: 'export', images }), JSON.stringify(images)).toEqual(images)
+    }
+    expect(imagesOf({})).toBeUndefined()
+    expect(imagesOf({ output: 'standalone', images: { formats: ['image/avif'] } })).toEqual({ formats: ['image/avif'] })
+  })
+
   it('writes into the project one file for each module of the shim, which loads the shim\'s notice and then the module as require() gives it', () => {
     const project = projectDir()
     withOrivon({}, { shim, project })

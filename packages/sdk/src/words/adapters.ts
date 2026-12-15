@@ -18,8 +18,26 @@ export const adaptersFailed = (tool: string, reason: string): string => `${tool}
 export const adaptersNoAddress = (tool: string): string => `${tool} started and names no port it listens on`
 export const adaptersNoCommand = (key: string): string => `orivon.json names no ${key} command for this project, and its framework has none the SDK runs`
 export const adaptersNoNext = 'this project is built with Next.js, and next is not installed in it: run npm install here, or add "build" and "start" commands to orivon.json'
-export const adaptersNextNotWrapped = 'the configuration is not passed through withOrivon, which sends a page\'s Node and Electron imports to the shim: import { withOrivon } from \'orivon-sdk/next\' and write export default withOrivon(nextConfig)'
-export const adaptersNextNoExport = 'does not set output: \'export\', so next build writes no static site: a Web3site is files, with no server of its own'
+/** Where `withOrivon` is imported from in a configuration. */
+const NEXT_PLUGIN = 'orivon-sdk/next'
+/** A configuration that does not pass through `withOrivon`: the export that does, and the import that brings it, as CommonJS or an ES module writes them. */
+export const adaptersNextWrap = (exported: string, commonJs: boolean): string => {
+  const [line, imported] = commonJs
+    ? [`module.exports = withOrivon(${exported})`, `const { withOrivon } = require('${NEXT_PLUGIN}')`]
+    : [`export default withOrivon(${exported})`, `import { withOrivon } from '${NEXT_PLUGIN}'`]
+  return `add withOrivon(...) around the export, which sends a page's Node and Electron imports to the shim: ${line}, with ${imported} at the top`
+}
+export const adaptersNextNotWrapped = adaptersNextWrap('nextConfig', false)
+const STATIC = 'so next build writes a static site: a Web3site is files, with no server of its own'
+export const adaptersNextNoExport = `add output: 'export' to the configuration, ${STATIC}`
+/** A configuration whose `output` is `written`, another than `'export'`. */
+export const adaptersNextOtherOutput = (written: string): string => `set output: 'export' in place of ${written}, ${STATIC}`
+/** A setting of the configuration Next.js refuses in a static export: `cacheComponents` stops the export, and `partialPrefetching` stops Next.js without it. */
+export const adaptersNextRemove = (key: 'cacheComponents' | 'partialPrefetching'): string => key === 'cacheComponents'
+  ? 'remove cacheComponents: true, which Next.js does not support with output: \'export\': the build stops at the export'
+  : 'remove partialPrefetching: true, which Next.js refuses without cacheComponents'
+/** A project whose configuration, `config`, imports `withOrivon` from a package that package.json does not name and the project does not have. */
+export const adaptersNextNoSdk = (version: string, config: string): string => `add "orivon-sdk": "${version}" to devDependencies and install it: ${config} imports withOrivon from ${NEXT_PLUGIN}`
 export const adaptersNextNoCommit = 'generateBuildId reads the commit with git rev-parse HEAD, and this folder has none: run git init, commit once, then build again'
 export const adaptersNextNothingWritten = (folder: string): string => `it ended well and wrote no static export to ${shown(folder)}`
 export const adaptersEnded = (code: number): string => `it ended with code ${String(code)}`

@@ -6,6 +6,7 @@ import { basename, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { AdapterFailure } from '../src/adapters/failure.ts'
+import { nextSettingsMissing } from '../src/adapters/next-check.ts'
 import { nextAdapter } from '../src/adapters/next.ts'
 import type { AdapterContext } from '../src/adapters/types.ts'
 import { problem } from '../src/findings.ts'
@@ -137,14 +138,32 @@ describe('the Next.js adapter', () => {
     expect(await built(without)).toEqual([problem('package.json', words.adaptersNoNext)])
   })
 
-  it('ends with one finding for a configuration that does not call withOrivon, and for a project with none', async () => {
-    expect(await built({ ...FILES, 'next.config.mjs': "export default { output: 'export' }\n" })).toEqual([problem('next.config.mjs', words.adaptersNextNotWrapped)])
+  it('checks the project before Next.js runs, in a build and a start: each setting it lacks is one problem, as the check names it, and Next.js never runs', async () => {
     const { 'next.config.mjs': _config, ...without } = FILES
-    expect(await built(without)).toEqual([problem('next.config.mjs', words.adaptersNextNotWrapped)])
+    const cases: Readonly<Record<string, string>>[] = [{ ...FILES, 'next.config.mjs': "export default { output: 'export' }\n" }, { ...FILES, 'next.config.mjs': wrapped('{}') }, without]
+    for (const files of cases) {
+      const config = files['next.config.mjs'] ?? 'no configuration'
+      for (const mode of ['build', 'start'] as const) {
+        const project = nextProject(files)
+        const lacks = await nextSettingsMissing(project)
+        expect(lacks.length, config).toBeGreaterThan(0)
+        expect(await findingsOf(nextAdapter[mode](contextOf(project, mode, shim))), `${mode} ${config}`).toEqual(lacks)
+        expect(existsSync(join(project.dir, 'ran.json')), 'Next.js ran').toBe(false)
+      }
+    }
+    expect(await nextSettingsMissing(nextProject({ ...FILES, 'next.config.mjs': wrapped('{}') }))).toEqual([problem('next.config.mjs:2', words.adaptersNextNoExport)])
   }, 30_000)
 
-  it('ends with one finding for a configuration that writes no static export', async () => {
-    expect(await built({ ...FILES, 'next.config.mjs': wrapped('{}') })).toEqual([problem('next.config.mjs', words.adaptersNextNoExport)])
+  it('names no Next.js installed beside the settings the project lacks, all in one run', async () => {
+    const { 'node_modules/next/package.json': _package, 'node_modules/next/dist/bin/next': _program, ...without } = FILES
+    const project = nextProject({ ...without, 'next.config.mjs': wrapped('{}') })
+    expect(await findingsOf(nextAdapter.build(contextOf(project, 'build', shim)))).toEqual([problem('package.json', words.adaptersNoNext), ...await nextSettingsMissing(project)])
+  })
+
+  it('ends with one finding for a configuration that does not call withOrivon around its export, or writes no static export, where the check could not tell', async () => {
+    const unused = `import { withOrivon } from ${JSON.stringify(WITH_ORIVON)}\nexport const unused = withOrivon\nexport default { output: 'export' }\n`
+    expect(await built({ ...FILES, 'next.config.mjs': unused })).toEqual([problem('next.config.mjs', words.adaptersNextNotWrapped)])
+    expect(await built({ ...FILES, 'next.config.mjs': wrapped("{ output: process.env['NO_SUCH_SETTING'] }") })).toEqual([problem('next.config.mjs', words.adaptersNextNoExport)])
   }, 30_000)
 
   it('ends with one finding that names the server-only feature a static export refuses, in Next\'s own words', async () => {
@@ -196,8 +215,8 @@ describe('the Next.js adapter', () => {
     await expect(fetch(`${started.upstream}/`)).rejects.toThrow()
   }, 30_000)
 
-  it('stops the dev server and ends with one finding when the configuration does not call withOrivon', async () => {
-    const project = nextProject({ ...FILES, 'next.config.mjs': 'export default {}\n' })
+  it('stops the dev server and ends with one finding when the configuration does not call withOrivon around its export', async () => {
+    const project = nextProject({ ...FILES, 'next.config.mjs': `import { withOrivon } from ${JSON.stringify(WITH_ORIVON)}\nexport const unused = withOrivon\nexport default { output: 'export' }\n` })
     expect(await findingsOf(nextAdapter.start(contextOf(project, 'start', shim)))).toEqual([problem('next.config.mjs', words.adaptersNextNotWrapped)])
     const { rest } = ranOf(project) as { rest: string[] }
     await expect(fetch(`http://127.0.0.1:${rest[3] as string}/`)).rejects.toThrow()

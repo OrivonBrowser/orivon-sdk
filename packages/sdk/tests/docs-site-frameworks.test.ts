@@ -150,13 +150,18 @@ describe('site-frameworks.md, Vite', () => {
 describe('site-frameworks.md and site-start.md, Next.js built by its own commands and through the adapter', () => {
   const nextProject = (settings: Partial<typeof DEFAULT_SETTINGS>): Parameters<typeof makingOf>[0] => ({ dir: '/p', file: null, settings: { ...DEFAULT_SETTINGS, framework: 'next', ...settings }, manifestSource: {}, packageJson: { dependencies: { next: '16' } }, stateDir: '/p/.orivon', outDir: '/p/dist' })
 
-  it('tells the two apart by `build` in orivon.json: the template writes none and is made by the adapter, a project `init` ran in writes `next build` and is made by that command', async () => {
+  it('tells the two apart by `build` in orivon.json: the template and a project `init` ran in write none and are made by the adapter, one that writes `next build` is made by that command', async () => {
     expect(makingOf(nextProject({}))?.maker).toBe('next')
     expect(makingOf(nextProject({ build: { command: 'next build', output: 'out' } }))?.maker).toBe('command')
     expect(JSON.parse(readFileSync(join(REPO_ROOT, 'templates/web3site-next/orivon.json'), 'utf8'))).toEqual({ framework: 'next' })
+    const root = temporary()
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'app', dependencies: { next: '16.5.1' }, scripts: { build: 'next build', dev: 'next dev' } }))
+    await run(root, ENV, 'init')
+    expect(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8'))).toEqual({ framework: 'next' })
     const text = await heading('Next.js')
-    expect(text).toContain('**A project that writes `build`**, as `init` writes it in a Next.js project that exists, is built by that command.')
-    expect(text).toContain('**A project from the template** writes none: the SDK builds it through its own Next.js and moves the export to `.orivon/raw`, so no `out` is left ([site-start.md](site-start.md#nextjs)).')
+    expect(text).toContain('**A project `init` ran in**, new or one that exists, writes no `build`: the SDK builds it through its own Next.js and moves the export to `.orivon/raw`, so no `out` is left.')
+    expect(text).toContain('First it stops on each setting still missing, with the line to add ([site-start.md](site-start.md#nextjs)); the scaffold of `create-next-app` 16.4.6 sets two, `cacheComponents` and `partialPrefetching`, to remove.')
+    expect(text).toContain('**A project that writes `build`** is built by that command')
     expect(anchorsOf(await read('docs/site-start.md'))).toContain('nextjs')
   })
 
@@ -166,14 +171,22 @@ describe('site-frameworks.md and site-start.md, Next.js built by its own command
       'Next.js is started and built through the project\'s own Next.js, which must be installed',
       '`start` runs `next dev` on this computer alone at a free port behind the proxy, and `build` runs `next build`; neither runs a script of your `package.json`',
       'passes through `withOrivon` from `orivon-sdk/next` and sets `output: "export"`',
-      'A project with no Next.js installed, a configuration that does not call `withOrivon` and one with no `output: "export"` each stop with one finding that names the file',
-      '`build` takes the export from `out`, or from the `distDir` the configuration names, and moves it to `.orivon/raw`'
+      'Before Next.js runs, both read `next.config.*` and `package.json` and stop with one problem for each setting still missing, which names the file, the line where it goes when the file shows one, and the line to add: `withOrivon(...)` around the export, `output: "export"`, no `cacheComponents: true` or `partialPrefetching: true`, which a static export stops with, and `orivon-sdk` in `devDependencies`',
+      'A project with no Next.js installed stops with one finding that names `package.json`; a configuration the check cannot read whole (one made in another file) stops after Next.js ran, in the same words',
+      '`withOrivon` sets `images: { unoptimized: true }` where the configuration writes a static export and names no image loader',
+      '`build` takes the export from `out`, or from the `distDir` the configuration names, and moves it to `.orivon/raw`',
+      '`init` in a Next.js project that exists writes `framework` alone, so the project is made this way, and says in one line how many settings are still missing'
     ]) expect(text, part).toContain(part)
     expect(words.adaptersNoNext).toContain('next is not installed in it')
     expect(words.adaptersNextNotWrapped).toContain("import { withOrivon } from 'orivon-sdk/next'")
-    expect(words.adaptersNextNoExport).toContain("does not set output: 'export'")
+    expect(words.adaptersNextNoExport).toContain("add output: 'export' to the configuration")
+    expect(words.adaptersNextWrap('nextConfig', false)).toContain('add withOrivon(...) around the export')
+    expect(words.adaptersNextRemove('cacheComponents')).toContain('remove cacheComponents: true')
     const held = await read('packages/sdk/tests/next-adapter.test.ts')
-    for (const part of ["expect(existsSync(join(project.dir, 'out'))).toBe(false)", "distDir: 'site'", 'ends with one finding for a configuration that does not call withOrivon', 'own dev server on this computer alone, at a free port']) expect(held, part).toContain(part)
+    for (const part of ["expect(existsSync(join(project.dir, 'out'))).toBe(false)", "distDir: 'site'", 'checks the project before Next.js runs, in a build and a start', 'ends with one finding for a configuration that does not call withOrivon', 'own dev server on this computer alone, at a free port']) expect(held, part).toContain(part)
+    const checked = await read('packages/sdk/tests/next-check.test.ts')
+    for (const part of ['asks to remove cacheComponents and partialPrefetching', 'takes orivon-sdk as there when a dependency list names it']) expect(checked, part).toContain(part)
+    expect(await read('packages/sdk/tests/next-config.test.ts')).toContain('files as they are in a static export whose images name no loader')
   })
 })
 
@@ -236,24 +249,26 @@ describe('site-frameworks.md, Next.js', () => {
     expect(row('next').staticSite).toContain("the scaffold's cacheComponents and partialPrefetching must be removed: the build fails with them")
     expect(row('next').underPath).toContain('addresses of public/ files written in components (/next.svg) and the icon stay root-absolute')
     const text = await heading('Next.js')
-    expect(text).toContain('`cacheComponents` and `partialPrefetching`: remove both, or the build fails')
+    expect(text).toContain('the scaffold of `create-next-app` 16.4.6 sets two, `cacheComponents` and `partialPrefetching`, to remove')
+    expect(words.adaptersNextRemove('cacheComponents')).toContain('the build stops at the export')
     expect(await under('Next.js')).toContain('so leave `trailingSlash` at `false`')
     expect(row('next').underPath).toContain('leave trailingSlash at its default, false, and Next writes about.html beside _next/')
   })
 
-  it('moves the inline scripts of a page into files, as the page says three a page do for Next, and writes the SDK\'s own output beside Next\'s `out`', async () => {
+  it('moves the inline scripts of a page into files, as the page says three a page do for Next, and writes the SDK\'s own output beside Next\'s `out` for a project that writes `build`', async () => {
     const inline = '<script>self.__next_r="a"</script><script>self.__next_f=[]</script><script>self.__next_f.push([1,"b"])</script>'
     const root = temporary()
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'next-app', dependencies: { next: '16' } }))
     writeFileSync(join(root, '.gitignore'), 'node_modules\n')
     expect((await run(root, ENV, 'init')).out).toContain(words.initIgnored(['dist', '.orivon']))
+    writeFileSync(join(root, 'orivon.json'), JSON.stringify({ framework: 'next', build: { command: 'next build', output: 'out' } }))
     mkdirSync(join(root, 'out'))
     writeFileSync(join(root, 'out', 'index.html'), `<!doctype html><html><head>${inline}</head><body></body></html>`)
     const built = await run(root, ENV, 'build', '--no-run')
     expect(built.out).toContain(words.buildPrepared(1, 3, 0))
     expect(built.out).toContain(words.buildCopied('out', 'dist', 1))
     const text = await heading('Next.js')
-    expect(text).toContain('`next build` writes the site to `out`, and the SDK writes `dist` beside it')
+    expect(text).toContain('**A project that writes `build`** is built by that command: set `output: "export"`, and `next build` writes `out`, with `dist` beside it.')
     expect(text).toContain('moved 12 inline scripts into files, three a page')
   })
 })

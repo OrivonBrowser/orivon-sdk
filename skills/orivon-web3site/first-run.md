@@ -10,7 +10,7 @@ Open `package.json` (its `build` and `dev` scripts, its dependencies), the frame
 
 ## 2. `orivon-sdk init`
 
-In the project's folder, with no folder name and no `--template`. It detects the framework by a dependency or a configuration file, writes `orivon.json`, and adds `.orivon/` and the out folder `dist/` to the `.gitignore` it finds. It runs nothing of the project and edits no file the framework owns. For Vite, and React, Vue and Svelte on it, which the SDK builds itself, `orivon.json` holds `framework` alone: `start` and `build` run the project's own Vite, so none of its scripts is run or written, and the type check a React template's `build` script runs before Vite (`tsc -b`) is yours to run. For any other framework it writes the `build` and `start` sections too: where a script of your `package.json` runs the framework's command, it writes the script's run (`npm run build`) and names the script in its line, so the project's own `build` runs. `--build`, `--output`, `--dev` or `--dev-url` writes them for any framework. For a Vite project it prints:
+In the project's folder, with no folder name and no `--template`. It detects the framework by a dependency or a configuration file, writes `orivon.json`, and adds `.orivon/` and the out folder `dist/` to the `.gitignore` it finds. It runs nothing of the project and edits no file the framework owns. For Vite, and React, Vue and Svelte on it, and Next.js, which the SDK builds itself, `orivon.json` holds `framework` alone: `start` and `build` run the project's own Vite or Next.js, so none of its scripts is run or written, and the type check a React template's `build` script runs before Vite (`tsc -b`) is yours to run. In a Next.js project `build` first names each setting `next.config.*` or `package.json` still lacks, with the line to add. For any other framework it writes the `build` and `start` sections too: where a script of your `package.json` runs the framework's command, it writes the script's run (`npm run build`) and names the script in its line, so the project's own `build` runs. `--build`, `--output`, `--dev` or `--dev-url` writes them for any framework. For a Vite project it prints:
 
 ```
 detected Vite (dependency "vite")
@@ -28,7 +28,7 @@ then the commands to run next. The line that starts `Addresses` says where Orivo
 
 ## 4. `orivon-sdk dev`, while you edit
 
-For a project whose `orivon.json` holds `framework` alone, it starts the project's own Vite and prints what `docs/site-start.md` shows; the rest of this step is a project built by its commands. It starts the project's own dev server behind a proxy that makes its pages run as Orivon runs an installed site:
+For a project whose `orivon.json` holds `framework` alone, it starts the project's own Vite or Next.js and prints what `docs/site-start.md` shows; the rest of this step is a project built by its commands. It starts the project's own dev server behind a proxy that makes its pages run as Orivon runs an installed site:
 
 ```
 Starting your dev server: npm run dev
@@ -41,7 +41,7 @@ Open that address in Orivon, which asks once whether the site may use what its m
 
 ## 5. `orivon-sdk build`
 
-For a project whose `orivon.json` holds `framework` alone, `build` runs the project's own Vite and no command of yours; the rest of this step is a project built by its commands.
+For a project whose `orivon.json` holds `framework` alone, `build` runs the project's own Vite or Next.js and no command of yours; the rest of this step is a project built by its commands.
 
 ```
 > npm run build
