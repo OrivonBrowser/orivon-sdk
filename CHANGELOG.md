@@ -18,8 +18,9 @@ All notable changes to this repository are recorded here. The format follows
   (any port the list takes), and refuse each other host that writes `*`, as a problem at the line of `orivon.json` (or of the site's manifest) that names
   the key, the pattern and what to write instead: a `*` anywhere but the whole first label, once (`a.*.example.com`, `*example.com`, `**.example.com`),
   and a `*.` over a public suffix by the whole list with its private section (`*.com`, `*.co.uk`, `*.github.io`, read with `tldts`), over an address
-  (`*.93.184.216.34`) or over a name of one label (`*.localhost`). Before, they said nothing and the browser refused the whole manifest. The one reader
-  of a pattern's host is `src/rules/host-pattern.ts`; `manifest.schema.json` takes any string there, as it did.
+  (`*.93.184.216.34`), over a name of one label (`*.localhost`) or over text that is not a name (`*.-a.example.com`). `*.` followed by an empty label
+  (`*..example.com`) is a `*` out of place. Before, they said nothing and the browser refused the whole manifest. The one reader of a pattern's host is
+  `src/rules/host-pattern.ts`; `manifest.schema.json` takes any string there, as it did.
 - The conformance suite holds the new sentences of the Build pages about `net.fetch`: the Supported functions page's bullet that `net.fetch` and a
   session's `fetch` need the host's permission, which orivon-sdk declares from the address written in your code, and the Web3sites page's permissions
   table, which names `net.fetch` and a session's `fetch` under `net.https.connect` and `net.fetch` of an `http:` address under `net.tcp.connect`: three
@@ -641,7 +642,7 @@ All notable changes to this repository are recorded here. The format follows
 
 - A server a site's pages or scripts name is declared by a `*.example.com` of `capabilities.net.https.connect` when its name has one label or more
   before `example.com` (`a.example.com`, `a.b.example.com`), after the lower-casing and the dropped root dot every host gets, and the domain itself is
-  not (`example.com` is warned of as undeclared). A host that writes `*` any other way declares nothing, since the manifest may not write it. `docs/site-manifest.md`
+  not (`example.com` is warned of as undeclared), nor is a name under `localhost`. A host that writes `*` any other way declares nothing, since the manifest may not write it. `docs/site-manifest.md`
   says so, where it said `*.acme.dev` matches nothing.
 - `build` keeps a `.gz` or `.br` file that has no plain file beside it, as it keeps a `.tar.gz`, and names it in a warning (`kept as it is, with no
   notes.json beside it`); it left such a file out of the site, where a lone `backup.json.gz` is a file the site means to ship and its plain name was

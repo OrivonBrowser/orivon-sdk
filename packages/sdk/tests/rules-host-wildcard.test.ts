@@ -42,6 +42,8 @@ describe('the host of a pattern', () => {
     expect(specOf('ex*.example.com:443')).toEqual({ kind: 'refused', why: 'star-misplaced', rest: 'example.com' })
     expect(specOf('*.example.*:443')).toEqual({ kind: 'refused', why: 'star-misplaced', rest: '' })
     expect(specOf('*.*:443')).toEqual({ kind: 'refused', why: 'star-misplaced', rest: '' })
+    expect(specOf('*.:443')).toEqual({ kind: 'refused', why: 'star-misplaced', rest: '' })
+    expect(specOf('*..example.com:443')).toEqual({ kind: 'refused', why: 'star-misplaced', rest: '' })
   })
 
   it('is refused over a public suffix, by the whole list with the private section: a suffix of one label, of two, or one a service hands out', () => {
@@ -58,8 +60,15 @@ describe('the host of a pattern', () => {
     expect(specOf('*.127.0.0.1:443')).toEqual({ kind: 'refused', why: 'address', rest: '127.0.0.1' })
     expect(specOf('*.localhost:443')).toEqual({ kind: 'refused', why: 'one-label', rest: 'localhost' })
     expect(specOf('*.internal:443')).toEqual({ kind: 'refused', why: 'one-label', rest: 'internal' })
-    expect(specOf('*.:443')).toEqual({ kind: 'refused', why: 'one-label', rest: '' })
+    expect(specOf('*.test:443')).toEqual({ kind: 'refused', why: 'one-label', rest: 'test' })
     expect(specOf('*:443')).toEqual({ kind: 'any' })
+  })
+})
+
+describe('the host of a pattern, over what is not a name', () => {
+  it('is refused where the domain after `*.` is no name a browser can ask for', () => {
+    expect(specOf('*.-a.example.com:443')).toEqual({ kind: 'refused', why: 'not-a-name', rest: '-a.example.com' })
+    expect(specOf('*.exa mple.com:443')).toEqual({ kind: 'refused', why: 'not-a-name', rest: 'exa mple.com' })
   })
 })
 
@@ -132,7 +141,8 @@ describe('the words of a refused host', () => {
       words.hostStarMisplaced('p', 'a.*.b.c:1', '*.b.c:1'),
       words.hostPublicSuffix('p', '*.co.uk:1', 'co.uk', '*.example.co.uk:1'),
       words.hostAddressAfterStar('p', '*.1.2.3.4:1', '1.2.3.4', '1'),
-      words.hostOneLabelAfterStar('p', '*.lan:1', 'lan')
+      words.hostOneLabelAfterStar('p', '*.lan:1', 'lan'),
+      words.hostNotANameAfterStar('p', '*.-a.b:1', '-a.b')
     ]) {
       expect(what).not.toMatch(/\.$/)
       expect(what).toContain('Orivon refuses the whole manifest')

@@ -47,6 +47,12 @@ describe('what a declared pattern reaches', () => {
     expect(reaches('*example.com:443', 'https://a.example.com/')).toBe(false)
     expect(reaches('**.example.com:443', 'https://a.example.com/')).toBe(false)
     expect(reaches('*.localhost:443', 'https://a.localhost/')).toBe(false)
+    expect(reaches('*.-a.example.com:443', 'https://x.-a.example.com/')).toBe(false)
+  })
+
+  it('is never a name under localhost, which Orivon answers with this computer and never asks DNS for', () => {
+    expect(reaches('*.example.localhost:443', 'https://a.example.localhost/')).toBe(false)
+    expect(reaches('*.example.com:443', 'https://a.localhost/')).toBe(false)
   })
 
   it('leaves what a name\'s pattern and `*` reached as it was', () => {

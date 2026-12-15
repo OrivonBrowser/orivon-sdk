@@ -15,6 +15,7 @@ import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
 import type { Context, EntryContext } from './context.ts'
 import { hostSpecOf, parsePattern } from './host-pattern.ts'
+import type { HostSpec } from './host-pattern.ts'
 
 function keysOf (value: unknown, level: CapabilityLevel, path: string, target: string): Finding[] {
   if (!isFields(value)) return []
@@ -57,13 +58,14 @@ function portWildcards (capabilities: Fields, place: (path: JsonPath) => string)
 const HOST_LISTS: readonly (readonly string[])[] = [['net', 'https', 'connect'], ['net', 'tcp', 'connect'], ['net', 'udp', 'send']]
 
 /** The words for a host that writes `*` where only `*` alone, or `*.` before a domain, may stand, each with what to write instead. */
-function hostRefusal (at: string, pattern: string, parsed: { host: string, port: string }, spec: ReturnType<typeof hostSpecOf>): string | undefined {
+function hostRefusal (at: string, pattern: string, parsed: { host: string, port: string }, spec: HostSpec): string | undefined {
   if (spec.kind !== 'refused') return undefined
   switch (spec.why) {
     case 'star-misplaced': return words.hostStarMisplaced(at, pattern, `*.${spec.rest === '' ? 'example.com' : spec.rest}:${parsed.port}`)
     case 'public-suffix': return words.hostPublicSuffix(at, pattern, spec.rest, `*.example.${spec.rest}:${parsed.port}`)
     case 'address': return words.hostAddressAfterStar(at, pattern, spec.rest, parsed.port)
     case 'one-label': return words.hostOneLabelAfterStar(at, pattern, spec.rest)
+    case 'not-a-name': return words.hostNotANameAfterStar(at, pattern, spec.rest)
   }
 }
 

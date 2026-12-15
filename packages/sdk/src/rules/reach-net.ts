@@ -46,12 +46,12 @@ function portCovers (spec: string, port: number): boolean {
   return range !== null && port >= low && port <= Number(range[2] ?? low)
 }
 
-/** Whether a host the pattern writes covers `host`: `*.example.com` covers `a.example.com` and `a.b.example.com`, never `example.com`. */
+/** Whether a host the pattern writes covers `host`: `*.example.com` covers `a.example.com` and `a.b.example.com`, never `example.com` and never a name under `localhost`. */
 function hostCovers (spec: HostSpec, host: string): boolean {
   switch (spec.kind) {
     case 'any': return true
     case 'name': return spec.host === host
-    case 'sub-domain': return host.length > spec.rest.length + 1 && host.endsWith(`.${spec.rest}`)
+    case 'sub-domain': return host.length > spec.rest.length + 1 && host.endsWith(`.${spec.rest}`) && host !== 'localhost' && !host.endsWith('.localhost')
     case 'refused': return false
   }
 }

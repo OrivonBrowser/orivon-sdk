@@ -38,6 +38,9 @@ export const hostAddressAfterStar = (path: string, pattern: string, address: str
 /** A `*.` over a name of one label or none. */
 export const hostOneLabelAfterStar = (path: string, pattern: string, rest: string): string =>
   `${path} is ${shown(pattern)}, and the name after "*." needs two labels or more, as in "*.example.com", where ${shown(rest)} has fewer: Orivon refuses the whole manifest for it, so name each host in full`
+/** A `*.` over text that is not a domain name, such as a label that starts with a hyphen or holds a space. */
+export const hostNotANameAfterStar = (path: string, pattern: string, rest: string): string =>
+  `${path} is ${shown(pattern)}, and "*." goes before a domain name, which ${shown(rest)} is not: Orivon refuses the whole manifest for it, so write a domain name such as "*.example.com", or name each host in full`
 export const notAFile = (field: string, value: string): string => `${field} names ${shown(value)}, which is not a file in the site folder`
 export const mustBeArray = (path: string, got: unknown): string => `${path} must be an array, got ${shown(got)}`
 export const mustNotBeEmpty = (path: string): string => `${path} must not be empty when present -- omit the field instead`
