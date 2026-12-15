@@ -1,6 +1,7 @@
 // The manifest a project serves: the manifest keys of `orivon.json`, `id`, `name` and `version` from the file or else from
 // `package.json`, the entry page, and the capabilities that detection found merged with the ones the file writes. An Electron
 // app's manifest always holds the permission its start waits for: one that leaves it out is a problem, not a manifest to write.
+import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import type { Manifest } from '@orivon/contracts'
 import { findTarget, loadCompat } from '../compat.ts'
@@ -11,10 +12,12 @@ import { entryOf } from '../electron/app.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { rootShapeRule } from '../integration-shape.ts'
+import { placeOf } from '../json-position.ts'
 import type { Project } from '../project.ts'
 import { capabilitiesRule } from '../rules/capabilities.ts'
 import { declares } from '../rules/reach-net.ts'
 import { apiVersionRule, declarationCountsRule, idRule, nameRule, supportRule, versionRule } from '../rules/root.ts'
+import { MANIFEST_PATH } from '../site.ts'
 import { packageFields } from '../site-project.ts'
 import * as words from '../words.ts'
 
@@ -28,6 +31,15 @@ const DEFAULT_ENTRY = 'index.html'
 
 /** The rules of the manifest's root that read no file of the site: the members the browser's reader holds to a shape. */
 const RULES = [rootShapeRule, apiVersionRule, idRule, nameRule, versionRule, capabilitiesRule, supportRule, declarationCountsRule] as const
+
+/** The text of the file at `path`, undefined where it cannot be read. */
+export function textOfFile (path: string): string | undefined {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return undefined
+  }
+}
 
 /** `detected` and `written` merged: objects member by member, and at a leaf (an array or a scalar) the written value in place of the detected one. */
 function merged (detected: unknown, written: unknown): unknown {
@@ -103,9 +115,11 @@ export function composeManifest (project: Project, detected: Detection): { manif
     capabilities
   } as Manifest
   const target = findTarget(loadCompat(), settings.orivon)
-  const checked = target === undefined ? [] : RULES.flatMap((rule) => rule({ manifest: manifest as unknown as Fields, site: { files: () => [], read: () => undefined }, config: settings, target, entries: [target], definedHere: new Set() }))
+  const place = placeOf(words.PROJECT_FILE, () => project.file === null ? undefined : textOfFile(project.file))
+  const checked = target === undefined ? [] : RULES.flatMap((rule) => rule({ manifest: manifest as unknown as Fields, site: { files: () => [], read: () => undefined }, config: settings, target, entries: [target], definedHere: new Set(), place }))
+  const fileOf = (found: Finding): string => (found.file === MANIFEST_PATH ? words.PROJECT_FILE : found.file)
   const problems = [
-    ...checked.filter((found) => found.level !== 'hint').map((found) => (found.level === 'problem' ? problem(words.PROJECT_FILE, found.what) : warning(words.PROJECT_FILE, found.what))),
+    ...checked.filter((found) => found.level !== 'hint').map((found) => (found.level === 'problem' ? problem(fileOf(found), found.what) : warning(fileOf(found), found.what))),
     ...detected.rows.filter((row) => !covers(capabilities, row)).map((row) => leftOut(project, row))
   ]
   return { manifest, problems }

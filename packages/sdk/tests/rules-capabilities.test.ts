@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadCompat, nameOf } from '../src/compat.ts'
 import type { CapabilityLevel, CompatEntry } from '../src/compat.ts'
 import { hint, problem } from '../src/findings.ts'
+import { placeOf } from '../src/json-position.ts'
 import { rootShapeRule } from '../src/integration-shape.ts'
 import { capabilitiesRule, entryCapabilitiesRule } from '../src/rules/capabilities.ts'
 import { MANIFEST_PATH } from '../src/site.ts'
@@ -91,6 +92,47 @@ describe('capabilitiesRule, against an Orivon that records the keys', () => {
     expect(findings(null)).toEqual([problem(MANIFEST_PATH, words.capabilitiesNotObject(null))])
     expect(capabilitiesRule(withRoot((manifest) => { delete manifest['capabilities'] }))).toEqual([])
     expect(rootShapeRule(withRoot((manifest) => { delete manifest['capabilities'] }))).toEqual([problem(MANIFEST_PATH, words.required('capabilities'))])
+  })
+})
+
+describe('capabilitiesRule, where a listen or a bind takes "*"', () => {
+  /** orivon.json as a person writes it: every list item on a line of its own, so each finding names its own line. */
+  const text = (capabilities: unknown): string => JSON.stringify({ capabilities }, null, 2)
+  const refused = (capabilities: unknown, shown = 'orivon.json'): ReturnType<typeof capabilitiesRule> => {
+    const ctx = withRoot((manifest) => { manifest['capabilities'] = capabilities })
+    return capabilitiesRule({ ...ctx, place: placeOf(shown, () => text(capabilities)) })
+  }
+  const WILD = { net: { tcp: { listen: { local: ['8080', '*'], network: ['*'] } }, udp: { bind: { local: ['*', '6881-6889'] } } } }
+
+  it('refuses each "*" of a listen and a bind, at the line of the file that writes it, naming the key and what to write instead', () => {
+    expect(refused(WILD)).toEqual([
+      problem('orivon.json:8', words.bindPortWildcard('capabilities.net.tcp.listen.local[1]', 'listen')),
+      problem('orivon.json:11', words.bindPortWildcard('capabilities.net.tcp.listen.network[0]', 'listen')),
+      problem('orivon.json:18', words.bindPortWildcard('capabilities.net.udp.bind.local[0]', 'bind'))
+    ])
+    const [first] = refused(WILD)
+    expect(first?.what).toContain('capabilities.net.tcp.listen.local[1] is "*"')
+    expect(first?.what).toContain('"8080" or "6660-6699"')
+  })
+
+  it('takes a port, a range and a list of either, and "*" where a connect or a send takes it', () => {
+    expect(refused({ net: { tcp: { listen: { local: ['1024', '8000-8100'], network: ['9000'] }, connect: ['*:*', 'irc.example.com:*'] }, udp: { bind: { network: ['6881-6889'] }, send: ['*:*'] }, https: { connect: ['*:443'] } } })).toEqual([])
+  })
+
+  it('names the manifest file alone when it has no text a line can be read from', () => {
+    const ctx = withRoot((manifest) => { manifest['capabilities'] = { net: { tcp: { listen: { local: ['*'] } } } } })
+    expect(capabilitiesRule(ctx)).toEqual([problem(MANIFEST_PATH, words.bindPortWildcard('capabilities.net.tcp.listen.local[0]', 'listen'))])
+  })
+
+  it('refuses it against an Orivon synced before the keys were recorded, which checks no key: a listen takes no "*" for any Orivon', () => {
+    const { capabilitiesShape: _recorded, ...unrecorded } = REAL
+    const ctx = withRoot((manifest) => { manifest['capabilities'] = { net: { tcp: { listen: { network: ['*'] } } } } }, {}, { target: unrecorded })
+    expect(capabilitiesRule(ctx)).toEqual([hint(MANIFEST_PATH, words.capabilityKeysNotRecorded(nameOf(unrecorded))), problem(MANIFEST_PATH, words.bindPortWildcard('capabilities.net.tcp.listen.network[0]', 'listen'))])
+  })
+
+  it('leaves a value that is not a list, and a key that holds no scope, to the browser', () => {
+    expect(refused({ net: { tcp: { listen: { local: '*' } }, udp: { bind: 5 } } })).toEqual([])
+    expect(refused({ net: { tcp: { listen: { everywhere: ['*'] } } } })).toEqual([unknown('capabilities.net.tcp.listen.everywhere', levelAt('net', 'tcp', 'listen').keys)])
   })
 })
 

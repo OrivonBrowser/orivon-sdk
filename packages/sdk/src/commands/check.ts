@@ -9,6 +9,7 @@ import { refuseStale } from '../bundle/build-record.ts'
 import { countOf, isFields, problem } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { entryShapeRule, rootShapeRule, typeOf } from '../integration-shape.ts'
+import { placeOf } from '../json-position.ts'
 import { declaredIntegrations, readManifest } from '../manifest-read.ts'
 import { definedBy } from '../rules/codes.ts'
 import { compatRules } from '../rules/compat.ts'
@@ -60,10 +61,20 @@ function codesOf (manifest: Fields, entries: readonly Fields[]): string[] {
   return [...codes].sort()
 }
 
+/** The text of the site's manifest, undefined where there is none or it is not UTF-8. */
+function textOf (site: Site): string | undefined {
+  const bytes = site.read(MANIFEST_PATH)
+  try {
+    return bytes === undefined ? undefined : new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return undefined
+  }
+}
+
 /** Every finding about a manifest that parsed to an object, with what the summary line counts. Pure: the files are read through `site`. */
 export async function checkManifest (input: CheckInput): Promise<CheckResult> {
   const { manifest } = input
-  const ctx: Context = { manifest, site: input.site, config: input.config, ...(input.built === undefined ? {} : { built: input.built }), target: input.target, entries: input.entries, definedHere: definedBy(manifest) }
+  const ctx: Context = { manifest, site: input.site, config: input.config, ...(input.built === undefined ? {} : { built: input.built }), target: input.target, entries: input.entries, definedHere: definedBy(manifest), place: placeOf(MANIFEST_PATH, () => textOf(input.site)) }
   const findings: Finding[] = [...rootShapeRule(ctx), ...ROOT_RULES.flatMap((rule) => rule(ctx)), ...pageRules(ctx)]
   const declared = declaredIntegrations(manifest)
   const seenIds = new Set<string>()

@@ -38,6 +38,7 @@ beforeAll(async () => {
   start('clipboard', runCheck({ 'index.html': sitePage() }, { capabilities: { clipboard: { read: true } } }))
   start('nested', runCheck({ 'index.html': sitePage() }, { capabilities: { net: { https: { connectt: ['api.acme.dev:443'] } } } }))
   start('values', runCheck({ 'index.html': sitePage() }, { capabilities: { fs: { quotaBytes: 'plenty' } } }))
+  start('listen', runCheck({ 'index.html': sitePage() }, { capabilities: { net: { tcp: { listen: { local: ['*'] } } } } }))
   start('scripts', runCheck({ 'index.html': sitePage(scripts, '<button onclick="buy()">Buy</button>') }))
   start('servers', runCheck({ 'index.html': sitePage(fonts, image), ...fetches }))
   start('declared', runCheck({ 'index.html': sitePage(fonts, image), ...fetches }, { capabilities: { net: { https: { connect: ['img.acme.dev:443'] } } } }))
@@ -103,12 +104,13 @@ describe('site-checking.md, the lines it prints', () => {
     for (const [name, pattern] of kinds) expect(text, String(pattern)).toContain(lineOf(name, pattern))
   })
 
-  it('names a key at any level, and reads keys but not values', async () => {
+  it('names a key at any level, and reads keys and one value: a "*" where a listen or a bind takes ports', async () => {
     const text = await page('site-checking')
     expect(lineOf('nested', /capabilities\.net\.https\.connectt is not a key/)).toMatch(/^problem /)
     expect(text).toContain('capabilities.net.https.connectt')
     expect(lines('values').filter((line) => /^problem /.test(line))).toEqual([])
-    expect(text).toContain('`check` reads keys only, not values')
+    expect(lineOf('listen', /^problem \.well-known\/orivon\.json:1: capabilities\.net\.tcp\.listen\.local\[0\] is "\*"/)).toContain('a listen takes a port or a range of ports')
+    expect(text).toContain('`check` reads keys, and no value but a `*` in a listen or a bind')
     expect(text).toContain('`manifest.schema.json` of `@orivon/contracts` checks both')
   })
 

@@ -209,6 +209,16 @@ describe('check run', () => {
     expect(out[0]).toBe(`warning ${MANIFEST_PATH}: ${words.assetUnlisted('extra.txt')}`)
   })
 
+  it('refuses a "*" in a listen or a bind of the site\'s manifest, at the line the file writes it, and exits 1', async () => {
+    const folder = copyOfGood()
+    const file = join(folder, 'site/.well-known/orivon.json')
+    writeFileSync(file, readFileSync(file, 'utf8').replace('"capabilities": {}', '"capabilities": {\n    "net": { "tcp": { "listen": { "local": [\n      "8080",\n      "*"\n    ] } } }\n  }'))
+    const { io, out } = capture(folder)
+    expect(await run(parsed(), io)).toBe(1)
+    expect(out[0]).toBe(`problem ${MANIFEST_PATH}:11: ${words.bindPortWildcard('capabilities.net.tcp.listen.local[1]', 'listen')}`)
+    expect(out.filter((line) => line.startsWith('problem '))).toHaveLength(1)
+  })
+
   it('reads the project folder --config names as the orivon.json inside it, with or without a slash', async () => {
     for (const given of ['good', 'good/']) {
       const { io, out } = capture(FIXTURES)

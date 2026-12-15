@@ -135,6 +135,27 @@ describe('the capabilities', () => {
   })
 })
 
+describe('a listen or a bind that takes "*"', () => {
+  const written = '{\n  "capabilities": {\n    "net": {\n      "tcp": { "listen": { "local": ["8080", "*"] } },\n      "udp": { "bind": { "network": ["*"] } }\n    }\n  }\n}\n'
+
+  it('is a problem about orivon.json at the line that writes it, so that start and build stop with it', () => {
+    expect(composeManifest(projectOf(written), NO_DETECTION).problems).toEqual([
+      problem('orivon.json:4', words.bindPortWildcard('capabilities.net.tcp.listen.local[1]', 'listen')),
+      problem('orivon.json:5', words.bindPortWildcard('capabilities.net.udp.bind.network[0]', 'bind'))
+    ])
+  })
+
+  it('is no problem as a port or a range, and no other finding of the root changes its file', () => {
+    expect(composeManifest(projectOf({ capabilities: { net: { tcp: { listen: { local: ['8080', '6660-6699'] } }, udp: { bind: { network: ['6881-6889'] } } } } }), NO_DETECTION).problems).toEqual([])
+    expect(composeManifest(projectOf({ version: 'one' }), NO_DETECTION).problems).toEqual([problem('orivon.json', words.versionNotSemver('one'))])
+  })
+
+  it('is refused with detectPermissions off as well: the file\'s capabilities are the manifest\'s alone', () => {
+    const off = projectOf({ detectPermissions: false, capabilities: { net: { tcp: { listen: { local: ['*'] } } } } })
+    expect(composeManifest(off, NO_DETECTION).problems).toEqual([problem('orivon.json:1', words.bindPortWildcard('capabilities.net.tcp.listen.local[0]', 'listen'))])
+  })
+})
+
 describe('what is wrong with the result', () => {
   it('is a problem about orivon.json, as the manifest\'s reader says it', () => {
     expect(composeManifest(projectOf({ version: 'one' }), NO_DETECTION).problems).toEqual([problem('orivon.json', words.versionNotSemver('one'))])

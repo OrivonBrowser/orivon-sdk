@@ -158,3 +158,16 @@ export function valueLines (text: string): (path: JsonPath) => number | undefine
   if (stop !== undefined) lines.clear()
   return (path) => lines.get(JSON.stringify(path))
 }
+
+/** `file:line` of the value at `path` of the JSON text `read` gives, read once and at the first use; `file` alone where there is no such text or value. */
+export function placeOf (file: string, read: () => string | undefined): (path: JsonPath) => string {
+  let lineOf: ((path: JsonPath) => number | undefined) | undefined
+  return (path) => {
+    if (lineOf === undefined) {
+      const text = read()
+      lineOf = text === undefined ? () => undefined : valueLines(text)
+    }
+    const line = lineOf(path)
+    return line === undefined ? file : `${file}:${String(line)}`
+  }
+}
