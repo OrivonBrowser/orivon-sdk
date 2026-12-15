@@ -177,15 +177,25 @@ describe('site-manifest.md, the file and its fields', () => {
     for (const phrase of ['`org.uniswap.app` for `app.uniswap.org`', 'as verified', 'marks `name` as claimed', 'below the highest it has installed']) expect(text, phrase).toContain(phrase)
   })
 
-  it('writes a host pattern as `check` reads it: exact or `*`, no sub-glob, a port that is one number, a range or `*`', async () => {
+  it('writes a host pattern as `check` reads it: a name, `*` or `*.` before a domain, a port that is one number, a range or `*`', async () => {
     const text = section(await page('site-manifest'), 'Other servers')
     const server = (address: string) => serverOf(address) as NonNullable<ReturnType<typeof serverOf>>
     expect(declares(['api.acme.dev:443'], server('https://api.acme.dev/x'))).toBe(true)
     expect(declares(['*:*'], server('https://api.acme.dev/x'))).toBe(true)
-    expect(declares(['*.acme.dev:443'], server('https://shop.acme.dev/'))).toBe(false)
+    expect(declares(['*.acme.dev:443'], server('https://cdn.acme.dev/'))).toBe(true)
+    expect(declares(['*.acme.dev:443'], server('https://a.b.acme.dev/'))).toBe(true)
+    expect(declares(['*.acme.dev:443'], server('https://acme.dev/'))).toBe(false)
     expect(declares(['x.acme.dev:8000-8999'], server('https://x.acme.dev:8500/'))).toBe(true)
     expect(declares(['x.acme.dev:*'], server('https://x.acme.dev:8500/'))).toBe(true)
-    for (const phrase of ['A host matches exactly or as `*`, which is any host; `*.acme.dev` matches nothing', 'a range such as `8000-8999`', 'or `*`']) expect(text, phrase).toContain(phrase)
+    for (const phrase of ['`*.acme.dev` matches `cdn.acme.dev` and `a.b.acme.dev`, never `acme.dev`', 'a range such as `8000-8999`', 'or `*`']) expect(text, phrase).toContain(phrase)
+  })
+
+  it('says a `*` anywhere else, and a `*.` before a public suffix, an address or a name of one label, is a problem, and `check` says so', async () => {
+    const text = section(await page('site-manifest'), 'Other servers')
+    const ran = await runCheck({ 'index.html': sitePage() }, { capabilities: { net: { https: { connect: ['*.acme.dev:443', 'a.*.acme.dev:443', '*.co.uk:443', '*.github.io:443', '*.93.184.216.34:443', '*.localhost:443'] } } } })
+    expect(ran.code).toBe(1)
+    expect(ran.out.filter((line) => line.startsWith('problem ')).map((line) => /connect\[(\d)\]/.exec(line)?.[1])).toEqual(['1', '2', '3', '4', '5'])
+    for (const phrase of ['A `*` anywhere else is a problem', '`*.` before a public suffix (`*.co.uk`, `*.github.io`), an address or a name of one label', '`check` names the line and what to write instead']) expect(text, phrase).toContain(phrase)
   })
 })
 

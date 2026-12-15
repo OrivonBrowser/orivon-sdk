@@ -133,6 +133,15 @@ describe('the capabilities', () => {
     const detected = detection({ net: { https: { connect: ['api.example.com:443'] } } }, [row('net.https.connect', 'api.example.com:443')])
     expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*:443'] } } } }), detected).problems).toEqual([])
   })
+
+  it('cover a server a sub-domain wildcard names, which is every name under the domain and never the domain', () => {
+    const rows = [row('net.https.connect', 'rr3.example.com:443', 4), row('net.https.connect', 'example.com:443', 5)]
+    const detected = detection({ net: { https: { connect: ['rr3.example.com:443', 'example.com:443'] } } }, rows)
+    expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*.example.com:443'] } } } }), detected).problems).toEqual([
+      warning('src/App.tsx:5', words.composeNotDeclared('net.https.connect', 'example.com:443'))
+    ])
+    expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*.example.com:8443'] } } } }), detected).problems.map((found) => found.file)).toEqual(['src/App.tsx:4', 'src/App.tsx:5'])
+  })
 })
 
 describe('a listen or a bind that takes "*"', () => {

@@ -633,6 +633,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A server a site's pages or scripts name is declared by a `*.example.com` of `capabilities.net.https.connect` when its name has one label or more
+  before `example.com` (`a.example.com`, `a.b.example.com`), after the lower-casing and the dropped root dot every host gets, and the domain itself is
+  not (`example.com` is warned of as undeclared). A host that writes `*` any other way declares nothing, since the manifest may not write it. `docs/site-manifest.md`
+  says so, where it said `*.acme.dev` matches nothing.
 - `build` keeps a `.gz` or `.br` file that has no plain file beside it, as it keeps a `.tar.gz`, and names it in a warning (`kept as it is, with no
   notes.json beside it`); it left such a file out of the site, where a lone `backup.json.gz` is a file the site means to ship and its plain name was
   never there. A copy beside its plain file (`app.js.gz` beside `app.js`) is left out and counted as before, an Electron app's files are untouched,

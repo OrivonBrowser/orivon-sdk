@@ -1,12 +1,14 @@
 // The servers a site reaches, and whether its manifest declares them. A declared server is a `host:port` pattern of
 // `capabilities.net.https.connect`, matched against the name the page asks for (the contracts' `HttpsCapability`): a name equals the
-// pattern's host after lower-casing and dropping a trailing dot, a host of `*` is any name, and a port is `*`, one port or a range `lo-hi`.
-// A pattern with a `*` beside other characters, such as `*.example.com`, matches nothing.
+// pattern's host after lower-casing and dropping a trailing dot, a host of `*` is any name, `*.example.com` is every name with one label or
+// more before `example.com` and not `example.com` itself, and a port is `*`, one port or a range `lo-hi`. A host that writes `*` any other way
+// matches nothing, since the manifest may not write it (`host-pattern.ts`).
 import { isFields } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import { libraryWrites } from '../framework-addresses.ts'
 import { normalizeHost } from '../synced/canonical-host.ts'
-import { parsePattern } from './host-pattern.ts'
+import { hostSpecOf, parsePattern } from './host-pattern.ts'
+import type { HostSpec } from './host-pattern.ts'
 
 export interface Server {
   /** `host:port`, the way a pattern writes it. */
@@ -44,12 +46,21 @@ function portCovers (spec: string, port: number): boolean {
   return range !== null && port >= low && port <= Number(range[2] ?? low)
 }
 
+/** Whether a host the pattern writes covers `host`: `*.example.com` covers `a.example.com` and `a.b.example.com`, never `example.com`. */
+function hostCovers (spec: HostSpec, host: string): boolean {
+  switch (spec.kind) {
+    case 'any': return true
+    case 'name': return spec.host === host
+    case 'sub-domain': return host.length > spec.rest.length + 1 && host.endsWith(`.${spec.rest}`)
+    case 'refused': return false
+  }
+}
+
 /** Whether `server` is one a pattern of the list names. What is not a string, and what is not a pattern, names nothing. */
 export function declares (patterns: readonly unknown[], server: Server): boolean {
   return patterns.some((pattern) => {
     const parsed = typeof pattern === 'string' ? parsePattern(pattern) : undefined
-    if (parsed === undefined) return false
-    return (parsed.host === '*' || (!parsed.host.includes('*') && parsed.host === server.host)) && portCovers(parsed.port, server.port)
+    return parsed !== undefined && hostCovers(hostSpecOf(parsed.host), normalizeHost(server.host)) && portCovers(parsed.port, server.port)
   })
 }
 
