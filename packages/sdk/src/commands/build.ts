@@ -72,9 +72,9 @@ function readOutput (raw: string, output: string, entry: string): { files: Bundl
 
 /**
  * The files of the output that are staged: all but the source maps, unless `keepSourceMaps` is set (`bundle/source-maps.ts`), with a
- * hint that counts them. An Electron app's own files are the Electron stage's, and stay as they are, but for the maps. The other
- * sites' lose their pre-compressed ones too (`bundle/precompressed.ts`), with a warning that counts those beside their plain file and
- * one that names each with none.
+ * hint that counts them; and, for a site that is no Electron app's, all but the pre-compressed ones (`bundle/precompressed.ts`),
+ * with a warning that counts those beside their plain file and one that names each with none. An Electron app's own files are the
+ * Electron stage's, and stay as they are.
  */
 function shipped (project: Project, output: string, files: readonly BundleFile[]): { files: readonly BundleFile[], findings: Finding[] } {
   const maps = project.settings.keepSourceMaps ? undefined : withoutSourceMaps(files)
