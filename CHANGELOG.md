@@ -8,6 +8,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- A Next.js project is checked before Next.js runs (`nextSettingsMissing`, `packages/sdk/src/adapters/next-check.ts`): `next.config.*` and
+  `package.json` are read, and each setting the SDK's Next.js build still lacks is one problem with the file, the line where it goes when the file
+  shows one, and the line to add. The settings: `withOrivon(...)` around the export (`export default withOrivon(nextConfig)` with
+  `import { withOrivon } from 'orivon-sdk/next'`, or `module.exports` and `require` in CommonJS), `output: 'export'` (in place of another `output`
+  at that one's line), no `cacheComponents: true` or `partialPrefetching: true`, which a static export stops with, and `"orivon-sdk"` in
+  `devDependencies` where the configuration imports `withOrivon` from it and the project neither names nor has it. A configuration the file does not
+  show whole (an export read from another file of the project, an `output` computed or spread in) is not asked for. `withOrivon` sets
+  `images.unoptimized` where the configuration writes a static export and its `images` name no `loader`, `loaderFile` or `unoptimized`, so a page
+  that uses `next/image` exports with no image server; nothing asks for it. The adapter's own findings for a configuration that does not call
+  `withOrivon` or writes no static export say the line to add in the same words.
 - `init` at the root of a workspace (`workspaces` in `package.json`, as a list or as `{ "packages": [...] }`, or a `pnpm-workspace.yaml`)
   that is no project it knows names the package that is an Electron app as the folder to run `init` in, or lists every such package, and
   writes nothing: it said the folder had no framework and asked for `--output`. In a package that names no package manager and holds no lock

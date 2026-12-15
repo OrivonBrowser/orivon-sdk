@@ -171,7 +171,7 @@ describe('site-frameworks.md and site-start.md, Next.js built by its own command
     ]) expect(text, part).toContain(part)
     expect(words.adaptersNoNext).toContain('next is not installed in it')
     expect(words.adaptersNextNotWrapped).toContain("import { withOrivon } from 'orivon-sdk/next'")
-    expect(words.adaptersNextNoExport).toContain("does not set output: 'export'")
+    expect(words.adaptersNextNoExport).toContain("add output: 'export' to the configuration")
     const held = await read('packages/sdk/tests/next-adapter.test.ts')
     for (const part of ["expect(existsSync(join(project.dir, 'out'))).toBe(false)", "distDir: 'site'", 'ends with one finding for a configuration that does not call withOrivon', 'own dev server on this computer alone, at a free port']) expect(held, part).toContain(part)
   })
