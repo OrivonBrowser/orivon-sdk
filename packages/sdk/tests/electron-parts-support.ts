@@ -14,6 +14,8 @@ export interface Bundled extends PartsResult {
   outDir: string
   /** The text of the part's bundle, read from the folder. */
   text (part: 'main' | 'preload'): string
+  /** The text of the bundle of the process `orivon.json` lists as `path`, read from the folder. */
+  processText (path: string): string
 }
 
 /** The parts of `project` bundled into a new folder, as `build` writes them when `minify` is set. */
@@ -22,7 +24,8 @@ export async function partsOf (project: Project, outDir: string = folder(), mini
   const bundle = await ownBundler(project, SHIM)
   try {
     const made = await bundleParts({ project, electron, outDir, bundle, shim: SHIM, ...(minify ? { release: { minify: true } } : {}) })
-    return { ...made, outDir, text: (part) => readFileSync(join(outDir, made.parts?.[part]?.url ?? 'no such part'), 'utf8') }
+    const read = (url: string | undefined): string => readFileSync(join(outDir, url ?? 'no such part'), 'utf8')
+    return { ...made, outDir, text: (part) => read(made.parts?.[part]?.url), processText: (path) => read(made.parts?.processes[path]?.url) }
   } finally {
     await bundle.close()
   }

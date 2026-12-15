@@ -589,6 +589,10 @@ All notable changes to this repository are recorded here. The format follows
   `electron.page` does not list with their own modules, as a plain site's are (`shimModules: 'bundled'`): no boot loads the runtime
   before such a page, and its scripts threw where they asked it for a module. A script that a listed and an unlisted page share is
   bundled once for each.
+- A process an Electron app lists (`electron.processes`) is bundled with what its main process is: the values and aliases the app's own
+  build gives main (read from its config, `harvest.ts`), a member of `globalThis` for each name nothing declares, and a module that throws
+  by name for a package that loads a native addon through `bindings` or `node-gyp-build`, each said at its line. A process that read such
+  a constant failed with no word, and one that loaded an addon failed where main would have been told.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its

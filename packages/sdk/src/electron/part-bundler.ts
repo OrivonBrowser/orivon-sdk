@@ -1,9 +1,10 @@
-// The SDK's bundler as the main process and the preload of an app are bundled with it: over what `bundles.ts` asks, each part is
-// given what the app's own build replaces in it (`harvest.ts`), a member of `globalThis` for each name nothing declares
-// (`free-names.ts`), and a module that throws for each package that loads a native addon (`stand-ins.ts`). The last two are known
-// only from a bundle, so a part that has either is bundled twice the first time, and once from then on, as long as this process
-// lives. A part asked for minified, or with a source map, is read in those bundles as they are written for a developer to read, and
-// written once more as asked. The SDK's own settings win over the app's, and a process of the app is bundled as it is asked.
+// The SDK's bundler as the main process, the preload and each process of an app are bundled with it: over what `bundles.ts` asks,
+// each part is given what the app's own build replaces in it (`harvest.ts`; a process reads what main does, as the config of a
+// process is not read), a member of `globalThis` for each name nothing declares (`free-names.ts`), and a module that throws for each
+// package that loads a native addon (`stand-ins.ts`). The last two are known only from a bundle, so a part that has either is
+// bundled twice the first time, and once from then on, as long as this process lives. A part asked for minified, or with a source
+// map, is read in those bundles as they are written for a developer to read, and written once more as asked. The SDK's own settings
+// win over the app's, and a page is bundled as it is asked.
 import { readFileSync, realpathSync, rmSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import type { OwnBundleInput, OwnBundleResult, OwnBundler } from '../bundle/own-bundler.ts'
@@ -111,8 +112,8 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
   return {
     findings: harvest.findings,
     async bundle (input) {
-      if (input.role !== 'main' && input.role !== 'preload') return inner.bundle(input)
-      const app = harvest[input.role]
+      if (input.role === 'page') return inner.bundle(input)
+      const app = harvest[input.role === 'preload' ? 'preload' : 'main']
       const key = [root, input.role, ...Object.keys(input.entries)].join('\0')
       const known = remembered.get(key) ?? { names: [], loaders: [] }
       // The bundles read for what the part needs are the ones a developer reads: as asked, but not minified and with no map.

@@ -113,6 +113,20 @@ describe.skipIf(!SHIM_BOOTS)('a free name in the main process of an app', () => 
     expect(ran['__started']).toEqual([2, [1, 7], 'undefined'])
   })
 
+  it('is said in a process where its source reads it, and reads undefined there, as in the main process', async () => {
+    const project = projectOf({
+      ...APP,
+      'orivon.json': JSON.stringify({ electron: { main: 'src/main/index.js', page: 'index.html', processes: ['src/worker.js'] } }),
+      'src/worker.js': 'globalThis.__worker = [typeof __MAYBE__, WORKER_STAMP]\n'
+    })
+    const made = await partsOf(project)
+    expect(said(made.findings, 'problem')).toEqual([])
+    expect(said(made.findings, 'warning')).toContainEqual({ file: 'src/worker.js:1', what: words.electronFreeName('WORKER_STAMP') })
+    const text = made.processText('src/worker.js')
+    expect(text).toContain('globalThis.WORKER_STAMP')
+    expect(runBundle(text)['__worker']).toEqual(['undefined', undefined])
+  })
+
   it('is found again in a second build of the same source, which writes the same file', async () => {
     const project = projectOf(APP)
     const first = await partsOf(project)
