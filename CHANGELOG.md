@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `orivon-sdk` exports `orivon`, typed `Orivon`: `import { orivon } from 'orivon-sdk'`. In Orivon it is the browser's own `window.orivon`, the
+  same object, when the module is read after the browser put it in the page, and otherwise an object whose calls reach it when it is there. In any
+  other place each function rejects, or throws where the browser's own answers at once (`orivon.fs.readFileSync`, `orivon.app.onOpenUrl`, and
+  reading `version`), with one sentence that says the page is not running in Orivon and names `isOrivon()`. A bundler leaves it out of a page that
+  imports only `isOrivon`. `@orivon/site` reads `globalThis.orivon` once as it is loaded; the pages that said it touches no global until a function
+  is called say it needs no window.
 - `init` at the root of a workspace (`workspaces` in `package.json`, as a list or as `{ "packages": [...] }`, or a `pnpm-workspace.yaml`)
   that is no project it knows names the package that is an Electron app as the folder to run `init` in, or lists every such package, and
   writes nothing: it said the folder had no framework and asked for `--output`. In a package that names no package manager and holds no lock

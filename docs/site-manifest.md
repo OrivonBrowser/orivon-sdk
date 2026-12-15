@@ -85,10 +85,11 @@ Scripts, style sheets and frames from another server are refused whatever the ma
 
 ## In the page
 
-`@orivon/site` is one plain JavaScript file with no import and no framework. It touches nothing until a function is called, so it can be imported where there is no window: a server-rendering pass, a prerender step, a test. It is not published yet: the `site` template copies it to `site/vendor/orivon-site.js`, and a project with a framework links it from a clone of the SDK, as [the template's README](../templates/site/README.md) says.
+`@orivon/site` is one plain JavaScript file with no import and no framework. It needs no window, so it can be imported where there is none: a server-rendering pass, a prerender step, a test. It is not published yet: the `site` template copies it to `site/vendor/orivon-site.js`, and a project with a framework links it from a clone of the SDK, as [the template's README](../templates/site/README.md) says.
 
 | Export | What it does |
 |---|---|
+| `orivon` | The page's `window.orivon`, typed `Orivon`: the browser's own object in Orivon, and in any other place an object whose functions each say the page is not running in Orivon and name `isOrivon()` |
 | `getOrivon()` | The page's `window.orivon`, or `null`: Orivon gives it to the top frame of a tab only |
 | `isOrivon()` | `true` when the page is open in Orivon, which is when `getOrivon()` finds an object; `false` in any other browser, in a server render, in a test and in the main process of an Electron app |
 | `siteState()` | Which of four things the page is, below |

@@ -320,8 +320,8 @@ describe('site-getting-started.md, the three calls of @orivon/site', () => {
     expect(typeof site.grants.request).toBe('function')
     expect(typeof (globalThis as Record<string, unknown>)['window']).toBe('undefined')
     expect(await site.siteState()).toBe('absent')
-    expect(await read('packages/site/README.md')).toContain('It touches no global until a function is called')
-    expect(await read(PAGE)).toContain('`@orivon/site` is one file of plain JavaScript that touches nothing until a function is called, so it works in a server-rendering pass too.')
+    expect(await read('packages/site/README.md')).toContain('every other global waits until a function is called')
+    expect(await read(PAGE)).toContain('`@orivon/site` is one file of plain JavaScript that needs no window, so it works in a server-rendering pass too.')
   })
 
   it('answers each of the four states the comment lists, and the first three of them are the ones the page describes', async () => {

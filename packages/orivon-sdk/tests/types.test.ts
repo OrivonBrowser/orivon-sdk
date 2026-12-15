@@ -30,6 +30,12 @@ describe('what a project that installed orivon-sdk is told by its compiler', () 
     expect(ok).toBe(true)
   })
 
+  it('types the import of orivon as the Orivon of the contracts, exactly, so a call needs no check first', () => {
+    const { ok, said } = compile('imported')
+    expect(said).toBe('')
+    expect(ok).toBe(true)
+  })
+
   it('types window.orivon from orivon-sdk/globals alone', () => {
     const { ok, said } = compile('globals')
     expect(said).toBe('')
