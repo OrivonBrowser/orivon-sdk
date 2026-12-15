@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the new sentences of the Build pages about a sub-domain wildcard: the Web3sites page's line on the host of a network
+  pattern (`*.example.com` reaches every name under the domain and not the domain, and a `*` anywhere else, or `*.` over a public suffix, an address
+  or a name of one label, is refused: `start` and `build` print the problem at the line of `orivon.json`; the row that held the old sentence is
+  rewritten), its `net.https.connect` row (the images, videos and fonts a page loads come from the hosts listed: the synced page policy builds
+  `img-src`, `media-src` and `font-src` from them, and `check` warns of one whose server they leave out and of none a wildcard names), and Port an
+  app's line on the hosts a server answers with: two new rows, one rewritten.
 - `start`, `build` and `check` take a sub-domain wildcard, `*.example.com`, in `capabilities.net.https.connect`, `net.tcp.connect` and `net.udp.send`
   (any port the list takes), and refuse each other host that writes `*`, as a problem at the line of `orivon.json` (or of the site's manifest) that names
   the key, the pattern and what to write instead: a `*` anywhere but the whole first label, once (`a.*.example.com`, `*example.com`, `**.example.com`),
@@ -1746,3 +1752,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 2bbede96a
 - Synced the documentation pages the conformance tests read from the docs checkout at 9790a124e
 - Synced the documentation pages the conformance tests read from the docs checkout at b4b2bfaee
+- Synced the documentation pages the conformance tests read from the docs checkout at 4397c6e2f

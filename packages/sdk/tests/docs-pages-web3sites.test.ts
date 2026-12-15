@@ -11,6 +11,7 @@ import { warning } from '../src/findings.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { atPath, brokenLinks, builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fits, lineOf, manifestKeys, reportMemberRows, schemaIssues, supportData, tableFromData, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
 import { builtCopy, projectFile } from './build-support.ts'
+import { directivesOfReach, mediaLeftOut, problemsOfHosts } from './docs-pages-hosts.ts'
 import { importBuilt } from './own-bundler-support.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
@@ -200,6 +201,12 @@ describe('the thirteen permissions', () => {
     expect(hidden.warnings).toMatchObject([{ kind: 'host', file: 'main.js', line: 2 }])
   })
 
+  holds(`${rowAt(table, https)} net.https.connect: the images, videos and fonts a page loads come from the hosts listed: the page's policy builds img-src, media-src and font-src from them, and check warns of one whose server they leave out, and of none that a sub-domain wildcard names`, () => {
+    expect(directivesOfReach()).toEqual(['img-src', 'media-src', 'font-src'])
+    expect(mediaLeftOut()).toEqual(['fonts.example.net:443', 'img.example.com:443', 'rr3.example.com:443'])
+    expect([mediaLeftOut('*.example.com:443'), mediaLeftOut('*.example.com:443', 'fonts.example.net:443')]).toEqual([['fonts.example.net:443'], []])
+  })
+
   const tcp = table.rows.findIndex((row) => code(row[0]) === 'net.tcp.connect')
   holds(`${rowAt(table, tcp)} net.tcp.connect: net.fetch of an http address declares its host and port, 80 where the address names none`, async () => {
     const found = await detected(plainSite("import { net } from 'electron'\nawait net.fetch('http://updates.example.org/check')\nawait net.fetch('http://updates.example.org:8080/check')\n"))
@@ -223,8 +230,10 @@ describe('a network pattern', () => {
   const connect = (...patterns: string[]): Record<string, unknown> => ({ net: { https: { connect: patterns } } })
   const listen = (reach: string, ...ports: string[]): Record<string, unknown> => ({ net: { tcp: { listen: { [reach]: ports } } } })
 
-  holds(`${at(span('*.example.com'))} the host is a name, an address or *, and the manifest schema takes each`, () => {
-    expect(issues(connect('api.example.com:443', '93.184.216.34:443', '*:443'))).toEqual([])
+  holds(`${at(span('*.example.com'))} the host is a name, an address, * or *. before a domain, and the manifest schema takes each; a * anywhere else, and *. before a public suffix, an address or a name of one label, are problems of build and start, at the line of orivon.json`, async () => {
+    expect(issues(connect('api.example.com:443', '93.184.216.34:443', '*:443', '*.example.com:443', '*.a.b.example.com:*'))).toEqual([])
+    const refused = ['a.*.example.com:443', '*example.com:443', '**.example.com:443', '*.co.uk:443', '*.github.io:443', '*.93.184.216.34:443', '*.localhost:443']
+    expect(await problemsOfHosts(['*.example.com:443', ...refused])).toEqual(Array(2).fill(refused.map((_, index) => `${String(index + 6)} ${String(index + 1)}`)))
   })
 
   holds(`${at(span('6660-6699'))} the port is one number, a range, or *, and the manifest schema takes each`, () => {
