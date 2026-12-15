@@ -8,8 +8,9 @@
 // when it runs. The files the app reads by path (`electron.files`) are packed as `build` packs them and named in the boot's config;
 // the index, the parts and what a bundle needs beside it (`sqlite3.wasm`) stay in the folder and are answered from there. An edit of
 // a file a bundle was made from bundles the parts again, an edit of a listed file packs the files again, and either reloads the open
-// pages; any other edit is the dev server's, whose own hot reload goes on. The pages are the dev server's, so `electron.build` runs
-// only where a part `orivon.json` names is not there yet, as a file that build writes: once, before anything is bundled.
+// pages; any other edit is the dev server's, whose own hot reload goes on.
+// The pages are the dev server's, so `electron.build` runs only where a part `orivon.json` names is not there yet, as a file that
+// build writes: once, before anything is bundled.
 import { spawnSync } from 'node:child_process'
 import { readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
