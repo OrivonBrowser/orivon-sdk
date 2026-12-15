@@ -114,13 +114,14 @@ export async function compilerIssues (dir: string, file: string, text: string): 
 
 /**
  * What the compiler says about `code` as a module in which the names a page's examples leave to the reader are declared and `orivon` is
- * the contracts' `Orivon`, or, with `packageGlobals`, whatever the `orivon-sdk` package declares for it. Each declaration ends with `;`,
- * so code that starts with `{` is a block of its own and never the body of the declaration before it.
+ * the contracts' `Orivon`, or, with `imported`, as the examples write it: `orivon` is what `code` imports from `orivon-sdk`, whose own
+ * types answer, and the global is whatever that package declares. Each declaration ends with `;`, so code that starts with `{` is a block
+ * of its own and never the body of the declaration before it.
  */
-export async function snippetIssues (code: string, options: { packageGlobals?: boolean } = {}): Promise<string[]> {
+export async function snippetIssues (code: string, options: { imported?: boolean } = {}): Promise<string[]> {
   const ts: Typescript = (await import('typescript')).default
   const contracts = join(REPO_ROOT, 'packages/contracts/src/index.ts')
-  const head = options.packageGlobals === true ? [`/// <reference path="${orivonSdkFile('./globals')}" />`, 'export {};'] : [`import type { Orivon } from '${contracts}';`, 'declare const orivon: Orivon;']
+  const head = options.imported === true ? ['export {};'] : [`import type { Orivon } from '${contracts}';`, 'declare const orivon: Orivon;']
   const prelude = [
     ...head,
     'declare const cid: string;',

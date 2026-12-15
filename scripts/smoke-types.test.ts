@@ -41,34 +41,35 @@ async function compiled (named: 'types' | 'reference' | 'nothing'): Promise<{ st
   return { status: ran.status, said: `${ran.stdout}${ran.stderr}`.trim() }
 }
 
-describe('the global orivon in a framework template, as the smoke checks it', () => {
-  it('takes the first example of the Orivon functions page that calls orivon', async () => {
+describe('orivon in a framework template, as the smoke checks it', () => {
+  it('takes the first example of the Orivon functions page that calls orivon, its import first', async () => {
     const example = await orivonExample()
+    expect(example).toMatch(/^import \{ orivon \} from 'orivon-sdk'\n\n/)
     expect(example).toContain("await orivon.fetch('docs.orivonstack.eth')")
-    expect(example).not.toMatch(/^import /m)
   })
 
-  it('puts the example in the page component of each framework, with nothing imported, its free names as parameters and what it declares returned', () => {
-    const code = "const page = await orivon.fetch(`ipfs://${cid}/x`)\nconsole.log(page)\n"
+  it('puts the example in the page component of each framework, its import at the top of the file, its free names as parameters and what it declares returned', () => {
+    const code = "import { orivon } from 'orivon-sdk'\n\nconst page = await orivon.fetch(`ipfs://${cid}/x`)\nconsole.log(page)\n"
     const react = inComponent('react', code)
+    expect(react).toMatch(/^\/\/ [^\n]*\nimport \{ orivon \} from 'orivon-sdk'\n\nexport default function App\(\) \{/)
     expect(react).toContain('export default function App() {')
     expect(react).toContain('  async function example(cid: string) {\n    const page = await orivon.fetch(`ipfs://${cid}/x`)\n    console.log(page)\n    return [page]\n  }')
     expect(react).toContain("return <button onClick={() => { void example('bafkqaaa') }}>Run</button>")
-    expect(inComponent('next', code)).toMatch(/^'use client'\n\n\/\/ [^\n]*\nexport default function Page\(\) \{/)
+    expect(inComponent('next', code)).toMatch(/^'use client'\n\n\/\/ [^\n]*\nimport \{ orivon \} from 'orivon-sdk'\n\nexport default function Page\(\) \{/)
     const vue = inComponent('vue', code)
-    expect(vue).toContain('<script setup lang="ts">\nasync function example(cid: string) {')
+    expect(vue).toContain("<script setup lang=\"ts\">\nimport { orivon } from 'orivon-sdk'\n\nasync function example(cid: string) {")
     expect(vue).toContain(`<button @click="example('bafkqaaa')">Run</button>`)
     const svelte = inComponent('svelte', code)
-    expect(svelte).toContain('<script lang="ts">\n  async function example(cid: string) {')
+    expect(svelte).toContain("<script lang=\"ts\">\n  import { orivon } from 'orivon-sdk'\n\n  async function example(cid: string) {")
     expect(svelte).toContain(`<button onclick={() => example('bafkqaaa')}>Run</button>`)
-    for (const text of [react, vue, svelte]) expect(text).not.toMatch(/^\s*import /m)
+    for (const text of [react, vue, svelte]) expect(text.split('example(')[1]).not.toContain('import ')
   })
 
-  it('gives the stand-in orivon-sdk/globals and orivon-sdk/types/electron as the published package has them, which type orivon and electron where a project names them as the templates do, under the settings of Next.js', async () => {
+  it('gives the stand-in orivon-sdk, orivon-sdk/globals and orivon-sdk/types/electron as the published package has them: the import types orivon in a project that names nothing, and electron is typed where a project names it as the templates do, under the settings of Next.js', async () => {
     expect(TEMPLATE_TYPES).toEqual(['orivon-sdk/globals', 'orivon-sdk/types/electron'])
     const bare = await compiled('nothing')
     expect(bare.status).not.toBe(0)
-    expect(bare.said).toContain("Cannot find name 'orivon'")
+    expect(bare.said).not.toContain("'orivon'")
     expect(bare.said).toContain("Cannot find module 'electron'")
     expect(await compiled('types')).toEqual({ status: 0, said: '' })
     expect(await compiled('reference')).toEqual({ status: 0, said: '' })

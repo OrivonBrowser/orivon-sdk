@@ -147,7 +147,7 @@ A folder that holds no framework, no pages and no `build` script gets a new proj
 
 ## What your page imports
 
-`@orivon/site` is one file of plain JavaScript that touches nothing until a function is called, so it works in a server-rendering pass too. A page starts with three calls:
+`@orivon/site` is one file of plain JavaScript that needs no window, so it works in a server-rendering pass too. A page starts with three calls:
 
 ```js
 import { siteState, grants, explain } from '@orivon/site'

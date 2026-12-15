@@ -1,6 +1,7 @@
 // @orivon/site 0.0.0 (MIT): what a Web3site's page imports to work with window.orivon.
-// One plain file with no imports and no build step, so a site may copy it. It touches no global until a function is called,
-// which makes it safe to import where there is no window: server rendering, a prerender step, a unit test.
+// One plain file with no imports and no build step, so a site may copy it. It needs no window, which makes it safe to import where there
+// is none (server rendering, a prerender step, a unit test): the only global it reads when it is loaded is `globalThis.orivon`, for the
+// export `orivon`, and every other global waits until a function is called.
 
 /** @typedef {import('@orivon/contracts').Orivon} Orivon */
 /** @typedef {import('@orivon/contracts').Grant} Grant */
@@ -307,3 +308,77 @@ export function onOpenUrl (listener) {
   stopBrowser ??= registerWithBrowser()
   return () => { linkListeners.delete(entry) }
 }
+
+// The objects of `orivon` and the functions each holds, as `@orivon/contracts` declares them; tests/orivon-export.test.ts holds this list to its types.
+const OBJECTS = {
+  app: ['manifest', 'grants', 'requestGrant', 'onOpenUrl', 'requestSchemeHandler', 'isSchemeHandler', 'clientId'],
+  net: ['connect', 'connectSecure', 'listen', 'listenSecure', 'udpBind', 'lookup'],
+  fs: ['readFile', 'writeFile', 'readFileSync', 'open', 'mkdir', 'readdir', 'stat', 'rm', 'rename', 'userSelected'],
+  id: ['publicKey', 'sign', 'requestIdentity'],
+  web: ['openContext', 'setEmbedScript'],
+  secrets: ['available', 'encrypt', 'decrypt'],
+  trust: ['websiteScore', 'mark'],
+  integrations: ['installed', 'install']
+}
+/** The functions of `orivon` itself. */
+const FUNCTIONS = ['use', 'pay', 'fetch', 'getStandards', 'resolve', 'askCrypto', 'askAddress', 'askAddresses']
+/** The functions that answer at once, where the others return a promise: outside Orivon they throw, and the others reject. */
+const AT_ONCE = new Set(['app.onOpenUrl', 'fs.readFileSync'])
+
+/**
+ * The member at `path` of the browser's object when it is there by now, and otherwise the failure: a page that read the module before the
+ * browser put `orivon` in it still reaches the browser, and a page outside Orivon is told in one sentence.
+ * @param {string[]} path
+ * @returns {(...args: unknown[]) => unknown}
+ */
+function member (path) {
+  const last = /** @type {string} */ (path.at(-1))
+  return (...args) => {
+    const here = getOrivon()
+    if (here !== null) {
+      const holder = /** @type {Record<string, unknown>} */ (path.slice(0, -1).reduce((object, step) => /** @type {Record<string, unknown>} */ (object)[step], /** @type {unknown} */ (here)))
+      return Reflect.apply(/** @type {Function} */ (holder[last]), holder, args)
+    }
+    const error = absent(path)
+    if (AT_ONCE.has(path.join('.'))) throw error
+    return Promise.reject(error)
+  }
+}
+
+/** @param {string[]} path @returns {Error} what a member of `orivon` fails with in a page that is not in Orivon */
+function absent (path) {
+  return new Error(`orivon.${path.join('.')} needs Orivon, and this page is not running in it: isOrivon() tells whether it is.`)
+}
+
+/** @returns {Orivon} an object with the members `orivon` has, none of which can do anything: each says the page is not running in Orivon */
+function standIn () {
+  const stand = /** @type {Record<string, unknown>} */ ({})
+  for (const name of FUNCTIONS) stand[name] = member([name])
+  for (const [object, names] of Object.entries(OBJECTS)) {
+    stand[object] = Object.fromEntries(names.map((name) => [name, member([object, name])]))
+  }
+  stand['site'] = stand['app']
+  Object.defineProperty(stand, 'version', {
+    get () {
+      const here = getOrivon()
+      if (here === null) throw absent(['version'])
+      return here.version
+    }
+  })
+  return /** @type {Orivon} */ (/** @type {unknown} */ (stand))
+}
+
+/** @returns {Orivon} the browser's object when it is in the page as the module is read, and otherwise the stand-in */
+function orivonOrStandIn () {
+  return getOrivon() ?? standIn()
+}
+
+/**
+ * The `orivon` of this page: `window.orivon` itself, when Orivon has put it there before this module is read, which it does before the
+ * page's own scripts run; `orivon.site === orivon.app` and every other identity is the browser's. In any other place, in another browser, a
+ * server render, a test with no fake, the main process of an Electron app, it is an object with the same members: each function rejects
+ * (a function that answers at once throws) with one sentence that says the page is not running in Orivon and names `isOrivon()`, and `version`
+ * throws it. A module read before Orivon put its object in the page gives the page that object's answer at each call instead.
+ * @type {Orivon}
+ */
+export const orivon = /* @__PURE__ */ orivonOrStandIn()

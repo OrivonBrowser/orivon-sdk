@@ -1,11 +1,13 @@
 // docs/build/orivon-functions.mdx held to the SDK: the six functions are members of the `Orivon` type the SDK builds against,
 // each block of code type-checks against it, the record and address shapes are interfaces, and the codes the page names are standards.
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import type { Fence } from '../../../scripts/docs-page-extract.ts'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
-import { brokenLinks, interfaceMembers, officialCodes, schemaIssues, snippetIssues } from './docs-pages-checks.ts'
+import { brokenLinks, interfaceMembers, lineOf, officialCodes, orivonSdkExports, orivonSdkFile, schemaIssues, snippetIssues } from './docs-pages-checks.ts'
 import { at, detected, fails, holds, pageOf, plainSite, projectOf, rowAt, writeFolder } from './docs-pages-support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { loadProject } from '../src/project.ts'
@@ -49,10 +51,27 @@ describe('the six functions', () => {
     })
   }
 
-  // The page's examples call the global unguarded: orivon-sdk's types declare it in `OrivonPresence`, so it is `Orivon`, not `Orivon | undefined`.
-  holds(`${at(table)} orivon-sdk brings the types: with them every example of the page type-checks as written, \`orivon\` always there`, async () => {
-    const sections = [...bySection.values()].map((blocks) => `{\n${sectionCode(blocks)}\n}`)
-    expect(await snippetIssues(sections.join('\n'), { packageGlobals: true })).toEqual([])
+  // The examples import `orivon` from orivon-sdk, whose types make it `Orivon`: the global, which is `undefined` in any other browser, is not read.
+  const intro = lineOf('orivon-functions', /^Import `orivon` from orivon-sdk/)
+  holds(`${at(table)} orivon-sdk brings the types: every example that calls orivon starts by importing it from orivon-sdk, and with that import the examples of the page type-check as written`, async () => {
+    const callers = [...bySection.values()].filter((blocks) => blocks.some((block) => /\borivon\./.test(block.body)))
+    expect(callers.map((blocks) => blocks[0]?.headingId)).toEqual(Object.keys(CALLS).map((name) => name.toLowerCase()))
+    for (const blocks of callers) expect(blocks[0]?.body, String(blocks[0]?.headingId)).toMatch(/^import \{ orivon \} from 'orivon-sdk'$/m)
+    const imports = new Set<string>()
+    const bodies = [...bySection.values()].map((blocks) => `{\n${blocks.map((block) => block.body.replace(/^import .*\n+/gm, (line) => (imports.add(line.trim()), ''))).join('\n\n')}\n}`)
+    expect(await snippetIssues([...imports, ...bodies].join('\n'), { imported: true })).toEqual([])
+  })
+
+  holds(`${intro} outside Orivon each of the six functions rejects, and its message names isOrivon()`, async () => {
+    const { orivon } = await orivonSdkExports() as { orivon: Record<string, () => Promise<unknown>> }
+    for (const name of Object.keys(CALLS)) await expect((orivon[name] as () => Promise<unknown>)(), name).rejects.toThrow(/isOrivon\(\)/)
+  })
+
+  holds(`${intro} the browser gives every page window.orivon, and the import is that object: a page with no build step and one with a build read the same orivon`, () => {
+    const entry = pathToFileURL(orivonSdkFile('.')).href
+    const code = `globalThis.window = globalThis; globalThis.orivon = { version: 0 }; const { orivon } = await import(${JSON.stringify(entry)}); console.log(orivon === window.orivon)`
+    const ran = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' })
+    expect(ran.stdout.trim(), ran.stderr).toBe('true')
   })
 })
 

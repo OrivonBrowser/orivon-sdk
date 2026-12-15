@@ -17,8 +17,8 @@ In this repository today the package is not published. Its dependencies are `@or
 | Specifier | What it is |
 |---|---|
 | `orivon-sdk` (the command) | `npx orivon-sdk <command>` runs the command line of [`@orivon/sdk`](../sdk/README.md): `bin/orivon-sdk.js` loads that package's executable, so the check for an old Node and every command are the same ones. `--version` and `--help` say `orivon-sdk` |
-| `import ... from 'orivon-sdk'` | Everything [`@orivon/site`](../site/README.md) exports, `isOrivon()` among it. It touches no global until a function is called, so it can be imported in Node, in a server render and in the main process of an Electron app, where `isOrivon()` answers `false` |
-| `orivon-sdk/globals` | Types only: `window.orivon` (with `fetch`, `resolve`, `askCrypto`, `askAddress`, `askAddresses` and `getStandards`), `window.orivonIntegration` and the global `orivon`, as the contracts declare them, except that `orivon`, bare, on `window` or on `globalThis`, is typed as always there, as the pages write it: where the code also runs outside Orivon, `isOrivon()` tells. `import ... from 'orivon-sdk'` brings them too, so installing the package is all a project does to have `window.orivon` typed. A project `init` writes in TypeScript names it already: in `types` of `tsconfig.json` for React, Vue and Svelte, in `orivon-env.d.ts` for Next.js |
+| `import ... from 'orivon-sdk'` | Everything [`@orivon/site`](../site/README.md) exports: `orivon`, the page's `window.orivon` typed as the contracts type it, and `isOrivon()` among the rest. It needs no window, so it can be imported in Node, in a server render and in the main process of an Electron app, where `isOrivon()` answers `false` |
+| `orivon-sdk/globals` | Types only: `window.orivon` (with `fetch`, `resolve`, `askCrypto`, `askAddress`, `askAddresses` and `getStandards`), `window.orivonIntegration` and the global `orivon`, as the contracts declare them, each possibly `undefined`, since in any other browser it is: a page that calls `orivon` with no check imports it from `orivon-sdk`. `import ... from 'orivon-sdk'` brings the types too, so installing the package is all a project does to have `window.orivon` typed. A project `init` writes in TypeScript names it already: in `types` of `tsconfig.json` for React, Vue and Svelte, in `orivon-env.d.ts` for Next.js |
 | `orivon-sdk/types/electron` | An ambient `declare module 'electron'` for a project that does not install Electron, below |
 | `orivon-sdk/vite` | `orivon()`, the Vite plugin: `plugins: [orivon()]` in `vite.config` sends every Node built-in and `electron` a page imports to the shim's modules, in a Vite you run yourself. `orivon-sdk start` and `build` add the same plugin to a Vite project that has none of that name. Re-exported from `@orivon/sdk` without a copy |
 | `orivon-sdk/next` | `withOrivon()`: `export default withOrivon(nextConfig)` in `next.config` sends every Node built-in and `electron` a page imports to the shim's modules, under Turbopack and under webpack, and leaves every setting you wrote. `orivon-sdk start` and `build` run the project's own Next.js, and stop on a configuration that does not call it. Re-exported from `@orivon/sdk` without a copy |
@@ -29,15 +29,27 @@ In this repository today the package is not published. Its dependencies are `@or
 ## The import
 
 ```js
-import { isOrivon, getOrivon } from 'orivon-sdk'
+import { orivon, isOrivon } from 'orivon-sdk'
 
-if (!isOrivon()) {
-  // A desktop app, a website, a server render: the code that needs Orivon stays out of this path
+if (isOrivon()) {
+  const page = await orivon.fetch('docs.orivonstack.eth')
 }
 ```
 
+`orivon` is `window.orivon`: in Orivon the same object, typed as `Orivon`, with no check needed before a call. In any other place, a desktop app, a
+website, a frame, a server render, a test with no fake, it is an object with the same members, and each function rejects, or throws where the browser's own
+answers at once, with one sentence that says the page is not running in Orivon and names `isOrivon()`. A module that was read before the browser put its
+object in the page still reaches it: each call looks again. A page with no build step has `window.orivon` alone, which the browser gives every page. The
+global `orivon`, bare or on `window`, is typed as possibly `undefined`, because in any other browser it is.
+
+A bundler leaves the stand-in out of a page that imports only `isOrivon`: the call that makes `orivon` is marked as having no effect, so nothing of it
+stays. Measured with esbuild 0.28 and rolldown 1.2, which Vite 8 runs; `tests/import.test.ts` holds it for esbuild.
+
 `isOrivon()` is `getOrivon() !== null`: `true` when `window.orivon` is there, `false` in any other browser, in a frame, in a test, in Node and in the main
-process of an Electron app. The rest of the page library is described in [`@orivon/site`](../site/README.md).
+process of an Electron app. `getOrivon()` is the same object or `null`. The rest of the page library is described in [`@orivon/site`](../site/README.md).
+
+The Vite, webpack and esbuild plugins are also named `orivon`: `import { orivon } from 'orivon-sdk/vite'` is the plugin of a build configuration, and
+`import { orivon } from 'orivon-sdk'` is the page's object. A file that needs both renames one.
 
 ## The types of `electron`
 

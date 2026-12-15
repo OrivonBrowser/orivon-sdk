@@ -24,6 +24,12 @@ All notable changes to this repository are recorded here. The format follows
   `https:` host it names, and an address of the site's own stays no row; where one `return` does not fold, `start` and `build` warn at the line of
   the `fetch` that the host is not in the code, as for a `net.connect` whose host the person types in. A call of a function the file does not
   declare, or one it assigns again, is left unread and unwarned, as a `fetch` of a variable is.
+- `orivon-sdk` exports `orivon`, typed `Orivon`: `import { orivon } from 'orivon-sdk'`. In Orivon it is the browser's own `window.orivon`, the
+  same object, when the module is read after the browser put it in the page, and otherwise an object whose calls reach it when it is there. In any
+  other place each function rejects, or throws where the browser's own answers at once (`orivon.fs.readFileSync`, `orivon.app.onOpenUrl`, and
+  reading `version`), with one sentence that says the page is not running in Orivon and names `isOrivon()`. A bundler leaves it out of a page that
+  imports only `isOrivon`. `@orivon/site` reads `globalThis.orivon` once as it is loaded; the pages that said it touches no global until a function
+  is called say it needs no window.
 - `init` at the root of a workspace (`workspaces` in `package.json`, as a list or as `{ "packages": [...] }`, or a `pnpm-workspace.yaml`)
   that is no project it knows names the package that is an Electron app as the folder to run `init` in, or lists every such package, and
   writes nothing: it said the folder had no framework and asked for `--output`. In a package that names no package manager and holds no lock
@@ -635,6 +641,15 @@ All notable changes to this repository are recorded here. The format follows
   `init --desktop` made: the Web3site's page starts the script the project's own build wrote, the file the desktop app loads, and no second
   script is made of it, since it asks for each Node module by name when it runs (`vite-desktop.ts`). It expected a second script, which `build`
   stopped making once a script whose only uses are the page's own functions is left as built.
+- In a project that installs `orivon-sdk`, the global `orivon`, bare or on `window` or `globalThis`, is typed possibly `undefined`, as the contracts
+  declare it, since it is `undefined` in any other browser: a call needs a check first, or the import `import { orivon } from 'orivon-sdk'`, which is
+  typed `Orivon`. The framework templates still name `orivon-sdk/globals`, which types `window.orivon` in a file that imports nothing.
+- Detection reads `orivon` imported from `orivon-sdk` or `@orivon/site` (by name, renamed, or through the namespace) as the page's `orivon`:
+  `import { orivon } from 'orivon-sdk'` and `orivon.fetch(...)` add the `fetch` permission, as the global does. An `orivon` another package exports is
+  not read.
+- The Orivon functions page says to import `orivon` from orivon-sdk, that the browser also gives every page `window.orivon` for a page with no build
+  step, and that outside Orivon each function rejects with a message that names `isOrivon()`, and each example that calls `orivon.` starts with the
+  import. The framework templates' smoke puts the first example in the page component with its import at the top of the file.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its
@@ -728,10 +743,6 @@ All notable changes to this repository are recorded here. The format follows
   data-orivon-rel="preload|modulepreload" ...>`, when the shim's boot reads `data-orivon-rel`: such a boot puts each link back once its gate has
   passed, so a page that waits for the person's answer fetches nothing it does not use, and the browser has no unused preload to warn about. With
   a boot that does not, the links are written as before (`fetchLinksFor`, `electron/page-hold.ts`).
-- In a project that installs `orivon-sdk`, the global `orivon` is typed `Orivon`, not `Orivon | undefined`, bare, on `window` and on
-  `globalThis`, so the examples of the Orivon functions page type-check as written. `@orivon/contracts` gains the empty interface
-  `OrivonPresence`, which `orivon-sdk/globals` fills; a program that imports only `@orivon/contracts` still reads `orivon` as possibly
-  `undefined`. At run time `orivon` is still absent outside Orivon: `isOrivon()` tells.
 - The template `component-rust` carries the synced world (`wit/orivon-integration.wit`): `integration` now imports `answer` (`prove`,
   `unavailable`), a call's context carries `proof`, `partition` and `site-id`, `uses` has `call-with`, and two worlds add `forgetting` and
   `clearing`. Its site's bundle hash is unchanged.
@@ -1682,3 +1693,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 0a050714e
 - Synced the documentation pages the conformance tests read from the docs checkout at 36d69f524
 - Synced the documentation pages the conformance tests read from the docs checkout at 1dba19f02
+- Synced the documentation pages the conformance tests read from the docs checkout at efd0c9f29

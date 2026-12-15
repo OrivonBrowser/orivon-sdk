@@ -4,8 +4,8 @@
 // same packages build the same bytes), then `build`, `check` and `pack`, whose CID the template freezes. Then the page's first
 // example, as the synced page holds it for the template's framework and language, goes into the page file: the framework's own
 // type check reads it, `build` builds it, and detection finds the server it starts. Before it, in a template written in TypeScript,
-// the first example of the Orivon functions page goes there with no import, and the type check must read `orivon` as orivon-sdk
-// types it (`smoke-types.ts`). A template whose build id
+// the first example of the Orivon functions page goes there as the page writes it, with its import, and the type check must read
+// `orivon` as orivon-sdk types it (`smoke-types.ts`). A template whose build id
 // is the commit (Next.js) gets one first, the same one every time. A template that holds a desktop shell (`desktop/`) then
 // takes it, with the first example still its page: `init --desktop` in the project just built, then `build`, `check` and `pack`
 // again. The page must be one build in both places, and the site must still declare the port the example listens on. Nothing

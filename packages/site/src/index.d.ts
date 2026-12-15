@@ -41,6 +41,12 @@ export interface Explained {
   readonly words: string
 }
 
+/**
+ * The `orivon` of this page: the browser's own `window.orivon` in Orivon, and the same shape in any other place, where each function rejects
+ * (one that answers at once throws) with a sentence that says the page is not running in Orivon and names `isOrivon()`.
+ */
+export const orivon: Orivon
+
 /** The `window.orivon` the browser gave this page, or null. */
 export function getOrivon (): Orivon | null
 

@@ -2,8 +2,9 @@
 
 What a Web3site's page imports to work with `window.orivon`, whatever it is built with. MIT-licensed, taken into a developer's own project:
 
-- **`src/index.js`**: one plain JavaScript file with no imports, no framework and no build step. It touches no global until a function is called, so it can be
-  imported where there is no window (server rendering, a prerender step, a unit test), where every function answers as a browser without Orivon would.
+- **`src/index.js`**: one plain JavaScript file with no imports, no framework and no build step. It needs no window, and the only global it reads as it is
+  loaded is `globalThis.orivon`, for the export `orivon`; every other global waits until a function is called. So it can be imported where there is
+  no window (server rendering, a prerender step, a unit test), where every function answers as a browser without Orivon would.
 - **`src/testing/`**: a fake `window.orivon` for unit tests, in the state a test picks.
 - **`gate/`**: the files a built Web3site carries so that a visitor outside Orivon sees a page that says what the site needs, in place of one that cannot run. See below.
 
@@ -21,6 +22,7 @@ const granted = await grants.request({ capability: 'fs' }) // may prompt, then r
 
 | Export | What it does |
 |---|---|
+| `orivon` | The page's `window.orivon`, the same object, when Orivon has put it in the page as the module is loaded, which is before the page's own scripts run. In any other place, another browser, a server render, a test with no fake, the main process of an Electron app, it is an object with the same members and the same types, and each function rejects, or throws where the browser's own answers at once (`orivon.fs.readFileSync`, `orivon.app.onOpenUrl`, and reading `version`), with one sentence that says the page is not running in Orivon and names `isOrivon()`. A module loaded before Orivon put its object in the page still reaches it: each call looks again. A bundler leaves it out of a page that imports only `isOrivon`: it marks the call that makes it as having no effect. |
 | `getOrivon()` | The page's `window.orivon`, or `null`. Orivon gives it to the top frame of a tab only, so `null` in a frame is normal, and so it is in a Worker the page starts: call from the page and post the result. |
 | `isOrivon()` | `true` when the page is open in Orivon, which is when `getOrivon()` finds an object. `false` in any other browser, in a server render, in a test and in the main process of an Electron app, where there is no window to hold one. |
 | `siteState()` | `absent`: no `orivon`. `registered`: the browser knows this site's manifest. `unregistered`: it does not (a website, a Web3site not added yet). `refused`: the browser will not speak for this page. Rejects only for a failure no state describes, such as a `timeout`. |

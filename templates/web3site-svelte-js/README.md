@@ -14,7 +14,7 @@ check:templates` fails on a twin that is not what it makes.
 | `src/main.ts` | Mounts `App.svelte` |
 | `src/App.svelte` | The page's component, which a developer replaces with their own: a clock whose timer `onMount` opens and closes in the function it returns |
 | `vite.config.ts` | Vite with the Svelte plugin, and no other setting |
-| `tsconfig.json` | Strict TypeScript for the page, with Node's types (a component may import `node:http`), Vite's, Svelte's, and orivon-sdk's (`orivon-sdk/globals` and `orivon-sdk/types/electron` in `types`), so the global `orivon` is typed in every file with nothing imported, and so is `electron`, which a component imports with no Electron installed. `types` is where the project names the types no file imports, as it names Vite's |
+| `tsconfig.json` | Strict TypeScript for the page, with Node's types (a component may import `node:http`), Vite's, Svelte's, and orivon-sdk's (`orivon-sdk/globals` and `orivon-sdk/types/electron` in `types`), so `window.orivon` is typed in every file with nothing imported, and so is `electron`, which a component imports with no Electron installed. `types` is where the project names the types no file imports, as it names Vite's |
 | `orivon.json` | `{"framework": "svelte"}`, the one setting that is not a default |
 | `package.json` | Merged into the folder's own: init adds each script and dependency the file lacks, keeps every key it already has, and says what it added; it adds `orivon-sdk` too, at its own version, when no dependency list names it |
 | `.gitignore` | `node_modules/`, `dist/` and `.orivon/`, added to the folder's own when it has one |
