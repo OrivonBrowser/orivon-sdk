@@ -104,7 +104,7 @@ describe('what the page that waits says', () => {
     for (const address of local) expect(core.isLocal(at(address)), address).toBe(true)
     const published = ['https://vitalik.eth.limo/', 'https://vitalik.eth/', 'https://example.com/', `https://${CID}.ipfs.dweb.link/`, `https://ipfs.io/ipfs/${CID}/`, 'http://192.168.1.20:8080/', 'http://10.0.0.1/', 'http://0.0.0.0:4780/', 'http://[::]/', 'http://[::2]/', 'http://[::ffff:8.8.8.8]/', 'http://127.0.0.1.example.com/', 'http://localhost.example.com/', 'http://example.com/', 'file:///home/a/index.html', 'orivon://settings/']
     for (const address of published) expect(core.isLocal(at(address)), address).toBe(false)
-    for (const place of [undefined, {}, { hostname: '127.0.0.1' }, { protocol: 'http:', hostname: 7 }]) expect(core.isLocal(place as Where), JSON.stringify(place)).toBe(false)
+    for (const place of [undefined, {}, { hostname: '127.0.0.1' }, { protocol: 'http:', hostname: 7 }]) expect(core.isLocal(place as unknown as Where), JSON.stringify(place)).toBe(false)
   })
 })
 
