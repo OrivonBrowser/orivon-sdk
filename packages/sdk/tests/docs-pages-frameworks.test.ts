@@ -7,9 +7,13 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { withOrivon } from '../src/adapters/next-config.ts'
 import { detect } from '../src/detect/index.ts'
+import { problem } from '../src/findings.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
+import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
+import { smallShim } from './adapter-support.ts'
 import { builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fixturePackage, installedTemplate, lineOf, orivonSdkFile, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
 import { at, detected, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, writeFolder } from './docs-pages-support.ts'
 
@@ -173,6 +177,37 @@ describe('Next.js', () => {
       })
     }
   }
+
+  holds(`${rowAt(table, 1)} withOrivon sets images: { unoptimized: true } in a static export whose config names no image loader, and leaves a loader of the config's own`, () => {
+    const project = writeFolder({ 'package.json': '{ "name": "shop" }' })
+    const imagesOf = (written: Record<string, unknown>): unknown => withOrivon(written, { shim: smallShim(), project })['images']
+    expect(imagesOf({ output: 'export' })).toEqual({ unoptimized: true })
+    expect(imagesOf({ output: 'export', images: { loader: 'custom', loaderFile: './image-loader.ts' } })).toEqual({ loader: 'custom', loaderFile: './image-loader.ts' })
+  })
+
+  const existing = where(/^In a project that existed before `init`, `build` and `start` check it first/)
+  holds(`${existing} in a Next.js project that existed before init, build and start stop before Next.js runs, with one line for each setting the build needs that is still missing, naming the file and the line to add`, async () => {
+    const dir = writeFolder({
+      'package.json': JSON.stringify({ name: 'notes', version: '0.1.0', dependencies: { next: '16.5.1' }, scripts: { dev: 'next dev', build: 'next build' } }),
+      'next.config.ts': 'import type { NextConfig } from "next";\n\nconst nextConfig: NextConfig = {\n  /* config options here */\n};\n\nexport default nextConfig;\n',
+      'app/page.tsx': "'use client'\n\nimport { readFileSync } from 'fs'\n\nexport default function Page() {\n  return <pre>{readFileSync('notes.txt', 'utf8')}</pre>\n}\n"
+    })
+    const init = await runCli(dir, ['init'])
+    expect(init.code, init.text).toBe(0)
+    const lacks = [
+      problem('next.config.ts:7', words.adaptersNextWrap('nextConfig', false)),
+      problem('next.config.ts:3', words.adaptersNextNoExport),
+      problem('package.json', words.adaptersNextNoSdk(SDK_VERSION, 'next.config.ts'))
+    ]
+    expect(init.lines).toContain(words.initNextMissing(3, ['next.config.ts', 'package.json']))
+    expect(words.adaptersNextWrap('nextConfig', false)).toContain("export default withOrivon(nextConfig), with import { withOrivon } from 'orivon-sdk/next' at the top")
+    for (const command of ['build', 'start']) {
+      const run = await runCli(dir, [command])
+      expect(run.code, run.text).toBe(1)
+      // No Next.js is installed here, which is named beside the settings, before Next.js would run.
+      expect(run.lines.filter((line) => line.startsWith('problem ')), command).toEqual([problem('package.json', words.adaptersNoNext), ...lacks].map(words.findingLine))
+    }
+  })
 
   holds(`${at(config)} the template's next.config.ts holds every line of the block`, () => {
     holdsLines(templateText('next', 'next.config.ts'), lines(config.body))

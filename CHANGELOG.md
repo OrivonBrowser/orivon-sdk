@@ -8,6 +8,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- Two conformance rows hold the Next.js section of the Frontend frameworks page: `withOrivon` sets `images: { unoptimized: true }` in a static
+  export whose config names no image loader, and in a Next.js project that existed before `init`, `build` and `start` stop before Next.js runs with
+  one line for each setting the build needs that is still missing, naming the file and the line to add.
 - A Next.js project is checked before Next.js runs (`nextSettingsMissing`, `packages/sdk/src/adapters/next-check.ts`): `next.config.*` and
   `package.json` are read, and each setting the SDK's Next.js build still lacks is one problem with the file, the line where it goes when the file
   shows one, and the line to add. The settings: `withOrivon(...)` around the export (`export default withOrivon(nextConfig)` with
@@ -1638,3 +1641,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 8fa142482
 - Synced the documentation pages the conformance tests read from the docs checkout at 132263829
 - Synced the documentation pages the conformance tests read from the docs checkout at 6b1090cca
+- Synced the documentation pages the conformance tests read from the docs checkout at 3cc071674
