@@ -92,7 +92,7 @@ describe('a line for each kind of use', () => {
     ], NODE))
     expect(rows.map((cells) => cells[3])).toEqual([
       'missing folders above data/notes.json are created',
-      'missing folders above it are created',
+      'missing folders above <argument> are created',
       'missing folders above 7 are created',
       `missing folders above ${'x'.repeat(40)}... are created`
     ])

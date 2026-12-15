@@ -16,8 +16,12 @@ export const SUPPORT_LEVEL_CELLS = {
 /** The line under the block. */
 export const supportSummary = (unsupported: number, review: number): string => `${String(unsupported)} unsupported, ${String(review)} to review`
 
-/** What stands for the call's first argument in a note that names it, when the code does not write it as a value. */
-export const FIRST_ARGUMENT_UNWRITTEN = 'it'
+/**
+ * What stands for the call's first argument in a note that names it, when the code does not write it as a value. It is a placeholder,
+ * so it reads in a note whose argument is a path, a host, an algorithm or a scheme: `missing folders above <argument> are created`,
+ * `does nothing: <argument>:// is not served`.
+ */
+export const FIRST_ARGUMENT_UNWRITTEN = '<argument>'
 
 /** The line of a package whose other lines the report leaves out: how many of its functions work differently, and how many the table has no row for. */
 export function supportPackageLine (name: string, differ: number, unknown: number): string {

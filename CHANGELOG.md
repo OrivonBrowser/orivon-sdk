@@ -578,6 +578,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A note of the support report that names the call's first argument reads `<argument>` where the code does not write the argument as a value,
+  not `it`: `does nothing: <argument>:// is not served` and `the person chooses which site opens <argument> links` read as the placeholders they are
+  where they read `it:// is not served` and `opens it links`, and the notes of `fs.writeFile`, `dns.lookup` and `crypto` keep reading well.
 - The support report prints no `? unknown` line for a method every object or function has, read off a module (`buffer.hasOwnProperty`,
   `stream.call`): such a name is the language's, and no table has a row for it. A row the table has under such a name still speaks, and a name
   that is data (`app.name`) is still reported where the table has no row.
