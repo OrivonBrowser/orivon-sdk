@@ -317,8 +317,8 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     if (isChain(at)) {
       const base = refOf(at.expression, depth + 1)
       const key = chainKey(at)
-      if (base === undefined) return heldRef(at, depth)
-      return key === undefined ? undefined : reached(base, key)
+      if (base === undefined || key === undefined) return base === undefined ? heldRef(at, depth) : undefined
+      return reached(base, key) ?? heldRef(at, depth)
     }
     return undefined
   }

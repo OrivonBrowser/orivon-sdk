@@ -231,6 +231,22 @@ describe('the fetch of a session', () => {
   })
 })
 
+describe('a window the scan follows only to its session', () => {
+  it('still follows a server that a property of the window holds', async () => {
+    const found = await readSite([
+      "import { BrowserWindow } from 'electron'",
+      "import net from 'node:net'",
+      'const win = new BrowserWindow({})',
+      'win.server = net.createServer()',
+      "win.server.listen(8080, '127.0.0.1')",
+      "win.webContents.server = net.createServer()",
+      "win.webContents.server.listen(9090, '127.0.0.1')",
+      ''
+    ].join('\n'))
+    expect(found.rows).toEqual(['net.tcp.listen.local 8080 main.js:5', 'net.tcp.listen.local 9090 main.js:7'])
+  })
+})
+
 describe('what the scan names of a session and a window', () => {
   const uses = (text: string): string[] => scanSource(text, 'main.js').uses.filter((use) => use.member !== null).map((use) => use.member ?? '')
 
