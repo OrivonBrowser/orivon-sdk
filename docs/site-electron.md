@@ -57,7 +57,7 @@ A page of the list keeps every script where it was, of a type no browser runs, w
 <script type="orivon/held" data-orivon-type="module" src="module.js"></script>
 ```
 
-The boot script stands in the head ahead of every other code of the page, behind the visitor page's two scripts. It starts the main process; when a window loads the page, the preload runs and then the held scripts, in the order a parser would run them, with `DOMContentLoaded` and `load` heard as in Electron. A script written in the page is moved to a file first, as in any site ([what a page runs](site-policy.md)). A page of the site that the list does not name is left as it is and has no boot.
+The boot script stands in the head ahead of every other code of the page, behind the visitor page's two scripts. It starts the main process; when a window loads the page, the preload runs and then the held scripts, in the order a parser would run them, with `DOMContentLoaded` and `load` heard as in Electron. A script written in the page is moved to a file first, as in any site ([what a page runs](site-policy.md)). A page of the site that the list does not name has no boot; its scripts carry their own modules.
 
 `__dirname` in the main process and the preload is the app's folder as the app would see it installed: the folder of `main` when `package.json` names another file as its `main`, else the folder of each source file. In a process and in a script of a page it is the folder of the source file.
 
