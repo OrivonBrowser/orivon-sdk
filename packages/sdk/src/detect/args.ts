@@ -5,6 +5,7 @@
 import ts from 'typescript'
 import { folded, inner, keyOf } from './fold.ts'
 import type { FoldContext } from './fold.ts'
+import type { Literal } from './types.ts'
 
 export interface ArgNote {
   /** The literal text a string made from parts starts with, up to its first part that does not fold. */
@@ -17,7 +18,12 @@ export interface ArgNote {
   size?: number
   /** A function, where a callback may stand in place of a host. */
   fn?: true
+  /** The call of a function the file declares: what each `return` of it gives, in the order written. */
+  returns?: Returned[]
 }
+
+/** What one `return` gives: the literal it folds to, or the note of what does not fold (`null` where there is nothing to say of it). */
+export type Returned = { value: Literal } | { note: ArgNote | null }
 
 /** A note for each argument of one use, `null` where there is nothing to say; absent on a use with no note at all. */
 export type UseNotes = readonly (ArgNote | null)[]
@@ -28,6 +34,8 @@ export interface NoteContext extends FoldContext {
 }
 
 const MAX_DEPTH = 8
+/** How many `return`s of one function are read: a function with more is one the reader cannot be sure of. */
+const MAX_RETURNS = 8
 const SIZED = new Set(['ArrayBuffer', 'SharedArrayBuffer', 'Uint8Array', 'Uint8ClampedArray', 'Int8Array', 'Uint16Array', 'Int16Array', 'Uint32Array', 'Int32Array', 'Float32Array', 'Float64Array', 'BigUint64Array', 'BigInt64Array'])
 const ALLOC = new Set(['alloc', 'allocUnsafe', 'allocUnsafeSlow'])
 /** Electron's dialogs, by what they answer: a list of paths, one path, an answer with `filePaths`, an answer with `filePath`. */
@@ -110,9 +118,52 @@ function pickedName (declaration: ts.Node, ctx: NoteContext, depth: number): boo
   return owner !== undefined && ts.isVariableDeclaration(owner) && owner.initializer !== undefined && answers(owner.initializer, ctx, 'paths', depth + 1)
 }
 
-function call (node: ts.CallExpression, ctx: NoteContext): ArgNote | undefined {
+/** The function the name `callee` stands for, when the file declares it and gives the name no other value: a function, or a variable that holds a function or an arrow function. */
+function functionOf (callee: ts.Identifier, ctx: FoldContext): ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression | undefined {
+  const declaration = ctx.scopes.declarationOf(callee)
+  if (declaration === undefined || ctx.scopes.assignedAgain(declaration)) return undefined
+  const found = ts.isFunctionDeclaration(declaration) ? declaration
+    : ts.isVariableDeclaration(declaration) && declaration.initializer !== undefined ? inner(declaration.initializer, false) : undefined
+  if (found === undefined || !(ts.isFunctionDeclaration(found) || ts.isArrowFunction(found) || ts.isFunctionExpression(found))) return undefined
+  return found.body === undefined || ('asteriskToken' in found && found.asteriskToken !== undefined) ? undefined : found
+}
+
+/** The expressions a function returns: its body when an arrow gives one, else the value of each `return` of its own code (not of a function inside it). */
+function returnedBy (fn: ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression): ts.Expression[] {
+  if (fn.body === undefined) return []
+  if (!ts.isBlock(fn.body)) return [fn.body]
+  const found: ts.Expression[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isReturnStatement(node)) {
+      if (node.expression !== undefined) found.push(node.expression)
+    } else if (!ts.isFunctionLike(node) && !ts.isClassLike(node)) {
+      ts.forEachChild(node, visit)
+    }
+  }
+  ts.forEachChild(fn.body, visit)
+  return found
+}
+
+/** What a call of a function of the file returns, as each `return` reads: a literal where it folds, else its note. Nothing for a function the file does not hold, or one that returns nothing. */
+function returned (node: ts.CallExpression, ctx: NoteContext, depth: number): ArgNote | undefined {
+  const callee = inner(node.expression, false)
+  const fn = ts.isIdentifier(callee) ? functionOf(callee, ctx) : undefined
+  if (fn === undefined) return undefined
+  const found = returnedBy(fn)
+  if (found.length === 0) return undefined
+  if (found.length > MAX_RETURNS) return { returns: [{ note: null }] }
+  return {
+    returns: found.map((expression): Returned => {
+      const value = folded(inner(expression, true), ctx)
+      return value === undefined ? { note: noteOf(expression, ctx, depth + 1) ?? null } : { value }
+    })
+  }
+}
+
+function call (node: ts.CallExpression, ctx: NoteContext, depth: number): ArgNote | undefined {
   const callee = inner(node.expression, false)
   if (ANSWERS.path.has(ctx.electronCalled(node) ?? '')) return { picked: true }
+  if (ts.isIdentifier(callee)) return returned(node, ctx, depth)
   if (!ts.isPropertyAccessExpression(callee)) return undefined
   if (['join', 'concat'].includes(callee.name.text)) return { built: true }
   if (!ts.isIdentifier(callee.expression) || callee.expression.text !== 'Buffer' || !ALLOC.has(callee.name.text) || node.arguments[0] === undefined) return undefined
@@ -132,7 +183,7 @@ export function noteOf (node: ts.Expression, ctx: NoteContext, depth = 0): ArgNo
   }
   if (ts.isElementAccessExpression(at)) return answers(at.expression, ctx, 'paths', depth + 1) ? { picked: true } : undefined
   if (ts.isPropertyAccessExpression(at)) return at.name.text === 'filePath' && answers(at.expression, ctx, 'withPath', depth + 1) ? { picked: true } : undefined
-  if (ts.isCallExpression(at)) return call(at, ctx)
+  if (ts.isCallExpression(at)) return call(at, ctx, depth)
   if (ts.isNewExpression(at) && ts.isIdentifier(at.expression)) {
     if (at.expression.text === 'URL') return { built: true }
     const size = SIZED.has(at.expression.text) && at.arguments?.[0] !== undefined ? numberOf(at.arguments[0], ctx, 0) : undefined

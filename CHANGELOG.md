@@ -8,6 +8,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- Detection reads a `fetch` whose address comes back from a function of the same file. Where every `return` of the function (an arrow's
+  body included, through `await` and through a function that returns another's answer) writes an address, the page's `fetch` declares each
+  `https:` host it names, and an address of the site's own stays no row; where one `return` does not fold, `start` and `build` warn at the line of
+  the `fetch` that the host is not in the code, as for a `net.connect` whose host the person types in. A call of a function the file does not
+  declare, or one it assigns again, is left unread and unwarned, as a `fetch` of a variable is.
 - `init` at the root of a workspace (`workspaces` in `package.json`, as a list or as `{ "packages": [...] }`, or a `pnpm-workspace.yaml`)
   that is no project it knows names the package that is an Electron app as the folder to run `init` in, or lists every such package, and
   writes nothing: it said the folder had no framework and asked for `--output`. In a package that names no package manager and holds no lock

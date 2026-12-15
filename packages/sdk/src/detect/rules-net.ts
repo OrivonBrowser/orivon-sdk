@@ -8,7 +8,7 @@
 // the host, and `network` where the host is not written either.
 import { serverOf } from '../rules/reach-net.ts'
 import * as words from '../words.ts'
-import type { ArgNote, UseNotes } from './args.ts'
+import type { ArgNote, Returned, UseNotes } from './args.ts'
 import { declareEach, declareList, eachUse, membersOf, optionsOf, portOf } from './rule.ts'
 import type { Answer, PermissionRule } from './rule.ts'
 import type { Literal, Use } from './types.ts'
@@ -93,12 +93,33 @@ function requestTarget (args: readonly Literal[], notes: UseNotes): Target | und
   return { host: host ?? (named ? null : fromUrl?.host ?? DEFAULT_HOST), port }
 }
 
-/** What the page's `fetch` asks of the network: an `https:` address the code writes; nothing for an address of the site's own. */
-function fetchTarget (args: readonly Literal[], notes: UseNotes): Target | undefined {
-  if (args.length === 0) return undefined
-  const found = addressTarget(args[0], notes[0])
+/** The server an address reads as for the page's `fetch`: an `https:` address the code writes; nothing for an address of the site's own. */
+function fetchAddress (value: Literal | undefined, note: ArgNote | null | undefined): Target | undefined {
+  const found = addressTarget(value, note)
   if (found === undefined || found === 'other') return undefined
-  return found.host === null && notes[0]?.head === undefined ? undefined : found
+  return found.host === null && note?.head === undefined ? undefined : found
+}
+
+/** What each `return` of a function of the file gives a `fetch`: the address it writes, or a host the reader cannot see. */
+function returnedAddress (given: Returned): Target[] {
+  if ('value' in given) {
+    const found = typeof given.value === 'string' ? fetchAddress(given.value, undefined) : { host: null, port: null }
+    return found === undefined ? [] : [found]
+  }
+  const note = given.note
+  if (note?.returns !== undefined) return note.returns.flatMap(returnedAddress)
+  if (note?.head === undefined) return [{ host: null, port: null, hostNote: note }]
+  const found = fetchAddress(undefined, note)
+  return found === undefined ? [] : [found]
+}
+
+/** What the page's `fetch` asks of the network: an `https:` address the code writes, or each one a function of the file returns; nothing for an address of the site's own. */
+function fetchTargets (args: readonly Literal[], notes: UseNotes): Target[] {
+  if (args.length === 0) return []
+  const note = notes[0]
+  if (note?.returns !== undefined) return note.returns.flatMap(returnedAddress)
+  const found = fetchAddress(args[0], note)
+  return found === undefined ? [] : [found]
 }
 
 /** Where a listen or a bind opens its port: on this device, on every interface, on a host the code does not write, or on one other host. */
@@ -156,8 +177,8 @@ export const NET_RULES: readonly PermissionRule[] = [
     permission: 'net.https.connect',
     detected: 'when-written',
     read: eachUse((use) => tlsConnect(use) || httpsRequest(use) || pageFetch(use), (use, notes) => {
-      const target = tlsConnect(use) ? socketTarget(use.args, notes) : httpsRequest(use) ? requestTarget(use.args, notes) : fetchTarget(use.args, notes)
-      return connection(use, target, 'net.https.connect')
+      if (pageFetch(use)) return fetchTargets(use.args, notes).flatMap((target) => connection(use, target, 'net.https.connect'))
+      return connection(use, tlsConnect(use) ? socketTarget(use.args, notes) : requestTarget(use.args, notes), 'net.https.connect')
     }),
     declare: declareList('net.https.connect')
   },
