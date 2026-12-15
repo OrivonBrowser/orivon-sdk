@@ -280,8 +280,10 @@ export const electronAdapter: Adapter = {
       const made = await app.make()
       const problems = countOf(made.findings, 'problem')
       const { unlistedReads } = await import('./file-reads.ts')
+      const { forkFindings, unlistedForks } = await import('./process-forks.ts')
       const reads = problems > 0 ? [] : unlistedReads(ctx.project, app.electron).map((read) => hint(`${read.file}:${String(read.line)}`, words.electronUnlistedRead(read.path)))
-      for (const finding of [...made.findings, ...reads]) ctx.log(words.findingLine(finding))
+      const forks = problems > 0 ? [] : forkFindings(unlistedForks(ctx.project, app.electron))
+      for (const finding of [...made.findings, ...reads, ...forks]) ctx.log(words.findingLine(finding))
       if (problems > 0) throw new Error(words.electronNotBuilt(problems))
       ctx.log(assembledLine(app))
       return { rawDir: app.pages.out }

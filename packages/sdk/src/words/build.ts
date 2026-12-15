@@ -137,9 +137,9 @@ export const buildCopied = (output: string, site: string, files: number): string
 /** The finding is about the output folder: its `.gz` and `.br` copies of files it also holds are not shipped. */
 export const buildPrecompressedTwins = (files: number): string =>
   `${counted(files, 'pre-compressed file')} (.gz, .br) left out, each beside its plain file, which is shipped: a gateway hands a file back as it is, never inflated`
-/** The finding is about a `.gz` or `.br` file with no plain file beside it; `plain` is the name of the file it is a copy of. */
+/** The finding is about a `.gz` or `.br` file with no plain file beside it, which is shipped; `plain` is the name of the file it would be a copy of. */
 export const buildPrecompressedAlone = (plain: string): string =>
-  `left out: a pre-compressed copy with no ${shown(plain)} beside it, and a gateway hands a file back as it is, so a page that fetched it would get compressed bytes: ship ${shown(plain)} itself`
+  `kept as it is, with no ${shown(plain)} beside it: a gateway hands a file back as it is, so a page that fetches it gets compressed bytes (ship ${shown(plain)} for a page that reads text)`
 /** The finding is about the output folder: the source maps it holds are not shipped, and the key that ships them. */
 export const buildSourceMapsLeftOut = (maps: number, bytes: number): string =>
   `${counted(maps, 'source map')} (${sizeOf(bytes)}) left out, a script that names one works without it and keeps the line that names it: set keepSourceMaps to true in orivon.json to ship them`

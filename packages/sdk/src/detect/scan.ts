@@ -5,8 +5,9 @@
 // modules the file loads, for the crawl to follow. Where the text holds a template's expressions, a name there is read as
 // the template reads it (`TemplateNames`). A server or a socket the code makes is followed through the names that hold it and
 // through a property the file assigns it to (`held.ts`); `a || made` and `a ?? made` stand for the object made there, the one
-// the code opens where it is given none. A static read: a computed key, a require of a variable or a module passed in as a
-// parameter is not seen.
+// the code opens where it is given none. A datagram socket the code sends on and never binds is bound by Node to port 0 on every
+// interface at its first send: the scan gives that bind, a use of `Socket.bind` with no argument, at that send. A static read: a
+// computed key, a require of a variable or a module passed in as a parameter is not seen.
 import { builtinModules } from 'node:module'
 import ts from 'typescript'
 import { noteOf } from './args.ts'
@@ -69,7 +70,10 @@ export interface TemplateNames { spans: readonly Span[], names: 'file' | Readonl
  * What a name stands for: a module as the code names it (`null` for the page's globals), the members read off it, and
  * whether it is an object a call made.
  */
-interface Ref { specifier: string | null, path: readonly string[], made: boolean }
+interface Ref { specifier: string | null, path: readonly string[], made: boolean, origin?: ts.Node }
+
+/** What the code does with the datagram socket one call made: where it sends, and whether it binds it. */
+interface SocketUse { sends: ScannedUse[], bound: boolean }
 
 const NODE_BUILTINS = new Set(builtinModules.map((name) => name.replace(/^node:/, '')))
 const PROMISES = new Set(['fs', 'dns', 'stream', 'timers', 'readline'])
@@ -215,12 +219,13 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     return module === undefined ? undefined : memberOf(module, ref)
   }
 
-  const madeBy = (callee: Ref | undefined): Ref | undefined => {
+  /** The object `call`, a call or a `new` of `callee`, makes; it is known by the node that made it. */
+  const madeBy = (callee: Ref | undefined, call: ts.Node): Ref | undefined => {
     if (callee === undefined || callee.made || callee.specifier === null) return undefined
     if (ORIVON_PACKAGES.has(callee.specifier) && callee.path.join('.') === 'getOrivon') return { specifier: null, path: ['orivon'], made: false }
     const module = moduleOf(callee.specifier, packages)
     const made = module === undefined ? undefined : MADE[`${module}.${callee.path.join('.')}`]
-    return made === undefined ? undefined : { specifier: callee.specifier, path: [made], made: true }
+    return made === undefined ? undefined : { specifier: callee.specifier, path: [made], made: true, origin: call }
   }
 
   /** The template's expression that holds `node`, with how the template reads a name; none outside one. */
@@ -257,11 +262,11 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     const at = inner(expression, true)
     if (ts.isCallExpression(at)) {
       const load = loadOf(at, fold)
-      if (load === undefined) return madeBy(refOf(at.expression, depth + 1))
+      if (load === undefined) return madeBy(refOf(at.expression, depth + 1), at)
       // An import() is a promise: only an awaited one stands for the module.
       return load.specifier === null || (load.dynamic && !ts.isAwaitExpression(inner(expression, false))) ? undefined : { specifier: load.specifier, path: [], made: false }
     }
-    if (ts.isNewExpression(at)) return madeBy(refOf(at.expression, depth + 1))
+    if (ts.isNewExpression(at)) return madeBy(refOf(at.expression, depth + 1), at)
     if (ts.isIdentifier(at)) {
       const inTemplate = templateAt(at)
       if (inTemplate !== undefined) return templateRef(at, inTemplate, depth)
@@ -357,19 +362,35 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   }
 
   /** A use with `args` folded, and a note for each that does not fold where there is one. */
-  const record = (use: { module: string, member: string }, args: readonly ts.Expression[], at: { line: number, column: number }): void => {
+  const record = (use: { module: string, member: string }, args: readonly ts.Expression[], at: { line: number, column: number }): ScannedUse => {
     const literals = args.map((arg) => (ts.isSpreadElement(arg) ? undefined : folded(arg, fold)))
     const noted = args.map((arg, index): ArgNote | null => (literals[index] !== undefined || ts.isSpreadElement(arg) ? null : noteOf(arg, notes) ?? null))
-    uses.push({ ...use, args: literals.map((value) => value ?? null), ...at, ...(noted.some((note) => note !== null) ? { notes: noted } : {}) })
+    const scanned: ScannedUse = { ...use, args: literals.map((value) => value ?? null), ...at, ...(noted.some((note) => note !== null) ? { notes: noted } : {}) }
+    uses.push(scanned)
+    return scanned
   }
+
+  /** The datagram sockets the code makes, by the node that makes each. */
+  const sockets = new Map<ts.Node, SocketUse>()
 
   /** A use of the member `ref` names, written at `at`, called with the arguments of `call` when it is one. */
   const used = (ref: Ref | undefined, at: ts.Node, callee: ts.Expression): void => {
     const use = named(ref)
     if (use === undefined) return
     const call = callee.parent
-    record(use, (ts.isCallExpression(call) || ts.isNewExpression(call)) && call.expression === callee ? [...(call.arguments ?? [])] : [], place(at))
+    const scanned = record(use, (ts.isCallExpression(call) || ts.isNewExpression(call)) && call.expression === callee ? [...(call.arguments ?? [])] : [], place(at))
+    if (ref?.origin === undefined || use.module !== 'dgram' || (use.member !== 'Socket.bind' && use.member !== 'Socket.send')) return
+    const socket = sockets.get(ref.origin) ?? { sends: [], bound: false }
+    sockets.set(ref.origin, socket)
+    if (use.member === 'Socket.bind') socket.bound = true
+    else socket.sends.push(scanned)
   }
+
+  /** The bind Node makes at the first send of a socket the code never binds: port 0 on every interface, which is a bind with no argument. */
+  const implicitBinds = (): ScannedUse[] => [...sockets.values()].filter((socket) => !socket.bound && socket.sends.length > 0).map((socket) => {
+    const [first] = [...socket.sends].sort((a, b) => a.line - b.line || a.column - b.column)
+    return { module: 'dgram', member: 'Socket.bind', args: [], line: first?.line ?? 1, column: first?.column ?? 1 }
+  })
 
   const tagged = (tag: Tag | undefined): void => {
     if (tag !== undefined) uses.push({ module: 'web', member: 'webview', args: [tag.src], ...placeAt(tag.at), ...(tag.note === undefined ? {} : { notes: [tag.note] }) })
@@ -410,5 +431,6 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   assignments(tree)
   visit(tree)
   const byPlace = (a: { line: number, column: number }, b: { line: number, column: number }): number => a.line - b.line || a.column - b.column
+  uses.push(...implicitBinds())
   return { uses: uses.sort(byPlace), imports: imports.sort(byPlace), ...(computed.length === 0 ? {} : { computed: computed.sort(byPlace) }) }
 }

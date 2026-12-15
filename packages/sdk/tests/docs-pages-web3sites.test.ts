@@ -178,6 +178,16 @@ describe('the thirteen permissions', () => {
     })
   }
 
+  const udp = table.rows.findIndex((row) => code(row[0]) === 'net.udp.bind')
+  holds(`${rowAt(table, udp)} a socket that sends and is never bound counts as bound to no address on port 0: net.udp.bind.network 49152-65535, and none when the code binds that socket`, async () => {
+    const sends = "dgram.createSocket('udp4').send('x', 6881, 'router.example.com')\n"
+    const sent = await detected(plainSite(`import dgram from 'node:dgram'\n${sends}`))
+    expect(sent.capabilities).toMatchObject(atPath('net.udp.bind', { network: ['49152-65535'] }))
+    const bound = await detected(plainSite("import dgram from 'node:dgram'\nconst socket = dgram.createSocket('udp4')\nsocket.bind(6881, '127.0.0.1')\nsocket.send('x', 6881, 'router.example.com')\n"))
+    expect(bound.capabilities).toMatchObject(atPath('net.udp.bind', { local: ['6881'] }))
+    expect(bound.rows.map((row) => row.permission)).not.toContain('net.udp.bind.network')
+  })
+
   const fs = table.rows.findIndex((row) => code(row[0]) === 'fs')
   holds(`${rowAt(table, fs)} quotaBytes is never detected: a site that writes 512 MiB gets fs with nothing in it, and the warning that a size is yours to set`, async () => {
     const quota = CANNOT_SEE.find((fixture) => fixture.kind === 'quota')
@@ -249,6 +259,24 @@ describe('what detection cannot see', () => {
       expect(built.lines, 'build').toContain(line)
     })
   }
+
+  const returned = where(/A `fetch` of what a function of the same file returns is read where every `return` writes an address/)
+  holds(`${returned} a fetch of what a function of the same file returns is read where every return writes an address: its host is declared, and nothing is warned`, async () => {
+    const found = await detected(plainSite("const FEED = 'https://news.example.org/feed.json'\nasync function feedUrl () { return FEED }\nawait fetch(await feedUrl())\n"))
+    expect(found.capabilities).toMatchObject(atPath('net.https.connect', ['news.example.org:443']))
+    expect(found.warnings).toEqual([])
+  })
+
+  holds(`${returned} a fetch of what a function of the same file returns is warned about where a return does not write an address: \`start\` and \`build\` each print the warning with its file and line`, async () => {
+    const files = plainSite("const feed = () => localStorage.getItem('feed')\nawait fetch(feed())\n")
+    const found = (await detected(files)).warnings.find((candidate) => candidate.kind === 'host')
+    if (found === undefined) throw new Error('detection gives no warning of the kind host')
+    expect(found).toMatchObject({ file: 'main.js', line: 2 })
+    const line = words.findingLine(warning(`${found.file}:${String(found.line)}`, found.text))
+    const [started, built] = await Promise.all([startOutput(files), runCli(writeFolder(files), ['build'])])
+    expect(started.lines, 'start').toContain(line)
+    expect(built.lines, 'build').toContain(line)
+  })
 })
 
 /** A React component that keeps a file, connects to a server and runs one: three permissions, each at its line. */

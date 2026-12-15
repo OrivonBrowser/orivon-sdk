@@ -63,6 +63,11 @@ export const electronFilesUnreadable = (reason: string): string => `cannot be re
 /** A file main, the preload or a process reads from the app's folder by a path the code writes out, which `electron.files` does not list. */
 export const electronUnlistedRead = (path: string): string =>
   `reads ${shown(path)} from the app's folder, which electron.files does not list, so in Orivon that read finds no file: add "${path}" to electron.files in orivon.json`
+/** A `utilityProcess.fork` of main, the preload or a process whose file `electron.processes` does not list; `path` is the file as the app sees it, from the folder that holds orivon.json. */
+export const electronUnlistedFork = (path: string): string =>
+  `starts ${shown(path)} as a process, which electron.processes does not list, so in Orivon that start throws an error that names it: add its source file to electron.processes in orivon.json, by its path from the folder that holds the file`
+/** A `utilityProcess.fork` whose path the code builds as it runs, in an app whose `electron.processes` lists none. */
+export const electronForkUnread = 'starts a process by a path that detection cannot read, and electron.processes lists none, so in Orivon that start throws an error that names it: add each file the app starts to electron.processes in orivon.json'
 export const electronFilesPacked = (files: number, bytes: number, parts: number): string =>
   `electron.files: ${counted(files, 'file')}, ${sizeOf(bytes)} in ${counted(parts, 'part')}, written under the app's folder at its first start`
 /** A first start that writes for long: `perSecond` is how many files the boot writes in a second. */

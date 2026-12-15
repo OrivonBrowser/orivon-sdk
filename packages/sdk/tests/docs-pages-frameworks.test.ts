@@ -82,7 +82,7 @@ describe('Five rules for any framework', () => {
     expect(shipped.filter((path) => path.endsWith('.png'))).toEqual([])
   }))
 
-  holds(`${at(rule4)} \`build\` ships no pre-compressed file: one beside its plain file is left out with one warning that counts them, and one with none is named`, async () => {
+  holds(`${at(rule4)} \`build\` leaves out a pre-compressed file beside its plain file, with one warning that counts them, and keeps one with none, with a warning that names it`, async () => {
     const dir = writeFolder({
       ...plainSite('document.title = "notes"\n'),
       'main.js.gz': 'compressed',
@@ -91,7 +91,7 @@ describe('Five rules for any framework', () => {
     })
     const run = await runCli(dir, ['build'])
     expect(run.code, run.text).toBe(0)
-    expect(Object.keys(treeOf(join(dir, 'dist'))).filter((path) => /\.(?:gz|br)$/.test(path))).toEqual([])
+    expect(Object.keys(treeOf(join(dir, 'dist'))).filter((path) => /\.(?:gz|br)$/.test(path))).toEqual(['data/notes.json.br'])
     expect(run.lines).toContain(`warning .orivon/raw: ${words.buildPrecompressedTwins(2)}`)
     expect(run.lines).toContain(`warning .orivon/raw/data/notes.json.br: ${words.buildPrecompressedAlone('notes.json')}`)
   })

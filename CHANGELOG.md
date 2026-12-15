@@ -8,6 +8,22 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `build` warns, once at the line of each `utilityProcess.fork` of the app's own main process, preload or processes, when `electron.processes` does
+  not list the file it starts, and names the key to add (`starts "jobs/sync.js" as a process, which electron.processes does not list ...`); in Orivon
+  such a start throws an error, and `build` passed in silence. The path is read as a read of a file's path is (`__dirname` as the bundle answers
+  it, `app.getAppPath()`, a constant, a template, a `?:` on `process.env.NODE_ENV` taken as "production") and looked up as the shim looks a fork up:
+  a file under the app's folder names the key equal to its path or one that differs only by its script extension, a file under main's folder names
+  each key that is that file in any folder. A path outside the project, and one the code builds as it runs where `electron.processes` lists some
+  process, are left unsaid; one built as it runs where it lists none is said with no file to name.
+- A datagram socket that sends and that the code never binds is declared as the bind Node makes at its first send: port 0 on every interface,
+  `net.udp.bind.network` with `49152-65535`, at the line of that send, beside the row of the send itself. A socket is the one object a call of
+  `dgram.createSocket` made, followed through the names and the properties that hold it: another socket the code binds does not answer for it, and
+  one bound anywhere in the file asks for no more than its bind says. A socket the code is given as an argument is not seen, as before.
+- Detection reads a `fetch` whose address comes back from a function of the same file. Where every `return` of the function (an arrow's
+  body included, through `await` and through a function that returns another's answer) writes an address, the page's `fetch` declares each
+  `https:` host it names, and an address of the site's own stays no row; where one `return` does not fold, `start` and `build` warn at the line of
+  the `fetch` that the host is not in the code, as for a `net.connect` whose host the person types in. A call of a function the file does not
+  declare, or one it assigns again, is left unread and unwarned, as a `fetch` of a variable is.
 - `init` at the root of a workspace (`workspaces` in `package.json`, as a list or as `{ "packages": [...] }`, or a `pnpm-workspace.yaml`)
   that is no project it knows names the package that is an Electron app as the folder to run `init` in, or lists every such package, and
   writes nothing: it said the folder had no framework and asked for `--output`. In a package that names no package manager and holds no lock
@@ -22,7 +38,7 @@ All notable changes to this repository are recorded here. The format follows
   the shim's modules a page loads after a dynamic import in one chunk (Rolldown's `output.codeSplitting`, Vite 8 and later); a setting the project's
   Vite configuration writes for one of the three is kept, and named in a line. `withOrivon` sets Turbopack's `experimental.turbopackChunking` on
   Next.js 16.5 and later where the configuration has none. A folder of pages ships a bundled script without the files it was made from. No `.gz` or
-  `.br` file is shipped (an Electron app's files aside): one beside its plain file is counted in a warning, one alone is named.
+  `.br` copy of a file the site holds is shipped (an Electron app's files aside): they are counted in one warning.
   `docs/site-publishing.md` has the section.
 - `orivon-sdk start` makes each page of a site whose code needs its permissions wait for them as its built page does. Where the manifest declares a
   capability or the source imports a Node module or `electron` (`waitsForGrant`, as `build` reads it) and `gate` is not `off`, the proxy places the
@@ -578,6 +594,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` keeps a `.gz` or `.br` file that has no plain file beside it, as it keeps a `.tar.gz`, and names it in a warning (`kept as it is, with no
+  notes.json beside it`); it left such a file out of the site, where a lone `backup.json.gz` is a file the site means to ship and its plain name was
+  never there. A copy beside its plain file (`app.js.gz` beside `app.js`) is left out and counted as before, an Electron app's files are untouched,
+  and a gateway still hands the kept file back compressed, which the warning says.
+- A package's `browser` field is followed by the Vite plugin as detection follows it. A package whose field turns a built-in off (`"fs": false`)
+  or maps it to a file of its own gets that, as a plain Vite build gives it, where the plugin sent the name to the shim: the shim's `fs` was in the
+  page and the package ran it, while detection read the field and declared no `fs` for the package, so its calls were refused at run time with no
+  warning. A name the field does not mention, a name written with `node:`, the project's own code and a server build go as they went.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its
@@ -1622,3 +1646,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 8fa142482
 - Synced the documentation pages the conformance tests read from the docs checkout at 132263829
 - Synced the documentation pages the conformance tests read from the docs checkout at 6b1090cca
+- Synced the documentation pages the conformance tests read from the docs checkout at 0a050714e
