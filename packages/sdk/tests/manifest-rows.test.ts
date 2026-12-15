@@ -39,7 +39,7 @@ const placed = (project: Project, detected: Detection): string[] =>
   manifestRows(project, detected).sort(byPlace).map((one) => `${one.permission}${one.value === null ? '' : ` ${one.value}`} ${one.file}:${String(one.line)}`)
 
 /** The page's example: a script that keeps a file, connects to a server and runs one. */
-const SCRIPT = "import net from 'node:net'\nimport fs from 'node:fs'\nimport http from 'node:http'\nfs.existsSync('a')\nnet.connect(6667, 'irc.libera.chat')\nhttp.createServer(() => undefined).listen(8080)\n"
+const SCRIPT = "import net from 'node:net'\nimport fs from 'node:fs'\nimport http from 'node:http'\nfs.existsSync('a')\nnet.connect(6667, 'irc.libera.chat')\nhttp.createServer(() => undefined).listen(8080, '127.0.0.1')\n"
 const SITE = { 'index.html': '<!doctype html>\n<html><body><script type="module" src="./main.js"></script></body></html>\n', 'main.js': SCRIPT }
 /** The block of the Web3sites page's "Add permissions yourself". */
 const ADDED = '{\n  "capabilities": {\n    "net": {\n      "tcp": { "connect": ["*:6697"] }\n    },\n    "fs": { "quotaBytes": 1073741824 }\n  }\n}\n'
