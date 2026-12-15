@@ -7,14 +7,16 @@ import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import type { Fence } from '../../../scripts/docs-page-extract.ts'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
-import { brokenLinks, interfaceMembers, lineOf, officialCodes, orivonSdkExports, orivonSdkFile, schemaIssues, snippetIssues } from './docs-pages-checks.ts'
-import { at, detected, fails, holds, pageOf, plainSite, projectOf, rowAt, writeFolder } from './docs-pages-support.ts'
+import { atPath, brokenLinks, interfaceMembers, lineOf, officialCodes, orivonSdkExports, orivonSdkFile, schemaIssues, snippetIssues } from './docs-pages-checks.ts'
+import { at, detected, holds, pageOf, plainSite, projectOf, rowAt, writeFolder } from './docs-pages-support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { loadProject } from '../src/project.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
 const page = await pageOf('orivon-functions')
+/** `orivon-functions.mdx:<line>` of the line that matches `needle`. */
+const where = (needle: RegExp): string => lineOf('orivon-functions', needle)
 const CALLS: Readonly<Record<string, string>> = {
   fetch: "orivon.fetch('docs.orivonstack.eth')",
   resolve: "orivon.resolve('freetube.orivonstack.eth')",
@@ -29,6 +31,8 @@ const tableOf = (header: string) => {
   if (found === undefined) throw new Error(`orivon-functions.mdx has no table headed ${header}`)
   return found
 }
+/** A contract's text with the comment marks taken out and the lines run together, so a sentence of a doc comment is found whole. */
+const prose = (text: string): string => text.replace(/^\s*(?:\/\*\*|\*\/|\*)\s?/gm, '').replace(/\s+/g, ' ')
 const place = tableOf('Function')
 const codes = (cell: string | undefined): string[] => [...(cell ?? '').matchAll(/`([^`]+)`/g)].map((match) => match[1] as string)
 /** The TypeScript blocks of each section, in the page's order: a section's blocks are read together, as a reader pastes them. */
@@ -104,6 +108,14 @@ describe('orivon.fetch', () => {
   holds(`${at(first ?? place)} an address nothing can open rejects with the code \`unavailable\``, () => {
     expect(contract('errors.ts')).toMatch(/\| 'unavailable'/)
   })
+
+  const needs = where(/^- \*\*It needs the `fetch` permission/)
+  holds(`${needs} orivon-sdk adds the fetch permission for a fetch() of an address on a scheme such as ipfs://, and for none of an http or https address, whose host it declares as a connection`, async () => {
+    const scheme = await detected(plainSite("const response = await fetch('ipfs://bafybeigdyrzt/metadata.json')\ndocument.title = String(response.ok)\n"))
+    expect(scheme.capabilities).toEqual({ fetch: {} })
+    const web = await detected(plainSite("const response = await fetch('https://example.com/feed.xml')\ndocument.title = String(response.ok)\n"))
+    expect(web.capabilities).toEqual(atPath('net.https.connect', ['example.com:443']))
+  })
 })
 
 describe('orivon.resolve', () => {
@@ -116,9 +128,37 @@ describe('orivon.resolve', () => {
     expect(interfaceMembers('ResolvedRecord').get('value')).toBe('string')
   })
 
-  fails(`${rowAt(fields ?? place, 0)} the type is one of ${wanted.join(', ')}`, () => {
-    const union = [...(interfaceMembers('ResolvedRecord').get('type') ?? '').matchAll(/'(\w+)'/g)].map((match) => match[1])
-    expect(union.sort()).toEqual([...wanted].sort())
+  holds(`${rowAt(fields ?? place, 0)} the types the page names for example are types of a record, and a page ignores a type it does not know: the contract's set is not closed`, () => {
+    const union = new Set([...(interfaceMembers('ResolvedRecord').get('type') ?? '').matchAll(/'(\w+)'/g)].map((match) => match[1]))
+    expect(wanted.length).toBeGreaterThan(0)
+    expect(wanted.filter((type) => !union.has(type))).toEqual([])
+    expect(prose(contract('resolve.ts'))).toContain('a later version may add a type, so a page ignores a type it does not know')
+  })
+
+  const proven = where(/^\| `proven` \|/)
+  holds(`${proven} proven is false when the browser took a server's word, as with ordinary DNS, an installed name resolver or a node that proves nothing, and one value for the whole answer, true only when every record was proven (the contract of ResolvedRecord)`, () => {
+    const text = prose(contract('resolve.ts'))
+    expect(text).toContain("True only when the browser proved the answer on the person's machine, as its light client does for a `.eth` name")
+    expect(text).toContain("False when it took a server's word: ordinary DNS, a node that proves nothing, or an installed name resolver")
+    expect(text).toContain('true only when every record of the answer was proven')
+  })
+
+  const rejects = where(/^A name with no records resolves to an empty array/)
+  holds(`${rejects} a name with no records resolves to an empty array, a .eth name the node cannot look up rejects with unavailable, and text that is not one domain name rejects with invalid (the contract of orivon.resolve and the closed codes of errors.ts)`, () => {
+    const text = prose(contract('resolve.ts'))
+    expect(text).toContain('A name nobody has records for resolves `[]`')
+    expect(text).toContain("`'invalid'`: `domain` is not a string, is empty or longer than 253 characters, or is not a domain name")
+    expect(text).toContain("`'unavailable'`: nothing in this browser resolves names now (the person has the standard off, or the resolver could not answer)")
+    expect(text).toContain('one domain name, at most 253 characters, with no scheme, path or port')
+    for (const code of ['invalid', 'unavailable']) expect(contract('errors.ts')).toContain(`| '${code}'`)
+  })
+
+  holds(`${where(/^The first call asks the person\. If they decline, it rejects with the code `denied`/)} the first call asks the person; a person who declines makes it reject with denied, and a question left unanswered rejects with closed (the contract of orivon.resolve)`, () => {
+    const text = prose(contract('resolve.ts'))
+    expect(text).toContain('The first call from a site asks the person')
+    expect(text).toContain("`'denied'`: the person answered Not now")
+    expect(text).toContain("`'closed'`: the question ended with no answer")
+    for (const code of ['denied', 'closed']) expect(contract('errors.ts')).toContain(`| '${code}'`)
   })
 })
 
@@ -146,6 +186,10 @@ describe('orivon.getStandards', () => {
     const official = officialCodes()
     expect(named.length).toBeGreaterThan(4)
     expect(named.filter((code) => !official.has(code))).toEqual([])
+  })
+
+  holds(`${where(/^Lists the standards the person's browser supports/)} the list follows the person's own switches: a code is listed while something in the browser provides it and the person has its standard on (the contract of orivon.getStandards)`, () => {
+    expect(prose(contract('standards.ts'))).toContain('A code is listed while something in this browser provides it and the person has its standard on')
   })
 
   holds(`${at(integrations ?? place)} the integrations permission is the capability the manifest schema accepts`, () => {

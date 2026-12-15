@@ -6,6 +6,7 @@
 // `ORIVON_DOCS_ROWS=live` runs every `fails` row as a plain test, to read why each one fails.
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { request } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -288,6 +289,48 @@ export async function whileServing<T> (files: Readonly<Record<string, string>>, 
       child.on('close', () => { clearTimeout(timer); reject(new Error(`start ended before it was ready: ${text}`)) })
     })
     return await task(port)
+  } finally {
+    child.kill('SIGTERM')
+  }
+}
+
+/** The headers Chromium sends on a document navigation: what makes a path with no file a route the entry answers. */
+export const NAVIGATION = { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8', 'upgrade-insecure-requests': '1' }
+
+/** What the server at `port` answers a GET of `path` carrying `headers`, sent as the browser sends it: `fetch` of Node adds the headers of a script's request, which are not those of a navigation. */
+export function getAs (port: number, path: string, headers: Readonly<Record<string, string>> = {}): Promise<{ status: number, text: string }> {
+  return new Promise((resolve, reject) => {
+    const sent = request({ host: '127.0.0.1', port, path, headers, agent: false }, (reply) => {
+      const chunks: Buffer[] = []
+      reply.on('data', (chunk: Buffer) => chunks.push(chunk))
+      reply.on('end', () => { resolve({ status: reply.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }) })
+      reply.on('error', reject)
+    })
+    sent.on('error', reject)
+    sent.end()
+  })
+}
+
+/** What `task` answers, run while `preview` serves the folder `dir` on a free port, which it is given, with what the command printed so far; the run ends once the task has. */
+export async function whilePreviewing<T> (dir: string, task: (port: number, printed: string) => Promise<T>): Promise<T> {
+  const port = await freePort()
+  const child = spawn(process.execPath, [EXECUTABLE, 'preview', '--port', String(port)], { cwd: dir, env: { ...process.env, NO_COLOR: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  let text = ''
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => { reject(new Error(`preview printed no address in 20 s: ${text}`)) }, 20_000)
+      const take = (chunk: Buffer): void => {
+        text += chunk.toString()
+        if (/^Open that address in Orivon/m.test(text)) {
+          clearTimeout(timer)
+          resolve()
+        }
+      }
+      child.stdout.on('data', take)
+      child.stderr.on('data', take)
+      child.on('close', () => { clearTimeout(timer); reject(new Error(`preview ended before it served: ${text}`)) })
+    })
+    return await task(port, text)
   } finally {
     child.kill('SIGTERM')
   }

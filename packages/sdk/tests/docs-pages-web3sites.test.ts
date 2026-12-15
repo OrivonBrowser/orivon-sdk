@@ -13,7 +13,7 @@ import { builtCopy, projectFile } from './build-support.ts'
 import { importBuilt } from './own-bundler-support.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
-import { at, atPort, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
+import { NAVIGATION, at, atPort, getAs, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whilePreviewing, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import { orivon } from '../src/adapters/vite-plugin.ts'
 import { loadProject, makingOf } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
@@ -437,6 +437,22 @@ describe('what init, start and build do', () => {
     const run = await runCli(dir, ['build'])
     expect(run.code, run.text).toBe(0)
     expect(Object.keys(treeOf(join(dir, 'dist'))).filter((path) => path.endsWith('.js') && !path.startsWith('orivon-gate/'))).toEqual([expect.stringMatching(/^main\.[0-9a-f]{8}\.js$/)])
+  })
+})
+
+describe('preview', () => {
+  holds(`${where(/^`orivon-sdk preview` serves `dist\/`/)} preview serves dist/ as Orivon answers an installed site and prints the address to open in Orivon: a file as build wrote it, and the first page for a path that is no file`, async () => {
+    const dir = writeFolder(plainSite('document.title = "notes"\n'))
+    const built = await runCli(dir, ['build'])
+    expect(built.code, built.text).toBe(0)
+    const entry = readFileSync(join(dir, 'dist/index.html'), 'utf8')
+    await whilePreviewing(dir, async (port, printed) => {
+      const address = `http://127.0.0.1:${String(port)}`
+      expect(printed).toContain(`Serving dist at ${address}`)
+      expect(printed).toContain(words.previewOpen)
+      expect(await getAs(port, '/index.html')).toEqual({ status: 200, text: entry })
+      expect(await getAs(port, '/notes/42', NAVIGATION)).toEqual({ status: 200, text: entry })
+    })
   })
 })
 
