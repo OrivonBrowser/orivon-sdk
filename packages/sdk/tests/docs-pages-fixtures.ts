@@ -46,8 +46,8 @@ export const CANNOT_SEE: readonly { kind: string, code: string, extra?: Record<s
 /** A project that makes the four calls of the support report the Web3sites page prints, each on the line and in the file the page names. */
 export function reportSite (): Record<string, string> {
   return {
-    ...plainSite("import './keys.ts'\nimport './settings.ts'\nimport './mail.ts'\nimport './About.tsx'\n", 'src/main.ts'),
-    'src/keys.ts': placed({ 1: "import { globalShortcut } from 'electron'", 8: "globalShortcut.register('CommandOrControl+X', () => undefined)" }),
+    ...plainSite("import './api.ts'\nimport './settings.ts'\nimport './mail.ts'\nimport './About.tsx'\n", 'src/main.ts'),
+    'src/api.ts': placed({ 1: "import { net } from 'electron'", 8: "net.request('https://api.example.com/items')" }),
     'src/settings.ts': placed({ 1: "import { readFileSync } from 'node:fs'", 4: "readFileSync('settings.json', 'utf8')" }),
     'src/mail.ts': placed({ 1: "import tls from 'node:tls'", 21: "tls.connect({ host: 'mail.example.com', port: 993, minVersion: 'TLSv1.3' })" }),
     'src/About.tsx': placed({ 1: "import os from 'node:os'", 9: 'os.hostname()' })

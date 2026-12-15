@@ -42,7 +42,7 @@ describe('the block the Web3sites page prints', () => {
     const block = page.fences.find((fence) => fence.lang === 'text' && fence.body.startsWith(words.SUPPORT_TITLE))
     if (block === undefined) throw new Error('web3sites.mdx has no support report block')
     const pageTable = table([
-      electron('electron', [row('unsupported', ['globalShortcut'], 'a tab cannot take keys from other apps')]),
+      electron('electron.net', [row('unsupported', ['request'], 'throws: use net.fetch')]),
       node('fs', [row('partial', ['readFileSync'], 'a read over 2 MiB is refused')]),
       node('os', [row('different', ['hostname'], 'answers a fixed placeholder')]),
       node('tls', [row('security', ['connect'], 'minVersion is dropped: the browser negotiates TLS')])

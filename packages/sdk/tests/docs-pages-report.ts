@@ -44,7 +44,7 @@ async function built (extra: readonly string[]): Promise<string> {
  * one line, such as `example`, and `--full` prints every line" holds `start` and `build` to: `example` is the line the report prints for the package.
  */
 export async function expectDefaultThenFull (example: string): Promise<void> {
-  const own = ['src/keys.ts:8', 'src/settings.ts:4', 'src/mail.ts:21', 'src/About.tsx:9']
+  const own = ['src/api.ts:8', 'src/settings.ts:4', 'src/mail.ts:21', 'src/About.tsx:9']
   for (const [name, text] of [['start', await started([])], ['build', await built([])]] as const) {
     const block = blockAfter(text, TITLE).split('\n')
     for (const place of own) expect(block.some((line) => line.includes(place)), `${name}: ${place}`).toBe(true)

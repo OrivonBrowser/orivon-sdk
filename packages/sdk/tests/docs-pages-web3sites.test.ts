@@ -601,10 +601,10 @@ describe('what start and build tell you', () => {
       ...plainSite("import 'pkg'\n", 'src/main.ts'),
       'package.json': JSON.stringify({ name: 'acme-shop', version: '1.0.0', dependencies: { pkg: '1.0.0' } }),
       'node_modules/pkg/package.json': JSON.stringify({ name: 'pkg', version: '1.0.0', main: 'index.js' }),
-      'node_modules/pkg/index.js': "const { globalShortcut } = require('electron')\nglobalShortcut.register('X', () => undefined)\n"
+      'node_modules/pkg/index.js': "const { net } = require('electron')\nnet.request('https://example.com/items')\n"
     }
     const { text } = await startOutput(files)
-    expect(blockAfter(text, 'Node and Electron support')).toMatch(/✕ unsupported +electron\.globalShortcut +node_modules\/pkg\/index\.js:2\b/)
+    expect(blockAfter(text, 'Node and Electron support')).toMatch(/✕ unsupported +electron\.net\.request +node_modules\/pkg\/index\.js:2\b/)
   })
 
   holds(`${where(/^Your own code is listed in full/)} \`start\` and \`build\` print every line of your own code and of every function that does not work at all, one line for the rest of each package as the page shows it, and every line with \`--full\``, async () => {
@@ -614,7 +614,7 @@ describe('what start and build tell you', () => {
   })
 
   holds(`${at(table)} the report never stops a build: build ends with exit 0 over code that calls an unsupported function, and prints the report`, async () => {
-    const dir = writeFolder(plainSite("import { globalShortcut } from 'electron'\nglobalShortcut.register('CommandOrControl+X', () => undefined)\n"))
+    const dir = writeFolder(plainSite("import { net } from 'electron'\nnet.request('https://example.com/items')\n"))
     const built = await runCli(dir, ['build'])
     expect(built.code).toBe(0)
     expect(built.text).toContain('Node and Electron support')
