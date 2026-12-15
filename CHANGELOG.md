@@ -8,6 +8,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- Detection reads `net.fetch` and the `fetch` of a session as it reads `fetch`. A request of Electron's main to another origin goes out through
+  the shim's own client, so its host needs the Web3site's network permission: an `https:` address the code writes (a literal, a constant, a template,
+  a sum, what a function of the same file returns) is declared under `net.https.connect`, and an `http:` address under `net.tcp.connect`, with port 80
+  where it names none. An address of the site's own, a `file:` or `data:` address, a scheme the app serves itself, and one made with `pathToFileURL`
+  give no row. An address the code does not write is a warning at its line, which a page's `fetch` does not give, since main has no page of its own
+  to ask: `host` for a name that does not fold, `built-address` for one made from parts or read in a package. A session is `session.defaultSession`,
+  one `session.fromPartition(...)` or `session.fromPath(...)` answers, or the `session` of a window or a `webContents` (`new BrowserWindow`,
+  `BrowserWindow.getFocusedWindow()`, `fromId`, `fromWebContents`, `BrowserView`, `WebContentsView`, `webContents.getFocusedWebContents()`,
+  `webContents.fromId`), followed through the names and properties that hold it; one passed in as a parameter is not seen. The members of a session
+  of the last two kinds are named under `session` in the support report, as the default session's are.
 - `build` warns, once at the line of each `utilityProcess.fork` of the app's own main process, preload or processes, when `electron.processes` does
   not list the file it starts, and names the key to add (`starts "jobs/sync.js" as a process, which electron.processes does not list ...`); in Orivon
   such a start throws an error, and `build` passed in silence. The path is read as a read of a file's path is (`__dirname` as the bundle answers

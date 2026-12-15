@@ -160,6 +160,21 @@ function returned (node: ts.CallExpression, ctx: NoteContext, depth: number): Ar
   }
 }
 
+/** Whether `node` is a call of `pathToFileURL`, called by its name or as a member of the module that holds it. */
+function isFileUrl (node: ts.Expression): boolean {
+  const at = inner(node, false)
+  if (!ts.isCallExpression(at)) return false
+  const callee = inner(at.expression, false)
+  return (ts.isIdentifier(callee) && callee.text === 'pathToFileURL') || (ts.isPropertyAccessExpression(callee) && callee.name.text === 'pathToFileURL')
+}
+
+/** The address `pathToFileURL(path)` gives, or its `href` or `toString()`: a file's, which starts with `file:///`. */
+function fileUrl (at: ts.Expression): ArgNote | undefined {
+  const text = ts.isPropertyAccessExpression(at) ? at.name.text === 'href' && isFileUrl(at.expression)
+    : ts.isCallExpression(at) && ts.isPropertyAccessExpression(at.expression) && ['toString', 'toJSON'].includes(at.expression.name.text) && isFileUrl(at.expression.expression)
+  return isFileUrl(at) || text ? { head: 'file:///', built: true } : undefined
+}
+
 function call (node: ts.CallExpression, ctx: NoteContext, depth: number): ArgNote | undefined {
   const callee = inner(node.expression, false)
   if (ANSWERS.path.has(ctx.electronCalled(node) ?? '')) return { picked: true }
@@ -176,6 +191,8 @@ export function noteOf (node: ts.Expression, ctx: NoteContext, depth = 0): ArgNo
   const at = inner(node, true)
   if (depth > MAX_DEPTH) return undefined
   if (ts.isArrowFunction(at) || ts.isFunctionExpression(at)) return { fn: true }
+  const file = fileUrl(at)
+  if (file !== undefined) return file
   const parts = partsOf(at, ctx, 0)
   if (parts !== undefined) {
     const hole = parts.indexOf(undefined)

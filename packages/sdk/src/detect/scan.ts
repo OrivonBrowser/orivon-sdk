@@ -6,8 +6,10 @@
 // the template reads it (`TemplateNames`). A server or a socket the code makes is followed through the names that hold it and
 // through a property the file assigns it to (`held.ts`); `a || made` and `a ?? made` stand for the object made there, the one
 // the code opens where it is given none. A datagram socket the code sends on and never binds is bound by Node to port 0 on every
-// interface at its first send: the scan gives that bind, a use of `Socket.bind` with no argument, at that send. A static read: a
-// computed key, a require of a variable or a module passed in as a parameter is not seen.
+// interface at its first send: the scan gives that bind, a use of `Socket.bind` with no argument, at that send. A session that
+// `session.fromPartition` or `fromPath` answers, and the session of a window's `webContents`, is followed the same way, and its
+// members are named under `session`, as the default session's are. A static read: a computed key, a require of a variable or a
+// module passed in as a parameter is not seen.
 import { builtinModules } from 'node:module'
 import ts from 'typescript'
 import { noteOf } from './args.ts'
@@ -68,9 +70,13 @@ export interface TemplateNames { spans: readonly Span[], names: 'file' | Readonl
 
 /**
  * What a name stands for: a module as the code names it (`null` for the page's globals), the members read off it, and
- * whether it is an object a call made.
+ * whether it is an object a call made. An Electron object the scan follows only to reach a session (a window or a
+ * `webContents`) has no path and says what it holds in `holds`.
  */
-interface Ref { specifier: string | null, path: readonly string[], made: boolean, origin?: ts.Node }
+interface Ref { specifier: string | null, path: readonly string[], made: boolean, origin?: ts.Node, holds?: Holds }
+
+/** What an Electron object the scan holds is: a window or a view (it has a `webContents`), or a `webContents` (it has a `session`). */
+type Holds = 'window' | 'contents'
 
 /** What the code does with the datagram socket one call made: where it sends, and whether it binds it. */
 interface SocketUse { sends: ScannedUse[], bound: boolean }
@@ -105,6 +111,23 @@ const MADE: Readonly<Record<string, string>> = {
   'net.createConnection': 'Socket',
   'dgram.createSocket': 'Socket',
   'dgram.Socket': 'Socket'
+}
+
+/**
+ * What a call or a `new` of Electron's own answers that the scan follows to a session, by the member it calls: a session is named
+ * as the default session's members are, under `session`; a window or a view holds a `webContents`, and a `webContents` a session.
+ */
+const ELECTRON_MADE: Readonly<Record<string, 'session' | Holds>> = {
+  'session.fromPartition': 'session',
+  'session.fromPath': 'session',
+  BrowserWindow: 'window',
+  'BrowserWindow.getFocusedWindow': 'window',
+  'BrowserWindow.fromId': 'window',
+  'BrowserWindow.fromWebContents': 'window',
+  BrowserView: 'window',
+  WebContentsView: 'window',
+  'webContents.getFocusedWebContents': 'contents',
+  'webContents.fromId': 'contents'
 }
 
 /**
@@ -225,8 +248,19 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     if (callee === undefined || callee.made || callee.specifier === null) return undefined
     if (ORIVON_PACKAGES.has(callee.specifier) && callee.path.join('.') === 'getOrivon') return { specifier: null, path: ['orivon'], made: false }
     const module = moduleOf(callee.specifier, packages)
+    if (module === 'electron') {
+      const given = ELECTRON_MADE[callee.path.join('.')]
+      if (given !== undefined) return given === 'session' ? { specifier: callee.specifier, path: [given], made: true } : { specifier: callee.specifier, path: [], made: true, holds: given }
+    }
     const made = module === undefined ? undefined : MADE[`${module}.${callee.path.join('.')}`]
     return made === undefined ? undefined : { specifier: callee.specifier, path: [made], made: true, origin: call }
+  }
+
+  /** What `key` read off `base` stands for: a member further down the path, or for a window the `webContents` it holds, and for that its `session`; nothing for any other member of either. */
+  const reached = (base: Ref, key: string): Ref | undefined => {
+    if (base.holds === undefined) return { ...base, path: [...base.path, key] }
+    if (base.holds === 'window' && key === 'webContents') return { ...base, holds: 'contents' }
+    return base.holds === 'contents' && key === 'session' ? { specifier: base.specifier, path: ['session'], made: true } : undefined
   }
 
   /** The template's expression that holds `node`, with how the template reads a name; none outside one. */
@@ -284,7 +318,7 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
       const base = refOf(at.expression, depth + 1)
       const key = chainKey(at)
       if (base === undefined) return heldRef(at, depth)
-      return key === undefined ? undefined : { ...base, path: [...base.path, key] }
+      return key === undefined ? undefined : reached(base, key)
     }
     return undefined
   }
@@ -300,7 +334,7 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     for (const value of values) {
       if (empties(value)) continue
       const ref = refOf(value, depth + 1)
-      const same = found === undefined || (ref?.specifier === found.specifier && ref.path.join('.') === found.path.join('.'))
+      const same = found === undefined || (ref?.specifier === found.specifier && ref.path.join('.') === found.path.join('.') && ref.holds === found.holds)
       if (ref?.made !== true || !same) {
         found = undefined
         break
@@ -333,7 +367,7 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
       const owner = declaration.parent.parent
       const base = ts.isVariableDeclaration(owner) && owner.initializer !== undefined ? refOf(owner.initializer, depth)
         : ts.isBindingElement(owner) ? refOfDeclaration(owner, depth) : undefined
-      return base === undefined || key === undefined ? undefined : { ...base, path: [...base.path, key] }
+      return base === undefined || key === undefined ? undefined : reached(base, key)
     }
     return undefined
   }
