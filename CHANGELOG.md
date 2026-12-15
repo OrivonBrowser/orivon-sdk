@@ -8,6 +8,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the new sentences of the Build pages about `net.fetch`: the Supported functions page's bullet that `net.fetch` and a
+  session's `fetch` need the host's permission, which orivon-sdk declares from the address written in your code, and the Web3sites page's permissions
+  table, which names `net.fetch` and a session's `fetch` under `net.https.connect` and `net.fetch` of an `http:` address under `net.tcp.connect`: three
+  rows, run against detection.
 - Detection reads `net.fetch` and the `fetch` of a session as it reads `fetch`. A request of Electron's main to another origin goes out through
   the shim's own client, so its host needs the Web3site's network permission: an `https:` address the code writes (a literal, a constant, a template,
   a sum, what a function of the same file returns) is declared under `net.https.connect`, and an `http:` address under `net.tcp.connect`, with port 80
@@ -1728,3 +1732,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 3cc071674
 - Synced the documentation pages the conformance tests read from the docs checkout at 6d07a62ae
 - Synced the documentation pages the conformance tests read from the docs checkout at 3d1d6d5c5
+- Synced the documentation pages the conformance tests read from the docs checkout at 8ceb7e661

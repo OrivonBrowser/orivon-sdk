@@ -189,6 +189,23 @@ describe('the thirteen permissions', () => {
     expect(bound.rows.map((row) => row.permission)).not.toContain('net.udp.bind.network')
   })
 
+  const https = table.rows.findIndex((row) => code(row[0]) === 'net.https.connect')
+  holds(`${rowAt(table, https)} net.https.connect: net.fetch and the fetch of a session declare the host an https address writes, and warn at the line of one that is not in the code`, async () => {
+    const written = await detected(plainSite("import { net, session } from 'electron'\nawait net.fetch('https://api.example.com/v1')\nawait session.fromPartition('persist:x').fetch('https://feeds.example.com:8443/')\n"))
+    expect(written.capabilities).toMatchObject(atPath('net.https.connect', ['api.example.com:443', 'feeds.example.com:8443']))
+    expect(written.warnings).toEqual([])
+    const hidden = await detected(plainSite("import { net } from 'electron'\nawait net.fetch(process.argv[2])\n"))
+    expect(hidden.capabilities).not.toHaveProperty('net')
+    expect(hidden.warnings).toMatchObject([{ kind: 'host', file: 'main.js', line: 2 }])
+  })
+
+  const tcp = table.rows.findIndex((row) => code(row[0]) === 'net.tcp.connect')
+  holds(`${rowAt(table, tcp)} net.tcp.connect: net.fetch of an http address declares its host and port, 80 where the address names none`, async () => {
+    const found = await detected(plainSite("import { net } from 'electron'\nawait net.fetch('http://updates.example.org/check')\nawait net.fetch('http://updates.example.org:8080/check')\n"))
+    expect(found.capabilities).toMatchObject(atPath('net.tcp.connect', ['updates.example.org:80', 'updates.example.org:8080']))
+    expect(found.capabilities).not.toHaveProperty('net.https')
+  })
+
   const fs = table.rows.findIndex((row) => code(row[0]) === 'fs')
   holds(`${rowAt(table, fs)} quotaBytes is never detected: a site that writes 512 MiB gets fs with nothing in it, and the warning that a size is yours to set`, async () => {
     const quota = CANNOT_SEE.find((fixture) => fixture.kind === 'quota')
