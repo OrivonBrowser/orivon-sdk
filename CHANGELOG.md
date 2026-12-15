@@ -583,6 +583,12 @@ All notable changes to this repository are recorded here. The format follows
   open Site settings in Orivon's Settings, press Ask again beside this site under Web3sites you refused, then reload this page." Served from this
   computer (a loopback host, as `start` serves it, or a `.eth` name over plain http), where Orivon asks again at the next load, it still says to
   reload. `core.js` adds `isLocal(place)` and the word `needsLocal`; `docs/visitor-page.md` quotes both lines.
+- `start` with an Electron app's own dev server (`electron.start`) holds an HTML answer at a route behind the boot as the first page, as
+  Orivon answers the built site there, so a reload at `/budget` keeps the main process: a route is an address whose last part has no dot
+  and that is no file of the page folder, nor a folder of it with an index page. `build` and `start` bundle the scripts of a page
+  `electron.page` does not list with their own modules, as a plain site's are (`shimModules: 'bundled'`): no boot loads the runtime
+  before such a page, and its scripts threw where they asked it for a module. A script that a listed and an unlisted page share is
+  bundled once for each.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its

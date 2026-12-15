@@ -1,15 +1,15 @@
 // `start` for an Electron app whose page has a dev server of its own (`electron.start`, a server of the page alone, such as Vite's).
 // The command is started as a site's dev server is, and the proxy is put in front of the address it prints (`dev-server.ts`). The
 // main process, the preload and each process are bundled as `build` bundles them, and the boot script is made with its config
-// (`dev: true`); each page of the list the dev server answers is held behind that boot as the proxy sends it (`holdPage`, through
-// the proxy's page hook), and the boot and the bundles are answered from memory beside it. Whether a page calls `require` is read
-// from the dev server, as `build` reads it from the built page: such a page is given `require` by the boot, and the scripts the dev
-// server serves are not bundled again, so a call of `require` in them is answered by the runtime when it runs. The files the app
-// reads by path (`electron.files`) are packed as `build` packs them and named in the boot's config; the index, the parts and what a
-// bundle needs beside it (`sqlite3.wasm`) stay in the folder and are answered from there. An edit of a file a bundle was made from
-// bundles the parts again, an edit of a listed file packs the files again, and either reloads the open pages; any other edit is the
-// dev server's, whose own hot reload goes on. The pages are the dev server's, so `electron.build` runs only where a part
-// `orivon.json` names is not there yet, as a file that build writes: once, before anything is bundled.
+// (`dev: true`); each page of the list the dev server answers, and each answer at a route of the app, is held behind that boot as
+// the proxy sends it (`holdPage`, through the proxy's page hook), and the boot and the bundles are answered from memory beside it.
+// Whether a page calls `require` is read from the dev server, as `build` reads it from the built page: such a page is given `require`
+// by the boot, and the scripts the dev server serves are not bundled again, so a call of `require` in them is answered by the runtime
+// when it runs. The files the app reads by path (`electron.files`) are packed as `build` packs them and named in the boot's config;
+// the index, the parts and what a bundle needs beside it (`sqlite3.wasm`) stay in the folder and are answered from there. An edit of
+// a file a bundle was made from bundles the parts again, an edit of a listed file packs the files again, and either reloads the open
+// pages; any other edit is the dev server's, whose own hot reload goes on. The pages are the dev server's, so `electron.build` runs
+// only where a part `orivon.json` names is not there yet, as a file that build writes: once, before anything is bundled.
 import { spawnSync } from 'node:child_process'
 import { readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
@@ -308,10 +308,19 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     ctx.log(words.electronWatchFailed(project.dir, (error as Error).message))
   }
 
+  const pageFolder = join(project.dir, layout.folder)
+  /**
+   * Whether an HTML answer at `path` is a route of the app: an address that is no file of the page folder, nor a folder of it with an
+   * index page, and whose last part has no dot. Orivon answers a built site there with its first page (`synced/path.ts`), so the
+   * answer is held behind the boot as that page is, and the main process starts at a reload there as at the first page.
+   */
+  const isRoute = (path: string): boolean =>
+    !path.slice(path.lastIndexOf('/') + 1).includes('.') && !isFile(join(pageFolder, path)) && !isFile(join(pageFolder, path, 'index.html'))
+
   const pages: PageHook = {
     change (text, path) {
       const made = current
-      if (made === undefined || !layout.pages.some((page) => page.path === path)) return { text, files: [], findings: [] }
+      if (made === undefined || !(layout.pages.some((page) => page.path === path) || isRoute(path))) return { text, files: [], findings: [] }
       const held = holdPage(text, path, made.boot, made.links)
       if (countOf(held.findings, 'problem') > 0) return { text, files: [], findings: held.findings }
       const reloading = fitPage(held.text, path, { form: 'relative', aheadOfCode: RELOAD_TAG, placedScript: RELOAD_SCRIPT })

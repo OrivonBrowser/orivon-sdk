@@ -57,6 +57,24 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     expect(readFileSync(join(dir, 'index.html'), 'utf8'), 'the page of the project is as its author wrote it').toBe(readFileSync(join(TOY, 'index.html'), 'utf8'))
   })
 
+  it('holds a page the dev server answers at a route, an address that is no file of the page folder, as the first page, as Orivon answers the built site there', async () => {
+    const notes = '<!doctype html>\n<html><head><title>Notes</title><script src="../classic.js"></script></head><body></body></html>\n'
+    const { port } = await startDevToy({ 'notes/index.html': notes })
+    const first = bootOf((await page(port, '/')).text())
+    for (const route of ['/budget', '/budget?account=2', '/accounts/2']) {
+      const held = (await page(port, route)).text()
+      expect(held, route).toContain(SERVED_BY)
+      expect(bootOf(held.replace('src="../orivon-electron/', 'src="orivon-electron/')), `${route}: the main process starts at a route as at the first page`).toBe(first)
+      expect(held, route).toMatch(new RegExp(`<script type="${HELD_TYPE}" ${HELD_KIND}="classic" src="classic\\.js"></script>`))
+    }
+    // A page of the folder the list does not name, and a folder of it that holds an index page, are files of the site: not held.
+    for (const unlisted of ['/about.html', '/notes/', '/notes']) {
+      const text = (await page(port, unlisted)).text()
+      expect(text, unlisted).toContain(SERVED_BY)
+      expect(text, unlisted).not.toContain(HELD_TYPE)
+    }
+  })
+
   it('bundles the main process again when it is edited and sends the reload event; an edit of a page file is the dev server\'s alone', async () => {
     const { run, dir, port } = await startDevToy()
     const stream = await reloads(port)

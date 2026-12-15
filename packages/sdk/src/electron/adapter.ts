@@ -1,7 +1,7 @@
 // The electron adapter, for a project whose `orivon.json` has an `electron` block. `build` runs the app's own command when it has
 // one, makes the pages of the folder that command writes ready in the project's state folder (`adapters/static-pages.ts`, with each
-// script that loads a Node module or `electron` bundled over the app's one runtime), and runs the Electron stage on them
-// (`assemble.ts`). The main process, the preload and a process may be files that command writes too: they are looked for once
+// script of a listed page that loads a Node module or `electron` bundled over the app's one runtime), and runs the Electron stage
+// on them (`assemble.ts`). The main process, the preload and a process may be files that command writes too: they are looked for once
 // it has run. `start` does the same into a folder of its own, serves it, and makes the app again after each edit, which
 // reloads the open pages; an app whose page has a dev server of its own (`electron.start`) is started with it instead (`dev.ts`).
 // The folder the app's own command writes is read and never written: it belongs to the desktop build. The files of the app's
@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { AdapterFailure, failureFindings } from '../adapters/failure.ts'
 import { RAW } from '../adapters/raw.ts'
 import { pagesOf } from '../adapters/static-pages.ts'
-import type { Pages } from '../adapters/static-pages.ts'
+import type { PageBundles, Pages } from '../adapters/static-pages.ts'
 import { servePages } from '../adapters/static-serve.ts'
 import type { Adapter, AdapterContext } from '../adapters/types.ts'
 import { ownBundler, releaseOf } from '../bundle/own-bundler.ts'
@@ -87,9 +87,11 @@ function appOf (ctx: AdapterContext, folder: string): App {
   const layout = layoutOf(electron)
   const out = join(project.stateDir, folder)
   // The scripts of the app's pages share the runtime the boot loads, as the main process and the preload do: a page with a copy
-  // of `electron` of its own would talk to no one. Each reads the folder of its own file, as in a window of the app. What main and
-  // the others import is read again at each making, as an edit may change it.
-  const pages = pagesOf(ctx, join(project.dir, layout.folder), out, { shimModules: 'shared', dirname: 'source-folder', define: { 'process.env.NODE_ENV': '"production"' } }, () => desktopFiles(project, electron))
+  // of `electron` of its own would talk to no one. A page the list does not name is a file of the site that no boot holds, so
+  // its scripts carry their own modules, as a plain site's do. Each reads the folder of its own file, as in a window of the app.
+  // What main and the others import is read again at each making, as an edit may change it.
+  const shared: PageBundles = { shimModules: 'shared', pages: layout.pages.map((page) => page.path), dirname: 'source-folder', define: { 'process.env.NODE_ENV': '"production"' } }
+  const pages = pagesOf(ctx, join(project.dir, layout.folder), out, shared, () => desktopFiles(project, electron))
   let bundler: Promise<OwnBundler> | undefined
   let command: ServerProcess | undefined
   let commandEnded = 0
