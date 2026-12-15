@@ -687,7 +687,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "14d13479c9b0deae3f3939b7373794762df9d341",
+    "commit": "6d07a62ae8048e429a8aae52d9ce0f9bd9e8753e",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -707,8 +707,8 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/frameworks.mdx": {
         "from": "docs/build/frameworks.mdx",
-        "upstream": "sha256:bcf770a7ddd0a45db8dd6fec8d5fd89048765053f8587b3e9a8017e41bd52199",
-        "here": "sha256:bcf770a7ddd0a45db8dd6fec8d5fd89048765053f8587b3e9a8017e41bd52199"
+        "upstream": "sha256:0f563398d04167fbdca808309cccc7bc882c530557fedf5e42edd8da65f07a30",
+        "here": "sha256:0f563398d04167fbdca808309cccc7bc882c530557fedf5e42edd8da65f07a30"
       },
       "packages/sdk/tests/synced-docs/docs/build/orivon-functions.mdx": {
         "from": "docs/build/orivon-functions.mdx",
@@ -732,8 +732,8 @@
       },
       "packages/sdk/tests/synced-docs/src/components/NodeSupport/data.js": {
         "from": "src/components/NodeSupport/data.js",
-        "upstream": "sha256:2c2c3241d2cf806ca54c0a9190015897d375253afb088cb57a51c7738609521b",
-        "here": "sha256:2c2c3241d2cf806ca54c0a9190015897d375253afb088cb57a51c7738609521b"
+        "upstream": "sha256:045c4e198821d68d7b1970d635e603610a3338f999a2d90802b29b4ec39e9e50",
+        "here": "sha256:045c4e198821d68d7b1970d635e603610a3338f999a2d90802b29b4ec39e9e50"
       }
     }
   }
