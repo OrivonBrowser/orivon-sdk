@@ -19,7 +19,7 @@ Error: listen EADDRINUSE: address already in use 127.0.0.1:8080
 
 **3. Route with the hash.** An address such as `/#/inbox/42` keeps its route after the `#`, which is never sent to a server, so it opens the same way in Orivon, on a static host and through a gateway. A route written as a path (`/inbox/42`) opens in Orivon and under `orivon-sdk preview`, which answer a route that is no file with the site's first page. It fails on a host that only looks for a file by that name.
 
-**4. Ship few files, as they are.** `build` merges what it can. Help it: split off a chunk only when it is large and rarely needed. Do not ship pre-compressed files (`.gz`, `.br`), because an IPFS gateway hands bytes back unchanged and the page would receive them still compressed.
+**4. Ship few files, as they are.** `build` merges what it can. Help it: split off a chunk only when it is large and rarely needed. With Vite, an image or a font that a component imports goes into the file that loads it when it is under 16 KiB. Do not ship pre-compressed files (`.gz`, `.br`), because an IPFS gateway hands bytes back unchanged and the page would receive them still compressed. `build` leaves them out and names one that has no plain file beside it, so a compression plugin only adds files that are dropped.
 
 **5. Keep your code in the site.** Orivon refuses a script, a style sheet or a frame loaded from another server, whatever the manifest declares. Install the package and bundle it; do not link a CDN.
 
@@ -90,6 +90,8 @@ Route handlers (`app/api`), server actions, middleware, `cookies()` and `headers
 
 Next has no hash router. It exports one file for each route instead, which opens anywhere. A dynamic route (`/post/[id]`) needs `generateStaticParams`, or its parameter in the query string (`/post?id=42`).
 
+In a Next page the global `process` is Next's own, with `process.env` and `nextTick`.
+
 ## Vue
 
 `init` writes a Vite project.
@@ -98,16 +100,17 @@ Next has no hash router. It exports one file for each route instead, which opens
 |---|---|
 | `createWebHashHistory()` in place of `createWebHistory()` | Rule 3 |
 | `onMounted` to open, `onUnmounted` to close | Rule 2 |
-| A plain variable or `shallowRef` for a server or a socket, never `ref` or `reactive` | Vue wraps what `ref` holds in a proxy, deep down. A socket behind a proxy is slower and can break |
+| A plain variable or `shallowRef` for a timer, a server or a socket, never `ref` or `reactive` | Vue wraps what `ref` holds in a proxy, deep down. A socket behind a proxy is slower and can break |
 
 ```ts title="src/router.ts"
 import { createRouter, createWebHashHistory } from 'vue-router'
+import App from './App.vue'
 
+// Routes live after the # (/#/inbox/42), so a route opens the same way in Orivon, on a static host and through a gateway
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { path: '/', component: Home },
-    { path: '/inbox/:id', component: Message },
+    { path: '/', component: App },
   ],
 })
 ```
@@ -129,7 +132,7 @@ Node and Electron code belongs in `onMount`, which never runs while the site is 
 
 ## Other frameworks
 
-Anything that builds to a folder of static files can be a Web3site. The five rules are the whole requirement. Importing a Node or Electron module needs a build with Vite, Next, webpack or esbuild.
+Anything that builds to a folder of static files can be a Web3site. The five rules are the whole requirement. Importing a Node or Electron module also needs a build with Vite, Next, webpack or esbuild. When your own commands run Vite, webpack or esbuild, add one line to the bundler's config, `plugins: [orivon()]`, with `orivon` imported from `orivon-sdk/vite`, `orivon-sdk/webpack` or `orivon-sdk/esbuild`, and name the commands in `orivon.json`: `build` takes a `command` and the `output` folder, and `start` a `command` and the `url` it answers at.
 
 | Framework | What to set |
 |---|---|

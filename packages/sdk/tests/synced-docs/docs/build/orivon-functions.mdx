@@ -23,7 +23,7 @@ They let a Web3site use what the browser already has: fetching, resolving, proto
 
 Loads any address through the browser, the way that person's own settings would load it in a tab.
 
-You do not need to care whether the address is a `.eth` name, `ipfs://`, `web3://`, `bzz://` or a `.com`. If it opens in that person's browser, it loads here. The page's standard `fetch()` does the same, so a library that calls `fetch` works unchanged.
+You do not need to care whether the address is a `.eth` name, `ipfs://`, `web3://`, `bzz://` or a `.com`. If it opens in that person's browser, it loads here. When the site holds the `fetch` permission as the page starts, the page's standard `fetch()` does the same for a `GET` or `HEAD` of an address that has a scheme, so a library that calls `fetch` for one works unchanged, except that only a `range` header is sent. A bare name is a path of the site to `fetch()`: write `https://vitalik.eth/`. A permission the person grants while the page is open reaches `fetch()` after a reload.
 
 ```ts
 // A name, whichever protocol it points to
@@ -38,7 +38,7 @@ const metadata = await file.json()
 const feed = await fetch('https://example.com/feed.xml')
 ```
 
-The answer is a standard `Response`, with one property added. `checked` is `true` only when every byte was checked against the content address the name or the scheme named, as Orivon does for `ipfs://` and for a `.eth` name. It is `false` for an ordinary website, where there is nothing to check against.
+The answer is a standard `Response`, with one property added. `checked` is `true` only when every byte was checked against the content address the name or the scheme named, as Orivon does for `ipfs://` and for a `.eth` name. It is `false` for an ordinary website, where there is nothing to check against. A page's `fetch()` of a host the site's `net` permission covers answers without `checked`.
 
 ```ts
 if (!file.checked) showWarning('This content was not verified')
@@ -46,12 +46,12 @@ if (!file.checked) showWarning('This content was not verified')
 
 - **It reads.** The method is `GET` or `HEAD`, and no cookies or credentials are sent.
 - **It follows the person's settings.** If they load Swarm before IPFS, so does this call.
-- **An address nothing in their browser can open** rejects with the code `unavailable`.
-- **It needs the `fetch` permission,** which orivon-sdk adds for you when it sees the call.
+- **An address nothing in their browser can open** rejects with the code `unavailable`. The page's `fetch()` rejects with a `TypeError` instead, as `fetch` does.
+- **It needs the `fetch` permission,** which orivon-sdk adds for you when it sees the call, and for a `fetch()` of an address on a scheme such as `ipfs://`.
 
 ## orivon.resolve(domain) {/* #resolve */}
 
-Resolves a domain to its records, through the resolvers that person's browser uses: DNS for a `.com`, Ethereum for a `.eth`.
+Resolves a domain to its records, through the resolvers that person's browser uses: DNS for a `.com`, Ethereum for a `.eth`. A `.com` behind a tunnel, or behind a proxy that does not relay names, rejects with the code `unavailable`.
 
 ```ts
 const records = await orivon.resolve('freetube.orivonstack.eth')
@@ -66,13 +66,13 @@ const servers = await orivon.resolve('example.com')
 
 | Field | What it holds |
 |---|---|
-| `type` | What the record points to: `ipv4` or `ipv6` for a server, `ipfs`, `bzz`, `arw`, `ethfs` or `magnet` for content, `web3` for a contract that serves the site, `https` or `http` for another address |
+| `type` | What the record points to, as the browser names it: for example `ipv4` or `ipv6` for a server, `ipfs` for content, `https` for another address. A browser can return types your site does not know: use the ones it knows and skip the rest |
 | `value` | The address, in the form its protocol writes it |
-| `proven` | `true` when the browser proved the answer on the person's machine, as its light client does for a `.eth` name. `false` when it took a server's word, as with ordinary DNS. The records of one answer share one value, `true` only when the whole answer was proven |
+| `proven` | `true` when the browser proved the answer on the person's machine, as its light client does for a `.eth` name. `false` when it took a server's word, as with ordinary DNS or an installed name resolver, and when a node that proves nothing answered. The records of one answer share one value, `true` only when the whole answer was proven |
 
-A name with no records resolves to an empty array.
+A name with no records resolves to an empty array. A `.eth` name the node cannot look up rejects with `unavailable`. Text that is not one domain name, such as a single word, an address or a name with a port, rejects with `invalid`.
 
-The first call asks the person.
+The first call asks the person. If they decline, it rejects with the code `denied`; a question left unanswered rejects with `closed`.
 
 ## orivon.askCrypto() {/* #askcrypto */}
 
@@ -201,11 +201,11 @@ const { signature, address } = await signed.done
 
 ## orivon.getStandards() {/* #getstandards */}
 
-Lists the standards the person's browser supports: the protocols and services it speaks, built in or installed.
+Lists the standards the person's browser supports: the protocols and services it speaks, built in or installed. The list follows the person's own switches: a standard they turned off is left out, and so is one nothing in the browser provides.
 
 ```ts
 const standards = await orivon.getStandards()
-// ['IPFS_0_3', 'NAMES_0_3', 'ETH_NET_0_1', 'SWARM_0_3', …]
+// ['BTC_0_1', 'ETH_0_1', 'IPFS_0_3', 'NAMES_0_2', 'SWARM_0_3', …]
 
 const hasSwarm = standards.some((code) => code.startsWith('SWARM_'))
 ```

@@ -24,7 +24,7 @@ npx orivon-sdk init
 FreeTube uses pnpm, so these commands do too  
 Use the package manager the app already uses.
 
-In a repository of several packages, run `init` in the app's own package.
+In a repository of several packages, run `init` in the app's own package. At the root of the repository, `init` names that package and writes nothing.
 
 `init` finds the parts of the app and says where the Web3site will go:
 
@@ -43,7 +43,8 @@ Wrote orivon.json
 
 `main` and `preload` are read from the app itself  
 `page`, `build` and `start` are a best guess: check them in `orivon.json`  
-Where `init` finds no `main` or `page`, its row reads `none found` and says what to write by hand
+Where `init` finds no `main` or `page`, its row reads `none found` and says what to write by hand  
+`init` still writes `orivon.json` with the keys it found, and ends with exit code 1
 
 ```json title="orivon.json"
 {
@@ -58,7 +59,7 @@ Where `init` finds no `main` or `page`, its row reads `none found` and says what
 
 | Key | What it names |
 |---|---|
-| `main` | The file the main process starts from, in the source |
+| `main` | The file the main process starts from, in the source. A file the app's own build writes may be named instead: `build` and `start` run that build before they look for it |
 | `preload` | The preload of the app's window, in the source. An app without one leaves it out |
 | `page` | The page that window loads, where `build` writes it. An app that serves its page over a scheme of its own (`app://`) names it here by hand: `init` says so, with the file the scheme's handler names |
 | `build` | The command that builds the desktop app without packaging it or starting Electron, not a web version of it. In a repository of several packages, it builds the packages the app loads as well |
@@ -79,7 +80,8 @@ Web3site ready: open http://127.0.0.1:4780 in Orivon
 Open the address and test the port
 
 On each edit orivon-sdk runs `build` again and reloads the page  
-With a `start` command, edits show live, as in any Web3site
+With a `start` command, edits show live, as in any Web3site  
+An address that is no file of the site is answered with the first page, as an installed Web3site answers it, unless `start` names a dev server: then it is that server's answer
 
 ### Default porting behavior
 
@@ -114,7 +116,8 @@ Each one says what will be missing in Orivon:
 | Level | What it means for the port |
 |---|---|
 | Different, partial or security | The call runs. Its note says what changes: FreeTube's cached images, loaded through `imagecache://`, will not show |
-| Unsupported | The call fails, and only when it runs. FreeTube's proxy runs when someone turns its setting on |
+| Unsupported | The call fails, and only when it runs. FreeTube's proxy runs when someone turns its setting on. A Node module Orivon has none of, such as `cluster`, fails the build where your own code imports it |
+| Unknown | The table has no row for it, so the report cannot say what the call does. Check it by hand |
 
 An unsupported call that runs when the app starts is the one to act on, because the app stops there
 
@@ -141,6 +144,8 @@ A socket or a server a package keeps on a property is read where the code opens 
 A port the code takes from its caller, as a torrent client's, is a warning that names the line and the key to add.  
 What it cannot see, you add in `orivon.json`, as for [any Web3site](./web3sites#add-permissions-yourself).  
 In Orivon, a listen, a bind or a connect your permissions do not cover fails with an error that names the key to add, and the port or the host it asked for.
+
+Every port declares `fs`: the main process starts only once the Web3site may keep files. Where no line of the app asks for it, the permissions `start` and `build` print show it at the `electron` block of `orivon.json`.
 
 An app that lets the person choose the server it loads videos from, so that address is not in the code:
 
@@ -175,7 +180,11 @@ An app with more parts names them in three more keys of `electron`. FreeTube nee
 `init` cannot find these, so you add them yourself  
 For `files`, `build` names each file main, the preload or a process reads by a path written in its own code, with the entry to add, as it names FreeTube's two  
 A file a page or a package reads, or one read by a path the code builds, is not named: WebTorrent lists `static` by hand, and Actual Budget `build/loot-core/default-db.sqlite` and `build/loot-core/migrations`  
-A page that calls `require()` itself needs no key: orivon-sdk bundles its scripts
+A page that calls `require()` itself needs no key: orivon-sdk bundles its scripts  
+The plain copies of main, the preload and the processes are left out of the site unless a page names, imports or writes one  
+A file listed in `files` stays beside its packed copy  
+A page of the folder that `page` does not list is a file of the site and runs without the main process  
+A later window that loads one throws an error that names it
 
 ## What stays behind
 
@@ -186,6 +195,7 @@ A tab cannot do everything a desktop program does:
 - **Running while Orivon is closed**, or starting at login.
 - **A server on a port below 1024.**
 - **Events that never fire in a tab**, such as `before-quit` or a window's `close`.
+- **Multicast and broadcast**, as for finding devices on the local network.
 
 When the app's main job needs one of these, it is not a good fit.
 

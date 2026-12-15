@@ -65,6 +65,8 @@ npx orivon-sdk build
 
 `build` compiles the site into `dist/`, which is a build optimized for Orivon development, such as generating as few files as possible (optimizing IPFS loading), permissions manifest and hash tree for files verification from Orivon clients
 
+`orivon-sdk preview` serves `dist/` the way Orivon answers an installed site, and prints the address to open in Orivon
+
 
 ## Node in your components
 
@@ -143,7 +145,7 @@ These are some examples where orivon-sdk won't generate autonomously a complete 
 | A `<webview>` that shows an address the person types in | The site is not in the code |
 | A set amount of disk space | A size is your decision |
 
-When `start` or `build` meets one of these, it warns and names the line. You add those permissions yourself.
+When `start` or `build` meets one of these, it warns and names the line. You add those permissions yourself. An address that reaches `fetch` as what a function of yours returns is the exception: it is not read, and nothing is said.
 
 ### Add permissions yourself
 
@@ -258,7 +260,7 @@ Some ideas that could run already at Orivon are listed here, feel free to stimul
 
 - **Telegram bot** that runs in its owner's tab: `https` to reach Telegram, `fs` to remember, no server to rent, and the token never leaves their computer.
 - **Tor in a tab**: [torsocks.eth.limo](https://torsocks.eth.limo).
-- **Webtorrent client:** [webtorrent.orivon.eth.limo](https://webtorrent.eth.limo), with `net` and `dgram` for peers and `fs` for the files.
+- **Webtorrent client:** [webtorrent.orivon.eth.limo](https://webtorrent.orivon.eth.limo), with `net` and `dgram` for peers and `fs` for the files.
 - **Web3 Node:** Bitcoin node, Lightning Network client, Monero node etc... running in a tab
 - **Local file drop:** `http.createServer` under the `network` reach, and every phone on the same Wi-Fi can open the page and send a file.
 - **P2P Chat client:** IRC, Matrix or Nostr over `tls`, with no relay or CORS proxy in between.
