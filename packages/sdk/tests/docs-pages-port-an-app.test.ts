@@ -9,6 +9,7 @@ import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, ho
 import { composeManifest } from '../src/manifest/compose.ts'
 import { detect } from '../src/detect/index.ts'
 import { loadProject } from '../src/project.ts'
+import * as words from '../src/words.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -220,6 +221,20 @@ describe('apps with more parts', () => {
     const placed = (bootConfigOf(out)['processes'] as Record<string, { url: string, format: string }>)['server.js']
     expect(placed?.url).toMatch(/^orivon-electron\/process-0\./)
     expect(out[placed?.url ?? ''], 'the configuration names a file the build wrote').toBeDefined()
+  }))
+
+  const forks = where(/^For `processes`, `build` warns at each `utilityProcess\.fork`/)
+  holds(`${forks} \`build\` warns at the line of a fork whose file the key does not list, with the key to add, and says nothing of one it lists`, withShim('electron/boot', async () => {
+    const main = "const { app, BrowserWindow, utilityProcess } = require('electron')\nconst path = require('node:path')\napp.whenReady().then(() => { utilityProcess.fork(path.join(__dirname, 'server.js')); new BrowserWindow({}).loadFile('dist/index.html') })\n"
+    const said = `warning main.js:3: ${words.electronUnlistedFork('server.js')}`
+    const files = { 'main.js': main, 'server.js': "console.log('server')\n" }
+    const unlisted = await runCli(writeFolder(electronSite(files)), ['build'])
+    expect(unlisted.code, unlisted.text).toBe(0)
+    expect(unlisted.lines.filter((line) => line === said)).toHaveLength(1)
+    expect(said).toContain('electron.processes')
+    const listed = await runCli(writeFolder(electronSite(files, { processes: ['server.js'] })), ['build'])
+    expect(listed.code, listed.text).toBe(0)
+    expect(listed.lines).not.toContain(said)
   }))
 
   holds(`${rowAt(more, 2)} the files of files are shipped with the Web3site, where the app looks for them`, withShim('electron/boot', async () => {

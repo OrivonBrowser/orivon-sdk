@@ -179,6 +179,7 @@ An app with more parts names them in three more keys of `electron`. FreeTube nee
 
 `init` cannot find these, so you add them yourself  
 For `files`, `build` names each file main, the preload or a process reads by a path written in its own code, with the entry to add, as it names FreeTube's two  
+For `processes`, `build` warns at each `utilityProcess.fork` in main, the preload or a process whose file the key does not list, with the line of the fork and the key to add  
 A file a page or a package reads, or one read by a path the code builds, is not named: WebTorrent lists `static` by hand, and Actual Budget `build/loot-core/default-db.sqlite` and `build/loot-core/migrations`  
 A page that calls `require()` itself needs no key: orivon-sdk bundles its scripts  
 The plain copies of main, the preload and the processes are left out of the site unless a page names, imports or writes one  
