@@ -400,7 +400,7 @@ export function loadPage (options: PageOptions = {}): Page {
   // A getter that throws is read as undefined by the realm, so a location that cannot be read is one whose parts throw.
   const place = {
     get hostname (): string { if (options.locationThrows === true) throw new Error('SecurityError'); return url.hostname },
-    pathname: url.pathname, search: url.search, hash: url.hash, href: url.href, reload: () => { world.reloads += 1 }
+    protocol: url.protocol, pathname: url.pathname, search: url.search, hash: url.hash, href: url.href, reload: () => { world.reloads += 1 }
   }
   sandbox['location'] = place
   sandbox['window'] = sandbox

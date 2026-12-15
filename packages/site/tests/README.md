@@ -16,6 +16,7 @@ decisions as functions with no DOM and `gate.js` the page; the event that joins 
 | `targetOf(place, config)` | The address to hand Orivon: the address the visitor is on when it maps (`<name>.eth.limo`, `.eth.link`, a subdomain or path IPFS or IPNS gateway, an IPNS name that is a `.eth` name as that name, a `.eth` host), else `data-address`, with the path, query and fragment, and without the mount |
 | `linkFor(target)`, `downloadFor(link)` | The link, degrading as the contract says, and the download address (its name and path) |
 | `reduce`, `createMachine` | The states `idle`, `opening`, `opened`, `not-installed` and `unsure`, and the reducer joined to a timer. `not-installed`, where the download starts by itself, needs a measured row; none is measured yet, so every page asks instead |
+| `isLocal(place)` | Whether the page is served from this computer (a loopback host, or a `.eth` name over plain http), where Orivon asks again at the next load of a site the person declined; the page that waits says to reload there, and elsewhere where Orivon's settings ask again |
 | `WORDS`, `viewOf` | The words, one table, English only, and what each state shows, for a phone, for no link and for the page that waits |
 | `createMemory` | What a tab remembers, under a key that holds the mount, with the history marker |
 

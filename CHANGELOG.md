@@ -578,6 +578,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- In Orivon, the page that holds a site waiting for its permissions says what to do after a decline where the site is served. On a published
+  address, where Orivon keeps a decline until the person asks for the question back, its line is "It needs them to run. If you declined them,
+  open Site settings in Orivon's Settings, press Ask again beside this site under Web3sites you refused, then reload this page." Served from this
+  computer (a loopback host, as `start` serves it, or a `.eth` name over plain http), where Orivon asks again at the next load, it still says to
+  reload. `core.js` adds `isLocal(place)` and the word `needsLocal`; `docs/visitor-page.md` quotes both lines.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its
