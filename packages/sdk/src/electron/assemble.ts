@@ -190,7 +190,8 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
     }
     const kept = new Set([boot, parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, ...Object.values(parts.processes).map((process) => process.url), ...packed.written])
     for (const name of readdirSync(join(rawDir, ELECTRON_FOLDER))) {
-      if (BUILT_FILE.test(name) && !kept.has(`${ELECTRON_FOLDER}/${name}`)) rmSync(join(rawDir, ELECTRON_FOLDER, name), { force: true })
+      const script = name.replace(/\.map$/, '')
+      if (BUILT_FILE.test(script) && !kept.has(`${ELECTRON_FOLDER}/${script}`)) rmSync(join(rawDir, ELECTRON_FOLDER, name), { force: true })
     }
   } catch (error) {
     return { problems: [...findings, problem(ELECTRON_FOLDER, words.cannotWrite(ELECTRON_FOLDER, (error as Error).message))], inputs: made.inputs }

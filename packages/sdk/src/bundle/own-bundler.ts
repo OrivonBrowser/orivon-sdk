@@ -2,7 +2,8 @@
 // the shim's modules bundled in or shared with one runtime that the boot loads. It is esbuild with the shim's own plugin, which
 // resolves Node's modules and `electron`; what this file adds is the choice of esbuild, names in the bundle that do not depend on
 // where it was built, the file name that carries the bundle's hash, the wait for the SQLite engine ahead of an entry whose bundle
-// holds it, and every refusal as a finding.
+// holds it, the minified bundle `build` writes with a source map beside it where the project keeps them, and every refusal as a
+// finding.
 import { createHash } from 'node:crypto'
 import { copyFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -29,6 +30,16 @@ export interface OwnBundleInput {
   alias: Record<string, string>
   /** What `__dirname` and `__filename` answer in each module. */
   dirname: 'main-folder' | 'source-folder' | null
+  /**
+   * Written as `build` writes a script: minified, with the names of functions and classes kept, so a stack trace names them and
+   * points to a column of one line. Left out or `false` the bundle is readable, as `start` writes it, with a comment above each module.
+   */
+  minify?: boolean
+  /**
+   * A source map written beside each script as `<file>.map`, named in the script's last line. Its sources are named as the project's
+   * files and the shim's package are named in a bundle that is read, so one source gives one map wherever it is built.
+   */
+  sourceMaps?: boolean
 }
 
 /**
@@ -42,6 +53,13 @@ export interface BundleNote {
   file: string
   line: number
 }
+
+/** What a bundle is asked beyond the entries: what `build` asks of every bundle it writes, and `start` does not. */
+export type Release = Pick<OwnBundleInput, 'minify' | 'sourceMaps'>
+
+/** What `build` asks of a bundle that `start` does not: it is minified, and has a source map where the project keeps them. */
+export const releaseOf = (project: Project, mode: 'start' | 'build'): Release =>
+  (mode === 'build' ? { minify: true, ...(project.settings.keepSourceMaps ? { sourceMaps: true } : {}) } : {})
 
 export interface OwnBundleResult {
   /** Entry name to the file written, relative to `outDir`. Empty when there is a problem, and when a script was asked for and the code awaits outside every function. */
@@ -166,6 +184,16 @@ function entryPlugin (written: ReadonlyMap<string, EntryText>, waiting: Readonly
   }
 }
 
+/**
+ * The source map esbuild wrote for a script, made the one any computer writes: it names the file the script was renamed to, and each
+ * of its sources as `shown` names a file (esbuild writes them from `from`, the folder of the script).
+ */
+function stableMap (text: string, file: string, from: string, shown: (file: string) => string): string {
+  const map = JSON.parse(text) as Record<string, unknown>
+  const sources = Array.isArray(map['sources']) ? map['sources'] as string[] : []
+  return `${JSON.stringify({ ...map, file: basename(file), sources: sources.map((source) => (NAMESPACED.test(source) ? source : shown(resolve(from, source)))) })}\n`
+}
+
 /** The bundler for `project`: its own `esbuild` when it resolves one, else `esbuild-wasm`. `shim` is the shim's folder. */
 export async function ownBundler (project: Project, shim: string): Promise<WritingBundler> {
   const { bundler, name: shimName } = await shimBundler(shim)
@@ -226,7 +254,10 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
       plugins: [entryPlugin(texts, waiting), bundler.orivonShimPlugin({ modules: input.shimModules, role: input.role, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
       // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
       // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
-      ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {})
+      ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {}),
+      // The notice of a package that asks for one stays at the end of the file, as in a bundle that is read.
+      ...(input.minify === true ? { minify: true, keepNames: true, legalComments: 'eof' as const } : {}),
+      ...(input.sourceMaps === true ? { sourcemap: 'external' as const } : {})
     })
     type Built = { outputFiles: OutputFile[], metafile: Metafile, warnings: Message[] } | { errors: Message[], warnings: Message[] }
     /** One build; `awaits` says whether an `await` outside every function is taken, and esbuild's own parser says where there is one when it is not. */
@@ -280,7 +311,8 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
     const problems = warningsOf(built.warnings)
     const inputNames = Object.keys(metafile.inputs)
     const scripts = new Map(names.map((name) => [join(input.outDir, `${name}.js`), name]))
-    const extra = outputFiles.filter((file) => !scripts.has(file.path))
+    const maps = new Map<string, string>([...scripts].map(([path, name]) => [`${path}.map`, name]))
+    const extra = outputFiles.filter((file) => !scripts.has(file.path) && !maps.has(file.path))
     if (extra.length > 0) return nothing(extra.map((file) => problem(first, words.bundleNotScript(posix(relative(input.outDir, file.path))))), topLevelAwait)
     const files: Record<string, string> = {}
     for (const [index, name] of names.entries()) {
@@ -288,9 +320,11 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
       if (output === undefined) return nothing([problem(shown(sources[index] as string), words.bundleNoOutput)], topLevelAwait)
       const text = withStableNames(output.text, inputNames, root, shimDir, shimName)
       const file = `${name}.${createHash('sha256').update(text, 'utf8').digest('hex').slice(0, HASH_LENGTH)}.js`
+      const map = outputFiles.find((candidate) => maps.get(candidate.path) === name)
       try {
         mkdirSync(dirname(join(input.outDir, file)), { recursive: true })
-        writeFileSync(join(input.outDir, file), text)
+        writeFileSync(join(input.outDir, file), map === undefined ? text : `${text}${text.endsWith('\n') ? '' : '\n'}//# sourceMappingURL=${basename(file)}.map\n`)
+        if (map !== undefined) writeFileSync(join(input.outDir, `${file}.map`), stableMap(map.text, file, dirname(join(input.outDir, `${name}.js`)), shown))
         if (holdsEngine(metafile, name)) {
           if (input.format === 'iife') problems.push(warning(shown(sources[index] as string), words.bundleSqliteInScript))
           else for (const asset of bundler.shimAssets?.() ?? []) copyFileSync(asset.path, join(input.outDir, dirname(file), asset.name))

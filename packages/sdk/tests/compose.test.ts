@@ -101,8 +101,8 @@ describe('the capabilities', () => {
   })
 
   it('cover a range detection declares, for a port Orivon picks, with a range written in orivon.json that holds it whole', () => {
-    const detected = detection({ net: { udp: { bind: { local: ['49152-65535'] } } } }, [row('net.udp.bind.local', '49152-65535', 9)])
-    const left = (written: string[]): string[] => composeManifest(projectOf({ capabilities: { net: { udp: { bind: { local: written } } } } }), detected).problems.map((found) => found.file)
+    const detected = detection({ net: { udp: { bind: { network: ['49152-65535'] } } } }, [row('net.udp.bind.network', '49152-65535', 9)])
+    const left = (written: string[]): string[] => composeManifest(projectOf({ capabilities: { net: { udp: { bind: { network: written } } } } }), detected).problems.map((found) => found.file)
     expect(left(['6771', '1024-65535'])).toEqual([])
     expect(left(['49152-65535'])).toEqual([])
     expect(left(['50000-65535'])).toEqual(['src/App.tsx:9'])

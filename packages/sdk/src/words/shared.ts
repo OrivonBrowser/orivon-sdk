@@ -33,4 +33,10 @@ export const LOOPBACK_NAMES = '127.0.0.1 or localhost'
 /** `1 file`, `2 files`: the count and its noun, which takes an `s` for any count but one. */
 export const counted = (count: number, noun: string): string => `${String(count)} ${noun}${count === 1 ? '' : 's'}`
 
+/** `1.5 KiB`, `12.0 MiB`, or the bytes themselves under a KiB. */
+export const sizeOf = (bytes: number): string => {
+  if (bytes < 1024) return counted(bytes, 'byte')
+  return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / 1024 / 1024).toFixed(1)} MiB`
+}
+
 export const PACKAGE_NAME_RULE = '2 to 8 labels of lower-case letters, digits and hyphens, separated by dots, none starting or ending with a hyphen, such as com.example.names'

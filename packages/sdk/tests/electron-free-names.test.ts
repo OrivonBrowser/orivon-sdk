@@ -8,7 +8,7 @@ import { freeNamesIn } from '../src/electron/free-names.ts'
 import * as words from '../src/words.ts'
 import { SHIM_BOOTS } from './electron-support.ts'
 import { partsOf, runBundle, said } from './electron-parts-support.ts'
-import { projectOf } from './own-bundler-support.ts'
+import { folder, projectOf } from './own-bundler-support.ts'
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 
@@ -89,6 +89,21 @@ describe.skipIf(!SHIM_BOOTS)('a free name in the main process of an app', () => 
     const ran = runBundle(text, { electron: { app: { whenReady: () => ({ then: (start: () => void) => { start() } }) } } })
     expect(ran['__started']).toEqual([0, [1, undefined], 'undefined'])
     expect(readdirSync(join(made.outDir, 'orivon-electron')).filter((name) => name.startsWith('main.')), 'the bundle made to find the names is gone').toHaveLength(1)
+  })
+
+  it('is said as it is when the part is asked for minified, which is read as a developer reads it and written once, minified', async () => {
+    const project = projectOf(APP)
+    const readable = await partsOf(project)
+    const made = await partsOf(project, folder(), true)
+    expect(said(made.findings, 'problem')).toEqual([])
+    expect(said(made.findings, 'warning')).toEqual(said(readable.findings, 'warning'))
+    const text = made.text('main')
+    expect(text.length).toBeLessThan(readable.text('main').length)
+    expect(text, 'no comment names a module').not.toContain('// src/main/paths.js')
+    expect(text).toContain('globalThis.__ALLOWED_PATHS__')
+    expect(readdirSync(join(made.outDir, 'orivon-electron')).filter((name) => name.startsWith('main.')), 'the readable bundle is no file of the site').toHaveLength(1)
+    const ran = runBundle(text, { electron: { app: { whenReady: () => ({ then: (start: () => void) => { start() } }) } } })
+    expect(ran['__started']).toEqual([0, [1, undefined], 'undefined'])
   })
 
   it('reads what the page set under that name, when it set one', async () => {

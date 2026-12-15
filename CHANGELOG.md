@@ -578,6 +578,28 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
+  in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
+  out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its
+  build wrote it (`//# sourceMappingURL=app.js.map`), so developer tools ask for a file the site does not hold. Where the key is `true`, the maps of the
+  project's own build are shipped, and `build` writes a map beside each script it bundles itself (`main.<hash>.js.map`), named in the script's last
+  line, with its sources named as the bundle's own comments name them (`src/main.ts`, `node_modules/@orivon/shim/...`) so one source gives one map
+  wherever it is built. The map of a script the build no longer ships goes with it. `docs/site-publishing.md` has the section.
+- `build` minifies what the SDK bundles itself: an Electron app's main process, preload and processes, and a script of a page that loads a Node
+  module or `electron`. The names of functions and classes are kept (`keepNames`, about 4% of the minified size), so a stack trace names them
+  as it does in the readable bundle and a position in it is a column of one long line. `start` writes the same scripts readable, with a comment
+  above each module that names its file. The notice of a package that asks for one stays at the end of the file. A main process or a preload is
+  bundled once to read what it needs (a name nothing declares, a package that loads a native addon) and once more minified; the readable
+  bundle is no file of the site. A script a framework's own build writes is left as that build wrote it. `docs/site-publishing.md` has the
+  section.
+- A listen or a bind is declared under the key Orivon asks the person for at its host. A server or a datagram socket on no host, on `0.0.0.0` or on
+  `::` is `net.tcp.listen.network` or `net.udp.bind.network`; one on `127.0.0.1`, `localhost` or `::1` is `local`. A port 0, or none, is the
+  ports a system hands out for one, `49152-65535`, under the key of its host, with no warning. A host the code does not write (read from a
+  setting) is declared under `local`, the narrower reach, with a warning that names `network`, the key to widen to; one other address
+  (`192.168.1.20`) is a warning alone, since Orivon opens a port on this device or on every interface. A person who grants `local` alone still
+  runs a server that asked for `network`, on this device only. A detected range is covered by a written range that holds it whole (`1024-65535`
+  covers `49152-65535`). A torrent client such as WebTorrent Desktop declares `net.tcp.listen.network 49152-65535` and
+  `net.udp.bind.network 6771` from its code.
 - The TypeScript templates name `orivon-sdk/types/electron` where they name `orivon-sdk/globals`: in `types` of `tsconfig.json` for React,
   Vue and Svelte, in `orivon-env.d.ts` for Next.js. The Web3sites page's Electron example (`import { clipboard, dialog } from 'electron'`)
   type-checks in a project `init` writes, with no Electron installed; it stopped on TS2307, `Cannot find module 'electron'`. The name
@@ -1598,3 +1620,5 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 6e80cd2fd
 - Synced the documentation pages the conformance tests read from the docs checkout at df4f0f62a
 - Synced the documentation pages the conformance tests read from the docs checkout at 8fa142482
+- Synced the documentation pages the conformance tests read from the docs checkout at 132263829
+- Synced the documentation pages the conformance tests read from the docs checkout at 6b1090cca

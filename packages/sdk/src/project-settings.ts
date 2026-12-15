@@ -14,7 +14,7 @@ export const GATES = ['page', 'card', 'off'] as const
 export type Gate = (typeof GATES)[number]
 
 /** The keys that steer the SDK and are never written to the served manifest. */
-export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon'] as const
+export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon'] as const
 
 /** The keys of the manifest that `orivon.json` may write: every root member of the contracts' `Manifest` but `assets`, which `hash` writes. */
 export const MANIFEST_KEYS = ['orivonApiVersion', 'id', 'name', 'version', 'entry', 'capabilities', 'consentGranularity', 'crossOriginIsolated', 'domain', 'otherDomains', 'support', 'integrations', 'package', 'standards', 'widgets'] as const
@@ -262,12 +262,12 @@ function readElectron (raw: unknown, file: string, findings: Finding[]): Electro
   }
 }
 
-function readBoolean (raw: Fields, key: string, file: string, findings: Finding[]): boolean {
+function readBoolean (raw: Fields, key: string, file: string, findings: Finding[], left = true): boolean {
   const value = raw[key]
-  if (value === undefined) return true
+  if (value === undefined) return left
   if (typeof value === 'boolean') return value
   findings.push(problem(file, words.projectBoolean(key, value)))
-  return true
+  return left
 }
 
 function readFramework (value: unknown, file: string, findings: Finding[]): string | undefined {
@@ -284,6 +284,7 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
   const framework = readFramework(raw['framework'], file, findings)
   const detectPermissions = readBoolean(raw, 'detectPermissions', file, findings)
   const identifyAsElectron = readBoolean(raw, 'identifyAsElectron', file, findings)
+  const keepSourceMaps = readBoolean(raw, 'keepSourceMaps', file, findings, false)
   const electron = raw['electron'] === undefined ? undefined : readElectron(raw['electron'], file, findings)
   const outRaw = raw['out'] !== undefined ? raw['out'] : raw['electron'] === undefined ? DEFAULTS.out : DEFAULTS.electronOut
   const outWhy = insideProblem('out', outRaw)
@@ -311,6 +312,7 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
     ...(framework === undefined ? {} : { framework }),
     detectPermissions,
     identifyAsElectron,
+    keepSourceMaps,
     ...(electron === undefined ? {} : { electron }),
     ...(build === undefined ? {} : { build }),
     ...(start === undefined ? {} : { start }),

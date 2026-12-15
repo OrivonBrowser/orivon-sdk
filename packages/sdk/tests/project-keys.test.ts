@@ -14,7 +14,7 @@ const ELECTRON = { main: 'src/main/index.js', preload: 'src/preload/main.js', pa
 describe('every key left out', () => {
   it('is its default: port 4780, out dist, the visitor page on, detection on, and the page read as Electron', () => {
     expect(read({})).toEqual(DEFAULT_SETTINGS)
-    expect(DEFAULT_SETTINGS).toEqual({ detectPermissions: true, identifyAsElectron: true, port: 4780, out: 'dist', gate: 'page' })
+    expect(DEFAULT_SETTINGS).toEqual({ detectPermissions: true, identifyAsElectron: true, keepSourceMaps: false, port: 4780, out: 'dist', gate: 'page' })
   })
 
   it('takes out dist-orivon for an Electron app, beside the desktop build in dist', () => {
@@ -183,6 +183,14 @@ describe('the switches of detection and identity', () => {
     expect(read({ detectPermissions: false, identifyAsElectron: false })).toMatchObject({ detectPermissions: false, identifyAsElectron: false })
     expect(only({ detectPermissions: 'no' })).toEqual([words.projectBoolean('detectPermissions', 'no')])
     expect(only({ identifyAsElectron: 0 })).toEqual([words.projectBoolean('identifyAsElectron', 0)])
+  })
+
+  it('take keepSourceMaps as false when it is left out, true or false when it is written, and nothing else', () => {
+    expect(read({})?.keepSourceMaps).toBe(false)
+    expect(read({ keepSourceMaps: true })?.keepSourceMaps).toBe(true)
+    expect(read({ keepSourceMaps: false })?.keepSourceMaps).toBe(false)
+    expect(only({ keepSourceMaps: 'yes' })).toEqual([words.projectBoolean('keepSourceMaps', 'yes')])
+    expect(only({ keepSourceMap: true })).toEqual([words.projectExtraKey('', 'keepSourceMap', 'keepSourceMaps')])
   })
 })
 

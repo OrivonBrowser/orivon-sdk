@@ -38,9 +38,9 @@ export const warnPort = (path: string, example: string): string =>
 export const warnBuiltAddress = (path: string): string =>
   `there is no whole address to read, since it is built from parts, so detection declares nothing for it: add what it reaches to ${path} under capabilities in orivon.json`
 
-/** A server or a socket on every interface (`host` as the code writes it), or on a host the code does not write (`null`), which detection declares for this device. */
-export const warnNetworkReach = (host: string | null, path: string, port: string): string =>
-  `detection always picks the narrower reach, this device only, ${host === null ? 'when the host is not in the code' : `and this listens on ${host}`}: if the local network should reach it, add "${port}" to ${path}.network under capabilities in orivon.json`
+/** A server or a socket on a host the code does not write, which detection declares for this device. */
+export const warnNetworkReach = (path: string, port: string): string =>
+  `detection picks the narrower reach, this device only, when the host is not in the code: if the local network should reach it, add "${port}" to ${path}.network under capabilities in orivon.json`
 
 /** A server or a socket on one host that is neither this device nor every interface. */
 export const warnOneHost = (host: string, path: string, port: string): string =>

@@ -2,7 +2,8 @@
 // given what the app's own build replaces in it (`harvest.ts`), a member of `globalThis` for each name nothing declares
 // (`free-names.ts`), and a module that throws for each package that loads a native addon (`stand-ins.ts`). The last two are known
 // only from a bundle, so a part that has either is bundled twice the first time, and once from then on, as long as this process
-// lives. The SDK's own settings win over the app's, and a process of the app is bundled as it is asked.
+// lives. A part asked for minified, or with a source map, is read in those bundles as they are written for a developer to read, and
+// written once more as asked. The SDK's own settings win over the app's, and a process of the app is bundled as it is asked.
 import { readFileSync, realpathSync, rmSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import type { OwnBundleInput, OwnBundleResult, OwnBundler } from '../bundle/own-bundler.ts'
@@ -114,13 +115,17 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
       const app = harvest[input.role]
       const key = [root, input.role, ...Object.keys(input.entries)].join('\0')
       const known = remembered.get(key) ?? { names: [], loaders: [] }
-      const ask = (): Promise<OwnBundleResult> => inner.bundle({
-        ...input,
+      // The bundles read for what the part needs are the ones a developer reads: as asked, but not minified and with no map.
+      const readable: OwnBundleInput = { ...input }
+      delete readable.minify
+      delete readable.sourceMaps
+      const ask = (final: boolean): Promise<OwnBundleResult> => inner.bundle({
+        ...(final ? input : readable),
         define: { ...app.define, ...Object.fromEntries(known.names.map((name) => [name, `globalThis.${name}`])), ...input.define },
         alias: { ...loaderAliases(project, known.loaders), ...app.alias, ...input.alias }
       })
       const taken = (name: string): boolean => Object.hasOwn(app.define, name) || Object.hasOwn(input.define, name)
-      let result = await ask()
+      let result = await ask(false)
       let texts = textsOf(result, input.outDir)
       for (let pass = 1; pass < MAX_PASSES; pass += 1) {
         const names = [...new Set(texts.flatMap((text) => freeNamesIn(text)))].filter((name) => PLAIN_NAME.test(name) && !known.names.includes(name) && !taken(name))
@@ -130,11 +135,17 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
         known.loaders.push(...loaders)
         remembered.set(key, known)
         const before = result
-        result = await ask()
+        result = await ask(false)
         texts = textsOf(result, input.outDir)
         // The bundle made to learn what the part needs is no file of the site.
         const kept = new Set(Object.values(result.files))
         for (const file of Object.values(before.files)) if (!kept.has(file)) rmSync(join(input.outDir, file), { force: true })
+      }
+      if (input.minify === true || input.sourceMaps === true) {
+        // What was read above is the bundle a developer reads: the file written is the same code as asked, and the readable one is no file of the site.
+        const written = await ask(true)
+        for (const file of Object.values(result.files)) rmSync(join(input.outDir, file), { force: true })
+        result = Object.keys(written.files).length === 0 ? written : { ...result, files: written.files }
       }
       const inputs = result.inputs.filter((file) => !file.startsWith(ownFolder))
       return { ...result, inputs, problems: [...result.problems, ...freeFindings(texts, known.names, root, new Set(inputs)), ...loaderFindings(root, inputs, known.loaders)] }

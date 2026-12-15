@@ -68,6 +68,8 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has 
     expect(main).toContain(SHARED)
     expect(main).toContain('globalThis.__orivonElectron.runtime.require("fs")')
     expect(main, 'no module of the shim is inside the bundle').not.toContain('src/shim/fs/')
+    expect(main, 'minified: no comment names a module, and the bundle is a few long lines').not.toContain('// main.js')
+    expect(main.trimEnd().split('\n').length).toBeLessThan(10)
     expect(read(rawDir, named(rawDir, 'orivon-electron/preload.<hash>.js'))).toContain(SHARED)
     expect(read(rawDir, named(rawDir, 'orivon-electron/runtime.<hash>.js'))).toBe(read(SHIM, 'dist/electron/runtime.js'))
     expect(bootConfig(rawDir)).toMatchObject({
@@ -95,10 +97,31 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has 
     const linkTo = (href: string): string => (fetchLinksFor(boot) === 'held' ? `<link rel="${HELD_REL}" ${HELD_LINK_REL}="preload" as="script" href="${href}">` : `<link rel="preload" as="script" href="${href}">`)
     expect(read(rawDir, 'index.html')).toContain(`<script type="orivon/held" data-orivon-type="classic" src="plain.js"></script>\n${linkTo(renderer)}\n<script type="orivon/held" data-orivon-type="classic" src="${renderer}"></script>`)
     expect(read(rawDir, renderer)).toContain(SHARED)
-    expect(read(rawDir, renderer), 'a script of the page reads the folder of its own file').toContain('.env.config.appPath + "/dist"')
+    expect(read(rawDir, renderer), 'a script of the page reads the folder of its own file').toContain('.env.config.appPath+"/dist"')
     expect(bootConfig(rawDir).pages).toEqual([{ path: 'index.html', hidden: false, require: true }])
     expect(filesIn(join(project.dir, 'dist')), 'the folder the command wrote is as the command wrote it').toEqual(['index.html', 'plain.js', 'renderer.js'])
     expect(read(project.dir, 'dist/index.html')).not.toContain('orivon')
+  })
+
+  it('writes a source map beside each script it bundles when orivon.json keeps them, and none when it does not', async () => {
+    const kept = projectOf({ ...BUILT_APP, 'orivon.json': JSON.stringify({ keepSourceMaps: true, electron: { main: 'main.js', preload: 'preload.js', page: 'dist/index.html', build: 'node build.js' } }) })
+    const { rawDir } = await electronAdapter.build(contextOf(kept, 'build', []))
+    const scripts = filesIn(rawDir).filter((file) => /\.[0-9a-f]{8}\.js$/.test(file) && !/(?:boot|runtime)\./.test(file))
+    expect(scripts.map(unhashed)).toEqual(['orivon-electron/main.<hash>.js', 'orivon-electron/preload.<hash>.js', 'renderer.<hash>.js'])
+    expect(filesIn(rawDir).filter((file) => file.endsWith('.map'))).toEqual(scripts.map((file) => `${file}.map`))
+    for (const script of scripts) {
+      expect(read(rawDir, script).trimEnd().split('\n').at(-1), script).toBe(`//# sourceMappingURL=${script.split('/').at(-1) ?? ''}.map`)
+      const map = JSON.parse(read(rawDir, `${script}.map`)) as { version: number, sources: string[] }
+      expect(map.version).toBe(3)
+      expect(map.sources.every((source) => !source.startsWith('/') && !source.startsWith('../')), `${script} names its sources by the way out of the project`).toBe(true)
+    }
+    expect(JSON.parse(read(rawDir, `${scripts[0] ?? ''}.map`)) as { sources: string[] }).toMatchObject({ sources: expect.arrayContaining(['main.js']) })
+    const first = new Map(filesIn(rawDir).map((file) => [file, read(rawDir, file)]))
+    await electronAdapter.build(contextOf(kept, 'build', []))
+    expect(new Map(filesIn(rawDir).map((file) => [file, read(rawDir, file)])), 'a second build writes the same bytes').toEqual(first)
+
+    const left = await electronAdapter.build(contextOf(projectOf(BUILT_APP), 'build', []))
+    expect(filesIn(left.rawDir).filter((file) => file.endsWith('.map'))).toEqual([])
   })
 
   it('stops at a command that fails, at a page the command did not write, and at a main process that cannot be bundled', async () => {

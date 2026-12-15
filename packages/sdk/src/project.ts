@@ -87,6 +87,8 @@ export interface ProjectSettings {
   detectPermissions: boolean
   /** `false`: the page reads as Node even when it imports `electron`. Default `true`. */
   identifyAsElectron: boolean
+  /** `true`: `build` ships the source maps of the project's own build, and writes one beside each script it bundles. Default `false`: it ships none. */
+  keepSourceMaps: boolean
   /** Default: none. */
   electron?: ElectronSettings
   /** Replaces the build command and output folder of the framework's row. Left out: the row's own. */
@@ -132,7 +134,7 @@ export interface ProjectResult {
 const PACKAGE_FILE = 'package.json'
 
 /** Every setting at its default: the settings of a folder with no `orivon.json`. */
-export const DEFAULT_SETTINGS: ProjectSettings = { detectPermissions: true, identifyAsElectron: true, port: DEFAULTS.port, out: DEFAULTS.out, gate: DEFAULTS.gate }
+export const DEFAULT_SETTINGS: ProjectSettings = { detectPermissions: true, identifyAsElectron: true, keepSourceMaps: false, port: DEFAULTS.port, out: DEFAULTS.out, gate: DEFAULTS.gate }
 
 /** The text of the file at `path`, undefined when there is none, or why it cannot be read. */
 function readText (path: string): { text?: string } | { why: string } {

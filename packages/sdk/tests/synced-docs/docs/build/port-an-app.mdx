@@ -163,7 +163,7 @@ An app that lets the person choose the server it loads videos from, so that addr
 npx orivon-sdk build
 ```
 
-`build` writes the Web3site into `dist-orivon/`, beside the desktop build in `dist/`.
+`build` writes the Web3site into `dist-orivon/`, beside the desktop build in `dist/`, with the main process, the preload and each process minified and no source maps unless `keepSourceMaps` is `true` in `orivon.json`.
 
 The [five rules](./frameworks#five-rules-for-any-framework) for any framework hold for a port as well.
 

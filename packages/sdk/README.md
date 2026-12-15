@@ -60,7 +60,7 @@ holds it. The file and each key are optional. Folders it names are relative to i
 | `orivon` | Optional. What `check` targets by default: a commit prefix of 7 digits or more that the compatibility table lists, or a release version. Default the newest entry ([versioning.md](../../docs/versioning.md#the-compatibility-table)). |
 | `listing` | The publisher's fields: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is held to [the table in `docs/cli.md`](../../docs/cli.md#the-project-file). |
 | `build`, `start`, `port`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
-| `framework`, `detectPermissions`, `identifyAsElectron`, `electron` | Read and checked (`src/project-settings.ts`). |
+| `framework`, `detectPermissions`, `identifyAsElectron`, `keepSourceMaps`, `electron` | Read and checked (`src/project-settings.ts`). |
 | A root key of the contracts' `Manifest` but `assets` | The manifest `build` writes. `$schema` is left out. |
 
 Any other key is a problem that names the key it resembles.

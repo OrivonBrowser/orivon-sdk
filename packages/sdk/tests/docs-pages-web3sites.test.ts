@@ -1,6 +1,6 @@
 // docs/build/web3sites.mdx held to the SDK, one row for each promise: the command lines, the `orivon.json` blocks, the printed blocks,
 // the thirteen permissions, what detection cannot see, the manifest metadata, and the three examples in each framework.
-import { chmodSync, readFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -9,6 +9,8 @@ import { detect } from '../src/detect/index.ts'
 import { warning } from '../src/findings.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { atPath, brokenLinks, builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fits, lineOf, manifestKeys, reportMemberRows, schemaIssues, supportData, tableFromData, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
+import { builtCopy, projectFile } from './build-support.ts'
+import { importBuilt } from './own-bundler-support.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
 import { at, atPort, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import { orivon } from '../src/adapters/vite-plugin.ts'
@@ -160,6 +162,22 @@ describe('the thirteen permissions', () => {
     })
   }
 
+  /** A server and a socket on `host` (none when `null`) and `port`, the shapes of the Detected column of a listen and of a bind. */
+  const REACH: readonly (readonly [string, (host: string | null, port: string) => string])[] = [
+    ['net.tcp.listen', (host, port) => `import http from 'node:http'\nhttp.createServer(() => undefined).listen(${port}${host === null ? '' : `, ${JSON.stringify(host)}`})\n`],
+    ['net.udp.bind', (host, port) => `import dgram from 'node:dgram'\ndgram.createSocket('udp4').bind(${port}${host === null ? '' : `, ${JSON.stringify(host)}`})\n`]
+  ]
+  for (const [name, site] of REACH) {
+    const row = table.rows.findIndex((candidate) => code(candidate[0]) === name)
+    holds(`${rowAt(table, row)} ${name} is declared under local for 127.0.0.1, localhost and ::1, under network for no host, 0.0.0.0 and ::, and a port 0, or none, as 49152-65535 under the key of its host`, async () => {
+      const found = async (host: string | null, port: string): Promise<unknown> => (await detected(plainSite(site(host, port)))).capabilities
+      for (const host of ['127.0.0.1', 'localhost', '::1']) expect(await found(host, '8080'), `${name} on ${host}`).toMatchObject(atPath(name, { local: ['8080'] }))
+      for (const host of [null, '0.0.0.0', '::']) expect(await found(host, '8080'), `${name} on ${String(host)}`).toMatchObject(atPath(name, { network: ['8080'] }))
+      expect(await found('127.0.0.1', '0'), `${name} on 127.0.0.1, port 0`).toMatchObject(atPath(name, { local: ['49152-65535'] }))
+      expect(await found(null, '0'), `${name} on no host, port 0`).toMatchObject(atPath(name, { network: ['49152-65535'] }))
+    })
+  }
+
   const fs = table.rows.findIndex((row) => code(row[0]) === 'fs')
   holds(`${rowAt(table, fs)} quotaBytes is never detected: a site that writes 512 MiB gets fs with nothing in it, and the warning that a size is yours to set`, async () => {
     const quota = CANNOT_SEE.find((fixture) => fixture.kind === 'quota')
@@ -191,6 +209,12 @@ describe('a network pattern', () => {
   holds(`${at(span('local'))} a server listens under local or under network, and the manifest schema takes each`, () => {
     expect(issues(listen('local', '1024', '8080'))).toEqual([])
     expect(issues(listen('network', '8080'))).toEqual([])
+  })
+
+  holds(`${where(/^- \*\*A server on every interface asks for `network`/)} a server on a host read from a setting is declared as local, with a warning that names network`, async () => {
+    const found = await detected(plainSite(CANNOT_SEE.find((fixture) => fixture.kind === 'network-reach')?.code ?? ''))
+    expect(found.capabilities).toMatchObject(atPath('net.tcp.listen', { local: ['8080'] }))
+    expect(found.warnings.find((warning) => warning.kind === 'network-reach')?.text).toContain('net.tcp.listen.network')
   })
 })
 
@@ -228,10 +252,10 @@ describe('what detection cannot see', () => {
 })
 
 /** A React component that keeps a file, connects to a server and runs one: three permissions, each at its line. */
-const COMPONENT = "import net from 'node:net'\nimport fs from 'node:fs'\nimport http from 'node:http'\n\nexport default function App() {\n  fs.existsSync('note.txt')\n  net.connect(6667, 'irc.libera.chat')\n  http.createServer(() => undefined).listen(8080)\n  return null\n}\n"
+const COMPONENT = "import net from 'node:net'\nimport fs from 'node:fs'\nimport http from 'node:http'\n\nexport default function App() {\n  fs.existsSync('note.txt')\n  net.connect(6667, 'irc.libera.chat')\n  http.createServer(() => undefined).listen(8080, '127.0.0.1')\n  return null\n}\n"
 
 describe('adding permissions and turning detection off', () => {
-  const site = (config: string): Record<string, string> => ({ ...plainSite("import net from 'node:net'\nimport fs from 'node:fs'\nimport http from 'node:http'\nfs.existsSync('a')\nnet.connect(6667, 'irc.libera.chat')\nhttp.createServer(() => undefined).listen(8080)\n"), 'orivon.json': config })
+  const site = (config: string): Record<string, string> => ({ ...plainSite("import net from 'node:net'\nimport fs from 'node:fs'\nimport http from 'node:http'\nfs.existsSync('a')\nnet.connect(6667, 'irc.libera.chat')\nhttp.createServer(() => undefined).listen(8080, '127.0.0.1')\n"), 'orivon.json': config })
   const added = blockOf('json', 'Add permissions yourself', '{')
   const off = blockOf('json', 'Turn detection off', '{')
 
@@ -315,6 +339,31 @@ describe('what init, start and build do', () => {
     for (const script of own) expect(script.index, script.tag).toBeGreaterThan(gate)
   })
 
+  holds(`${where(/^The scripts it bundles itself, such as an Electron app's main process, are minified/)} the scripts \`build\` bundles itself are minified, a stack trace in one still names its functions and points to a column of one long line, and \`start\` leaves them readable`, async () => {
+    const files = plainSite([
+      "import path from 'node:path'",
+      "function readRecord (name) { return parseRow(path.join('rows', name)) }",
+      "function parseRow (text) { throw new Error('bad row ' + text) }",
+      'export const failure = () => { try { readRecord(\'a\') } catch (error) { return error.stack } }',
+      ''
+    ].join('\n'))
+    const dir = writeFolder(files)
+    const run = await runCli(dir, ['build'])
+    expect(run.code, run.text).toBe(0)
+    const dist = treeOf(join(dir, 'dist'))
+    const [name] = Object.keys(dist).filter((file) => /^main\.[0-9a-f]{8}\.js$/.test(file))
+    const built = dist[name ?? 'none'] ?? ''
+    expect(name, 'the page script is bundled').toBeDefined()
+    expect(built, 'no comment names a module').not.toContain('// main.js')
+    expect(built.trimEnd().split('\n').length, 'a few long lines').toBeLessThan(10)
+    const folder = writeFolder({ 'package.json': '{ "type": "module" }\n', [name ?? 'none']: built })
+    const { failure } = await importBuilt(join(folder, name ?? 'none')) as { failure: () => string }
+    expect(failure()).toMatch(/at parseRow [\s\S]*at readRecord /)
+    expect(failure()).toMatch(/main\.[0-9a-f]{8}\.js:1:\d+/)
+    const served = await whileServing(files, async (port) => await (await fetch(`http://127.0.0.1:${String(port)}/${/src="\.?\/?(main\.[0-9a-f]{8}\.js)"/.exec(await (await fetch(`http://127.0.0.1:${String(port)}/`)).text())?.[1] ?? 'none'}`)).text())
+    expect(served, 'start writes the bundle readable, a comment above each module that names its file').toContain('// main.js')
+  })
+
   holds(`${at(heading('Your first Web3site'))} \`build\` compiles the site into dist, with the permissions manifest and the hash tree of its files`, withShim('aliases', async () => {
     const dir = writeFolderWithVite(reactProject(firstApp))
     const run = await runCli(dir, ['build'])
@@ -348,7 +397,7 @@ describe('what init, start and build do', () => {
 describe('Node in your components', () => {
   const line = where(/can import any Node module directly: `fs`, `net`, `http`, `child_process`/)
   const IMPORTS = "import fs from 'node:fs'\nimport net from 'node:net'\nimport http from 'node:http'\nimport { spawn } from 'node:child_process'"
-  const USES = "  fs.existsSync('note.txt')\n  net.connect(6667, 'irc.libera.chat')\n  http.createServer(() => undefined).listen(8080)\n  spawn('convert', ['in.png', 'out.webp'])"
+  const USES = "  fs.existsSync('note.txt')\n  net.connect(6667, 'irc.libera.chat')\n  http.createServer(() => undefined).listen(8080, '127.0.0.1')\n  spawn('convert', ['in.png', 'out.webp'])"
   const COMPONENTS: Readonly<Record<string, { file: string, text: string }>> = {
     react: { file: 'src/App.tsx', text: `${IMPORTS}\n\nexport default function App() {\n${USES}\n  return <p>ready</p>\n}\n` },
     next: { file: 'app/page.tsx', text: `'use client'\n\n${IMPORTS}\n\nexport default function Page() {\n${USES}\n  return <p>ready</p>\n}\n` },
@@ -434,20 +483,23 @@ describe('the manifest metadata', () => {
   const table = tableOf('Field')
   const SAMPLES: Readonly<Record<string, unknown>> = { name: 'Acme shop', version: '2.0.0', domain: 'freetube.orivonstack.eth', consentGranularity: 'per-capability', crossOriginIsolated: true }
 
-  holds(`${at(table)} the keys the table lists are the manifest's, and identifyAsElectron`, () => {
+  /** The keys of the table that are the SDK's own, with a value that is not the one left out. */
+  const SDK_SAMPLES: Readonly<Record<string, boolean>> = { identifyAsElectron: false, keepSourceMaps: true }
+
+  holds(`${at(table)} the keys the table lists are the manifest's, and ${Object.keys(SDK_SAMPLES).join(' and ')}`, () => {
     const fields = table.rows.map((row) => code(row[0]))
-    expect(fields).toEqual([...Object.keys(SAMPLES), 'identifyAsElectron'])
+    expect(fields).toEqual([...Object.keys(SAMPLES), ...Object.keys(SDK_SAMPLES)])
     expect(manifestKeys()).toEqual(expect.arrayContaining(Object.keys(SAMPLES)))
-    expect(manifestKeys()).not.toContain('identifyAsElectron')
+    for (const key of Object.keys(SDK_SAMPLES)) expect(manifestKeys()).not.toContain(key)
   })
 
   for (const [index, row] of table.rows.entries()) {
     const key = code(row[0])
-    holds(`${rowAt(table, index)} ${key} is set in orivon.json and reaches ${key === 'identifyAsElectron' ? 'the SDK settings, never the manifest' : 'the manifest'}`, () => {
-      const value = key === 'identifyAsElectron' ? false : SAMPLES[key]
+    holds(`${rowAt(table, index)} ${key} is set in orivon.json and reaches ${key in SDK_SAMPLES ? 'the SDK settings, never the manifest' : 'the manifest'}`, () => {
+      const value = key in SDK_SAMPLES ? SDK_SAMPLES[key] : SAMPLES[key]
       const made = composed({ 'orivon.json': JSON.stringify({ [key]: value }), 'package.json': '{ "name": "acme-shop", "version": "1.0.0" }\n' })
-      if (key === 'identifyAsElectron') {
-        expect(made.project.settings.identifyAsElectron).toBe(false)
+      if (key in SDK_SAMPLES) {
+        expect(made.project.settings[key as 'identifyAsElectron' | 'keepSourceMaps']).toBe(value)
         expect(made.manifest).not.toHaveProperty(key)
       } else {
         expect((made.manifest as unknown as Record<string, unknown>)[key]).toEqual(value)
@@ -455,6 +507,36 @@ describe('the manifest metadata', () => {
       expect(made.problems.filter((finding) => finding.level === 'problem')).toEqual([])
     })
   }
+
+  const maps = table.rows.findIndex((row) => code(row[0]) === 'keepSourceMaps')
+  const MAP = JSON.stringify({ version: 3, file: 'app.js', sources: ['app.ts'], sourcesContent: ['export {}\n'], names: [], mappings: 'AAAA' })
+  const SCRIPT = 'document.title = "built"\n//# sourceMappingURL=app.js.map\n'
+  /** The committed project built from an output written by hand: a page, a script that names its map, and the map, with the key `more` sets. */
+  async function builtWithMaps (more: Record<string, unknown>): Promise<{ root: string, text: string }> {
+    const root = builtCopy()
+    mkdirSync(join(root, 'build/assets'), { recursive: true })
+    writeFileSync(join(root, 'build/index.html'), '<!doctype html>\n<html><head><title>Built</title><script src="./assets/app.js"></script></head><body></body></html>\n')
+    writeFileSync(join(root, 'build/assets/app.js'), SCRIPT)
+    writeFileSync(join(root, 'build/assets/app.js.map'), MAP)
+    projectFile(root, more)
+    const run = await runCli(root, ['build', '--no-run'])
+    expect(run.code, run.text).toBe(0)
+    return { root, text: run.text }
+  }
+
+  holds(`${rowAt(table, maps)} keepSourceMaps left out: build ships no source map, says how many it left out, and a script keeps the line that names its map`, async () => {
+    const { root, text } = await builtWithMaps({})
+    expect(Object.keys(treeOf(root)).filter((path) => path.startsWith('dist/') && path.endsWith('.map'))).toEqual([])
+    expect(treeOf(root)['dist/assets/app.js']).toBe(SCRIPT)
+    expect(text).toContain('1 source map')
+    expect(text).toContain('keepSourceMaps')
+  })
+
+  holds(`${rowAt(table, maps)} keepSourceMaps true ships the source maps the site's own build wrote, and says nothing of them`, async () => {
+    const { root, text } = await builtWithMaps({ keepSourceMaps: true })
+    expect(treeOf(root)['dist/assets/app.js.map']).toBe(MAP)
+    expect(text).not.toContain('source map')
+  })
 
   holds(`${at(table)} what is left out comes from package.json`, () => {
     const made = composed({ 'package.json': '{ "name": "acme-shop", "version": "1.2.3" }\n' })

@@ -38,11 +38,12 @@ describe('the static adapter builds', () => {
     expect(read(rawDir, 'about/index.html')).toBe(PAGES['about/index.html'].replace('../js/mod.mjs?v=2', `../${named('js/mod.<hash>.js')}?v=2`))
 
     const module = read(rawDir, named('index.script1.<hash>.js'))
-    expect(module).toContain('// node_modules/@orivon/shim/src/shim/fs/promises.ts')
-    expect(module).toContain('// lib/label.js')
-    expect(module).toMatch(/^document\.title = label\(await readFile\("\/notes\.txt", "utf8"\)\);$/m)
-    expect(read(rawDir, named('js/app.<hash>.js')).startsWith('(() => {')).toBe(true)
-    expect(read(rawDir, named('js/mod.<hash>.js'))).toContain('// js/dep.mjs')
+    expect(module, 'minified, and the shim\'s notice kept').toContain('@orivon/shim, MIT License')
+    expect(module).not.toContain('// lib/label.js')
+    expect(module).toContain('/notes.txt')
+    expect(module).toContain('Notes: ')
+    expect(read(rawDir, named('js/app.<hash>.js')).startsWith('(()=>{')).toBe(true)
+    expect(read(rawDir, named('js/mod.<hash>.js'))).toContain('.hostname()')
     for (const file of ['js/plain.js', 'js/umd.js', 'style.css']) expect(read(rawDir, file), file).toBe(PAGES[file as keyof typeof PAGES])
     for (const file of files) expect(read(rawDir, file).includes('orivon-start'), `${file} has nothing of the reload script`).toBe(false)
 

@@ -14,7 +14,7 @@ import type { PageElement } from '../bundle/page-read.ts'
 import { repeatedOnScript, scriptKind, takenOffScript } from '../bundle/page-script.ts'
 import { applySplices } from '../bundle/page-splice.ts'
 import type { Splice } from '../bundle/page-splice.ts'
-import { ownBundler } from '../bundle/own-bundler.ts'
+import { ownBundler, releaseOf } from '../bundle/own-bundler.ts'
 import type { OwnBundleInput, OwnBundleResult, WritingBundler } from '../bundle/own-bundler.ts'
 import { blankedOutside } from '../detect/entries.ts'
 import { isFields, problem, warning } from '../findings.ts'
@@ -171,7 +171,8 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
         shimModules: bundles.shimModules ?? 'bundled',
         define: bundles.define ?? { 'process.env.NODE_ENV': JSON.stringify(ctx.mode === 'build' ? 'production' : 'development') },
         alias: {},
-        dirname: bundles.dirname ?? null
+        dirname: bundles.dirname ?? null,
+        ...releaseOf(project, ctx.mode)
       }, job.written === undefined ? {} : { [job.name]: job.written })
     } catch (error) {
       findings.push(problem(shownOf(job.source), (error as Error).message))
