@@ -9,7 +9,7 @@ import { atPath, brokenLinks, levelsOf, lineOf, pageLevelsOf, shimAliases, shimS
 import { electronSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
 import { IPC_BUS, Point, busOf, platformObject, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
-import { bootConfigOf, detected, fails, holds, pageOf, plainSite, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
+import { bootConfigOf, detected, holds, pageOf, plainSite, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
 import { supportReport } from '../src/report/support.ts'
 import type { Use } from '../src/detect/types.ts'
 
@@ -100,14 +100,21 @@ describe('what holds for Electron', () => {
     expect(own.filter((module) => none.has(module.name)).map((module) => module.name)).toEqual([])
   })
 
-  // The page writes that an export that works in full is one line under `electron`, as one that works not at all is. `ipcMain` works in full,
-  // and the table gives it a module of its own with every member at full (the shim's `support.json` rows of `electron.ipcMain`).
-  fails(`${where(/^- \*\*An export works in part, in full or not at all/)} an export that works in full is one line under electron, as one that works not at all is (fails: electron.ipcMain works in full and is a module of its own, whose every row is full, with no line of electron for it)`, async () => {
+  // The table makes a module of its own, under `electron`, of every export whose functions the shim's `support.json` names and one of which works,
+  // at any level; an export none of whose functions works is a name in one line of the bare `electron` module (the row above holds that half).
+  // `ipcMain` works in full and is a module of its own.
+  const full = /`(electron\.\w+)` works in full and is one/.exec(sourceOf('supported-functions'))?.[1]
+  holds(`${where(/^- \*\*An export works in part, in full or not at all/)} an export whose functions the table names is a module of its own under electron, whatever their level: ${full ?? 'the page names no export'} works in full and is one, and so is every export of the shim's table with a working function`, withShim('support.json', async () => {
+    expect(full, 'the page names an export that works in full and is a module of its own').toBeDefined()
     const data = await supportData()
-    const bare = new Set(data.electronModules.find((module) => module.name === 'electron')?.rows.flatMap((row) => row.names.map((name) => `electron.${name}`)))
-    const whole = data.electronModules.filter((module) => module.name !== 'electron' && !bare.has(module.name) && module.rows.every((row) => row.status === 'full')).map((module) => module.name)
-    expect(whole).toEqual([])
-  })
+    const own = data.electronModules.find((module) => module.name === full)
+    expect(own?.rows.map((row) => row.status), `${full} in the page's table`).toEqual(expect.arrayContaining(['full']))
+    expect(own?.rows.every((row) => row.status === 'full')).toBe(true)
+    expect(shimSupport().modules.find((module) => module.name === full)?.rows.every((row) => row.level === 'full'), `${full} in the shim's table`).toBe(true)
+    const working = shimSupport().modules.filter((module) => module.name.startsWith('electron.') && module.rows.some((row) => row.level !== 'unsupported')).map((module) => module.name)
+    expect(working.length).toBeGreaterThan(0)
+    expect(working.filter((name) => !data.electronModules.some((module) => module.name === name))).toEqual([])
+  }))
 
   holds(`${where(/^- \*\*`@electron\/remote` is the same module/)} @electron/remote is the same module as electron`, withShim('aliases', () => {
     const { modules } = shimAliases()
@@ -194,17 +201,20 @@ describe('what holds for Electron, as the shim keeps it', () => {
     }))
   }
 
-  // What main sends is copied by the same algorithm, and what it cannot copy throws Electron's other message, "Failed to serialize arguments"
-  // (`src/shim-electron/ipc-copy.ts`, NOT_SERIALIZED): the page names the page's message only.
-  fails(`${both} what main sends obeys the same sentence: webContents.send and event.reply of a function throw An object could not be cloned. at the send (fails: they throw Electron's own message for them, "Failed to serialize arguments", so the page's sentence is true of what the page sends and not of what main sends)`, withShimSource(IPC_BUS, async (support) => {
-    const { tasks, bus, tab } = busOf(support)
-    let replied: unknown
-    bus.ipcMain.on('ask', (event) => { try { (event as { reply: (channel: string, ...args: unknown[]) => void }).reply('answer', () => undefined) } catch (error) { replied = error } })
-    expect(() => { tab.send('x', () => undefined) }).toThrow(notCloned)
-    tab.ipcRenderer.send('ask')
-    await tasks.drain()
-    expect((replied as Error | undefined)?.message).toBe(notCloned)
-  }))
+  // What main sends is copied by the same algorithm, and what it cannot copy throws Electron's other message (`src/shim-electron/ipc-copy.ts`,
+  // NOT_SERIALIZED): the page names both, the page's own and main's.
+  const notSerialized = /What main sends with `webContents\.send` or `event\.reply` throws `([^`]+)`/.exec(sourceOf('supported-functions'))?.[1] ?? 'the page says no message for what main sends'
+  for (const [what, make] of [['a function', () => () => undefined], ['a promise', () => Promise.resolve(1)], ['an object of the platform, as a DOM node is', platformObject]] as const) {
+    holds(`${both} what main sends obeys the same copy: webContents.send and event.reply of ${what} throw ${notSerialized} at the send, as the page says`, withShimSource(IPC_BUS, async (support) => {
+      const { tasks, bus, tab } = busOf(support)
+      let replied: unknown
+      bus.ipcMain.on('ask', (event) => { try { (event as { reply: (channel: string, ...args: unknown[]) => void }).reply('answer', make()) } catch (error) { replied = error } })
+      expect(() => { tab.send('x', make()) }).toThrow(notSerialized)
+      tab.ipcRenderer.send('ask')
+      await tasks.drain()
+      expect((replied as Error | undefined)?.message).toBe(notSerialized)
+    }))
+  }
 
   holds(`${both} the copy is written in the shim's support.json: ipcMain.handle says what arrives and what throws, ipcRenderer.send and webContents.send say their arguments are copied`, shimSays('electron.ipcMain', 'handle', 'full', ["an instance of a class arrives as a plain object of its own data, a `Buffer` as a `Uint8Array`", `throws \`${notCloned}\` at the send`]))
 

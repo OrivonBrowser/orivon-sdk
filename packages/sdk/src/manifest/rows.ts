@@ -2,7 +2,6 @@
 // for it, while orivon.json writes nothing at the capability that holds it. Where the file writes there, its value is the one the
 // manifest holds (`composeManifest`), so the block prints the file's row instead, at the line of orivon.json that writes it. With
 // `detectPermissions` off the manifest holds the file's capabilities alone, and so does the block.
-import { readFileSync } from 'node:fs'
 import { relative, sep } from 'node:path'
 import { PERMISSION_RULES, READS } from '../detect/permissions.ts'
 import type { Detection, PermissionRow } from '../detect/types.ts'
@@ -10,7 +9,7 @@ import { isFields } from '../findings.ts'
 import { valueLines } from '../json-position.ts'
 import type { JsonPath } from '../json-position.ts'
 import type { Project } from '../project.ts'
-import { capabilitiesOf } from './compose.ts'
+import { capabilitiesOf, textOfFile } from './compose.ts'
 
 /** The key of orivon.json that holds the permissions, as the manifest's does. */
 const CAPABILITIES = 'capabilities'
@@ -63,22 +62,13 @@ function permissionOf (written: Written): string {
 /** The value at `path` of `tree`, undefined where nothing is. */
 const valueAt = (tree: unknown, path: readonly string[]): unknown => path.reduce<unknown>((node, key) => (isFields(node) ? node[key] : undefined), tree)
 
-/** The text of the file at `path`, empty where it cannot be read. */
-function textOf (path: string): string {
-  try {
-    return readFileSync(path, 'utf8')
-  } catch {
-    return ''
-  }
-}
-
 /** The rows of the Permissions block of `project`: each permission its manifest holds, detection's at the line that asks for it and the file's at its own. */
 export function manifestRows (project: Project, detected: Detection): PermissionRow[] {
   const written: unknown = project.manifestSource.capabilities
   const kept = project.settings.detectPermissions ? detected.rows.filter((row) => !decides(written, heldAt(row))) : []
   if (written === undefined || project.file === null) return kept
   const file = relative(project.dir, project.file).split(sep).join('/')
-  const lineOf = valueLines(textOf(project.file))
+  const lineOf = valueLines(textOfFile(project.file) ?? '')
   const held = capabilitiesOf(project, detected)
   // An empty object the file writes is a row only where the manifest holds nothing more under it: detection's rows there say the rest.
   const own = writtenRows(written).filter((row) => {

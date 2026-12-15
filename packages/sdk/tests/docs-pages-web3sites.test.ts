@@ -231,12 +231,22 @@ describe('a network pattern', () => {
     expect(issues(connect('irc.libera.chat:6697', 'irc.libera.chat:6660-6699', 'irc.libera.chat:*'))).toEqual([])
   })
 
-  holds(`${where(/^- \*\*The port\*\* is one number/)} a listen or a bind takes a port or a range, never *: the contract of the manifest's BindScopes rejects "*" for net.tcp.listen and net.udp.bind (start and build do not refuse it themselves: the manifest schema takes it)`, () => {
+  holds(`${where(/^- \*\*The port\*\* is one number/)} a listen or a bind takes a port or a range, never *: the contract of the manifest's BindScopes rejects "*" for net.tcp.listen and net.udp.bind, and the SDK refuses it as well: build and start stop with a problem that names orivon.json, the line and the ports to write instead (the manifest schema takes it)`, async () => {
     const text = readFileSync(join(REPO_ROOT, 'packages/contracts/src/manifest-net.ts'), 'utf8').replace(/^\s*(?:\/\*\*|\*\/|\*)\s?/gm, '').replace(/\s+/g, ' ')
     expect(text).toContain('Each list follows `TcpCapability.connect`\'s existing port rules: `"*"` is REJECTED, a declared range is required')
     expect(text).toMatch(/readonly listen\?: BindScopes/)
     expect(text).toMatch(/readonly bind\?: BindScopes/)
     expect(issues(listen('local', '8080', '6660-6699'))).toEqual([])
+    const star = '{\n  "framework": "html",\n  "capabilities": {\n    "net": {\n      "tcp": { "listen": { "local": ["*"] } },\n      "udp": { "bind": { "network": ["8080", "*"] } }\n    }\n  }\n}\n'
+    const dir = writeFolder(plainSite('', 'main.js', { 'orivon.json': star }))
+    for (const argv of [['build'], ['start']]) {
+      const run = await runCli(dir, argv)
+      expect(run.code, argv.join(' ')).toBe(1)
+      expect(run.lines.filter((line) => line.startsWith('problem '))).toEqual([
+        `problem orivon.json:5: ${words.bindPortWildcard('capabilities.net.tcp.listen.local[0]', 'listen')}`,
+        `problem orivon.json:6: ${words.bindPortWildcard('capabilities.net.udp.bind.network[1]', 'bind')}`
+      ])
+    }
   })
 
   holds(`${where(/^- \*\*A server listens on this device or on every interface/)} a server on an address that is neither this device nor every interface cannot listen in Orivon, and detection warns, naming the host and the keys to use`, async () => {

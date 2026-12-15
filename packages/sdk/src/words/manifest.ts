@@ -23,6 +23,9 @@ export const versionNotSemver = (got: string): string => `version does not parse
 export const capabilitiesNotObject = (got: unknown, path = 'capabilities'): string => `${path} must be an object, got ${shown(got)}`
 export const capabilityKeyUnknown = (path: string, accepted: readonly string[], target: string): string => `${path} is not a key ${target} reads there (${accepted.length === 0 ? 'it reads none' : `it reads ${orList(accepted)}`}): it refuses the whole manifest`
 export const capabilityKeysNotRecorded = (target: string): string => `capabilities: ${target} was synced before the keys it reads inside capabilities were recorded, so none is checked: check against a later Orivon with --target`
+/** A `"*"` in a list of ports a site listens or binds on, which the browser refuses the whole manifest for: only a port or a range names one. */
+export const bindPortWildcard = (path: string, kind: 'listen' | 'bind'): string =>
+  `${path} is "*", and a ${kind} takes a port or a range of ports, never "*": Orivon refuses the whole manifest for it, so write the ports the site ${kind}s on, such as "8080" or "6660-6699"`
 export const notAFile = (field: string, value: string): string => `${field} names ${shown(value)}, which is not a file in the site folder`
 export const mustBeArray = (path: string, got: unknown): string => `${path} must be an array, got ${shown(got)}`
 export const mustNotBeEmpty = (path: string): string => `${path} must not be empty when present -- omit the field instead`
