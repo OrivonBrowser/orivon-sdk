@@ -584,6 +584,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- Detection reads `orivon` imported from `orivon-sdk` or `@orivon/site` (by name, renamed, or through the namespace) as the page's `orivon`:
+  `import { orivon } from 'orivon-sdk'` and `orivon.fetch(...)` add the `fetch` permission, as the global does. An `orivon` another package exports is
+  not read.
+- The Orivon functions page says to import `orivon` from orivon-sdk, that the browser also gives every page `window.orivon` for a page with no build
+  step, and that outside Orivon each function rejects with a message that names `isOrivon()`, and each example that calls `orivon.` starts with the
+  import. The framework templates' smoke puts the first example in the page component with its import at the top of the file.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its
@@ -1628,3 +1634,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 8fa142482
 - Synced the documentation pages the conformance tests read from the docs checkout at 132263829
 - Synced the documentation pages the conformance tests read from the docs checkout at 6b1090cca
+- Synced the documentation pages the conformance tests read from the docs checkout at efd0c9f29

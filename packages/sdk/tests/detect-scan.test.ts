@@ -235,6 +235,25 @@ describe('the page\'s own APIs', () => {
     ])
   })
 
+  it('are orivon\'s too where the page imports orivon from orivon-sdk or @orivon/site, by name, renamed or through the namespace; another package\'s orivon is not', () => {
+    const text = [
+      "import { orivon } from 'orivon-sdk'",
+      "import { orivon as page } from '@orivon/site'",
+      "import * as sdk from 'orivon-sdk'",
+      "import { orivon as other } from 'another-package'",
+      "await orivon.fetch('docs.orivonstack.eth')",
+      'await page.getStandards()',
+      "await sdk.orivon.resolve('example.com')",
+      "await other.fetch('x')",
+      "await sdk.isOrivon()"
+    ].join('\n')
+    expect(usesOf(text, 'main.js')).toEqual([
+      { module: 'orivon', member: 'fetch', args: ['docs.orivonstack.eth'], line: 5, column: 14 },
+      { module: 'orivon', member: 'getStandards', args: [], line: 6, column: 12 },
+      { module: 'orivon', member: 'resolve', args: ['example.com'], line: 7, column: 18 }
+    ])
+  })
+
   it('read the sockets dgram and net make, and the methods called on them', () => {
     const text = [
       "import dgram from 'node:dgram'",

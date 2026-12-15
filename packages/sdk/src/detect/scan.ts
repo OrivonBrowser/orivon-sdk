@@ -81,7 +81,7 @@ const MAX_DEPTH = 32
 /** The page's global objects, and the globals of the page read as uses. */
 const GLOBAL_OBJECTS = new Set(['window', 'globalThis', 'self'])
 const PAGE_GLOBALS = new Set(['fetch', 'navigator', 'orivon'])
-/** The packages whose `getOrivon()` answers the page's `orivon`. */
+/** The packages whose `getOrivon()` answers the page's `orivon`, and whose export `orivon` is it. */
 const ORIVON_PACKAGES = new Set(['@orivon/site', 'orivon-sdk'])
 
 /** Calls and constructors whose answer has methods of its own, by module and member: `http.createServer()` answers a `Server`, so its `listen` is `Server.listen`. */
@@ -211,6 +211,7 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   const named = (ref: Ref | undefined): { module: string, member: string } | undefined => {
     if (ref === undefined) return undefined
     if (ref.specifier === null) return pageMember(ref.path)
+    if (ORIVON_PACKAGES.has(ref.specifier)) return ref.path[0] === 'orivon' ? pageMember(ref.path) : undefined
     const module = moduleOf(ref.specifier, packages)
     return module === undefined ? undefined : memberOf(module, ref)
   }

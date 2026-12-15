@@ -17,7 +17,7 @@ They let a Web3site use what the browser already has: fetching, resolving, proto
 | [`orivon.askAddresses(standards)`](#askaddresses) | Gets every address available to your site |
 | [`orivon.getStandards()`](#getstandards) | Lists the standards the browser supports |
 
-`orivon` is already in the page: there is nothing to import, and orivon-sdk brings its TypeScript types. Every function returns a promise.
+Import `orivon` from orivon-sdk, which brings its TypeScript types. The browser also gives every page `window.orivon`, for a page with no build step. Every function returns a promise. Outside Orivon each function rejects, and its message names `isOrivon()`.
 
 ## orivon.fetch(url) {/* #fetch */}
 
@@ -26,6 +26,8 @@ Loads any address through the browser, the way that person's own settings would 
 You do not need to care whether the address is a `.eth` name, `ipfs://`, `web3://`, `bzz://` or a `.com`. If it opens in that person's browser, it loads here. When the site holds the `fetch` permission as the page starts, the page's standard `fetch()` does the same for a `GET` or `HEAD` of an address that has a scheme, so a library that calls `fetch` for one works unchanged, except that only a `range` header is sent. A bare name is a path of the site to `fetch()`: write `https://vitalik.eth/`. A permission the person grants while the page is open reaches `fetch()` after a reload.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 // A name, whichever protocol it points to
 const page = await orivon.fetch('docs.orivonstack.eth')
 console.log(await page.text())
@@ -54,6 +56,8 @@ if (!file.checked) showWarning('This content was not verified')
 Resolves a domain to its records, through the resolvers that person's browser uses: DNS for a `.com`, Ethereum for a `.eth`. A `.com` behind a tunnel, or behind a proxy that does not relay names, rejects with the code `unavailable`.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 const records = await orivon.resolve('freetube.orivonstack.eth')
 // [{ type: 'ipfs', value: 'bafybei…', proven: true }]
 
@@ -80,6 +84,8 @@ Asks which crypto standards the person's browser supports with the wallet accoun
 Returns an array of crypto standards.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 const standards = await orivon.askCrypto()
 // ['BTC_0_1', 'ETH_0_1']
 
@@ -103,6 +109,8 @@ The first call asks the person, because the answer can tell them apart from othe
 Gets one address your site may use. Pass the crypto standards you can work with, in the order you prefer. The person chooses the account, and you get one address back.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 const account = await orivon.askAddress(['ETH_0_1', 'BTC_0_1'])
 // { standard: 'ETH_0_1', address: '0x…' }
 
@@ -118,6 +126,8 @@ It resolves `null` when the person declines, or has no account for any of those 
 The same question, for every address available to your site.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 const accounts = await orivon.askAddresses(['ETH_0_1', 'BTC_0_1'])
 // [
 //   { standard: 'ETH_0_1', address: '0x…' },
@@ -137,6 +147,8 @@ Asks the browser to start a payment, a transaction or a signature. You say what 
 Give the price, and every way you can be paid. The more ways you list, the more routes the browser can find: someone who holds only bitcoin can still pay a price set in dollars when you list a Bitcoin address.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 const payment = await orivon.pay({
   amount: { value: '12.00', unit: 'USD' },
   accepts: [
@@ -165,6 +177,8 @@ const receipt = await payment.done
 A call to a contract that the person signs and sends.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 const sent = await orivon.pay({
   transaction: {
     code: 'ETH_0_1',
@@ -183,6 +197,8 @@ const { txid } = await sent.done
 Nothing moves. The person signs a message with the address your site was given, for a sign-in or a vote.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 const signed = await orivon.pay({
   signature: {
     code: 'ETH_0_1',
@@ -204,6 +220,8 @@ const { signature, address } = await signed.done
 Lists the standards the person's browser supports: the protocols and services it speaks, built in or installed. The list follows the person's own switches: a standard they turned off is left out, and so is one nothing in the browser provides.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 const standards = await orivon.getStandards()
 // ['BTC_0_1', 'ETH_0_1', 'IPFS_0_3', 'NAMES_0_2', 'SWARM_0_3', …]
 
@@ -251,6 +269,8 @@ The replacement works at the level of the standard code and no further. The pers
 If the browser already had that standard code, your site gets yours in its place. So decide first whether to replace it:
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 const standards = await orivon.getStandards()
 
 // Bring our own Tor only when the browser has none
@@ -269,6 +289,8 @@ const page = await orivon.fetch(onionAddress)
 Removes an implementation your site put in with `orivon.integrate()`.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 await orivon.unplug('TOR_0_1')
 ```
 
@@ -279,6 +301,8 @@ If it had taken the place of the browser's own implementation, the browser's one
 Uses a standard by its code, whoever implements it: the browser, an integration the person installed, or your own page through `orivon.integrate()`.
 
 ```ts
+import { orivon } from 'orivon-sdk'
+
 const ipfs = await orivon.use('IPFS_0_3')
 
 if (ipfs !== null) {
@@ -299,6 +323,7 @@ Not every protocol is in every browser. IPFS comes with Orivon. Tor does not, so
 If your site needs `.onion` addresses to work, bring the integration along and plug it in on the fly:
 
 ```ts
+import { orivon } from 'orivon-sdk'
 import { tor } from 'orivon-tor'
 
 const standards = await orivon.getStandards()
