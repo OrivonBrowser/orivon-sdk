@@ -92,7 +92,7 @@ orivon-sdk puts the whole app in one page, in this order:
 3. **`preload` runs next.** `contextBridge.exposeInMainWorld` puts its API on `window`, so FreeTube's page finds `window.ftElectron` as it does on the desktop. An app without a preload leaves it out.
 4. **`page` runs last**, with both already in place. All three share one world, bounded by the Web3site's permissions.
 5. **The first window is the tab.** Its first `loadURL` or `loadFile` answers the page already open. A later one moves the page to another path under the same scheme and host, and rejects for any other address. Another window throws an error that names it, unless `page` [lists its page](#apps-with-more-parts).
-6. **A window without web security reads other sites.** FreeTube opens its window with `webSecurity: false`, so its page reads YouTube's answers. Those requests go out through the Web3site's permissions, with the cookies main set and never the person's own.
+6. **A window without web security reads other sites.** FreeTube opens its window with `webSecurity: false`, so its page reads YouTube's answers. Those requests go out through the Web3site's permissions, with the cookies main set and never the person's own, and pass the hooks main set on `session.webRequest`.
 7. **Desktop setup does nothing.** A menu bar, a tray icon, a single-instance lock or a scheme the app serves with `protocol.handle` has no place in a tab, so the call does nothing and the report lists it.
 
 Each of these is a default  
