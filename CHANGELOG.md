@@ -594,6 +594,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A package's `browser` field is followed by the Vite plugin as detection follows it. A package whose field turns a built-in off (`"fs": false`)
+  or maps it to a file of its own gets that, as a plain Vite build gives it, where the plugin sent the name to the shim: the shim's `fs` was in the
+  page and the package ran it, while detection read the field and declared no `fs` for the package, so its calls were refused at run time with no
+  warning. A name the field does not mention, a name written with `node:`, the project's own code and a server build go as they went.
 - `build` leaves source maps out of the site unless `orivon.json` sets `keepSourceMaps` to `true` (a new key, default `false`). A file whose name ends
   in `.map` and that holds a source map (JSON of revision 3 with `mappings`, or an index of them) is not shipped, and one hint says how many were left
   out and how large they are; a `.map` that holds anything else is a file of the site and stays. A script that names a map keeps that line as its

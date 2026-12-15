@@ -2,12 +2,14 @@
 // every Node built-in and `electron` a page imports to the shim's compiled files, keeps those names out of Vite's dependency
 // optimizer so a pre-bundled package and the project's own code load the same module, gives each worker a plugin of its own,
 // and puts the shim's notice back into what a minified build writes. A built-in of the project's own code that the shim has
-// no module for stops it, named at the line that loads it. With `desktop` set, a page's built-ins and `electron` are asked for
-// when the page runs instead (`vite-desktop.ts`). It is written against the shape of Vite's hooks, with no import of Vite: the
-// project's own Vite calls it.
+// no module for stops it, named at the line that loads it. A package whose `browser` field names a built-in has chosen what a
+// page loads there, nothing or a file of its own, and Vite reads that field: the plugin leaves the name to it, as detection does
+// when it reads the package. With `desktop` set, a page's built-ins and `electron` are asked for when the page runs instead
+// (`vite-desktop.ts`). It is written against the shape of Vite's hooks, with no import of Vite: the project's own Vite calls it.
 import { readFileSync } from 'node:fs'
 import { dirname, relative, sep } from 'node:path'
 import { loadsIn } from '../detect/loads.ts'
+import { packageResolver } from '../detect/packages.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { shimRoot } from '../shim-location.ts'
@@ -117,6 +119,7 @@ function plugin (modules: ShimModules, settings: PluginSettings, inWorker: boole
   let root: string | undefined
   // A worker keeps the shim's modules: it has no `require` on the desktop unless the app gives its workers Node.
   const desktop = settings.desktop === true && !inWorker ? desktopModules(modules) : undefined
+  const swaps = packageResolver()
   const own: OrivonPlugin = {
     name: NAME,
     enforce: 'pre',
@@ -126,6 +129,7 @@ function plugin (modules: ShimModules, settings: PluginSettings, inWorker: boole
     resolveId (source, importer, options) {
       if (idle) return null
       const server = onServer(this, options)
+      if (!server && importer !== undefined && IN_PACKAGE.test(importer) && swaps.swapsName(source, importer.split('?')[0] as string)) return null
       const asked = server ? undefined : desktop?.idOf(source)
       if (asked !== undefined) return asked
       const file = modules.fileOf(source, server ? 'server' : 'page')
