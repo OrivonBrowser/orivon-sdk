@@ -29,12 +29,15 @@ function normal (host: string): string {
   return lower.length > 1 && lower.endsWith('.') ? lower.slice(0, -1) : lower
 }
 
-/** The server an `https:` address names, or undefined for any other address. A `wss:` address is not judged: `https.connect` opens no WebSocket. */
-export function serverOf (address: string): Server | undefined {
-  if (!/^https:/i.test(address) || !URL.canParse(address)) return undefined
+/**
+ * The server an `https:` address names, or undefined for any other address; with `scheme` `http`, an `http:` address, whose port
+ * is 80 where it names none. A `wss:` address is not judged: `https.connect` opens no WebSocket.
+ */
+export function serverOf (address: string, scheme: 'https' | 'http' = 'https'): Server | undefined {
+  if (!new RegExp(`^${scheme}:`, 'i').test(address) || !URL.canParse(address)) return undefined
   const url = new URL(address)
   const host = normal(url.hostname)
-  const port = url.port === '' ? 443 : Number(url.port)
+  const port = url.port === '' ? (scheme === 'https' ? 443 : 80) : Number(url.port)
   return { name: `${host.includes(':') ? `[${host}]` : host}:${String(port)}`, host, port }
 }
 

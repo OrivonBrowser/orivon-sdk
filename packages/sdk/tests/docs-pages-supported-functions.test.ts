@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
-import { brokenLinks, lineOf, pageLevelsOf, shimAliases, shimSupport, supportData, tableFromData, tableMismatches, withShim } from './docs-pages-checks.ts'
+import { atPath, brokenLinks, lineOf, pageLevelsOf, shimAliases, shimSupport, supportData, tableFromData, tableMismatches, withShim } from './docs-pages-checks.ts'
 import { electronSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
-import { bootConfigOf, fails, holds, pageOf, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
+import { bootConfigOf, detected, fails, holds, pageOf, plainSite, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
 import { supportReport } from '../src/report/support.ts'
 import type { Use } from '../src/detect/types.ts'
 
@@ -104,6 +104,20 @@ describe('what holds for Electron', () => {
     expect(modules['@electron/remote']).toBeDefined()
     expect(modules['@electron/remote']).toBe(modules['electron'])
   }))
+
+  holds(`${where(/^- \*\*`net\.fetch` is the main process's network/)} orivon-sdk declares the host of an address written in your code, for net.fetch and for the fetch of the default session, of a partition and of a window's session, and none for an address of the Web3site's own`, async () => {
+    const found = await detected(plainSite([
+      "import { net, session, BrowserWindow } from 'electron'",
+      "await net.fetch('https://api.example.com/v1')",
+      "await session.defaultSession.fetch('https://default.example.com/')",
+      "await session.fromPartition('persist:feeds').fetch('https://feeds.example.com/')",
+      "await new BrowserWindow({}).webContents.session.fetch('https://window.example.com/')",
+      "await net.fetch('/api/items')",
+      ''
+    ].join('\n')))
+    expect(found.capabilities).toEqual(atPath('net.https.connect', ['api.example.com:443', 'default.example.com:443', 'feeds.example.com:443', 'window.example.com:443']))
+    expect(found.warnings).toEqual([])
+  })
 
   const reads = where(/^- \*\*A site that imports `electron`/)
   holds(`${reads} a site that imports electron reads as Electron, with the version this table follows when the project installs none`, withShim('electron/boot', async () => {

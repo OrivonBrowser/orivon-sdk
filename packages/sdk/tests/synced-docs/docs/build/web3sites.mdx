@@ -183,8 +183,8 @@ The manifest then holds exactly what `orivon.json` declares. `start` and `build`
 
 | Permission | Written as | What it allows | Detected |
 |---|---|---|---|
-| `net.https.connect` | `["api.example.com:443"]` | `fetch`, `https` and `tls` connections to the hosts listed | When the address is written in your code |
-| `net.tcp.connect` | `["irc.libera.chat:6667"]` | Plain TCP connections, with `net.connect` | When the host and port are written in your code |
+| `net.https.connect` | `["api.example.com:443"]` | `fetch`, Electron's `net.fetch` and a session's `fetch`, `https` and `tls` connections to the hosts listed | When the address is written in your code |
+| `net.tcp.connect` | `["irc.libera.chat:6667"]` | Plain TCP connections, with `net.connect`, and `net.fetch` of an `http:` address | When the host and port are written in your code |
 | `net.tcp.listen` | `{ "local": ["8080"] }` | A server on the ports listed: `http.createServer`, `net.createServer` | When the port is a number: `local` for a server on `127.0.0.1`, `localhost` or `::1`, `network` for one on no host, `0.0.0.0` or `::`. A port 0, or none, is declared as `49152-65535` |
 | `net.udp.bind` | `{ "local": ["6881-6889"] }` | UDP sockets on the ports listed, with `dgram` | When the port is a number: `local` for a socket bound to `127.0.0.1`, `localhost` or `::1`, `network` for one bound to no address, `0.0.0.0` or `::`. A port 0, or none, is declared as `49152-65535`. A socket that sends and is never bound counts as bound to no address on port 0, as Node binds it |
 | `net.udp.send` | `["*:*"]` | The hosts a UDP socket may send to | When the host and port are written in your code |

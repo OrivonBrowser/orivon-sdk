@@ -5,7 +5,10 @@
 // for port 0 the ports a system hands out for it. One on a host the code does not write is declared `local`, the
 // narrower reach, with a warning; one on any other host is a warning alone. A value the code does not write is a warning
 // that says which: the host, the port, or, in a package or built from parts, the address; for a port, it names the key of
-// the host, and `network` where the host is not written either.
+// the host, and `network` where the host is not written either. A page's `fetch` is read for the `https:` addresses it writes
+// and left alone where it cannot read one, since a page's own address is the common case. Electron's main has no page of its
+// own: `net.fetch` and a session's `fetch` also read an `http:` address, as a plain connection, and warn at an address they
+// cannot read.
 import { serverOf } from '../rules/reach-net.ts'
 import * as words from '../words.ts'
 import type { ArgNote, Returned, UseNotes } from './args.ts'
@@ -13,8 +16,8 @@ import { declareEach, declareList, eachUse, membersOf, optionsOf, portOf } from 
 import type { Answer, PermissionRule } from './rule.ts'
 import type { Literal, Use } from './types.ts'
 
-/** A host and a port as the call gives them: a value, or the note of an argument that does not fold. */
-interface Target { host: string | null, port: string | null, hostNote?: ArgNote | null | undefined, portNote?: ArgNote | null | undefined }
+/** A host and a port as the call gives them: a value, or the note of an argument that does not fold; `plain` for an `http:` address. */
+interface Target { host: string | null, port: string | null, hostNote?: ArgNote | null | undefined, portNote?: ArgNote | null | undefined, plain?: true }
 
 const DEFAULT_HOST = 'localhost'
 /** The hosts Orivon opens a port on for this device, and those it reads as every interface; it opens one on no other host. */
@@ -68,16 +71,20 @@ function socketTarget (args: readonly Literal[], notes: UseNotes): Target | unde
   return { host: first === null && host === DEFAULT_HOST && args.length < 2 ? null : host, port: portOf(first) ?? null, hostNote: notes[1] ?? notes[0], portNote: notes[0] }
 }
 
-/** The server an `https:` address names, from the address or from the text a built one starts with; `null` host when it does not say. */
-function addressTarget (value: Literal | undefined, note: ArgNote | null | undefined): Target | 'other' | undefined {
+/**
+ * The server an `https:` address names, from the address or from the text a built one starts with; `null` host when it does not say.
+ * With `plain` an `http:` address is read too, and a built address that starts with nothing the code writes is one whose host is not said.
+ */
+function addressTarget (value: Literal | undefined, note: ArgNote | null | undefined, plain = false): Target | 'other' | undefined {
   const text = typeof value === 'string' ? value : note?.head
-  if (text === undefined) return { host: null, port: null, hostNote: note }
-  if (!/^https:/i.test(text)) return /^[a-z][a-z0-9+.-]*:/i.test(text) ? 'other' : undefined
-  const whole = typeof value === 'string' ? value : /^https:\/\/[^/?#]+[/?#]/i.exec(text)?.[0]
-  const server = whole === undefined ? undefined : serverOf(whole)
+  if (text === undefined || (text === '' && plain)) return { host: null, port: null, hostNote: note }
+  const scheme = /^(https?):/i.exec(text)?.[1]?.toLowerCase()
+  if (scheme === undefined || (scheme === 'http' && !plain)) return /^[a-z][a-z0-9+.-]*:/i.test(text) ? 'other' : undefined
+  const whole = typeof value === 'string' ? value : new RegExp(`^${scheme}://[^/?#]+[/?#]`, 'i').exec(text)?.[0]
+  const server = whole === undefined ? undefined : serverOf(whole, scheme === 'http' ? 'http' : 'https')
   if (server === undefined) return { host: null, port: null, hostNote: { built: true } }
   const split = server.name.lastIndexOf(':')
-  return { host: server.name.slice(0, split), port: server.name.slice(split + 1) }
+  return { host: server.name.slice(0, split), port: server.name.slice(split + 1), ...(scheme === 'http' ? { plain: true as const } : {}) }
 }
 
 /** `https.request` and `https.get`: an address, an options object, or both, the options winning. */
@@ -93,32 +100,35 @@ function requestTarget (args: readonly Literal[], notes: UseNotes): Target | und
   return { host: host ?? (named ? null : fromUrl?.host ?? DEFAULT_HOST), port }
 }
 
-/** The server an address reads as for the page's `fetch`: an `https:` address the code writes; nothing for an address of the site's own. */
-function fetchAddress (value: Literal | undefined, note: ArgNote | null | undefined): Target | undefined {
-  const found = addressTarget(value, note)
+/** Whose `fetch` is read: the page's, or Electron's main (`net.fetch` and a session's). */
+type Side = 'page' | 'main'
+
+/** The server an address reads as for a `fetch`: one the code writes; nothing for an address of the site's own, and for a page's `fetch` nothing for one it cannot read. */
+function fetchAddress (value: Literal | undefined, note: ArgNote | null | undefined, side: Side): Target | undefined {
+  const found = addressTarget(value, note, side === 'main')
   if (found === undefined || found === 'other') return undefined
-  return found.host === null && note?.head === undefined ? undefined : found
+  return found.host === null && note?.head === undefined && side === 'page' ? undefined : found
 }
 
 /** What each `return` of a function of the file gives a `fetch`: the address it writes, or a host the reader cannot see. */
-function returnedAddress (given: Returned): Target[] {
+function returnedAddress (given: Returned, side: Side): Target[] {
   if ('value' in given) {
-    const found = typeof given.value === 'string' ? fetchAddress(given.value, undefined) : { host: null, port: null }
+    const found = typeof given.value === 'string' ? fetchAddress(given.value, undefined, side) : { host: null, port: null }
     return found === undefined ? [] : [found]
   }
   const note = given.note
-  if (note?.returns !== undefined) return note.returns.flatMap(returnedAddress)
+  if (note?.returns !== undefined) return note.returns.flatMap((one) => returnedAddress(one, side))
   if (note?.head === undefined) return [{ host: null, port: null, hostNote: note }]
-  const found = fetchAddress(undefined, note)
+  const found = fetchAddress(undefined, note, side)
   return found === undefined ? [] : [found]
 }
 
-/** What the page's `fetch` asks of the network: an `https:` address the code writes, or each one a function of the file returns; nothing for an address of the site's own. */
-function fetchTargets (args: readonly Literal[], notes: UseNotes): Target[] {
+/** What a `fetch` asks of the network: each address the code writes, or a function of the file returns; nothing for an address of the site's own. */
+function fetchTargets (args: readonly Literal[], notes: UseNotes, side: Side = 'page'): Target[] {
   if (args.length === 0) return []
   const note = notes[0]
-  if (note?.returns !== undefined) return note.returns.flatMap(returnedAddress)
-  const found = fetchAddress(args[0], note)
+  if (note?.returns !== undefined) return note.returns.flatMap((one) => returnedAddress(one, side))
+  const found = fetchAddress(args[0], note, side)
   return found === undefined ? [] : [found]
 }
 
@@ -170,14 +180,17 @@ const tcpConnect = membersOf('net', 'connect', 'createConnection', 'Socket.conne
 const tlsConnect = membersOf('tls', 'connect')
 const httpsRequest = membersOf('https', 'request', 'get')
 const pageFetch = membersOf('web', 'fetch')
+/** Main's network: `net.fetch`, and the `fetch` of the default session or of a session the scan reaches another way, which it names `session.fetch`. */
+const mainFetch = membersOf('electron', 'net.fetch', 'session.fetch', 'session.defaultSession.fetch')
 const SERVER_MODULES = new Set(['net', 'http', 'https', 'tls', 'http2'])
 
 export const NET_RULES: readonly PermissionRule[] = [
   {
     permission: 'net.https.connect',
     detected: 'when-written',
-    read: eachUse((use) => tlsConnect(use) || httpsRequest(use) || pageFetch(use), (use, notes) => {
+    read: eachUse((use) => tlsConnect(use) || httpsRequest(use) || pageFetch(use) || mainFetch(use), (use, notes) => {
       if (pageFetch(use)) return fetchTargets(use.args, notes).flatMap((target) => connection(use, target, 'net.https.connect'))
+      if (mainFetch(use)) return fetchTargets(use.args, notes, 'main').filter((target) => target.plain !== true).flatMap((target) => connection(use, target, 'net.https.connect'))
       return connection(use, tlsConnect(use) ? socketTarget(use.args, notes) : requestTarget(use.args, notes), 'net.https.connect')
     }),
     declare: declareList('net.https.connect')
@@ -185,7 +198,10 @@ export const NET_RULES: readonly PermissionRule[] = [
   {
     permission: 'net.tcp.connect',
     detected: 'when-written',
-    read: eachUse(tcpConnect, (use, notes) => connection(use, socketTarget(use.args, notes), 'net.tcp.connect')),
+    read: eachUse((use) => tcpConnect(use) || mainFetch(use), (use, notes) => {
+      if (mainFetch(use)) return fetchTargets(use.args, notes, 'main').filter((target) => target.plain === true).flatMap((target) => connection(use, target, 'net.tcp.connect'))
+      return connection(use, socketTarget(use.args, notes), 'net.tcp.connect')
+    }),
     declare: declareList('net.tcp.connect')
   },
   {
