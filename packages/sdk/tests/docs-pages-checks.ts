@@ -60,6 +60,9 @@ export async function brokenLinks (page: Page): Promise<string[]> {
   return page.links.filter(({ target }) => !anchors.has(target.startsWith('#') ? `${page.name}${target}` : target.replace(/^\.\//, ''))).map(({ target, file, line }) => `${file}:${String(line)} ${target}`)
 }
 
+/** A synced contract's doc comments with the comment marks taken out and the lines run together, so a sentence of a comment is found whole. */
+export const contractProse = (file: string): string => readFileSync(join(REPO_ROOT, 'packages/contracts/src', file), 'utf8').replace(/^\s*(?:\/\*\*|\*\/|\*)\s?/gm, '').replace(/\s+/g, ' ')
+
 /** The text of a page of the synced documentation. */
 export const sourceOf = (name: string): string => readFileSync(join(SYNCED_DOCS, 'docs/build', `${name}.mdx`), 'utf8')
 
@@ -138,14 +141,14 @@ export interface SupportRow { status: string, names: string[], note: string }
 export interface SupportModule { name: string, about: string, rows: SupportRow[] }
 
 /** The table the pages show: `NodeSupport/data.js` of the synced documentation, its rows as `[status, names, note]` read into objects. */
-export async function supportData (): Promise<{ node: string, electron: string, nodeModules: SupportModule[], electronModules: SupportModule[], statuses: { key: string, label: string }[] }> {
+export async function supportData (): Promise<{ node: string, electron: string, nodeModules: SupportModule[], electronModules: SupportModule[], statuses: { key: string, label: string, means: string }[] }> {
   const data = await import(pathToFileURL(join(SYNCED_DOCS, 'src/components/NodeSupport/data.js')).href) as Record<string, unknown>
   const modules = (key: string): SupportModule[] => (data[key] as { name: string, about: string, rows: [string, string, string][] }[]).map((module) => ({
     name: module.name,
     about: module.about,
     rows: module.rows.map(([status, names, note]) => ({ status, names: names.split(',').map((name) => name.trim()), note }))
   }))
-  return { node: data['NODE_VERSION'] as string, electron: data['ELECTRON_VERSION'] as string, nodeModules: modules('MODULES'), electronModules: modules('ELECTRON_MODULES'), statuses: data['STATUSES'] as { key: string, label: string }[] }
+  return { node: data['NODE_VERSION'] as string, electron: data['ELECTRON_VERSION'] as string, nodeModules: modules('MODULES'), electronModules: modules('ELECTRON_MODULES'), statuses: data['STATUSES'] as { key: string, label: string, means: string }[] }
 }
 
 const BUILT_IN = [...builtinModules.flatMap((name) => (name.startsWith('node:') ? [name] : [name, `node:${name}`])), 'electron'].map((name) => name.replace(/[/]/g, '\\/')).join('|')

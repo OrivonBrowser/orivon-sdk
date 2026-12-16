@@ -692,7 +692,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "1bc056010e234077921af12513af52f0a2d9fb99",
+    "commit": "4cd51a497a49c7f833348a06964255a395a396ef",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -717,8 +717,8 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/orivon-functions.mdx": {
         "from": "docs/build/orivon-functions.mdx",
-        "upstream": "sha256:c6488813440fed601e3bb4abe164da32a990099c419281f4325708b988067fda",
-        "here": "sha256:c6488813440fed601e3bb4abe164da32a990099c419281f4325708b988067fda"
+        "upstream": "sha256:ac78bd8cbfdab640f0b687796b8af2f73105b1540ff77ab368f39fa9a317116c",
+        "here": "sha256:ac78bd8cbfdab640f0b687796b8af2f73105b1540ff77ab368f39fa9a317116c"
       },
       "packages/sdk/tests/synced-docs/docs/build/port-an-app.mdx": {
         "from": "docs/build/port-an-app.mdx",
@@ -732,13 +732,13 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/web3sites.mdx": {
         "from": "docs/build/web3sites.mdx",
-        "upstream": "sha256:060c95db19766a32691c5a665b5967a82586932da7a4d5089ec88dec2e2e10e8",
-        "here": "sha256:060c95db19766a32691c5a665b5967a82586932da7a4d5089ec88dec2e2e10e8"
+        "upstream": "sha256:44f1f3fe97d040b3a30b85710b56bf6119a9067fdcf0b78b7b5c69f3cf24d582",
+        "here": "sha256:44f1f3fe97d040b3a30b85710b56bf6119a9067fdcf0b78b7b5c69f3cf24d582"
       },
       "packages/sdk/tests/synced-docs/src/components/NodeSupport/data.js": {
         "from": "src/components/NodeSupport/data.js",
-        "upstream": "sha256:3ffa5fd20c967bf53012e8d508a16fbbc832a313fb7ba464d58c1c8c774cc284",
-        "here": "sha256:3ffa5fd20c967bf53012e8d508a16fbbc832a313fb7ba464d58c1c8c774cc284"
+        "upstream": "sha256:363181e0b212192c05ad492dc1a85c203845b61dca08988f7fb3e5871a057eb2",
+        "here": "sha256:363181e0b212192c05ad492dc1a85c203845b61dca08988f7fb3e5871a057eb2"
       }
     }
   }

@@ -26,7 +26,7 @@ const PERMISSION_TABLE = `
 | \`net.udp.send\` | \`["*:*"]\` | The hosts a UDP socket may send to | When the host and port are written in your code |
 | \`fs\` | \`{ "quotaBytes": 104857600 }\` | Files in a folder that belongs to the site alone. A file elsewhere is reachable only when the person picks it, as through Electron's \`dialog\` | Yes. Add \`quotaBytes\` yourself to ask for a set amount of space |
 | \`secrets\` | \`{}\` | Encrypting the site's own data with a key the system keyring protects, with Electron's \`safeStorage\` | Yes |
-| \`fetch\` | \`{}\` | Any address the browser can open, with [\`orivon.fetch\`](./orivon-functions#fetch) | Yes |
+| \`fetch\` | \`{}\` | Any public address the browser can open, with [\`orivon.fetch\`](./orivon-functions#fetch) | Yes |
 | \`web.embed\` | \`{ "origins": ["https://example.com"] }\` | Showing the sites listed inside your page, in Electron's \`<webview>\` tag | When the address is written in your code |
 | \`media\` | \`{ "camera": true, "microphone": true, "screen": true }\` | The web's own \`getUserMedia\` and \`getDisplayMedia\`, and Electron's \`desktopCapturer\` | Yes |
 | \`integrations\` | \`{ "list": true }\` | The standards the browser supports, with [\`orivon.getStandards\`](./orivon-functions#getstandards) | Yes |

@@ -10,9 +10,9 @@ They let a Web3site use what the browser already has: fetching, resolving, proto
 
 | Function | What it does |
 |---|---|
-| [`orivon.fetch(url)`](#fetch) | Loads any address the browser can open |
+| [`orivon.fetch(url)`](#fetch) | Loads any public address the browser can open |
 | [`orivon.resolve(domain)`](#resolve) | Reads the records of a name |
-| [`orivon.askCrypto()`](#askcrypto) | Says which crypto standards the person's wallet supports |
+| [`orivon.askCrypto()`](#askcrypto) | Says which crypto standards the person's browser has an integration for |
 | [`orivon.askAddress(standards)`](#askaddress) | Gets one address to use on your site |
 | [`orivon.askAddresses(standards)`](#askaddresses) | Gets every address available to your site |
 | [`orivon.getStandards()`](#getstandards) | Lists the standards the browser supports |
@@ -21,9 +21,9 @@ Import `orivon` from orivon-sdk, which brings its TypeScript types. The browser 
 
 ## orivon.fetch(url) {/* #fetch */}
 
-Loads any address through the browser, the way that person's own settings would load it in a tab.
+Loads any public address through the browser, the way that person's own settings would load it in a tab.
 
-You do not need to care whether the address is a `.eth` name, `ipfs://`, `web3://`, `bzz://` or a `.com`. If it opens in that person's browser, it loads here. When the site holds the `fetch` permission as the page starts, the page's standard `fetch()` does the same for a `GET` or `HEAD` of an address that has a scheme, so a library that calls `fetch` for one works unchanged, except that only a `range` header is sent. A bare name is a path of the site to `fetch()`: write `https://vitalik.eth/`. A permission the person grants while the page is open reaches `fetch()` after a reload.
+You do not need to care whether the address is a `.eth` name, `ipfs://`, `web3://`, `bzz://` or a `.com`. If it is public and opens in that person's browser, it loads here. When the site holds the `fetch` permission as the page starts, the page's standard `fetch()` does the same for a `GET` or `HEAD` of an address that has a scheme, so a library that calls `fetch` for one works unchanged, except that only a `range` header is sent. A bare name is a path of the site to `fetch()`: write `https://vitalik.eth/`. A permission the person grants while the page is open reaches `fetch()` after a reload.
 
 ```ts
 import { orivon } from 'orivon-sdk'
@@ -49,6 +49,7 @@ if (!file.checked) showWarning('This content was not verified')
 - **It reads.** The method is `GET` or `HEAD`, and no cookies or credentials are sent.
 - **It follows the person's settings.** If they load Swarm before IPFS, so does this call.
 - **An address nothing in their browser can open** rejects with the code `unavailable`. The page's `fetch()` rejects with a `TypeError` instead, as `fetch` does.
+- **It reads public addresses only.** An address on this computer or the person's local network rejects with `invalid` when it is written so, as `localhost` or `192.168.1.5` is, and with `unavailable` when a name or a redirect leads there. An address with a user name or password, and a `.com` with a port other than the scheme's own, reject with `invalid`.
 - **It needs the `fetch` permission,** which orivon-sdk adds for you when it sees the call, and for a `fetch()` of an address on a scheme such as `ipfs://`.
 
 ## orivon.resolve(domain) {/* #resolve */}
@@ -80,7 +81,7 @@ The first call asks the person. If they decline, it rejects with the code `denie
 
 ## orivon.askCrypto() {/* #askcrypto */}
 
-Asks which crypto standards the person's browser supports with the wallet account connected  
+Asks which crypto standards the person's browser has an integration switched on for, whichever account is connected  
 Returns an array of crypto standards.
 
 ```ts

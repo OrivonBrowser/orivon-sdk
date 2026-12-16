@@ -72,7 +72,7 @@ The scripts it bundles itself, such as an Electron app's main process, are minif
 
 ## Node in your components
 
-As previously cited, a <Framework /> component can import any Node module directly: `fs`, `net`, `http`, `child_process`  
+As previously cited, a <Framework /> component can import a Node module directly: `fs`, `net`, `http`, `child_process`. The few that [Supported functions](./supported-functions) lists as missing whole fail the build  
 There is no backend to hand the work to, in Orivon everything runs in the page, with the permissions the person granted
 
 Saving a note to a file and serving it:
@@ -92,7 +92,7 @@ Opening a file the person picks, and copying its text:
 
 <ElectronModules />
 
-`showOpenDialog` opens Orivon's file picker. The path it answers stands for the file the person picked until the page reloads, and `fs` reads and writes it like any other path.  
+`showOpenDialog` opens Orivon's file picker. The path it answers stands for the file the person picked until the page reloads, and the asynchronous `fs` calls read and write it like any other path. The synchronous ones throw `ENOSYS`, apart from `existsSync`.  
 This example declares no permission: the pick is the permission, for that file alone.
 
 In TypeScript the import type-checks with no `electron` installed: the project `init` writes names `orivon-sdk/types/electron`, which types `app`, `clipboard`, `dialog`, `shell` and `safeStorage`. A project you set up by hand names it once, in the `types` of its `tsconfig.json`.
@@ -190,7 +190,7 @@ The manifest then holds exactly what `orivon.json` declares. `start` and `build`
 | `net.udp.send` | `["*:*"]` | The hosts a UDP socket may send to | When the host and port are written in your code |
 | `fs` | `{ "quotaBytes": 104857600 }` | Files in a folder that belongs to the site alone. A file elsewhere is reachable only when the person picks it, as through Electron's `dialog` | Yes. Add `quotaBytes` yourself to ask for a set amount of space |
 | `secrets` | `{}` | Encrypting the site's own data with a key the system keyring protects, with Electron's `safeStorage` | Yes |
-| `fetch` | `{}` | Any address the browser can open, with [`orivon.fetch`](./orivon-functions#fetch) | Yes |
+| `fetch` | `{}` | Any public address the browser can open, with [`orivon.fetch`](./orivon-functions#fetch) | Yes |
 | `web.embed` | `{ "origins": ["https://example.com"] }` | Showing the sites listed inside your page, in Electron's `<webview>` tag | When the address is written in your code |
 | `media` | `{ "camera": true, "microphone": true, "screen": true }` | The web's own `getUserMedia` and `getDisplayMedia`, and Electron's `desktopCapturer` | Yes |
 | `integrations` | `{ "list": true }` | The standards the browser supports, with [`orivon.getStandards`](./orivon-functions#getstandards) | Yes |
@@ -223,7 +223,7 @@ Everything here is optional: what you leave out comes from your `package.json`.
 | Field | What it sets |
 |---|---|
 | `name` | The name people read. The prompt shows it as claimed, under the site's address |
-| `version` | Raise it every time you publish. Orivon refuses an update below the version a person already has |
+| `version` | Raise it every time you publish. Orivon asks the person before it opens an update below the version they already have |
 | `domain` | The one name the site calls home, such as `freetube.orivonstack.eth` |
 | `consentGranularity` | The person always gets one switch per permission. `"per-capability"` removes the warning that turning one off may break the site. Use it when your code works without one of them |
 | `crossOriginIsolated` | `true` turns on what threaded WebAssembly needs. Some Node functions need it, and [Supported functions](./supported-functions) says which |
@@ -246,9 +246,9 @@ Node and Electron support
 
 | Level | Meaning |
 |---|---|
-| Unsupported | The function is missing. Calling it throws an error that names it |
+| Unsupported | The function is missing. Calling it throws an error that names it, rejects with one, or reads `undefined` |
 | Partial | It works, with a limit you will hit |
-| Different | It runs without an error, but not the way Node or Electron does it |
+| Different | It runs, but not the way Node or Electron does it. A few throw, as `process.exit` does after emitting `exit` |
 | Security | It works, but something other than your code does the sensitive part, such as the browser negotiating TLS. Check that your assumptions still hold |
 
 Your own code is listed in full, and so is every function that does not work at all, wherever it is  
