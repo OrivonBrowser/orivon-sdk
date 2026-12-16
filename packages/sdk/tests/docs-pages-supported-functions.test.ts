@@ -9,13 +9,14 @@ import { atPath, brokenLinks, levelsOf, lineOf, pageLevelsOf, shimAliases, shimS
 import { electronSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
 import { IPC_BUS, Point, busOf, platformObject, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
-import { bootConfigOf, detected, holds, pageOf, plainSite, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
+import { bootConfigOf, detected, holds, pageOf, plainSite, rowAt, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
 import { supportReport } from '../src/report/support.ts'
 import type { Use } from '../src/detect/types.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
 const page = await pageOf('supported-functions')
+const web3sites = await pageOf('web3sites')
 const where = (needle: RegExp): string => lineOf(page.name, needle)
 const DATA = 'src/components/NodeSupport/data.js'
 const use = (module: string, member: string): Use => ({ module, member, args: [], file: 'main.js', line: 3, column: 1, own: true, package: null, role: 'page' })
@@ -303,4 +304,46 @@ describe('the sections the page links to', () => {
   holds('every link to a section of a page of the build section names a heading that exists', async () => {
     expect(await brokenLinks(page)).toEqual([])
   })
+})
+
+describe('what the levels of the report say a function does', () => {
+  const levels = web3sites.tables.find((table) => table.header[0] === 'Level')
+  if (levels === undefined) throw new Error('web3sites.mdx has no table headed Level')
+  /** The line and the words, without their code marks, of a level in the page's list of levels. */
+  const meaningOf = (level: string): { place: string, text: string } => {
+    const index = levels.rows.findIndex((row) => row[0] === level)
+    if (index === -1) throw new Error(`web3sites.mdx has no level ${level}`)
+    return { place: rowAt(levels, index), text: (levels.rows[index]?.[1] ?? '').replace(/`/g, '') }
+  }
+  const unsupported = meaningOf('Unsupported')
+  const different = meaningOf('Different')
+  const LEGEND = new Map([['Unsupported', 'none'], ['Different', 'different']])
+
+  holds(`${DATA} the legend above the table says of Unsupported and Different what the page's list of levels says (${unsupported.place}, ${different.place}): a function that is missing throws an error that names it, rejects with one, or reads undefined, and a different one runs, but not the way Node or Electron does it, and a few throw`, async () => {
+    const { statuses } = await supportData()
+    for (const [level, key] of LEGEND) {
+      const means = statuses.find((status) => status.key === key)?.means
+      expect(means, `the legend of ${level}`).toBeDefined()
+      expect(meaningOf(level).text.toLowerCase(), level).toContain((means ?? '').replace(/\.$/, '').toLowerCase())
+    }
+  })
+
+  holds(`${unsupported.place} Unsupported is a function that throws an error that names it, rejects with one, or reads undefined: every unsupported row of the shim's table is a Node function it leaves out (reads undefined) or one it keeps as a stub, or an Electron call that throws or rejects, and each of the three is in it`, withShim('support.json', () => {
+    expect(unsupported.text).toContain('throws an error that names it, rejects with one, or reads undefined')
+    const rows = shimSupport().modules.flatMap((module) => module.rows.filter((row) => row.level === 'unsupported').map((row) => ({ module, row })))
+    const outcome = ({ module, row }: (typeof rows)[number]): string => (row.absent === true ? 'reads undefined' : module.runtime === 'node' ? 'throws' : (row.behaviour ?? 'no behaviour'))
+    expect([...new Set(rows.map(outcome))].sort()).toEqual(['reads undefined', 'rejects', 'throws'])
+  }))
+
+  holds(`${different.place} Different runs, but not the way Node or Electron does it, and a few throw: process.exit emits exit and then throws, a timer's unref, new ChildProcess() and ipcRenderer.sendSync with no listener throw too, each a different row of the shim's table, and the report prints process.exit as different with its words`, withShim('support.json', async () => {
+    expect(different.text).toContain('runs, but not the way Node or Electron does it. A few throw, as process.exit does after emitting exit')
+    const throwing: [string, string][] = [['process', 'exit'], ['timers', 'setTimeout'], ['child_process', 'ChildProcess'], ['electron.ipcRenderer', 'sendSync']]
+    for (const [module, member] of throwing) {
+      const rows = shimRowsOf(module, member)
+      expect(rows.map((row) => row.level), `${module}.${member}`).toEqual(['different'])
+      expect(rows[0]?.report, `${module}.${member}`).toMatch(/\bthrows\b/)
+    }
+    const lines = supportReport([use('process', 'exit')], await tableFromData())
+    expect(lines.some((line) => line.includes('≠ different') && line.includes('process.exit') && line.includes('emits') && line.includes('throws')), lines.join(' | ')).toBe(true)
+  }))
 })

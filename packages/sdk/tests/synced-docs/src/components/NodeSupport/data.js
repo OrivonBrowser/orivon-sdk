@@ -9,7 +9,7 @@ export const ELECTRON_VERSION = "44";
 export const STATUSES = [
   {key: "full", label: "Full", means: "Works as it does in Node or Electron."},
   {key: "partial", label: "Partial", means: "Works, with a limit you will hit. The note says which."},
-  {key: "different", label: "Different", means: "Runs without an error, but not the way Node or Electron does it."},
+  {key: "different", label: "Different", means: "Runs, but not the way Node or Electron does it. A few throw, as process.exit does after emitting exit."},
   {key: "security", label: "Security", means: "Works, but something other than your code, Node or Electron does the sensitive part. Read the note before you rely on it."},
   {key: "none", label: "Unsupported", means: "Throws an error that names it, rejects with one, or reads undefined."},
 ];
