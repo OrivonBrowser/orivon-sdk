@@ -16,13 +16,10 @@ import { rootShapeRule } from '../integration-shape.ts'
 import { placeOf } from '../json-position.ts'
 import type { Project } from '../project.ts'
 import { capabilitiesRule } from '../rules/capabilities.ts'
-import { hostSpecOf, parsePattern } from '../rules/host-pattern.ts'
 import { declares } from '../rules/reach-net.ts'
 import { apiVersionRule, declarationCountsRule, idRule, nameRule, supportRule, versionRule } from '../rules/root.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import { packageFields } from '../site-project.ts'
-import { classifyAddress } from '../synced/address.ts'
-import { normalizeHost } from '../synced/canonical-host.ts'
 import * as words from '../words.ts'
 
 /** What detection says of a project whose source is not read: no use, no row, no capability. */
@@ -66,27 +63,13 @@ export function names (list: readonly unknown[], value: string, reserved: readon
   if (split > 0) {
     const port = Number(value.slice(split + 1))
     const host = value.slice(0, split).toLowerCase()
-    return Number.isInteger(port) && declares(wildcardReaches(host) ? list : list.filter(namesAHost), { name: value, host, port }, reserved)
+    return Number.isInteger(port) && declares(list, { name: value, host, port }, reserved)
   }
   const asked = portsOf(value)
   return asked !== undefined && list.some((item) => {
     const held = portsOf(item)
     return held !== undefined && asked[0] >= held[0] && asked[1] <= held[1]
   })
-}
-
-/** Whether a pattern of a list writes a host that is one name or address, not a wildcard. */
-function namesAHost (pattern: unknown): boolean {
-  const parsed = typeof pattern === 'string' ? parsePattern(pattern) : undefined
-  return parsed !== undefined && hostSpecOf(parsed.host).kind === 'name'
-}
-
-/** Whether a wildcard reaches `host`: a name or a public address. This computer, a name under `localhost` and a private address are reached only by a pattern that names them. */
-function wildcardReaches (host: string): boolean {
-  const name = normalizeHost(host)
-  if (name === 'localhost' || name.endsWith('.localhost')) return false
-  const kind = classifyAddress(name)
-  return kind === 'unparseable' || kind === 'public'
 }
 
 /** The entries of `written`, then each entry of `detected` that `written` does not name. */

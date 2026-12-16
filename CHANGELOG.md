@@ -672,6 +672,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `check` reads a `*` host and a `*.example.com` host as Orivon does: they never reach this computer or an address that is no public one. A page that loads an
+  image, a video or a font from `localhost`, a name under it, `127.0.0.1`, `[::1]`, `192.168.1.5`, `10.0.0.1`, `169.254.169.254` or any other loopback, private,
+  link-local, carrier-grade NAT, multicast, broadcast or reserved address, in any spelling, now warns that its manifest does not declare the server when only a
+  `*` declares it, where it said nothing and Orivon refused the load; a pattern that writes the host (`localhost:443`, `192.168.1.5:443`) declares it. A name that
+  is none of those is still reached by a `*`, since whether it resolves to a private address is known only when the page asks. The rule is one function,
+  `wildcardReaches` of `src/rules/host-pattern.ts`, read by the reach rule `check` runs and by the manifest `start` and `build` compose, which keep a detected
+  server of this computer or a private address beside a `*` for the same reason. `docs/site-manifest.md` says so.
+
 - A `*` host, a `*` port and a range no longer stand for a reserved port, in `orivon.json` as in the browser: mail, DNS, remote access and IRC (the
   ports the Orivon it targets recorded, `reservedPorts`) are reached only by a pattern that writes the port as one number, whatever its host. A
   detected `irc.libera.chat:6667` beside `"*:*"`, `"*:6660-6699"`, `"*.libera.chat:*"` or `"irc.libera.chat:*"` stays in the manifest and its row in

@@ -1,11 +1,13 @@
 // The host of a `host:port` pattern of `capabilities.net`, and what it may be. A host is a name or an address, `*` for any public
-// address, or a sub-domain wildcard, `*.example.com`, for every name with one label or more before the domain, the domain itself
+// name or address, or a sub-domain wildcard, `*.example.com`, for every name with one label or more before the domain, the domain itself
 // not among them. A `*` anywhere else is refused, and so is a wildcard over a public suffix (`*.co.uk`, `*.github.io`, by the
 // whole public suffix list with its private section), an address, a name of one label or what is not a name: it would reach what its
-// author did not mean. The one reader of a pattern here: the rule that refuses and the matcher that reaches both ask `hostSpecOf`.
+// author did not mean. The one reader of a pattern here: the rule that refuses and the matcher that reaches both ask `hostSpecOf`, and
+// every reader that asks whether a wildcard reaches a host asks `wildcardReaches`.
 import { parse } from 'tldts'
-import { classifyAddress } from '../synced/address.ts'
+import { classifyAddress, isNonPublicAddressLiteral } from '../synced/address.ts'
 import { normalizeHost } from '../synced/canonical-host.ts'
+import { isLocalhostName } from '../synced/origin.ts'
 
 /** Why a host that writes `*` may not be declared; each has its own words. */
 export type HostRefusal = 'star-misplaced' | 'public-suffix' | 'address' | 'one-label' | 'not-a-name'
@@ -57,3 +59,11 @@ export function hostSpecOf (host: string): HostSpec {
   if (!rest.includes('.')) return { kind: 'refused', why: 'one-label', rest }
   return parse(rest, { allowPrivateDomains: true }).domain === null ? { kind: 'refused', why: 'not-a-name', rest } : { kind: 'sub-domain', rest }
 }
+
+/**
+ * Whether a wildcard, `*` or `*.example.com`, reaches `host`, as Orivon's check of a connection reads it: not this computer by name (`localhost` and every name
+ * under it, which Orivon answers with loopback and never asks DNS for), and not an address that is no public one, in any spelling it parses (loopback, a private
+ * range, link-local, carrier-grade NAT, multicast, broadcast and every reserved or unassigned range). Those are reached only by a pattern that writes the host.
+ * A name that is neither is reached: whether it resolves to a private address is known when the page asks, and this reader sees no resolver.
+ */
+export const wildcardReaches = (host: string): boolean => !isLocalhostName(host) && !isNonPublicAddressLiteral(normalizeHost(host))

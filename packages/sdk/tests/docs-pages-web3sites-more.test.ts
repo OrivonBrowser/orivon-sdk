@@ -33,10 +33,10 @@ describe('what a wildcard never reaches', () => {
     expect(await held('192.168.1.5:8080'), 'a private address named').toEqual([...INSIDE].sort())
   })
 
-  // `check` asks the reader of a pattern (`rules/reach-net.ts`, `hostCovers`) whether a declared host covers the server a page loads from, and that reader
-  // lets `*` cover any name or address, so it says nothing of an image from this computer or a private address that a `*:443` is the only declaration of,
-  // where Orivon refuses it. The compose rule that keeps a detected server beside a wildcard (`compose.ts`, `wildcardReaches`) is held by the row above.
-  fails(`${limits} check warns of a page that shows an image from this computer, a private address or a loopback address when only a wildcard declares it, as Orivon refuses those`, () => {
+  // `check` asks the reader of a pattern (`rules/reach-net.ts`, `declares`) whether a declared host covers the server a page loads from, and a `*` covers a
+  // name or a public address (`rules/host-pattern.ts`, `wildcardReaches`, the rule the row above holds through `compose.ts`), so an image from this computer or a
+  // private address that a `*:443` alone declares is a warning, as Orivon refuses it, and one a pattern names is none.
+  holds(`${limits} check warns of a page that shows an image from this computer, a private address or a loopback address when only a wildcard declares it, as Orivon refuses those`, () => {
     expect(insideLeftOut('*:443')).toEqual(['localhost:443', '192.168.1.5:443', '127.0.0.1:443'])
     expect(insideLeftOut('localhost:443', '192.168.1.5:443', '127.0.0.1:443')).toEqual([])
   })
