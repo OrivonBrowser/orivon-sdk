@@ -640,6 +640,18 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A list in the `capabilities` of `orivon.json` is added to what detection finds, where it replaced it, so a developer writes only what the code does not
+  show. The manifest holds the file's entries in the order written and then each detected entry the file's list does not name, in each list there is: hosts
+  (`net.https.connect`, `net.tcp.connect`, `net.udp.send`), ports and ranges (`net.tcp.listen`, `net.udp.bind`), schemes (`protocols`) and origins
+  (`web.embed.origins`). A host pattern of the file names the detected hosts it covers, by the one reader of a host and the port rule (`*:443` is not
+  followed by `api.example.com:443`, `*.example.com:443` is followed by `example.com:443` and not by `a.example.com:443`), and a port or a range names the
+  ports it holds whole; `localhost`, a name under it and a private or loopback address are named only by a pattern that writes that host, since a wildcard
+  never reaches them. A value of the file that is no list (`fs.quotaBytes`, a `true`) is still the manifest's, objects still merge member by member, and
+  with `detectPermissions` false the manifest holds the file's capabilities alone, which is how to drop what detection finds. The warning for a use the
+  capabilities of `orivon.json` leave out no longer fires for a list; it fires with `detectPermissions` false, and where the file writes a value that is no
+  object on the way to the use (`"net": { "tcp": [] }`). A FreeTube build that declares only the hosts its answers point to keeps the three hosts its code
+  names.
+
 - A server a site's pages or scripts name is declared by a `*.example.com` of `capabilities.net.https.connect` when its name has one label or more
   before `example.com` (`a.example.com`, `a.b.example.com`), after the lower-casing and the dropped root dot every host gets, and the domain itself is
   not (`example.com` is warned of as undeclared), nor is a name under `localhost`. A host that writes `*` any other way declares nothing, since the manifest may not write it. `docs/site-manifest.md`

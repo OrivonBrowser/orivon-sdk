@@ -1,6 +1,7 @@
 // The manifest a project serves: the manifest keys of `orivon.json`, `id`, `name` and `version` from the file or else from
-// `package.json`, the entry page, and the capabilities that detection found merged with the ones the file writes. An Electron
-// app's manifest always holds the permission its start waits for: one that leaves it out is a problem, not a manifest to write.
+// `package.json`, the entry page, and the capabilities that detection found merged with the ones the file writes: a list the file
+// writes is added to the one detected, any other value of the file is the one the manifest holds. An Electron app's manifest always
+// holds the permission its start waits for: one that leaves it out is a problem, not a manifest to write.
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import type { Manifest } from '@orivon/contracts'
@@ -15,10 +16,13 @@ import { rootShapeRule } from '../integration-shape.ts'
 import { placeOf } from '../json-position.ts'
 import type { Project } from '../project.ts'
 import { capabilitiesRule } from '../rules/capabilities.ts'
+import { hostSpecOf, parsePattern } from '../rules/host-pattern.ts'
 import { declares } from '../rules/reach-net.ts'
 import { apiVersionRule, declarationCountsRule, idRule, nameRule, supportRule, versionRule } from '../rules/root.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import { packageFields } from '../site-project.ts'
+import { classifyAddress } from '../synced/address.ts'
+import { normalizeHost } from '../synced/canonical-host.ts'
 import * as words from '../words.ts'
 
 /** What detection says of a project whose source is not read: no use, no row, no capability. */
@@ -41,19 +45,6 @@ export function textOfFile (path: string): string | undefined {
   }
 }
 
-/** `detected` and `written` merged: objects member by member, and at a leaf (an array or a scalar) the written value in place of the detected one. */
-function merged (detected: unknown, written: unknown): unknown {
-  if (written === undefined) return detected
-  if (!isFields(detected) || !isFields(written)) return written
-  const out: Fields = { ...detected }
-  for (const [key, value] of Object.entries(written)) out[key] = merged(detected[key], value)
-  return out
-}
-
-/** The capabilities of the manifest of `project`: what detection found merged with what the file writes, or with `detectPermissions` off the file's alone. */
-export const capabilitiesOf = (project: Project, detected: Detection): unknown =>
-  project.settings.detectPermissions ? merged(detected.capabilities, project.manifestSource.capabilities) : project.manifestSource.capabilities ?? {}
-
 /** The value at a dotted `path` of `capabilities`, undefined where nothing is written. */
 function at (capabilities: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((node, key) => (isFields(node) ? node[key] : undefined), capabilities)
@@ -65,13 +56,14 @@ function portsOf (item: unknown): [number, number] | undefined {
   return range === null ? undefined : [Number(range[1]), Number(range[2] ?? range[1])]
 }
 
-/** Whether `list` names `value`: as written, as a `host:port` pattern that covers the server, or as a port or a range that holds the port or the range whole. */
+/** Whether `list` names `value`: as written, as a `host:port` pattern that covers the server (a wildcard host only for a server it reaches), or as a port or a range that holds the port or the range whole. */
 function names (list: readonly unknown[], value: string): boolean {
   if (list.includes(value)) return true
   const split = value.lastIndexOf(':')
   if (split > 0) {
     const port = Number(value.slice(split + 1))
-    return Number.isInteger(port) && declares(list, { name: value, host: value.slice(0, split).toLowerCase(), port })
+    const host = value.slice(0, split).toLowerCase()
+    return Number.isInteger(port) && declares(wildcardReaches(host) ? list : list.filter(namesAHost), { name: value, host, port })
   }
   const asked = portsOf(value)
   return asked !== undefined && list.some((item) => {
@@ -79,6 +71,38 @@ function names (list: readonly unknown[], value: string): boolean {
     return held !== undefined && asked[0] >= held[0] && asked[1] <= held[1]
   })
 }
+
+/** Whether a pattern of a list writes a host that is one name or address, not a wildcard. */
+function namesAHost (pattern: unknown): boolean {
+  const parsed = typeof pattern === 'string' ? parsePattern(pattern) : undefined
+  return parsed !== undefined && hostSpecOf(parsed.host).kind === 'name'
+}
+
+/** Whether a wildcard reaches `host`: a name or a public address. This computer, a name under `localhost` and a private address are reached only by a pattern that names them. */
+function wildcardReaches (host: string): boolean {
+  const name = normalizeHost(host)
+  if (name === 'localhost' || name.endsWith('.localhost')) return false
+  const kind = classifyAddress(name)
+  return kind === 'unparseable' || kind === 'public'
+}
+
+/** The entries of `written`, then each entry of `detected` that `written` does not name. */
+const joined = (detected: readonly unknown[], written: readonly unknown[]): unknown[] =>
+  [...written, ...detected.filter((entry) => !(typeof entry === 'string' ? names(written, entry) : written.includes(entry)))]
+
+/** `detected` and `written` merged: objects member by member, lists as `joined`, and at any other leaf the written value in place of the detected one. */
+function merged (detected: unknown, written: unknown): unknown {
+  if (written === undefined) return detected
+  if (Array.isArray(detected) && Array.isArray(written)) return joined(detected, written)
+  if (!isFields(detected) || !isFields(written)) return written
+  const out: Fields = { ...detected }
+  for (const [key, value] of Object.entries(written)) out[key] = merged(detected[key], value)
+  return out
+}
+
+/** The capabilities of the manifest of `project`: what detection found merged with what the file writes, or with `detectPermissions` off the file's alone. */
+export const capabilitiesOf = (project: Project, detected: Detection): unknown =>
+  project.settings.detectPermissions ? merged(detected.capabilities, project.manifestSource.capabilities) : project.manifestSource.capabilities ?? {}
 
 /** Whether the capabilities the manifest holds cover what one row of detection found. */
 function covers (capabilities: unknown, row: PermissionRow): boolean {
@@ -95,10 +119,12 @@ function leftOut (project: Project, row: PermissionRow): Finding {
 }
 
 /**
- * The manifest of `project` and what is wrong with it. Capabilities: objects deep-merge, and at a leaf (an array or a scalar) the
- * file's value replaces the detected one; with `detectPermissions` off the file's capabilities are the manifest's alone. A detected
- * use the result does not cover is a warning that names its `file:line`, and a problem where it is the permission an Electron app
- * starts behind. The result is held to the rules of the manifest's root.
+ * The manifest of `project` and what is wrong with it. Capabilities: objects deep-merge; a list holds the file's entries and then each
+ * detected entry the file's list does not name (a pattern or a range of the file names what it covers); at any other leaf the file's
+ * value replaces the detected one; with `detectPermissions` off the file's capabilities are the manifest's alone. A detected use the
+ * result does not cover is a warning that names its `file:line`, and a problem where it is the permission an Electron app starts
+ * behind: with detection on, that is only a use under a key where the file writes a value that is no object (`"net": { "tcp": [] }`),
+ * which replaces what is below it. The result is held to the rules of the manifest's root.
  */
 export function composeManifest (project: Project, detected: Detection): { manifest: Manifest, problems: Finding[] } {
   const { manifestSource: source, settings } = project
