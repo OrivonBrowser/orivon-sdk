@@ -1834,3 +1834,9 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 1bc056010
 - Synced the documentation pages the conformance tests read from the docs checkout at 4cd51a497
 - Synced from Orivon at 9c7675f1f (no release)
+- The conformance suite's row for a picked path on `docs/build/web3sites.mdx` holds the sentence as the page says it now: most of the synchronous `fs` calls on the
+  path `showOpenDialog` answers throw `ENOSYS`, and `existsSync` answers. It reads the note of `showOpenDialog` in the shim's table and in the table the page
+  shows, and the shim's source for the refusal that comes before any wire and for the two calls that answer from the table of picks, `existsSync` and
+  `readlinkSync`. It replaces the row that held the older sentence, so the count stays at 405 rows, none expected to fail. The page's `fetch()` of an address
+  that `orivon.fetch` refuses has no row: what it does is the browser's, and no synced contract or table states it. Nothing under `src/` or `templates/` changed.
+- Synced the documentation pages the conformance tests read from the docs checkout at 201416389
