@@ -58,6 +58,8 @@ server.listen(8080, '127.0.0.1')
 
 // Close it before a hot reload runs this file again
 import.meta.hot?.dispose(() => server.close())
+// Keep the reload in this file: otherwise Vite hands it to the file that imports this one, and the line above never runs
+import.meta.hot?.accept()
 ```
 
 ## Next.js

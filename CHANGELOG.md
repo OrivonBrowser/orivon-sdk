@@ -8,6 +8,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the Web3sites page's sentence that Orivon picks a port 0 inside the ranges you declare (two rows: code that listens and binds on
+  port 0, on this device and on every interface, beside a list under `net.tcp.listen` and `net.udp.bind` gives a manifest of the file's ports and no
+  free range; the free range `49152-65535` is held where the file writes no port there, an empty list included) and the Frameworks page's module-level server,
+  whose block now accepts its own hot update so that Vite runs its `dispose` (one row: Vite's module graph holds `src/server.ts` as self-accepting, and does
+  not for the block without its `accept` line). 405 rows before, 408 after, none expected to fail. The pages the suite reads are synced from the docs checkout
+  again, with the Frameworks page's `accept` line.
+
 - The conformance suite holds the sentence of Orivon functions about `orivon.askCrypto` against the contract synced from Orivon at 9c7675f1f: it answers the
   crypto standards the browser has an integration for, whichever account the person has connected and when none is. 405 rows, one expected to fail.
 - The conformance suite holds nine more rows for the sentences of the Build pages that said more than the code does and now say what it does: a Node module that
@@ -1841,3 +1848,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 1bc056010
 - Synced the documentation pages the conformance tests read from the docs checkout at 4cd51a497
 - Synced from Orivon at 9c7675f1f (no release)
+- Synced the documentation pages the conformance tests read from the docs checkout at 8c0c10392
