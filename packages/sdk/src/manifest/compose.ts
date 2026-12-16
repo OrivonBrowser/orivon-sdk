@@ -8,6 +8,7 @@ import type { Manifest } from '@orivon/contracts'
 import { findTarget, loadCompat, reservedPortsOf } from '../compat.ts'
 import { BOOT_PERMISSION } from '../detect/boot-needs.ts'
 import { detect } from '../detect/index.ts'
+import { FREE_PORTS } from '../detect/rules-net.ts'
 import type { Detection, PermissionRow } from '../detect/types.ts'
 import { entryOf } from '../electron/app.ts'
 import { isFields, problem, warning } from '../findings.ts'
@@ -55,10 +56,12 @@ function portsOf (item: unknown): [number, number] | undefined {
 
 /**
  * Whether `list` names `value`: as written, as a `host:port` pattern that covers the server (a wildcard host only for a server it reaches, and a
- * reserved port only by a pattern that writes it as one number), or as a port or a range that holds the port or the range whole.
+ * reserved port only by a pattern that writes it as one number), or as a port or a range that holds the port or the range whole. A listen or
+ * a bind of port 0 asks for any free port, so any port or range the list holds names the free range detection declares for it.
  */
 export function names (list: readonly unknown[], value: string, reserved: readonly number[]): boolean {
   if (list.includes(value)) return true
+  if (value === FREE_PORTS) return list.some((item) => portsOf(item) !== undefined)
   const split = value.lastIndexOf(':')
   if (split > 0) {
     const port = Number(value.slice(split + 1))
@@ -109,7 +112,7 @@ function leftOut (project: Project, row: PermissionRow): Finding {
 
 /**
  * The manifest of `project` and what is wrong with it. Capabilities: objects deep-merge; a list holds the file's entries and then each
- * detected entry the file's list does not name (a pattern or a range of the file names what it covers, and a reserved port only a pattern that writes it as one number); at any other leaf the file's
+ * detected entry the file's list does not name (a pattern or a range of the file names what it covers, a reserved port only a pattern that writes it as one number, and a port or range of the file the free range of a port 0); at any other leaf the file's
  * value replaces the detected one; with `detectPermissions` off the file's capabilities are the manifest's alone. A detected use the
  * result does not cover is a warning that names its `file:line`, and a problem where it is the permission an Electron app starts
  * behind: with detection on, that is only a use under a key where the file writes a value that is no object (`"net": { "tcp": [] }`),

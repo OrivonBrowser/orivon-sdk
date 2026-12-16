@@ -672,6 +672,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A listen or a bind of port 0 is covered by any port or range the file's list holds, under `net.tcp.listen.local`, `net.tcp.listen.network`,
+  `net.udp.bind.local` and `net.udp.bind.network`: the free range detection declares for it (`49152-65535`) is no longer added beside a list that writes a
+  port or a range, so the manifest holds what the file writes there and Orivon picks the port inside it. With `"local": ["9100-9110"]` a server on port 0 got a
+  port of `49152-65535` and none inside the range, as detection's entry stayed beside the file's. A list that holds no port (`[]`) still gets the free range,
+  and with `detectPermissions` false a port 0 beside such a list is the warning that names its line. The Permissions block prints the file's rows and no free
+  range beside them. `docs/site-start.md` says so.
+
 - `check` reads a `*` host and a `*.example.com` host as Orivon does: they never reach this computer or an address that is no public one. A page that loads an
   image, a video or a font from `localhost`, a name under it, `127.0.0.1`, `[::1]`, `192.168.1.5`, `10.0.0.1`, `169.254.169.254` or any other loopback, private,
   link-local, carrier-grade NAT, multicast, broadcast or reserved address, in any spelling, now warns that its manifest does not declare the server when only a
