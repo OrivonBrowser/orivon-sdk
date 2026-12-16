@@ -9,7 +9,7 @@ import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows
 import { electronSite, freetubeConfig, freetubeProject, freetubeRenderer } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
 import { IPC_BUS, expectIpcCopy, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
-import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, holds, manifestOf, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, whileServing, writeFolder } from './docs-pages-support.ts'
+import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, detected, fails, holds, manifestOf, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, whileServing, writeFolder } from './docs-pages-support.ts'
 import { FIXTURES } from './support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { detect } from '../src/detect/index.ts'
@@ -568,6 +568,131 @@ describe('what an app with more parts is given', () => {
     const sentence = sourceOf('port-an-app').split('\n').find((line) => line.startsWith('No permission in `orivon.json` changes it')) ?? ''
     for (const host of ['*.googlevideo.com:443', 'www.google.com:443']) expect(sentence, host).toContain(`\`${host}\``)
   })
+})
+
+describe('what init and detection read of an app, as the page says', () => {
+  /** What `init` printed for an app of `main` and `files`, and what it wrote: the row labelled `label`, and the exit code. */
+  const initOf = async (main: string, files: Readonly<Record<string, string>> = {}): Promise<{ dir: string, code: number | null, row: (label: string) => string[] | undefined }> => {
+    const dir = writeFolder(appOf(main, files))
+    const run = await runCli(dir, ['init'])
+    return { dir, code: run.code, row: (label) => run.lines.find((line) => line.startsWith(`  ${label} `))?.trim().split(/ {3,}/) }
+  }
+  const OWN_SCHEME = [
+    "const { app, BrowserWindow, net, protocol } = require('electron')",
+    "const path = require('node:path')",
+    'const BUILD_ROOT = `${__dirname}/..`',
+    "app.whenReady().then(() => {",
+    "  protocol.handle('app', (request) => { const file = path.normalize(`${BUILD_ROOT}/client-build/index.html`); return net.fetch(`file:///${file}`) })",
+    "  new BrowserWindow({}).loadURL('app://actual/')",
+    '})',
+    ''
+  ].join('\n')
+
+  holds(`${where(/^\| `page` \| The page that window loads/)} an app that serves its page over a scheme of its own names it by hand: init says so, with the file the scheme's handler names, and writes no page`, async () => {
+    const dir = writeFolder({ 'package.json': JSON.stringify({ name: 'app', version: '1.0.0', main: 'main/index.js', devDependencies: { electron: '43.4.0' } }), 'main/index.js': OWN_SCHEME, 'main/loading.html': '<!doctype html>\n' })
+    const run = await runCli(dir, ['init'])
+    expect(run.lines.find((line) => line.startsWith('  page '))?.trim().split(/ {3,}/)).toEqual(['page', words.electronNoneFound, words.electronPageOwnScheme('app', 'client-build/index.html')])
+    expect(run.code).toBe(1)
+    expect(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null')).toEqual({ electron: { main: 'main/index.js' } })
+  })
+
+  holds(`${where(/^`init` cannot find these, so you add them yourself/)} init cannot find a second window or a process of its own, and never writes them: the page it names is the first window's, and no processes key is written`, async () => {
+    const main = [
+      "const { app, BrowserWindow, utilityProcess } = require('electron')",
+      "app.whenReady().then(() => {",
+      "  new BrowserWindow({}).loadFile('index.html')",
+      "  new BrowserWindow({ show: false }).loadFile('hidden.html')",
+      "  utilityProcess.fork('server.js')",
+      '})',
+      ''
+    ].join('\n')
+    const made = await initOf(main, { 'index.html': '<!doctype html>\n', 'hidden.html': '<!doctype html>\n', 'server.js': 'process.title = "server"\n' })
+    expect(made.code).toBe(0)
+    expect(JSON.parse(treeOf(made.dir)['orivon.json'] ?? 'null')).toEqual({ electron: { main: 'main.js', page: 'index.html' } })
+  })
+
+  /** A package whose `browser` field turns its sockets off: a browser build of it opens none, and a build for Node opens both. */
+  const SOCKETS_OFF = {
+    'node_modules/swarm-client/package.json': JSON.stringify({ name: 'swarm-client', version: '1.0.0', main: 'index.js', browser: { './lib/sockets.js': false, net: false, dgram: false } }),
+    'node_modules/swarm-client/index.js': "const sockets = require('./lib/sockets.js')\nmodule.exports = function start () { if (sockets) sockets() }\n",
+    'node_modules/swarm-client/lib/sockets.js': "const net = require('net')\nconst dgram = require('dgram')\nmodule.exports = function () {\n  net.connect(6881, 'peer.example.com')\n  dgram.createSocket('udp4').bind(6771)\n}\n"
+  }
+  const rowsOf = (found: { rows: readonly { permission: string, value: string | null }[] }): string[] => found.rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`}`).filter((row) => row !== 'fs')
+
+  holds(`${where(/^It reads the page as `build` bundles it, for Node/)} detection reads an Electron app's page as build bundles it, for Node, so a package that turns its sockets off for browsers still asks for them; an ordinary site's page is read as a browser takes it`, async () => {
+    const app = await detected({ ...electronSite({ 'index.html': '<!doctype html>\n<script src="page.js"></script>\n', 'page.js': "require('swarm-client')()\n", ...SOCKETS_OFF }, { page: 'index.html' }) })
+    expect(rowsOf(app)).toEqual(['net.tcp.connect peer.example.com:6881', 'net.udp.bind.network 6771'])
+    const site = await detected({ 'orivon.json': '{}\n', 'index.html': '<!doctype html>\n<script type="module" src="page.js"></script>\n', 'page.js': "import start from 'swarm-client'\nstart()\n", ...SOCKETS_OFF })
+    expect(rowsOf(site)).toEqual([])
+  })
+
+  holds(`${where(/^`build` reads the app after the app's own build has run/)} build reads the app after the app's own build has run, so the first build of a fresh clone declares what every later one does`, withShim('electron/boot', async () => {
+    const build = [
+      "const fs = require('node:fs')",
+      "fs.mkdirSync('dist', { recursive: true })",
+      "fs.writeFileSync('dist/index.html', '<!doctype html><html><body><script src=\"./page.js\"></script></body></html>')",
+      "fs.writeFileSync('dist/page.js', \"fetch('https://api.example.org/list').then((answer) => answer.json())\")",
+      ''
+    ].join('\n')
+    const files = { ...electronSite(), 'build.js': build }
+    const dir = writeFolder(files)
+    const manifest = (): string => treeOf(dir)['dist-orivon/.well-known/orivon.json'] ?? ''
+    const first = await runCli(dir, ['build'])
+    expect(first.code, first.text).toBe(0)
+    const declared = manifest()
+    expect((JSON.parse(declared) as { capabilities: { net: unknown } }).capabilities.net).toEqual({ https: { connect: ['api.example.org:443'] } })
+    const second = await runCli(dir, ['build'])
+    expect(second.code, second.text).toBe(0)
+    expect(manifest()).toBe(declared)
+  }))
+
+  holds(`${where(/^A socket or a server a package keeps on a property/)} a socket or a server a package keeps on a property is read where the code opens it, in the same file, and a port the code takes from its caller is a warning that names the line and the key to add`, async () => {
+    const announcer = "const dgram = require('dgram')\nclass Announcer {\n  constructor () { this.socket = dgram.createSocket('udp4') }\n  open () { this.socket.bind(6771) }\n}\nmodule.exports = Announcer\n"
+    const pool = "const net = require('net')\nclass Pool {\n  constructor (owner) {\n    this.server = net.createServer()\n    this.server.listen(owner.port)\n  }\n}\nmodule.exports = Pool\n"
+    const found = await detected(electronSite({
+      'main.js': "const { app } = require('electron')\nconst Announcer = require('announcer')\nconst Pool = require('pool')\napp.whenReady().then(() => { new Announcer().open(); new Pool({ port: Number(process.argv[2]) }) })\n",
+      'node_modules/announcer/package.json': JSON.stringify({ name: 'announcer', version: '1.0.0', main: 'index.js' }),
+      'node_modules/announcer/index.js': announcer,
+      'node_modules/pool/package.json': JSON.stringify({ name: 'pool', version: '1.0.0', main: 'index.js' }),
+      'node_modules/pool/index.js': pool
+    }))
+    expect(found.rows.filter((row) => row.permission.startsWith('net.')).map((row) => `${row.permission} ${row.value ?? ''} ${row.file}:${String(row.line)}`)).toEqual(['net.udp.bind.network 6771 node_modules/announcer/index.js:4'])
+    expect(found.warnings.map((one) => `${one.file}:${String(one.line)} ${one.text}`)).toEqual([`node_modules/pool/index.js:5 ${words.warnBuiltAddress('net.tcp.listen.network')}`])
+  })
+
+  const unnamed = where(/^A file a page or a package reads, or one read by a path the code builds, is not named/)
+  holds(`${unnamed} build and init name a file main reads by a path written in its code, and not one a package reads or one read by a path the code builds`, async () => {
+    const main = [
+      "const { app, BrowserWindow } = require('electron')",
+      "const fs = require('node:fs')",
+      "const path = require('node:path')",
+      "require('reader')",
+      "app.whenReady().then(() => {",
+      "  fs.readFileSync(path.join(__dirname, 'data', 'written.json'))",
+      "  fs.readFileSync(path.join(__dirname, process.argv[2]))",
+      "  new BrowserWindow({}).loadFile('index.html')",
+      '})',
+      ''
+    ].join('\n')
+    const reader = "const fs = require('node:fs')\nfs.readFileSync(require('node:path').join(__dirname, 'package.json'))\nfs.readFileSync(require('node:path').join(__dirname, '..', '..', 'data', 'by-package.json'))\n"
+    const dir = writeFolder(appOf(main, { 'index.html': '<!doctype html>\n', 'data/written.json': '{}', 'data/built.json': '{}', 'data/by-package.json': '{}', 'node_modules/reader/package.json': '{ "name": "reader", "main": "index.js" }', 'node_modules/reader/index.js': reader }))
+    const run = await runCli(dir, ['init'])
+    const hints = run.lines.filter((line) => line.startsWith('hint '))
+    expect(hints).toEqual([words.findingLine({ level: 'hint', file: 'main.js:6', what: words.electronUnlistedRead('data/written.json') })])
+  })
+
+  holds(`${where(/^\| Starts a process of its own, as Actual Budget does/)} a process that opens a SQLite database needs "crossOriginIsolated": true at the top of orivon.json: build says so for a process that holds the engine, and says nothing where the key is set`, withShim('electron/boot', async () => {
+    const files = electronSite({ 'db.js': "import { DatabaseSync } from 'node:sqlite'\nexport const open = (file) => new DatabaseSync(file)\n" }, { processes: ['db.js'] })
+    const said = `warning orivon.json: ${words.electronProcessIsolation('db.js')}`
+    const without = await runCli(writeFolder(files), ['build'])
+    expect(without.code, without.text).toBe(0)
+    expect(without.lines).toContain(said)
+    const dir = writeFolder({ ...files, 'orivon.json': JSON.stringify({ crossOriginIsolated: true, electron: JSON.parse(files['orivon.json'] ?? '{}').electron }) })
+    const set = await runCli(dir, ['build'])
+    expect(set.code, set.text).toBe(0)
+    expect(set.lines).not.toContain(said)
+    expect(JSON.parse(treeOf(dir)['dist-orivon/.well-known/orivon.json'] ?? 'null')).toMatchObject({ crossOriginIsolated: true })
+  }))
 })
 
 describe('the sections the page links to', () => {

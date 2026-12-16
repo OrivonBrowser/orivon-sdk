@@ -32,3 +32,11 @@ export function mediaLeftOut (...patterns: string[]): string[] {
   const found = reachRules({ manifest, site: memorySite(files), config: CONFIG, target: REAL, entries: TABLE, definedHere: new Set<string>() })
   return found.flatMap((one) => /loads from the server (\S+),/.exec(one.what)?.[1] ?? [])
 }
+
+/** The servers `check` warns of for a page that shows an image from this computer, a private address and a loopback address, when the manifest declares `patterns`. */
+export function insideLeftOut (...patterns: string[]): string[] {
+  const page = '<!doctype html>\n<html>\n<head>\n<title>t</title>\n</head>\n<body>\n<img src="https://localhost/a.png">\n<img src="https://192.168.1.5/b.png">\n<img src="https://127.0.0.1/c.png">\n</body>\n</html>\n'
+  const manifest = { orivonApiVersion: 0, id: 'com.example.site', name: 'Site', version: '1.0.0', entry: 'index.html', capabilities: { net: { https: { connect: patterns } } } }
+  const found = reachRules({ manifest, site: memorySite({ 'index.html': page }), config: CONFIG, target: REAL, entries: TABLE, definedHere: new Set<string>() })
+  return found.flatMap((one) => /loads from the server (\S+),/.exec(one.what)?.[1] ?? [])
+}

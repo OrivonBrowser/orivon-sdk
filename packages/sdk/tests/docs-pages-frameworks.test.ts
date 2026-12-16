@@ -2,7 +2,7 @@
 // block of code is what that template holds and compiles, and each row of "Other frameworks" is a row the SDK knows.
 import { spawnSync } from 'node:child_process'
 import type { SpawnSyncReturns } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
@@ -85,6 +85,26 @@ describe('Five rules for any framework', () => {
     const shipped = Object.keys(treeOf(join(dir, 'dist')))
     expect(shipped.filter((path) => path.endsWith('.css'))).toHaveLength(1)
     expect(shipped.filter((path) => path.endsWith('.png'))).toEqual([])
+  }))
+
+  holds(`${at(rule4)} with Vite, an image or a font that a component imports goes into the file that loads it when it is under 16 KiB, and is a file of its own when it is over`, withShim('aliases', async () => {
+    const dir = writeFolder({
+      'orivon.json': '{ "framework": "vite", "gate": "off" }\n',
+      'package.json': '{ "name": "acme-shop", "version": "1.0.0", "type": "module" }\n',
+      'index.html': '<!doctype html>\n<html><head><title>t</title></head><body><script type="module" src="/src/main.js"></script></body></html>\n',
+      'src/main.js': "import './fonts.css'\nimport small from './small.woff2'\nimport large from './large.woff2'\ndocument.title = small + large\n",
+      'src/fonts.css': "@font-face { font-family: s; src: url('./css-small.woff2') }\n@font-face { font-family: l; src: url('./css-large.woff2') }\n",
+      'src/small.woff2': 's'.repeat(6000),
+      'src/css-small.woff2': 'c'.repeat(6000),
+      'src/large.woff2': 'L'.repeat(20_000),
+      'src/css-large.woff2': 'C'.repeat(20_000)
+    })
+    mkdirSync(join(dir, 'node_modules'))
+    symlinkSync(join(REPO_ROOT, 'node_modules/vite'), join(dir, 'node_modules/vite'), 'dir')
+    const run = await runCli(dir, ['build'])
+    expect(run.code, run.text).toBe(0)
+    const shipped = Object.entries(treeOf(join(dir, 'dist'))).filter(([path]) => path.endsWith('.woff2')).map(([, text]) => text.length)
+    expect(shipped.sort()).toEqual([20_000, 20_000])
   }))
 
   holds(`${at(rule4)} \`build\` leaves out a pre-compressed file beside its plain file, with one warning that counts them, and keeps one with none, with a warning that names it`, async () => {
@@ -248,6 +268,16 @@ describe('Next.js', () => {
   }), 300_000)
 
   const nodePage = async (): Promise<string> => (await pageOf('web3sites')).fences.find((fence) => fence.variant?.example === 'NodeModules' && fence.variant.framework === 'next')?.body ?? ''
+  holds(`${rowAt(table, 2)} with generateBuildId returning your commit, in a folder with no commit build stops and says so: the template's own page builds with a commit and stops without one`, withPackages(templateNeeds('next', true), async () => {
+    const dir = await installedTemplate('next', null, 'next.config.ts', config.body)
+    const built = await runCli(dir, ['build'], undefined, 280_000)
+    expect(built.code, built.text).toBe(0)
+    rmSync(join(dir, '.git'), { recursive: true, force: true })
+    const stopped = await runCli(dir, ['build'], undefined, 280_000)
+    expect(stopped.code, stopped.text).toBe(1)
+    expect(stopped.lines).toContain(words.findingLine(problem('next.config.ts', words.adaptersNextNoCommit)))
+  }), 600_000)
+
   holds(`${rowAt(table, 3)} without withOrivon, Next's own build stops at the page that imports a Node module; with it, the same page builds`, withPackages(templateNeeds('next', true), async () => {
     // Next's own program, the project's copy and in production mode, as the SDK's build runs it: the fixture's copy, run in the project, stops at the prerender of the page (`Cannot read properties of null (reading 'useContext')`).
     const build = (dir: string): SpawnSyncReturns<string> => spawnSync(process.execPath, [join(dir, 'node_modules/next/dist/bin/next'), 'build'], { cwd: dir, encoding: 'utf8', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'production' } })
