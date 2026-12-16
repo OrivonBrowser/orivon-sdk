@@ -5,11 +5,12 @@
 import type { StandardModule } from '../../packages/standards/src/module-format.ts'
 import { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE } from './orivon-fixture-data.ts'
 import { CSP_SOURCE } from './orivon-fixture-csp.ts'
+import { RESERVED_PORTS_SOURCE } from './orivon-fixture-reserved.ts'
 import { CONTENT_TYPE_SOURCE, PATH_DECISION_POLICY, PATH_SOURCE } from './orivon-fixture-serve.ts'
 import { INTEGRATION_CAPABILITIES_SOURCE, INTEGRATION_TYPES_SOURCE } from './orivon-fixture-types.ts'
 import { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, CONTRACTS_CAPABILITIES, CONTRACTS_DEVICES, CONTRACTS_EMBED, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE, PRESENCE_SOURCE } from './orivon-fixture-capabilities.ts'
 
-export { CSP_SOURCE }
+export { CSP_SOURCE, RESERVED_PORTS_SOURCE }
 export { INTEGRATION_CAPABILITIES_SOURCE, INTEGRATION_TYPES_SOURCE }
 export { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE }
 export { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, DEVICES_SOURCE, EMBED_SOURCE, FIXTURE_CAPABILITIES_SHAPE, MEDIA_SOURCE, PRESENCE_SOURCE } from './orivon-fixture-capabilities.ts'
@@ -408,6 +409,7 @@ export function orivonTree (): Record<string, string> {
     'src/integrations/unpacked-origin.ts': UNPACKED_ORIGIN_SOURCE,
     'src/main/integration-host/channel-failure-log.ts': FAILURE_LOG_SOURCE,
     'src/loader/serve/csp.ts': CSP_SOURCE,
+    'src/broker/policy/reserved-ports.ts': RESERVED_PORTS_SOURCE,
     'src/loader/serve/path.ts': PATH_SOURCE,
     'src/loader/serve/content-type.ts': CONTENT_TYPE_SOURCE,
     ...PATH_DECISION_POLICY,

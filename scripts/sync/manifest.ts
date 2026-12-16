@@ -103,6 +103,7 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/integrations/unpacked-origin.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/main/integration-host/channel-failure-log.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/serve/csp.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/broker/policy/reserved-ports.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   ...STORE_READER.map((name): SyncEntry => ({ source: 'store', from: `apps/store/site/${name}.js`, to: STORE_READER_DIR, transforms: [] })),
   ...DOCS_PAGES.map((name): SyncEntry => ({ source: 'docs', from: `docs/build/${name}.mdx`, to: `${DOCS_DIR}docs/build/`, transforms: [] })),
   ...DOCS_EXAMPLES.map((name): SyncEntry => ({ source: 'docs', from: `docs/build/_examples/${name}.mdx`, to: `${DOCS_DIR}docs/build/_examples/`, transforms: [] })),

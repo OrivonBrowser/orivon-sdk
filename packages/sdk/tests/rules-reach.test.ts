@@ -350,6 +350,22 @@ describe('a server the site reaches', () => {
     expect(reach({ 'index.html': page('<img src="https://example.com/a.png">') }, connect('*.example.com:*'))).toEqual([warning('index.html', words.reachUndeclaredServer('example.com:443', 7))])
   })
 
+  it('is a warning for a server on a reserved port that a * host, a * port or a range declares, since the browser keeps it closed to them, and none for a pattern that writes the port as one number', () => {
+    const files = { 'index.html': page('<img src="https://chat.example.com:6697/logo.png">') }
+    const expected = [warning('index.html', words.reachUndeclaredServer('chat.example.com:6697', 7))]
+    for (const pattern of ['*:*', '*:6660-6699', '*.example.com:*', 'chat.example.com:*', 'chat.example.com:6000-7000']) expect(reach(files, connect(pattern)), pattern).toEqual(expected)
+    for (const pattern of ['*:6697', '*:6697-6697', '*.example.com:6697', 'chat.example.com:6697']) expect(reach(files, connect(pattern)), pattern).toEqual([])
+    expect(reach(files, connect('chat.example.com:6697', '*:*')), 'one pattern names the port and another the host').toEqual([])
+    expect(reach(files, connect('other.example.com:6697', '*:*')), 'the pattern that names the port is for another host').toEqual(expected)
+    expect(reach({ 'index.html': page('<img src="https://chat.example.com/logo.png">') }, connect('*:*')), 'a port that is not reserved is covered by a wildcard').toEqual([])
+  })
+
+  it('reserves no port for an Orivon synced before the list was recorded', () => {
+    const older = structuredClone(REAL)
+    delete older.reservedPorts
+    expect(reach({ 'index.html': page('<img src="https://chat.example.com:6697/logo.png">') }, connect('*:*'), older)).toEqual([])
+  })
+
   it('is a warning when a wildcard the manifest may not write is all it declares: it names nothing', () => {
     const files = { 'index.html': page('<img src="https://shop.co.uk/a.png">') }
     expect(reach(files, connect('*.co.uk:443'))).toEqual([warning('index.html', words.reachUndeclaredServer('shop.co.uk:443', 7))])

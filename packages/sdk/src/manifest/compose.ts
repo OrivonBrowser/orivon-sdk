@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import type { Manifest } from '@orivon/contracts'
-import { findTarget, loadCompat } from '../compat.ts'
+import { findTarget, loadCompat, reservedPortsOf } from '../compat.ts'
 import { BOOT_PERMISSION } from '../detect/boot-needs.ts'
 import { detect } from '../detect/index.ts'
 import type { Detection, PermissionRow } from '../detect/types.ts'
@@ -56,14 +56,17 @@ function portsOf (item: unknown): [number, number] | undefined {
   return range === null ? undefined : [Number(range[1]), Number(range[2] ?? range[1])]
 }
 
-/** Whether `list` names `value`: as written, as a `host:port` pattern that covers the server (a wildcard host only for a server it reaches), or as a port or a range that holds the port or the range whole. */
-export function names (list: readonly unknown[], value: string): boolean {
+/**
+ * Whether `list` names `value`: as written, as a `host:port` pattern that covers the server (a wildcard host only for a server it reaches, and a
+ * reserved port only by a pattern that writes it as one number), or as a port or a range that holds the port or the range whole.
+ */
+export function names (list: readonly unknown[], value: string, reserved: readonly number[]): boolean {
   if (list.includes(value)) return true
   const split = value.lastIndexOf(':')
   if (split > 0) {
     const port = Number(value.slice(split + 1))
     const host = value.slice(0, split).toLowerCase()
-    return Number.isInteger(port) && declares(wildcardReaches(host) ? list : list.filter(namesAHost), { name: value, host, port })
+    return Number.isInteger(port) && declares(wildcardReaches(host) ? list : list.filter(namesAHost), { name: value, host, port }, reserved)
   }
   const asked = portsOf(value)
   return asked !== undefined && list.some((item) => {
@@ -87,28 +90,31 @@ function wildcardReaches (host: string): boolean {
 }
 
 /** The entries of `written`, then each entry of `detected` that `written` does not name. */
-const joined = (detected: readonly unknown[], written: readonly unknown[]): unknown[] =>
-  [...written, ...detected.filter((entry) => !(typeof entry === 'string' ? names(written, entry) : written.includes(entry)))]
+const joined = (detected: readonly unknown[], written: readonly unknown[], reserved: readonly number[]): unknown[] =>
+  [...written, ...detected.filter((entry) => !(typeof entry === 'string' ? names(written, entry, reserved) : written.includes(entry)))]
 
 /** `detected` and `written` merged: objects member by member, lists as `joined`, and at any other leaf the written value in place of the detected one. */
-function merged (detected: unknown, written: unknown): unknown {
+function merged (detected: unknown, written: unknown, reserved: readonly number[]): unknown {
   if (written === undefined) return detected
-  if (Array.isArray(detected) && Array.isArray(written)) return joined(detected, written)
+  if (Array.isArray(detected) && Array.isArray(written)) return joined(detected, written, reserved)
   if (!isFields(detected) || !isFields(written)) return written
   const out: Fields = { ...detected }
-  for (const [key, value] of Object.entries(written)) out[key] = merged(detected[key], value)
+  for (const [key, value] of Object.entries(written)) out[key] = merged(detected[key], value, reserved)
   return out
 }
 
+/** The ports a pattern of `project` reaches only by writing the port as one number: the list of the Orivon its `orivon` setting targets (the newest by default), none where that Orivon recorded none. */
+export const reservedPortsOfProject = (project: Project): readonly number[] => reservedPortsOf(findTarget(loadCompat(), project.settings.orivon))
+
 /** The capabilities of the manifest of `project`: what detection found merged with what the file writes, or with `detectPermissions` off the file's alone. */
 export const capabilitiesOf = (project: Project, detected: Detection): unknown =>
-  project.settings.detectPermissions ? merged(detected.capabilities, project.manifestSource.capabilities) : project.manifestSource.capabilities ?? {}
+  project.settings.detectPermissions ? merged(detected.capabilities, project.manifestSource.capabilities, reservedPortsOfProject(project)) : project.manifestSource.capabilities ?? {}
 
 /** Whether the capabilities the manifest holds cover what one row of detection found. */
-function covers (capabilities: unknown, row: PermissionRow): boolean {
+function covers (capabilities: unknown, row: PermissionRow, reserved: readonly number[]): boolean {
   const value = at(capabilities, row.permission)
   if (value === undefined) return false
-  return row.value === null || !Array.isArray(value) || names(value, row.value)
+  return row.value === null || !Array.isArray(value) || names(value, row.value, reserved)
 }
 
 /** What a detected use the manifest's capabilities leave out is: a warning, and a problem where an Electron app leaves out the permission its start waits for. */
@@ -120,7 +126,7 @@ function leftOut (project: Project, row: PermissionRow): Finding {
 
 /**
  * The manifest of `project` and what is wrong with it. Capabilities: objects deep-merge; a list holds the file's entries and then each
- * detected entry the file's list does not name (a pattern or a range of the file names what it covers); at any other leaf the file's
+ * detected entry the file's list does not name (a pattern or a range of the file names what it covers, and a reserved port only a pattern that writes it as one number); at any other leaf the file's
  * value replaces the detected one; with `detectPermissions` off the file's capabilities are the manifest's alone. A detected use the
  * result does not cover is a warning that names its `file:line`, and a problem where it is the permission an Electron app starts
  * behind: with detection on, that is only a use under a key where the file writes a value that is no object (`"net": { "tcp": [] }`),
@@ -144,9 +150,10 @@ export function composeManifest (project: Project, detected: Detection): { manif
   const place = placeOf(words.PROJECT_FILE, () => project.file === null ? undefined : textOfFile(project.file))
   const checked = target === undefined ? [] : RULES.flatMap((rule) => rule({ manifest: manifest as unknown as Fields, site: { files: () => [], read: () => undefined }, config: settings, target, entries: [target], definedHere: new Set(), place }))
   const fileOf = (found: Finding): string => (found.file === MANIFEST_PATH ? words.PROJECT_FILE : found.file)
+  const reserved = reservedPortsOf(target)
   const problems = [
     ...checked.filter((found) => found.level !== 'hint').map((found) => (found.level === 'problem' ? problem(fileOf(found), found.what) : warning(fileOf(found), found.what))),
-    ...detected.rows.filter((row) => !covers(capabilities, row)).map((row) => leftOut(project, row))
+    ...detected.rows.filter((row) => !covers(capabilities, row, reserved)).map((row) => leftOut(project, row))
   ]
   return { manifest, problems }
 }

@@ -5,6 +5,7 @@
 import { beginsAtRoot } from '../bundle/page-head.ts'
 import { isVisitorFile } from '../bundle/visitor.ts'
 import { isBundled } from '../bundle/walk.ts'
+import { reservedPortsOf } from '../compat.ts'
 import { hint, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { ProjectSettings } from '../project.ts'
@@ -94,11 +95,11 @@ function noteServers (servers: Map<string, ServerUse>, file: string, references:
 }
 
 /** A warning for each server a script, a style sheet or a frame comes from, and each a page shows that the manifest does not declare; at most `MAX_SERVERS`, then a count. */
-function serverFindings (servers: ReadonlyMap<string, ServerUse>, declared: readonly unknown[]): Finding[] {
+function serverFindings (servers: ReadonlyMap<string, ServerUse>, declared: readonly unknown[], reserved: readonly number[]): Finding[] {
   const found: Finding[] = []
   for (const { server, own, shown } of servers.values()) {
     if (own !== undefined) found.push(warning(own.file, words.reachNeverFromServer(server.name, own.line, own.use)))
-    else if (shown !== undefined && !declares(declared, server)) found.push(warning(shown.file, words.reachUndeclaredServer(server.name, shown.line)))
+    else if (shown !== undefined && !declares(declared, server, reserved)) found.push(warning(shown.file, words.reachUndeclaredServer(server.name, shown.line)))
   }
   return found.length > MAX_SERVERS ? [...found.slice(0, MAX_SERVERS), warning(MANIFEST_PATH, words.reachMoreServers(found.length - MAX_SERVERS))] : found
 }
@@ -147,7 +148,7 @@ export function reachRules (ctx: Context): Finding[] {
   }
   const entry = entryOf(manifest)
   const found = [...rootFinding(readings), ...entryFinding(readings, ctx.built ?? ctx.config.build !== undefined, entry)]
-  found.push(...folderFindings(all, files, sizes, entry), ...serverFindings(servers, declaredServers(manifest)))
+  found.push(...folderFindings(all, files, sizes, entry), ...serverFindings(servers, declaredServers(manifest), reservedPortsOf(ctx.target)))
   const names = [...scriptNames.keys()]
   const firstFile = scriptNames.get(names[0] ?? '')
   if (firstFile !== undefined) found.push(hint(firstFile, words.reachScriptHosts(names.slice(0, MAX_SCRIPT_SERVERS), Math.max(0, names.length - MAX_SCRIPT_SERVERS))))

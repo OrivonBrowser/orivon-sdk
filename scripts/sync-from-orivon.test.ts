@@ -68,6 +68,7 @@ describe('runSync', () => {
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/manifest.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/manifest.ts'])
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/support.ts`), 'utf8')).toBe(ORIVON['src/loader/manifest/support.ts'])
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/csp.ts`), 'utf8')).toBe(ORIVON['src/loader/serve/csp.ts'])
+    expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/reserved-ports.ts`), 'utf8')).toBe(ORIVON['src/broker/policy/reserved-ports.ts'])
     const source = await sourceOf(root)
     expect(source).toMatchObject({ repository: 'https://github.com/OrivonBrowser/orivon-mvp', commit, orivonVersion: '0.4.0', published: true, syncedAt: '2026-03-04T05:06:07.000Z' })
     expect(source.files['packages/contracts/src/index.ts']).toEqual({
@@ -170,6 +171,7 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/provider-checks.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reach-tables.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved-names.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved-ports.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/run-refusals.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/score-provider-client.ts`,
@@ -199,6 +201,7 @@ describe('runSync', () => {
       `${next.slice(0, 9)}/provider-checks.ts`,
       `${next.slice(0, 9)}/reach-tables.ts`,
       `${next.slice(0, 9)}/reserved-names.ts`,
+      `${next.slice(0, 9)}/reserved-ports.ts`,
       `${next.slice(0, 9)}/reserved.ts`,
       `${next.slice(0, 9)}/run-refusals.ts`,
       `${next.slice(0, 9)}/score-provider-client.ts`,
@@ -211,7 +214,7 @@ describe('runSync', () => {
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/28 new, 1 changed, \d+ unchanged, 28 removed; 1 of 3 generated files rewritten/)
+    expect(summarize(result)).toMatch(/29 new, 1 changed, \d+ unchanged, 29 removed; 1 of 3 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -244,6 +247,7 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/provider-checks.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reach-tables.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved-names.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved-ports.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/run-refusals.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/score-provider-client.ts`,
@@ -292,6 +296,21 @@ describe('runSync', () => {
     const { 'src/loader/serve/csp.ts': _csp, ...without } = ORIVON
     const { root: bare } = await makeCheckout(without)
     await expect(runSync({ checkout: bare, root, now: LATER })).rejects.toThrow('src/loader/serve/csp.ts')
+    expect((await sourceOf(root)).commit).toBe(commit)
+  })
+
+  it('records the ports a pattern reaches only by writing the port as one number, and stops, writing nothing, when the commit lacks the file or the list has moved', async () => {
+    const { root: checkout, commit } = await makeCheckout(ORIVON)
+    const root = await makeTree(SDK)
+    await runSync({ checkout, root, now: NOW })
+    expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]?.reservedPorts).toEqual([23, 25, 53, 139, 445, 465, 587, 3389, 6667, 6697])
+    const moved = await commitFiles(checkout, { 'src/broker/policy/reserved-ports.ts': (ORIVON['src/broker/policy/reserved-ports.ts'] as string).replaceAll('RESERVED_PORTS', 'CLOSED_PORTS') })
+    setPublic(checkout, moved)
+    await expect(runSync({ checkout, root, now: LATER })).rejects.toThrow('reserved-ports.ts: has no `const RESERVED_PORTS`')
+    expect((await sourceOf(root)).commit).toBe(commit)
+    const { 'src/broker/policy/reserved-ports.ts': _ports, ...without } = ORIVON
+    const { root: bare } = await makeCheckout(without)
+    await expect(runSync({ checkout: bare, root, now: LATER })).rejects.toThrow('src/broker/policy/reserved-ports.ts')
     expect((await sourceOf(root)).commit).toBe(commit)
   })
 

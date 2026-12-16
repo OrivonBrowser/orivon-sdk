@@ -16,6 +16,7 @@ import { readUnpackedHostRule } from './compat-unpacked-host.ts'
 import type { UnpackedHostRule } from './compat-unpacked-host.ts'
 import { readPagePolicy } from './compat-page-policy.ts'
 import type { PagePolicy } from './compat-page-policy.ts'
+import { readReservedPorts } from './compat-reserved-ports.ts'
 import { readContractConstants, readIntegrationShape, readManifestShape, readNetNeedShape } from './compat-contracts.ts'
 import { readCapabilitiesShape } from './compat-capabilities.ts'
 import { readIntegrationCapabilitiesRule } from './compat-integration-capabilities.ts'
@@ -85,6 +86,8 @@ export interface CompatEntry {
   unpackedHostRule: UnpackedHostRule
   /** What a registered site's pages are told to run: the sources of the `script-src` they are served with (`SCRIPT_SOURCES`), which no inline script, `on...=` attribute or script of another host is admitted by. An entry synced before the field existed says nothing. */
   pagePolicy: PagePolicy
+  /** The ports a network pattern of `capabilities.net` reaches only when it writes the port as one number, whatever its host (`RESERVED_PORTS`): a `*` host, a `*` port or a range never reaches one. Sorted. An entry synced before the field existed says nothing. */
+  reservedPorts: number[]
   /** The package whose public suffix list decides which top-level domains the internet's DNS answers (`isEngineFirstNamespace`), and the version Orivon pins it to. */
   publicSuffixList: { package: string, version: string }
   /** Whether this Orivon can load an integration from a folder on the computer (`DEVELOPER_MODE_DIR` exists at the commit). The name is the field's, not a screen's. */
@@ -135,6 +138,8 @@ export interface CompatInputs {
   failureLogSource: string
   /** `src/loader/serve/csp.ts`, where the script sources of a registered site's pages are. */
   cspSource: string
+  /** `src/broker/policy/reserved-ports.ts`, where the ports a pattern must name as one number to reach them are. */
+  reservedPortsSource: string
   publicSuffixVersion: string
   developerMode: boolean
   officialCodes: readonly string[]
@@ -213,6 +218,7 @@ export function compatEntry (inputs: CompatInputs): CompatEntry {
     scoreFilesRule: readScoreFilesRule(inputs.scoreClientSource, inputs.providerChecksSource, inputs.scoreProviderSource),
     unpackedHostRule: readUnpackedHostRule(inputs.unpackedOriginSource, inputs.failureLogSource),
     pagePolicy: readPagePolicy(inputs.cspSource),
+    reservedPorts: readReservedPorts(inputs.reservedPortsSource),
     publicSuffixList: { package: readEngineFirstRule(inputs.engineRuleSource).package, version: inputs.publicSuffixVersion },
     developerMode: inputs.developerMode
   }

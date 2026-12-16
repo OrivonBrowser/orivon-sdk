@@ -87,6 +87,24 @@ describe('the Permissions block', () => {
     expect(siteReport(same, await detect(same)).filter((line) => line.includes('irc.libera.chat'))).toEqual(['  net.tcp.connect irc.libera.chat:6667   connect to this server                                  orivon.json:4'])
   })
 
+  it('prints a row of detection on a reserved port at the line of the code whatever a wildcard of the file says, since the manifest holds it', async () => {
+    const wide = projectOf({ ...SITE, 'orivon.json': ADDED.replace('"*:6697"', '"*:*"') })
+    const detected = await detect(wide)
+    expect(siteReport(wide, detected).slice(0, 5)).toEqual([
+      'Permissions',
+      '  net.tcp.connect irc.libera.chat:6667   connect to this server                                  main.js:5',
+      '  net.tcp.listen.local 8080              accept connections on this device                       main.js:6',
+      '  net.tcp.connect *:*                    connect to this server                                  orivon.json:4',
+      '  fs.quotaBytes 1073741824               keep files in a private folder, up to this many bytes   orivon.json:6'
+    ])
+    expect(composeManifest(wide, detected).manifest.capabilities).toMatchObject({ net: { tcp: { connect: ['*:*', 'irc.libera.chat:6667'] } } })
+    const range = projectOf({ ...SITE, 'orivon.json': ADDED.replace('"*:6697"', '"irc.libera.chat:6660-6699"') })
+    expect(siteReport(range, await detect(range)).filter((line) => line.includes('irc.libera.chat'))).toEqual([
+      '  net.tcp.connect irc.libera.chat:6667        connect to this server                                  main.js:5',
+      '  net.tcp.connect irc.libera.chat:6660-6699   connect to this server                                  orivon.json:4'
+    ])
+  })
+
   it('prints each row of the manifest once, and never a row of a use the manifest leaves out', () => {
     const found = detection({ net: { https: { connect: ['api.example.com:443', 'api.example.com:8443'] }, tcp: { listen: { local: ['8080', '49152-65535'] } } }, protocols: ['ipfs', 'magnet'] }, [
       row('net.https.connect', 'api.example.com:443', 5), row('net.https.connect', 'api.example.com:8443', 6),

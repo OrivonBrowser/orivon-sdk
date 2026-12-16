@@ -60,7 +60,7 @@ describe('MANIFEST', () => {
     expect(manifestYields(`${DOCS_DIR}src/components/NodeSupport/data.js`)).toBe(true)
   })
 
-  it('records the twenty-seven sources the compatibility table is read from, per commit, outside any package', () => {
+  it('records the twenty-eight sources the compatibility table is read from, per commit, outside any package', () => {
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true)
     expect(recorded.map((entry) => [entry.from, entry.to])).toEqual([
       ['src/main/integrations/install-plan.ts', COMPAT_INPUTS_DIR],
@@ -89,7 +89,8 @@ describe('MANIFEST', () => {
       ['src/trust/score-provider.ts', COMPAT_INPUTS_DIR],
       ['src/integrations/unpacked-origin.ts', COMPAT_INPUTS_DIR],
       ['src/main/integration-host/channel-failure-log.ts', COMPAT_INPUTS_DIR],
-      ['src/loader/serve/csp.ts', COMPAT_INPUTS_DIR]
+      ['src/loader/serve/csp.ts', COMPAT_INPUTS_DIR],
+      ['src/broker/policy/reserved-ports.ts', COMPAT_INPUTS_DIR]
     ])
     expect(recorded.map((entry) => packageOf(entry))).toEqual(recorded.map(() => undefined))
   })

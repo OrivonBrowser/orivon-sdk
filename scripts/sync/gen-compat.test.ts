@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compatEntry, generateCompat, parseCompat, serializeCompat, withEntry } from './gen-compat.ts'
 import type { CompatEntry, CompatInputs } from './gen-compat.ts'
-import { CATALOGUE_FEED_SOURCE, INTEGRATION_CAPABILITIES_SOURCE, ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PIN_SOURCE, PROTOCOL_SOURCE, PROVIDER_CHECKS_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE, CSP_SOURCE, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, FIXTURE_CAPABILITIES_SHAPE, orivonTree } from './orivon-fixture.ts'
+import { CATALOGUE_FEED_SOURCE, INTEGRATION_CAPABILITIES_SOURCE, ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_SOURCE, INTEGRATION_VALUES_SOURCE, MANIFEST_LOADER, MANIFEST_PARSER, MAX_BUNDLE_ENTRIES, MAX_MANIFEST_BYTES, PIN_SOURCE, PROTOCOL_SOURCE, PROVIDER_CHECKS_SOURCE, PUBLIC_SUFFIX_VERSION, REACH_TABLES, RESERVED_NAMES, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE, FAILURE_LOG_SOURCE, CSP_SOURCE, RESERVED_PORTS_SOURCE, ISO_CODES, ISO_LABELS, UNSAFE_PATTERN, FIXTURE_CAPABILITIES_SHAPE, orivonTree } from './orivon-fixture.ts'
 import { CAPABILITY_SOURCES } from './compat-capabilities.ts'
 import { applyTransforms } from './transform.ts'
 import { SyncError } from './sync-error.ts'
@@ -41,6 +41,7 @@ const INPUTS: CompatInputs = {
   unpackedOriginSource: UNPACKED_ORIGIN_SOURCE,
   failureLogSource: FAILURE_LOG_SOURCE,
   cspSource: CSP_SOURCE,
+  reservedPortsSource: RESERVED_PORTS_SOURCE,
   publicSuffixVersion: PUBLIC_SUFFIX_VERSION,
   developerMode: false,
   officialCodes: ['NAMES_0_1', 'ASK_0_1']
@@ -60,7 +61,7 @@ describe('compatEntry', () => {
   const entry = compatEntry(INPUTS)
 
   it('holds the commit, the version, whether it is published and the time as given, in the order a reader looks for them', () => {
-    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'capabilitiesShape', 'integrationCapabilitiesRule', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'httpsUrlRule', 'searchUrlRule', 'endpointOriginRule', 'supportIssuesRule', 'addressRule', 'feedRule', 'scoreFilesRule', 'unpackedHostRule', 'pagePolicy', 'publicSuffixList', 'developerMode'])
+    expect(Object.keys(entry)).toEqual(['commit', 'orivonVersion', 'published', 'syncedAt', 'runnable', 'defaultHosting', 'integrationTypes', 'officialCodes', 'limits', 'integrationShape', 'manifestShape', 'capabilitiesShape', 'integrationCapabilitiesRule', 'netNeedShape', 'reservedTopLevelDomains', 'reservedTwoLetterLabels', 'reservedSchemes', 'reservedSchemePrefixes', 'reachClass', 'namespaceLabelPattern', 'unsafeTextPattern', 'httpsUrlRule', 'searchUrlRule', 'endpointOriginRule', 'supportIssuesRule', 'addressRule', 'feedRule', 'scoreFilesRule', 'unpackedHostRule', 'pagePolicy', 'reservedPorts', 'publicSuffixList', 'developerMode'])
     expect(entry).toMatchObject({ commit: COMMIT, orivonVersion: '1.2.3', published: true, syncedAt: '2026-05-05T00:00:00.000Z' })
     expect(compatEntry({ ...INPUTS, orivonVersion: null, published: false })).toMatchObject({ orivonVersion: null, published: false })
   })
@@ -114,6 +115,11 @@ describe('compatEntry', () => {
   it('records the script sources a registered site\'s pages are served with, and stops when the file that holds them moves', () => {
     expect(entry.pagePolicy).toEqual({ scriptSources: ["'self'", "'unsafe-eval'", "'wasm-unsafe-eval'"] })
     expect(failureOf(() => compatEntry({ ...INPUTS, cspSource: CSP_SOURCE.replaceAll('SCRIPT_SOURCES', 'SCRIPT_HOSTS') }))).toContain('csp.ts: has no `const SCRIPT_SOURCES`')
+  })
+
+  it('records the ports a pattern reaches only by writing the port as one number, and stops when the file that holds them moves', () => {
+    expect(entry.reservedPorts).toEqual([23, 25, 53, 139, 445, 465, 587, 3389, 6667, 6697])
+    expect(failureOf(() => compatEntry({ ...INPUTS, reservedPortsSource: RESERVED_PORTS_SOURCE.replaceAll('RESERVED_PORTS', 'CLOSED_PORTS') }))).toContain('reserved-ports.ts: has no `const RESERVED_PORTS`')
   })
 
   it('records the manifest size limit from the parser and the bundle limit of the synced browser file, and whether Developer mode is there', () => {

@@ -1,8 +1,8 @@
 // docs/build/web3sites.mdx held to the SDK, one row for each promise: the command lines, the `orivon.json` blocks, the printed blocks,
 // the thirteen permissions, what detection cannot see, the manifest metadata, and the three examples in each framework.
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { detect } from '../src/detect/index.ts'
@@ -14,7 +14,7 @@ import { directivesOfReach, mediaLeftOut, problemsOfHosts } from './docs-pages-h
 import { importBuilt } from './own-bundler-support.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
-import { NAVIGATION, answers, at, atPort, getAs, blockAfter, rowAt, commandTable, composed, detected, fails, holds, manifestOf, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whilePreviewing, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
+import { NAVIGATION, answers, at, atPort, getAs, blockAfter, initIn, rowAt, commandTable, composed, detected, fails, holds, manifestOf, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whilePreviewing, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import { orivon } from '../src/adapters/vite-plugin.ts'
 import { loadProject, makingOf } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
@@ -36,21 +36,6 @@ const blockOf = (lang: string, heading: string, first: string) => {
   const found = page.fences.find((fence) => fence.lang === lang && fence.heading === heading && fence.body.startsWith(first))
   if (found === undefined) throw new Error(`web3sites.mdx has no ${lang} block under ${heading} that starts ${first}`)
   return found
-}
-
-/** `init` with `argv` in the page's own folder, as `npm install orivon-sdk` leaves it, with an npm that installs nothing: the folder. */
-async function initIn (argv: readonly string[]): Promise<string> {
-  const dir = writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }), 'package-lock.json': '{}\n' })
-  const bin = writeFolder({ npm: '#!/bin/sh\nexit 0\n' })
-  chmodSync(join(bin, 'npm'), 0o755)
-  vi.stubEnv('PATH', `${bin}:${dirname(process.execPath)}`)
-  try {
-    const run = await runCli(dir, ['init', ...argv])
-    expect(run.code, run.text).toBe(0)
-  } finally {
-    vi.unstubAllEnvs()
-  }
-  return dir
 }
 
 describe('the command lines', () => {
@@ -226,6 +211,13 @@ describe('a network pattern', () => {
 
   holds(`${at(span('6660-6699'))} the port is one number, a range, or *, and the manifest schema takes each`, () => {
     expect(issues(connect('irc.libera.chat:6697', 'irc.libera.chat:6660-6699', 'irc.libera.chat:*'))).toEqual([])
+  })
+
+  holds(`${where(/^- \*\*A wildcard has limits/)} a wildcard never reaches a reserved port such as mail, DNS or IRC: a server the code connects to on one stays in the manifest beside a wildcard of orivon.json, and a pattern that writes the port, or names the host and the port, is what reaches it`, async () => {
+    const held = async (pattern: string): Promise<unknown> => (await manifestOf({ ...plainSite("import net from 'node:net'\nnet.connect(6667, 'irc.libera.chat')\n"), 'orivon.json': JSON.stringify({ framework: 'html', capabilities: { net: { tcp: { connect: [pattern] } } } }) })).manifest.capabilities
+    for (const pattern of ['*:*', '*:6660-6699', '*.libera.chat:*']) expect(await held(pattern), pattern).toEqual({ net: { tcp: { connect: [pattern, 'irc.libera.chat:6667'] } } })
+    for (const pattern of ['*:6667', 'irc.libera.chat:6667']) expect(await held(pattern), pattern).toEqual({ net: { tcp: { connect: [pattern] } } })
+    expect(await held('*:6697'), 'a port that is not the one the code connects to').toEqual({ net: { tcp: { connect: ['*:6697', 'irc.libera.chat:6667'] } } })
   })
 
   holds(`${where(/^- \*\*The port\*\* is one number/)} a listen or a bind takes a port or a range, never *: the contract of the manifest's BindScopes rejects "*" for net.tcp.listen and net.udp.bind, and the SDK refuses it as well: build and start stop with a problem that names orivon.json, the line and the ports to write instead (the manifest schema takes it)`, async () => {
