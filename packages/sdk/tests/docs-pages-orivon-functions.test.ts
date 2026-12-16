@@ -242,6 +242,11 @@ describe('what the contracts say of the reads and the questions', () => {
     expect(fetchText).toContain('False for an integration\'s own scheme and for any Web2 site, which nothing names a content address for')
   })
 
+  holds(`${where(/^Asks which crypto standards the person's browser has an integration switched on for/)} and ${where(/^\| \[`orivon\.askCrypto\(\)`\]\(#askcrypto\) \| Says which crypto standards the person's browser has an integration for/)} askCrypto answers the crypto standards the browser has an integration for, whichever account the person has connected and when none is: the list is the browser's, never an account's (the contract of orivon.askCrypto)`, () => {
+    expect(askText).toContain('the codes of the cryptocurrencies this browser has an integration for')
+    expect(askText).toContain("The list is the browser's, never an account's: it is the same whichever account the person has connected, and when none is.")
+  })
+
   holds(`${where(/^It resolves `null` when the person declines, or has no account for any of those standards/)} an address the site was given is the same on every later visit, until the person changes what the site is given (the contract of a shared address)`, () => {
     expect(askText).toContain("the same on every later visit, until the person changes what the site is given")
   })

@@ -8,7 +8,7 @@ An installed site is one a person accepted in Orivon's install question. Orivon 
 
 <!-- routing-table:begin -->
 
-Answers of Orivon at 88b232287 (no release), asked of a bundle of `index.html`, `contact.html`, `about/index.html`, `assets/app.js`, `docs/a b.css` and `.well-known/orivon.json`. The folder also holds `.env` and `.git/config`, which a bundle leaves out.
+Answers of Orivon at 9c7675f1f (no release), asked of a bundle of `index.html`, `contact.html`, `about/index.html`, `assets/app.js`, `docs/a b.css` and `.well-known/orivon.json`. The folder also holds `.env` and `.git/config`, which a bundle leaves out.
 
 | A request for | Address | A page load gets | A script, a style sheet or `fetch()` gets |
 |---|---|---|---|
