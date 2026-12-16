@@ -1,7 +1,6 @@
 // docs/build/web3sites.mdx held to the SDK, one row for each promise: the command lines, the `orivon.json` blocks, the printed blocks,
 // the thirteen permissions, what detection cannot see, the manifest metadata, and the three examples in each framework.
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createConnection } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, vi } from 'vitest'
@@ -15,7 +14,7 @@ import { directivesOfReach, mediaLeftOut, problemsOfHosts } from './docs-pages-h
 import { importBuilt } from './own-bundler-support.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
-import { NAVIGATION, at, atPort, getAs, blockAfter, rowAt, commandTable, composed, detected, fails, holds, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whilePreviewing, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
+import { NAVIGATION, answers, at, atPort, getAs, blockAfter, rowAt, commandTable, composed, detected, fails, holds, manifestOf, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whilePreviewing, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import { orivon } from '../src/adapters/vite-plugin.ts'
 import { loadProject, makingOf } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
@@ -52,17 +51,6 @@ async function initIn (argv: readonly string[]): Promise<string> {
     vi.unstubAllEnvs()
   }
   return dir
-}
-
-/** Whether something answers at `host`:`port`: a connection is made there before one second ends. */
-function answers (host: string, port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = createConnection({ host, port, timeout: 1000 })
-    const done = (open: boolean): void => { socket.destroy(); resolve(open) }
-    socket.once('connect', () => { done(true) })
-    socket.once('error', () => { done(false) })
-    socket.once('timeout', () => { done(false) })
-  })
 }
 
 describe('the command lines', () => {
@@ -339,10 +327,21 @@ describe('adding permissions and turning detection off', () => {
   const added = blockOf('json', 'Add permissions yourself', '{')
   const off = blockOf('json', 'Turn detection off', '{')
 
-  holds(`${at(added)} orivon-sdk merges the file with what it detects, and where both name the same permission the file wins`, async () => {
-    const project = projectOf(writeFolder(site(added.body)))
-    const { manifest } = composeManifest(project, await detect(project))
-    expect(manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:6697'], listen: { local: ['8080'] } } }, fs: { quotaBytes: 1073741824 } })
+  const held = async (config: object): Promise<unknown> => (await manifestOf(site(JSON.stringify({ framework: 'html', ...config })))).manifest.capabilities
+
+  holds(`${where(/^orivon-sdk merges this file with what it detects/)} a list of the file adds to the detected one, and any other value of the file, its quota, is the manifest's as written`, async () => {
+    expect((await manifestOf(site(added.body))).manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:6697', 'irc.libera.chat:6667'], listen: { local: ['8080'] } } }, fs: { quotaBytes: 1073741824 } })
+  })
+
+  holds(`${where(/^orivon-sdk merges this file with what it detects/)} a host or a port the list already covers is not added twice: a pattern names the hosts it covers and a range the ports it holds`, async () => {
+    const list = { net: { tcp: { connect: ['*:6667'], listen: { local: ['8000-8100'] } } } }
+    expect(await held({ capabilities: list })).toEqual({ ...list, fs: {} })
+  })
+
+  holds(`${where(/^A list in your file never removes what detection finds/)} a list of the file never removes what detection finds, and with detectPermissions false the manifest holds the file's list alone`, async () => {
+    const list = { net: { tcp: { connect: ['*:6697'] } } }
+    expect(await held({ capabilities: list })).toMatchObject({ net: { tcp: { connect: ['*:6697', 'irc.libera.chat:6667'] } } })
+    expect(await held({ detectPermissions: false, capabilities: list })).toEqual(list)
   })
 
   holds(`${at(off)} with detectPermissions false the manifest holds what the file declares, and each detected use it does not declare is a warning with its line`, async () => {
@@ -362,14 +361,15 @@ describe('adding permissions and turning detection off', () => {
     }
   })
 
-  holds(`${where(/^orivon-sdk merges this file with what it detects, and `start` and `build` print the result/)} \`start\` and \`build\` print the merged result: each permission of the manifest, the file's where both name one`, async () => {
+  holds(`${where(/^orivon-sdk merges this file with what it detects, and `start` and `build` print the result/)} \`start\` and \`build\` print the merged result: each permission of the manifest, the file's at orivon.json and the detected ones at the line of the code`, async () => {
     const files = site(added.body)
     const [started, built] = await Promise.all([startOutput(files), runCli(writeFolder(files), ['build'])])
     for (const [command, text] of [['start', started.text], ['build', built.text]] as const) {
-      const block = blockAfter(text, 'Permissions').split('\n').slice(1).map((line) => line.trim())
-      expect(block.filter((line) => line.startsWith('net.tcp.connect ')).map((line) => line.split(/\s{2,}/)[0]), `${command}: the file's connection`).toEqual(['net.tcp.connect *:6697'])
-      expect(block.some((line) => line.startsWith('net.tcp.listen.local 8080 ')), `${command}: the detected server`).toBe(true)
-      expect(block.some((line) => /^fs\b.*(?:1073741824|1 GiB)/.test(line)), `${command}: the file's fs with its quota`).toBe(true)
+      const block = blockAfter(text, 'Permissions').split('\n').slice(1).map((line) => line.trim().split(/\s{2,}/))
+      const place = (cells: string[]): string => `${cells[0] ?? ''} ${(cells.at(-1) ?? '').replace(/^orivon\.json:\d+$/, 'orivon.json')}`
+      expect(block.filter(([name]) => name?.startsWith('net.tcp.connect ')).map(place), `${command}: the connections`).toEqual(['net.tcp.connect irc.libera.chat:6667 main.js:5', 'net.tcp.connect *:6697 orivon.json'])
+      expect(block.some(([name]) => name?.startsWith('net.tcp.listen.local 8080')), `${command}: the detected server`).toBe(true)
+      expect(block.some(([name]) => /^fs\b.*(?:1073741824|1 GiB)/.test(name ?? '')), `${command}: the file's fs with its quota`).toBe(true)
     }
   })
 

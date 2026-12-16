@@ -7,7 +7,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
-import { createServer } from 'node:net'
+import { createConnection, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, it, vi } from 'vitest'
@@ -98,6 +98,12 @@ export const NO_DETECTION: Detection = { uses: [], rows: [], capabilities: {}, w
 export function composed (files: Readonly<Record<string, string>>): ReturnType<typeof composeManifest> & { project: Project } {
   const project = projectOf(writeFolder(files))
   return { project, ...composeManifest(project, NO_DETECTION) }
+}
+
+/** The manifest the project of `files` serves with what detection finds in it, and what is wrong with it. */
+export async function manifestOf (files: Readonly<Record<string, string>>): Promise<ReturnType<typeof composeManifest>> {
+  const project = projectOf(writeFolder(files))
+  return composeManifest(project, await detect(project))
 }
 
 /** A small plain-HTML project whose one script is `code`, the shape every fixture of a permission row has. */
@@ -334,4 +340,15 @@ export async function whilePreviewing<T> (dir: string, task: (port: number, prin
   } finally {
     child.kill('SIGTERM')
   }
+}
+
+/** Whether something answers at `host`:`port`: a connection is made there before one second ends. */
+export function answers (host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = createConnection({ host, port, timeout: 1000 })
+    const done = (open: boolean): void => { socket.destroy(); resolve(open) }
+    socket.once('connect', () => { done(true) })
+    socket.once('error', () => { done(false) })
+    socket.once('timeout', () => { done(false) })
+  })
 }

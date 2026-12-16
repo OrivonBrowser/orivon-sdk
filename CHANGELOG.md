@@ -8,6 +8,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the new sentences of the Web3sites page about a list in `orivon.json`: a list in the file adds to what is detected
+  (and a host or a port the list already covers is not added twice), any other value of the file wins, and a list never removes what detection
+  finds, which `detectPermissions` false does. Two new rows (the covered host and port; the list that removes nothing, and the file alone with
+  detection off), two rewritten (the merged manifest, and the block `start` and `build` print: the file's entries at their lines of `orivon.json`
+  and the detected one at the line of the code). 364 rows before, 366 after, none expected to fail. The pages the suite reads are synced from the docs
+  checkout again.
+
 - The conformance suite holds the new sentences of the Build pages about a sub-domain wildcard: the Web3sites page's line on the host of a network
   pattern (`*.example.com` reaches every name under the domain and not the domain, and a `*` anywhere else, or `*.` over a public suffix, an address
   or a name of one label, is refused: `start` and `build` print the problem at the line of `orivon.json`; the row that held the old sentence is
@@ -748,11 +755,11 @@ All notable changes to this repository are recorded here. The format follows
   bytes (no template's frozen CID moved). The smoke's stand-in of `orivon-sdk` answers `orivon-sdk/types/electron` as the published package
   does.
 - The Permissions block `start` and `build` print is what the manifest holds: detection's rows merged with `capabilities` in `orivon.json`,
-  each row at its place. A row detection found is at the line of the code that asks for it while the file writes nothing at its capability;
-  where the file writes there, the file's value is the manifest's and its row is printed instead, at its line of `orivon.json`
+  each row at its place. A row detection found is at the line of the code that asks for it unless the file writes at its capability a value that
+  is no list, or a list that names its entry; then the file's value is the manifest's and its row is printed instead, at its line of `orivon.json`
   (`net.tcp.connect *:6697 ... orivon.json:4`, `fs.quotaBytes 1073741824 ... orivon.json:6`). With `detectPermissions` false the block is the
   file's rows alone, none when it declares none, and each detected use it leaves out stays a warning at its line. The block listed what
-  detection found whatever the file wrote: a connection the file had replaced, and neither the file's own values nor its quota. Rows the
+  detection found whatever the file wrote: a connection the file's list named, and neither the file's own values nor its quota. Rows the
   page's table names that only the file writes read in words too (`net.tcp.listen.network`, `net.udp.bind.network`, `fs.quotaBytes`,
   `devices.hid`).
 - `orivon-sdk start`, `dev` and the watches of the static and Electron adapters hear a file saved by rename (a new file moved over it, as
@@ -1774,3 +1781,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at b4b2bfaee
 - Synced the documentation pages the conformance tests read from the docs checkout at 4397c6e2f
 - Synced from Orivon at 88b232287 (no release)
+- Synced the documentation pages the conformance tests read from the docs checkout at 507015e99
