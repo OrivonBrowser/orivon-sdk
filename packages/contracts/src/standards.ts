@@ -201,12 +201,13 @@ export const USE_LIMITS = {
 } as const
 
 /**
- * `orivon.getStandards`: the codes of the standards this browser can answer
- * now, whether the browser answers them itself or an integration the person
- * installed does. Each code is written as `orivon.use` takes it
+ * `orivon.getStandards`: the codes of the standards this browser is set up
+ * to answer, whether the browser answers them itself or an integration the
+ * person installed does. Each code is written as `orivon.use` takes it
  * (`NAMES_0_3`, `ETH_NET_0_1`). The array is the page's own copy, and its
  * order carries no meaning. A code is listed while something in this browser
- * provides it and the person has its standard on.
+ * provides it and the person has its standard on, also while its providers
+ * fail for a while.
  *
  * Needs the `integrations.list` grant, declared in the manifest as
  * `"integrations": { "list": true }`: the list says what this person has

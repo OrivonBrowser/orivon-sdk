@@ -133,6 +133,15 @@ describe('the capabilities', () => {
     const detected = detection({ net: { https: { connect: ['api.example.com:443'] } } }, [row('net.https.connect', 'api.example.com:443')])
     expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*:443'] } } } }), detected).problems).toEqual([])
   })
+
+  it('cover a server a sub-domain wildcard names, which is every name under the domain and never the domain', () => {
+    const rows = [row('net.https.connect', 'rr3.example.com:443', 4), row('net.https.connect', 'example.com:443', 5)]
+    const detected = detection({ net: { https: { connect: ['rr3.example.com:443', 'example.com:443'] } } }, rows)
+    expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*.example.com:443'] } } } }), detected).problems).toEqual([
+      warning('src/App.tsx:5', words.composeNotDeclared('net.https.connect', 'example.com:443'))
+    ])
+    expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*.example.com:8443'] } } } }), detected).problems.map((found) => found.file)).toEqual(['src/App.tsx:4', 'src/App.tsx:5'])
+  })
 })
 
 describe('a listen or a bind that takes "*"', () => {
@@ -153,6 +162,28 @@ describe('a listen or a bind that takes "*"', () => {
   it('is refused with detectPermissions off as well: the file\'s capabilities are the manifest\'s alone', () => {
     const off = projectOf({ detectPermissions: false, capabilities: { net: { tcp: { listen: { local: ['*'] } } } } })
     expect(composeManifest(off, NO_DETECTION).problems).toEqual([problem('orivon.json:1', words.bindPortWildcard('capabilities.net.tcp.listen.local[0]', 'listen'))])
+  })
+})
+
+describe('a host of a connect or a send that writes "*"', () => {
+  const written = '{\n  "capabilities": {\n    "net": {\n      "https": { "connect": ["*.example.com:443", "*.co.uk:443"] },\n      "tcp": { "connect": ["a.*.example.com:443"] },\n      "udp": { "send": ["*.localhost:5000"] }\n    }\n  }\n}\n'
+
+  it('is a problem about orivon.json at the line that writes it, so that start and build stop with it, and a sub-domain wildcard beside it is none', () => {
+    expect(composeManifest(projectOf(written), NO_DETECTION).problems).toEqual([
+      problem('orivon.json:4', words.hostPublicSuffix('capabilities.net.https.connect[1]', '*.co.uk:443', 'co.uk', '*.example.co.uk:443')),
+      problem('orivon.json:5', words.hostStarMisplaced('capabilities.net.tcp.connect[0]', 'a.*.example.com:443', '*.example.com:443')),
+      problem('orivon.json:6', words.hostOneLabelAfterStar('capabilities.net.udp.send[0]', '*.localhost:5000', 'localhost'))
+    ])
+  })
+
+  it('is no problem as a sub-domain wildcard of a domain, with any port, in each of the three lists', () => {
+    const ok = { capabilities: { net: { https: { connect: ['*.example.com:443', '*.googlevideo.com:*'] }, tcp: { connect: ['*.example.org:6660-6699'] }, udp: { send: ['*.example.net:5000', '*:*'] } } } }
+    expect(composeManifest(projectOf(ok), NO_DETECTION).problems).toEqual([])
+  })
+
+  it('is refused with detectPermissions off as well: the file\'s capabilities are the manifest\'s alone', () => {
+    const off = projectOf({ detectPermissions: false, capabilities: { net: { https: { connect: ['*.github.io:443'] } } } })
+    expect(composeManifest(off, NO_DETECTION).problems).toEqual([problem('orivon.json:1', words.hostPublicSuffix('capabilities.net.https.connect[0]', '*.github.io:443', 'github.io', '*.example.github.io:443'))])
   })
 })
 

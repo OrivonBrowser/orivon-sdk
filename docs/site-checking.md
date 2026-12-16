@@ -29,10 +29,10 @@ Why it matters: Orivon serves a registered site's pages under a policy whose scr
 ## A capability key Orivon does not read
 
 ```
-problem .well-known/orivon.json: capabilities.clipboard is not a key the targeted Orivon at 8b0685c93 (no release) reads there (it reads "net", "fs", "id", "web", "secrets", "media", "trust", "fetch", "integrations", "install", "devices" or "protocols"): it refuses the whole manifest
+problem .well-known/orivon.json: capabilities.clipboard is not a key the targeted Orivon at 88b232287 (no release) reads there (it reads "net", "fs", "id", "web", "secrets", "media", "trust", "fetch", "integrations", "install", "devices" or "protocols"): it refuses the whole manifest
 ```
 
-A key under `capabilities` that Orivon does not know, at any level (`capabilities.net.https.connectt` is one), makes it refuse the whole manifest, so nothing the site declares is asked for. `clipboard` is a key the contracts declare and the browser refuses ([site-manifest.md](site-manifest.md#capabilities)). Spell the key as the line lists it, or remove it. `check` reads keys, and no value but a `*` in a listen or a bind: the JSON Schema `manifest.schema.json` of `@orivon/contracts` checks both.
+A key under `capabilities` that Orivon does not know, at any level (`capabilities.net.https.connectt` is one), makes it refuse the whole manifest. `clipboard` is a key the contracts declare and the browser refuses ([site-manifest.md](site-manifest.md#capabilities)). Spell the key as the line lists it, or remove it. `check` reads keys, a `*` in a listen or a bind, and a `*` in a host ([site-manifest.md](site-manifest.md#other-servers)): the JSON Schema `manifest.schema.json` of `@orivon/contracts` checks keys and types.
 
 ## A script that will not run
 

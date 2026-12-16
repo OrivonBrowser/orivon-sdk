@@ -80,7 +80,7 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 | `blockstore-core` | The in-memory block store the importer writes to. | Apache-2.0 OR MIT |
 | `multiformats` | The CID type: reads Kubo's answer and prints the root. | Apache-2.0 OR MIT |
 | `parse5` | Reads a page as the HTML standard builds its tree and says where each tag is written, so `src/bundle/page.ts` edits by splices and every other byte stays. Pinned: the splices rely on its offsets. | MIT |
-| `tldts` | The public suffix list the browser asks which top-level domains the internet's DNS answers, so `check` warns of a namespace such as `.box` as the browser would treat it. Pinned to the version the synced Orivon pins. | MIT |
+| `tldts` | The public suffix list the browser asks which top-level domains the internet's DNS answers, so `check` warns of a namespace such as `.box` as the browser would treat it, and refuses a host pattern such as `*.co.uk` that no site owns. Pinned to the version the synced Orivon pins. | MIT |
 | `typescript` | Reads a project's source with its parser at run time, to see which modules it imports and with which arguments. Pinned, so the source is parsed the same way on every machine. | Apache-2.0 |
 | `esbuild-wasm` | The SDK's own bundler for a project that has no `esbuild` of its own. WebAssembly, so no native module. Pinned: a bundle's bytes depend on it. | MIT |
 | `@orivon/shim` | The Node and Electron modules a site imports, as pages. Its `esbuild` peer is optional and is not installed. Pinned to one version, the one this SDK is tested with. | MIT |

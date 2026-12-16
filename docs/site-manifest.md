@@ -72,7 +72,7 @@ A page can ask only for what the manifest declares: `grants.request` answers fal
 
 ## Other servers
 
-A page may load from or fetch from a server other than its own only when the manifest declares it: `capabilities.net.https.connect` lists `host:port` patterns. A host matches exactly or as `*`, which is any host; `*.acme.dev` matches nothing. A port is one number, a range such as `8000-8999`, or `*`. `check` warns of an address in a page or a style sheet whose server the manifest does not declare, and hints when the scripts of a site hold addresses at the start of a string and the manifest declares no `net`.
+A page may load from or fetch from a server other than its own only when the manifest declares it: `capabilities.net.https.connect` lists `host:port` patterns. A host is a name or an address, which matches exactly; `*`, which is any host; or `*.` before a domain: `*.acme.dev` matches `cdn.acme.dev` and `a.b.acme.dev`, never `acme.dev`. A `*` anywhere else is a problem, and so is `*.` before a public suffix (`*.co.uk`, `*.github.io`), an address or a name of one label: `check` names the line and what to write instead. A port is one number, a range such as `8000-8999`, or `*`. `check` warns of an address in a page or a style sheet whose server the manifest does not declare, and hints when the scripts of a site hold addresses at the start of a string and the manifest declares no `net`.
 
 Scripts, style sheets and frames from another server are refused whatever the manifest declares: save the file in the site.
 

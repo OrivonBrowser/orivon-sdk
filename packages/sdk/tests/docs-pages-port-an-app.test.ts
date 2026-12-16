@@ -321,6 +321,17 @@ describe('permissions', () => {
   })
 })
 
+describe('permissions, the hosts a server answers with', () => {
+  const block = fence('json', '{\n  "capabilities"')
+
+  holds(`${where(/^The hosts a server answers with/)} the hosts a server answers with are added to orivon.json by hand, and a sub-domain wildcard is one the manifest holds as written, the manifest schema accepts and start and build take without a problem`, () => {
+    const made = composed({ ...electronSite(), 'orivon.json': block.body.replace('*:443', '*.example.com:443') })
+    expect(problems(made.problems)).toEqual([])
+    expect(made.manifest.capabilities).toMatchObject({ net: { https: { connect: ['*.example.com:443'] } } })
+    expect(schemaIssues(made.manifest as unknown as Record<string, unknown>)).toEqual([])
+  })
+})
+
 describe('isOrivon', () => {
   const snippet = fence('js', "import { isOrivon }")
 

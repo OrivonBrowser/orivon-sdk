@@ -1,10 +1,14 @@
 // The servers a site reaches, and whether its manifest declares them. A declared server is a `host:port` pattern of
 // `capabilities.net.https.connect`, matched against the name the page asks for (the contracts' `HttpsCapability`): a name equals the
-// pattern's host after lower-casing and dropping a trailing dot, a host of `*` is any name, and a port is `*`, one port or a range `lo-hi`.
-// A pattern with a `*` beside other characters, such as `*.example.com`, matches nothing.
+// pattern's host after lower-casing and dropping a trailing dot, a host of `*` is any name, `*.example.com` is every name with one label or
+// more before `example.com` and not `example.com` itself, and a port is `*`, one port or a range `lo-hi`. A host that writes `*` any other way
+// matches nothing, since the manifest may not write it (`host-pattern.ts`).
 import { isFields } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import { libraryWrites } from '../framework-addresses.ts'
+import { normalizeHost } from '../synced/canonical-host.ts'
+import { hostSpecOf, parsePattern } from './host-pattern.ts'
+import type { HostSpec } from './host-pattern.ts'
 
 export interface Server {
   /** `host:port`, the way a pattern writes it. */
@@ -23,12 +27,6 @@ const SCRIPT_ADDRESS = /(?<=["'`])https:\/\/((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\
 const WRITTEN_AS_LINK = /(?:\b(?:href|link)\s*[:=]|["'](?:href|link)\\*["']\s*[:=,])\s*\\*$/
 const LOOKBACK = 24
 
-/** A host as a pattern is matched against it: ASCII letters in lower case, no brackets round an IPv6 address, no root dot. */
-function normal (host: string): string {
-  const lower = host.trim().replace(/[A-Z]/g, (letter) => letter.toLowerCase()).replace(/^\[(.*)\]$/, '$1')
-  return lower.length > 1 && lower.endsWith('.') ? lower.slice(0, -1) : lower
-}
-
 /**
  * The server an `https:` address names, or undefined for any other address; with `scheme` `http`, an `http:` address, whose port
  * is 80 where it names none. A `wss:` address is not judged: `https.connect` opens no WebSocket.
@@ -36,21 +34,9 @@ function normal (host: string): string {
 export function serverOf (address: string, scheme: 'https' | 'http' = 'https'): Server | undefined {
   if (!new RegExp(`^${scheme}:`, 'i').test(address) || !URL.canParse(address)) return undefined
   const url = new URL(address)
-  const host = normal(url.hostname)
+  const host = normalizeHost(url.hostname)
   const port = url.port === '' ? (scheme === 'https' ? 443 : 80) : Number(url.port)
   return { name: `${host.includes(':') ? `[${host}]` : host}:${String(port)}`, host, port }
-}
-
-/** The host and the port of a pattern, or undefined for text that is not one. An IPv6 host is written in brackets. */
-function parsePattern (pattern: string): { host: string, port: string } | undefined {
-  const text = pattern.trim()
-  const bracketed = text.startsWith('[')
-  const end = text.indexOf(']')
-  if (bracketed && (end === -1 || text[end + 1] !== ':')) return undefined
-  const split = bracketed ? end + 1 : text.lastIndexOf(':')
-  const host = text.slice(0, split)
-  const port = text.slice(split + 1)
-  return split < 1 || port === '' || (!bracketed && host.includes(':')) ? undefined : { host: normal(host), port }
 }
 
 function portCovers (spec: string, port: number): boolean {
@@ -60,12 +46,21 @@ function portCovers (spec: string, port: number): boolean {
   return range !== null && port >= low && port <= Number(range[2] ?? low)
 }
 
+/** Whether a host the pattern writes covers `host`: `*.example.com` covers `a.example.com` and `a.b.example.com`, never `example.com` and never a name under `localhost`. */
+function hostCovers (spec: HostSpec, host: string): boolean {
+  switch (spec.kind) {
+    case 'any': return true
+    case 'name': return spec.host === host
+    case 'sub-domain': return host.length > spec.rest.length + 1 && host.endsWith(`.${spec.rest}`) && host !== 'localhost' && !host.endsWith('.localhost')
+    case 'refused': return false
+  }
+}
+
 /** Whether `server` is one a pattern of the list names. What is not a string, and what is not a pattern, names nothing. */
 export function declares (patterns: readonly unknown[], server: Server): boolean {
   return patterns.some((pattern) => {
     const parsed = typeof pattern === 'string' ? parsePattern(pattern) : undefined
-    if (parsed === undefined) return false
-    return (parsed.host === '*' || (!parsed.host.includes('*') && parsed.host === server.host)) && portCovers(parsed.port, server.port)
+    return parsed !== undefined && hostCovers(hostSpecOf(parsed.host), normalizeHost(server.host)) && portCovers(parsed.port, server.port)
   })
 }
 
@@ -90,7 +85,7 @@ export const declaresNet = (manifest: Fields): boolean => capabilitiesOf(manifes
 export function scriptServers (text: string): string[] {
   const names = new Set<string>()
   for (const match of text.matchAll(SCRIPT_ADDRESS)) {
-    const host = normal(match[1] ?? '')
+    const host = normalizeHost(match[1] ?? '')
     const before = text.slice(Math.max(0, match.index - LOOKBACK), match.index - 1)
     if (!WRITTEN_AS_LINK.test(before) && !libraryWrites(host, match[2] ?? '')) names.add(host)
   }

@@ -344,11 +344,22 @@ describe('a server the site reaches', () => {
     expect(reach(files, connect('other.example.com:443', 'cdn.example.com:443'))).toEqual([])
   })
 
-  it('is a warning when what the manifest declares does not name it: another port, a sub-glob, a mistake of type', () => {
+  it('is quiet when a sub-domain wildcard declares it, for every name under the domain and not the domain itself', () => {
+    const files = { 'index.html': page('<img src="https://rr3---sn-abc.example.com/a.png">\n<img src="https://a.b.example.com:8443/b.png">') }
+    expect(reach(files, connect('*.example.com:443', '*.example.com:8000-8999'))).toEqual([])
+    expect(reach({ 'index.html': page('<img src="https://example.com/a.png">') }, connect('*.example.com:*'))).toEqual([warning('index.html', words.reachUndeclaredServer('example.com:443', 7))])
+  })
+
+  it('is a warning when a wildcard the manifest may not write is all it declares: it names nothing', () => {
+    const files = { 'index.html': page('<img src="https://shop.co.uk/a.png">') }
+    expect(reach(files, connect('*.co.uk:443'))).toEqual([warning('index.html', words.reachUndeclaredServer('shop.co.uk:443', 7))])
+  })
+
+  it('is a warning when what the manifest declares does not name it: another port, a host that writes * wrongly, a mistake of type', () => {
     const files = { 'index.html': page('<img src="https://cdn.example.com:8443/a.png">') }
     const expected = [warning('index.html', words.reachUndeclaredServer('cdn.example.com:8443', 7))]
     expect(reach(files, connect('cdn.example.com:443'))).toEqual(expected)
-    expect(reach(files, connect('*.example.com:*', 'example.com:8443', 'cdn.example.com', 7, null))).toEqual(expected)
+    expect(reach(files, connect('*.example.com:443', 'cdn.*.com:*', '*cdn.example.com:*', 'example.com:8443', 'cdn.example.com', 7, null))).toEqual(expected)
     expect(reach(files, { net: { https: { connect: 'cdn.example.com:8443' } } })).toEqual(expected)
     expect(reach(files, { net: 3 })).toEqual(expected)
     expect(reach(files, connect('cdn.example.com:8443'))).toEqual([])

@@ -8,6 +8,19 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the new sentences of the Build pages about a sub-domain wildcard: the Web3sites page's line on the host of a network
+  pattern (`*.example.com` reaches every name under the domain and not the domain, and a `*` anywhere else, or `*.` over a public suffix, an address
+  or a name of one label, is refused: `start` and `build` print the problem at the line of `orivon.json`; the row that held the old sentence is
+  rewritten), its `net.https.connect` row (the images, videos and fonts a page loads come from the hosts listed: the synced page policy builds
+  `img-src`, `media-src` and `font-src` from them, and `check` warns of one whose server they leave out and of none a wildcard names), and Port an
+  app's line on the hosts a server answers with: two new rows, one rewritten.
+- `start`, `build` and `check` take a sub-domain wildcard, `*.example.com`, in `capabilities.net.https.connect`, `net.tcp.connect` and `net.udp.send`
+  (any port the list takes), and refuse each other host that writes `*`, as a problem at the line of `orivon.json` (or of the site's manifest) that names
+  the key, the pattern and what to write instead: a `*` anywhere but the whole first label, once (`a.*.example.com`, `*example.com`, `**.example.com`),
+  and a `*.` over a public suffix by the whole list with its private section (`*.com`, `*.co.uk`, `*.github.io`, read with `tldts`), over an address
+  (`*.93.184.216.34`), over a name of one label (`*.localhost`) or over text that is not a name (`*.-a.example.com`). `*.` followed by an empty label
+  (`*..example.com`) is a `*` out of place. Before, they said nothing and the browser refused the whole manifest. The one reader of a pattern's host is
+  `src/rules/host-pattern.ts`; `manifest.schema.json` takes any string there, as it did.
 - The conformance suite holds the new sentences of the Build pages about `net.fetch`: the Supported functions page's bullet that `net.fetch` and a
   session's `fetch` need the host's permission, which orivon-sdk declares from the address written in your code, and the Web3sites page's permissions
   table, which names `net.fetch` and a session's `fetch` under `net.https.connect` and `net.fetch` of an `http:` address under `net.tcp.connect`: three
@@ -627,6 +640,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A server a site's pages or scripts name is declared by a `*.example.com` of `capabilities.net.https.connect` when its name has one label or more
+  before `example.com` (`a.example.com`, `a.b.example.com`), after the lower-casing and the dropped root dot every host gets, and the domain itself is
+  not (`example.com` is warned of as undeclared), nor is a name under `localhost`. A host that writes `*` any other way declares nothing, since the manifest may not write it. `docs/site-manifest.md`
+  says so, where it said `*.acme.dev` matches nothing.
 - `build` keeps a `.gz` or `.br` file that has no plain file beside it, as it keeps a `.tar.gz`, and names it in a warning (`kept as it is, with no
   notes.json beside it`); it left such a file out of the site, where a lone `backup.json.gz` is a file the site means to ship and its plain name was
   never there. A copy beside its plain file (`app.js.gz` beside `app.js`) is left out and counted as before, an Electron app's files are untouched,
@@ -1736,3 +1753,5 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 2bbede96a
 - Synced the documentation pages the conformance tests read from the docs checkout at 9790a124e
 - Synced the documentation pages the conformance tests read from the docs checkout at b4b2bfaee
+- Synced the documentation pages the conformance tests read from the docs checkout at 4397c6e2f
+- Synced from Orivon at 88b232287 (no release)

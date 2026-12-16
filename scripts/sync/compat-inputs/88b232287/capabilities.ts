@@ -171,13 +171,22 @@ function validateConnectHost (host: string, pattern: string, field: string, kind
       )
       break
     case 'bracketed-wildcard':
-      reject(`${field}: write the wildcard host as "*", never bracketed -- got ${describeValue(pattern)}`)
+      reject(`${field}: write a wildcard host bare, as "*" or "*.example.com", never bracketed -- got ${describeValue(pattern)}`)
       break
-    case 'sub-glob':
+    case 'misplaced-wildcard':
+      reject(`${field}: "*" may stand only as the whole first label of a host, once, as in "*.example.com" -- got ${describeValue(host)}`)
+      break
+    case 'wildcard-over-public-suffix':
       reject(
-        `${field}: sub-glob hosts are not supported -- ${describeValue(host)} would match nothing ` +
-        `at connect time (connect-patterns.ts has no sub-glob support); write the literal host instead`
+        `${field}: ${describeValue(host)} would reach every site registered under ${describeValue(host.slice(2))}, a public suffix; ` +
+        'write the wildcard under a domain one owner holds, as in "*.example.com"'
       )
+      break
+    case 'wildcard-over-address':
+      reject(`${field}: a wildcard host needs a domain after "*.", not the address ${describeValue(host.slice(2))}`)
+      break
+    case 'wildcard-over-single-label':
+      reject(`${field}: a wildcard host needs a domain of two or more labels after "*.", as in "*.example.com" -- got ${describeValue(host)}`)
       break
     case 'non-ascii':
       reject(`${field} has a non-ASCII host: ${describeValue(host)}`)
