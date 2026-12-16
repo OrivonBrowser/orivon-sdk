@@ -228,15 +228,24 @@ describe('what holds for Electron, as the shim keeps it', () => {
     expect([handle?.level, handle?.note]).toEqual(['different', expect.stringContaining('Does nothing')])
   }))
 
-  const view = where(/^- \*\*A `WebContentsView` is a page of its own/)
-  holds(`${view} a WebContentsView is a page of its own in a frame of the tab, which loads a page orivon.json lists, about:blank or a data: page that main scripts with executeJavaScript, and whose requests go out in the view's session through the shim's http or https, where the host needs the network permission (the shim's support.json row)`, shimSays('electron', 'WebContentsView', 'partial', [
-    'in a frame of the tab', 'a page `orivon.json` lists', '`about:blank`', 'a `data:` address of HTML', 'main scripts it with `executeJavaScript`',
+  const view = where(/^- \*\*A `WebContentsView` is a frame of the tab, not a page of its own/)
+  holds(`${view} a WebContentsView is a frame of the tab, not a page of its own, which loads a page orivon.json lists, about:blank or a data: page that main scripts with executeJavaScript, and whose requests go out in the view's session through the shim's http or https, where the host needs the network permission (the shim's support.json row)`, shimSays('electron', 'WebContentsView', 'partial', [
+    'A page in a frame of the tab, not a page of its own', 'a page `orivon.json` lists', '`about:blank`', 'a `data:` address of HTML', 'main scripts it with `executeJavaScript`',
     "through the shim's `http` or `https` in the view's session", 'the host needs the network permission'
   ]))
 
+  holds(`${view} a data: page has the Web3site's address and origin, whatever baseURLForDataURL says: it sets the page's <base> and the Origin its requests carry; those requests carry no Referer or Sec-Fetch-* header, and of webPreferences the view reads session, partition and webSecurity (the shim's support.json rows of WebContentsView and webContents.loadURL)`, withShim('support.json', () => {
+    const note = shimRowsOf('electron', 'WebContentsView')[0]?.note
+    for (const phrase of [
+      "A written page has the Web3site's address and origin", "`baseURLForDataURL` gives it only a `<base>` and the origin its requests are sent as",
+      'no `Referer`, `Sec-Fetch-*`, `Accept-Language` or client hints unless a hook adds them', 'Of `webPreferences` only `session`, `partition` and `webSecurity` are read'
+    ]) expect(note, phrase).toContain(phrase)
+    expect(shimRowsOf('electron.webContents', 'loadURL')[0]?.note).toContain("Of the options only `baseURLForDataURL` is read, for a `data:` address: it is the written page's `<base>` and the origin its requests are sent as, never the page's own origin or address, which are the Web3site's")
+  }))
+
   holds(`${view} the view is drawn over the tab while it is in the first window's contentView, and a page of another site is refused with an error that names it (the shim's support.json rows of WebContentsView and BrowserWindow.contentView)`, withShim('support.json', () => {
     expect(shimRowsOf('electron', 'WebContentsView')[0]?.note).toContain('A page of another site is refused with an error that names it')
-    expect(shimRowsOf('electron', 'WebContentsView')[0]?.report).toContain('another site is refused')
+    expect(shimRowsOf('electron', 'WebContentsView')[0]?.report).toBe("a frame of the tab; a data: page has the tab's address")
     const contentView = shimRowsOf('electron.BrowserWindow', 'contentView')[0]
     expect([contentView?.level, contentView?.note]).toEqual(['partial', expect.stringContaining("drawn over the tab's page")])
     expect(contentView?.note).toContain("first window's `contentView`")
@@ -272,9 +281,10 @@ describe('what holds for Electron, as the shim keeps it', () => {
   }))
 
   const chrome = where(/^- \*\*Servers still see Chrome/)
-  holds(`${chrome} the User-Agent the browser sends carries no Electron token, and setUserAgent changes it only for the requests the session sends itself: its fetch to another site and each request of a window in it without web security (the shim's support.json rows of session.setUserAgent and webContents.getUserAgent)`, withShim('support.json', () => {
+  holds(`${chrome} the User-Agent the browser sends carries no Electron token, and setUserAgent changes it only for the requests the session sends itself: its fetch to another site and each request of a window in it without web security and of a view's about:blank or data: page in it (the shim's support.json rows of session.setUserAgent and webContents.getUserAgent)`, withShim('support.json', () => {
     const set = shimRowsOf('electron.session', 'setUserAgent')[0]
     expect(set?.note).toContain("A request the shim sends in the session (its `fetch` to another origin, the page of a window in it without web security) carries the one `setUserAgent` was given; before it, and on every other request, the browser's own leaves")
+    expect(set?.note).toContain("A view's `about:blank` or `data:` page in it is among those requests, to any origin but the one its `location` reads")
     expect(shimRowsOf('electron.webContents', 'getUserAgent')[0]?.note).toContain("requests leave with the browser's own user agent")
     expect(shimRowsOf('electron.net', 'fetch')[0]?.note).toContain('the user agent `setUserAgent` gave, if any')
   }))

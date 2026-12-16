@@ -6,10 +6,10 @@ import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, vi } from 'vitest'
 import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows, schemaIssues, shimSupport, sourceOf, tableFromData, withShim } from './docs-pages-checks.ts'
-import { electronSite, freetubeConfig, freetubeProject } from './docs-pages-fixtures.ts'
+import { electronSite, freetubeConfig, freetubeProject, freetubeRenderer } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
 import { IPC_BUS, expectIpcCopy, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
-import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, holds, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, whileServing, writeFolder } from './docs-pages-support.ts'
+import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, fails, holds, manifestOf, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, whileServing, writeFolder } from './docs-pages-support.ts'
 import { FIXTURES } from './support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { detect } from '../src/detect/index.ts'
@@ -25,6 +25,12 @@ const where = (needle: RegExp): string => lineOf('port-an-app', needle)
 const fence = (lang: string, first: string) => {
   const found = page.fences.find((candidate) => candidate.lang === lang && candidate.body.startsWith(first))
   if (found === undefined) throw new Error(`port-an-app.mdx has no ${lang} block that starts ${first}`)
+  return found
+}
+/** The first block of `lang` that has `text` in it: the page has more than one block of an `orivon.json`, and a row names the one it holds by what it says. */
+const fenceWith = (lang: string, text: string) => {
+  const found = page.fences.find((candidate) => candidate.lang === lang && candidate.body.includes(text))
+  if (found === undefined) throw new Error(`port-an-app.mdx has no ${lang} block with ${text} in it`)
   return found
 }
 const tableOf = (header: string) => {
@@ -302,7 +308,7 @@ describe('apps with more parts', () => {
 })
 
 describe('permissions', () => {
-  const block = fence('json', '{\n  "capabilities"')
+  const block = fenceWith('json', '"*:443"')
 
   holds(`${at(page.headings.find((heading) => heading.text === 'Permissions') ?? block)} detection reads the main process and the preload as well as the page`, async () => {
     const use = (_file: string, host: string): string => `import net from 'node:net'\nnet.connect(6667, '${host}')\n`
@@ -322,12 +328,30 @@ describe('permissions', () => {
 })
 
 describe('permissions, the hosts a server answers with', () => {
-  const block = fence('json', '{\n  "capabilities"')
+  const block = fenceWith('json', '"*:443"')
 
   holds(`${where(/^The hosts a server answers with/)} the hosts a server answers with are added to orivon.json by hand, and a sub-domain wildcard is one the manifest holds as written, the manifest schema accepts and start and build take without a problem`, () => {
     const made = composed({ ...electronSite(), 'orivon.json': block.body.replace('*:443', '*.example.com:443') })
     expect(problems(made.problems)).toEqual([])
     expect(made.manifest.capabilities).toMatchObject({ net: { https: { connect: ['*.example.com:443'] } } })
+    expect(schemaIssues(made.manifest as unknown as Record<string, unknown>)).toEqual([])
+  })
+
+  const hosts = where(/^FreeTube's thumbnails come from/)
+  const freetube = fenceWith('json', 'i.ytimg.com')
+  /** FreeTube's `orivon.json`: the `electron` keys `init` writes, and the capabilities of `extra`. */
+  const freetubeFile = (extra: unknown): string => JSON.stringify({ ...JSON.parse(fence('json', '{\n  "electron"').body) as object, ...extra as object })
+
+  holds(`${hosts} FreeTube's block lists the two hosts YouTube's answers name, and the manifest holds them with the three its code writes, which the sentence names: the block loads and the manifest schema accepts it`, async () => {
+    const made = await manifestOf({ ...freetubeRenderer(), 'orivon.json': freetubeFile(JSON.parse(freetube.body)) })
+    expect(problems(made.problems)).toEqual([])
+    const connect = (made.manifest.capabilities as { net: { https: { connect: string[] } } }).net.https.connect
+    expect(connect.slice(0, 2)).toEqual(['i.ytimg.com:443', 'yt3.ggpht.com:443'])
+    const detected = connect.slice(2).sort()
+    expect(detected).toEqual(['api.github.com:443', 'api.invidious.io:443', 'www.youtube.com:443'])
+    expect(JSON.parse(freetube.body)).toEqual({ capabilities: { net: { https: { connect: ['i.ytimg.com:443', 'yt3.ggpht.com:443'] } } } })
+    const sentence = sourceOf('port-an-app').split('\n').find((line) => line.startsWith("FreeTube's thumbnails come from")) ?? ''
+    for (const host of [...connect.slice(0, 2), ...detected]) expect(sentence, host).toContain(`\`${host.replace(/:443$/, '')}\``)
     expect(schemaIssues(made.manifest as unknown as Record<string, unknown>)).toEqual([])
   })
 })
@@ -525,7 +549,25 @@ describe('what an app with more parts is given', () => {
     expect(shimRowsOf('electron.ipcRenderer', 'send')[0]?.note).toContain('Their arguments are copied as Electron\'s IPC copies them, in the tab as in a hidden window')
   }))
 
-  holds(`${where(/^An app with more parts names them in three more keys of `electron`/)} FreeTube needs files for the script its PO token runs in a WebContentsView: the table's WebContentsView row is a page of its own that a data: page scripts`, shimSays('electron', 'WebContentsView', 'partial', ['a `data:` address of HTML, written into the frame so main scripts it with `executeJavaScript`']))
+  holds(`${where(/^An app with more parts names them in three more keys of `electron`/)} FreeTube needs files for the script its PO token runs in a WebContentsView: the table's WebContentsView row is a frame of the tab that a data: page scripts`, shimSays('electron', 'WebContentsView', 'partial', ['a `data:` address of HTML, written into the frame so main scripts it with `executeJavaScript`']))
+
+  const videos = where(/^FreeTube searches and shows its thumbnails in Orivon, and its videos do not play/)
+  holds(`${videos} the page of FreeTube's WebContentsView is, in Orivon, a frame of the tab at the Web3site's address, and baseURLForDataURL gives it only a base and the origin its requests are sent as (the shim's support.json row of WebContentsView)`, shimSays('electron', 'WebContentsView', 'partial', [
+    'A page in a frame of the tab, not a page of its own', "A written page has the Web3site's address and origin", "`baseURLForDataURL` gives it only a `<base>` and the origin its requests are sent as",
+    'a `data:` address of HTML, written into the frame so main scripts it with `executeJavaScript`', "A request carries `Origin` as the page's origin in Electron"
+  ]))
+
+  holds(`${videos} the permissions the page says change nothing, *.googlevideo.com:443 and www.google.com:443, are ones a manifest declares: it holds them as written beside FreeTube's others, and the manifest schema accepts them`, async () => {
+    const connect = ['i.ytimg.com:443', 'yt3.ggpht.com:443', '*.googlevideo.com:443', 'www.google.com:443']
+    const made = await manifestOf({ ...freetubeRenderer(), 'orivon.json': JSON.stringify({ ...JSON.parse(fence('json', '{\n  "electron"').body) as object, capabilities: { net: { https: { connect } } } }) })
+    expect(problems(made.problems)).toEqual([])
+    const held = (made.manifest.capabilities as { net: { https: { connect: string[] } } }).net.https.connect
+    expect(held.slice(0, 4)).toEqual(connect)
+    expect(held.slice(4).sort()).toEqual(['api.github.com:443', 'api.invidious.io:443', 'www.youtube.com:443'])
+    expect(schemaIssues(made.manifest as unknown as Record<string, unknown>)).toEqual([])
+    const sentence = sourceOf('port-an-app').split('\n').find((line) => line.startsWith('No permission in `orivon.json` changes it')) ?? ''
+    for (const host of ['*.googlevideo.com:443', 'www.google.com:443']) expect(sentence, host).toContain(`\`${host}\``)
+  })
 })
 
 describe('the sections the page links to', () => {

@@ -125,6 +125,20 @@ export function freetubeConfig (): Record<string, string> {
   }
 }
 
+/** FreeTube's repository with a built page, `dist/renderer.js`, that writes the three hosts its code reaches: the page's own searches, its release check and its list of Invidious instances. */
+export function freetubeRenderer (): Record<string, string> {
+  return {
+    ...freetubeConfig(),
+    'dist/index.html': '<!doctype html>\n<html><body><script src="./renderer.js"></script></body></html>\n',
+    'dist/renderer.js': [
+      "fetch('https://www.youtube.com/youtubei/v1/search', { method: 'POST' })",
+      "fetch('https://api.github.com/repos/freetubeapp/freetube/releases')",
+      "fetch('https://api.invidious.io/instances.json')",
+      ''
+    ].join('\n')
+  }
+}
+
 /** The files of FreeTube's repository that hold the five calls of the port page's report, on the lines the page names. */
 export function freetubeCalls (): Record<string, string> {
   return {
