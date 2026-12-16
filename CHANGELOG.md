@@ -8,6 +8,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the Web3sites page's sentence that a wildcard never reaches a reserved port: one new row (a server the code connects to
+  on one stays in the manifest beside `*:*`, a range or a `*.` host, and a pattern that writes the port or names the host and the port is what reaches
+  it). 366 rows before, 367 after, none expected to fail.
 - The sync records the ports a network pattern reaches only when it writes the port as one number, whatever its host (the twenty-eighth recorded
   source, `src/broker/policy/reserved-ports.ts`): mail, DNS, remote access and IRC, the ten ports `23`, `25`, `53`, `139`, `445`, `465`, `587`,
   `3389`, `6667` and `6697`. It is read into `reservedPorts` of each compat entry, and the sync stops when the list changes shape or when either
