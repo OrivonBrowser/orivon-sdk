@@ -116,9 +116,22 @@ describe('the Permissions block', () => {
       'net.tcp.listen.local 8000-8100 orivon.json:5',
       'protocols magnet orivon.json:7',
       'net.https.connect api.example.com:8443 src/App.tsx:6',
-      'net.tcp.listen.local 49152-65535 src/App.tsx:10',
       'protocols ipfs src/App.tsx:12'
     ])
+  })
+
+  it('prints the ports a file writes for a listen or a bind of port 0, and no free range beside them, and the detected free range where the file writes no port there', () => {
+    const FREE = '49152-65535'
+    const found = detection({ net: { tcp: { listen: { local: [FREE], network: [FREE] } }, udp: { bind: { local: [FREE] } } } }, [
+      row('net.tcp.listen.local', FREE, 4), row('net.tcp.listen.network', FREE, 5), row('net.udp.bind.local', FREE, 6)
+    ])
+    const file = '{\n  "capabilities": {\n    "net": {\n      "tcp": { "listen": { "local": ["9100-9110"], "network": [] } },\n      "udp": { "bind": { "local": ["9200"] } }\n    }\n  }\n}\n'
+    expect(placed(projectOf({ 'orivon.json': file }), found)).toEqual([
+      'net.tcp.listen.local 9100-9110 orivon.json:4',
+      'net.udp.bind.local 9200 orivon.json:5',
+      `net.tcp.listen.network ${FREE} src/App.tsx:5`
+    ])
+    expect(placed(projectOf({ 'orivon.json': '{ "detectPermissions": false, "capabilities": { "net": { "tcp": { "listen": { "local": ["9100"] } } } } }\n' }), found)).toEqual(['net.tcp.listen.local 9100 orivon.json:1'])
   })
 
   it('keeps detection\'s rows beside the file\'s in an object both write, each at its own line', () => {

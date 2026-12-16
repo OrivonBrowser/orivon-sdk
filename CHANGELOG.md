@@ -8,6 +8,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the Web3sites page's sentence that Orivon picks a port 0 inside the ranges you declare (two rows: code that listens and binds on
+  port 0, on this device and on every interface, beside a list under `net.tcp.listen` and `net.udp.bind` gives a manifest of the file's ports and no
+  free range; the free range `49152-65535` is held where the file writes no port there, an empty list included) and the Frameworks page's module-level server,
+  whose block now accepts its own hot update so that Vite runs its `dispose` (one row: Vite's module graph holds `src/server.ts` as self-accepting, and does
+  not for the block without its `accept` line). 405 rows before, 408 after, none expected to fail. The pages the suite reads are synced from the docs checkout
+  again, with the Frameworks page's `accept` line.
+
 - The conformance suite holds the sentence of Orivon functions about `orivon.askCrypto` against the contract synced from Orivon at 9c7675f1f: it answers the
   crypto standards the browser has an integration for, whichever account the person has connected and when none is. 405 rows, one expected to fail.
 - The conformance suite holds nine more rows for the sentences of the Build pages that said more than the code does and now say what it does: a Node module that
@@ -679,6 +686,13 @@ All notable changes to this repository are recorded here. The format follows
   not code as one `build` leaves; `docs/site-policy.md` has a row for it under what `build` leaves, and says so.
 
 ### Changed
+
+- A listen or a bind of port 0 is covered by any port or range the file's list holds, under `net.tcp.listen.local`, `net.tcp.listen.network`,
+  `net.udp.bind.local` and `net.udp.bind.network`: the free range detection declares for it (`49152-65535`) is no longer added beside a list that writes a
+  port or a range, so the manifest holds what the file writes there and Orivon picks the port inside it. With `"local": ["9100-9110"]` a server on port 0 got a
+  port of `49152-65535` and none inside the range, as detection's entry stayed beside the file's. A list that holds no port (`[]`) still gets the free range,
+  and with `detectPermissions` false a port 0 beside such a list is the warning that names its line. The Permissions block prints the file's rows and no free
+  range beside them. `docs/site-start.md` says so.
 
 - `check` reads a `*` host and a `*.example.com` host as Orivon does: they never reach this computer or an address that is no public one. A page that loads an
   image, a video or a font from `localhost`, a name under it, `127.0.0.1`, `[::1]`, `192.168.1.5`, `10.0.0.1`, `169.254.169.254` or any other loopback, private,
@@ -1834,6 +1848,7 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 1bc056010
 - Synced the documentation pages the conformance tests read from the docs checkout at 4cd51a497
 - Synced from Orivon at 9c7675f1f (no release)
+- Synced the documentation pages the conformance tests read from the docs checkout at 8c0c10392
 - The conformance suite's row for a picked path on `docs/build/web3sites.mdx` holds the sentence as the page says it now: most of the synchronous `fs` calls on the
   path `showOpenDialog` answers throw `ENOSYS`, and `existsSync` answers. It reads the note of `showOpenDialog` in the shim's table and in the table the page
   shows, and the shim's source for the refusal that comes before any wire and for the two calls that answer from the table of picks, `existsSync` and

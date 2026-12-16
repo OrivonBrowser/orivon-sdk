@@ -125,10 +125,10 @@ describe('the capabilities', () => {
   })
 
   it('add a detected port a written port or range does not hold whole, and no other', () => {
-    const detected = detection({ net: { tcp: { listen: { local: ['8080', '49152-65535'], network: ['6881'] } }, udp: { bind: { network: ['6771', '49152-65535'] } } } })
-    const written = { capabilities: { net: { tcp: { listen: { local: ['8000-8100', '3000'] } }, udp: { bind: { network: ['1024-65535'] } } } } }
+    const detected = detection({ net: { tcp: { listen: { local: ['8080', '9000'], network: ['6881'] } }, udp: { bind: { network: ['6771', '65000'] } } } })
+    const written = { capabilities: { net: { tcp: { listen: { local: ['8000-8100', '3000'] } }, udp: { bind: { network: ['1024-6771'] } } } } }
     expect(composeManifest(projectOf(written), detected).manifest.capabilities).toEqual({
-      net: { tcp: { listen: { local: ['8000-8100', '3000', '49152-65535'], network: ['6881'] } }, udp: { bind: { network: ['1024-65535'] } } }
+      net: { tcp: { listen: { local: ['8000-8100', '3000', '9000'], network: ['6881'] } }, udp: { bind: { network: ['1024-6771', '65000'] } } }
     })
   })
 
@@ -165,7 +165,7 @@ describe('the capabilities', () => {
     expect(composeManifest(projectOf({}), detected).problems).toEqual([])
   })
 
-  it('hold a range detection declares, for a port Orivon picks, once a range written in orivon.json holds it whole, and else add it', () => {
+  it('hold a range detection declares, for a port Orivon picks, only where the file writes no port or range there, and no other port with it where it writes one', () => {
     const detected = detection({ net: { udp: { bind: { network: ['49152-65535'] } } } }, [row('net.udp.bind.network', '49152-65535', 9)])
     const held = (written: string[]): unknown => {
       const { manifest, problems } = composeManifest(projectOf({ capabilities: { net: { udp: { bind: { network: written } } } } }), detected)
@@ -174,10 +174,34 @@ describe('the capabilities', () => {
     }
     expect(held(['6771', '1024-65535'])).toEqual(['6771', '1024-65535'])
     expect(held(['49152-65535'])).toEqual(['49152-65535'])
-    expect(held(['50000-65535'])).toEqual(['50000-65535', '49152-65535'])
+    expect(held(['50000-65535'])).toEqual(['50000-65535'])
+    expect(held(['9100'])).toEqual(['9100'])
+    expect(held([])).toEqual(['49152-65535'])
     const off = (written: string[]): string[] => composeManifest(projectOf({ detectPermissions: false, capabilities: { net: { udp: { bind: { network: written } } } } }), detected).problems.map((found) => found.file)
     expect(off(['6771', '1024-65535'])).toEqual([])
-    expect(off(['50000-65535'])).toEqual(['src/App.tsx:9'])
+    expect(off(['50000-65535'])).toEqual([])
+    expect(off([])).toEqual(['src/App.tsx:9'])
+  })
+
+  it('give a listen or a bind of port 0 the ports the file writes for it, under local and under network, for a server and a socket, and the free range only where the file writes none', () => {
+    const FREE = '49152-65535'
+    const free = (permission: string, line: number): PermissionRow => row(permission, FREE, line)
+    const detected = detection(
+      { net: { tcp: { listen: { local: [FREE], network: [FREE] } }, udp: { bind: { local: [FREE], network: [FREE] } } } },
+      [free('net.tcp.listen.local', 4), free('net.tcp.listen.network', 5), free('net.udp.bind.local', 6), free('net.udp.bind.network', 7)]
+    )
+    const listing = { local: ['9100-9110'], network: ['9200'] }
+    const written = { capabilities: { net: { tcp: { listen: listing }, udp: { bind: listing } } } }
+    const { manifest, problems } = composeManifest(projectOf(written), detected)
+    expect(manifest.capabilities).toEqual(written.capabilities)
+    expect(problems).toEqual([])
+    expect(composeManifest(projectOf({ ...written, detectPermissions: false }), detected).problems).toEqual([])
+    const empty = { local: [], network: ['9200'] }
+    expect(composeManifest(projectOf({ capabilities: { net: { tcp: { listen: empty }, udp: { bind: empty } } } }), detected).manifest.capabilities).toEqual({
+      net: { tcp: { listen: { local: [FREE], network: ['9200'] } }, udp: { bind: { local: [FREE], network: ['9200'] } } }
+    })
+    expect(composeManifest(projectOf({ detectPermissions: false, capabilities: { net: { tcp: { listen: empty }, udp: { bind: empty } } } }), detected).problems.map((found) => found.file)).toEqual(['src/App.tsx:4', 'src/App.tsx:6'])
+    expect(composeManifest(projectOf({ capabilities: { net: { tcp: { listen: { local: ['not a port'] } } } } }), detected).manifest.capabilities).toMatchObject({ net: { tcp: { listen: { local: ['not a port', FREE] } } } })
   })
 
   it('must hold fs for an Electron app, whose main process starts only once it may keep files: left out, that is a problem and no warning', () => {
