@@ -152,6 +152,16 @@ In Orivon, a listen, a bind or a connect your permissions do not cover fails wit
 
 Every port declares `fs`: the main process starts only once the Web3site may keep files. Where no line of the app asks for it, the permissions `start` and `build` print show it at the `electron` block of `orivon.json`.
 
+FreeTube's thumbnails come from `i.ytimg.com` and its channel pictures from `yt3.ggpht.com`, hosts YouTube's answers name, so `build` cannot see them. Its `orivon.json` lists them, and detection adds the three its code writes: `www.youtube.com`, `api.github.com` and `api.invidious.io`:
+
+```json title="orivon.json"
+{
+  "capabilities": {
+    "net": { "https": { "connect": ["i.ytimg.com:443", "yt3.ggpht.com:443"] } }
+  }
+}
+```
+
 An app that lets the person choose the server it loads videos from, so that address is not in the code:
 
 ```json title="orivon.json"
@@ -191,6 +201,12 @@ The plain copies of main, the preload and the processes are left out of the site
 A file listed in `files` stays beside its packed copy  
 A page of the folder that `page` does not list is a file of the site and runs without the main process: its scripts carry the Node modules they load  
 A later window that loads one throws an error that names it
+
+FreeTube searches and shows its thumbnails in Orivon, and its videos do not play  
+Its main process makes YouTube's PO token in a `WebContentsView` whose page, in Electron, has YouTube's address  
+In Orivon that page is [a frame of the tab, at the Web3site's address](./supported-functions#what-holds-for-electron)  
+YouTube answers without a token, and the video page shows `Could not get integrity token`  
+No permission in `orivon.json` changes it, `*.googlevideo.com:443` and `www.google.com:443` included
 
 ## What stays behind
 

@@ -8,6 +8,15 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the new sentences of Port an app about FreeTube: its `orivon.json` lists the two hosts YouTube's answers name
+  (`i.ytimg.com`, `yt3.ggpht.com`) and the manifest holds them with the three its code writes (`www.youtube.com`, `api.github.com`,
+  `api.invidious.io`), which the sentence names; the page of its `WebContentsView` is, in Orivon, a frame of the tab at the Web3site's address
+  (the shim's `support.json` row says so); and `*.googlevideo.com:443` and `www.google.com:443`, which the page says change nothing, are
+  permissions a manifest declares. The Supported functions page's `WebContentsView` sentence is a frame of the tab, not a page of its own: its row
+  and its report-line row are re-pinned to the shim's new rows, one row is new (a `data:` page has the Web3site's address and origin, what
+  `baseURLForDataURL` sets and which `webPreferences` are read), and the `setUserAgent` row names a view's page. 366 rows before, 370 after,
+  none expected to fail. The pages the suite reads are synced from the docs checkout again, with the support table's `shell.trashItem` row.
+
 - The conformance suite holds the new sentences of the Web3sites page about a list in `orivon.json`: a list in the file adds to what is detected
   (and a host or a port the list already covers is not added twice), any other value of the file wins, and a list never removes what detection
   finds, which `detectPermissions` false does. Two new rows (the covered host and port; the list that removes nothing, and the file alone with
@@ -1782,3 +1791,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 4397c6e2f
 - Synced from Orivon at 88b232287 (no release)
 - Synced the documentation pages the conformance tests read from the docs checkout at 507015e99
+- Synced the documentation pages the conformance tests read from the docs checkout at 1bc056010
