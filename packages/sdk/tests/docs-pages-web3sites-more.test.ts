@@ -1,20 +1,23 @@
 // More rows of docs/build/web3sites.mdx, which its own test file has no room for (a test file stays under 800 lines): what a wildcard
 // never reaches, the questions `init` asks, the type of the `electron` import in a project set up by hand, and that detection reads
-// the code and never runs it. Each row finds its sentence by its text, as the others do.
+// the code and never runs it, the modules a component cannot import, the paths the person picked, and the addresses the `fetch` permission
+// reads. Each row finds its sentence by its text, as the others do.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
-import { lineOf } from './docs-pages-checks.ts'
+import { contractProse, lineOf, shimSupport, withShim } from './docs-pages-checks.ts'
 import { insideLeftOut } from './docs-pages-hosts.ts'
 import { initAnswered } from './docs-pages-init.ts'
-import { withShimSource } from './docs-pages-shim.ts'
-import { detected, fails, holds, manifestOf, plainSite, runCli, templateDir, treeOf, writeFolder } from './docs-pages-support.ts'
+import { shimFile, shimRowsOf, withShimSource } from './docs-pages-shim.ts'
+import { SYNCED_DOCS, detected, fails, holds, manifestOf, pageOf, plainSite, runCli, templateDir, treeOf, writeFolder } from './docs-pages-support.ts'
 import * as words from '../src/words.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
+const page = await pageOf('web3sites')
 /** `web3sites.mdx:<line>` of the line that matches `needle`. */
 const where = (needle: RegExp): string => lineOf('web3sites', needle)
 
@@ -136,6 +139,48 @@ describe('where a server listens', () => {
     expect(await openAtScope(async (scope) => scope, 'network')).toBe('network')
     await expect(openAtScope(async () => { throw denied() }, 'local')).rejects.toMatchObject({ code: 'denied' })
   }))
+})
+
+describe('a Node module that is missing whole', () => {
+  const imports = where(/can import a Node module directly: `fs`, `net`, `http`, `child_process`\. The few that/)
+
+  holds(`${imports} the Node modules Supported functions lists as missing whole fail the build where a component imports one, naming it: the sentence links that list, the list is the shim's own, and a page that imports every one of them stops build with exit 1`, withShim('support.json', async () => {
+    expect(page.links.some((link) => link.target === './supported-functions' && link.line === Number(imports.split(':')[1])), 'the sentence links the list').toBe(true)
+    const listed = (await import(pathToFileURL(join(SYNCED_DOCS, 'src/components/NodeSupport/data.js')).href) as { MISSING_MODULES: string[] }).MISSING_MODULES
+    expect(listed.length).toBeGreaterThan(0)
+    expect(listed).toEqual(shimSupport().missing.node)
+    const built = await runCli(writeFolder(plainSite(listed.map((name) => `import ${JSON.stringify(name)}\n`).join(''))), ['build'])
+    expect(built.code, built.text).toBe(1)
+    for (const name of listed) expect(built.text, name).toContain(words.adaptersUnmapped(name))
+  }))
+})
+
+describe('a path the person picked', () => {
+  const picked = where(/^`showOpenDialog` opens Orivon's file picker\./)
+  const PATHS = 'src/shim/fs/paths.ts'
+
+  // The shim's `fs` imports its own files by `.js` names, which Node cannot load from the TypeScript, so this row reads the file that decides: the shim's
+  // `src/shim/fs/tests/picked.test.ts` runs the calls (each synchronous call throws ENOSYS, `existsSync` answers).
+  holds(`${picked} the asynchronous fs calls read and write the stand-in path the picker answers, and a synchronous call on it throws ENOSYS (existsSync answers): the shim's table says fs reads and writes the stand-in, and its fs refuses a picked path in a synchronous call with ENOSYS and says the asynchronous calls serve it`, withShim('support.json', (context) => {
+    const [dialog] = shimRowsOf('electron.dialog', 'showOpenDialog')
+    expect(dialog?.level).toBe('partial')
+    expect(dialog?.note).toContain('The paths it answers are stand-ins (`/orivon/picked/...`) that `fs` reads and writes')
+    if (!existsSync(shimFile(PATHS))) context.skip(`the shim at ${shimFile('')} has no ${PATHS}: set ORIVON_SHIM_ROOT to a checkout of the shim that has it`)
+    const source = readFileSync(shimFile(PATHS), 'utf8')
+    expect(source).toMatch(/export function pickedSyncError[\s\S]*?fsError\('ENOSYS',[\s\S]*?served by the asynchronous fs calls only/)
+    expect(source).toMatch(/if \(resolvePickedPath\(text\) !== undefined\) throw pickedSyncError\(syscall, text\)/)
+  }))
+})
+
+describe('the addresses the fetch permission reads', () => {
+  const permission = where(/^\| `fetch` \| `\{\}` \| Any public address the browser can open/)
+  const text = contractProse('fetch.ts')
+
+  holds(`${permission} the fetch permission reads a public address: orivon.fetch never reaches this computer or the person's local network by any spelling or name, and refuses an address with a user name or password and, on a name the built-in engine decides, a port other than the scheme's own (the contract of orivon.fetch)`, () => {
+    expect(text).toContain("What it never reaches: this computer and the person's local network, by any spelling or by any name that resolves there.")
+    expect(text).toContain("credentials in the address; a written `localhost` or an address literal that is not public; on a name the built-in engine decides, a port other than the scheme's default")
+    expect(text).toContain('a name that resolves to nothing or to an address inside')
+  })
 })
 
 describe('a port 0', () => {

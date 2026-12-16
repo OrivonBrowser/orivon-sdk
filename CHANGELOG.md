@@ -8,6 +8,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the sentence of Orivon functions about `orivon.askCrypto` against the contract synced from Orivon at 9c7675f1f: it answers the
+  crypto standards the browser has an integration for, whichever account the person has connected and when none is. 405 rows, one expected to fail.
+- The conformance suite holds nine more rows for the sentences of the Build pages that said more than the code does and now say what it does: a Node module that
+  Supported functions lists as missing whole fails the build; the asynchronous `fs` calls read and write a path the person picked, and the synchronous ones throw
+  `ENOSYS`; `orivon.fetch` and the `fetch` permission read public addresses only (this computer, the local network, an address with a user name or password and a
+  port other than the scheme's own are refused, as the contract of `orivon.fetch` says); and what Unsupported and Different mean, in the report's list of levels and
+  in the table's legend. The row of `askCrypto` that held an older sentence of the contract left with that sentence. 396 rows before, 404 after, one expected to
+  fail. Nothing under `src/` or `templates/` changed.
 - The conformance suite holds twenty-five more sentences of the five Build pages that no row held, each against the SDK, a contract or the shim: a wildcard in
   a network pattern never reaches this computer or a private address (a server the code connects to there stays beside `*:*`, a range or a `*.` host; the
   `check` half is a row that expects to fail, since `check` takes a `*` host for any address); the questions `init` asks and what answers them with no terminal; the
@@ -1831,3 +1839,5 @@ All notable changes to this repository are recorded here. The format follows
 - Synced from Orivon at 88b232287 (no release)
 - Synced the documentation pages the conformance tests read from the docs checkout at 507015e99
 - Synced the documentation pages the conformance tests read from the docs checkout at 1bc056010
+- Synced the documentation pages the conformance tests read from the docs checkout at 4cd51a497
+- Synced from Orivon at 9c7675f1f (no release)

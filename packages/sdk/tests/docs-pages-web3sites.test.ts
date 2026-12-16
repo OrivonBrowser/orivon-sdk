@@ -493,7 +493,7 @@ describe('preview', () => {
 })
 
 describe('Node in your components', () => {
-  const line = where(/can import any Node module directly: `fs`, `net`, `http`, `child_process`/)
+  const line = where(/can import a Node module directly: `fs`, `net`, `http`, `child_process`/)
   const IMPORTS = "import fs from 'node:fs'\nimport net from 'node:net'\nimport http from 'node:http'\nimport { spawn } from 'node:child_process'"
   const USES = "  fs.existsSync('note.txt')\n  net.connect(6667, 'irc.libera.chat')\n  http.createServer(() => undefined).listen(8080, '127.0.0.1')\n  spawn('convert', ['in.png', 'out.webp'])"
   const COMPONENTS: Readonly<Record<string, { file: string, text: string }>> = {

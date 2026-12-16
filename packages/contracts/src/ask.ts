@@ -1,6 +1,6 @@
 // Transcribed from docs/architecture/capability-api.md's "orivon.askCrypto, orivon.askAddress and orivon.askAddresses" section.
 //
-// ask.ts - Asking the person which cryptocurrencies their wallet speaks, and for the addresses they share with a site
+// ask.ts - Asking the person which cryptocurrencies this browser has an integration for, and for the addresses they share with a site
 // (ADR-TBD-five-orivon-members-answer-through-the-grants-a-site-already-asks-for)
 //
 // Held in its own file so capability-api.ts stays under the source-size
@@ -25,9 +25,12 @@ export interface SharedAddress {
 }
 
 /**
- * `orivon.askCrypto`: the codes of the crypto standards this browser's wallet
- * speaks for the account the person has connected (`'BTC_0_1'`, `'ETH_0_1'`).
- * The array is the page's own copy.
+ * `orivon.askCrypto`: the codes of the cryptocurrencies this browser has an
+ * integration for (`'BTC_0_1'`, `'ETH_0_1'`): each Crypto integration whose row
+ * is on, once, at most 64. The list is the browser's, never an account's: it
+ * is the same whichever account the person has connected, and when none is.
+ * A private window lists the cryptocurrencies whose rows run in that window,
+ * and looks at no account there either. The array is the page's own copy.
  *
  * The first call from a site asks the person, because the answer can tell
  * them apart from other people: the question is the one `orivon.use` draws

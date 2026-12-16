@@ -214,6 +214,23 @@ describe('what the contracts say of the reads and the questions', () => {
     expect(fetchText).toContain('which schemes exist is decided by the integrations the person has, never by a list here')
   })
 
+  const NEVER = "What it never reaches: this computer and the person's local network, by any spelling or by any name that resolves there."
+  const INVALID = "credentials in the address; a written `localhost` or an address literal that is not public; on a name the built-in engine decides, a port other than the scheme's default"
+
+  holds(`${where(/^\| \[`orivon\.fetch\(url\)`\]\(#fetch\) \| Loads any public address the browser can open/)} and ${where(/^Loads any public address through the browser/)} fetch loads any public address: it never reaches this computer or the person's local network, by any spelling or by any name that resolves there (the contract of orivon.fetch)`, () => {
+    expect(fetchText).toContain(NEVER)
+  })
+
+  holds(`${where(/^You do not need to care whether the address is a `.eth` name/)} an address loads when it is public and opens in the person's browser: one on this computer or the local network does not (the contract of orivon.fetch)`, () => {
+    expect(fetchText).toContain(NEVER)
+    expect(fetchText).toContain('a name that resolves to nothing or to an address inside')
+  })
+
+  holds(`${where(/^- \*\*It reads public addresses only\.\*\*/)} an address on this computer or the local network rejects invalid when it is written so (localhost, an address literal that is not public) and unavailable when a name or a redirect leads there; an address with a user name or password, and one on a name the built-in engine decides with a port other than the scheme's default, reject invalid (the contract of orivon.fetch)`, () => {
+    expect(fetchText).toContain(INVALID)
+    expect(fetchText).toContain('a name that resolves to nothing or to an address inside, and every refusal of the fences above')
+  })
+
   holds(`${where(/^- \*\*It follows the person's settings\.\*\*/)} a name written with no scheme goes where a tab typing the same text would go, by the person's Name resolution priority: a name an integration answers is read through it (the contract of orivon.fetch)`, () => {
     expect(fetchText).toContain("A domain written without one is decided the way the address bar decides it, by the person's Name resolution priority")
     expect(fetchText).toContain('the read goes where a tab typing the same text would go, so a name an integration answers is read through it, and a name the built-in engine answers is read there')
@@ -225,8 +242,9 @@ describe('what the contracts say of the reads and the questions', () => {
     expect(fetchText).toContain('False for an integration\'s own scheme and for any Web2 site, which nothing names a content address for')
   })
 
-  holds(`${where(/^Asks which crypto standards the person's browser supports with the wallet account connected/)} askCrypto answers the crypto standards the browser's wallet speaks for the account the person has connected (the contract of orivon.askCrypto)`, () => {
-    expect(askText).toContain("the codes of the crypto standards this browser's wallet speaks for the account the person has connected")
+  holds(`${where(/^Asks which crypto standards the person's browser has an integration switched on for/)} and ${where(/^\| \[`orivon\.askCrypto\(\)`\]\(#askcrypto\) \| Says which crypto standards the person's browser has an integration for/)} askCrypto answers the crypto standards the browser has an integration for, whichever account the person has connected and when none is: the list is the browser's, never an account's (the contract of orivon.askCrypto)`, () => {
+    expect(askText).toContain('the codes of the cryptocurrencies this browser has an integration for')
+    expect(askText).toContain("The list is the browser's, never an account's: it is the same whichever account the person has connected, and when none is.")
   })
 
   holds(`${where(/^It resolves `null` when the person declines, or has no account for any of those standards/)} an address the site was given is the same on every later visit, until the person changes what the site is given (the contract of a shared address)`, () => {
