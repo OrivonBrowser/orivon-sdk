@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
-import { contractProse, lineOf, shimSupport, withShim } from './docs-pages-checks.ts'
+import { contractProse, lineOf, shimSupport, supportData, withShim } from './docs-pages-checks.ts'
 import { insideLeftOut } from './docs-pages-hosts.ts'
 import { initAnswered } from './docs-pages-init.ts'
 import { shimFile, shimRowsOf, withShimSource } from './docs-pages-shim.ts'
@@ -156,19 +156,30 @@ describe('a Node module that is missing whole', () => {
 })
 
 describe('a path the person picked', () => {
-  const picked = where(/^`showOpenDialog` opens Orivon's file picker\./)
+  const picked = where(/^`showOpenDialog` opens Orivon's file picker\..*Most of the synchronous ones throw `ENOSYS`, and `existsSync` answers\./)
   const PATHS = 'src/shim/fs/paths.ts'
+  const SYNC = 'src/shim/fs/core-sync.ts'
+  const NOTE = ['that the asynchronous `fs` calls read and write', 'The synchronous ones throw `ENOSYS`, apart from `existsSync`', '`readlinkSync` of the picked path']
 
-  // The shim's `fs` imports its own files by `.js` names, which Node cannot load from the TypeScript, so this row reads the file that decides: the shim's
-  // `src/shim/fs/tests/picked.test.ts` runs the calls (each synchronous call throws ENOSYS, `existsSync` answers).
-  holds(`${picked} the asynchronous fs calls read and write the stand-in path the picker answers, and a synchronous call on it throws ENOSYS (existsSync answers): the shim's table says fs reads and writes the stand-in, and its fs refuses a picked path in a synchronous call with ENOSYS and says the asynchronous calls serve it`, withShim('support.json', (context) => {
+  // The shim's `fs` imports its own files by `.js` names, which Node cannot load from the TypeScript, so this row reads the files that decide: the shim's
+  // `src/shim/fs/tests/picked-support-note.test.ts` runs every synchronous call on a pick (each throws ENOSYS or names an `fs` member the shim lacks, but
+  // `existsSync` and `readlinkSync`, which answer).
+  holds(`${picked} the asynchronous fs calls read and write the stand-in path the picker answers, and most of the synchronous calls on it throw ENOSYS while existsSync answers: the shim's table and the table the page shows say so, every path-based synchronous call is refused before it reaches a wire, and existsSync and readlinkSync answer from the table of picks`, withShim('support.json', async (context) => {
     const [dialog] = shimRowsOf('electron.dialog', 'showOpenDialog')
     expect(dialog?.level).toBe('partial')
-    expect(dialog?.note).toContain('The paths it answers are stand-ins (`/orivon/picked/...`) that `fs` reads and writes')
-    if (!existsSync(shimFile(PATHS))) context.skip(`the shim at ${shimFile('')} has no ${PATHS}: set ORIVON_SHIM_ROOT to a checkout of the shim that has it`)
+    const shown = (await supportData()).electronModules.find((module) => module.name === 'electron.dialog')?.rows.find((row) => row.names.includes('showOpenDialog'))
+    for (const phrase of NOTE) {
+      expect(dialog?.note, `the shim's note says ${phrase}`).toContain(phrase)
+      expect(shown?.note, `the page's table says ${phrase}`).toContain(phrase)
+    }
+    if (!existsSync(shimFile(PATHS)) || !existsSync(shimFile(SYNC))) context.skip(`the shim at ${shimFile('')} has no ${PATHS} or ${SYNC}: set ORIVON_SHIM_ROOT to a checkout of the shim that has them`)
     const source = readFileSync(shimFile(PATHS), 'utf8')
     expect(source).toMatch(/export function pickedSyncError[\s\S]*?fsError\('ENOSYS',[\s\S]*?served by the asynchronous fs calls only/)
     expect(source).toMatch(/if \(resolvePickedPath\(text\) !== undefined\) throw pickedSyncError\(syscall, text\)/)
+    expect(source).toMatch(/export function confineSync[\s\S]*?const confined = toConfinedPath\(path, syscall\)/)
+    const sync = readFileSync(shimFile(SYNC), 'utf8')
+    expect(sync).toMatch(/export function existsSyncCore[\s\S]*?const pickedAnswer = pickedExistsSync\(path\)\s+if \(pickedAnswer !== undefined\) return pickedAnswer/)
+    expect(sync).toMatch(/export function doReadlinkSync[\s\S]*?const presence = pickedPresenceSync\(path\)\s+if \(presence === 'present'\) throw notALinkError\(text\)\s+if \(presence === 'absent'\) throw noSuchLinkError\(text\)/)
   }))
 })
 
