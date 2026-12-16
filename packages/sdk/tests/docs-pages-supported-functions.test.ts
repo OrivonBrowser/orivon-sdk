@@ -60,6 +60,15 @@ describe('the table of functions', () => {
     })
   }
 
+  holds(`${DATA} shell.trashItem is different: it deletes the file, or the folder with what it holds, for good, since a Web3site's files have no trash, and it reaches the site's own files only; the table, the shim's support.json and the report say so`, withShim('support.json', async () => {
+    expect(await pageLevelsOf('electron.shell.trashItem')).toEqual(['different'])
+    const note = shimRowsOf('electron.shell', 'trashItem')[0]
+    expect([note?.level, note?.report]).toEqual(['different', "deletes for good: the site's files have no trash"])
+    for (const phrase of ['Deletes the file, or the folder with what it holds, for good', 'nothing can be restored', "a path with nothing there, a path outside them, one the person picked and the site's own folder reject"]) expect(note?.note, phrase).toContain(phrase)
+    const lines = supportReport([use('electron', 'shell.trashItem')], await tableFromData())
+    expect(lines.some((line) => line.includes('≠ different') && line.includes('electron.shell.trashItem')), lines.join(' | ')).toBe(true)
+  }))
+
   holds(`${title} the report lists your own code in full and every function that does not work at all, and counts the rest of each package in one line: \`--full\` lists every function`, () => expectDefaultThenFull('ws: 4 functions work slightly differently'))
 })
 

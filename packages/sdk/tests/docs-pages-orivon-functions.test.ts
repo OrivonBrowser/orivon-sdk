@@ -205,6 +205,40 @@ describe('orivon.getStandards', () => {
   })
 })
 
+describe('what the contracts say of the reads and the questions', () => {
+  const fetchText = prose(contract('fetch.ts'))
+  const askText = prose(contract('ask.ts'))
+
+  holds(`${where(/^You do not need to care whether the address is a `.eth` name/)} an address on a scheme an installed integration serves, such as ipfs://, bzz:// or web3://, is one orivon.fetch reads, and the schemes that exist are the integrations the person has (the contract of orivon.fetch)`, () => {
+    expect(fetchText).toContain('an address on a scheme an installed integration serves, such as `ipfs://`, `bzz://` or `web3://`')
+    expect(fetchText).toContain('which schemes exist is decided by the integrations the person has, never by a list here')
+  })
+
+  holds(`${where(/^- \*\*It follows the person's settings\.\*\*/)} a name written with no scheme goes where a tab typing the same text would go, by the person's Name resolution priority: a name an integration answers is read through it (the contract of orivon.fetch)`, () => {
+    expect(fetchText).toContain("A domain written without one is decided the way the address bar decides it, by the person's Name resolution priority")
+    expect(fetchText).toContain('the read goes where a tab typing the same text would go, so a name an integration answers is read through it, and a name the built-in engine answers is read there')
+  })
+
+  holds(`${where(/^The answer is a standard `Response`, with one property added/)} checked is true only when every byte was checked against the content address the name or the scheme named, and false for a Web2 site, where nothing is named to check against (the contract of the answer)`, () => {
+    expect(fetchText).toContain('True only when the bytes were checked against the content address the name or the scheme named')
+    expect(fetchText).toContain('every byte the body delivers was checked before it was delivered')
+    expect(fetchText).toContain('False for an integration\'s own scheme and for any Web2 site, which nothing names a content address for')
+  })
+
+  holds(`${where(/^Asks which crypto standards the person's browser supports with the wallet account connected/)} askCrypto answers the crypto standards the browser's wallet speaks for the account the person has connected (the contract of orivon.askCrypto)`, () => {
+    expect(askText).toContain("the codes of the crypto standards this browser's wallet speaks for the account the person has connected")
+  })
+
+  holds(`${where(/^It resolves `null` when the person declines, or has no account for any of those standards/)} an address the site was given is the same on every later visit, until the person changes what the site is given (the contract of a shared address)`, () => {
+    expect(askText).toContain("the same on every later visit, until the person changes what the site is given")
+  })
+
+  holds(`${where(/^The same question, for every address available to your site/)} askAddresses answers every address the person shares for the standards asked, in the order of standards and within one standard in the order its own function answers them, so several for one standard are possible, and an empty array when the person shares none (the contract of orivon.askAddresses)`, () => {
+    expect(askText).toContain('answered with every address the person shares with the site for the standards asked, in the order of `standards` and, within one standard, in the order its own function answers them')
+    expect(askText).toContain('It resolves `[]` when the person shares none')
+  })
+})
+
 describe('the sections the page links to', () => {
   holds('every link to a section of a page of the build section names a heading that exists', async () => {
     expect(await brokenLinks(page)).toEqual([])

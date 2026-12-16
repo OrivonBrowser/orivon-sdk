@@ -1,0 +1,139 @@
+// More rows of docs/build/web3sites.mdx, which its own test file has no room for (a test file stays under 800 lines): what a wildcard
+// never reaches, the questions `init` asks, the type of the `electron` import in a project set up by hand, and that detection reads
+// the code and never runs it. Each row finds its sentence by its text, as the others do.
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, vi } from 'vitest'
+import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { lineOf } from './docs-pages-checks.ts'
+import { insideLeftOut } from './docs-pages-hosts.ts'
+import { initAnswered } from './docs-pages-init.ts'
+import { withShimSource } from './docs-pages-shim.ts'
+import { detected, fails, holds, manifestOf, plainSite, runCli, templateDir, treeOf, writeFolder } from './docs-pages-support.ts'
+import * as words from '../src/words.ts'
+
+vi.setConfig({ testTimeout: 60_000 })
+
+/** `web3sites.mdx:<line>` of the line that matches `needle`. */
+const where = (needle: RegExp): string => lineOf('web3sites', needle)
+
+describe('what a wildcard never reaches', () => {
+  const limits = where(/^- \*\*A wildcard has limits/)
+  const INSIDE = ['localhost:3000', '192.168.1.5:8080', '127.0.0.1:9000']
+  const CODE = "import net from 'node:net'\nnet.connect(3000, 'localhost')\nnet.connect(8080, '192.168.1.5')\nnet.connect(9000, '127.0.0.1')\n"
+  const held = async (pattern: string): Promise<string[]> => {
+    const made = await manifestOf({ ...plainSite(CODE), 'orivon.json': JSON.stringify({ framework: 'html', capabilities: { net: { tcp: { connect: [pattern] } } } }) })
+    return ((made.manifest.capabilities as { net: { tcp: { connect: string[] } } }).net.tcp.connect).slice().sort()
+  }
+
+  holds(`${limits} a wildcard never reaches a private or loopback address: a server the code connects to on this computer or a private address stays in the manifest beside *:*, a range and a sub-domain wildcard, and a pattern that names the host reaches it`, async () => {
+    for (const pattern of ['*:*', '*:3000-9000', '*.example.com:*']) expect(await held(pattern), pattern).toEqual([...INSIDE, pattern].sort())
+    expect(await held('localhost:3000'), 'a pattern that names the host and the port').toEqual([...INSIDE].sort())
+    expect(await held('192.168.1.5:8080'), 'a private address named').toEqual([...INSIDE].sort())
+  })
+
+  // `check` asks the reader of a pattern (`rules/reach-net.ts`, `hostCovers`) whether a declared host covers the server a page loads from, and that reader
+  // lets `*` cover any name or address, so it says nothing of an image from this computer or a private address that a `*:443` is the only declaration of,
+  // where Orivon refuses it. The compose rule that keeps a detected server beside a wildcard (`compose.ts`, `wildcardReaches`) is held by the row above.
+  fails(`${limits} check warns of a page that shows an image from this computer, a private address or a loopback address when only a wildcard declares it, as Orivon refuses those`, () => {
+    expect(insideLeftOut('*:443')).toEqual(['localhost:443', '192.168.1.5:443', '127.0.0.1:443'])
+    expect(insideLeftOut('localhost:443', '192.168.1.5:443', '127.0.0.1:443')).toEqual([])
+  })
+})
+
+describe('the questions init asks', () => {
+  const asks = where(/^`init` asks for the framework and the language/)
+  const questions = [words.initPrompt(words.initAskFramework, 'react'), words.initPrompt(words.initAskLang, 'ts')]
+
+  holds(`${asks} init asks for the framework and then the language, and Enter on each takes React and TypeScript`, async () => {
+    const made = await initAnswered(['', ''])
+    expect(made.asked).toEqual(questions)
+    expect(made.code).toBe(0)
+    expect(made.files).toContain('src/App.tsx')
+  })
+
+  holds(`${asks} init takes the framework and the language the person types: vue and js write the Vue project in JavaScript`, async () => {
+    const made = await initAnswered(['vue', 'js'])
+    expect(made.asked).toEqual(questions)
+    expect(made.files).toContain('src/App.vue')
+    expect(made.files).not.toContain('src/App.tsx')
+  })
+
+  holds(`${where(/^With no terminal to ask at, pass `--framework` and `--lang`/)} with no terminal to ask at, init says to pass --framework and --lang, or --yes for those two, and writes nothing; each flag answers its own question`, async () => {
+    const dir = writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }) })
+    const run = await runCli(dir, ['init'])
+    expect(run.code, run.text).toBe(2)
+    expect(run.text).toContain(words.initScaffoldNeedsChoice)
+    expect(Object.keys(treeOf(dir))).toEqual(['package.json'])
+    const half = await runCli(writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }) }), ['init', '--framework', 'vue'])
+    expect(half.code, half.text).toBe(2)
+    expect(half.text).toContain(words.initScaffoldNeedsChoice)
+  })
+})
+
+describe('the types of the electron import', () => {
+  const sentence = where(/^In TypeScript the import type-checks with no `electron` installed/)
+  const IMPORT = "import { app, clipboard, dialog, shell, safeStorage } from 'electron'\nexport const names = [app.getName(), clipboard.readText(), typeof dialog.showOpenDialog, typeof shell.openExternal, safeStorage.isEncryptionAvailable()]\n"
+
+  /** What the compiler says of the import in a project whose tsconfig names `types`, with this repository's `orivon-sdk` as the project's own package and no `electron` installed. */
+  const checked = (types: readonly string[]): string => {
+    const dir = writeFolder({
+      'tsconfig.json': JSON.stringify({ compilerOptions: { target: 'ES2023', module: 'ESNext', moduleResolution: 'bundler', strict: true, noEmit: true, skipLibCheck: true, lib: ['ES2023', 'DOM'], types }, include: ['src'] }),
+      'src/main.ts': IMPORT
+    })
+    mkdirSync(join(dir, 'node_modules'), { recursive: true })
+    symlinkSync(join(REPO_ROOT, 'packages/orivon-sdk'), join(dir, 'node_modules/orivon-sdk'), 'dir')
+    expect(existsSync(join(dir, 'node_modules/electron'))).toBe(false)
+    const run = spawnSync(process.execPath, [join(REPO_ROOT, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', dir], { encoding: 'utf8' })
+    return run.status === 0 ? '' : `${run.stdout}${run.stderr}`.trim()
+  }
+
+  holds(`${sentence} the project init writes names orivon-sdk/types/electron, which types app, clipboard, dialog, shell and safeStorage: the TypeScript template of each framework names it, and the import type-checks with no electron installed`, () => {
+    expect(readFileSync(join(templateDir('react', null), 'tsconfig.json'), 'utf8')).toContain('"orivon-sdk/types/electron"')
+    expect(readFileSync(join(templateDir('vue', null), 'tsconfig.json'), 'utf8')).toContain('"orivon-sdk/types/electron"')
+    expect(readFileSync(join(templateDir('svelte', null), 'tsconfig.json'), 'utf8')).toContain('"orivon-sdk/types/electron"')
+    expect(readFileSync(join(templateDir('next', null), 'orivon-env.d.ts'), 'utf8')).toContain('types="orivon-sdk/types/electron"')
+    const declared = readFileSync(join(REPO_ROOT, 'packages/orivon-sdk/types/electron.d.ts'), 'utf8')
+    for (const name of ['app', 'clipboard', 'dialog', 'shell', 'safeStorage']) expect(declared, name).toMatch(new RegExp(`export const ${name}:`))
+  })
+
+  holds(`${sentence} a project set up by hand names it once, in the types of its tsconfig.json: the import type-checks then, and does not before`, () => {
+    expect(checked(['orivon-sdk/types/electron'])).toBe('')
+    expect(checked([])).toContain("Cannot find module 'electron'")
+  })
+})
+
+describe('what detection does with the code', () => {
+  holds(`${where(/^orivon-sdk reads your code, but it does not run it/)} orivon-sdk reads your code and does not run it: a page whose script writes a file and throws when it loads has its permissions found by detect, and build ships it, with neither happening`, async () => {
+    const marker = join(writeFolder({}), 'ran.txt')
+    const code = `import fs from 'node:fs'\nfs.writeFileSync(${JSON.stringify(marker)}, 'ran')\nthrow new Error('the page ran')\n`
+    const files = plainSite(`${code}fetch('https://api.example.com/v1')\n`)
+    const found = await detected(files)
+    expect(found.rows.map((row) => `${row.permission} ${row.value ?? ''}`.trim())).toEqual(['fs', 'net.https.connect api.example.com:443'])
+    const dir = writeFolder(files)
+    const built = await runCli(dir, ['build'])
+    expect(built.code, built.text).toBe(0)
+    expect(existsSync(marker)).toBe(false)
+  })
+})
+
+describe('where a server listens', () => {
+  const scopes = where(/^- \*\*A server on every interface asks for `network`, one on this device for `local`/)
+  const BIND_SCOPE = 'src/shim/bind-scope.ts'
+  type Scopes = { scopeForHost: (host: string | undefined) => string | undefined, openAtScope: (open: (scope: string) => Promise<string>, wanted: string) => Promise<string> }
+  const denied = (): Error => Object.assign(new Error('denied'), { code: 'denied' })
+
+  holds(`${scopes} a server on every interface, or on no host, asks for network and one on this device for local; where only local is granted, a server that asked for network listens on this device alone (the shim's own bind scope)`, withShimSource(BIND_SCOPE, async (shim) => {
+    const { scopeForHost, openAtScope } = shim as unknown as Scopes
+    for (const host of [undefined, '0.0.0.0', '::']) expect(scopeForHost(host), String(host)).toBe('network')
+    for (const host of ['127.0.0.1', 'localhost', '::1']) expect(scopeForHost(host), host).toBe('local')
+    const onlyLocal = async (scope: string): Promise<string> => {
+      if (scope === 'network') throw denied()
+      return scope
+    }
+    expect(await openAtScope(onlyLocal, 'network')).toBe('local')
+    expect(await openAtScope(async (scope) => scope, 'network')).toBe('network')
+    await expect(openAtScope(async () => { throw denied() }, 'local')).rejects.toMatchObject({ code: 'denied' })
+  }))
+})
