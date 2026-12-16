@@ -61,9 +61,9 @@ export function normalizeHost (value: string): string {
  *
  * That failed CLOSED, so it was never a hole; it was a trap. The author got a
  * denial with no explanation and no log line. Rejecting the pattern outright
- * is the same argument this file already makes for `*.example.com`: an app
- * author finds a deliberate reject in seconds, and a user never finds a
- * silent non-match at all.
+ * is the same argument ./connect-patterns.ts makes for a wildcard host it
+ * refuses (`*.co.uk`): an app author finds a deliberate reject in seconds, and
+ * a user never finds a silent non-match at all.
  *
  * Making IDN genuinely work means normalising both sides to A-labels, which
  * needs UTS-46 -- a dependency or a hundred hand-written lines in a directory

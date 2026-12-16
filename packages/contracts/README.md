@@ -6,7 +6,7 @@ that go with them, for the author of a site or an integration. Everything in `sr
 `globals.d.ts` are written by hand. This page describes this repository's package today: it is not
 published yet.
 
-Synced from Orivon at 8b0685c93 (no release)
+Synced from Orivon at 88b232287 (no release)
 
 The commit, and a hash of every copied file as Orivon has it and as it is written here, are in
 [`SOURCE.json`](../../SOURCE.json) at the repository root. If a type is wrong, the fix belongs to

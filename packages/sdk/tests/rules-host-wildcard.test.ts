@@ -1,6 +1,10 @@
 // `*.example.com` in a network pattern of `capabilities.net.https.connect`, `net.tcp.connect` and `net.udp.send`: which hosts a pattern may
 // write and which it may not, each refusal a problem that names the file, the line and what to write instead.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { loadCompat } from '../src/compat.ts'
 import { problem } from '../src/findings.ts'
 import { placeOf } from '../src/json-position.ts'
 import { capabilitiesRule } from '../src/rules/capabilities.ts'
@@ -132,6 +136,15 @@ describe('capabilitiesRule, where a host of a connect or a send writes "*"', () 
       'capabilities.net.https.connect[0]',
       'capabilities.net.tcp.connect[0]'
     ])
+  })
+})
+
+describe('the Orivon this SDK is synced to', () => {
+  it('reads a sub-domain wildcard as the SDK does: the four refusals it records are the shapes refused above, and no sub-glob is refused as such', () => {
+    const newest = (loadCompat().at(-1)?.commit ?? '').slice(0, 9)
+    const reader = readFileSync(join(REPO_ROOT, 'scripts/sync/compat-inputs', newest, 'capabilities.ts'), 'utf8')
+    for (const reason of ['misplaced-wildcard', 'wildcard-over-public-suffix', 'wildcard-over-address', 'wildcard-over-single-label']) expect(reader, reason).toContain(`case '${reason}':`)
+    expect(reader).not.toContain("case 'sub-glob':")
   })
 })
 

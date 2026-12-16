@@ -15,7 +15,7 @@ protocol, carry traffic through a tunnel, score sites or list them.
 
 **[Quick start](#quick-start)** · [Documentation](#documentation) · [Before the release](PRE-RELEASE.md) · [Orivon](https://github.com/OrivonBrowser/orivon-mvp) · [Orivon docs](https://docs.orivonstack.com) · [Discord](https://discord.gg/DuRg87MvgD)
 
-Synced from Orivon at 8b0685c93 (no release)
+Synced from Orivon at 88b232287 (no release)
 
 </div>
 
@@ -184,13 +184,13 @@ These are the thirty-one developer pages, each true for the Orivon named at the 
 | [The capability API][o-api] | Every `orivon.*` member, as TypeScript types |
 | [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Real apps ported to Orivon |
 
-[o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/ARCHITECTURE.md
-[o-int]: https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/integrations.md
-[o-host]: https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/integration-hosting.md
-[o-hash]: https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/bundle-hash.md
-[o-std]: https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/standard-boundary-module.md
-[o-score]: https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/web3-score-provider.md
-[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/src/contracts/capability-api.ts
+[o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/88b2322875e93bc2f6ff6075d98989c845e38762/ARCHITECTURE.md
+[o-int]: https://github.com/OrivonBrowser/orivon-mvp/blob/88b2322875e93bc2f6ff6075d98989c845e38762/docs/architecture/integrations.md
+[o-host]: https://github.com/OrivonBrowser/orivon-mvp/blob/88b2322875e93bc2f6ff6075d98989c845e38762/docs/architecture/integration-hosting.md
+[o-hash]: https://github.com/OrivonBrowser/orivon-mvp/blob/88b2322875e93bc2f6ff6075d98989c845e38762/docs/architecture/bundle-hash.md
+[o-std]: https://github.com/OrivonBrowser/orivon-mvp/blob/88b2322875e93bc2f6ff6075d98989c845e38762/docs/architecture/standard-boundary-module.md
+[o-score]: https://github.com/OrivonBrowser/orivon-mvp/blob/88b2322875e93bc2f6ff6075d98989c845e38762/docs/architecture/web3-score-provider.md
+[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/88b2322875e93bc2f6ff6075d98989c845e38762/src/contracts/capability-api.ts
 
 For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
 integration, and [`skills/orivon-web3site/`](skills/orivon-web3site/README.md) does the same for a Web3site built with a

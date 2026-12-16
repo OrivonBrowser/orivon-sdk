@@ -2,7 +2,7 @@
 
 For a developer who wants a published integration to carry a Web3 Score level: the 1 to 4 scale, what an unrated integration shows, what the SDK reports about a level, and how to ask a provider for a verdict.
 
-A Web3 Score provider is a service the person has turned on that publishes evaluations. Orivon's [provider page](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/web3-score-provider.md) is the normative source for what follows, for the Orivon this SDK version is synced to. Nothing you write rates your own integration.
+A Web3 Score provider is a service the person has turned on that publishes evaluations. Orivon's [provider page](https://github.com/OrivonBrowser/orivon-mvp/blob/88b2322875e93bc2f6ff6075d98989c845e38762/docs/architecture/web3-score-provider.md) is the normative source for what follows, for the Orivon this SDK version is synced to. Nothing you write rates your own integration.
 
 | Question | Answer |
 |---|---|
@@ -80,7 +80,7 @@ To ask the project's official provider, open an issue on its repository, [web3-s
 
 The route is provisional: the provider defines its intake. This page lists what the issue needs and promises neither a verdict nor a date.
 
-In Orivon's docs: [Web3 Score providers](https://github.com/OrivonBrowser/orivon-mvp/blob/8b0685c938069ca14d30b4f4b4adc0d2e0024bfd/docs/architecture/web3-score-provider.md), what a provider rates and how a level caps a page.
+In Orivon's docs: [Web3 Score providers](https://github.com/OrivonBrowser/orivon-mvp/blob/88b2322875e93bc2f6ff6075d98989c845e38762/docs/architecture/web3-score-provider.md), what a provider rates and how a level caps a page.
 
 ---
 
