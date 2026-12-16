@@ -1,7 +1,9 @@
 // The rows of the Permissions block as the manifest holds them. A row detection found stays, at the line of the code that asks
-// for it, while orivon.json writes nothing at the capability that holds it. Where the file writes there, its value is the one the
-// manifest holds (`composeManifest`), so the block prints the file's row instead, at the line of orivon.json that writes it. With
-// `detectPermissions` off the manifest holds the file's capabilities alone, and so does the block.
+// for it, while the manifest holds its value because detection put it there: orivon.json writes nothing at the capability that holds
+// it, or writes a list that does not name its entry (`composeManifest` adds the entry to the list). Where the file writes a value
+// that is no list, or a list that names the entry, the file's is the one the manifest holds, so the block prints the file's row
+// instead, at the line of orivon.json that writes it. With `detectPermissions` off the manifest holds the file's capabilities
+// alone, and so does the block.
 import { relative, sep } from 'node:path'
 import { PERMISSION_RULES, READS } from '../detect/permissions.ts'
 import type { Detection, PermissionRow } from '../detect/types.ts'
@@ -9,7 +11,7 @@ import { isFields } from '../findings.ts'
 import { valueLines } from '../json-position.ts'
 import type { JsonPath } from '../json-position.ts'
 import type { Project } from '../project.ts'
-import { capabilitiesOf, textOfFile } from './compose.ts'
+import { capabilitiesOf, names, textOfFile } from './compose.ts'
 
 /** The key of orivon.json that holds the permissions, as the manifest's does. */
 const CAPABILITIES = 'capabilities'
@@ -30,15 +32,15 @@ function heldAt (row: PermissionRow): string[] {
   return path.length > 0 ? path : row.permission.split('.')
 }
 
-/** Whether what the file writes decides the value at `path`: it writes there, or writes a value that is not an object on the way, which replaces all below it. */
-function decides (written: unknown, path: readonly string[]): boolean {
+/** Whether what the file writes decides `row`: it writes a value there that is no list, or a list that names the row's entry, or a value that is not an object on the way, which replaces all below it. */
+function decides (written: unknown, row: PermissionRow): boolean {
   let node = written
-  for (const key of path) {
+  for (const key of heldAt(row)) {
     if (node === undefined) return false
     if (!isFields(node)) return true
     node = node[key]
   }
-  return node !== undefined
+  return node !== undefined && (!Array.isArray(node) || row.value === null || names(node, row.value))
 }
 
 const printed = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value))
@@ -65,7 +67,7 @@ const valueAt = (tree: unknown, path: readonly string[]): unknown => path.reduce
 /** The rows of the Permissions block of `project`: each permission its manifest holds, detection's at the line that asks for it and the file's at its own. */
 export function manifestRows (project: Project, detected: Detection): PermissionRow[] {
   const written: unknown = project.manifestSource.capabilities
-  const kept = project.settings.detectPermissions ? detected.rows.filter((row) => !decides(written, heldAt(row))) : []
+  const kept = project.settings.detectPermissions ? detected.rows.filter((row) => !decides(written, row)) : []
   if (written === undefined || project.file === null) return kept
   const file = relative(project.dir, project.file).split(sep).join('/')
   const lineOf = valueLines(textOfFile(project.file) ?? '')

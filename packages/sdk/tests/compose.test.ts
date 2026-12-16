@@ -89,10 +89,58 @@ describe('the fields composeManifest fills', () => {
 })
 
 describe('the capabilities', () => {
-  it('are the detected ones merged with the file\'s: objects member by member, and the file\'s value at a leaf', () => {
+  it('are the detected ones merged with the file\'s: objects member by member, a list as the file\'s entries and then the detected ones, and a value of the file at any other leaf', () => {
     const detected = detection({ fs: {}, net: { tcp: { listen: { local: ['8080'] }, connect: ['irc.example.com:6667'] } } })
     const project = projectOf({ capabilities: { net: { tcp: { connect: ['*:6697'] } }, fs: { quotaBytes: 1073741824 } } })
-    expect(composeManifest(project, detected).manifest.capabilities).toEqual({ fs: { quotaBytes: 1073741824 }, net: { tcp: { listen: { local: ['8080'] }, connect: ['*:6697'] } } })
+    expect(composeManifest(project, detected).manifest.capabilities).toEqual({ fs: { quotaBytes: 1073741824 }, net: { tcp: { listen: { local: ['8080'] }, connect: ['*:6697', 'irc.example.com:6667'] } } })
+  })
+
+  it('hold the file\'s entries first, in the order it writes them, and then each detected entry the file\'s list does not hold', () => {
+    const detected = detection({ net: { https: { connect: ['api.example.com:443', 'cdn.example.com:443'] } } })
+    const project = projectOf({ capabilities: { net: { https: { connect: ['www.example.com:443', 'cdn.example.com:443', 'a.example.org:443'] } } } })
+    expect(composeManifest(project, detected).manifest.capabilities).toEqual({ net: { https: { connect: ['www.example.com:443', 'cdn.example.com:443', 'a.example.org:443', 'api.example.com:443'] } } })
+  })
+
+  it('add the detected entries to an empty list, and to a list the file writes under a key detection does not touch', () => {
+    const detected = detection({ net: { https: { connect: ['api.example.com:443'] } } })
+    expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: [] } } } }), detected).manifest.capabilities).toEqual({ net: { https: { connect: ['api.example.com:443'] } } })
+    expect(composeManifest(projectOf({ capabilities: { net: { tcp: { connect: ['irc.example.com:6667'] } } } }), detected).manifest.capabilities).toEqual({ net: { https: { connect: ['api.example.com:443'] }, tcp: { connect: ['irc.example.com:6667'] } } })
+  })
+
+  it('leave out a detected host the file\'s patterns already cover, as the one reader of a host reads them, and keep one they do not', () => {
+    const detected = detection({ net: { https: { connect: ['api.example.com:443', 'api.example.com:8443', 'example.com:443', 'rr3.cdn.example.net:443', 'www.example.org:443'] } } })
+    const listed = (...patterns: string[]): unknown => (composeManifest(projectOf({ capabilities: { net: { https: { connect: patterns } } } }), detected).manifest.capabilities as { net: { https: { connect: string[] } } }).net.https.connect
+    expect(listed('*:443')).toEqual(['*:443', 'api.example.com:8443'])
+    expect(listed('*:*')).toEqual(['*:*'])
+    expect(listed('*.example.com:443', '*.example.net:*')).toEqual(['*.example.com:443', '*.example.net:*', 'api.example.com:8443', 'example.com:443', 'www.example.org:443'])
+    expect(listed('api.example.com:443-8443')).toEqual(['api.example.com:443-8443', 'example.com:443', 'rr3.cdn.example.net:443', 'www.example.org:443'])
+  })
+
+  it('reach a name or a public address with a wildcard, and this computer or a private address only by naming it', () => {
+    const detected = detection({ net: { tcp: { connect: ['localhost:3000', '127.0.0.1:3000', '192.168.1.5:3000', '93.184.216.34:3000', 'dev.localhost:3000', 'app.example.com:3000'] } } })
+    const listed = (...patterns: string[]): unknown => (composeManifest(projectOf({ capabilities: { net: { tcp: { connect: patterns } } } }), detected).manifest.capabilities as { net: { tcp: { connect: string[] } } }).net.tcp.connect
+    expect(listed('*:*')).toEqual(['*:*', 'localhost:3000', '127.0.0.1:3000', '192.168.1.5:3000', 'dev.localhost:3000'])
+    expect(listed('localhost:3000-3010', '192.168.1.5:3000')).toEqual(['localhost:3000-3010', '192.168.1.5:3000', '127.0.0.1:3000', '93.184.216.34:3000', 'dev.localhost:3000', 'app.example.com:3000'])
+  })
+
+  it('add a detected port a written port or range does not hold whole, and no other', () => {
+    const detected = detection({ net: { tcp: { listen: { local: ['8080', '49152-65535'], network: ['6881'] } }, udp: { bind: { network: ['6771', '49152-65535'] } } } })
+    const written = { capabilities: { net: { tcp: { listen: { local: ['8000-8100', '3000'] } }, udp: { bind: { network: ['1024-65535'] } } } } }
+    expect(composeManifest(projectOf(written), detected).manifest.capabilities).toEqual({
+      net: { tcp: { listen: { local: ['8000-8100', '3000', '49152-65535'], network: ['6881'] } }, udp: { bind: { network: ['1024-65535'] } } }
+    })
+  })
+
+  it('add a detected scheme or origin the file does not hold, as written', () => {
+    const detected = detection({ protocols: ['ipfs', 'magnet'], web: { embed: { origins: ['https://example.com', 'https://example.org'] } } })
+    const written = { capabilities: { protocols: ['magnet', 'web+x'], web: { embed: { origins: ['https://example.org'] } } } }
+    expect(composeManifest(projectOf(written), detected).manifest.capabilities).toEqual({ protocols: ['magnet', 'web+x', 'ipfs'], web: { embed: { origins: ['https://example.org', 'https://example.com'] } } })
+  })
+
+  it('keep the file\'s value at a leaf that is no list, where detection has one too: a number and a true', () => {
+    const detected = detection({ fs: { quotaBytes: 1 }, media: { camera: true } })
+    const written = { capabilities: { fs: { quotaBytes: 1073741824 }, media: { camera: true, microphone: true } } }
+    expect(composeManifest(projectOf(written), detected).manifest.capabilities).toEqual({ fs: { quotaBytes: 1073741824 }, media: { camera: true, microphone: true } })
   })
 
   it('are the file\'s alone with detectPermissions false', () => {
@@ -101,22 +149,34 @@ describe('the capabilities', () => {
     expect(composeManifest(projectOf({ detectPermissions: false }), detected).manifest.capabilities).toEqual({})
   })
 
-  it('warn of each detected use the result does not cover, at its file and line', () => {
+  it('warn of each detected use a manifest without detection\'s entries leaves out, at its file and line, and of none a list of the file leaves out, since detection adds them', () => {
     const rows = [row('net.tcp.connect', 'irc.example.com:6667', 7), row('net.tcp.listen.local', '8080', 14), row('fs', null, 3)]
     const detected = detection({ fs: {}, net: { tcp: { connect: ['irc.example.com:6667'], listen: { local: ['8080'] } } } }, rows)
-    const replaced = projectOf({ capabilities: { net: { tcp: { connect: ['*:6697'], listen: { local: ['8000-8100'] } } } } })
-    expect(composeManifest(replaced, detected).problems).toEqual([warning('src/App.tsx:7', words.composeNotDeclared('net.tcp.connect', 'irc.example.com:6667'))])
+    const written = projectOf({ capabilities: { net: { tcp: { connect: ['*:6697'], listen: { local: ['8000-8100'] } } } } })
+    expect(composeManifest(written, detected).problems).toEqual([])
     const off = projectOf({ detectPermissions: false })
     expect(composeManifest(off, detected).problems.map((found) => found.file)).toEqual(['src/App.tsx:7', 'src/App.tsx:14', 'src/App.tsx:3'])
+    const offWritten = projectOf({ detectPermissions: false, capabilities: { net: { tcp: { connect: ['*:6697'], listen: { local: ['8000-8100'] } } } } })
+    expect(composeManifest(offWritten, detected).problems).toEqual([
+      warning('src/App.tsx:7', words.composeNotDeclared('net.tcp.connect', 'irc.example.com:6667')),
+      warning('src/App.tsx:3', words.composeNotDeclared('fs', null))
+    ])
     expect(composeManifest(projectOf({}), detected).problems).toEqual([])
   })
 
-  it('cover a range detection declares, for a port Orivon picks, with a range written in orivon.json that holds it whole', () => {
+  it('hold a range detection declares, for a port Orivon picks, once a range written in orivon.json holds it whole, and else add it', () => {
     const detected = detection({ net: { udp: { bind: { network: ['49152-65535'] } } } }, [row('net.udp.bind.network', '49152-65535', 9)])
-    const left = (written: string[]): string[] => composeManifest(projectOf({ capabilities: { net: { udp: { bind: { network: written } } } } }), detected).problems.map((found) => found.file)
-    expect(left(['6771', '1024-65535'])).toEqual([])
-    expect(left(['49152-65535'])).toEqual([])
-    expect(left(['50000-65535'])).toEqual(['src/App.tsx:9'])
+    const held = (written: string[]): unknown => {
+      const { manifest, problems } = composeManifest(projectOf({ capabilities: { net: { udp: { bind: { network: written } } } } }), detected)
+      expect(problems).toEqual([])
+      return (manifest.capabilities as { net: { udp: { bind: { network: string[] } } } }).net.udp.bind.network
+    }
+    expect(held(['6771', '1024-65535'])).toEqual(['6771', '1024-65535'])
+    expect(held(['49152-65535'])).toEqual(['49152-65535'])
+    expect(held(['50000-65535'])).toEqual(['50000-65535', '49152-65535'])
+    const off = (written: string[]): string[] => composeManifest(projectOf({ detectPermissions: false, capabilities: { net: { udp: { bind: { network: written } } } } }), detected).problems.map((found) => found.file)
+    expect(off(['6771', '1024-65535'])).toEqual([])
+    expect(off(['50000-65535'])).toEqual(['src/App.tsx:9'])
   })
 
   it('must hold fs for an Electron app, whose main process starts only once it may keep files: left out, that is a problem and no warning', () => {
@@ -129,18 +189,24 @@ describe('the capabilities', () => {
     expect(composeManifest(projectOf({ detectPermissions: false }), detected).problems, 'a site with no electron block is warned as for any permission').toEqual([warning('orivon.json:1', words.composeNotDeclared('fs', null))])
   })
 
-  it('cover a server a wildcard pattern names', () => {
+  it('cover a server a wildcard pattern names: the manifest does not repeat it, and with detection off it is no warning', () => {
     const detected = detection({ net: { https: { connect: ['api.example.com:443'] } } }, [row('net.https.connect', 'api.example.com:443')])
-    expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*:443'] } } } }), detected).problems).toEqual([])
+    const written = { capabilities: { net: { https: { connect: ['*:443'] } } } }
+    expect(composeManifest(projectOf(written), detected)).toMatchObject({ problems: [], manifest: { capabilities: written.capabilities } })
+    expect(composeManifest(projectOf({ ...written, detectPermissions: false }), detected).problems).toEqual([])
   })
 
   it('cover a server a sub-domain wildcard names, which is every name under the domain and never the domain', () => {
     const rows = [row('net.https.connect', 'rr3.example.com:443', 4), row('net.https.connect', 'example.com:443', 5)]
     const detected = detection({ net: { https: { connect: ['rr3.example.com:443', 'example.com:443'] } } }, rows)
-    expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*.example.com:443'] } } } }), detected).problems).toEqual([
-      warning('src/App.tsx:5', words.composeNotDeclared('net.https.connect', 'example.com:443'))
-    ])
-    expect(composeManifest(projectOf({ capabilities: { net: { https: { connect: ['*.example.com:8443'] } } } }), detected).problems.map((found) => found.file)).toEqual(['src/App.tsx:4', 'src/App.tsx:5'])
+    const held = (pattern: string, off = false): { connect: unknown, problems: unknown } => {
+      const { manifest, problems } = composeManifest(projectOf({ detectPermissions: !off, capabilities: { net: { https: { connect: [pattern] } } } }), detected)
+      return { connect: (manifest.capabilities as { net: { https: { connect: string[] } } }).net.https.connect, problems: problems.map((found) => found.file) }
+    }
+    expect(held('*.example.com:443')).toEqual({ connect: ['*.example.com:443', 'example.com:443'], problems: [] })
+    expect(held('*.example.com:8443')).toEqual({ connect: ['*.example.com:8443', 'rr3.example.com:443', 'example.com:443'], problems: [] })
+    expect(held('*.example.com:443', true)).toEqual({ connect: ['*.example.com:443'], problems: ['src/App.tsx:5'] })
+    expect(held('*.example.com:8443', true).problems).toEqual(['src/App.tsx:4', 'src/App.tsx:5'])
   })
 })
 

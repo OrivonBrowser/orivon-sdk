@@ -164,11 +164,11 @@ Open `orivon.json` at the root of your project and declare what detection missed
 }
 ```
 
-orivon-sdk merges this file with what it detects, and `start` and `build` print the result, each permission your file declares at its own line of `orivon.json`. Where both name the same permission, your file wins.
+orivon-sdk merges this file with what it detects, and `start` and `build` print the result, each permission your file declares at its own line of `orivon.json`. A list in your file adds to what is detected, so you write only what your code does not show. A host or a port your list already covers is not added twice. Any other value of your file, such as `quotaBytes`, wins.
 
 ### Turn detection off
 
-Set `detectPermissions` to `false` in `orivon.json`, the settings file that `init` wrote:
+A list in your file never removes what detection finds. To drop a permission it finds, set `detectPermissions` to `false` in `orivon.json`, the settings file that `init` wrote:
 
 ```json title="orivon.json"
 {
