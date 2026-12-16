@@ -57,19 +57,50 @@ describe('the Permissions block', () => {
     ])
   })
 
-  it('prints what the manifest holds where the file writes a value detection found one for: the file\'s, at its line of orivon.json', async () => {
+  it('prints what the manifest holds where the file writes beside what detection found: the file\'s entries at their lines of orivon.json, detection\'s at the line of the code, and the file\'s value where both write a value', async () => {
     const project = projectOf({ ...SITE, 'orivon.json': ADDED })
+    const detected = await detect(project)
+    expect(siteReport(project, detected).slice(0, 5)).toEqual([
+      'Permissions',
+      '  net.tcp.connect irc.libera.chat:6667   connect to this server                                  main.js:5',
+      '  net.tcp.listen.local 8080              accept connections on this device                       main.js:6',
+      '  net.tcp.connect *:6697                 connect to this server                                  orivon.json:4',
+      '  fs.quotaBytes 1073741824               keep files in a private folder, up to this many bytes   orivon.json:6'
+    ])
+    expect(composeManifest(project, detected).manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:6697', 'irc.libera.chat:6667'], listen: { local: ['8080'] } } }, fs: { quotaBytes: 1073741824 } })
+    // docs/site-start.md shows that row with its middle cut: its first and last cells are the block's.
+    const shown = /\(`(\S+ \S+) \.\.\. (orivon\.json:\d+)`\)/.exec(readFileSync(join(REPO_ROOT, 'docs/site-start.md'), 'utf8'))
+    expect(shown?.slice(1)).toEqual(['fs.quotaBytes 1073741824', 'orivon.json:6'])
+  })
+
+  it('prints a row of detection at the line of the code unless a list of the file already names its entry, and then the file\'s', async () => {
+    const covering = ADDED.replace('"*:6697"', '"*:6667"')
+    const project = projectOf({ ...SITE, 'orivon.json': covering })
     const detected = await detect(project)
     expect(siteReport(project, detected).slice(0, 4)).toEqual([
       'Permissions',
       '  net.tcp.listen.local 8080   accept connections on this device                       main.js:6',
-      '  net.tcp.connect *:6697      connect to this server                                  orivon.json:4',
+      '  net.tcp.connect *:6667      connect to this server                                  orivon.json:4',
       '  fs.quotaBytes 1073741824    keep files in a private folder, up to this many bytes   orivon.json:6'
     ])
-    expect(composeManifest(project, detected).manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:6697'], listen: { local: ['8080'] } } }, fs: { quotaBytes: 1073741824 } })
-    // docs/site-start.md shows that row with its middle cut: its first and last cells are the block's.
-    const shown = /\(`(\S+ \S+) \.\.\. (orivon\.json:\d+)`\)/.exec(readFileSync(join(REPO_ROOT, 'docs/site-start.md'), 'utf8'))
-    expect(shown?.slice(1)).toEqual(['fs.quotaBytes 1073741824', 'orivon.json:6'])
+    const same = projectOf({ ...SITE, 'orivon.json': ADDED.replace('"*:6697"', '"irc.libera.chat:6667"') })
+    expect(siteReport(same, await detect(same)).filter((line) => line.includes('irc.libera.chat'))).toEqual(['  net.tcp.connect irc.libera.chat:6667   connect to this server                                  orivon.json:4'])
+  })
+
+  it('prints each row of the manifest once, and never a row of a use the manifest leaves out', () => {
+    const found = detection({ net: { https: { connect: ['api.example.com:443', 'api.example.com:8443'] }, tcp: { listen: { local: ['8080', '49152-65535'] } } }, protocols: ['ipfs', 'magnet'] }, [
+      row('net.https.connect', 'api.example.com:443', 5), row('net.https.connect', 'api.example.com:8443', 6),
+      row('net.tcp.listen.local', '8080', 9), row('net.tcp.listen.local', '49152-65535', 10), row('protocols', 'ipfs', 12), row('protocols', 'magnet', 13)
+    ])
+    const file = '{\n  "capabilities": {\n    "net": {\n      "https": { "connect": ["*:443"] },\n      "tcp": { "listen": { "local": ["8000-8100"] } }\n    },\n    "protocols": ["magnet"]\n  }\n}\n'
+    expect(placed(projectOf({ 'orivon.json': file }), found)).toEqual([
+      'net.https.connect *:443 orivon.json:4',
+      'net.tcp.listen.local 8000-8100 orivon.json:5',
+      'protocols magnet orivon.json:7',
+      'net.https.connect api.example.com:8443 src/App.tsx:6',
+      'net.tcp.listen.local 49152-65535 src/App.tsx:10',
+      'protocols ipfs src/App.tsx:12'
+    ])
   })
 
   it('keeps detection\'s rows beside the file\'s in an object both write, each at its own line', () => {
@@ -84,13 +115,14 @@ describe('the Permissions block', () => {
     expect(manifestRows(projectOf({ 'orivon.json': file }), found).find((one) => one.permission === 'net.tcp.listen.network')?.reads).toBe(words.READS_TCP_LISTEN_NETWORK)
   })
 
-  it('puts each item of a list at its own line, and a list under a permission\'s own key under the permission, as detection prints it', () => {
+  it('puts each item of a list at its own line, keeps detection\'s entry the list does not name at the code\'s line, and a list under a permission\'s own key under the permission, as detection prints it', () => {
     const file = '{\n  "capabilities": {\n    "net": { "https": { "connect": [\n      "api.example.com:443",\n      "cdn.example.com:443"\n    ] } },\n    "web": { "embed": { "origins": ["https://example.com"] } }\n  }\n}\n'
     const found = detection({ web: { embed: { origins: ['https://other.example'] } } }, [row('web.embed', 'https://other.example', 9)])
     expect(placed(projectOf({ 'orivon.json': file }), found)).toEqual([
       'net.https.connect api.example.com:443 orivon.json:4',
       'net.https.connect cdn.example.com:443 orivon.json:5',
-      'web.embed https://example.com orivon.json:7'
+      'web.embed https://example.com orivon.json:7',
+      'web.embed https://other.example src/App.tsx:9'
     ])
   })
 

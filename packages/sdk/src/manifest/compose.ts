@@ -57,7 +57,7 @@ function portsOf (item: unknown): [number, number] | undefined {
 }
 
 /** Whether `list` names `value`: as written, as a `host:port` pattern that covers the server (a wildcard host only for a server it reaches), or as a port or a range that holds the port or the range whole. */
-function names (list: readonly unknown[], value: string): boolean {
+export function names (list: readonly unknown[], value: string): boolean {
   if (list.includes(value)) return true
   const split = value.lastIndexOf(':')
   if (split > 0) {

@@ -640,6 +640,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The Permissions block `start` and `build` print follows the manifest that adds a list of `orivon.json` to what detection finds: each entry of the
+  file's list is a row at its line of `orivon.json`, and an entry detection found that the list does not name stays a row at the line of the code that
+  asks for it (the page's `"connect": ["*:6697"]` is followed by `net.tcp.connect irc.libera.chat:6667 ... main.js:5`), where the block hid every row of a
+  capability the file wrote at. An entry the list names (`irc.libera.chat:6667` under `*:6667`, or written as it is) is one row, the file's. A value
+  that is no list (`fs.quotaBytes`) is still the file's row alone, and with `detectPermissions` false the block is the file's rows alone.
+  `docs/site-start.md` says so.
+
 - A list in the `capabilities` of `orivon.json` is added to what detection finds, where it replaced it, so a developer writes only what the code does not
   show. The manifest holds the file's entries in the order written and then each detected entry the file's list does not name, in each list there is: hosts
   (`net.https.connect`, `net.tcp.connect`, `net.udp.send`), ports and ranges (`net.tcp.listen`, `net.udp.bind`), schemes (`protocols`) and origins
