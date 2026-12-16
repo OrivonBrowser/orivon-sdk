@@ -7,6 +7,7 @@ import { ENGINE_RULE_SOURCE, HTTPS_URL_SOURCE, INSTALL_PLAN, INTEGRATION_TYPES_S
 import { CATALOGUE_FEED_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE } from './compat-data-rules.ts'
 import { FAILURE_LOG_SOURCE, UNPACKED_ORIGIN_SOURCE } from './compat-unpacked-host.ts'
 import { CSP_SOURCE } from './compat-page-policy.ts'
+import { RESERVED_PORTS_SOURCE } from './compat-reserved-ports.ts'
 import { CAPABILITY_SOURCES, readCapabilitiesShape } from './compat-capabilities.ts'
 import { INTEGRATION_CAPABILITIES_SOURCE } from './compat-integration-capabilities.ts'
 import { MANIFEST_SCHEMA_FILE, generateManifestSchema } from './gen-manifest-schema.ts'
@@ -109,6 +110,7 @@ export function generate (files: ReadonlyMap<string, Buffer>, meta: GenerateMeta
     unpackedOriginSource: recorded(files, meta.commit, UNPACKED_ORIGIN_SOURCE),
     failureLogSource: recorded(files, meta.commit, FAILURE_LOG_SOURCE),
     cspSource: recorded(files, meta.commit, CSP_SOURCE),
+    reservedPortsSource: recorded(files, meta.commit, RESERVED_PORTS_SOURCE),
     publicSuffixVersion: publicSuffixVersionOf(meta, previousCompat),
     developerMode: developerModeOf(meta, previousCompat),
     officialCodes: modules.map((module) => module.code)

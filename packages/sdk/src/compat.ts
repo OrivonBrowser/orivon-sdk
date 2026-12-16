@@ -63,6 +63,8 @@ export interface CompatEntry {
   scoreFilesRule?: { folder: string, subjects: string[], hexChars: number[], algorithm: string }
   /** What a registered site's pages are told to run: the sources of the `script-src` they are served with. An inline script, an `on...=` attribute and a script of another host are refused; an entry synced before the field existed says nothing, and the rules that read it check no page. */
   pagePolicy?: { scriptSources: string[] }
+  /** The ports a network pattern of `capabilities.net` reaches only when it writes the port as one number, whatever its host: a `*` host, a `*` port or a range never reaches one; an entry synced before the field existed says nothing, and no port is reserved for it. */
+  reservedPorts?: number[]
   /** The package the browser asks which top-level domains the internet's DNS answers, and its version; an entry synced before the field existed says nothing. */
   publicSuffixList?: { package: string, version: string }
 }

@@ -8993,7 +8993,7 @@
       "commit": "88b2322875e93bc2f6ff6075d98989c845e38762",
       "orivonVersion": null,
       "published": false,
-      "syncedAt": "2026-12-16T00:51:41.632Z",
+      "syncedAt": "2026-12-16T12:42:52.581Z",
       "runnable": {
         "account": [
           "page"
@@ -10244,6 +10244,18 @@
           "'wasm-unsafe-eval'"
         ]
       },
+      "reservedPorts": [
+        23,
+        25,
+        53,
+        139,
+        445,
+        465,
+        587,
+        3389,
+        6667,
+        6697
+      ],
       "publicSuffixList": {
         "package": "tldts",
         "version": "7.4.16"

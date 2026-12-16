@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The sync records the ports a network pattern reaches only when it writes the port as one number, whatever its host (the twenty-eighth recorded
+  source, `src/broker/policy/reserved-ports.ts`): mail, DNS, remote access and IRC, the ten ports `23`, `25`, `53`, `139`, `445`, `465`, `587`,
+  `3389`, `6667` and `6697`. It is read into `reservedPorts` of each compat entry, and the sync stops when the list changes shape or when either
+  statement the SDK relies on does: a port is reserved when it is in the set, and a pattern names it only when its port is that one number, never
+  `*` and never a range that holds it. An Orivon synced before the field says nothing and reserves no port.
+
 - The conformance suite holds the new sentences of the Web3sites page about a list in `orivon.json`: a list in the file adds to what is detected
   (and a host or a port the list already covers is not added twice), any other value of the file wins, and a list never removes what detection
   finds, which `detectPermissions` false does. Two new rows (the covered host and port; the list that removes nothing, and the file alone with
