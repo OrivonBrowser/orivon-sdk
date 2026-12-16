@@ -137,3 +137,26 @@ describe('where a server listens', () => {
     await expect(openAtScope(async () => { throw denied() }, 'local')).rejects.toMatchObject({ code: 'denied' })
   }))
 })
+
+describe('a port 0', () => {
+  const free = where(/^- \*\*A port 0 is a free port\./)
+  const FREE = '49152-65535'
+  /** A server and a socket, each on this device and on every interface, all on port 0. */
+  const CODE = "import http from 'node:http'\nimport dgram from 'node:dgram'\nhttp.createServer(() => undefined).listen(0, '127.0.0.1')\nhttp.createServer(() => undefined).listen(0)\ndgram.createSocket('udp4').bind(0, '127.0.0.1')\ndgram.createSocket('udp4').bind(0)\n"
+  const listens = (listing?: { local: string[], network: string[] }) => ({ tcp: { listen: listing }, udp: { bind: listing } })
+  const made = (capabilities?: unknown) => manifestOf({ ...plainSite(CODE), 'orivon.json': JSON.stringify({ framework: 'html', ...(capabilities === undefined ? {} : { capabilities }) }) })
+
+  holds(`${free} Orivon picks a port 0 inside the ranges you declare: with a range or a port written under local and under network, for a server and for a socket, the manifest holds those and no free range beside them`, async () => {
+    const written = { net: listens({ local: ['9100-9110'], network: ['9200', '9300-9310'] }) }
+    const found = await made(written)
+    expect(found.manifest.capabilities).toEqual(written)
+    expect(found.problems).toEqual([])
+  })
+
+  holds(`${free} where no port is declared, detection declares 49152-65535 for a port 0, which is what the person is asked to grant: under local and under network, for a server and for a socket, and beside a list that holds no port`, async () => {
+    const all = { net: listens({ local: [FREE], network: [FREE] }) }
+    expect((await made()).manifest.capabilities).toEqual(all)
+    expect((await made({ net: listens({ local: [], network: [] }) })).manifest.capabilities).toEqual(all)
+    expect((await made({ net: listens({ local: ['9100'], network: [] }) })).manifest.capabilities).toEqual({ net: listens({ local: ['9100'], network: [FREE] }) })
+  })
+})

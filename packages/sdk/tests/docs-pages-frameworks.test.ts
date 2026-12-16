@@ -189,6 +189,22 @@ describe('React', () => {
     const found = await detected({ ...plainSite("import './server.ts'\n", 'src/main.ts'), 'src/server.ts': server.body })
     expect(found.rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`}`)).toEqual(['net.tcp.listen.local 8080'])
   })
+  holds(`${at(server)} the module-level server accepts its own hot update, so Vite runs its dispose when the file changes: Vite's module graph holds src/server.ts as self-accepting, and does not for the block without its accept line`, async () => {
+    const vite = await import(pathToFileURL(join(REPO_ROOT, 'node_modules/vite/dist/node/index.js')).href) as typeof import('vite')
+    const accepts = async (body: string): Promise<boolean | undefined> => {
+      const dir = writeFolder({ 'src/main.ts': "import './server.ts'\n", 'src/server.ts': body })
+      const dev = await vite.createServer({ root: dir, configFile: false, logLevel: 'silent', appType: 'custom', server: { middlewareMode: true, ws: false }, optimizeDeps: { noDiscovery: true } })
+      try {
+        await dev.transformRequest('/src/server.ts')
+        return (await dev.moduleGraph.getModuleByUrl('/src/server.ts'))?.isSelfAccepting
+      } finally {
+        await dev.close()
+      }
+    }
+    expect(server.body).toContain('import.meta.hot?.dispose(() => server.close())')
+    expect(await accepts(server.body)).toBe(true)
+    expect(await accepts(server.body.split('\n').filter((line) => !line.includes('hot?.accept()')).join('\n'))).not.toBe(true)
+  })
 })
 
 describe('Next.js', () => {
