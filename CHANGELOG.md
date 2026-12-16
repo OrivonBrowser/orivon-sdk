@@ -8,6 +8,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds twenty-five more sentences of the five Build pages that no row held, each against the SDK, a contract or the shim: a wildcard in
+  a network pattern never reaches this computer or a private address (a server the code connects to there stays beside `*:*`, a range or a `*.` host; the
+  `check` half is a row that expects to fail, since `check` takes a `*` host for any address); the questions `init` asks and what answers them with no terminal; the
+  `electron` types of a project set up by hand; detection reading the code and never running it; the shim's bind scope; `shell.trashItem`; what the contracts
+  say of `orivon.fetch`, `askCrypto`, `askAddress` and `askAddresses`; a font under 16 KiB with Vite; a Next project with no commit; and, for an Electron app,
+  the page `init` names by hand for an app's own scheme, a second window or process it never writes, a page read for Node, a first build that declares what
+  every later one does, a socket kept on a property, the files `build` does not name, and the SQLite key a process needs. 371 rows before, 396 after, one
+  expected to fail. Nothing under `src/` or `templates/` changed.
 - The conformance suite holds the new sentences of Port an app about FreeTube: its `orivon.json` lists the two hosts YouTube's answers name
   (`i.ytimg.com`, `yt3.ggpht.com`) and the manifest holds them with the three its code writes (`www.youtube.com`, `api.github.com`,
   `api.invidious.io`), which the sentence names; the page of its `WebContentsView` is, in Orivon, a frame of the tab at the Web3site's address
