@@ -134,6 +134,11 @@ export function useLimit (entry: CompatEntry, name: UseLimit): number | undefine
   return entry.limits.use[name]
 }
 
+/** The ports a pattern of `capabilities.net` reaches only by writing the port as one number in `entry`, none for an entry synced before they were recorded. */
+export function reservedPortsOf (entry: Pick<CompatEntry, 'reservedPorts'> | undefined): readonly number[] {
+  return entry?.reservedPorts ?? []
+}
+
 /** The most bytes a manifest may have in `entry` (`MAX_MANIFEST_BYTES` of the browser), or undefined for an entry synced before it was recorded. */
 export function manifestBytesLimit (entry: CompatEntry): number | undefined {
   return entry.limits.manifestBytes

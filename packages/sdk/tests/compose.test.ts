@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { loadCompat } from '../src/compat.ts'
 import { detect } from '../src/detect/index.ts'
 import type { Detection, PermissionRow } from '../src/detect/types.ts'
 import { problem, warning } from '../src/findings.ts'
@@ -207,6 +208,57 @@ describe('the capabilities', () => {
     expect(held('*.example.com:8443')).toEqual({ connect: ['*.example.com:8443', 'rr3.example.com:443', 'example.com:443'], problems: [] })
     expect(held('*.example.com:443', true)).toEqual({ connect: ['*.example.com:443'], problems: ['src/App.tsx:5'] })
     expect(held('*.example.com:8443', true).problems).toEqual(['src/App.tsx:4', 'src/App.tsx:5'])
+  })
+})
+
+describe('a reserved port', () => {
+  const rows = [row('net.tcp.connect', 'irc.libera.chat:6667', 7), row('net.tcp.connect', 'api.example.com:443', 8)]
+  const detected = detection({ net: { tcp: { connect: ['irc.libera.chat:6667', 'api.example.com:443'] } } }, rows)
+  const held = (patterns: string[], off = false): { connect: unknown, problems: string[] } => {
+    const { manifest, problems } = composeManifest(projectOf({ detectPermissions: !off, capabilities: { net: { tcp: { connect: patterns } } } }), detected)
+    return { connect: (manifest.capabilities as { net: { tcp: { connect: string[] } } }).net.tcp.connect, problems: problems.map((found) => found.file) }
+  }
+
+  it('is never covered by a * host, a * port or a range: a detected entry on one stays in the manifest, and a port that is not reserved is covered as before', () => {
+    expect(held(['*:*']).connect).toEqual(['*:*', 'irc.libera.chat:6667'])
+    expect(held(['*.libera.chat:*']).connect).toEqual(['*.libera.chat:*', 'irc.libera.chat:6667', 'api.example.com:443'])
+    expect(held(['*:6660-6699']).connect).toEqual(['*:6660-6699', 'irc.libera.chat:6667', 'api.example.com:443'])
+    expect(held(['*.libera.chat:6660-6699']).connect).toEqual(['*.libera.chat:6660-6699', 'irc.libera.chat:6667', 'api.example.com:443'])
+    expect(held(['irc.libera.chat:*']).connect).toEqual(['irc.libera.chat:*', 'irc.libera.chat:6667', 'api.example.com:443'])
+    expect(held(['irc.libera.chat:6000-7000']).connect).toEqual(['irc.libera.chat:6000-7000', 'irc.libera.chat:6667', 'api.example.com:443'])
+    expect(held(['*:*', '*.example.com:*']).connect).toEqual(['*:*', '*.example.com:*', 'irc.libera.chat:6667'])
+  })
+
+  it('is covered by a pattern that writes the port as one number, whatever its host', () => {
+    for (const pattern of ['*:6667', '*:6667-6667', '*.libera.chat:6667', 'irc.libera.chat:6667', 'IRC.libera.chat.:6667']) expect(held([pattern]).connect, pattern).toEqual([pattern, 'api.example.com:443'])
+    expect(held(['*:6697']).connect, 'another reserved port is no naming of this one').toEqual(['*:6697', 'irc.libera.chat:6667', 'api.example.com:443'])
+  })
+
+  it('is covered from the pattern that names it alone, never from a naming in one pattern and a host in another', () => {
+    expect(held(['irc.example.net:6667', '*:*']).connect).toEqual(['irc.example.net:6667', '*:*', 'irc.libera.chat:6667'])
+    expect(held(['*:6667', 'irc.libera.chat:*']).connect).toEqual(['*:6667', 'irc.libera.chat:*', 'api.example.com:443'])
+  })
+
+  it('is a warning at the line of the code, which names the host and the port to write, where the manifest is the file\'s alone and a wildcard is all it has', () => {
+    expect(held(['*:*'], true).problems).toEqual(['src/App.tsx:7'])
+    expect(held(['*:*'], true).problems).toEqual(composeManifest(projectOf({ detectPermissions: false, capabilities: { net: { tcp: { connect: ['*:*'] } } } }), detected).problems.map((found) => found.file))
+    expect(composeManifest(projectOf({ detectPermissions: false, capabilities: { net: { tcp: { connect: ['*:*'] } } } }), detected).problems).toEqual([warning('src/App.tsx:7', words.composeNotDeclared('net.tcp.connect', 'irc.libera.chat:6667'))])
+    expect(held(['*:6667'], true).problems, 'the port written as one number covers the use, and the other is left out').toEqual(['src/App.tsx:8'])
+    expect(held(['*:6667', '*:443'], true).problems).toEqual([])
+    expect(held(['irc.libera.chat:6667', 'api.example.com:443'], true).problems).toEqual([])
+  })
+
+  it('holds for a server a datagram goes to and a server a request goes to as for a connection', () => {
+    const found = detection({ net: { udp: { send: ['dns.example.com:53'] }, https: { connect: ['mail.example.com:587'] } } })
+    const manifest = composeManifest(projectOf({ capabilities: { net: { udp: { send: ['*:*'] }, https: { connect: ['*:*'] } } } }), found).manifest
+    expect(manifest.capabilities).toEqual({ net: { udp: { send: ['*:*', 'dns.example.com:53'] }, https: { connect: ['*:*', 'mail.example.com:587'] } } })
+  })
+
+  it('is no reserved port of an Orivon synced before the list was recorded', () => {
+    const older = loadCompat().find((entry) => entry.reservedPorts === undefined)
+    expect(older, 'the table holds an entry synced before the field').toBeDefined()
+    const project = projectOf({ orivon: older?.commit.slice(0, 9), capabilities: { net: { tcp: { connect: ['*:*'] } } } })
+    expect(composeManifest(project, detected).manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:*'] } } })
   })
 })
 

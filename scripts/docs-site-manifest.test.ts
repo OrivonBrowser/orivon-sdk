@@ -180,14 +180,26 @@ describe('site-manifest.md, the file and its fields', () => {
   it('writes a host pattern as `check` reads it: a name, `*` or `*.` before a domain, a port that is one number, a range or `*`', async () => {
     const text = section(await page('site-manifest'), 'Other servers')
     const server = (address: string) => serverOf(address) as NonNullable<ReturnType<typeof serverOf>>
-    expect(declares(['api.acme.dev:443'], server('https://api.acme.dev/x'))).toBe(true)
-    expect(declares(['*:*'], server('https://api.acme.dev/x'))).toBe(true)
-    expect(declares(['*.acme.dev:443'], server('https://cdn.acme.dev/'))).toBe(true)
-    expect(declares(['*.acme.dev:443'], server('https://a.b.acme.dev/'))).toBe(true)
-    expect(declares(['*.acme.dev:443'], server('https://acme.dev/'))).toBe(false)
-    expect(declares(['x.acme.dev:8000-8999'], server('https://x.acme.dev:8500/'))).toBe(true)
-    expect(declares(['x.acme.dev:*'], server('https://x.acme.dev:8500/'))).toBe(true)
+    expect(declares(['api.acme.dev:443'], server('https://api.acme.dev/x'), [])).toBe(true)
+    expect(declares(['*:*'], server('https://api.acme.dev/x'), [])).toBe(true)
+    expect(declares(['*.acme.dev:443'], server('https://cdn.acme.dev/'), [])).toBe(true)
+    expect(declares(['*.acme.dev:443'], server('https://a.b.acme.dev/'), [])).toBe(true)
+    expect(declares(['*.acme.dev:443'], server('https://acme.dev/'), [])).toBe(false)
+    expect(declares(['x.acme.dev:8000-8999'], server('https://x.acme.dev:8500/'), [])).toBe(true)
+    expect(declares(['x.acme.dev:*'], server('https://x.acme.dev:8500/'), [])).toBe(true)
     for (const phrase of ['`*.acme.dev` matches `cdn.acme.dev` and `a.b.acme.dev`, never `acme.dev`', 'a range such as `8000-8999`', 'or `*`']) expect(text, phrase).toContain(phrase)
+  })
+
+  it('says a port Orivon keeps closed to `*` and to a range is declared only by a pattern that writes it as one number, lists the ports the newest Orivon records, and `check` warns of an address on one that only a wildcard declares', async () => {
+    const text = section(await page('site-manifest'), 'Other servers')
+    const reserved = loadCompat().at(-1)?.reservedPorts ?? []
+    expect(reserved).toContain(6697)
+    expect(text).toContain(`${reserved.slice(0, -1).join(', ')} and ${String(reserved.at(-1))}`)
+    expect(text).toContain('is declared only by a pattern that writes it as one number, such as `*:6697`')
+    const html = sitePage('', '<img src="https://chat.acme.dev:6697/logo.png">')
+    const warned = async (pattern: string): Promise<string[]> => (await runCheck({ 'index.html': html }, { capabilities: { net: { https: { connect: [pattern] } } } })).out.filter((line) => line.startsWith('warning ') && line.includes('chat.acme.dev:6697'))
+    for (const pattern of ['*:*', '*:6660-6699', '*.acme.dev:*', 'chat.acme.dev:*']) expect(await warned(pattern), pattern).toHaveLength(1)
+    for (const pattern of ['*:6697', '*.acme.dev:6697', 'chat.acme.dev:6697']) expect(await warned(pattern), pattern).toEqual([])
   })
 
   it('says a `*` anywhere else, and a `*.` before a public suffix, an address or a name of one label, is a problem, and `check` says so', async () => {

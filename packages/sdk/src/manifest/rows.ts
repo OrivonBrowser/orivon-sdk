@@ -11,7 +11,7 @@ import { isFields } from '../findings.ts'
 import { valueLines } from '../json-position.ts'
 import type { JsonPath } from '../json-position.ts'
 import type { Project } from '../project.ts'
-import { capabilitiesOf, names, textOfFile } from './compose.ts'
+import { capabilitiesOf, names, reservedPortsOfProject, textOfFile } from './compose.ts'
 
 /** The key of orivon.json that holds the permissions, as the manifest's does. */
 const CAPABILITIES = 'capabilities'
@@ -33,14 +33,14 @@ function heldAt (row: PermissionRow): string[] {
 }
 
 /** Whether what the file writes decides `row`: it writes a value there that is no list, or a list that names the row's entry, or a value that is not an object on the way, which replaces all below it. */
-function decides (written: unknown, row: PermissionRow): boolean {
+function decides (written: unknown, row: PermissionRow, reserved: readonly number[]): boolean {
   let node = written
   for (const key of heldAt(row)) {
     if (node === undefined) return false
     if (!isFields(node)) return true
     node = node[key]
   }
-  return node !== undefined && (!Array.isArray(node) || row.value === null || names(node, row.value))
+  return node !== undefined && (!Array.isArray(node) || row.value === null || names(node, row.value, reserved))
 }
 
 const printed = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value))
@@ -67,7 +67,8 @@ const valueAt = (tree: unknown, path: readonly string[]): unknown => path.reduce
 /** The rows of the Permissions block of `project`: each permission its manifest holds, detection's at the line that asks for it and the file's at its own. */
 export function manifestRows (project: Project, detected: Detection): PermissionRow[] {
   const written: unknown = project.manifestSource.capabilities
-  const kept = project.settings.detectPermissions ? detected.rows.filter((row) => !decides(written, row)) : []
+  const reserved = reservedPortsOfProject(project)
+  const kept = project.settings.detectPermissions ? detected.rows.filter((row) => !decides(written, row, reserved)) : []
   if (written === undefined || project.file === null) return kept
   const file = relative(project.dir, project.file).split(sep).join('/')
   const lineOf = valueLines(textOfFile(project.file) ?? '')

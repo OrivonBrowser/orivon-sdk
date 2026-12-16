@@ -653,6 +653,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- A `*` host, a `*` port and a range no longer stand for a reserved port, in `orivon.json` as in the browser: mail, DNS, remote access and IRC (the
+  ports the Orivon it targets recorded, `reservedPorts`) are reached only by a pattern that writes the port as one number, whatever its host. A
+  detected `irc.libera.chat:6667` beside `"*:*"`, `"*:6660-6699"`, `"*.libera.chat:*"` or `"irc.libera.chat:*"` stays in the manifest and its row in
+  the Permissions block stays at the line of the code, where it was dropped as covered and the browser then refused the connect; `"*:6667"` and
+  `"irc.libera.chat:6667"` cover it. With `detectPermissions` false that use is the warning that names its line and the host and port to write, and
+  `check` warns of a server a page loads on a reserved port that only a wildcard declares, the same warning as for any server the manifest leaves out.
+  An Orivon synced before the ports were recorded reserves none. `docs/site-manifest.md` says so.
+
 - The Permissions block `start` and `build` print follows the manifest that adds a list of `orivon.json` to what detection finds: each entry of the
   file's list is a row at its line of `orivon.json`, and an entry detection found that the list does not name stays a row at the line of the code that
   asks for it (the page's `"connect": ["*:6697"]` is followed by `net.tcp.connect irc.libera.chat:6667 ... main.js:5`), where the block hid every row of a

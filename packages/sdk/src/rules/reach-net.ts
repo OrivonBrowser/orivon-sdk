@@ -1,8 +1,8 @@
 // The servers a site reaches, and whether its manifest declares them. A declared server is a `host:port` pattern of
 // `capabilities.net.https.connect`, matched against the name the page asks for (the contracts' `HttpsCapability`): a name equals the
 // pattern's host after lower-casing and dropping a trailing dot, a host of `*` is any name, `*.example.com` is every name with one label or
-// more before `example.com` and not `example.com` itself, and a port is `*`, one port or a range `lo-hi`. A host that writes `*` any other way
-// matches nothing, since the manifest may not write it (`host-pattern.ts`).
+// more before `example.com` and not `example.com` itself, and a port is `*`, one port or a range `lo-hi`, except that a reserved port is reached only by a
+// pattern that writes it as one number. A host that writes `*` any other way matches nothing, since the manifest may not write it (`host-pattern.ts`).
 import { isFields } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import { libraryWrites } from '../framework-addresses.ts'
@@ -39,11 +39,18 @@ export function serverOf (address: string, scheme: 'https' | 'http' = 'https'): 
   return { name: `${host.includes(':') ? `[${host}]` : host}:${String(port)}`, host, port }
 }
 
-function portCovers (spec: string, port: number): boolean {
-  if (spec === '*') return true
+/**
+ * Whether a port the pattern writes covers `port`: `*`, one port or a range. A `reserved` port (mail, DNS, IRC and the remote-access ports, which
+ * the browser keeps closed to a pattern that does not name them) is covered only by a pattern that writes it as one number, never by `*` and
+ * never by a range that holds it.
+ */
+function portCovers (spec: string, port: number, reserved: readonly number[]): boolean {
+  const closed = reserved.includes(port)
+  if (spec === '*') return !closed
   const range = PORT.exec(spec)
-  const low = Number(range?.[1])
-  return range !== null && port >= low && port <= Number(range[2] ?? low)
+  if (range === null) return false
+  const [low, high] = [Number(range[1]), Number(range[2] ?? range[1])]
+  return closed ? low === port && high === port : port >= low && port <= high
 }
 
 /** Whether a host the pattern writes covers `host`: `*.example.com` covers `a.example.com` and `a.b.example.com`, never `example.com` and never a name under `localhost`. */
@@ -56,11 +63,11 @@ function hostCovers (spec: HostSpec, host: string): boolean {
   }
 }
 
-/** Whether `server` is one a pattern of the list names. What is not a string, and what is not a pattern, names nothing. */
-export function declares (patterns: readonly unknown[], server: Server): boolean {
+/** Whether `server` is one a pattern of the list names; `reserved` are the ports a pattern reaches only by writing them as one number. What is not a string, and what is not a pattern, names nothing. */
+export function declares (patterns: readonly unknown[], server: Server, reserved: readonly number[]): boolean {
   return patterns.some((pattern) => {
     const parsed = typeof pattern === 'string' ? parsePattern(pattern) : undefined
-    return parsed !== undefined && hostCovers(hostSpecOf(parsed.host), normalizeHost(server.host)) && portCovers(parsed.port, server.port)
+    return parsed !== undefined && hostCovers(hostSpecOf(parsed.host), normalizeHost(server.host)) && portCovers(parsed.port, server.port, reserved)
   })
 }
 
