@@ -1,13 +1,14 @@
 // The servers a site reaches, and whether its manifest declares them. A declared server is a `host:port` pattern of
 // `capabilities.net.https.connect`, matched against the name the page asks for (the contracts' `HttpsCapability`): a name equals the
-// pattern's host after lower-casing and dropping a trailing dot, a host of `*` is any name, `*.example.com` is every name with one label or
-// more before `example.com` and not `example.com` itself, and a port is `*`, one port or a range `lo-hi`, except that a reserved port is reached only by a
-// pattern that writes it as one number. A host that writes `*` any other way matches nothing, since the manifest may not write it (`host-pattern.ts`).
+// pattern's host after lower-casing and dropping a trailing dot, a host of `*` is any name or public address, `*.example.com` is every name with one label
+// or more before `example.com` and not `example.com` itself, and neither reaches this computer or an address that is no public one (`wildcardReaches`). A port
+// is `*`, one port or a range `lo-hi`, except that a reserved port is reached only by a pattern that writes it as one number. A host that writes `*` any other
+// way matches nothing, since the manifest may not write it (`host-pattern.ts`).
 import { isFields } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import { libraryWrites } from '../framework-addresses.ts'
 import { normalizeHost } from '../synced/canonical-host.ts'
-import { hostSpecOf, parsePattern } from './host-pattern.ts'
+import { hostSpecOf, parsePattern, wildcardReaches } from './host-pattern.ts'
 import type { HostSpec } from './host-pattern.ts'
 
 export interface Server {
@@ -53,12 +54,12 @@ function portCovers (spec: string, port: number, reserved: readonly number[]): b
   return closed ? low === port && high === port : port >= low && port <= high
 }
 
-/** Whether a host the pattern writes covers `host`: `*.example.com` covers `a.example.com` and `a.b.example.com`, never `example.com` and never a name under `localhost`. */
+/** Whether a host the pattern writes covers `host`: `*` covers a name or a public address, `*.example.com` covers `a.example.com` and `a.b.example.com` and never `example.com`, and neither covers this computer or a private address. */
 function hostCovers (spec: HostSpec, host: string): boolean {
   switch (spec.kind) {
-    case 'any': return true
+    case 'any': return wildcardReaches(host)
     case 'name': return spec.host === host
-    case 'sub-domain': return host.length > spec.rest.length + 1 && host.endsWith(`.${spec.rest}`) && host !== 'localhost' && !host.endsWith('.localhost')
+    case 'sub-domain': return wildcardReaches(host) && host.length > spec.rest.length + 1 && host.endsWith(`.${spec.rest}`)
     case 'refused': return false
   }
 }

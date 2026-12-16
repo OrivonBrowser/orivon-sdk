@@ -202,6 +202,16 @@ describe('site-manifest.md, the file and its fields', () => {
     for (const pattern of ['*:6697', '*.acme.dev:6697', 'chat.acme.dev:6697']) expect(await warned(pattern), pattern).toEqual([])
   })
 
+  it('says `*` is any name or public address and never this computer or a private address, and `check` warns of an image from one that only a wildcard declares', async () => {
+    const text = section(await page('site-manifest'), 'Other servers')
+    expect(text).toContain('`*`, which is any name or public address, never this computer or a private address')
+    const html = sitePage('', '<img src="https://localhost/a.png"><img src="https://192.168.1.5/b.png">')
+    const warned = async (...patterns: string[]): Promise<string[]> => (await runCheck({ 'index.html': html }, { capabilities: { net: { https: { connect: patterns } } } })).out.filter((line) => line.startsWith('warning ') && /loads from the server (localhost|192\.168\.1\.5):443,/.test(line))
+    for (const pattern of ['*:443', '*:*', '*.acme.dev:*']) expect(await warned(pattern), pattern).toHaveLength(2)
+    expect(await warned('*:*', 'localhost:443')).toHaveLength(1)
+    expect(await warned('localhost:443', '192.168.1.5:443')).toEqual([])
+  })
+
   it('says a `*` anywhere else, and a `*.` before a public suffix, an address or a name of one label, is a problem, and `check` says so', async () => {
     const text = section(await page('site-manifest'), 'Other servers')
     const ran = await runCheck({ 'index.html': sitePage() }, { capabilities: { net: { https: { connect: ['*.acme.dev:443', 'a.*.acme.dev:443', '*.co.uk:443', '*.github.io:443', '*.93.184.216.34:443', '*.localhost:443'] } } } })

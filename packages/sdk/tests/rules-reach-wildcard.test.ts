@@ -84,3 +84,51 @@ describe('what a declared pattern reaches on a reserved port', () => {
     expect(declares(['*:*'], server('https://a.example.com:6697/'), [])).toBe(true)
   })
 })
+
+describe('what a wildcard never reaches', () => {
+  const reaches = (pattern: string, address: string): boolean => declares([pattern], server(address), [])
+  /** This computer by name or address, and each kind of address that is no public one: a `*` never declares them, as Orivon refuses them for a `*`. */
+  const INSIDE = [
+    'https://localhost/', 'https://app.localhost/', 'https://a.b.localhost:8443/', 'https://LOCALHOST./',
+    'https://127.0.0.1/', 'https://127.1.2.3/', 'https://[::1]/', 'https://[::ffff:127.0.0.1]/',
+    'https://10.0.0.1/', 'https://172.16.0.1/', 'https://172.31.255.255/', 'https://192.168.1.5/', 'https://[fd00::1]/',
+    'https://169.254.169.254/', 'https://[fe80::1]/', 'https://0.0.0.0/', 'https://224.0.0.1/', 'https://255.255.255.255/',
+    'https://100.64.0.1/', 'https://198.18.0.1/', 'https://192.0.2.1/', 'https://240.0.0.1/', 'https://[2001:db8::1]/'
+  ]
+
+  it('is this computer and every address that is no public one, for a `*` host with any port', () => {
+    for (const address of INSIDE) for (const pattern of ['*:*', '*:443', '*:1-65535']) expect(reaches(pattern, address), `${pattern} ${address}`).toBe(false)
+  })
+
+  it('is an address in any spelling the address reader parses: a server written as a number is the address it stands for', () => {
+    for (const host of ['2130706433', '0x7f.1', '0177.0.0.1', '017700000001', '3232235781']) {
+      expect(declares(['*:443'], { name: `${host}:443`, host, port: 443 }, []), host).toBe(false)
+    }
+  })
+
+  it('is reached by a pattern that writes the host: a name, an address or a bracketed IPv6 address', () => {
+    for (const [pattern, address] of [['localhost:443', 'https://localhost/'], ['app.localhost:443', 'https://app.localhost/'], ['127.0.0.1:443', 'https://127.0.0.1/'], ['192.168.1.5:443', 'https://192.168.1.5/'], ['[::1]:443', 'https://[::1]/'], ['169.254.169.254:443', 'https://169.254.169.254/']] as const) {
+      expect(reaches(pattern, address), pattern).toBe(true)
+    }
+    expect(reaches('localhost:443', 'https://app.localhost/')).toBe(false)
+    expect(reaches('192.168.1.5:443', 'https://192.168.1.6/')).toBe(false)
+  })
+
+  it('is judged for each pattern: a named host beside a wildcard declares that host and no other', () => {
+    expect(declares(['localhost:443', '*:443'], server('https://127.0.0.1/'), [])).toBe(false)
+    expect(declares(['127.0.0.1:443', '*:*'], server('https://192.168.1.5/'), [])).toBe(false)
+    expect(declares(['*:*', '127.0.0.1:443'], server('https://127.0.0.1/'), [])).toBe(true)
+  })
+
+  it('leaves a public name, a public address and a name only its answer settles reached by `*`: Orivon judges that one by what it resolves to when the page asks', () => {
+    for (const address of ['https://a.example.com/', 'https://93.184.216.34/', 'https://[2606:2800:220:1:248:1893:25c8:1946]/', 'https://[::ffff:8.8.8.8]/', 'https://nas.local/', 'https://printer/', 'https://a.example.com.localhost.example.org/']) {
+      expect(reaches('*:443', address), address).toBe(true)
+    }
+  })
+
+  it('is no name under localhost for a sub-domain wildcard either, and every other name under the domain as before', () => {
+    expect(reaches('*.example.com:443', 'https://a.example.com/')).toBe(true)
+    expect(reaches('*.example.localhost:443', 'https://a.example.localhost/')).toBe(false)
+    expect(declares(['*.example.com:443'], { name: 'a.localhost:443', host: 'a.localhost', port: 443 }, [])).toBe(false)
+  })
+})
