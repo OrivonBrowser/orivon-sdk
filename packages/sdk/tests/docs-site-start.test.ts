@@ -151,7 +151,7 @@ describe('site-getting-started.md, init', () => {
 describe('site-getting-started.md, the lines of each command', () => {
   it('shows what `dev` prints in a project with a build, as its words write it', async () => {
     const text = await read(PAGE)
-    const lines = [words.devStarting('npm run dev'), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.devOpen(`http://127.0.0.1:${String(DEFAULT_SETTINGS.port)}`, true)]
+    const lines = [words.devStarting('npm run dev'), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.startReady(`http://127.0.0.1:${String(DEFAULT_SETTINGS.port)}`), words.devStops(true)]
     expect(blockWith(text, 'Starting your dev server')).toEqual(lines)
     expect(DEFAULT_SETTINGS.port).toBe(4780)
     expect(await read('docs/site-dev.md')).toContain('Orivon asks its question once for that address in each launch')
@@ -172,7 +172,7 @@ describe('site-getting-started.md, the lines of each command', () => {
     expect(text).toContain('Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Orivon')
     expect(text).toContain('Behind a proxy of the same kind that passes the hot-reload socket through, five more dev servers rendered their page')
     expect(await read('docs/site-dev.md')).toContain('passes the rest through, the hot-reload socket included')
-    expect(words.devOpen('http://127.0.0.1:4780', true)).toContain('Open http://127.0.0.1:4780 in Orivon')
+    expect(words.startReady('http://127.0.0.1:4780')).toContain('open http://127.0.0.1:4780 in Orivon')
     expect(await read('docs/site-frameworks.md')).not.toContain('What `dev` showed')
   })
 

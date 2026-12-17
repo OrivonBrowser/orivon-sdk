@@ -215,8 +215,8 @@ describe('the sentences the command line prints', () => {
   it('words what dev says in a project with a build, and what stops it, as it always will', () => {
     expect(words.devStarting('vite')).toBe('Starting your dev server: vite')
     expect(words.devAnswersAt('http://localhost:5173')).toBe('Your dev server answers at http://localhost:5173')
-    expect(words.devOpen('http://127.0.0.1:4780', true)).toBe('Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.')
-    expect(words.devOpen('http://127.0.0.1:4780', false)).toBe('Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops this proxy and leaves your dev server running.')
+    expect(words.devStops(true)).toBe('Ctrl+C stops this proxy and your dev server.')
+    expect(words.devStops(false)).toBe('Ctrl+C stops this proxy and leaves your dev server running.')
     expect(words.devWaiting('http://localhost:5173')).toBe('Still waiting for a dev server at http://localhost:5173: start.url in orivon.json names that address, so your dev server must answer there, or start.url must name where it does. Ctrl+C stops.')
     expect(words.devWaitingForCommand('vite', 'http://localhost:5173')).toBe('Still waiting for start.command "vite" to listen at http://localhost:5173: it is still running, and a first start can take a while. If it serves at another address, set start.url in orivon.json to that address. Ctrl+C stops.')
     expect(words.devServerEnded(3)).toBe('Your dev server exited with 3, so the proxy is closed.')

@@ -7,8 +7,9 @@
 // imports `electron` that it runs in Electron (`electron/identity-script.ts`). A site whose code needs its permissions has each
 // page wait for them as its built page does: whether it waits is read from the project as it is now, and said in one line when an
 // edit changes it. A framework that runs its own Vite is stopped before its dev server starts when its config lacks the SDK's
-// plugin and the code imports a Node module (`plugin-line.ts`). It says the one address to open, and ends everything on Ctrl+C, or
-// when the command's dev server ends.
+// plugin and the code imports a Node module (`plugin-line.ts`). It says the one address to open, with the line every framework
+// prints (`Web3site ready: open ...`), and on a line of its own what Ctrl+C ends; and it ends everything on Ctrl+C, or when the
+// command's dev server ends.
 import { failureFindings } from '../adapters/failure.ts'
 import { adapterFor } from '../adapters/index.ts'
 import { pluginLineMissing } from '../adapters/plugin-line.ts'
@@ -123,7 +124,8 @@ async function hold (io: Io, project: SiteProject, dev: Start, proxy: DevProxy, 
   }
   if (first.result === 'aborted') return 0
   io.out(words.devAnswersAt(dev.url))
-  io.out(words.devOpen(`http://${LOOPBACK}:${String(proxy.port)}`, server !== undefined))
+  io.out(words.startReady(`http://${LOOPBACK}:${String(proxy.port)}`))
+  io.out(words.devStops(server !== undefined))
   const stopped = new Promise<'stopped'>((done) => {
     if (stop.aborted) done('stopped')
     else stop.addEventListener('abort', () => { done('stopped') }, { once: true })

@@ -26,7 +26,7 @@ function get (port: number, path: string, headers: Record<string, string> = DOCU
   })
 }
 
-const openLine = (line: string): boolean => line.startsWith('Open ')
+const openLine = (line: string): boolean => line.startsWith('Web3site ready')
 const URL_OF = (port: number): string => `http://localhost:${String(port)}`
 
 describe('dev in a project with a build and a dev section: starting', () => {
@@ -38,7 +38,8 @@ describe('dev in a project with a build and a dev section: starting', () => {
     expect(started.out).toEqual([
       words.devStarting(`node fake-dev.mjs --port ${String(dev)} --record record.json`),
       words.devAnswersAt(URL_OF(dev)),
-      words.devOpen(`http://127.0.0.1:${String(started.port)}`, true)
+      words.startReady(`http://127.0.0.1:${String(started.port)}`),
+      words.devStops(true)
     ])
     const record = JSON.parse(readFileSync(join(root, 'record.json'), 'utf8')) as { cwd: string, path: string, stdinEnded: boolean }
     expect(realpathSync(record.cwd)).toBe(realpathSync(root))
@@ -92,7 +93,7 @@ describe('dev in a project with a build and a dev section: starting', () => {
     const started = await start(siteProject({ command: `node fake-dev.mjs --port ${String(dev)}`, url: URL_OF(dev), port: proxy }), [], {}, { projectPort: true })
     await started.line(openLine)
     expect(started.port).toBe(proxy)
-    expect(started.out.at(-1)).toBe(words.devOpen(`http://127.0.0.1:${String(proxy)}`, true))
+    expect(started.out.at(-2)).toBe(words.startReady(`http://127.0.0.1:${String(proxy)}`))
     await started.stop()
     expect(DEFAULT_SETTINGS.port).toBe(4780)
   })
@@ -118,7 +119,7 @@ describe('dev --no-run: a dev server somebody else started', () => {
     const spawned = spyingSpawn()
     const started = await start(fakeProject(dev, '--exit-code 9'), ['--no-run'], { spawn: spawned.spawn })
     await started.line(openLine)
-    expect(started.out).toEqual([words.devAnswersAt(URL_OF(dev)), words.devOpen(`http://127.0.0.1:${String(started.port)}`, false)])
+    expect(started.out).toEqual([words.devAnswersAt(URL_OF(dev)), words.startReady(`http://127.0.0.1:${String(started.port)}`), words.devStops(false)])
     expect(spawned.calls).toEqual([])
     expect((await get(started.port as number, '/')).status).toBe(200)
     expect(await started.stop()).toBe(0)
@@ -136,9 +137,9 @@ describe('dev --no-run: a dev server somebody else started', () => {
     expect(started.out).toEqual([words.devWaiting(URL_OF(dev))])
     await serve(dev)
     await started.line(openLine)
-    expect(started.out).toEqual([words.devWaiting(URL_OF(dev)), words.devAnswersAt(URL_OF(dev)), words.devOpen(`http://127.0.0.1:${String(started.port)}`, false)])
+    expect(started.out).toEqual([words.devWaiting(URL_OF(dev)), words.devAnswersAt(URL_OF(dev)), words.startReady(`http://127.0.0.1:${String(started.port)}`), words.devStops(false)])
     clock.fire()
-    expect(started.out).toHaveLength(3)
+    expect(started.out).toHaveLength(4)
     expect(await started.stop()).toBe(0)
   })
 
@@ -192,7 +193,7 @@ describe('dev in a project with a build: something already answers at dev.url', 
     await serve(dev)
     const started = await start(fakeProject(dev), ['--no-run'])
     await started.line(openLine)
-    expect(started.out).toEqual([words.devAnswersAt(URL_OF(dev)), words.devOpen(`http://127.0.0.1:${String(started.port)}`, false)])
+    expect(started.out).toEqual([words.devAnswersAt(URL_OF(dev)), words.startReady(`http://127.0.0.1:${String(started.port)}`), words.devStops(false)])
     expect(await started.stop()).toBe(0)
   })
 

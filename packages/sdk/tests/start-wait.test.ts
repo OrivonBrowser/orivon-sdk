@@ -37,7 +37,7 @@ const pages = (main: string, settings: Record<string, unknown> = {}): string => 
 
 async function started (root: string, argv: readonly string[] = []): Promise<Started & { base: string }> {
   const run = await start(root, argv, { quietMs: 20 }, { env: { ...ENV, ORIVON_SHIM_ROOT: SHIM } })
-  await Promise.race([run.line((line) => line.startsWith('Web3site ready') || line.startsWith('Open http')), run.done.then((code) => { throw new Error(`start ended with ${String(code)}: ${run.out.join(' | ')}`) })])
+  await Promise.race([run.line((line) => line.startsWith('Web3site ready')), run.done.then((code) => { throw new Error(`start ended with ${String(code)}: ${run.out.join(' | ')}`) })])
   return { ...run, base: `http://127.0.0.1:${String(run.port)}` }
 }
 

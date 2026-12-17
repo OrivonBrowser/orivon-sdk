@@ -702,6 +702,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `start` prints the same ready line for every framework, `Web3site ready: open http://127.0.0.1:4780 in Orivon`, alone on its line. Only the frameworks the SDK runs
+  itself printed it; a project whose own command is its dev server (SvelteKit, Nuxt, Astro, Angular, any `start.command`) printed `Open ... in Orivon and answer its
+  question once. Ctrl+C stops both.`, and that line is gone. What Ctrl+C ends is the line after it: `Ctrl+C stops this proxy and your dev server.`, or `Ctrl+C
+  stops this proxy and leaves your dev server running.` with `--no-run`.
+
 - A listen or a bind of port 0 is covered by any port or range the file's list holds, under `net.tcp.listen.local`, `net.tcp.listen.network`,
   `net.udp.bind.local` and `net.udp.bind.network`: the free range detection declares for it (`49152-65535`) is no longer added beside a list that writes a
   port or a range, so the manifest holds what the file writes there and Orivon picks the port inside it. With `"local": ["9100-9110"]` a server on port 0 got a

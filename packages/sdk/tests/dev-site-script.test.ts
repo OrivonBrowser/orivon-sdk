@@ -32,7 +32,7 @@ describe.skipIf(!POSIX)('dev through the project\'s own script', () => {
       return child
     }
     const started = await start(root, [], { spawn })
-    await started.line((line) => line.startsWith('Open '))
+    await started.line((line) => line.startsWith('Web3site ready'))
     await seen.connected(2)
     const record = JSON.parse(readFileSync(join(root, 'record.json'), 'utf8')) as { pid: number, ppid: number }
     expect(leader).toBeDefined()
@@ -48,7 +48,7 @@ describe.skipIf(!POSIX)('dev through the project\'s own script', () => {
   it('ends what ignores the request to end once the grace period is over', async () => {
     const { root, seen } = await scripted('--child', '--stubborn')
     const started = await start(root, [], { graceMs: 300 })
-    await started.line((line) => line.startsWith('Open '))
+    await started.line((line) => line.startsWith('Web3site ready'))
     await seen.connected(2)
     expect(await started.stop()).toBe(0)
     await seen.gone()
@@ -57,7 +57,7 @@ describe.skipIf(!POSIX)('dev through the project\'s own script', () => {
   it('exits with the dev server\'s own code when the script ends by itself, and ends what it left running', async () => {
     const { root, dev, seen } = await scripted('--child')
     const started = await start(root)
-    await started.line((line) => line.startsWith('Open '))
+    await started.line((line) => line.startsWith('Web3site ready'))
     await seen.connected(2)
     await new Promise<void>((done) => {
       const sent = request({ host: '127.0.0.1', port: dev, path: '/__exit/3', agent: false }, (reply) => { reply.resume(); reply.on('end', () => { done() }); reply.on('error', () => { done() }) })

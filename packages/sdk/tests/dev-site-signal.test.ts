@@ -31,7 +31,7 @@ async function launch (seen: Awaited<ReturnType<typeof witness>>, flags: string[
   child.stdout?.on('data', (chunk: Buffer) => { printed += chunk.toString('utf8') })
   const ended = new Promise<{ code: number | null, signal: NodeJS.Signals | null }>((resolve) => { child.on('exit', (code, signal) => { resolve({ code, signal }) }) })
   const out = (): string[] => printed.split('\n').filter((line) => line !== '')
-  for (let waited = 0; !out().some((line) => line.startsWith('Open ')); waited += 20) {
+  for (let waited = 0; !out().some((line) => line.startsWith('Web3site ready')); waited += 20) {
     if (waited > 20000) throw new Error(`the command did not say what to open: ${printed}`)
     await new Promise((done) => setTimeout(done, 20))
   }
