@@ -14,7 +14,7 @@ In a folder that holds no project, `init --desktop` writes a new Web3site in Rea
 
 | File | What it holds |
 |---|---|
-| `main.cjs` | The main process: one window, which loads the built page `dist/index.html`. Electron starts from it. In Orivon the same file runs in the page, before the page's own code, and its window is the tab |
+| `main.cjs` | The main process: one window, which loads the built page `dist/index.html` at the address `app://dist/index.html`, which the file answers from `dist/` alone. Electron starts from it. In Orivon the same file runs in the page, before the page's own code, and its window is the tab |
 | `vite.desktop.config.ts` | The build settings: the project's own `vite.config.ts` with `base: './'` and `orivon({ desktop: true })` laid over it. `.js` beside a JavaScript configuration |
 | `package.json` | `"main": "main.cjs"`, the scripts `desktop` (`electron .`), `desktop:build` (`vite build --config vite.desktop.config.ts`) and `desktop:dev` (`vite --config vite.desktop.config.ts`), `electron` in `devDependencies` and `@electron/remote` in `dependencies`, each at one exact version |
 | `orivon.json` | The `electron` block: `main`, the built `page`, `build`, the command that runs `desktop:build`, and `start`, the command that runs `desktop:dev` |
@@ -41,7 +41,7 @@ It changes nothing a developer wrote. A file that is already there is kept, a ke
 ```
 npm run desktop:build     the page, once, into dist/
 npm run desktop:dev       the page, served by Vite while you edit
-npm run desktop           the desktop app: Electron loads dist/index.html
+npm run desktop           the desktop app: Electron opens the page built into dist/
 npx orivon-sdk start      the Web3site, served for Orivon
 npx orivon-sdk build      the Web3site, into dist-orivon/
 ```
@@ -59,7 +59,9 @@ Without the settings, the `orivon` plugin puts Orivon's modules for `node:fs` or
 
 The names a module exports are read from the tables of Node's and Electron's exports that come with `orivon-sdk`, so `import { readFile } from 'node:fs/promises'` builds as written, and a name the page never uses is left out. A name those tables do not hold is reached through the default export (`import fs from 'node:fs'`, then `fs.name`).
 
-`base: './'` makes the page name its scripts beside it, as a page loaded from a file must.
+`base: './'` makes the page name its scripts beside it, so one build is served from the app's own address on the desktop and from the site's address in Orivon.
+
+The window loads `app://dist/index.html`, not the file. A page loaded from a file cannot run the module script Vite writes, and turning `webSecurity` off to allow it would let any code in the window read any file. So `main.cjs` registers `app` as a standard, secure scheme before the app is ready, answers it from the `dist/` folder, answers a path outside that folder with 404, and leaves web security on.
 
 ## What differs on the desktop
 
@@ -67,11 +69,11 @@ The names a module exports are read from the tables of Node's and Electron's exp
 - **No permissions are asked.** Orivon asks the person for what the manifest declares. Electron asks nothing: on the desktop every Node function works for every path and every port.
 - **A relative path is another folder.** `writeFile('note.txt', text)` writes into the site's private folder in Orivon, and into the folder the app was started from on the desktop. A path under `app.getPath('userData')` is a private folder in both.
 - **`dialog`, `clipboard` and the other modules of the main process** reach the page through `@electron/remote` on the desktop, which `main.cjs` turns on for its window. In Orivon the page has them itself. You import them from `electron` either way.
-- **Routes live in the hash.** A page loaded from a file has no server to answer `/about`: keep the hash router the templates start with.
+- **Routes live in the hash.** The app's address answers the files of `dist/`, not routes, so `/about` is a 404: keep the hash router the templates start with.
 
 ## What it does not do
 
-- **Next.js.** `init --desktop --framework next` is refused, and so is a Next.js project: its static export names every script from the root of a server, which a page loaded from a file does not have.
+- **Next.js.** `init --desktop --framework next` is refused, and so is a Next.js project: the shell is written for a page that Vite builds.
 - **A project built by its own command.** With a `build` or a `start` in `orivon.json`, `init --desktop` stops: the settings are laid over a build that goes through the `orivon` plugin.
 - **A configuration written as a function.** `vite.desktop.config.ts` merges an object. Where `vite.config.ts` exports a function, call it in `vite.desktop.config.ts` and merge what it returns.
 - **Web Workers with Node.** A worker that imports a Node module keeps Orivon's module, which works in Orivon. On the desktop a worker has no `require` unless you turn `nodeIntegrationInWorker` on, and the settings do not cover it.

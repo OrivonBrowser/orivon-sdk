@@ -1,17 +1,42 @@
 // The main process of the desktop app: Electron starts from this file, which package.json names as "main". In Orivon the same
 // file runs in the page, before the page's own code, and the window it opens is the tab: orivon.json names it in "electron".
-const { app, BrowserWindow, shell } = require('electron')
+const { app, BrowserWindow, net, protocol, shell } = require('electron')
 const path = require('node:path')
+const { pathToFileURL } = require('node:url')
 const remote = require('@electron/remote/main')
 
 // On the desktop the page reaches what Electron keeps for this process, dialog and clipboard among it, through
 // @electron/remote. In Orivon the page has them itself, and these two calls do nothing.
 remote.initialize()
 
+// The built page is served from dist/ by a scheme of the app's own. A page loaded from a file cannot run the module script Vite
+// writes, and turning webSecurity off to let it would open the window to every file. A standard, secure scheme gives the page an
+// origin and a secure page's powers. In Orivon the site is served as it is: these two calls do nothing there.
+const SCHEME = 'app'
+protocol.registerSchemesAsPrivileged([
+  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
+])
+const built = path.join(__dirname, 'dist')
+
+// What the scheme answers: the file of dist/ at the address's path, and 404 for a path that leaves dist/ or names no file there.
+function serve (request) {
+  const missing = () => new Response('Not found', { status: 404 })
+  try {
+    const { pathname } = new URL(request.url)
+    const file = path.join(built, decodeURIComponent(pathname === '/' ? '/index.html' : pathname))
+    const inside = path.relative(built, file)
+    if (inside === '' || inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) return missing()
+    return net.fetch(pathToFileURL(file).toString()).catch(missing)
+  } catch {
+    return missing()
+  }
+}
+
 // While you edit, ELECTRON_RENDERER_URL names the address of Vite's dev server; without it the window loads the built page.
 const served = process.env.ELECTRON_RENDERER_URL
 
-// Whether an address is another site's. Such an address opens in the person's browser, never in this window.
+// Whether an address is another site's. Such an address opens in the person's browser, never in this window; the app's own
+// scheme is this window's.
 function isOutside (url) {
   return /^https?:/.test(url) && !(served && url.startsWith(served))
 }
@@ -38,11 +63,11 @@ function createWindow () {
     event.preventDefault()
     shell.openExternal(url)
   })
-  if (served) win.loadURL(served)
-  else win.loadFile(path.join(__dirname, 'dist', 'index.html'))
+  win.loadURL(served ?? `${SCHEME}://dist/index.html`)
 }
 
 app.whenReady().then(() => {
+  protocol.handle(SCHEME, serve)
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
