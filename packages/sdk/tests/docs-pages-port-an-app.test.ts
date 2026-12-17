@@ -1,14 +1,14 @@
 // docs/build/port-an-app.mdx held to the SDK: the command lines, what `init` prints and writes for an Electron app, the keys of the
 // `electron` block, what `start` and `build` print and write for one, and `isOrivon`.
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, vi } from 'vitest'
 import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows, schemaIssues, shimSupport, sourceOf, tableFromData, withShim } from './docs-pages-checks.ts'
 import { electronSite, freetubeConfig, freetubeProject, freetubeRenderer } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull } from './docs-pages-report.ts'
-import { IPC_BUS, expectIpcCopy, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
+import { IPC_BUS, expectIpcCopy, shimFile, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
 import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, detected, fails, holds, manifestOf, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, whileServing, writeFolder } from './docs-pages-support.ts'
 import { FIXTURES } from './support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
@@ -469,6 +469,21 @@ describe('the levels of the report, and what a port declares', () => {
     const run = await runCli(writeFolder({ ...electronSite({ 'main.js': "const cluster = require('node:cluster')\nconsole.log(cluster.isPrimary)\n" }) }), ['build'])
     expect(run.code, run.text).toBe(1)
     expect(run.text).toContain('cluster')
+  }))
+
+  const stops = where(/^An unsupported call that runs when the app starts is the one to act on: if it throws, or rejects where the app awaits it/)
+  const [BOOT, HOLD, OVERLAY] = ['src/shim-electron/boot.ts', 'src/shim-electron/page-hold.ts', 'src/shim-electron/error-overlay.ts']
+  // The shim's own tests run a main process that throws, one that rejects, and one that rejects after its window loaded; this row reads the files that decide.
+  holds(`${stops} an unsupported call that throws, or rejects where the app awaits it, before the first window opens, stops the app and the page shows the error; a call the app catches does not reach the page, and a rejection nobody awaits after the window loaded the page is not drawn (the shim's rows of showErrorBox and setProxy, and the boot's listeners, which end when the page is no longer held)`, withShim('support.json', (context) => {
+    expect(shimRowsOf('electron.dialog', 'showErrorBox')[0]?.level).toBe('unsupported')
+    expect(shimRowsOf('electron.session', 'setProxy')[0]?.level).toBe('unsupported')
+    for (const file of [BOOT, HOLD, OVERLAY]) if (!existsSync(shimFile(file))) context.skip(`the shim at ${shimFile('')} has no ${file}: set ORIVON_SHIM_ROOT to a checkout of the shim that has it`)
+    const boot = readFileSync(shimFile(BOOT), 'utf8')
+    expect(boot).toMatch(/const heard = \(event: Event\): void => \{\s*if \(!page\.held\) \{\s*for \(const type of types\) view\.removeEventListener\(type, heard\)\s*return\s*\}[\s\S]*?page\.showError\(event\.type === 'error' \? error \?\? message : reason\)/)
+    expect(boot).toMatch(/for \(const type of types\) view\.addEventListener\(type, heard\)/)
+    expect(boot).toMatch(/await loadBundle\(global, config\.main\)\s*\} catch \(error\) \{\s*threw = true\s*page\.showError\(error\)/)
+    expect(readFileSync(shimFile(HOLD), 'utf8')).toMatch(/showError: \(error\) => \{\s*console\.error\(error\)\s*if \(held\) drawError\(document, error\)\s*\}/)
+    expect(readFileSync(shimFile(OVERLAY), 'utf8')).toContain("export const STOPPED = 'This app stopped before it opened a window.'")
   }))
 
   const refused = where(/^In Orivon, a listen, a bind or a connect your permissions do not cover/)

@@ -221,6 +221,12 @@ describe('what the contracts say of the reads and the questions', () => {
     expect(fetchText).toContain(NEVER)
   })
 
+  holds(`${where(/except that, of the headers it sets, only `range` is sent/)} of the headers a page sets, the read takes one, range, written lowercase and holding a single byte range, and a request that sets another or writes it another way rejects invalid (the contract of OrivonFetchInit)`, () => {
+    expect(interfaceMembers('OrivonFetchInit').get('headers')).toBe('{ readonly range?: string }')
+    expect(fetchText).toContain('the one request header a page may choose: a single byte range in the form HTTP defines')
+    expect(fetchText).toContain("A `Headers` object, a list of pairs, `Range` written with a capital, any other key, or a `range` that is not one such range rejects `'invalid'`")
+  })
+
   holds(`${where(/^You do not need to care whether the address is a `.eth` name/)} an address loads when it is public and opens in the person's browser: one on this computer or the local network does not (the contract of orivon.fetch)`, () => {
     expect(fetchText).toContain(NEVER)
     expect(fetchText).toContain('a name that resolves to nothing or to an address inside')

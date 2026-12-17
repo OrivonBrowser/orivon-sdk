@@ -692,7 +692,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "5426274d71bcb402318fa4801a1f3c8048733e27",
+    "commit": "0d7d4379610ef098223f0399fbc27f19c6117a61",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -717,13 +717,13 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/orivon-functions.mdx": {
         "from": "docs/build/orivon-functions.mdx",
-        "upstream": "sha256:775b15722a536bcbb256219b0f36174c9711b7f1f7ab73535167e4d2323e726c",
-        "here": "sha256:775b15722a536bcbb256219b0f36174c9711b7f1f7ab73535167e4d2323e726c"
+        "upstream": "sha256:5c173428ea4cfb0b7053b9df9c7a78c3a3c50c074eb635b389ca4c5af1a36a2b",
+        "here": "sha256:5c173428ea4cfb0b7053b9df9c7a78c3a3c50c074eb635b389ca4c5af1a36a2b"
       },
       "packages/sdk/tests/synced-docs/docs/build/port-an-app.mdx": {
         "from": "docs/build/port-an-app.mdx",
-        "upstream": "sha256:0639b58334821228d3161928b443aee32e1b1e7a66d75d224a7ddf88936ad5e3",
-        "here": "sha256:0639b58334821228d3161928b443aee32e1b1e7a66d75d224a7ddf88936ad5e3"
+        "upstream": "sha256:d5cbab62711671c72d7dd52af0f3ff1cffe596de006be2509cb57a0332e2cbd6",
+        "here": "sha256:d5cbab62711671c72d7dd52af0f3ff1cffe596de006be2509cb57a0332e2cbd6"
       },
       "packages/sdk/tests/synced-docs/docs/build/supported-functions.mdx": {
         "from": "docs/build/supported-functions.mdx",

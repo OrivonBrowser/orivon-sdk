@@ -23,7 +23,7 @@ Import `orivon` from orivon-sdk, which brings its TypeScript types. The browser 
 
 Loads any public address through the browser, the way that person's own settings would load it in a tab.
 
-You do not need to care whether the address is a `.eth` name, `ipfs://`, `web3://`, `bzz://` or a `.com`. If it is public and opens in that person's browser, it loads here. When the site holds the `fetch` permission as the page starts, the page's standard `fetch()` does the same for a `GET` or `HEAD` of an address that has a scheme, so a library that calls `fetch` for one works unchanged, except that only a `range` header is sent. A bare name is a path of the site to `fetch()`: write `https://vitalik.eth/`. A permission the person grants while the page is open reaches `fetch()` after a reload.
+You do not need to care whether the address is a `.eth` name, `ipfs://`, `web3://`, `bzz://` or a `.com`. If it is public and opens in that person's browser, it loads here. When the site holds the `fetch` permission as the page starts, the page's standard `fetch()` does the same for a `GET` or `HEAD` of an address that has a scheme, so a library that calls `fetch` for one works unchanged, except that, of the headers it sets, only `range` is sent. A bare name is a path of the site to `fetch()`: write `https://vitalik.eth/`. A permission the person grants while the page is open reaches `fetch()` after a reload.
 
 ```ts
 import { orivon } from 'orivon-sdk'
@@ -107,7 +107,7 @@ The first call asks the person, because the answer can tell them apart from othe
 
 ## orivon.askAddress(standards) {/* #askaddress */}
 
-Gets one address your site may use. Pass the crypto standards you can work with, in the order you prefer. The person chooses the account, and you get one address back.
+Gets one address your site may use. Pass the crypto standards you can work with, in the order you prefer. The person chooses the account when more than one could answer, and you get one address back.
 
 ```ts
 import { orivon } from 'orivon-sdk'
