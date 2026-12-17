@@ -3,19 +3,9 @@
 // what the file gives the cell and what it assigns to its property, and follows nothing it cannot be sure of.
 import { describe, expect, it } from 'vitest'
 import { detect } from '../src/detect/index.ts'
-import { scanSource } from '../src/detect/scan.ts'
-import { componentCode, isComponent } from '../src/detect/sfc.ts'
 import { permissionsBlock } from '../src/detect/table.ts'
-import { lineHolding, reactHeldInUseRef, vueHeldIn } from './detect-cells-fixtures.ts'
+import { lineHolding, opened, reactHeldInUseRef, vueHeldIn } from './detect-cells-fixtures.ts'
 import { pageOf, projectOf, templateWith } from './docs-pages-support.ts'
-
-/** What the code of `file` opens, as `<module> <member> <args> <line>`: each listen of a server and each connect of a socket. */
-function opened (text: string, file: string): string[] {
-  const code = isComponent(file) ? componentCode(text, file) : { text, parseAs: file, template: undefined }
-  return scanSource(code.text, code.parseAs, { template: code.template }).uses
-    .filter((use) => use.member === 'Server.listen' || use.member === 'Socket.connect')
-    .map((use) => `${use.module} ${use.member ?? ''} ${JSON.stringify(use.args)} ${String(use.line)}`)
-}
 
 const SERVER = 'http.createServer(() => undefined)'
 const LISTEN = "'127.0.0.1')"

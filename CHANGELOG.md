@@ -8,6 +8,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `start` and `build` follow a server or a socket that a Svelte 5 component keeps in `$state` or `$state.raw`, as they follow one in a plain variable: `let server = $state(null)`,
+  then `server = http.createServer(...)` and `server.listen(8080)`, or the server given to `$state(...)` itself, in a `.svelte` component and in a `.svelte.ts` or `.svelte.js` module,
+  and a field a class gives `$state` (`socket = $state(null)`, then `this.socket = new net.Socket()` and `this.socket.connect(...)`). The Permissions block names the line of the `listen`
+  or `connect` and the manifest declares the port. Before, a component written that way got an empty manifest, nobody was asked, and `listen` was refused. A variable is followed when every
+  value the file gives it, `null` and `undefined` aside, is the one made server or socket (`=`, `||=` and `??=` assign). Not followed: a value a function returns, a copy `$state.snapshot`
+  makes, a variable that also holds something that is no server, a variable the code writes with another operator, with `++` or by destructuring, and `$state` in a file Svelte reads no runes
+  in. One row of the conformance suite holds the Frameworks page's Svelte section against detection (the first example with its server in a `$state` or a `$state.raw` declares port 8080 in
+  TypeScript and in JavaScript, and its Permissions block names the line of the listen). 431 rows before, 432 after, none expected to fail.
 - `start` and `build` follow a server or a socket that a component keeps in a Vue `ref` or `shallowRef` (`x.value`) or in a React `useRef` (`x.current`), as they
   follow one in a plain variable: the cell given the server (`shallowRef(http.createServer(...))`, or a name that holds it) and the cell the mount hook assigns it to
   are each read at the line of the `listen` or `connect`, so the Permissions block names it and the manifest declares the port. Before, a Vue component that held its

@@ -19,15 +19,17 @@ import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { smallShim } from './adapter-support.ts'
 import { builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fixturePackage, installedTemplate, lineOf, orivonSdkFile, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
-import { lineHolding, vueHeldIn } from './detect-cells-fixtures.ts'
+import { lineHolding, svelteHeldInState, vueHeldIn } from './detect-cells-fixtures.ts'
 import { ANGULAR_PROJECT } from './docs-pages-fixtures.ts'
 import { NAVIGATION, at, detected, freePort, getAs, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
 const page = await pageOf('frameworks')
-/** The first example of the Web3sites page in Vue and TypeScript: a component that runs a server held in a plain variable. */
-const FIRST_VUE = (await pageOf('web3sites')).fences.find((fence) => fence.variant?.example === 'FirstApp' && fence.variant.framework === 'vue' && fence.variant.lang === 'ts')?.body ?? ''
+/** The first example of the Web3sites page in `framework` and `lang`: a component that runs a server held in a plain variable. */
+const firstApp = async (framework: string, lang: string | null): Promise<string> =>
+  (await pageOf('web3sites')).fences.find((fence) => fence.variant?.example === 'FirstApp' && fence.variant.framework === framework && fence.variant.lang === lang)?.body ?? ''
+const FIRST_VUE = await firstApp('vue', 'ts')
 /** `frameworks.mdx:<line>` of the line that matches `needle`. */
 const where = (needle: RegExp): string => lineOf('frameworks', needle)
 /** The text of the call of `name` in `text`, from its name to the parenthesis that closes it; '' when there is none. */
@@ -491,6 +493,22 @@ describe('Svelte', () => {
     const text = templateText('svelte', 'src/App.svelte')
     expect(text).toContain('onMount(')
     expect(text).toMatch(/onMount\([\s\S]*\breturn\b/)
+  })
+
+  holds(`${where(/^`init` writes a Svelte project on Vite, with no settings to change/)} a server a component opens in onMount and keeps in a $state, the variable Svelte 5 gives a component for what it keeps, is read by detection as one in a plain variable is: the first example with its server in a $state or a $state.raw declares port 8080, in TypeScript and in JavaScript, and the Permissions block names the line of the listen`, async () => {
+    for (const [lang, language] of [['ts', null], ['js', 'js']] as const) {
+      const plain = await firstApp('svelte', lang)
+      const read = async (text: string) => detect(projectOf(templateWith('svelte', language, 'src/App.svelte', text)))
+      for (const holder of ['$state', '$state.raw'] as const) {
+        const held = svelteHeldInState(plain, lang, holder)
+        const found = await read(held)
+        expect(found.capabilities, `${lang} ${holder}`).toMatchObject({ net: { tcp: { listen: { local: ['8080'] } } } })
+        expect(found.warnings).toEqual([])
+        const wanted = permissionsBlock((await read(plain)).rows).map((line) => line.replace(/:\d+$/, `:${String(lineHolding(held, '.listen('))}`))
+        expect(wanted).toHaveLength(2)
+        expect(permissionsBlock(found.rows), `${lang} ${holder}`).toEqual(wanted)
+      }
+    }
   })
 
   // SvelteKit is not installed here: each row holds the page's sentence against the words `init` prints for the row of the table, by text.
