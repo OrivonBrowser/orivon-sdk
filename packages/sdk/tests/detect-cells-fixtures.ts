@@ -1,7 +1,17 @@
 // The first example of the Web3sites page, a component that runs a Node server, rewritten with the server held in the cell a
-// framework gives a component for what it keeps between renders: Vue's `shallowRef` and `ref`, React's `useRef`. Each is the
-// page's own text with the few lines that hold and use the server changed, and a change that finds no text to change throws,
-// so a page that moves its example stops the rows that read it.
+// framework gives a component for what it keeps between renders: Vue's `shallowRef` and `ref`, React's `useRef`, Svelte's
+// `$state` and `$state.raw`. Each is the page's own text with the few lines that hold and use the server changed, and a change
+// that finds no text to change throws, so a page that moves its example stops the rows that read it.
+import { scanSource } from '../src/detect/scan.ts'
+import { componentCode, isComponent } from '../src/detect/sfc.ts'
+
+/** What the code of `file` opens, as `<module> <member> <args> <line>`: each listen of a server and each connect of a socket. */
+export function opened (text: string, file: string): string[] {
+  const code = isComponent(file) ? componentCode(text, file) : { text, parseAs: file, template: undefined }
+  return scanSource(code.text, code.parseAs, { template: code.template }).uses
+    .filter((use) => use.member === 'Server.listen' || use.member === 'Socket.connect')
+    .map((use) => `${use.module} ${use.member ?? ''} ${JSON.stringify(use.args)} ${String(use.line)}`)
+}
 
 /** `text` with each `from` replaced by its `to`, in order; throws naming the one the text does not hold. */
 function swapped (text: string, changes: readonly (readonly [from: string, to: string])[]): string {
@@ -29,6 +39,15 @@ export function reactHeldInUseRef (example: string): string {
     ['    const server = http.createServer(', '    server.current = http.createServer('],
     ['    server.listen(8080,', '    server.current.listen(8080,'],
     ['      server.close()', '      server.current.close()']
+  ])
+}
+
+/** The page's Svelte example with its server kept in a `$state` or a `$state.raw` that the mount hook fills, and closed through that name. */
+export function svelteHeldInState (example: string, lang: 'ts' | 'js', holder: '$state' | '$state.raw'): string {
+  return swapped(example, [
+    ["  let url = $state('')\n", `  let url = $state('')\n  let server = ${holder}${lang === 'ts' ? '<http.Server | null>' : ''}(null)\n`],
+    ['    const server = http.createServer(', '    server = http.createServer('],
+    ['    return () => server.close()', '    return () => server?.close()']
   ])
 }
 

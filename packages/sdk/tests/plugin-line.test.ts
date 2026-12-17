@@ -1,4 +1,4 @@
-// A project of SvelteKit, Nuxt or Astro run by its own commands whose code imports a Node module needs the SDK's Vite plugin in
+// A project of SvelteKit, Nuxt, Astro or React Router run by its own commands whose code imports a Node module needs the SDK's Vite plugin in
 // its configuration: without it Vite writes an empty module for the import, `build` ends 0 and the page breaks where it uses
 // it. `build` and `start` read the configuration before the command runs and stop with one problem that names the file, the line
 // where the plugin goes and the line to add. One fixture of each framework has the line and one has not.
@@ -26,8 +26,12 @@ afterAll(() => { for (const folder of copies.splice(0)) rmSync(folder, { recursi
 const FRAMEWORKS = [
   { framework: 'sveltekit', config: 'vite.config.ts', output: 'build', imports: 'src/routes/+page.svelte:2', line: 5, from: 'vite.config.ts:5' },
   { framework: 'nuxt', config: 'nuxt.config.ts', output: '.output/public', imports: 'app/app.vue:2', line: 1, from: 'nuxt.config.ts:1' },
-  { framework: 'astro', config: 'astro.config.mjs', output: 'dist', imports: 'src/pages/index.astro:8', line: 3, from: 'astro.config.mjs:3' }
+  { framework: 'astro', config: 'astro.config.mjs', output: 'dist', imports: 'src/pages/index.astro:8', line: 3, from: 'astro.config.mjs:3' },
+  { framework: 'react-router', config: 'vite.config.ts', output: 'build/client', imports: 'app/routes/home.tsx:1', line: 5, from: 'vite.config.ts:5' }
 ] as const
+
+/** What each framework's problem asks the config for, at its end. */
+const ASKS = { sveltekit: 'before sveltekit()', nuxt: 'vite: { plugins: [orivon()] }', astro: 'vite: { plugins: [orivon()] }', 'react-router': 'before reactRouter()' } as const
 
 /** A fixture copied to a new folder, its build command a stand-in that writes the framework's output folder and a file that says it ran, and its dev server the specs' own. */
 function copyOf (name: string, framework: string, output: string, devPort?: number): string {
@@ -50,7 +54,7 @@ describe.each(FRAMEWORKS)('a $framework project', ({ framework, config, output, 
     expect(from).toBe(`${config}:${String(line)}`)
     expect(words.buildPluginLineMissing(framework, 'node:os', imports)).toContain(`${imports} imports 'node:os'`)
     expect(words.buildPluginLineMissing(framework, 'node:os', imports)).toContain("import { orivon } from 'orivon-sdk/vite'")
-    expect(words.buildPluginLineMissing(framework, 'node:os', imports)).toContain(framework === 'sveltekit' ? 'before sveltekit()' : 'vite: { plugins: [orivon()] }')
+    expect(words.buildPluginLineMissing(framework, 'node:os', imports)).toContain(ASKS[framework])
   })
 
   it('stops `build` before its command runs when the config lacks the plugin line', async () => {
@@ -154,9 +158,14 @@ describe('what the check reads of the config', () => {
     expect(await said("  os.platform()\n  import os from 'node:os'")).toBe("3 'node:os'")
   })
 
-  it('asks only of the three frameworks, and only where their own commands run', async () => {
-    const files = { ...SVELTEKIT, 'orivon.json': '{ "framework": "react-router", "build": { "command": "react-router build", "output": "build/client" } }' }
-    expect(await missing(files)).toBeUndefined()
+  it('asks only of the four frameworks, and only where their own commands run', async () => {
+    // Detection reads the import in the other frameworks too, so it is the framework that keeps them from being asked.
+    for (const other of ['gatsby', 'cra']) {
+      const project = projectOf(writeFolder({ ...SVELTEKIT, 'orivon.json': `{ "framework": "${other}", "build": { "command": "node build.mjs", "output": "build" } }`, 'src/index.js': "import os from 'node:os'\nos.platform()\n", 'src/pages/index.js': "import os from 'node:os'\nos.platform()\n" }))
+      const detected = await detect(project)
+      expect(detected.uses.some((use) => use.own && use.module === 'os'), `${other}: detection reads the import`).toBe(true)
+      expect(await pluginLineMissing(project, detected), other).toBeUndefined()
+    }
     expect(await missing({ 'orivon.json': '{ "framework": "vite" }', 'index.html': '<script type="module" src="/main.ts"></script>', 'main.ts': "import os from 'node:os'\nos.platform()\n" })).toBeUndefined()
     expect(await missing({ 'orivon.json': '{ "framework": "html" }', 'index.html': '<script type="module">import os from "node:os"; os.platform()</script>' })).toBeUndefined()
   })

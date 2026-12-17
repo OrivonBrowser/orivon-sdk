@@ -8,6 +8,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `start` and `build` follow a server or a socket that a Svelte 5 component keeps in `$state` or `$state.raw`, as they follow one in a plain variable: `let server = $state(null)`,
+  then `server = http.createServer(...)` and `server.listen(8080)`, or the server given to `$state(...)` itself, in a `.svelte` component and in a `.svelte.ts` or `.svelte.js` module,
+  and a field a class gives `$state` (`socket = $state(null)`, then `this.socket = new net.Socket()` and `this.socket.connect(...)`). The Permissions block names the line of the `listen`
+  or `connect` and the manifest declares the port. Before, a component written that way got an empty manifest, nobody was asked, and `listen` was refused. A variable is followed when every
+  value the file gives it, `null` and `undefined` aside, is the one made server or socket (`=`, `||=` and `??=` assign). Not followed: a value a function returns, a copy `$state.snapshot`
+  makes, a variable that also holds something that is no server, a variable the code writes with another operator, with `++` or by destructuring, and `$state` in a file Svelte reads no runes
+  in. One row of the conformance suite holds the Frameworks page's Svelte section against detection (the first example with its server in a `$state` or a `$state.raw` declares port 8080 in
+  TypeScript and in JavaScript, and its Permissions block names the line of the listen). 431 rows before, 432 after, none expected to fail.
 - `start` and `build` follow a server or a socket that a component keeps in a Vue `ref` or `shallowRef` (`x.value`) or in a React `useRef` (`x.current`), as they
   follow one in a plain variable: the cell given the server (`shallowRef(http.createServer(...))`, or a name that holds it) and the cell the mount hook assigns it to
   are each read at the line of the `listen` or `connect`, so the Permissions block names it and the manifest declares the port. Before, a Vue component that held its
@@ -759,6 +767,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` and `start` stop a React Router project (framework mode) whose `vite.config` lacks `orivon()` of `orivon-sdk/vite`, as they stop SvelteKit, Nuxt and Astro: when the project's own
+  code imports a Node or Electron module and its commands are React Router's own, they read the config before they run the command and end with one problem that names the first such import as
+  the code writes it, the config, the line where the plugin goes and the line to add (`put orivon() in the plugins of the config, before reactRouter()`). Before, `react-router build` ended 0
+  and Vite wrote an empty module for the import (`const n = {}` in the built page, measured with React Router 8.5.5 and Vite 7.3.8), so the page broke where it used the import, and nothing said
+  why: the built script holds no marker the check after the build reads. With the line in `plugins`, in front of `reactRouter()` or behind it, the built page holds the shim's module. The row of
+  the conformance suite that holds the Frameworks page's sentence about the plugin line runs a React Router project too. 432 rows before and after, none expected to fail.
 - `withOrivon` sets `trailingSlash: true` where the configuration writes a static export and sets none, so Next.js exports each route as a folder with its `index.html`
   (`about/index.html`), which Orivon opens at `/about` and `/about/` and a static host at `/about/`. Next.js exports `about.html` by default, which Orivon opens at `/about.html`
   alone: a typed or reloaded `/about` showed the first page there, and a static host answered 404. A configuration that sets `trailingSlash` itself keeps it, and for `false`

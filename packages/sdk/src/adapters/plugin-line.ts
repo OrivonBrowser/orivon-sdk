@@ -1,7 +1,7 @@
 // What a framework that runs its own Vite lacks for the SDK's plugin, read from its configuration before its command runs: one
 // problem naming the file, the line where the plugin goes and the line to add, as the Next.js check does. It is asked for
-// SvelteKit (`vite.config`), Nuxt (the `vite` option of `nuxt.config`) and Astro (the `vite` option of `astro.config`), when
-// the project's own code (not a package's) imports a Node or Electron module and its commands are the framework's own, so no
+// SvelteKit and React Router (`vite.config`), Nuxt (the `vite` option of `nuxt.config`) and Astro (the `vite` option of
+// `astro.config`), when the project's own code (not a package's) imports a Node or Electron module and its commands are the framework's own, so no
 // adapter of the SDK adds the plugin. Without it Vite writes an empty module for the import, `build` still ends 0, and the page
 // breaks where the import is used.
 //
@@ -33,6 +33,7 @@ const configs = (stem: string): string[] => EXTENSIONS.map((extension) => `${ste
 /** Where each framework's configuration is, the option of it that takes Vite's plugins, and the file a project with none is told to write. */
 const ROWS: Readonly<Record<PluginFramework, { names: readonly string[], option: string, none: string }>> = {
   sveltekit: { names: configs('vite.config'), option: 'plugins', none: 'vite.config.ts' },
+  'react-router': { names: configs('vite.config'), option: 'plugins', none: 'vite.config.ts' },
   nuxt: { names: configs('nuxt.config'), option: 'vite', none: 'nuxt.config.ts' },
   astro: { names: configs('astro.config'), option: 'vite', none: 'astro.config.mjs' }
 }
@@ -122,7 +123,7 @@ function importedBy (project: Project, detected: Detection): { module: string, p
 }
 
 /**
- * The problem for a project of SvelteKit, Nuxt or Astro run by its own commands whose code imports a Node or Electron module and
+ * The problem for a project of SvelteKit, React Router, Nuxt or Astro run by its own commands whose code imports a Node or Electron module and
  * whose configuration does not carry `orivon()` of `orivon-sdk/vite`; none otherwise.
  */
 export async function pluginLineMissing (project: Project, detected: Detection): Promise<Finding | undefined> {
