@@ -127,8 +127,8 @@ describe('what detection does with the code', () => {
 describe('what detection reads of a framework\'s project', () => {
   const FIXTURES = join(REPO_ROOT, 'packages/sdk/tests/fixtures/detect')
 
-  holds(`${where(/^Each time you run `start` or `build`, orivon-sdk reads your code/)} orivon-sdk reads the code of a Nuxt, an Astro and an Angular project as it reads the others: the first example, written as each framework writes a page, gives net.tcp.listen.local 8080 in the manifest and the Permissions block at its own file and line`, async () => {
-    for (const name of ['nuxt-first', 'astro-first', 'angular-first']) {
+  holds(`${where(/^Each time you run `start` or `build`, orivon-sdk reads your code/)} orivon-sdk reads the code of a Nuxt, an Astro, an Angular, a React Router, a Gatsby, a Create React App and a Parcel project as it reads the others, so it holds for each framework the Frameworks page names: the first example, written as each framework writes a page, gives net.tcp.listen.local 8080 in the manifest and the Permissions block at its own file and line`, async () => {
+    for (const name of ['nuxt-first', 'astro-first', 'angular-first', 'react-router-first', 'gatsby-first', 'cra-first', 'parcel-first']) {
       const { 'permissions.golden': golden, ...files } = treeOf(join(FIXTURES, name))
       expect((await manifestOf(files)).manifest.capabilities, name).toEqual({ net: { tcp: { listen: { local: ['8080'] } } } })
       expect(permissionsBlock((await detected(files)).rows), name).toEqual((golden ?? '').trimEnd().split('\n'))

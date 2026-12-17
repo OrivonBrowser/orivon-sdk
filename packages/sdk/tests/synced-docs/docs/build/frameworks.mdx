@@ -131,7 +131,7 @@ With SvelteKit 3, whose options go to `sveltekit({ ... })` in `vite.config.ts` (
 | `router: { type: 'hash' }` | Rule 3. SvelteKit then prerenders nothing, and stops the build for `export const prerender = true`, which the static adapter asks of the default router |
 | `version: { name }` set to your commit | SvelteKit stamps each build with the time. With a fixed name, the same source builds to the same bytes |
 
-Add `plugins: [orivon()]` before `sveltekit()` in the same file, with `orivon` imported from `orivon-sdk/vite`: a page that imports a Node or Electron module is blank without it.
+Add `plugins: [orivon()]` before `sveltekit()` in the same file, with `orivon` imported from `orivon-sdk/vite`: a page that imports a Node or Electron module stops `build` and `start` without it, with a problem that names the line to add.
 
 Node and Electron code belongs in `onMount` (rule 2). With the hash router nothing in a component runs while the site is built, because SvelteKit prerenders no page.
 

@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the Frameworks page's sentence that a page that imports a Node or Electron module stops `build` and `start` without the plugin line, with a
+  problem that names the line to add (one row: SvelteKit's config with no `plugins: [orivon()]` ends both with exit 1 before the command runs, and the same project whose page
+  imports no Node module builds), and the row of the Web3sites page's sentence that `start` and `build` read your code now runs over the fixtures of React Router, Gatsby,
+  Create React App and Parcel as well as the three before, so it holds for every framework the Frameworks page names. The pages the suite reads are synced from the docs
+  checkout again, with the Frameworks page's sentence. 422 rows before, 423 after, none expected to fail.
+
 - `start` and `build` read the source of a React Router, a Gatsby, a Create React App and a Parcel project for the permissions its code needs, as they read the other
   frameworks, so the sentence of the Web3sites page that they read your code and write the manifest holds for every framework the Frameworks page names. React Router
   is read from `root` and `entry.client` of its app folder (`app/`, or the `appDirectory` of `react-router.config`) and from each route module `routes.ts` names (the
@@ -1928,3 +1934,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 201416389
 - Synced the documentation pages the conformance tests read from the docs checkout at 8331a449f
 - Synced the documentation pages the conformance tests read from the docs checkout at d99264a8b
+- Synced the documentation pages the conformance tests read from the docs checkout at a3a85cc1a
