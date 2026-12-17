@@ -383,11 +383,32 @@ describe('a script a component forks', () => {
     const dir = writeFolderWithVite(files)
     const built = await runCli(dir, ['build'], undefined, 100_000)
     expect(built.code, built.text).toBe(0)
-    expect(readFileSync(join(dir, 'dist/child.js'), 'utf8')).toBe(CHILD)
+    expect(existsSync(join(dir, 'dist/child.js'))).toBe(true)
     const manifest = JSON.parse(readFileSync(join(dir, 'dist/.well-known/orivon.json'), 'utf8')) as { assets: string[] }
     expect(manifest.assets).toContain('child.js')
     const outside = await detected({ ...reactProject(app), 'child.js': CHILD })
     expect(rowsOf(outside), 'a file the build does not copy is not the site\'s').toEqual([])
     expect(outside.warnings.map((warning) => warning.text)).toEqual([words.warnForkScript('public/child.js')])
   }))
+
+  const bundles = where(/^It bundles that script for Orivon too/)
+  const PACKAGE = { 'node_modules/tiny-greeting/package.json': '{ "name": "tiny-greeting", "version": "1.0.0", "main": "index.js" }\n', 'node_modules/tiny-greeting/index.js': "exports.greeting = (name) => 'the package says hi to ' + name\n" }
+  const IMPORTS = "import { writeFileSync } from 'node:fs'\nimport { greeting } from 'tiny-greeting'\nwriteFileSync('out.txt', greeting('child'))\n"
+  const imported = (text: string): string[] => [...text.matchAll(/(?:^|[;{}\n])\s*(?:import|export)\s*(?:[^'"\n;]*?\sfrom\s*)?["']([^"']+)["']/g)].map((one) => one[1] as string)
+
+  holds(`${bundles} a script that imports a Node module and a package is bundled with both, at the address the fork writes: its path in the public folder, or the asset a URL beside the component names`, withShim('aliases', async () => {
+    for (const [call, file] of [["'/child.js'", 'public/child.js'], ["new URL('./child.js', import.meta.url)", 'src/child.js']] as const) {
+      const app = `${FORK}export default function App () {\n  fork(${call})\n  return null\n}\n`
+      const dir = writeFolderWithVite({ ...reactProject(app), ...PACKAGE, [file]: IMPORTS })
+      const built = await runCli(dir, ['build'], undefined, 150_000)
+      expect(built.code, built.text).toBe(0)
+      const manifest = JSON.parse(readFileSync(join(dir, 'dist/.well-known/orivon.json'), 'utf8')) as { assets: string[] }
+      const shipped = manifest.assets.filter((asset) => /(^|\/)child[^/]*\.js$/.test(asset))
+      expect(shipped, call).toHaveLength(1)
+      const text = readFileSync(join(dir, 'dist', shipped[0] as string), 'utf8')
+      expect(imported(text), `${call}: nothing is left to import`).toEqual([])
+      expect(text, `${call}: the package is in the bundle`).toContain('the package says hi to')
+      if (!call.startsWith('new URL')) expect(shipped, 'a path is written where the fork writes it').toEqual(['child.js'])
+    }
+  }), 300_000)
 })

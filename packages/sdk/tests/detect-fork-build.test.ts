@@ -1,7 +1,7 @@
 // What `start` and `build` do with a script a component forks, in a project Vite builds and in a site of plain pages: the Permissions block names what the script
-// uses at the script's line, with the fork's, and `build` ships the script as it is, listed among the manifest's assets, whether it
+// uses at the script's line, with the fork's, and `build` ships the script bundled, listed among the manifest's assets, whether it
 // is a file of the public folder (the fork writes its path) or the file beside the component (the fork writes a URL, which Vite
-// emits as an asset and names by its hash). Nothing bundles a shipped script: what it imports from Node stays as it is written.
+// emits as an asset and names by its hash). What the bundle holds is held by `fork-bundle-build.test.ts`.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -29,7 +29,7 @@ describe.each(FORMS)('$name', ({ call, child }) => {
     expect(blockAfter(text, 'Permissions').split('\n')[1]).toBe(`  ${ROW}   ${child}:1`)
   }))
 
-  it('is read by build, shipped as it is and listed in the manifest with the fs it uses', withShim('aliases', async () => {
+  it('is read by build, shipped bundled and listed in the manifest with the fs it uses', withShim('aliases', async () => {
     const dir = writeFolderWithVite(files)
     const run = await runCli(dir, ['build'], undefined, 100_000)
     expect(run.code, run.text).toBe(0)
@@ -39,7 +39,7 @@ describe.each(FORMS)('$name', ({ call, child }) => {
     const shipped = manifest.assets.filter((asset) => /(^|\/)child[^/]*\.js$/.test(asset))
     expect(shipped).toHaveLength(1)
     expect(existsSync(join(dir, 'dist', shipped[0] as string))).toBe(true)
-    expect(readFileSync(join(dir, 'dist', shipped[0] as string), 'utf8')).toBe(CHILD)
+    expect(readFileSync(join(dir, 'dist', shipped[0] as string), 'utf8')).not.toMatch(/from\s*["']node:/)
     expect(readdirSync(join(dir, 'dist'))).toContain(shipped[0]?.split('/')[0])
   }))
 })
@@ -47,7 +47,7 @@ describe.each(FORMS)('$name', ({ call, child }) => {
 describe('a site of plain pages', () => {
   const files = plainSite("import { fork } from 'node:child_process'\nfork('/child.js')\n", 'main.js', { 'child.js': CHILD })
 
-  it('is read by build, which copies a script no page loads as it is and lists it among the manifest\'s assets', withShim('aliases', async () => {
+  it('is read by build, which ships a script no page loads bundled and lists it among the manifest\'s assets', withShim('aliases', async () => {
     const dir = writeFolder(files)
     const run = await runCli(dir, ['build'], undefined, 60_000)
     expect(run.code, run.text).toBe(0)
@@ -55,6 +55,6 @@ describe('a site of plain pages', () => {
     const manifest = JSON.parse(readFileSync(join(dir, 'dist/.well-known/orivon.json'), 'utf8')) as { assets: string[], capabilities: unknown }
     expect(manifest.assets).toContain('child.js')
     expect(manifest.capabilities).toEqual({ fs: {} })
-    expect(readFileSync(join(dir, 'dist/child.js'), 'utf8')).toBe(CHILD)
+    expect(readFileSync(join(dir, 'dist/child.js'), 'utf8')).not.toMatch(/from\s*["']node:/)
   }))
 })

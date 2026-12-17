@@ -133,6 +133,23 @@ describe('a script that imports a Node module the shim has none for', () => {
   }))
 })
 
+describe('a script whose package loads a Node module the shim has none for', () => {
+  const files = {
+    ...reactProject(app("'/child.js'")),
+    'node_modules/old-tool/package.json': '{ "name": "old-tool", "version": "1.0.0", "main": "index.js" }\n',
+    'node_modules/old-tool/index.js': "const cluster = require('node:cluster')\nexports.isWorker = () => cluster.isWorker\n",
+    'public/child.js': "import { isWorker } from 'old-tool'\nprocess.send(isWorker)\n"
+  }
+
+  it('is bundled, the package given a module that throws when it is required, with a warning at the line of the package that loads it', withShim('aliases', async () => {
+    const dir = writeFolderWithVite(files)
+    const run = await runCli(dir, ['build'], undefined, 150_000)
+    expect(run.code, run.text).toBe(0)
+    expect(run.text).toMatch(/warning node_modules\/old-tool\/index\.js:1: .*cluster.* is a Node module the shim has none for/)
+    expect(existsSync(join(dir, 'dist/child.js'))).toBe(true)
+  }))
+})
+
 describe('a site of plain pages', () => {
   const files = plainSite("import { fork } from 'node:child_process'\nfork('/child.js')\n", 'main.js', { ...PACKAGE, 'child.js': CHILD, 'stamp.js': STAMP })
 

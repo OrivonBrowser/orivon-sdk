@@ -232,8 +232,8 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
         if ('file' in found) {
           forkQueue.push({ file: found.file, role: entry.role, package: null, side, fork: place })
           const script = shown(found.file)
-          const named = `${script}\0${found.address ?? ''}`
-          if (!forkScripts.has(named)) forkScripts.set(named, { file: script, address: found.address, fork: place })
+          const key = `${script}\0${found.address ?? ''}`
+          if (!forkScripts.has(key)) forkScripts.set(key, { file: script, address: found.address, fork: place })
         } else unreadForks.set(`${file}:${String(fork.line)}`, { ...place, path: found.unread })
       }
     }

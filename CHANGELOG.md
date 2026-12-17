@@ -8,14 +8,29 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `build` bundles each script a component starts with `child_process.fork` for Orivon, as it bundles a page's own scripts: one ES module that holds what the script imports (Node's modules by the
+  shim's, a package by its own files, a file beside it), written at the address the fork names. A path (`fork('/child.js')`) is the file of the public folder, or of the site's own folder where the
+  output holds none, which the bundle replaces; a URL (`fork(new URL('./child.js', import.meta.url))`) is the asset the framework's build emitted for the file, found as the output's script file whose
+  bytes are the script's, which the bundle replaces under the asset's own name. The scripts a script forks are bundled too. A Node module the shim has none for (`cluster`, for one) stops the build, naming
+  the module and the line of the script that imports it, before the out folder is replaced; a package that loads one gets the stand-in that throws when it is required, as a page's does, with a warning. The
+  manifest's `assets` and the site's hash follow the bundled file, and `build` prints a line that counts the scripts it bundled. A URL no file of the output matches (a framework that gives the asset
+  other bytes) is left as the build wrote it, with a warning at the fork. Before, the script was shipped as the framework copied it, so one that imported `node:fs` or a package did not run in the Worker the
+  shim starts it in, and the pages did not say a developer must bundle it. A bundled script has no source map. The Web3sites page says so in one sentence, and one row holds it. Detection lists the
+  scripts it read (`Detection.forks`: the file, the address the fork writes for it, and the fork that starts it), which `build` and `start` bundle.
+- `start` answers the address a script a component forks names with the script bundled, as `build` ships it, behind the proxy that is in front of the project's dev server: the path a fork writes, and the
+  script a URL beside the code names where the dev server serves a file under its own path (Vite's, and a site of plain pages: `/src/child.js` for `src/child.js`). The bundle is made when the address is
+  first asked for and again once the script, or a file it imports, has changed. A script that cannot be bundled is answered with the reason (a 500) and said at the terminal once. A URL beside the code in a
+  project whose dev server gives the script another address (Next's, a framework run by its own command) is said once and left to that server; `build` bundles it all the same.
+- Detection declares `fs` for a use of `orivon.fs`, the page's own files (`window.orivon.fs`, `globalThis.orivon.fs`, `self.orivon.fs`, `orivon.fs`, and the object `getOrivon()` gives), as it does for Node's
+  `fs`, in the page's code and in a script a component forks. Before, a script that wrote its files through `orivon.fs` declared no `fs`: nobody was asked, and the first call was refused.
 - `start` and `build` follow a script a component starts with `child_process.fork`, written as a path (`fork('/child.js')`) or as `new URL('./child.js', import.meta.url)`, into the
   script and what it imports: what they use is a permission of the site, as the component's own code is, so the Permissions block names it at the script's line and says which line
   forks it (`keep files in a private folder, in a script that src/App.tsx:4 forks`), and the manifest declares it. A path counts from the site's root, which is the public folder of a
   project a framework builds (`public/`, SvelteKit's and Gatsby's `static/`; `react`, `vue` and `svelte` are Vite's) or the folder of a site of plain pages, and a URL is the file beside the
   code that writes it. A script whose path the code builds as it runs, whose file the project does not hold, or that stands outside the public folder, which the build does not copy, is a
   warning at the line of the fork, the seventh row of what the Web3sites page says detection cannot see. Before, what the script used was not seen: a build whose component forked a script
-  that writes a file declared no `fs`, nobody was asked, and the write was refused. `build` ships the script as it is, listed among the manifest's assets whichever form names it (a file of
-  the public folder, or the file a URL names, which Vite emits as an asset under its hash), and nothing bundles it. Only the component's own code is followed: a fork in a package, in the main
+  that writes a file declared no `fs`, nobody was asked, and the write was refused. `build` lists the script among the manifest's assets whichever form names it (a file of
+  the public folder, or the file a URL names, which Vite emits as an asset under its hash), and bundles it, as the first entry below says. Only the component's own code is followed: a fork in a package, in the main
   file or in a process of an Electron app is not, and neither are `spawn` and `execFile` of `process.execPath`, which the shim does not run a script with. The Web3sites page says the first
   two sentences, and two rows hold them. 431 rows before, 435 after, none expected to fail.
 - `start` and `build` follow a plain variable that the code declares empty (`let server`, `let server = null`, `undefined` or `void 0`) and gives a server or a socket later with `=`, `||=` or
@@ -2043,3 +2058,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 40b0b7f1d
 - Synced the documentation pages the conformance tests read from the docs checkout at 0d7d43796
 - Synced the documentation pages the conformance tests read from the docs checkout at a371de324
+- Synced the documentation pages the conformance tests read from the docs checkout at d6ccc00c6
