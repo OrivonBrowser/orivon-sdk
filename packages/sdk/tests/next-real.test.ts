@@ -5,8 +5,11 @@
 // A page that imports every Node built-in of the shim builds under both, and one that imports `electron` has the shim's module
 // in the page and its stand-in on the server.
 // It runs where the environment names a shim that is built (`ORIVON_SHIM_ROOT`) and a `node_modules` that holds next, react
-// and react-dom (`ORIVON_SDK_FIXTURE_MODULES`), and is skipped elsewhere. Each project is made beside that `node_modules`,
-// because Turbopack reads no file outside the folder that holds it, and is removed when the tests end.
+// and react-dom (`ORIVON_SDK_FIXTURE_MODULES`), and is skipped elsewhere. Each project is made beside that `node_modules`, and its
+// configuration names the folder that holds them as Turbopack's root: Turbopack reads no file outside its root, and Next takes
+// as the root the folder of the outermost lock file or workspace file above the project that is below the home folder and inside
+// the project's git repository (`findRootDirAndLockFiles`, `next/dist/lib/find-root.js`), or the project's own folder where there
+// is none, which holds none of the packages. Each project is removed when the tests end.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -42,7 +45,7 @@ const missing = [
 ].filter((why) => why !== '').join('; ')
 
 const WITH_ORIVON = pathToFileURL(fileURLToPath(new URL('../src/adapters/next-config.ts', import.meta.url))).href
-const CONFIG = `import { withOrivon } from ${JSON.stringify(WITH_ORIVON)}\n\nexport default withOrivon({ output: 'export', images: { unoptimized: true }, generateBuildId: () => 'fixture' })\n`
+const CONFIG = `import { withOrivon } from ${JSON.stringify(WITH_ORIVON)}\n\nexport default withOrivon({ output: 'export', images: { unoptimized: true }, generateBuildId: () => 'fixture', turbopack: { root: ${JSON.stringify(dirname(modules ?? ''))} } })\n`
 const LAYOUT = 'export default function RootLayout({ children }) {\n  return (\n    <html lang="en">\n      <body>{children}</body>\n    </html>\n  )\n}\n'
 const PAGE_MARK = 'NEXT-FIXTURE-PAGE'
 const DEP_MARK = 'CJS-DEP-MARK'
