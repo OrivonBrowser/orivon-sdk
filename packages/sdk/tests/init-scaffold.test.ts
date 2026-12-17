@@ -2,7 +2,7 @@
 // knows, a folder of pages, and otherwise a new project from the framework template, merged into the folder's package.json and
 // installed. The install runs a stand-in package manager put first on the PATH, which says what it was asked and where.
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { main } from '../src/main.ts'
@@ -164,9 +164,11 @@ describe('init decides in order', () => {
     expect(pkg['devDependencies']).toEqual({ ...TEMPLATE_PACKAGE.devDependencies, 'orivon-sdk': SDK_VERSION })
     expect(json(root, 'orivon.json')).toEqual({ framework: 'react' })
     expect(ran.installs).toEqual([`npm install in ${root}`])
+    expect(pkg['name']).toBe(basename(root).toLowerCase())
     expect(ran.out).toEqual([
       words.initScaffolding('React', 'TypeScript'),
       words.initWroteProject(TS_FILES),
+      words.initNamed(basename(root).toLowerCase(), true, false),
       words.initInstalling('npm install'),
       'npm: added 0 packages',
       ...words.initNextNew('src/App.tsx')
@@ -182,8 +184,8 @@ describe('init merges a new project into the folder\'s package.json', () => {
     const pkg = json(root, 'package.json')
     expect(pkg['dependencies']).toEqual({ ...TEMPLATE_PACKAGE.dependencies, 'orivon-sdk': '^0.0.0' })
     expect(pkg['devDependencies']).toEqual(TEMPLATE_PACKAGE.devDependencies)
-    expect(Object.keys(pkg)).toEqual(['dependencies', 'private', 'version', 'type', 'scripts', 'devDependencies'])
-    const added = ['private', 'version', 'type', 'scripts.start', 'scripts.build', ...Object.keys(TEMPLATE_PACKAGE.dependencies).map((name) => `dependencies.${name}`), ...Object.keys(TEMPLATE_PACKAGE.devDependencies).map((name) => `devDependencies.${name}`)]
+    expect(Object.keys(pkg)).toEqual(['dependencies', 'name', 'private', 'version', 'type', 'scripts', 'devDependencies'])
+    const added = ['name', 'private', 'version', 'type', 'scripts.start', 'scripts.build', ...Object.keys(TEMPLATE_PACKAGE.dependencies).map((name) => `dependencies.${name}`), ...Object.keys(TEMPLATE_PACKAGE.devDependencies).map((name) => `devDependencies.${name}`)]
     expect(ran.out).toContain(words.initPackageAdded(added))
     expect(ran.out).toContain(words.initWroteProject(TS_FILES.filter((file) => file !== 'package.json')))
     expect(ran.installs).toEqual([`npm install in ${root}`])

@@ -1,6 +1,7 @@
 // What `init` writes into a project that already has one, composed from a plan (a row of the table, or the answers given) and
-// the project's package.json, and the `id`, `name` and `version` a manifest takes from package.json when `orivon.json` writes
-// none. Nothing here reads or writes a file.
+// the project's package.json, the `name` it gives a project whose package.json has none, and the `id`, `name` and `version` a
+// manifest takes from package.json when `orivon.json` writes none. Nothing here reads or writes a file.
+import { builtinModules } from 'node:module'
 import { findTarget, loadCompat } from './compat.ts'
 import type { CompatEntry } from './compat.ts'
 import { isFields } from './findings.ts'
@@ -29,6 +30,12 @@ const OUT_CHOICES = [DEFAULTS.out, 'dist-orivon'] as const
 const START_PORTS = [DEFAULTS.port, 4782, 4783] as const
 /** The id of a project whose own names no rule takes: a reverse-DNS name under the example domain, which the developer replaces with one they own. */
 const FALLBACK_ID = 'com.example.site'
+/** The name a project gets when no name npm takes can be made from its folder's. */
+export const FALLBACK_NAME = 'web3site'
+/** The longest name npm takes for a new package. */
+const MOST_NAME = 214
+/** The modules of Node that have a plain name, which npm takes no new package under. */
+const CORE_NAMES = new Set(builtinModules.filter((name) => !/[:/]/.test(name) && !name.startsWith('_')))
 const NO_SITE: Site = { files: () => [], read: () => undefined }
 
 /** The folder the SDK writes to: `dist`, or another when the framework's own output lies inside it or holds it. */
@@ -59,6 +66,17 @@ export function projectTextOf (plan: Plan): string {
 export const fillRow = (text: string, facts: { project: string, entry: string }): string => text.replace(/\{project\}/g, facts.project).replace(/\{entry\}/g, facts.entry)
 
 const labelOf = (text: string): string => text.toLowerCase().replace(/^@/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+
+/**
+ * The `name` for the package.json of a project in the folder `folder`, which has none: the folder's name in lowercase, each run of other
+ * characters than letters and digits one hyphen, none at either end, and at most the 214 characters npm takes. It is the label the
+ * manifest's id is made from, so the id of a site built from the project is the one the folder gave. Where nothing is left of the folder's
+ * name, or it is the name of a module of Node, which npm takes no new package under, the name is `web3site` and `fromFolder` is false.
+ */
+export function packageNameFor (folder: string): { name: string, fromFolder: boolean } {
+  const name = labelOf(folder).slice(0, MOST_NAME).replace(/-+$/, '')
+  return name === '' || CORE_NAMES.has(name) ? { name: FALLBACK_NAME, fromFolder: false } : { name, fromFolder: true }
+}
 
 /** What a command or a folder of the table may name: the Angular project (the only one angular.json holds, else the package's name) and the page a bundler is given. */
 export function factsOf (files: readonly string[], pkg: Fields, folder: string, angular: Fields | undefined): { project: string, entry: string } {

@@ -281,13 +281,15 @@ describe('the ready line of every framework', () => {
 })
 
 describe('init --desktop', () => {
-  holds(`${where(/^`note.txt` is written to a folder on the person's computer that belongs to your site alone/)} the example saves note.txt by a relative path, and in the desktop app the main file makes the folder Electron keeps for the app the working folder once the app is ready, so it lands in a folder of the app's own`, async () => {
+  holds(`${where(/^`note.txt` is written to a folder on the person's computer that belongs to your site alone/)} the example saves note.txt by a relative path, and in the desktop app the main file makes the folder Electron keeps for the app the working folder once the app is ready, so it lands in a folder of the app's own, which the name init writes in package.json gives, since Electron names the folder after it`, async () => {
     const fences = page.fences.filter((fence) => fence.variant?.example === 'NodeModules')
     expect(fences.length).toBeGreaterThan(0)
     for (const fence of fences) expect(fence.body, at(fence)).toContain("writeFile('note.txt'")
-    const main = treeOf(await initIn(['--desktop', '--yes']))['main.cjs'] ?? ''
+    const dir = await initIn(['--desktop', '--yes'])
+    const main = treeOf(dir)['main.cjs'] ?? ''
     expect(main).toContain("process.chdir(app.getPath('userData'))")
     expect(main, 'the shell makes no file-system call of its own').not.toContain("require('node:fs')")
+    expect(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')), 'without a name Electron names the folder Electron, which every app without one shares').toMatchObject({ name: expect.stringMatching(/^[a-z0-9][a-z0-9-]*$/) })
   })
 
   holds(`${where(/^\*\*Note:\*\* If you are planning to make your React, Vue or Svelte Web3site also available as a Desktop App/)} the note is for a React, Vue or Svelte Web3site: init --desktop writes the shell for each of the three, and refuses a Next.js one by name and writes nothing`, async () => {

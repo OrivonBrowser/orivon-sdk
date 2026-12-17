@@ -22,6 +22,8 @@ In TypeScript the project types `window.orivon` with nothing imported, and `elec
 
 It never writes over a file that is there: such a file is named and nothing at all is written (exit 1). It merges the template's `package.json` into the folder's own: each key, script and dependency the file lacks is added and named, and a key it has keeps its value, named when the template's differs. A package a dependency list names is left where it is, so `npm install orivon-sdk` before `init` stays; with none, `init` adds `orivon-sdk` at its own version to `devDependencies`. It adds the lines of the template's `.gitignore` to the folder's, then runs `install` with the folder's package manager (its `packageManager`, else its lock file, else npm) and prints its lines. A failed install is exit 1, with what was written kept.
 
+A project whose `package.json` has no `name` is given one, and `init` says so: the folder's name in lowercase, each run of other characters than letters and digits one hyphen, none at either end, cut at the 214 characters npm takes (`My Site` is `my-site`). Where nothing is left of the folder's name, or it is the name of a module of Node (`http`), under which npm takes no new package, the name is `web3site` and `init` says to write one of your own. A name the file has is kept. Electron keeps the desktop app's own folder under this name ([site-desktop.md](site-desktop.md#what-differs-on-the-desktop)). The manifest reads it too: its `id` is the one the folder's name gave without it, and its `name`, the one people read, is this name (a `productName` in `package.json` comes before it), where it was the folder's name as it is written.
+
 ---
 
 [All docs](../README.md#documentation) · See also: [Templates](templates.md)
