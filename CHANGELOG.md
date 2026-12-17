@@ -747,7 +747,8 @@ All notable changes to this repository are recorded here. The format follows
   and as `build` fitted it, for pages in the shape of each framework's and, where `ORIVON_SDK_FIXTURE_MODULES` names the packages, for the page of each of the eight framework
   templates. Every built page is one byte shorter, so the CIDs the smoke freezes move: `site`, `web3site-react` and its twin, `web3site-vue` and its twin (`smoke.jsCid`),
   `web3site-svelte` and its twin, and `web3site-next` and its twin (`smoke.jsCid`); the `site` template's `index.html` has one newline after its `<noscript>`, where it had two,
-  which is what `build` writes into the same page.
+  which is what `build` writes into the same page, and the two entries the browser tests of `@orivon/site` serve
+  (`packages/site/tests/browser/built-entry*.html`) are written again from it.
 
 - The problem `build` and `start` print when a SvelteKit, Nuxt or Astro config lacks the plugin line names the module as the code writes it (`imports 'node:http'` for
   `import http from 'node:http'`, `'http'` for `from 'http'`, `'electron'` for Electron's own), where it named every Node module without its `node:` prefix. The module
