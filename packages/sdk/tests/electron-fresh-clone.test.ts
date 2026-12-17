@@ -36,9 +36,9 @@ const FRESH_APP = {
 
 const HOST_ROW = /^ {2}net\.https\.connect api\.example\.org:443 +connect securely to this server +dist\/renderer\.js:1$/
 const REPORT_ROW = /electron\.BrowserWindow +build\/main\.js:2 /
-/** What the app declares: the server its page asks, and the permission to keep files, which no line of it asks for and every Electron app starts behind. */
-const DECLARED = { net: { https: { connect: ['api.example.org:443'] } }, fs: {} }
-const FILES_ROW = /^ {2}fs +keep files in a private folder +orivon\.json:1$/
+/** What the app declares: the server its page asks. No line of it asks for files and it lists none, so its start waits for no private folder. */
+const DECLARED = { net: { https: { connect: ['api.example.org:443'] } } }
+const FILES_ROW = /^ {2}fs /
 const env = { PATH: dirname(process.execPath), ORIVON_SHIM_ROOT: SHIM }
 const manifestOf = (dir: string): string => readFileSync(join(dir, 'dist-orivon/.well-known/orivon.json'), 'utf8')
 const hashOf = (out: readonly string[]): string | undefined => out.map((line) => /sha256:[0-9a-f]{64}/.exec(line)?.[0]).find((found) => found !== undefined)
@@ -53,7 +53,7 @@ describe.skipIf(!SHIM_BOOTS)('an Electron app whose own build has not run yet, w
     expect((JSON.parse(declared) as { capabilities: unknown }).capabilities).toEqual(DECLARED)
     expect(first.out).toContain(words.PERMISSIONS_TITLE)
     expect(first.out).toContainEqual(expect.stringMatching(HOST_ROW))
-    expect(first.out).toContainEqual(expect.stringMatching(FILES_ROW))
+    expect(first.out).not.toContainEqual(expect.stringMatching(FILES_ROW))
     expect(first.out, 'the support report reads the main process the build wrote').toContainEqual(expect.stringMatching(REPORT_ROW))
     expect(first.out.indexOf(words.buildRunning('node build.js')), 'the blocks follow the build they read').toBeLessThan(first.out.indexOf(words.PERMISSIONS_TITLE))
     expect(second.out).toEqual(first.out)
@@ -70,6 +70,7 @@ describe.skipIf(!SHIM_BOOTS)('an Electron app whose own build has not run yet, w
     expect(manifest.capabilities).toEqual(DECLARED)
     expect(started.out.filter((line) => line === words.PERMISSIONS_TITLE)).toHaveLength(1)
     expect(started.out).toContainEqual(expect.stringMatching(HOST_ROW))
+    expect(started.out).not.toContainEqual(expect.stringMatching(FILES_ROW))
     expect(started.out).toContainEqual(expect.stringMatching(REPORT_ROW))
     expect(started.out.indexOf(words.PERMISSIONS_TITLE)).toBeLessThan(started.out.findIndex((line) => line.startsWith('Web3site ready')))
     expect(await started.stop()).toBe(0)

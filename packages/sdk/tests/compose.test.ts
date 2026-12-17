@@ -204,14 +204,21 @@ describe('the capabilities', () => {
     expect(composeManifest(projectOf({ capabilities: { net: { tcp: { listen: { local: ['not a port'] } } } } }), detected).manifest.capabilities).toMatchObject({ net: { tcp: { listen: { local: ['not a port', FREE] } } } })
   })
 
-  it('must hold fs for an Electron app, whose main process starts only once it may keep files: left out, that is a problem and no warning', () => {
-    const electron = { main: 'main.js', page: 'index.html' }
+  it('must hold fs for an Electron app that lists files, which its start writes into the private folder before its main runs: left out, that is a problem and no warning', () => {
+    const electron = { main: 'main.js', page: 'index.html', files: ['static'] }
     const detected = detection({ fs: {} }, [{ permission: 'fs', value: null, reads: words.READS_FS, file: 'orivon.json', line: 1 }])
     expect(composeManifest(projectOf({ electron }), detected).manifest.capabilities).toEqual({ fs: {} })
     expect(composeManifest(projectOf({ electron }), detected).problems).toEqual([])
     expect(composeManifest(projectOf({ electron, detectPermissions: false }), detected).problems).toEqual([problem('orivon.json:1', words.composeElectronNeedsFiles)])
     expect(composeManifest(projectOf({ electron, detectPermissions: false, capabilities: { fs: { quotaBytes: 1024 } } }), detected).problems).toEqual([])
     expect(composeManifest(projectOf({ detectPermissions: false }), detected).problems, 'a site with no electron block is warned as for any permission').toEqual([warning('orivon.json:1', words.composeNotDeclared('fs', null))])
+  })
+
+  it('warns, as for any permission, of an fs an Electron app\'s code asks for that the capabilities leave out, when the app lists no files: its start does not wait for it', () => {
+    const detected = detection({ fs: {} }, [{ permission: 'fs', value: null, reads: words.READS_FS, file: 'main.js', line: 2 }])
+    for (const electron of [{ main: 'main.js', page: 'index.html' }, { main: 'main.js', page: 'index.html', files: [] }]) {
+      expect(composeManifest(projectOf({ electron, detectPermissions: false }), detected).problems).toEqual([warning('main.js:2', words.composeNotDeclared('fs', null))])
+    }
   })
 
   it('cover a server a wildcard pattern names: the manifest does not repeat it, and with detection off it is no warning', () => {

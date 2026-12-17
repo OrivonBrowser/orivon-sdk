@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import type { Manifest } from '@orivon/contracts'
 import { findTarget, loadCompat, reservedPortsOf } from '../compat.ts'
-import { BOOT_PERMISSION } from '../detect/boot-needs.ts'
+import { BOOT_PERMISSION, startsBehindFiles } from '../detect/boot-needs.ts'
 import { detect } from '../detect/index.ts'
 import { FREE_PORTS } from '../detect/rules-net.ts'
 import type { Detection, PermissionRow } from '../detect/types.ts'
@@ -103,10 +103,10 @@ function covers (capabilities: unknown, row: PermissionRow, reserved: readonly n
   return row.value === null || !Array.isArray(value) || names(value, row.value, reserved)
 }
 
-/** What a detected use the manifest's capabilities leave out is: a warning, and a problem where an Electron app leaves out the permission its start waits for. */
+/** What a detected use the manifest's capabilities leave out is: a warning, and a problem where an Electron app that lists files leaves out the permission its start waits for. */
 function leftOut (project: Project, row: PermissionRow): Finding {
   const where = `${row.file}:${String(row.line)}`
-  if (project.settings.electron !== undefined && row.permission === BOOT_PERMISSION) return problem(where, words.composeElectronNeedsFiles)
+  if (startsBehindFiles(project) && row.permission === BOOT_PERMISSION) return problem(where, words.composeElectronNeedsFiles)
   return warning(where, words.composeNotDeclared(row.permission, row.value))
 }
 
@@ -114,8 +114,8 @@ function leftOut (project: Project, row: PermissionRow): Finding {
  * The manifest of `project` and what is wrong with it. Capabilities: objects deep-merge; a list holds the file's entries and then each
  * detected entry the file's list does not name (a pattern or a range of the file names what it covers, a reserved port only a pattern that writes it as one number, and a port or range of the file the free range of a port 0); at any other leaf the file's
  * value replaces the detected one; with `detectPermissions` off the file's capabilities are the manifest's alone. A detected use the
- * result does not cover is a warning that names its `file:line`, and a problem where it is the permission an Electron app starts
- * behind: with detection on, that is only a use under a key where the file writes a value that is no object (`"net": { "tcp": [] }`),
+ * result does not cover is a warning that names its `file:line`, and a problem where it is the permission an Electron app that
+ * lists files starts behind: with detection on, that is only a use under a key where the file writes a value that is no object (`"net": { "tcp": [] }`),
  * which replaces what is below it. The result is held to the rules of the manifest's root.
  */
 export function composeManifest (project: Project, detected: Detection): { manifest: Manifest, problems: Finding[] } {

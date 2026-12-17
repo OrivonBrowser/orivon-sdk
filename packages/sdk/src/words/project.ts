@@ -43,4 +43,4 @@ export const projectManifestWithSite = (keys: readonly string[], site: string): 
 export const composeNotDeclared = (permission: string, value: string | null): string =>
   `uses ${permission}${value === null ? '' : ` ${value}`}, which the capabilities in orivon.json leave out, so the site is refused it: add it there`
 export const composeElectronNeedsFiles =
-  'needs fs, which the capabilities in orivon.json leave out, and an Electron app starts only once it may keep files in a private folder, so this one would never start: add "fs": {} there'
+  'needs fs, which the capabilities in orivon.json leave out, and an Electron app that lists files writes them to a private folder before its main file runs, so this one would never start: add "fs": {} there'
