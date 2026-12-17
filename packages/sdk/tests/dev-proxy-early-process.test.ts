@@ -46,7 +46,9 @@ async function rounds (port: number, count: number): Promise<Reply[]> {
   return got
 }
 
-describe('a dev server of its own that answers a posted body before it has read it, and closes the connection', () => {
+// A server that closes a connection while a body is still coming resets it, and Windows then drops what the other end received and had not read
+// yet: there the proxy's 502 is lost on the way to the browser, as any Node server's answer is (dev-proxy-early.test.ts).
+describe.skipIf(process.platform === 'win32')('a dev server of its own that answers a posted body before it has read it, and closes the connection', () => {
   it.each(['node', 'fin-close', 'reset'])('(%s): a round reads the 413 as the dev server gave it or a 502 that says the connection closed, and no round is a stop of the dev server', async (how) => {
     const { port, lines, told } = await fronted(how)
     const got = await rounds(port, 15)

@@ -2004,6 +2004,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- The dev proxy's specs of an answer given before a posted body was read are skipped on Windows. There a server that closes a
+  connection while the body is still coming resets it, and the system drops what the other end had received and not yet read: the
+  answer is lost, on the way to the proxy and on the way to the browser. Plain Node, with no proxy, loses a 413 so in 16 of 20
+  rounds there.
+
 - `watch-tree.test.ts` counts an edit once on Windows, where the system reports one write as two changes (its size, then its
   time): each reader of the watch waits for a quiet moment before it acts, so the second report does nothing, and there the spec
   asks only that the file is named.
