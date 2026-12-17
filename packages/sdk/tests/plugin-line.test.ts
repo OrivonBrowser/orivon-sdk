@@ -43,14 +43,14 @@ function copyOf (name: string, framework: string, output: string, devPort?: numb
 }
 
 describe.each(FRAMEWORKS)('a $framework project', ({ framework, config, output, imports, from, line }) => {
-  const said = (): string => words.findingLine(problem(from, words.buildPluginLineMissing(framework, 'os', imports)))
+  const said = (): string => words.findingLine(problem(from, words.buildPluginLineMissing(framework, 'node:os', imports)))
 
   it('has its first problem at the line of the config where the plugin goes, in the words of its framework', () => {
     expect(line).toBeGreaterThan(0)
     expect(from).toBe(`${config}:${String(line)}`)
-    expect(words.buildPluginLineMissing(framework, 'os', imports)).toContain(`${imports} imports 'os'`)
-    expect(words.buildPluginLineMissing(framework, 'os', imports)).toContain("import { orivon } from 'orivon-sdk/vite'")
-    expect(words.buildPluginLineMissing(framework, 'os', imports)).toContain(framework === 'sveltekit' ? 'before sveltekit()' : 'vite: { plugins: [orivon()] }')
+    expect(words.buildPluginLineMissing(framework, 'node:os', imports)).toContain(`${imports} imports 'node:os'`)
+    expect(words.buildPluginLineMissing(framework, 'node:os', imports)).toContain("import { orivon } from 'orivon-sdk/vite'")
+    expect(words.buildPluginLineMissing(framework, 'node:os', imports)).toContain(framework === 'sveltekit' ? 'before sveltekit()' : 'vite: { plugins: [orivon()] }')
   })
 
   it('stops `build` before its command runs when the config lacks the plugin line', async () => {
@@ -138,6 +138,20 @@ describe('what the check reads of the config', () => {
     const page = { 'src/routes/+page.svelte': "<script>\n  import lib from 'lib'\n  const found = fetch('/data')\n</script>\n", 'node_modules/lib/package.json': '{ "name": "lib", "main": "index.js" }', 'node_modules/lib/index.js': "import os from 'node:os'\nexport default os.platform()\n" }
     expect(await missing(page)).toBeUndefined()
     expect(await missing({ 'src/routes/+page.svelte': '<p>hello</p>\n' })).toBeUndefined()
+  })
+
+  it('names the module as the code writes it: with its node: prefix, without it, a subpath, Electron\'s own name, and where the import comes after a use of it', async () => {
+    const said = async (page: string): Promise<string | undefined> => {
+      const project = projectOf(writeFolder({ ...SVELTEKIT, 'src/routes/+page.svelte': `<script>\n${page}\n</script>\n` }))
+      return (await pluginLineMissing(project, await detect(project)))?.what.replace(/^src\/routes\/\+page\.svelte:(\d+) imports ('[^']*').*$/, '$1 $2')
+    }
+    expect(await said("  import os from 'node:os'\n  os.platform()")).toBe("2 'node:os'")
+    expect(await said("  import os from 'os'\n  os.platform()")).toBe("2 'os'")
+    expect(await said("  import { readFile } from 'node:fs/promises'\n  readFile('a')")).toBe("2 'node:fs/promises'")
+    expect(await said("  const http = require('node:http')\n  http.get('a')")).toBe("2 'node:http'")
+    expect(await said("  const net = await import('node:net')\n  net.connect(80)")).toBe("2 'node:net'")
+    expect(await said("  import { app } from 'electron'\n  app.quit()")).toBe("2 'electron'")
+    expect(await said("  os.platform()\n  import os from 'node:os'")).toBe("3 'node:os'")
   })
 
   it('asks only of the three frameworks, and only where their own commands run', async () => {

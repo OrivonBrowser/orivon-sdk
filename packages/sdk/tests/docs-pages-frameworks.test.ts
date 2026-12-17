@@ -387,6 +387,22 @@ async function vitePluginOf (): Promise<unknown> {
   return module.orivon()
 }
 
+/**
+ * A fixture of `plugin-line/` as a project whose build and start are stand-ins that write `ran.txt` and the framework's output folder;
+ * `page` replaces the page of a SvelteKit fixture where one is given.
+ */
+function pluginLineProject (name: string, output: string, page?: string): string {
+  const files = treeOf(join(REPO_ROOT, 'packages/sdk/tests/fixtures/plugin-line', name))
+  const settings = JSON.parse(files['orivon.json'] ?? '{}') as Record<string, unknown>
+  return writeFolder({
+    ...files,
+    ...(page === undefined ? {} : { 'src/routes/+page.svelte': page }),
+    'orivon.json': JSON.stringify({ ...settings, build: { command: 'node build.mjs', output }, start: { command: 'node dev.mjs', url: 'http://127.0.0.1:9' } }),
+    'build.mjs': `import { mkdirSync, writeFileSync } from 'node:fs'\nmkdirSync(${JSON.stringify(output)}, { recursive: true })\nwriteFileSync(${JSON.stringify(`${output}/index.html`)}, '<!doctype html><title>t</title>')\nwriteFileSync('ran.txt', 'ran')\n`,
+    'dev.mjs': "import { writeFileSync } from 'node:fs'\nwriteFileSync('ran.txt', 'ran')\n"
+  })
+}
+
 describe('Svelte', () => {
   const heading = page.headings.find((candidate) => candidate.text === 'Svelte')
 
@@ -424,6 +440,20 @@ describe('Svelte', () => {
   holds(`${where(/^Add `plugins: \[orivon\(\)\]` before `sveltekit\(\)`/)} orivon comes from orivon-sdk/vite and is a plugin of Vite, which the plugins list of vite.config.ts takes`, withShim('aliases', async () => {
     expect(await vitePluginOf()).toMatchObject({ name: 'orivon', enforce: 'pre' })
   }))
+
+  holds(`${where(/^Add `plugins: \[orivon\(\)\]` before `sveltekit\(\)`.*stops `build` and `start` without it, with a problem that names the line to add\.$/)} a page that imports a Node or Electron module stops build and start when the config has no plugins: [orivon()], with a problem that names the line to add, and the commands do not run; the same project whose page imports none builds`, async () => {
+    const importing = pluginLineProject('sveltekit-without', 'build')
+    for (const command of ['build', 'start']) {
+      const run = await runCli(importing, [command], undefined, 60_000)
+      expect(run.code, `${command}: ${run.text}`).toBe(1)
+      expect(run.lines.find((line) => line.startsWith('problem ')), command).toContain("import { orivon } from 'orivon-sdk/vite' and put orivon() in the plugins of the config, before sveltekit()")
+      expect(existsSync(join(importing, 'ran.txt')), `${command} ran the command`).toBe(false)
+    }
+    const quiet = pluginLineProject('sveltekit-without', 'build', '<p>No Node module here.</p>\n')
+    const built = await runCli(quiet, ['build'], undefined, 60_000)
+    expect(built.code, built.text).toBe(0)
+    expect(existsSync(join(quiet, 'ran.txt'))).toBe(true)
+  }, 120_000)
 })
 
 describe('Other frameworks', () => {
@@ -461,14 +491,9 @@ describe('Other frameworks', () => {
   })
 
   holds(`${anything} when your own commands run Vite, as SvelteKit, Nuxt and Astro do, a config with no \`plugins: [orivon()]\` stops \`build\` and \`start\` before the commands run, naming the config, the line and the line to add; with the line they run`, async () => {
-    const FIXTURES = join(REPO_ROOT, 'packages/sdk/tests/fixtures/plugin-line')
     const framework = { sveltekit: { config: 'vite.config.ts', output: 'build', line: 5 }, nuxt: { config: 'nuxt.config.ts', output: '.output/public', line: 1 }, astro: { config: 'astro.config.mjs', output: 'dist', line: 3 } }
     for (const [name, one] of Object.entries(framework)) {
-      const project = (variant: string): string => {
-        const files = treeOf(join(FIXTURES, `${name}-${variant}`))
-        const settings = JSON.parse(files['orivon.json'] ?? '{}') as Record<string, unknown>
-        return writeFolder({ ...files, 'orivon.json': JSON.stringify({ ...settings, build: { command: 'node build.mjs', output: one.output }, start: { command: 'node dev.mjs', url: 'http://127.0.0.1:9' } }), 'build.mjs': `import { mkdirSync, writeFileSync } from 'node:fs'\nmkdirSync(${JSON.stringify(one.output)}, { recursive: true })\nwriteFileSync(${JSON.stringify(`${one.output}/index.html`)}, '<!doctype html><title>t</title>')\nwriteFileSync('ran.txt', 'ran')\n`, 'dev.mjs': "import { writeFileSync } from 'node:fs'\nwriteFileSync('ran.txt', 'ran')\n" })
-      }
+      const project = (variant: string): string => pluginLineProject(`${name}-${variant}`, one.output)
       const without = project('without')
       for (const command of ['build', 'start']) {
         const run = await runCli(without, [command], undefined, 60_000)

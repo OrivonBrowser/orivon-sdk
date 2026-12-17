@@ -55,6 +55,10 @@ export const WARN_QUOTA = 'a size is your decision, so detection asks for no set
 /** A module that main, the preload or a process loads by a name the code computes as it runs. */
 export const WARN_COMPUTED_MODULE = 'the module\'s name is not in the code, so detection cannot see what it uses: add the permissions it needs to capabilities in orivon.json'
 
-/** A project on a framework whose entries detection does not read. */
-export const detectionReadNothing = (framework: string): string =>
-  `detection does not read ${framework} projects yet, so it found no permission: the manifest's capabilities are the ones orivon.json declares`
+/** A React Router project whose routes file holds a route that is not a file name written out, which detection would have to run the file to know. */
+export const detectionRoutesUnread = (file: string): string =>
+  `detection does not run ${file}, and this route is not a file name written out in it, so it found no permission: the manifest's capabilities are the ones orivon.json declares`
+
+/** A Parcel project whose entry is a pattern, which detection does not expand. */
+export const detectionEntryUnread = (entry: string): string =>
+  `detection does not expand the pattern '${entry}', so it found no permission: the manifest's capabilities are the ones orivon.json declares`
