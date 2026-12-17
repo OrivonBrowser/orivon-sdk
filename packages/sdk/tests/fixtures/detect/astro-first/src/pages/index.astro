@@ -1,0 +1,30 @@
+---
+import { readFileSync } from 'node:fs'
+
+const title = readFileSync('package.json', 'utf8').includes('astro') ? 'Astro' : 'Site'
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <h1>{title}</h1>
+    <p id="status">Starting the server…</p>
+    <script>
+      import http from 'node:http'
+
+      const status = document.getElementById('status')!
+      const server = http.createServer((request, response) => {
+        response.end(`Hello from my Web3site. You asked for ${request.url}`)
+      })
+      server.listen(8080, '127.0.0.1', () => {
+        status.textContent = 'Your server is running. Open http://127.0.0.1:8080 to see it.'
+      })
+      window.addEventListener('pagehide', () => {
+        server.close()
+      })
+    </script>
+  </body>
+</html>

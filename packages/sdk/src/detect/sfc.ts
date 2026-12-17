@@ -26,7 +26,7 @@ export interface ComponentCode {
   template?: TemplateNames
 }
 
-interface Span { start: number, end: number }
+export interface Span { start: number, end: number }
 
 /** An element of the markup that is open: its end tag, once one closes it, makes it hold what was written inside. `pre`: Vue's `v-pre`, whose content is text. */
 interface Open { name: string, closed: boolean, pre: boolean }
@@ -43,9 +43,9 @@ interface Layout {
 }
 
 /** The value of an attribute, where it is written: inside its quotes. */
-interface AttributeValue extends Span { name: string }
+export interface AttributeValue extends Span { name: string }
 
-interface StartTag { name: string, attrs: Map<string, string>, values: AttributeValue[], end: number, selfClosing: boolean }
+export interface StartTag { name: string, attrs: Map<string, string>, values: AttributeValue[], end: number, selfClosing: boolean }
 
 const COMPONENT = /\.(?:vue|svelte)$/i
 const RAW = new Set(['script', 'style'])
@@ -70,7 +70,7 @@ function quoteEnd (text: string, at: number): number {
 }
 
 /** Past the `}` that closes the `{` at `at`, the strings and braces inside skipped. */
-function braceEnd (text: string, at: number): number {
+export function braceEnd (text: string, at: number): number {
   let depth = 0
   for (let index = at; index < text.length; index += 1) {
     const char = text[index]
@@ -87,7 +87,7 @@ function braceEnd (text: string, at: number): number {
 }
 
 /** The start tag at `at`, a `<` and a letter: its name, its attributes by lower-case name, and where it ends. A Svelte `{...}` in it, quoted or not, is a hole. */
-function startTag (text: string, at: number, svelte: boolean, holes: Span[]): StartTag {
+export function startTag (text: string, at: number, svelte: boolean, holes: Span[]): StartTag {
   const name = /^[^\s/>]+/.exec(text.slice(at + 1, at + 256))?.[0] ?? ''
   const attrs = new Map<string, string>()
   const values: AttributeValue[] = []
@@ -139,7 +139,7 @@ function startTag (text: string, at: number, svelte: boolean, holes: Span[]): St
 }
 
 /** Where the end tag of `name` starts, from `from`; the end of the text when there is none. */
-function closeOf (text: string, from: number, name: string): number {
+export function closeOf (text: string, from: number, name: string): number {
   const pattern = new RegExp(`</${name.replace(/[^a-z0-9-]/gi, '\\$&')}(?=[\\s/>]|$)`, 'gi')
   pattern.lastIndex = from
   return pattern.exec(text)?.index ?? text.length

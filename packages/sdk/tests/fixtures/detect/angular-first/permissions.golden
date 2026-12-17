@@ -1,0 +1,2 @@
+Permissions
+  net.tcp.listen.local 8080   accept connections on this device   src/app/app.ts:22

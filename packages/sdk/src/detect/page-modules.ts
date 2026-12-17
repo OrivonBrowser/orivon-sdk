@@ -1,15 +1,30 @@
-// The modules of a SvelteKit or a Next project that run in the page, which detection starts from. SvelteKit: the files of
-// its routes that it loads in the browser (a page, a layout, an error page, and a page's or a layout's universal `load`) and
-// its hooks of the page (`src/hooks.client`, and the universal `src/hooks`); never a `+server` endpoint or a `.server` file,
-// which run on the server alone. Next: each module of the project that opens with the directive 'use client', the boundary
-// below which Next ships code to the page. A server component and what only it imports run at build time, never in the page.
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+// The modules of a project that run in the page, which detection starts from. SvelteKit: the files of its routes that it
+// loads in the browser (a page, a layout, an error page, and a page's or a layout's universal `load`) and its hooks of the
+// page (`src/hooks.client`, and the universal `src/hooks`); never a `+server` endpoint or a `.server` file, which run on the
+// server alone. Next: each module of the project that opens with the directive 'use client', the boundary below which Next
+// ships code to the page. A server component and what only it imports run at build time, never in the page. Nuxt: every code
+// file of the source folder, since Nuxt imports a component, a composable and a plugin by the folder it stands in and not by
+// an import, but never a server file (`server/`, a `.server` part), a module, or a test. Astro: every `.astro` file of its
+// source folder, whose scripts and hydrated components `astro.ts` reads. Angular: the file each project's build starts from.
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
+import type { Project } from '../project.ts'
+import { configString } from './config-string.ts'
 
 /** A route file SvelteKit loads in the page: `+page.svelte`, `+layout.ts`, `+page@.svelte`; never `+server.ts` or `+page.server.ts`. */
 const ROUTE = /^\+(?:page|layout|error)(?:@[^.]*)?\.(?:svelte|js|ts)$/
 const HOOKS = ['hooks.client', 'hooks'].flatMap((name) => [`${name}.ts`, `${name}.js`])
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/i
+const NUXT_CODE = /\.(?:[cm]?[jt]s|[jt]sx|vue)$/i
+/** A file Nuxt runs on the server alone (`Panel.server.vue`), a declaration, or a test: none runs in the page. */
+const NOT_IN_PAGE = /\.(?:server|test|spec)\.[^.]+$|\.d\.[cm]?ts$/i
+const NUXT_CONFIGS = ['nuxt.config.ts', 'nuxt.config.js', 'nuxt.config.mjs', 'nuxt.config.mts', 'nuxt.config.cjs', 'nuxt.config.cts']
+const ASTRO_CONFIGS = ['astro.config.mjs', 'astro.config.ts', 'astro.config.js', 'astro.config.mts', 'astro.config.cjs', 'astro.config.cts']
+/** What a Nuxt project that keeps its source at its root holds beside the source: the files and folders of its page. */
+const NUXT_ROOT_FILES = /^(?:app|App|error)\.vue$|^app\.config\.[cm]?[jt]s$/
+const NUXT_ROOT_FOLDERS = ['pages', 'components', 'composables', 'layouts', 'middleware', 'plugins', 'utils']
+/** Where Nuxt 4 keeps code the page and the server share. */
+const NUXT_SHARED = 'shared'
 
 /** Every file under `dir`, in order, leaving out `node_modules`, a hidden folder and each folder of `skipped`. */
 function filesUnder (dir: string, skipped: ReadonlySet<string> = new Set()): string[] {
@@ -78,4 +93,69 @@ export function clientModules (dir: string, outputs: readonly string[]): string[
     const text = readFileSync(file, 'utf8')
     return text.includes('use client') && opensWithUseClient(text)
   })
+}
+
+const isFolder = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/** The folder `names` finds a `srcDir` in, from the project folder: the one it sets, else `fallback`. */
+const sourceFolder = (project: Project, names: readonly string[], fallback: string): string => {
+  const set = configString(project.dir, names, 'srcDir')
+  return set === undefined ? fallback : resolve(project.dir, set)
+}
+
+/**
+ * The modules of the Nuxt project that run in the page. Its source folder is the `srcDir` of nuxt.config when the file writes
+ * one, else `app/` where it holds a file, else the project folder. Every code file of the source folder is one, but a server
+ * file, a declaration and a test; a project that keeps its source at its root has the pages, components, composables, layouts,
+ * middleware, plugins and utils folders, `app.vue`, `error.vue` and `app.config` read, and neither `server/` nor its modules.
+ * `shared/`, where Nuxt 4 keeps code the page and the server share, is read too.
+ */
+export function nuxtModules (project: Project): string[] {
+  const app = join(project.dir, 'app')
+  const source = sourceFolder(project, NUXT_CONFIGS, isFolder(app) && readdirSync(app).length > 0 ? app : project.dir)
+  const own = source === resolve(project.dir)
+    ? [...readdirSync(source).filter((name) => NUXT_ROOT_FILES.test(name)).map((name) => join(source, name)), ...NUXT_ROOT_FOLDERS.map((name) => join(source, name)).filter(isFolder).flatMap((folder) => filesUnder(folder))]
+    : isFolder(source) ? filesUnder(source) : []
+  const shared = join(project.dir, NUXT_SHARED)
+  return [...own, ...(isFolder(shared) ? filesUnder(shared) : [])].filter((file) => NUXT_CODE.test(file) && !NOT_IN_PAGE.test(file))
+}
+
+/** The `.astro` files of the Astro project: the source folder is the `srcDir` of astro.config when the file writes one, else `src/`. */
+export function astroFiles (project: Project): string[] {
+  const source = sourceFolder(project, ASTRO_CONFIGS, join(project.dir, 'src'))
+  return isFolder(source) ? filesUnder(source).filter((file) => file.endsWith('.astro')) : []
+}
+
+/** The entry of one Angular project of angular.json: what its `build` target names as `browser` (the application builder) or `main` (the older one). */
+function builtFrom (project: unknown): string | undefined {
+  const fields = (value: unknown): Record<string, unknown> | undefined => (typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined)
+  const targets = fields(fields(project)?.['architect'] ?? fields(project)?.['targets'])
+  const options = fields(fields(targets?.['build'])?.['options'])
+  const entry = options?.['browser'] ?? options?.['main']
+  return typeof entry === 'string' ? entry : undefined
+}
+
+/**
+ * The files an Angular project's build starts from: each project of angular.json that names one (`browser`, or the older
+ * `main`), as written from the project folder; `src/main.ts` where angular.json is missing, is not JSON or names none. Nothing
+ * else of the project is an entry: a file `main.ts` does not reach is not in the page.
+ */
+export function angularEntries (project: Project): string[] {
+  const fallback = join(project.dir, 'src', 'main.ts')
+  try {
+    const json: unknown = JSON.parse(readFileSync(join(project.dir, 'angular.json'), 'utf8'))
+    const projects = typeof json === 'object' && json !== null ? (json as Record<string, unknown>)['projects'] : undefined
+    const named = typeof projects === 'object' && projects !== null ? Object.values(projects).flatMap((one) => builtFrom(one) ?? []) : []
+    const found = [...new Set(named.map((entry) => resolve(project.dir, entry)))].filter((file) => existsSync(file))
+    if (found.length > 0) return found
+  } catch {
+    // No angular.json, or none that reads: Angular's own default entry stands.
+  }
+  return existsSync(fallback) ? [fallback] : []
 }

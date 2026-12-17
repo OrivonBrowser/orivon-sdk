@@ -2,7 +2,8 @@
 // data for each framework of `frameworks.ts` and each name `orivon.json` takes says which files are entries: a page's
 // scripts (a page's inline script is read in place, the rest of the page blanked so its lines and columns stay the page's
 // own, and its `<webview>` tags are uses of their own), SvelteKit's routes, or the modules under Next's 'use client'
-// boundary (`page-modules.ts`). A framework whose entries are not read is named, with where the project names it. An
+// boundary (`page-modules.ts`), Nuxt's source folder, Astro's `.astro` files or Angular's main file (`page-modules.ts`). A
+// framework whose entries are not read is named, with where the project names it. An
 // Electron app (an `electron` block in orivon.json) starts from its main process, its preload and each of its processes,
 // each run as Node, and from the scripts of each page it lists, as the app's build has written them.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -13,7 +14,7 @@ import { FRAMEWORKS } from '../frameworks.ts'
 import type { Framework } from '../frameworks.ts'
 import { frameworkOf } from '../project.ts'
 import type { ElectronSettings, Project } from '../project.ts'
-import { clientModules, svelteKitModules } from './page-modules.ts'
+import { angularEntries, astroFiles, clientModules, nuxtModules, svelteKitModules } from './page-modules.ts'
 import type { ScannedUse } from './scan.ts'
 import type { Use } from './types.ts'
 
@@ -35,10 +36,12 @@ export interface Entries { entries: Entry[], unread?: { name: string, file: stri
 /**
  * Which files start a framework's code: `module-scripts` the module scripts of one page at the project root, as Vite
  * reads its `index.html`; `every-page` every script of every page in the folder that holds the site; `routes` SvelteKit's
- * routes and hooks that run in the page; `client-boundary` each module of the project that opens with 'use client'.
+ * routes and hooks that run in the page; `client-boundary` each module of the project that opens with 'use client'; `nuxt` every
+ * code file of Nuxt's source folder that is not a server file; `astro` every `.astro` file of its source folder; `angular` the
+ * file angular.json says each project is built from.
  * `null`: the framework's entries are not read, so detection finds no use in it.
  */
-export type EntryRule = { from: 'module-scripts', page: string } | { from: 'every-page' } | { from: 'routes' } | { from: 'client-boundary' } | null
+export type EntryRule = { from: 'module-scripts', page: string } | { from: 'every-page' } | { from: 'routes' } | { from: 'client-boundary' } | { from: 'nuxt' } | { from: 'astro' } | { from: 'angular' } | null
 
 const VITE: EntryRule = { from: 'module-scripts', page: 'index.html' }
 const PAGES: EntryRule = { from: 'every-page' }
@@ -52,11 +55,11 @@ export const ENTRY_RULES: Readonly<Record<string, EntryRule>> = {
   html: PAGES,
   next: { from: 'client-boundary' },
   sveltekit: { from: 'routes' },
-  nuxt: null,
-  astro: null,
+  nuxt: { from: 'nuxt' },
+  astro: { from: 'astro' },
+  angular: { from: 'angular' },
   'react-router': null,
   gatsby: null,
-  angular: null,
   cra: null,
   parcel: null
 }
@@ -174,6 +177,9 @@ function sourceEntries (project: Project): Entries {
   }
   const inPage = (file: string): Entry => ({ file, role: 'page', package: null })
   if (rule.from === 'routes') return { entries: svelteKitModules(project.dir).map(inPage) }
+  if (rule.from === 'nuxt') return { entries: nuxtModules(project).map(inPage) }
+  if (rule.from === 'astro') return { entries: astroFiles(project).map(inPage) }
+  if (rule.from === 'angular') return { entries: angularEntries(project).map(inPage) }
   if (rule.from === 'client-boundary') {
     const output = project.settings.build?.output ?? FRAMEWORKS.find((framework) => framework.id === id)?.build?.output
     return { entries: clientModules(project.dir, [project.outDir, ...(output === undefined ? [] : [join(project.dir, output)])]).map(inPage) }

@@ -5,7 +5,7 @@
 // role; a use in a package is not the project's own and names the package. A package's file is first read for what it
 // loads: one that loads no built-in and names none of the page's functions the rules read is not parsed, though what it
 // loads is followed. A component of Vue or Svelte is read as its scripts and its template's code in place, with its
-// template's `<webview>` tags (`sfc.ts`). The cache (`cache.ts`) answers for a file that has not changed. A constant one
+// template's `<webview>` tags (`sfc.ts`), an Astro file as its scripts and the components it hydrates (`astro.ts`). The cache (`cache.ts`) answers for a file that has not changed. A constant one
 // module of the project imports from another is read from that module's exports.
 import { realpathSync } from 'node:fs'
 import { extname, relative, sep } from 'node:path'
@@ -13,6 +13,7 @@ import type ts from 'typescript'
 import type { UseNotes } from './args.ts'
 import { fromKey, openCache } from './cache.ts'
 import type { DetectionCache, Kept } from './cache.ts'
+import { astroCode, isAstro } from './astro.ts'
 import type { Entry } from './entries.ts'
 import { loadsIn } from './loads.ts'
 import type { Resolver, Side } from './resolve.ts'
@@ -74,7 +75,7 @@ interface Source { text: string, parseAs: string, markup: ScannedUse[], template
 
 /** Whether `entry` is read as code: a text it carries, or a file whose extension is code's or a component's that is not a file of the project's own in node_modules. */
 const isCode = (entry: Entry): boolean =>
-  entry.text !== undefined || ((CODE.has(extname(entry.file).toLowerCase()) || isComponent(entry.file)) && !(entry.package === null && NODE_MODULES.test(entry.file)))
+  entry.text !== undefined || ((CODE.has(extname(entry.file).toLowerCase()) || isComponent(entry.file) || isAstro(entry.file)) && !(entry.package === null && NODE_MODULES.test(entry.file)))
 
 function realOf (path: string): string {
   try {
@@ -130,7 +131,9 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
   /** The one place a file's text is read and given to the scanner: an entry's own text, else the file's, a component's as its code in place with its template's tags. */
   const sourceOf = (entry: Entry): Source => {
     const text = cache.textOf(entry.file, entry.text)
-    return entry.text === undefined && isComponent(entry.file) ? componentCode(text, entry.file) : { text, parseAs: entry.file, markup: [] }
+    if (entry.text !== undefined) return { text, parseAs: entry.file, markup: [] }
+    if (isAstro(entry.file)) return astroCode(text, entry.file)
+    return isComponent(entry.file) ? componentCode(text, entry.file) : { text, parseAs: entry.file, markup: [] }
   }
 
   /** Where the tree of `entry`, a file of the project's own, goes when the caller asks for trees. */

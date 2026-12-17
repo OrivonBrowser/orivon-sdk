@@ -242,9 +242,9 @@ describe('detectPermissions false', () => {
 
 describe('a framework detection does not read', () => {
   it('is one warning that names it, at the line orivon.json or package.json names it, and nothing else', async () => {
-    const named = site('\n', { 'orivon.json': '{\n  "framework": "nuxt"\n}\n' })
-    expect(await detect(named)).toEqual({ uses: [], rows: [], capabilities: {}, warnings: [{ kind: 'not-declared', text: words.detectionReadNothing('Nuxt'), file: 'orivon.json', line: 2 }] })
-    const shown = site('\n', { 'orivon.json': '{}\n', 'package.json': '{\n  "name": "acme",\n  "dependencies": {\n    "astro": "^5.0.0"\n  }\n}\n' })
-    expect((await detect(shown)).warnings).toEqual([{ kind: 'not-declared', text: words.detectionReadNothing('Astro'), file: 'package.json', line: 4 }])
+    const named = site('\n', { 'orivon.json': '{\n  "framework": "react-router"\n}\n' })
+    expect(await detect(named)).toEqual({ uses: [], rows: [], capabilities: {}, warnings: [{ kind: 'not-declared', text: words.detectionReadNothing('React Router'), file: 'orivon.json', line: 2 }] })
+    const shown = site('\n', { 'orivon.json': '{}\n', 'package.json': '{\n  "name": "acme",\n  "dependencies": {\n    "gatsby": "^5.0.0"\n  }\n}\n' })
+    expect((await detect(shown)).warnings).toEqual([{ kind: 'not-declared', text: words.detectionReadNothing('Gatsby'), file: 'package.json', line: 4 }])
   })
 })

@@ -8,6 +8,14 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `start` and `build` read the source of a Nuxt, an Astro and an Angular project for the permissions its code needs, as they read a Vite, a SvelteKit or a
+  Next.js one, and the Permissions block names the file and line in each. Nuxt is read from every code file of its source folder (`app/`, the `srcDir` of
+  `nuxt.config`, or the project folder when it has no `app/`), since Nuxt imports a component, a composable and a plugin by the folder it stands in, and not from
+  `server/`, a `.server` file, a module or a test. Astro is read from each `<script>` of each `.astro` file, and from the component a file hydrates with a
+  `client:` directive; its frontmatter runs only while the site is built, so a Node import there adds no permission. Angular is read from the file `angular.json`
+  names as each project's `browser` or `main`, `src/main.ts` when it names none. The warning that detection does not read a framework stays for React Router,
+  Gatsby, Create React App and Parcel. One fixture of each framework holds the page's first example (a Node HTTP server) and the Permissions block it gives.
+
 - The conformance suite holds the Web3sites page's sentence that Orivon picks a port 0 inside the ranges you declare (two rows: code that listens and binds on
   port 0, on this device and on every interface, beside a list under `net.tcp.listen` and `net.udp.bind` gives a manifest of the file's ports and no
   free range; the free range `49152-65535` is held where the file writes no port there, an empty list included) and the Frameworks page's module-level server,
