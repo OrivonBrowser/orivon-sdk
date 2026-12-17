@@ -15,7 +15,7 @@ import { builtinModules } from 'node:module'
 import ts from 'typescript'
 import { noteOf } from './args.ts'
 import type { ArgNote, NoteContext, UseNotes } from './args.ts'
-import { folded, inner, keyOf } from './fold.ts'
+import { empties, folded, inner, keyOf } from './fold.ts'
 import type { FoldContext } from './fold.ts'
 import { forkScript } from './fork-call.ts'
 import type { ScannedFork } from './fork-call.ts'
@@ -206,12 +206,6 @@ function readAsValue (name: ts.Identifier): boolean {
   return !ts.isExportSpecifier(parent) && !ts.isQualifiedName(parent)
 }
 
-/** Whether `node` empties what it is put in: `null`, `undefined` or `void 0`. */
-function empties (node: ts.Expression): boolean {
-  const at = inner(node, false)
-  return at.kind === ts.SyntaxKind.NullKeyword || ts.isVoidExpression(at) || (ts.isIdentifier(at) && at.text === 'undefined')
-}
-
 /** Whether `node` is written inside a type, which the build erases. */
 function inType (node: ts.Node): boolean {
   for (let at = node.parent; !ts.isSourceFile(at); at = at.parent) if (ts.isTypeNode(at) && !ts.isExpressionWithTypeArguments(at)) return true
@@ -367,8 +361,9 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
       return { specifier: reference.expression.text, path: [], made: false }
     }
     if (ts.isVariableDeclaration(declaration)) {
-      const stated = held.statedIn(declaration)
-      if (stated !== undefined) return madeIn(stated, depth)
+      const values = held.valuesIn(declaration)
+      const made = values === undefined ? undefined : madeIn(values, depth)
+      if (made !== undefined) return made
       const value = declaration.initializer ?? assigned.get(declaration)
       return value === undefined ? undefined : refOf(value, depth)
     }

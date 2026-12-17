@@ -10,17 +10,21 @@
 //   its value at `value` or at `current`. A cell declared `const` is followed whatever binds its name elsewhere (a
 //   template's `v-model`), where any other name a template may bind is not.
 // - A name declared with Svelte's `$state` or `$state.raw` (`cells.ts`) holds what it is given and each value the file assigns
-//   it with `=`, `||=` or `??=`, in the one place `statedIn` answers; `$state(...)` in a class field or a constructor's
+//   it with `=`, `||=` or `??=`, in the one place `valuesIn` answers; `$state(...)` in a class field or a constructor's
 //   `this.x = $state(...)` gives the field what the call is given.
+// - A plain variable (`let` or `var`, never `const`) that the code declares empty, with no value or with `null`, `undefined` or
+//   `void 0`, holds each value the file assigns it the same way, wherever in the file the assignment stands: the one place
+//   `valuesIn` answers. A variable declared with a value is read as the scanner reads its declaration, and not here.
 // The values the file puts at a path are those assigned to it (`=`, `||=`, `??=`), a class's field, what the declaration of a
 // cell gives it, and what an object written in place gives each path below it (`this.pool = { server: ... }`,
 // `const pool = { server: ... }`, `ref({ server: ... })`). Not followed: `this` in any other function or in a static member,
 // a subclass's or another file's read, a computed key, a name assigned again, an import, a cell that a function makes or is
 // given (the file does not show what it holds), a name a template reads where Vue unwraps a cell, what `reactive` wraps, and
-// a `$state` name the code writes some other way (an operator that is no plain assignment, `++`, a destructuring).
+// a `$state` name or an empty variable that the code writes some other way (an operator that is no plain assignment, `++`, a
+// destructuring, a `for` loop's target, a second `var` of the name).
 import ts from 'typescript'
 import { cellKey, isStateRune } from './cells.ts'
-import { inner, keyOf } from './fold.ts'
+import { empties, inner, keyOf } from './fold.ts'
 import type { Scopes } from './scope.ts'
 
 /** A property read: `a.b`, `a?.b` or `a['b']`. */
@@ -45,11 +49,11 @@ export interface Held {
   /** Each value the file puts at the property `chain` reads, on the same object by the same path; none where the object is not one the reader can be sure of. */
   valuesAt: (chain: Chain) => readonly ts.Expression[]
   /**
-   * Each value the file puts in the variable `declaration` declares when it is declared with `$state` or `$state.raw`: what it
-   * is given and what the file assigns it. None where it is declared another way, and where the file writes it in a way the
-   * reader does not read.
+   * Each value the file puts in the variable `declaration` declares when it is declared with `$state` or `$state.raw`, or empty:
+   * what it is given and what the file assigns it. None where it is declared another way, and where the file writes it in a
+   * way the reader does not read.
    */
-  statedIn: (declaration: ts.Node) => readonly ts.Expression[] | undefined
+  valuesIn: (declaration: ts.Node) => readonly ts.Expression[] | undefined
 }
 
 const ASSIGNS: ReadonlySet<ts.SyntaxKind> = new Set([ts.SyntaxKind.EqualsToken, ts.SyntaxKind.BarBarEqualsToken, ts.SyntaxKind.QuestionQuestionEqualsToken])
@@ -118,6 +122,15 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
     return value !== undefined && ts.isCallExpression(value) && isStateRune(value, scopes) ? value : undefined
   }
 
+  /** Whether `declaration` declares a plain variable that holds nothing when it is declared, and that the code does not declare as a loop's or a handler's own. */
+  const emptyVariable = (declaration: ts.Node): boolean =>
+    ts.isVariableDeclaration(declaration) && ts.isIdentifier(declaration.name) && (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) === 0 &&
+    (declaration.initializer === undefined || empties(declaration.initializer)) &&
+    (ts.isVariableStatement(declaration.parent.parent) || ts.isForStatement(declaration.parent.parent))
+
+  /** Whether the file's code gives the variable `declaration` declares its values: a `$state` name, or an empty variable. */
+  const tracked = (declaration: ts.Node): boolean => stateOf(declaration) !== undefined || emptyVariable(declaration)
+
   /** What `value` puts in the place it is written for: for a call of `$state`, the value it is given (none where it is given none), for any other value that value. */
   const unstated = (value: ts.Expression): ts.Expression | undefined => {
     const at = inner(value, false)
@@ -155,10 +168,10 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
     return owner === undefined ? undefined : { owner, path: keys.join('\0') }
   }
 
-  /** Each value the file puts at each path, by the object it is put on, and the `$state` names the file writes in a way that is not read. */
+  /** Each value the file puts at each path, by the object it is put on, and the tracked names the file writes in a way that is not read. */
   const valuesOf = (): { all: Map<Owner, Map<string, ts.Expression[]>>, unread: Set<ts.Node> } => {
     const all = new Map<Owner, Map<string, ts.Expression[]>>()
-    /** The names declared with `$state`, the ones the file assigns with a plain `=`, and the ones it writes otherwise. */
+    /** The names declared with `$state` or empty, the ones the file assigns with a plain `=`, and the ones it writes otherwise. */
     const states = new Set<ts.Node>()
     const assigned = new Set<ts.Node>()
     const unread = new Set<ts.Node>()
@@ -178,11 +191,22 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
       const given = unstated(value)
       if (given !== undefined) put(owner, path, given)
     }
-    /** The `$state` name an assignment or an increment writes, if it writes one. */
+    /** The tracked name an assignment or an increment writes, if it writes one. */
     const writtenState = (target: ts.Expression): ts.Node | undefined => {
       const name = inner(target, false)
       const declaration = ts.isIdentifier(name) ? scopes.declarationOf(name) : undefined
-      return declaration !== undefined && stateOf(declaration) !== undefined ? declaration : undefined
+      return declaration !== undefined && tracked(declaration) ? declaration : undefined
+    }
+    /** Each tracked name a destructuring or a `for` loop writes, which the reader does not read. */
+    const unreadIn = (node: ts.Node): void => {
+      if (ts.isIdentifier(node)) {
+        const declaration = scopes.declarationOf(node)
+        if (declaration !== undefined && tracked(declaration)) unread.add(declaration)
+      } else if (ts.isPropertyAssignment(node)) {
+        unreadIn(node.initializer)
+      } else {
+        ts.forEachChild(node, unreadIn)
+      }
     }
     const read = (node: ts.Node): void => {
       if (ts.isBinaryExpression(node) && ASSIGNS.has(node.operatorToken.kind) && isChain(node.left)) {
@@ -195,16 +219,27 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
           put(declaration, [], node.right)
         } else if (declaration !== undefined) {
           unread.add(declaration)
+        } else if (ts.isArrayLiteralExpression(node.left) || ts.isObjectLiteralExpression(node.left)) {
+          unreadIn(node.left)
         }
+      } else if ((ts.isForInStatement(node) || ts.isForOfStatement(node)) && !ts.isVariableDeclarationList(node.initializer)) {
+        unreadIn(node.initializer)
       } else if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) && (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken)) {
         const declaration = writtenState(node.operand)
         if (declaration !== undefined) unread.add(declaration)
       } else if (ts.isPropertyDeclaration(node) && ts.isClassLike(node.parent) && !isStatic(node) && node.initializer !== undefined) {
         const key = keyOf(node.name)
         if (key !== undefined) putStated(instanceOf(node.parent), [key], node.initializer)
+      } else if (ts.isVariableDeclaration(node) && emptyVariable(node)) {
+        states.add(node)
+        if (node.initializer !== undefined) put(node, [], node.initializer)
       } else if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
         const cell = cellOf(node)
-        if (stateOf(node) !== undefined) {
+        const first = ts.isIdentifier(node.name) ? scopes.declarationOf(node.name) : undefined
+        if (first !== undefined && first !== node && tracked(first)) {
+          assigned.add(first)
+          put(first, [], node.initializer)
+        } else if (stateOf(node) !== undefined) {
           states.add(node)
           putStated(node, [], node.initializer)
         } else if (ts.isObjectLiteralExpression(inner(node.initializer, false))) {
@@ -229,8 +264,8 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
       found ??= valuesOf()
       return found.all.get(place.owner)?.get(place.path) ?? []
     },
-    statedIn (declaration) {
-      if (stateOf(declaration) === undefined) return undefined
+    valuesIn (declaration) {
+      if (!tracked(declaration)) return undefined
       found ??= valuesOf()
       return found.unread.has(declaration) ? undefined : found.all.get(declaration)?.get('') ?? []
     }

@@ -24,6 +24,12 @@ export function inner (node: ts.Expression, throughAwait: boolean): ts.Expressio
   return at
 }
 
+/** Whether `node` empties what it is put in: `null`, `undefined` or `void 0`. */
+export function empties (node: ts.Expression): boolean {
+  const at = inner(node, false)
+  return at.kind === ts.SyntaxKind.NullKeyword || ts.isVoidExpression(at) || (ts.isIdentifier(at) && at.text === 'undefined')
+}
+
 /** The name of a property as written, or undefined for a computed one. */
 export function keyOf (name: ts.PropertyName): string | undefined {
   return ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name) || ts.isPrivateIdentifier(name) ? name.text : undefined

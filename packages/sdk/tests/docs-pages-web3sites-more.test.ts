@@ -377,7 +377,8 @@ describe('a script a component forks', () => {
   holds(`${root} a path counts from the site's root: the public folder of a project built by a framework, which the build copies into the site, and the folder of a site of plain pages`, withShim('aliases', async () => {
     const plain = await detected(plainSite(`${FORK}fork('/child.js')\n`, 'main.js', { 'child.js': CHILD }))
     expect(rowsOf(plain)).toEqual([`fs child.js:1 ${words.readsForked(words.READS_FS, 'main.js', 2)}`])
-    const files = { ...reactProject(`${FORK}export default function App () {\n  fork('/child.js')\n  return null\n}\n`), 'public/child.js': CHILD }
+    const app = `${FORK}export default function App () {\n  fork('/child.js')\n  return null\n}\n`
+    const files = { ...reactProject(app), 'public/child.js': CHILD }
     expect(rowsOf(await detected(files))).toEqual([`fs public/child.js:1 ${words.readsForked(words.READS_FS, 'src/App.tsx', 3)}`])
     const dir = writeFolderWithVite(files)
     const built = await runCli(dir, ['build'], undefined, 100_000)
@@ -385,7 +386,7 @@ describe('a script a component forks', () => {
     expect(readFileSync(join(dir, 'dist/child.js'), 'utf8')).toBe(CHILD)
     const manifest = JSON.parse(readFileSync(join(dir, 'dist/.well-known/orivon.json'), 'utf8')) as { assets: string[] }
     expect(manifest.assets).toContain('child.js')
-    const outside = await detected({ ...reactProject(files['src/App.tsx'] ?? ''), 'child.js': CHILD })
+    const outside = await detected({ ...reactProject(app), 'child.js': CHILD })
     expect(rowsOf(outside), 'a file the build does not copy is not the site\'s').toEqual([])
     expect(outside.warnings.map((warning) => warning.text)).toEqual([words.warnForkScript('public/child.js')])
   }))
