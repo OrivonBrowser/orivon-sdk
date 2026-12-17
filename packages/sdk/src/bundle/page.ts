@@ -1,5 +1,5 @@
 // One HTML page made to fit the policy Orivon serves a registered site under: no inline script runs and no `on...=`
-// attribute does. Each inline script that runs becomes a file beside the page, each `on...=` attribute is set again as the event handler of its element by one early file
+// attribute does. Each inline script that runs becomes a file beside the page (those that run one after another and only run expressions, one file: `page-run.ts`), each `on...=` attribute is set again as the event handler of its element by one early file
 // in the head (`page-early.ts`), ahead of the first script of the page's own in the head or of the first element of the head that holds a row, whichever stands first, and
 // else at the end of the head, behind the tags placed for the visitor page, and nothing is written into the body; and the page gets the link a browser follows to the
 // manifest. What cannot move is said, never guessed.
@@ -17,6 +17,8 @@ import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leads
 import type { AddressForm } from './page-head.ts'
 import { readPage } from './page-read.ts'
 import type { PageElement, ReadPage, Span, TemplatedElement } from './page-read.ts'
+import { scriptFiles } from './page-run.ts'
+import type { MovedScript } from './page-run.ts'
 import { isDataAddress, isJavascriptAddress, readsCurrentScript, readsImportMeta, repeatedOnScript, scriptAddress, scriptKind, takenOffScript } from './page-script.ts'
 import { applySplices } from './page-splice.ts'
 import type { Splice } from './page-splice.ts'
@@ -84,12 +86,14 @@ interface TagEdit {
   add: string[]
   /** For a script: where its text ends, which goes with the text itself. */
   contentEnd?: number
+  /** For a script that is one of a run and not its first: the whole element goes, its text being in the file of the first. */
+  dropped?: true
 }
 
 const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)
-/** Whether a path is a file this module writes beside a page for its moved inline scripts: `<page>.inline.<12 hex>.js`, whatever the page's own name holds. */
-export const isInlineFile = (path: string): boolean => /\.inline\.[0-9a-f]{12}\.js$/.test(path)
-/** Whether a path is a file this module writes beside a page: the one that holds its moved inline scripts, or its early file (the handlers of its elements, the window and <html> included). */
+/** Whether a path is a file this module writes for the inline scripts it moves: `inline.<12 hex>.js`, named by its text, in the folder its page's addresses resolve against. */
+export const isInlineFile = (path: string): boolean => /(?:^|\/)inline\.[0-9a-f]{12}\.js$/.test(path)
+/** Whether a path is a file this module writes for a page: one that holds moved inline scripts, or its early file (the handlers of its elements, the window and <html> included). */
 export const isFittedFile = (path: string): boolean => isInlineFile(path) || /\.early\.[0-9a-f]{12}\.js$/.test(path)
 const BLANK = /[ \t\n\f\r]/
 /** The white space of HTML at either end of a text. */
@@ -110,6 +114,8 @@ interface State {
   /** The form of the addresses written of the SDK's own: the link to the manifest, the visitor page's tags and the files put beside the page. */
   form: AddressForm
   tags: Map<PageElement, TagEdit>
+  /** The scripts of the page that move to a file, in the order of the page: `placeScripts` puts them in files once the page is read. */
+  moved: MovedScript[]
   files: Map<string, string>
   /** The paths in `files` that hold the rows of `on...=` attributes, as the code that wrote them says. */
   rowFiles: Set<string>
@@ -136,7 +142,7 @@ function note (state: State, at: number, finding: Finding): void {
 }
 
 /**
- * An inline script that runs becomes a file in the folder its addresses resolve against, and its tag takes a `src`. One whose tag writes more than once an attribute the move takes
+ * An inline script that runs is taken to be moved into a file (`placeScripts`). One whose tag writes more than once an attribute the move takes
  * off (`takenOffScript`) stays as written and is said: a browser keeps the first copy, so a move that took it off would leave the next to be read on the moved tag.
  */
 function moveScript (state: State, element: PageElement, open: Span): void {
@@ -157,18 +163,34 @@ function moveScript (state: State, element: PageElement, open: Span): void {
     note(state, open.start, warning(state.path, words.pageRepeatedScriptAttributes(line, repeated)))
     return
   }
-  const name = `${state.stem}.inline.${digest(body)}.js`
-  state.files.set(`${folderAt(state, open.start)}${name}`, body)
-  const edit = tagOf(state, element)
-  for (const attribute of takenOffScript(kind)) if (element.attrs.has(attribute)) edit.remove.add(attribute)
-  edit.add.push(` src="${fileAddress(name, folderAt(state, open.start), state.form)}"`)
-  edit.contentEnd = element.close.start
+  state.moved.push({ element, open, close: element.close, body, kind })
   if (readsCurrentScript(body)) note(state, open.start, hint(state.path, words.pageCurrentScript(line)))
   if (readsImportMeta(body)) note(state, open.start, hint(state.path, words.pageImportMeta(line)))
 }
 
+/**
+ * The scripts `moveScript` took, put in files in the folder their addresses resolve against, named by the text of the file: the first script of each file takes a `src` and
+ * loses its text, and a script after it in the same file is gone from the page.
+ */
+function placeScripts (state: State): void {
+  for (const file of scriptFiles(state.source, state.page.elements, state.moved)) {
+    const [first, ...later] = file.members
+    if (first === undefined) continue
+    const folder = folderAt(state, first.open.start)
+    const name = `inline.${digest(file.text)}.js`
+    state.files.set(`${folder}${name}`, file.text)
+    const edit = tagOf(state, first.element)
+    for (const attribute of takenOffScript(first.kind)) if (first.element.attrs.has(attribute)) edit.remove.add(attribute)
+    // The attribute that names the file stands before any the page's handlers add to the tag.
+    edit.add.unshift(` src="${fileAddress(name, folder, state.form)}"`)
+    edit.contentEnd = first.close.start
+    for (const script of later) tagOf(state, script.element).dropped = true
+  }
+}
+
 /** The splices that make one element's start tag what `edit` says: attributes out, others in at the end of the last one, a script's text gone. */
 function tagSplices (source: string, element: PageElement, open: Span, edit: TagEdit): Splice[] {
+  if (edit.dropped === true) return element.close === undefined ? [] : [{ from: open.start, to: element.close.end, text: '', rank: 4 }]
   const nameEnd = open.start + 1 + element.name.length
   const splices: Splice[] = []
   for (const name of edit.remove) {
@@ -317,7 +339,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   const base = page.elements.find((element) => element.html && element.name === 'base' && element.attrs.has('href'))
   const baseDir = base === undefined ? folder : baseFolder(base.attrs.get('href') ?? '', folder)
   const form = options.form ?? addressFormOf(page.elements, source, base, baseDir)
-  const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, form, tags: new Map(), files: new Map(), rowFiles: new Set(), found: [] }
+  const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, form, tags: new Map(), moved: [], files: new Map(), rowFiles: new Set(), found: [] }
   if (base?.open !== undefined && baseDir === undefined) note(state, base.open.start, warning(path, words.pageBaseOutside(page.lineAt(base.open.start), base.attrs.get('href') ?? '')))
 
   /** The rows of the early file, by marker, and how many attributes they were taken from. */
@@ -370,6 +392,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     }
   }
 
+  placeScripts(state)
   /** How many of the attributes moved were inside a `<template>`. */
   let inTemplates = 0
   if (state.editable) {

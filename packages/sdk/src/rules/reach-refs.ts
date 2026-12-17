@@ -45,12 +45,14 @@ export interface PageReading {
 }
 
 const FORMS: readonly AddressForm[] = ['root', 'relative']
-const MOVED = /^\.(?:inline|early)\.[0-9a-f]{12}\.js$/
+/** What follows the folder in the address of a file that holds moved inline scripts, and what follows the page's own name in that of its early file. */
+const MOVED = /^inline\.[0-9a-f]{12}\.js$/
+const EARLY = /^\.early\.[0-9a-f]{12}\.js$/
 
 /**
  * The form of an address that is exactly one `build` writes of its own at this place, or undefined: the visitor page's two scripts and the link to
- * the manifest as they lead to the site's root from `folder` (the folder the address resolves against, a `<base>` taken in), and a file that holds a
- * moved inline script or the early file (the handlers of the page's elements), named from the page's own name. An address with a scheme or a host, or written in a form or from a folder `build` does not write at that place, is the page's own.
+ * the manifest as they lead to the site's root from `folder` (the folder the address resolves against, a `<base>` taken in), a file that holds moved
+ * inline scripts, named by its text, and the early file (the handlers of the page's elements), named from the page's own name. An address with a scheme or a host, or written in a form or from a folder `build` does not write at that place, is the page's own.
  */
 function builtForm (element: PageElement, value: string, folder: string, stem: string): AddressForm | undefined {
   const written = (made: (form: AddressForm) => string): AddressForm | undefined => FORMS.find((form) => made(form) === value)
@@ -58,8 +60,9 @@ function builtForm (element: PageElement, value: string, folder: string, stem: s
   if (element.name !== 'script') return undefined
   return written((form) => siteAddress(`${VISITOR_FOLDER}/core.js`, folder, form)) ?? written((form) => siteAddress(`${VISITOR_FOLDER}/gate.js`, folder, form)) ??
     FORMS.find((form) => {
-      const start = `${fileAddress('', folder, form)}${encodeURIComponent(stem)}`
-      return value.startsWith(start) && MOVED.test(value.slice(start.length))
+      const start = fileAddress('', folder, form)
+      const named = `${start}${encodeURIComponent(stem)}`
+      return (value.startsWith(start) && MOVED.test(value.slice(start.length))) || (value.startsWith(named) && EARLY.test(value.slice(named.length)))
     })
 }
 

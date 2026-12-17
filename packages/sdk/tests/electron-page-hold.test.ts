@@ -86,8 +86,8 @@ describe('a held page', () => {
   it('moves a script written in the page into a file first, so the script it holds is one the policy lets run', () => {
     const held = holdPage(page('<title>t</title>\n', '<button onclick="go()">Go</button>\n<script>window.ready = true</script>\n<script type="module">\n  import "./app.js"\n</script>\n'), 'windows/about.html', BOOT)
     const [classic, module, early] = held.files.map((file) => file.path)
-    expect(classic).toMatch(/^windows\/about\.inline\.[0-9a-f]{12}\.js$/)
-    expect(module).toMatch(/^windows\/about\.inline\.[0-9a-f]{12}\.js$/)
+    expect(classic).toMatch(/^windows\/inline\.[0-9a-f]{12}\.js$/)
+    expect(module).toMatch(/^windows\/inline\.[0-9a-f]{12}\.js$/)
     expect(early).toMatch(/^windows\/about\.early\.[0-9a-f]{12}\.js$/)
     const name = (path: string | undefined): string => (path ?? '').slice('windows/'.length)
     expect(held.text).toContain(`<script src="../${BOOT}"></script>\n<script src="./${name(early)}"></script>`)

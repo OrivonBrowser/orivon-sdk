@@ -73,8 +73,8 @@ describe('an attribute a move takes off a script, written more than once on its 
 
 describe('a script whose repeated attribute no move takes off, or that no move reaches', () => {
   it.each([
-    ['async twice on a module script', '<script type="module" async async>go()</script>', /^<script type="module" async src="\.\/index\.inline\.[0-9a-f]{12}\.js" async><\/script>$/],
-    ['defer twice on a module script', '<script type="module" defer defer>go()</script>', /^<script type="module" defer src="\.\/index\.inline\.[0-9a-f]{12}\.js" defer><\/script>$/]
+    ['async twice on a module script', '<script type="module" async async>go()</script>', /^<script type="module" async src="\.\/inline\.[0-9a-f]{12}\.js" async><\/script>$/],
+    ['defer twice on a module script', '<script type="module" defer defer>go()</script>', /^<script type="module" defer src="\.\/inline\.[0-9a-f]{12}\.js" defer><\/script>$/]
   ])('is moved as ever, and nothing is said: %s', (_name, tag, moved) => {
     const fitted = fitPage(pageOf(tag), 'index.html')
     expect(fitted.findings).toEqual([])
@@ -83,11 +83,11 @@ describe('a script whose repeated attribute no move takes off, or that no move r
   })
 
   it.each([
-    ['defer', '<script defer>go()</script>', /^<script src="\.\/index\.inline\.[0-9a-f]{12}\.js"><\/script>$/],
-    ['async', '<script async>go()</script>', /^<script src="\.\/index\.inline\.[0-9a-f]{12}\.js"><\/script>$/],
-    ['integrity', '<script integrity="sha256-x">go()</script>', /^<script src="\.\/index\.inline\.[0-9a-f]{12}\.js"><\/script>$/],
-    ['nonce', '<script nonce="n">go()</script>', /^<script src="\.\/index\.inline\.[0-9a-f]{12}\.js"><\/script>$/],
-    ['integrity on a module script', '<script type="module" integrity="sha256-x">go()</script>', /^<script type="module" src="\.\/index\.inline\.[0-9a-f]{12}\.js"><\/script>$/]
+    ['defer', '<script defer>go()</script>', /^<script src="\.\/inline\.[0-9a-f]{12}\.js"><\/script>$/],
+    ['async', '<script async>go()</script>', /^<script src="\.\/inline\.[0-9a-f]{12}\.js"><\/script>$/],
+    ['integrity', '<script integrity="sha256-x">go()</script>', /^<script src="\.\/inline\.[0-9a-f]{12}\.js"><\/script>$/],
+    ['nonce', '<script nonce="n">go()</script>', /^<script src="\.\/inline\.[0-9a-f]{12}\.js"><\/script>$/],
+    ['integrity on a module script', '<script type="module" integrity="sha256-x">go()</script>', /^<script type="module" src="\.\/inline\.[0-9a-f]{12}\.js"><\/script>$/]
   ])('is moved as ever, the attribute off its tag and nothing said, when %s is written once', (_name, tag, moved) => {
     const fitted = fitPage(pageOf(tag), 'index.html')
     expect(fitted.findings).toEqual([])

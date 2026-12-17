@@ -92,7 +92,7 @@ describe('preview, when nothing says a page asked below a route', () => {
 })
 
 describe('preview, when the file asked below a route is one build wrote', () => {
-  const MOVED = 'index.inline.0123456789ab.js'
+  const MOVED = 'inline.0123456789ab.js'
 
   it('says that build wrote the file and names <base href="/">, and never tells the developer to rewrite a file that is not theirs', () => {
     const note = words.previewRelativeBuilt(MOVED)
@@ -107,7 +107,7 @@ describe('preview, when the file asked below a route is one build wrote', () => 
 
   it('says it for the file a build moved a script into, once, in place of the note for the page\'s own files, in a project with a build', async () => {
     const { root } = await built()
-    const moved = treeOf(root, 'dist').map((file) => file.slice('dist/'.length)).find((file) => /\.inline\.[0-9a-f]{12}\.js$/.test(file)) as string
+    const moved = treeOf(root, 'dist').map((file) => file.slice('dist/'.length)).find((file) => /inline\.[0-9a-f]{12}\.js$/.test(file)) as string
     const started = await start(root)
     const port = started.at?.port as number
     await ask(port, `/inbox/${moved}`)
@@ -166,7 +166,7 @@ describe('preview, when the file asked below a route is one build wrote', () => 
 
   it('says the note for a page\'s own file when that is the first asked, and nothing of the built files after it', async () => {
     const { root } = await built()
-    const moved = treeOf(root, 'dist').map((file) => file.slice('dist/'.length)).find((file) => /\.inline\.[0-9a-f]{12}\.js$/.test(file)) as string
+    const moved = treeOf(root, 'dist').map((file) => file.slice('dist/'.length)).find((file) => /inline\.[0-9a-f]{12}\.js$/.test(file)) as string
     const started = await start(root)
     const port = started.at?.port as number
     await ask(port, '/inbox/favicon.svg')

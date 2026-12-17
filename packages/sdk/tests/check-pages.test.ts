@@ -340,7 +340,7 @@ describe('check over a page that loads a file the site folder does not hold', ()
     expect(out.filter((line) => MISSING.test(line))).toEqual([])
     const moved = /<script src="([^"]+\.js)">/.exec(readFileSync(join(site, 'about/index.html'), 'utf8'))?.[1] ?? ''
     expect(moved).not.toBe('')
-    expect(moved).toMatch(/^\/about\/index\.inline\.[0-9a-f]{12}\.js$/)
+    expect(moved).toMatch(/^\/about\/inline\.[0-9a-f]{12}\.js$/)
     rmSync(join(site, moved.slice(1)))
     const gone = await run(root, NO_ENV, 'check')
     expect(gone.out.filter((line) => MISSING.test(line))).toHaveLength(1)

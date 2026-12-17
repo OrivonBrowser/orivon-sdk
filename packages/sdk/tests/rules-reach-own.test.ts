@@ -23,15 +23,15 @@ describe('what a page\'s reading leaves out as the SDK\'s own', () => {
   ])('the two scripts, the link and the moved files in the form and place build writes them, %s', (_name, path, up) => {
     const folder = path.slice(0, path.lastIndexOf('/') + 1)
     const stem = path.slice(path.lastIndexOf('/') + 1).replace(/\.html$/, '')
-    const moved = up === '/' ? `/${folder}${stem}.inline.${HASH}.js` : `./${stem}.early.${HASH}.js`
+    const moved = up === '/' ? `/${folder}inline.${HASH}.js` : `./${stem}.early.${HASH}.js`
     const text = `<head><script src="${up}orivon-gate/core.js"></script><script src="${up}orivon-gate/gate.js"></script><link rel="orivon-manifest" href="${up}.well-known/orivon.json"><script src="${moved}"></script><script src="${up}app.js"></script></head>`
     expect(addresses(text, path)).toEqual([`${up}app.js`])
     expect(pageReferences(text, { path, own: true }).references).toHaveLength(5)
   })
 
   it.each([
-    ['a script of another host named like a moved file', '<script src="https://cdn.example/app.inline.0123456789ab.js"></script>', 'https://cdn.example/app.inline.0123456789ab.js'],
-    ['a script of any host named like a moved file, written without a scheme', '<script src="//cdn.example/index.inline.0123456789ab.js"></script>', '//cdn.example/index.inline.0123456789ab.js'],
+    ['a script of another host named like a moved file', '<script src="https://cdn.example/inline.0123456789ab.js"></script>', 'https://cdn.example/inline.0123456789ab.js'],
+    ['a script of any host named like a moved file, written without a scheme', '<script src="//cdn.example/inline.0123456789ab.js"></script>', '//cdn.example/inline.0123456789ab.js'],
     ['a module preload of another host named like an early file', '<link rel="modulepreload" href="https://cdn.example/x.early.0123456789ab.js">', 'https://cdn.example/x.early.0123456789ab.js'],
     ['a script named like a moved file of a kind build writes none of', '<script src="./index.handlers.0123456789ab.js"></script>', './index.handlers.0123456789ab.js'],
     ['a script of another host named like the visitor page\'s', '<script src="https://cdn.example/orivon-gate/gate.js"></script>', 'https://cdn.example/orivon-gate/gate.js'],
@@ -40,9 +40,9 @@ describe('what a page\'s reading leaves out as the SDK\'s own', () => {
     ['too many ../ before it', '<script src="../../orivon-gate/core.js"></script>', '../../orivon-gate/core.js'],
     ['an early file of another host', '<script src="https://cdn.example/app.early.0123456789ab.js"></script>', 'https://cdn.example/app.early.0123456789ab.js'],
     ['an early file of another page\'s name', '<script src="./app.early.0123456789ab.js"></script>', './app.early.0123456789ab.js'],
-    ['a moved file of another page\'s name', '<script src="./app.inline.0123456789ab.js"></script>', './app.inline.0123456789ab.js'],
-    ['a moved file with no ./ before it', '<script src="index.inline.0123456789ab.js"></script>', 'index.inline.0123456789ab.js'],
-    ['a moved file from the root of another folder', '<script src="/other/index.inline.0123456789ab.js"></script>', '/other/index.inline.0123456789ab.js'],
+    ['a file named for a page and `inline`, which build does not write', '<script src="./app.inline.0123456789ab.js"></script>', './app.inline.0123456789ab.js'],
+    ['a moved file with no ./ before it', '<script src="inline.0123456789ab.js"></script>', 'inline.0123456789ab.js'],
+    ['a moved file from the root of another folder', '<script src="/other/inline.0123456789ab.js"></script>', '/other/inline.0123456789ab.js'],
     ['a script named like the visitor page\'s with a query', '<script src="/orivon-gate/gate.js?v=1"></script>', '/orivon-gate/gate.js?v=1'],
     ['a preload of the visitor page\'s script, which build never writes', '<link rel="modulepreload" href="/orivon-gate/core.js">', '/orivon-gate/core.js'],
     ['an anchor to the manifest', '<a href="/.well-known/orivon.json">m</a>', '/.well-known/orivon.json']
@@ -72,7 +72,7 @@ describe('what a page\'s reading leaves out as the SDK\'s own', () => {
   it('says whether any address build wrote is relative, which only a page that stands where it was built can say', () => {
     const rooted = '<head><script src="/orivon-gate/core.js"></script><link rel="orivon-manifest" href="/.well-known/orivon.json"></head>'
     const relative = '<head><script src="orivon-gate/core.js"></script></head>'
-    const moved = '<head><script src="./index.inline.0123456789ab.js"></script></head>'
+    const moved = '<head><script src="./inline.0123456789ab.js"></script></head>'
     const link = '<head><link rel="orivon-manifest" href=".well-known/orivon.json"></head>'
     expect(pageReferences(rooted, { path: 'index.html' }).builtRelative).toBe(false)
     expect([relative, moved, link, '<head></head>'].map((text) => pageReferences(text, { path: 'index.html' }).builtRelative)).toEqual([true, true, true, false])
@@ -87,9 +87,9 @@ describe('an entry page with no file of its own for what build wrote to follow',
   const linkAt = (up: string): string => `<link rel="orivon-manifest" href="${up}.well-known/orivon.json">`
   const TAGS = tagsAt('')
   const LINK = linkAt('')
-  const MOVED = `<script src="./index.inline.${HASH}.js"></script>`
+  const MOVED = `<script src="./inline.${HASH}.js"></script>`
   const HINT = [hint('index.html', words.reachEntryNothingTells)]
-  const GATE = { 'orivon-gate/core.js': '', 'orivon-gate/gate.js': '', [`index.inline.${HASH}.js`]: '' }
+  const GATE = { 'orivon-gate/core.js': '', 'orivon-gate/gate.js': '', [`inline.${HASH}.js`]: '' }
 
   it('is one hint on the entry page when the files build wrote are relative and the page names no script or style sheet of its own', () => {
     expect(check({ ...page(`${TAGS}${LINK}${MOVED}`), ...GATE })).toEqual(HINT)

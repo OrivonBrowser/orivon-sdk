@@ -38,7 +38,7 @@ describe('a page written on several lines', () => {
   it('gets the text ahead of the code on a line of its own, indented as the lines round it, and before the link to the manifest', () => {
     const { text } = fitPage(PAGE, 'index.html', { aheadOfCode: '<!--A-->' })
     expect(text).toContain('  <title>t</title>\n  <!--A-->\n  <link rel="stylesheet" href="a.css">\n')
-    expect(text).toContain(`  <!--A-->\n  <link rel="stylesheet" href="a.css">\n  <script src="./index.inline.`)
+    expect(text).toContain(`  <!--A-->\n  <link rel="stylesheet" href="a.css">\n  <script src="./inline.`)
   })
 
   it('keeps the line ends the page uses', () => {

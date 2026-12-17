@@ -2,7 +2,7 @@
 // `on...=` attribute, an `<object>` with a `data` and an `<embed>` with a `src`. Each is said once, as a warning at the line of what it is written on, and the page is left
 // exactly as it was.
 import { describe, expect, it } from 'vitest'
-import { fitPage } from '../src/bundle/page.ts'
+import { fitPage, isInlineFile } from '../src/bundle/page.ts'
 import { hint, warning } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -193,7 +193,7 @@ describe('what is said of a frame, an object and an embed, with the rest of a pa
 
   it('moves the script and the handler into their files as it always did, and says each once, in the order the page writes them', () => {
     const fitted = fitPage(PAGE, 'index.html')
-    const inline = fitted.files.find((file) => file.path.includes('.inline.'))
+    const inline = fitted.files.find((file) => isInlineFile(file.path))
     const early = fitted.files.find((file) => file.path.includes('.early.'))
     expect(fitted.files).toHaveLength(2)
     expect(inline?.text).toBe('d()')

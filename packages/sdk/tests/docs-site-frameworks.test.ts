@@ -258,7 +258,7 @@ describe('site-frameworks.md, Next.js', () => {
     expect(row('next').underPath).toContain('set trailingSlash: false, which withOrivon otherwise sets to true, and Next writes about.html beside _next/')
   })
 
-  it('moves the inline scripts of a page into files, as the page says three a page do for Next, and writes the SDK\'s own output beside Next\'s `out` for a project that writes `build`', async () => {
+  it('moves the three inline scripts of a page that run one after another into one file, as the page says for Next, and writes the SDK\'s own output beside Next\'s `out` for a project that writes `build`', async () => {
     const inline = '<script>self.__next_r="a"</script><script>self.__next_f=[]</script><script>self.__next_f.push([1,"b"])</script>'
     const root = temporary()
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'next-app', dependencies: { next: '16' } }))
@@ -268,11 +268,11 @@ describe('site-frameworks.md, Next.js', () => {
     mkdirSync(join(root, 'out'))
     writeFileSync(join(root, 'out', 'index.html'), `<!doctype html><html><head>${inline}</head><body></body></html>`)
     const built = await run(root, ENV, 'build', '--no-run')
-    expect(built.out).toContain(words.buildPrepared(1, 3, 0))
+    expect(built.out).toContain(words.buildPrepared(1, 1, 0))
     expect(built.out).toContain(words.buildCopied('out', 'dist', 1))
     const text = await heading('Next.js')
     expect(text).toContain('**A project that writes `build`** is built by that command: set `output: "export"`, and `next build` writes `out`, with `dist` beside it.')
-    expect(text).toContain('moved 12 inline scripts into files, three a page')
+    expect(text).toContain('moved 12 inline scripts, three a page')
   })
 })
 

@@ -17,8 +17,8 @@ import { BUILT, ENV, built, builtCopy, digestOf, folderDigest, handBuilt, projec
 vi.setConfig({ testTimeout: 60_000 })
 
 const SCRIPT = 'document.getElementById("app").textContent = "built"'
-const SCRIPT_FILE = 'index.inline.e5fa7f203110.js'
-const BUNDLE_LINE = 'Bundle sha256:6fa643e7d7368a3b5545e3467fa83c0a96dfbb40a5866ff53681b93858ecebb6 · 5 files · 661 bytes'
+const SCRIPT_FILE = 'inline.e5fa7f203110.js'
+const BUNDLE_LINE = 'Bundle sha256:98d1f84d877d214c1cc83edbf93045a0f128023b4ea2b18136e7e7e82a96711a · 5 files · 649 bytes'
 /** The manifest the committed project's `orivon.json` composes, as the out folder holds it before `hash` adds its assets. */
 const COMPOSED = `${JSON.stringify({ orivonApiVersion: 0, id: 'built-site', name: 'Built site', version: '1.0.0', entry: 'index.html', capabilities: {} }, null, 2)}\n`
 /** What a build leaves: the out folder and the working folder. */
@@ -226,7 +226,7 @@ describe('build, when the pages cannot be fitted', () => {
   it('leaves the out folder and the record of the last build as they were, and no folder of its own', async () => {
     const { root } = await built()
     const before = outputs(root)
-    const taken = `index.inline.${createHash('sha256').update(SCRIPT).digest('hex').slice(0, 12)}.js`
+    const taken = `inline.${createHash('sha256').update(SCRIPT).digest('hex').slice(0, 12)}.js`
     writeFileSync(join(root, 'build', taken), 'other content')
     expect(await run(root, ENV, 'build', '--no-run')).toEqual({ code: 1, out: [`problem ${taken}: ${words.pageFileTaken}`], err: [] })
     expect(outputs(root)).toEqual(before)
@@ -236,14 +236,14 @@ describe('build, when the pages cannot be fitted', () => {
 describe('build, when the folder cannot be declared once it is made', () => {
   it.skipIf(process.platform !== 'linux')('leaves the new out folder with a record that says it is not finished, so the next command says to build again and the next build replaces it', async () => {
     const { root } = await built()
-    writeFileSync(join(root, 'build', 'INDEX.INLINE.E5FA7F203110.JS'), 'x')
+    writeFileSync(join(root, 'build', 'INLINE.E5FA7F203110.JS'), 'x')
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(1)
-    expect(ran.out).toEqual([expect.stringMatching(/^problem index\.inline\.e5fa7f203110\.js: paths collide /)])
+    expect(ran.out).toEqual([expect.stringMatching(/^problem inline\.e5fa7f203110\.js: paths collide /)])
     expect(readFileSync(join(root, '.orivon/build.json'), 'utf8')).toBe('{\n  "unfinished": true,\n  "out": "dist"\n}\n')
     expect(existsSync(join(root, 'dist/index.html'))).toBe(true)
     expect(await run(root, ENV, 'check')).toEqual({ code: 1, out: [`problem .orivon/build.json: ${words.buildUnfinished}`], err: [] })
-    rmSync(join(root, 'build', 'INDEX.INLINE.E5FA7F203110.JS'))
+    rmSync(join(root, 'build', 'INLINE.E5FA7F203110.JS'))
     expect((await run(root, ENV, 'build', '--no-run')).out.at(-1)).toBe(BUNDLE_LINE)
   })
 })
@@ -338,10 +338,11 @@ describe('build, the lines it prints about the pages', () => {
     expect(words.buildAllFit(3)).toBe('All 3 pages already fit, with the link to the manifest written')
   })
 
-  it('counts the files the inline scripts and the on... attributes were moved into', async () => {
-    const root = handBuilt({ 'index.html': PAGE('<script>a()</script>\n<script>b()</script>', '<button onclick="go()">x</button>') })
-    const ran = await run(root, ENV, 'build', '--no-run')
-    expect(ran.out.slice(1, 3)).toEqual(['Prepared 1 page: inline scripts moved into 2 files and on... attributes moved into 1 file', expect.stringMatching(/^hint index\.html: 1 on\.\.\. attribute was moved into /)])
+  it('counts the files the inline scripts and the on... attributes were moved into: scripts that run one after another are one file', async () => {
+    const apart = handBuilt({ 'index.html': PAGE('<script>a()</script>\n<script>function b () {}</script>', '<button onclick="go()">x</button>') })
+    expect((await run(apart, ENV, 'build', '--no-run')).out.slice(1, 3)).toEqual(['Prepared 1 page: inline scripts moved into 2 files and on... attributes moved into 1 file', expect.stringMatching(/^hint index\.html: 1 on\.\.\. attribute was moved into /)])
+    const together = handBuilt({ 'index.html': PAGE('<script>a()</script>\n<script>b()</script>', '<button onclick="go()">x</button>') })
+    expect((await run(together, ENV, 'build', '--no-run')).out.slice(1, 3)).toEqual(['Prepared 1 page: inline scripts moved into 1 file and on... attributes moved into 1 file', expect.stringMatching(/^hint index\.html: 1 on\.\.\. attribute was moved into /)])
   })
 
   it('says there is no page when the output holds none', async () => {

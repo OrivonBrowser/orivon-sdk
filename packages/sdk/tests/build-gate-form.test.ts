@@ -52,7 +52,7 @@ describe('build, for a tree shaped like a framework\'s build', () => {
     expect(text).not.toMatch(/(?:src|href)="\/(?:orivon-gate|\.well-known)/)
   })
 
-  it.each([['from the root', '/', '/about/index.inline.', '/index.inline.'], ['relative', './', './index.inline.', './index.inline.']])('names the files its moved scripts go into as it names the tags, %s, and the files are there', async (_form, prefix, deep, shallow) => {
+  it.each([['from the root', '/', '/about/inline.', '/inline.'], ['relative', './', './inline.', './inline.']])('names the files its moved scripts go into as it names the tags, %s, and the files are there', async (_form, prefix, deep, shallow) => {
     const root = await built({ 'index.html': page(`${INLINE}${own(prefix)}`), 'about/index.html': page(`${INLINE}${own(prefix === '/' ? '/' : '../')}`), ...ASSETS })
     for (const [path, start, folder] of [['index.html', shallow, ''], ['about/index.html', deep, 'about/']] as const) {
       const text = read(root, path)
@@ -121,7 +121,7 @@ describe('check, for a tree whose tags are in either form', () => {
 
   // What a framework's default output looks like without an icon, so the visitor page's tags, which `build` puts ahead of the first script, are the first address the page holds.
   const bare = (code: string, prefix: string): string => page(`${code}${own(prefix)}`).replace(/ *<link rel="icon"[^\n]*\n/, '')
-  const SDKS = /(?:^|[^\w.])\/(?:orivon-gate|\.well-known)\/|\.(?:inline|handlers|early)\.[0-9a-f]{12}\.js/
+  const SDKS = /(?:^|[^\w.])\/(?:orivon-gate|\.well-known)\/|[./](?:inline|handlers|early)\.[0-9a-f]{12}\.js/
 
   /** A hint as `checked` reads it, with the line number, which the visitor page's lines move, left out. */
   const said = (sentence: string): string => `hint index.html: ${sentence.replace(/on line \d+/, 'on line N')}`

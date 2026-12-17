@@ -34,7 +34,7 @@ Vite writes a static site with no setting. Seen with vite 8.4.0, a React 19 and 
 
 **A project `init` ran in**, new or one that exists, writes no `build`: the SDK builds it through its own Next.js and moves the export to `.orivon/raw`, so no `out` is left. First it stops on each setting still missing, with the line to add ([site-start.md](site-start.md#nextjs)); the scaffold of `create-next-app` 16.4.6 sets two, `cacheComponents` and `partialPrefetching`, to remove. **A project that writes `build`** is built by that command: set `output: "export"`, and `next build` writes `out`, with `dist` beside it.
 
-Seen with next 16.4.6, two pages, built with the `assetPrefix` below: `build` fitted four pages and moved 12 inline scripts into files, three a page. Two builds of the same source gave two bundle hashes, because Next writes a random build id into every page; `generateBuildId` stops it ([site-repeatable-builds.md](site-repeatable-builds.md)).
+Seen with next 16.4.6, two pages, built with the `assetPrefix` below: `build` fitted four pages and moved 12 inline scripts, three a page. Two builds of the same source gave two bundle hashes, because Next writes a random build id into every page; `generateBuildId` stops it ([site-repeatable-builds.md](site-repeatable-builds.md)).
 
 ## Nuxt
 

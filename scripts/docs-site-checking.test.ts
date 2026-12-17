@@ -58,7 +58,7 @@ beforeAll(async () => {
   start('unchecked', runCheck({ 'index.html': sitePage('', '<img src="./nothing.png"><img src="wss://live.acme.dev/a.png">') }))
   const gateTags = '<script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>'
   start('carrier', runCheck({ 'index.html': sitePage(gateTags), 'orivon-gate/core.js': 'a', 'orivon-gate/gate.js': 'b' }, { config: { site: 'site' } }))
-  const made = runBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>x</title>\n<script>window.cart = []</script>\n<script>window.total = 0</script>\n</head>\n<body></body>\n</html>\n' })
+  const made = runBuilt({ 'index.html': '<!doctype html>\n<html>\n<head>\n<title>x</title>\n<script>window.cart = []</script>\n<meta name="cart" content="on">\n<script>window.total = 0</script>\n</head>\n<body></body>\n</html>\n' })
   jobs.push(made.then((one) => { built = one.built; ran['built'] = one.checked }))
   const relativeEntry = runBuilt({ 'index.html': sitePage('<script type="module" src="./assets/app.js"></script>'), 'assets/app.js': 'a' })
   jobs.push(relativeEntry.then((one) => { ran['relativeEntry'] = one.checked }))

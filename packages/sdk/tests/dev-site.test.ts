@@ -68,7 +68,7 @@ describe('dev in a project with a build and a dev section: starting', () => {
     const page = await get(port, '/')
     expect(page.status).toBe(200)
     expect(page.text).not.toContain('textContent = "from the dev server"')
-    expect(page.text).toMatch(/<script src="\.\/[^"]*\.inline\.[0-9a-f]+\.js">/)
+    expect(page.text).toMatch(/<script src="\.\/inline\.[0-9a-f]+\.js">/)
     const first = await get(port, '/.well-known/orivon.json')
     expect(first.status).toBe(200)
     expect(first.text).toContain('"name": "Built site"')
