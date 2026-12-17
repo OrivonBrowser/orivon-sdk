@@ -2,7 +2,7 @@
 // Web3sites page as its component, and `orivon-sdk build` builds it once: `dist/` for the desktop app, and from the same script
 // the Web3site in `dist-orivon/`. In Orivon the page is opened in the DOM the shim tests its own boot in, behind the boot, as
 // `electron-runs.test.ts` opens the toy app: the main file of the shell runs first and its window is the tab. On the desktop the
-// page is opened from its file in a Node process of its own (`desktop-window.ts`), with a `require` that answers Node's own
+// page's script is run from its file in a Node process of its own (`desktop-window.ts`), with a `require` that answers Node's own
 // modules. Under `start` the page is served by its own dev server (`desktop:dev`, which `orivon.json` names as `electron.start`),
 // held behind the boot, and an edit of a component reaches it by Vite's hot reload. No Electron is started: what only Electron can
 // show is left to a run on a desktop.
@@ -112,7 +112,7 @@ async function build (dir: string): Promise<string> {
   const scripts = filesIn(join(dir, 'dist')).filter((file) => file.endsWith('.js'))
   expect(scripts, 'the page is one script').toHaveLength(1)
   const script = scripts[0] as string
-  expect(readFileSync(join(dir, 'dist/index.html'), 'utf8'), 'a page loaded from a file names its script beside it').toContain(`src="./${script}"`)
+  expect(readFileSync(join(dir, 'dist/index.html'), 'utf8'), 'the page names its script beside it, so one file is served in both places').toContain(`src="./${script}"`)
   // Built once: the Web3site holds the script the desktop app loads, byte for byte, and its page starts that script as it is. The
   // script asks for each Node module by name when it runs (`vite-desktop.ts`), of the runtime the boot loads first, so the SDK
   // has nothing to bundle in it again.

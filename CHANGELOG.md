@@ -687,6 +687,20 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The desktop window `init --desktop` writes runs the built page, and its relative paths land in a folder of the app's own. The window was blank in React,
+  Vue and Svelte alike: `main.cjs` loaded `dist/index.html` from a file, and Chromium refuses the module script Vite writes on a page loaded from a file,
+  with or without `crossorigin`, while `webSecurity: false` would run it and open the window to every file. `main.cjs` now registers `app` as a standard,
+  secure scheme before the app is ready, answers it from `dist/` alone (a path that leaves `dist/`, a file that is not there and a folder answer 404, and
+  the page itself is at `app://dist/index.html`), and loads that address with web security on; a link to another site still goes to the person's browser, and
+  the app's own scheme counts as inside. In Orivon the two `protocol` calls do nothing. It also makes `app.getPath('userData')` the working folder, made when
+  it is not there, before the window opens, so `writeFile('note.txt', text)` lands there and no longer in the folder the app was started from (where
+  Orivon puts it too, the site's private folder); the window's `process.cwd()` follows, as measured in Electron 44.9.3. In Orivon's page, which has no
+  `process.chdir`, nothing is done. Since `main.cjs` now uses `node:fs`, the `fs` row of the Permissions block of a project that has the shell names
+  `main.cjs`, where it named the `electron` block of `orivon.json`; the manifest declares the same permission. `docs/site-desktop.md` and the templates'
+  README rows say so; the Web3sites page's note about `init --desktop` says it is for a React, Vue or Svelte Web3site (two new rows: that note, and the sentence that `note.txt` is in a folder of the site's own). The new
+  `desktop-main.test.ts` runs the main file of each of the six templates against a stand-in for `electron`: the scheme is registered before the app is ready,
+  the window loads it, a path outside `dist/` is refused, the working folder. A run in Electron itself is not part of the suite. 408 rows before, 410 after, none expected to fail.
+
 - A listen or a bind of port 0 is covered by any port or range the file's list holds, under `net.tcp.listen.local`, `net.tcp.listen.network`,
   `net.udp.bind.local` and `net.udp.bind.network`: the free range detection declares for it (`49152-65535`) is no longer added beside a list that writes a
   port or a range, so the manifest holds what the file writes there and Orivon picks the port inside it. With `"local": ["9100-9110"]` a server on port 0 got a

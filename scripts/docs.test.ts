@@ -354,6 +354,20 @@ describe('site-desktop.md', () => {
     expect(text).toContain('(site-electron.md)')
     expect(Buffer.byteLength(text)).toBeLessThanOrEqual(12288)
   })
+
+  it('says the window loads app://dist/index.html and relative paths land in app.getPath(\'userData\'), as the main file of the React template does', async () => {
+    const text = await page('site-desktop')
+    const main = await read('templates/web3site-react/desktop/main.cjs')
+    expect(text).toContain('at the address `app://dist/index.html`, which the file answers from `dist/` alone')
+    expect(main).toContain("protocol.registerSchemesAsPrivileged([\n  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }")
+    expect(main).toContain('win.loadURL(served ?? `${SCHEME}://dist/index.html`)')
+    expect(main).toContain("const SCHEME = 'app'")
+    expect(text).toContain('answers a path outside that folder with 404, and leaves web security on')
+    expect(main).not.toMatch(/webSecurity:\s*false/)
+    expect(text).toContain("and into `app.getPath('userData')` on the desktop: `main.cjs` makes it the working folder before the window opens")
+    expect(main).toContain("const home = app.getPath('userData')")
+    expect(main).toContain('process.chdir(home)')
+  })
 })
 
 describe('visitor-page-promise.md', () => {

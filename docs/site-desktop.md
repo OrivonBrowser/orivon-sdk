@@ -79,4 +79,4 @@ The window loads `app://dist/index.html`, not the file. A page loaded from a fil
 - **Web Workers with Node.** A worker that imports a Node module keeps Orivon's module, which works in Orivon. On the desktop a worker has no `require` unless you turn `nodeIntegrationInWorker` on, and the settings do not cover it.
 - **An installer.** The scripts run the app from the project's folder. A packager of your choice must keep `main.cjs`, `dist/` and `@electron/remote`.
 
-The tests of the SDK build the page once and run it both ways without starting Electron: behind Orivon's boot in a test page, and from its file with Node's own `require`. A run in Electron itself is not part of them yet.
+The tests of the SDK build the page once and run it both ways without starting Electron: behind Orivon's boot in a test page, and from its file with Node's own `require`. They run `main.cjs` against a stand-in for `electron`, which holds the scheme it registers, what it answers, the address the window loads and the working folder. A run in Electron itself is not part of them yet.

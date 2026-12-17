@@ -127,7 +127,7 @@ describe('the desktop shell in the smoke', () => {
     }
   })
 
-  it('names a script the page asks of the root of a server, which a page loaded from a file does not have', () => {
+  it('names a script the page asks of the root of a server, not one beside the page', () => {
     const project = built({ ...GOOD, 'dist/index.html': PAGE.replace('./assets', '/assets') })
     try {
       expect(oneBuildProblems(project)).toEqual([expect.stringContaining('dist/index.html names its script /assets/index-a.js')])

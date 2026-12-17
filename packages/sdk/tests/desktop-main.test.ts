@@ -67,8 +67,8 @@ async function run (template: string, setup: Setup = {}): Promise<Ran> {
       this.win = { options, loaded: [], files: [] }
       ran.windows.push(this.win)
       this.webContents = {
-        setWindowOpenHandler: (handler: Win['openHandler']) => { this.win.openHandler = handler },
-        on: (event: string, handler: Win['navigate']) => { if (event === 'will-navigate') this.win.navigate = handler }
+        setWindowOpenHandler: (handler: NonNullable<Win['openHandler']>) => { this.win.openHandler = handler },
+        on: (event: string, handler: NonNullable<Win['navigate']>) => { if (event === 'will-navigate') this.win.navigate = handler }
       }
     }
 

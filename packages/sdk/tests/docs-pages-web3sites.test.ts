@@ -575,6 +575,14 @@ describe('init --desktop', () => {
       }
     }
   })
+
+  holds(`${where(/^`note.txt` is written to a folder on the person's computer that belongs to your site alone/)} the example saves note.txt by a relative path, and in the desktop app the main file makes the folder Electron keeps for the app the working folder, so it lands in a folder of the app's own`, async () => {
+    const fences = page.fences.filter((fence) => fence.variant?.example === 'NodeModules')
+    expect(fences.length).toBeGreaterThan(0)
+    for (const fence of fences) expect(fence.body, at(fence)).toContain("writeFile('note.txt'")
+    const main = treeOf(await initIn(['--desktop', '--yes']))['main.cjs'] ?? ''
+    expect(main).toMatch(/const home = app\.getPath\('userData'\)\n\s+fs\.mkdirSync\(home, \{ recursive: true \}\)\n\s+process\.chdir\(home\)/)
+  })
 })
 
 describe('the manifest metadata', () => {
