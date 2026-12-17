@@ -34,10 +34,11 @@ For a project whose `orivon.json` holds `framework` alone, it starts the project
 Starting your dev server: npm run dev
   (the dev server's own lines)
 Your dev server answers at http://localhost:5173
-Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.
+Web3site ready: open http://127.0.0.1:4780 in Orivon
+Ctrl+C stops this proxy and your dev server.
 ```
 
-Open that address in Orivon, which asks once whether the site may use what its manifest declares. Hot reload works through the proxy. If you started the dev server yourself, `orivon-sdk dev --no-run` expects it at `start.url` and starts nothing. The proxy listens on `127.0.0.1` only: open it there, or at `localhost` where that name means `127.0.0.1`; a request addressed to any other name gets a 403.
+Open the address of the ready line in Orivon, which asks once whether the site may use what its manifest declares. Hot reload works through the proxy. If you started the dev server yourself, `orivon-sdk dev --no-run` expects it at `start.url` and starts nothing. The proxy listens on `127.0.0.1` only: open it there, or at `localhost` where that name means `127.0.0.1`; a request addressed to any other name gets a 403.
 
 ## 5. `orivon-sdk build`
 

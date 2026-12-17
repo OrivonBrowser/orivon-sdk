@@ -1,19 +1,20 @@
 // More rows of docs/build/web3sites.mdx, which its own test file has no room for (a test file stays under 800 lines): what a wildcard
 // never reaches, the questions `init` asks, the type of the `electron` import in a project set up by hand, and that detection reads
 // the code and never runs it, the modules a component cannot import, the paths the person picked, and the addresses the `fetch` permission
-// reads. Each row finds its sentence by its text, as the others do.
+// reads; and the ready line `start` prints for every framework. Each row finds its sentence by its text, as the others do.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { permissionsBlock } from '../src/detect/table.ts'
 import { contractProse, lineOf, shimSupport, supportData, withShim } from './docs-pages-checks.ts'
 import { insideLeftOut } from './docs-pages-hosts.ts'
 import { ANGULAR_PROJECT } from './docs-pages-fixtures.ts'
 import { initAnswered } from './docs-pages-init.ts'
 import { shimFile, shimRowsOf, withShimSource } from './docs-pages-shim.ts'
-import { SYNCED_DOCS, detected, fails, holds, manifestOf, pageOf, plainSite, runCli, templateDir, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
+import { SYNCED_DOCS, at, atPort, detected, fails, freePort, holds, manifestOf, pageOf, plainSite, runCli, templateDir, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 import * as words from '../src/words.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -119,6 +120,18 @@ describe('what detection does with the code', () => {
     const built = await runCli(dir, ['build'])
     expect(built.code, built.text).toBe(0)
     expect(existsSync(marker)).toBe(false)
+  })
+})
+
+describe('what detection reads of a framework\'s project', () => {
+  const FIXTURES = join(REPO_ROOT, 'packages/sdk/tests/fixtures/detect')
+
+  holds(`${where(/^Each time you run `start` or `build`, orivon-sdk reads your code/)} orivon-sdk reads the code of a Nuxt, an Astro and an Angular project as it reads the others: the first example, written as each framework writes a page, gives net.tcp.listen.local 8080 in the manifest and the Permissions block at its own file and line`, async () => {
+    for (const name of ['nuxt-first', 'astro-first', 'angular-first']) {
+      const { 'permissions.golden': golden, ...files } = treeOf(join(FIXTURES, name))
+      expect((await manifestOf(files)).manifest.capabilities, name).toEqual({ net: { tcp: { listen: { local: ['8080'] } } } })
+      expect(permissionsBlock((await detected(files)).rows), name).toEqual((golden ?? '').trimEnd().split('\n'))
+    }
   })
 })
 
@@ -238,5 +251,28 @@ describe('the folder build writes', () => {
     await whilePreviewing(dir, async (port, printed) => {
       expect(printed).toContain(`Serving dist-orivon at http://127.0.0.1:${String(port)}`)
     })
+  })
+})
+
+describe('the ready line of every framework', () => {
+  const READY = page.fences.find((fence) => fence.lang === 'text' && fence.heading === 'Your first Web3site' && fence.body.startsWith('Web3site ready'))
+  if (READY === undefined) throw new Error('web3sites.mdx has no ready line block under Your first Web3site')
+
+  holds(`${at(READY)} \`start\` prints that ready line, alone on its line, for a framework run by its own command (SvelteKit, Nuxt, Astro, Angular) as it does for the ones the SDK runs, and what Ctrl+C stops on the line after it`, async () => {
+    const ready = READY.body
+    for (const framework of ['sveltekit', 'nuxt', 'astro', 'angular']) {
+      const dev = await freePort()
+      const proxy = await freePort()
+      const files = {
+        'orivon.json': JSON.stringify({ framework, port: proxy, start: { command: `node dev.mjs ${String(dev)}`, url: `http://127.0.0.1:${String(dev)}` } }),
+        'package.json': '{ "name": "acme-shop", "version": "1.0.0" }\n',
+        'dev.mjs': "import { createServer } from 'node:http'\ncreateServer((request, response) => { response.setHeader('content-type', 'text/html'); response.end('<!doctype html><title>t</title>') }).listen(Number(process.argv[2]), '127.0.0.1')\n"
+      }
+      const run = await runCli(writeFolder(files), ['start'], /^Ctrl\+C/)
+      const index = run.lines.findIndex((line) => line.startsWith('Web3site ready'))
+      expect(run.lines.filter((line) => line.startsWith('Web3site ready')), `${framework}: ${run.text}`).toEqual([atPort(ready, proxy)])
+      expect(run.lines[index + 1], framework).toBe(words.devStops(true))
+      expect(run.lines.filter((line) => line.startsWith('Open ')), framework).toEqual([])
+    }
   })
 })

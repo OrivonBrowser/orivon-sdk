@@ -8,6 +8,27 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the Web3sites page's sentence that `start` and `build` read your code and write the manifest, for a Nuxt, an Astro and an Angular project as
+  for the others (one row: the first example, written as each framework writes a page, gives `net.tcp.listen.local 8080` in the manifest and the Permissions block at its
+  own file and line); the Frameworks page's sentence that the commands of a SvelteKit, a Nuxt and an Astro project stop before they run when the config lacks
+  `plugins: [orivon()]` (one row); that `start` prints the page's ready line for every framework (one row); and that Astro needs nothing set where an AI agent runs `start`
+  (one row). 408 rows before, 412 after, none expected to fail.
+
+- `build` and `start` of a SvelteKit, a Nuxt or an Astro project run by its own commands stop before the command runs, with one problem, when the project's own code
+  imports a Node or Electron module and its config does not use the plugin of `orivon-sdk/vite`: Vite writes an empty module for the import, `build` ended 0, and
+  the page broke where it used the import. The problem names the config (`vite.config`, `nuxt.config`, `astro.config`), the line where the plugin goes (the
+  `plugins` or the `vite` option, else the object the file exports) and the line to add, as the Next.js check does. The config is read as text, parsed and never
+  run: it imports `orivon` from `orivon-sdk/vite` (an import, a `require` or an `import()`, under any name) and calls it. A config that loads a file of the project
+  is not asked, nor is a run with `--no-run`. One fixture of each framework has the line and one has not.
+
+- `start` and `build` read the source of a Nuxt, an Astro and an Angular project for the permissions its code needs, as they read a Vite, a SvelteKit or a
+  Next.js one, and the Permissions block names the file and line in each. Nuxt is read from every code file of its source folder (`app/`, the `srcDir` of
+  `nuxt.config`, or the project folder when it has no `app/`), since Nuxt imports a component, a composable and a plugin by the folder it stands in, and not from
+  `server/`, a `.server` file, a module or a test. Astro is read from each `<script>` of each `.astro` file, and from the component a file hydrates with a
+  `client:` directive; its frontmatter runs only while the site is built, so a Node import there adds no permission. Angular is read from the file `angular.json`
+  names as each project's `browser` or `main`, `src/main.ts` when it names none. The warning that detection does not read a framework stays for React Router,
+  Gatsby, Create React App and Parcel. One fixture of each framework holds the page's first example (a Node HTTP server) and the Permissions block it gives.
+
 - The conformance suite holds the Web3sites page's sentence that Orivon picks a port 0 inside the ranges you declare (two rows: code that listens and binds on
   port 0, on this device and on every interface, beside a list under `net.tcp.listen` and `net.udp.bind` gives a manifest of the file's ports and no
   free range; the free range `49152-65535` is held where the file writes no port there, an empty list included) and the Frameworks page's module-level server,
@@ -696,6 +717,14 @@ All notable changes to this repository are recorded here. The format follows
   their configuration; Nuxt's inline import map is refused once the site is installed or holds a grant) and Angular (`init` sets `out` to `dist-orivon` since
   `ng build` writes into `dist/`) in three rows, and the Web3sites page's folder `build` writes and `preview` serves in one. 408 rows before, 416 after, none expected
   to fail. `docs/site-frameworks.md` has the steps for the hash router and for the default router, and what was seen with kit 3.5.3.
+- `start` keeps Astro's dev server in the foreground where an AI agent runs it. Astro 7 starts `astro dev` in the background and exits 0 when its environment holds an
+  agent's variables (`CLAUDECODE` among them), so `start` said `Your dev server exited with 0` and closed its proxy. `start` now gives the command of an Astro project
+  `ASTRO_DEV_BACKGROUND=0`, the value Astro reads as a foreground server, unless the caller set the variable; `build` passes the environment as it is, since `astro build`
+  has no such switch.
+- `start` prints the same ready line for every framework, `Web3site ready: open http://127.0.0.1:4780 in Orivon`, alone on its line. Only the frameworks the SDK runs
+  itself printed it; a project whose own command is its dev server (SvelteKit, Nuxt, Astro, Angular, any `start.command`) printed `Open ... in Orivon and answer its
+  question once. Ctrl+C stops both.`, and that line is gone. What Ctrl+C ends is the line after it: `Ctrl+C stops this proxy and your dev server.`, or `Ctrl+C
+  stops this proxy and leaves your dev server running.` with `--no-run`.
 
 - A listen or a bind of port 0 is covered by any port or range the file's list holds, under `net.tcp.listen.local`, `net.tcp.listen.network`,
   `net.udp.bind.local` and `net.udp.bind.network`: the free range detection declares for it (`49152-65535`) is no longer added beside a list that writes a

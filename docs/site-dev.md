@@ -2,13 +2,14 @@
 
 For a developer whose Web3site is made by a framework's own build, this page says what `orivon-sdk dev` runs for it, what it prints, what it does not protect and what no tool says of a page that runs.
 
-For a project with a `build` and a `dev` section (`command` starts your dev server, `url` is the `http://` address on this computer where it answers, `port` is where `orivon-sdk dev` itself listens), `orivon-sdk dev [--no-run]` runs your own dev server, hot reload included, behind a proxy that makes its pages run as Orivon runs an installed site. (A project with no build: [cli.md](cli.md#dev); one that its framework makes, with no `build` in `orivon.json`: [site-start.md](site-start.md).) It prints:
+For a project with a `build` and a `dev` section (`command` starts your dev server, `url` is the `http://` address on this computer where it answers, `port` is where `orivon-sdk dev` itself listens), `orivon-sdk dev [--no-run]` runs your own dev server, hot reload included, behind a proxy that makes its pages run as Orivon runs an installed site. (A project with no build: [cli.md](cli.md#dev); one that its framework makes, with no `build` in `orivon.json`: [site-start.md](site-start.md).) It prints, the ready line being the one `start` prints for every framework:
 
 ```
 Starting your dev server: vite
   (the dev server's own lines)
 Your dev server answers at http://localhost:5173
-Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.
+Web3site ready: open http://127.0.0.1:4780 in Orivon
+Ctrl+C stops this proxy and your dev server.
 ```
 
 - **In order:** the manifest composed from `orivon.json` must be one the browser takes; an answer already at `start.url` is a problem (stop it, or `--no-run`); the proxy listens on `port` at `127.0.0.1` (4780 when left out) and no other (Orivon keeps a grant per address), so a port in use is a problem; `start.command` starts as `build`'s does, output passed through, input closed; then waits until `start.url` accepts a connection (`localhost` on IPv4 and IPv6), and the proxy goes first to the address that answered. After ten seconds it says it is still waiting, for your command to listen at `start.url` or, with `--no-run`, for a server there; no deadline.
@@ -19,6 +20,8 @@ Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops 
 - **What it does not protect:** `dev` fits every page your dev server answers, so an injection your own server reflects into a page runs there with the session's grant, which an installed site's policy would refuse. `dev` is for your own code.
 - **`--no-run`** starts nothing: a dev server you started is expected at `start.url`, and Ctrl+C closes the proxy only.
 - **It ends** on Ctrl+C or a termination request: the proxy closes, the dev server and all it started are asked to end and, after five seconds, ended; exit 0 once both are gone. When the dev server ends by itself the proxy closes and the exit code is the server's own (1 for a signal); one that ends before it answers is a problem with its code.
+- **SvelteKit, Nuxt and Astro: the plugin line.** These three run Vite themselves, so `build` and `start` run your commands and add no plugin. Importing a Node or Electron module in your own code (a package's imports are not asked) needs the SDK's plugin in the config, `orivon` from `orivon-sdk/vite`: in `plugins` of `vite.config`, before `sveltekit()`, or in `vite: { plugins: [orivon()] }` of `nuxt.config` and `astro.config`. Without it Vite writes an empty module for the import, `build` still ends 0, and the page breaks where it uses the import. So when your code imports one, `build` and `start` read the config before they run your command: its text, parsed and never run, imports `orivon` from `orivon-sdk/vite` and calls it, or they stop with one problem that names the config, the line where the plugin goes and the line to add. A config that imports a file of your project may hold the plugin there and is not asked, and neither is `--no-run`, which runs no command of yours.
+- **Astro in an AI agent's environment:** Astro 7 starts `astro dev` in the background and exits 0 when it finds an agent's variables, so the dev server would be gone at once and `start` would close its proxy. `start` gives the command of an Astro project `ASTRO_DEV_BACKGROUND=0`, which keeps `astro dev` in the foreground, unless the variable is set already. `build` passes the environment as it is: `astro build` has no such switch.
 - **No `dev` section** in a project with a build is a problem (exit 1) that names the two keys to add; `init` writes them for a framework built by its commands. `build` then `preview` need no dev server.
 
 ## A project webpack or esbuild builds

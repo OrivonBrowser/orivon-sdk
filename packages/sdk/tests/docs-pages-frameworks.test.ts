@@ -17,7 +17,7 @@ import * as words from '../src/words.ts'
 import { smallShim } from './adapter-support.ts'
 import { builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fixturePackage, installedTemplate, lineOf, orivonSdkFile, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
 import { ANGULAR_PROJECT } from './docs-pages-fixtures.ts'
-import { NAVIGATION, at, detected, getAs, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
+import { NAVIGATION, at, detected, freePort, getAs, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -460,6 +460,30 @@ describe('Other frameworks', () => {
     expect(run.text).toContain(words.findingLine({ level: 'problem', file: 'out/page.js', what: words.buildBuiltinImported('node:fs', undefined) }))
   })
 
+  holds(`${anything} when your own commands run Vite, as SvelteKit, Nuxt and Astro do, a config with no \`plugins: [orivon()]\` stops \`build\` and \`start\` before the commands run, naming the config, the line and the line to add; with the line they run`, async () => {
+    const FIXTURES = join(REPO_ROOT, 'packages/sdk/tests/fixtures/plugin-line')
+    const framework = { sveltekit: { config: 'vite.config.ts', output: 'build', line: 5 }, nuxt: { config: 'nuxt.config.ts', output: '.output/public', line: 1 }, astro: { config: 'astro.config.mjs', output: 'dist', line: 3 } }
+    for (const [name, one] of Object.entries(framework)) {
+      const project = (variant: string): string => {
+        const files = treeOf(join(FIXTURES, `${name}-${variant}`))
+        const settings = JSON.parse(files['orivon.json'] ?? '{}') as Record<string, unknown>
+        return writeFolder({ ...files, 'orivon.json': JSON.stringify({ ...settings, build: { command: 'node build.mjs', output: one.output }, start: { command: 'node dev.mjs', url: 'http://127.0.0.1:9' } }), 'build.mjs': `import { mkdirSync, writeFileSync } from 'node:fs'\nmkdirSync(${JSON.stringify(one.output)}, { recursive: true })\nwriteFileSync(${JSON.stringify(`${one.output}/index.html`)}, '<!doctype html><title>t</title>')\nwriteFileSync('ran.txt', 'ran')\n`, 'dev.mjs': "import { writeFileSync } from 'node:fs'\nwriteFileSync('ran.txt', 'ran')\n" })
+      }
+      const without = project('without')
+      for (const command of ['build', 'start']) {
+        const run = await runCli(without, [command], undefined, 60_000)
+        expect(run.code, `${name} ${command}: ${run.text}`).toBe(1)
+        expect(run.lines.find((line) => line.startsWith('problem '))?.startsWith(`problem ${one.config}:${String(one.line)}: `), `${name} ${command}: ${run.text}`).toBe(true)
+        expect(run.text, name).toContain("import { orivon } from 'orivon-sdk/vite'")
+        expect(existsSync(join(without, 'ran.txt')), `${name} ${command} ran the command`).toBe(false)
+      }
+      const built = project('with')
+      const run = await runCli(built, ['build'], undefined, 60_000)
+      expect(run.code, `${name}: ${run.text}`).toBe(0)
+      expect(existsSync(join(built, 'ran.txt')), `${name} built`).toBe(true)
+    }
+  }, 300_000)
+
   holds(`${anything} importing a Node or Electron module works with esbuild and orivon() from orivon-sdk/esbuild: the project's own build ships the page with the shim's modules in it`, withShim('aliases', async () => {
     const esbuild = pathToFileURL(join(REPO_ROOT, 'node_modules/esbuild-wasm/lib/main.js')).href
     const plugin = pathToFileURL(orivonSdkFile('./esbuild')).href
@@ -539,6 +563,19 @@ describe('Other frameworks', () => {
 
   holds(`${rowAt(table, 1)} Astro, and ${rowAt(table, 2)} Angular, are frameworks the SDK knows`, () => {
     expect(FRAMEWORKS.map((framework) => framework.id)).toEqual(expect.arrayContaining(['astro', 'angular']))
+  })
+
+  holds(`${rowAt(table, 1)} Astro needs nothing set, run by an AI agent as well: \`start\` passes ASTRO_DEV_BACKGROUND=0 to the command it starts, which keeps Astro's dev server in the foreground where it would start one in the background and end`, async () => {
+    const dev = await freePort()
+    const files = {
+      'orivon.json': JSON.stringify({ framework: 'astro', start: { command: `node dev.mjs ${String(dev)}`, url: `http://127.0.0.1:${String(dev)}` } }),
+      'package.json': '{ "name": "acme-shop", "version": "1.0.0" }\n',
+      'dev.mjs': "import { writeFileSync } from 'node:fs'\nimport { createServer } from 'node:http'\nwriteFileSync('seen.txt', String(process.env.ASTRO_DEV_BACKGROUND))\ncreateServer((request, response) => { response.setHeader('content-type', 'text/html'); response.end('<!doctype html><title>t</title>') }).listen(Number(process.argv[2]), '127.0.0.1')\n"
+    }
+    const dir = writeFolder(files)
+    const run = await runCli(dir, ['start'], /^Ctrl\+C/, 30_000, { CLAUDECODE: '1' })
+    expect(run.lines.some((line) => line.startsWith('Web3site ready')), run.text).toBe(true)
+    expect(readFileSync(join(dir, 'seen.txt'), 'utf8')).toBe('0')
   })
 
   holds(`${rowAt(table, 3)} \`init\` takes a folder of pages as it is: it writes orivon.json with framework html and edits nothing else`, async () => {

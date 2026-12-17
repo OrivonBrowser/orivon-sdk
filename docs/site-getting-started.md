@@ -63,10 +63,11 @@ For a project whose file holds `framework` alone, the SDK starts the project's o
 Starting your dev server: npm run dev
   (the dev server's own lines)
 Your dev server answers at http://localhost:5173
-Open http://127.0.0.1:4780 in Orivon and answer its question once. Ctrl+C stops both.
+Web3site ready: open http://127.0.0.1:4780 in Orivon
+Ctrl+C stops this proxy and your dev server.
 ```
 
-Open that address in Orivon, not the dev server's own: the proxy answers the manifest and fits the pages so that they run as an installed site's do. Orivon asks its question once for that address in each launch, and a new port asks again, so leave `port` as it is. A source change reaches the open page by your framework's own hot reload, which the proxy passes through ([below](#what-dev-showed) says what each did). The rest is in [site-dev.md](site-dev.md).
+Open the address of the ready line in Orivon, not the dev server's own: the proxy answers the manifest and fits the pages so that they run as an installed site's do. Orivon asks its question once for that address in each launch, and a new port asks again, so leave `port` as it is. A source change reaches the open page by your framework's own hot reload, which the proxy passes through ([below](#what-dev-showed) says what each did). The rest is in [site-dev.md](site-dev.md).
 
 ### What `dev` showed
 

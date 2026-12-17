@@ -1,0 +1,11 @@
+---
+const title = 'Notes'
+---
+
+<h1>{title}</h1>
+<p id="platform"></p>
+<script>
+  import os from 'node:os'
+
+  document.getElementById('platform')!.textContent = os.platform()
+</script>

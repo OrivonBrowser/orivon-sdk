@@ -139,10 +139,10 @@ export function commandTable (): Promise<CommandLine> {
 
 const EXECUTABLE = join(REPO_ROOT, 'packages/sdk/bin/orivon-sdk.js')
 
-/** The lines the command line prints, standard output first, and its exit code. `until` ends the run (and kills it) at the first line it matches, and `limit` milliseconds end it in any case. */
-export function runCli (cwd: string, argv: readonly string[], until?: RegExp, limit = 20_000): Promise<{ code: number | null, lines: string[], text: string }> {
+/** The lines the command line prints, standard output first, and its exit code. `until` ends the run (and kills it) at the first line it matches, and `limit` milliseconds end it in any case; `env` is added to this process's own. */
+export function runCli (cwd: string, argv: readonly string[], until?: RegExp, limit = 20_000, env: NodeJS.ProcessEnv = {}): Promise<{ code: number | null, lines: string[], text: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [EXECUTABLE, ...argv], { cwd, env: { ...process.env, NO_COLOR: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(process.execPath, [EXECUTABLE, ...argv], { cwd, env: { ...process.env, NO_COLOR: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
     let text = ''
     const lines = (): string[] => text.split('\n').filter((line) => line !== '')
     const finish = (code: number | null): void => {

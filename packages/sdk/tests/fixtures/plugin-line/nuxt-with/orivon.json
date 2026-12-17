@@ -1,0 +1,1 @@
+{"framework": "nuxt", "build": {"command": "npm run generate", "output": ".output/public"}, "start": {"command": "npm run dev", "url": "http://localhost:3000"}}

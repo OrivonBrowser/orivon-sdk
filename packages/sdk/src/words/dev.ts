@@ -33,11 +33,11 @@ export const devServeAddress = (port: number): string => `http://127.0.0.1:${Str
 export const devSiteFolder = (folder: string, port: number): string =>
   `this Web3site has no integration to load: serve ${folder} from this computer with any static file server, for instance ${devServeCommand(folder, port)}, and open ${devServeAddress(port)} in Orivon, which asks once and lets the page use what its manifest declares until Orivon closes`
 
-/** What `dev` says in a project with a build: the command it starts, where the dev server answers, and the address to open in Orivon. */
+/** What `dev` says in a project with a build: the command it starts and where the dev server answers; then the ready line every framework prints (`startReady`) and what Ctrl+C ends (`devStops`). */
 export const devStarting = (command: string): string => `Starting your dev server: ${command}`
 export const devAnswersAt = (url: string): string => `Your dev server answers at ${url}`
-export const devOpen = (address: string, started: boolean): string =>
-  `Open ${address} in Orivon and answer its question once. ${started ? 'Ctrl+C stops both.' : 'Ctrl+C stops this proxy and leaves your dev server running.'}`
+/** What Ctrl+C ends, on the line after the ready line (`startReady`): the proxy and the dev server `dev` started, or the proxy alone. */
+export const devStops = (started: boolean): string => (started ? 'Ctrl+C stops this proxy and your dev server.' : 'Ctrl+C stops this proxy and leaves your dev server running.')
 /** Said once, after ten seconds with no answer, with `--no-run`: where it waits, and that `start.url` is what names that address. */
 export const devWaiting = (url: string): string =>
   `Still waiting for a dev server at ${url}: start.url in orivon.json names that address, so your dev server must answer there, or start.url must name where it does. Ctrl+C stops.`

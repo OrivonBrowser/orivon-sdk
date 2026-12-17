@@ -6,9 +6,14 @@
 // what the block is read from. The proxy changes each page through one hook: the adapter's own, or the one that tells a page that
 // imports `electron` that it runs in Electron (`electron/identity-script.ts`). A site whose code needs its permissions has each
 // page wait for them as its built page does: whether it waits is read from the project as it is now, and said in one line when an
-// edit changes it. It says the one address to open, and ends everything on Ctrl+C, or when the command's dev server ends.
+// edit changes it. A framework that runs its own Vite is stopped before its dev server starts when its config lacks the SDK's
+// plugin and the code imports a Node module (`plugin-line.ts`). It says the one address to open, with the line every framework
+// prints (`Web3site ready: open ...`), and on a line of its own what Ctrl+C ends; and it ends everything on Ctrl+C, or when the
+// command's dev server ends. An Astro project's command is given the variable that keeps its dev server in the foreground where an
+// AI agent runs `start` (`dev/framework-env.ts`).
 import { failureFindings } from '../adapters/failure.ts'
 import { adapterFor } from '../adapters/index.ts'
+import { pluginLineMissing } from '../adapters/plugin-line.ts'
 import type { Adapter } from '../adapters/types.ts'
 import type { Parsed } from '../args.ts'
 import { sourceOf } from '../bundle/build-source.ts'
@@ -17,6 +22,7 @@ import { problem, warning } from '../findings.ts'
 import { startDevProxy } from '../dev/proxy.ts'
 import type { DevProxy, PageHook } from '../dev/proxy.ts'
 import type { PageWait } from '../dev/proxy-fit.ts'
+import { devEnvOf } from '../dev/framework-env.ts'
 import { startServer } from '../dev/server-process.ts'
 import type { Ended, ServerProcess, Spawner } from '../dev/server-process.ts'
 import { accepts, waitForAddress } from '../dev/wait.ts'
@@ -120,7 +126,8 @@ async function hold (io: Io, project: SiteProject, dev: Start, proxy: DevProxy, 
   }
   if (first.result === 'aborted') return 0
   io.out(words.devAnswersAt(dev.url))
-  io.out(words.devOpen(`http://${LOOPBACK}:${String(proxy.port)}`, server !== undefined))
+  io.out(words.startReady(`http://${LOOPBACK}:${String(proxy.port)}`))
+  io.out(words.devStops(server !== undefined))
   const stopped = new Promise<'stopped'>((done) => {
     if (stop.aborted) done('stopped')
     else stop.addEventListener('abort', () => { done('stopped') }, { once: true })
@@ -302,6 +309,12 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
   for (const line of siteReport(project.project, detected, { full: parsed.switches.has('full') })) io.out(line)
   for (const finding of source.findings) io.out(words.findingLine(finding))
   if (source.source === undefined) return 1
+  // A framework run by its own command is stopped before its command runs when its config lacks the plugin the code needs (`plugin-line.ts`).
+  const lacking = parsed.switches.has('no-run') ? undefined : await pluginLineMissing(project.project, detected)
+  if (lacking !== undefined) {
+    io.out(words.findingLine(lacking))
+    return 1
+  }
   const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }
   // A dev server started where another program answers moves to the next port, and the proxy would serve that program as the site.
   if (!parsed.switches.has('no-run') && (await accepts(new URL(dev.url), ending.signal)) !== undefined) {
@@ -348,7 +361,7 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
     if (!parsed.switches.has('no-run')) {
       io.out(words.devStarting(dev.command))
       try {
-        server = startServer({ command: dev.command, root, env: io.env, output: options.output ?? 'inherit', ...(options.spawn === undefined ? {} : { spawn: options.spawn }), ...(options.graceMs === undefined ? {} : { graceMs: options.graceMs }) })
+        server = startServer({ command: dev.command, root, env: devEnvOf(project.project, io.env), output: options.output ?? 'inherit', ...(options.spawn === undefined ? {} : { spawn: options.spawn }), ...(options.graceMs === undefined ? {} : { graceMs: options.graceMs }) })
       } catch (error) {
         io.out(words.findingLine(problem(file, words.devServerNotStarted(dev.command, (error as Error).message))))
         return 1

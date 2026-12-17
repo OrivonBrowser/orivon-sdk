@@ -6,13 +6,16 @@
 // as `hash` declares it, with `.orivon/build.json` saying what it was built from. A command whose own output is the out folder
 // has it moved to `.orivon/raw` first, and an adapter builds there. Each step that can refuse runs before the out folder of the
 // last build is replaced, so a build that stops there leaves that folder and its record as they were. An Electron app with a
-// build of its own is read once that build has run, since it writes what the reading takes: the block is then said after it.
+// build of its own is read once that build has run, since it writes what the reading takes: the block is then said after it. A
+// framework that runs its own Vite is stopped before its command runs when its config lacks the SDK's plugin and the code
+// imports a Node module.
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { clearOwnOut, isFolder, rawOf, runCommand } from '../adapters/command.ts'
 import { failureFindings } from '../adapters/failure.ts'
 import { adapterFor } from '../adapters/index.ts'
 import { pluginFinding } from '../adapters/left-builtins.ts'
+import { pluginLineMissing } from '../adapters/plugin-line.ts'
 import { RAW, rawDirOf } from '../adapters/raw.ts'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { RECORD_FILE, RECORD_PATH, digestOfFiles, gateRecord, outIsBuilt, outputDigest, recordText, unfinishedRecord } from '../bundle/build-record.ts'
@@ -279,6 +282,12 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
   // Read before it, a folder it has never run in shows none of them, and the site would declare less than the next build's.
   const afterBuild = project.settings.electron?.build !== undefined && !noRun
   const before = afterBuild ? undefined : await read()
+  // A framework run by its own command is stopped before the command runs when its config lacks the plugin the code needs (`plugin-line.ts`).
+  const lacking = before === undefined || noRun ? undefined : await pluginLineMissing(project, before)
+  if (lacking !== undefined) {
+    show(io, [lacking])
+    return 1
+  }
   const made = making.build === undefined ? await byAdapter(io, project, noRun) : byCommand(io, project, making.build, loaded.shown, noRun)
   return 'status' in made ? made.status : assemble(parsed, io, project, before ?? await read(), made)
 }

@@ -1,0 +1,1 @@
+{"framework": "astro", "build": {"command": "npm run build", "output": "dist"}, "start": {"command": "npm run dev", "url": "http://localhost:4321"}}

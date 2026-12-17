@@ -60,7 +60,7 @@ describe('dev after ten seconds without an answer, with the command it started s
     const dev = await unusedPort()
     const clock = handClock()
     const started = await start(fakeProject(dev), [], { clock })
-    await started.line((line) => line.startsWith('Open '))
+    await started.line((line) => line.startsWith('Web3site ready'))
     clock.fire()
     expect(started.out.some((line) => line.startsWith('Still waiting'))).toBe(false)
     await started.stop()
@@ -72,7 +72,7 @@ describe('dev, once its wait has found the dev server', () => {
     it.each(['::1', '127.0.0.1'] as const)('so a program on the other family at the same port, started after the wait, is not asked: the dev server on %s', async (family) => {
       const dev = await unusedPort()
       const started = await start(fakeProject(dev, '--host', family))
-      await started.line((line) => line.startsWith('Open '))
+      await started.line((line) => line.startsWith('Web3site ready'))
       await serve(dev, family === '::1' ? '127.0.0.1' : '::1')
       const text = await page(started.port as number)
       expect(text).toContain('<title>Dev</title>')

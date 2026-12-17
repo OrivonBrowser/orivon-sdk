@@ -7,5 +7,7 @@
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"]
+  // The projects under tests/fixtures are source files of frameworks that are not installed here: they are read by detection, never compiled.
+  "include": ["src/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["tests/fixtures"]
 }

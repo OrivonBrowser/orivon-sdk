@@ -128,7 +128,7 @@ describe('cli-site.md', () => {
 describe('site-dev.md', () => {
   it('shows the lines `dev` prints in a project with a build, as its words write them, and the times and the port its constants hold', async () => {
     const section = await page('site-dev')
-    for (const line of [words.devStarting('vite'), words.devAnswersAt('http://localhost:5173'), words.devOpen(`http://127.0.0.1:${String(DEFAULT_SETTINGS.port)}`, true)]) expect(section, line).toContain(line)
+    for (const line of [words.devStarting('vite'), words.devAnswersAt('http://localhost:5173'), words.startReady(`http://127.0.0.1:${String(DEFAULT_SETTINGS.port)}`), words.devStops(true)]) expect(section, line).toContain(line)
     expect(section).toContain(`(${String(DEFAULT_SETTINGS.port)} when left out)`)
     expect([NOTICE_MS, GRACE_MS]).toEqual([10000, 5000])
     expect(section).toContain('After ten seconds it says it is still waiting, for your command to listen at `start.url`')

@@ -1,0 +1,14 @@
+{
+  "name": "sveltekit-notes",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "node build.mjs build",
+    "dev": "node dev.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/kit": "3.5.3",
+    "orivon-sdk": "0.1.0",
+    "svelte": "5.61.1",
+    "vite": "8.4.4"
+  }
+}

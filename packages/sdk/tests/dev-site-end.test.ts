@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import * as words from '../src/words.ts'
 import { bindAndRelease, fakeCommand, listens, siteProject, start, unusedPort, witness } from './dev-site-support.ts'
 
-const openLine = (line: string): boolean => line.startsWith('Open ')
+const openLine = (line: string): boolean => line.startsWith('Web3site ready')
 const POSIX = process.platform !== 'win32'
 
 /** One request straight to the dev server, which may end before it answers. */

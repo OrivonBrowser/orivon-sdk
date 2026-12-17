@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { outUnchanged, writesOut } from '../bundle/build-record.ts'
 import { commandEnv } from '../command-env.ts'
+import { devEnvOf } from '../dev/framework-env.ts'
 import { startServer } from '../dev/server-process.ts'
 import type { ServerProcess } from '../dev/server-process.ts'
 import { waitForAddress } from '../dev/wait.ts'
@@ -68,7 +69,7 @@ export const commandAdapter: Adapter = {
     if (start === undefined) throw new AdapterFailure([problem(words.PROJECT_FILE, words.devNoDevSection)])
     let server: ServerProcess
     try {
-      server = startServer({ command: start.command, root: ctx.project.dir, env: process.env, output: 'inherit' })
+      server = startServer({ command: start.command, root: ctx.project.dir, env: devEnvOf(ctx.project, process.env), output: 'inherit' })
     } catch (error) {
       throw new AdapterFailure([problem(words.PROJECT_FILE, words.devServerNotStarted(start.command, (error as Error).message))])
     }
