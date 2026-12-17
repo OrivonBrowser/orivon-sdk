@@ -52,13 +52,13 @@ Seen with nuxt 4.7.0: with the base setting below, one page and a lazy component
 
 ## SvelteKit
 
-Three steps. In the project: `npm install -D @sveltejs/adapter-static`. In `vite.config.ts` (`svelte.config.js` before SvelteKit 3, `.js` in a JavaScript project), import the adapter from `@sveltejs/adapter-static` in place of `@sveltejs/adapter-auto`. And create `src/routes/+layout.ts` (`.js` in a JavaScript project) with one line:
+In the project: `npm install -D @sveltejs/adapter-static`. In `vite.config.ts` (`svelte.config.js` before SvelteKit 3, `.js` in a JavaScript project), import it in place of `@sveltejs/adapter-auto` and set the hash router:
 
 ```ts
-export const prerender = true;
+sveltekit({ adapter: adapter(), router: { type: 'hash' } })
 ```
 
-Without it the adapter stops the build with "all routes must be fully prerenderable". Seen with kit 3.4.1 and svelte 5.59.2: `build` fitted one page and moved SvelteKit's bootstrap script into a file; a second page, `src/routes/about/+page.svelte`, builds as `about.html` beside `_app/`; `dev` updated the open page in place. `_app/version.json` holds the build time, so every build has another bundle hash; `version: { name: ... }` stops it ([site-repeatable-builds.md](site-repeatable-builds.md)).
+The hash router turns server rendering and prerendering off, so leave `export const prerender = true` out: SvelteKit stops the build for it (kit 3.5.3). Only the default router needs the line, in `src/routes/+layout.ts` (`+layout.js` in a JavaScript project), or the adapter stops it with "all routes must be fully prerenderable". Seen with kit 3.4.1 and svelte 5.59.2, default router: `build` fitted one page and moved the bootstrap script into a file. `_app/version.json` holds the build time, so every build has another bundle hash; `version: { name: ... }` stops it ([site-repeatable-builds.md](site-repeatable-builds.md)).
 
 ## Astro
 

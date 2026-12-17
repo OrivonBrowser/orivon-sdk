@@ -63,11 +63,11 @@ To build it:
 npx orivon-sdk build
 ```
 
-`build` compiles the site into `dist/`, which is a build optimized for Orivon development, such as generating as few files as possible (optimizing IPFS loading), permissions manifest and hash tree for files verification from Orivon clients  
+`build` compiles the site into `dist/` (`dist-orivon/` where the framework's own build writes into `dist/`, as Angular's does), which is a build optimized for Orivon development, such as generating as few files as possible (optimizing IPFS loading), permissions manifest and hash tree for files verification from Orivon clients  
 The scripts it bundles itself, such as an Electron app's main process, are minified: a stack trace in one still names its functions, and points to a column of one long line  
 `start` leaves them readable
 
-`orivon-sdk preview` serves `dist/` the way Orivon answers an installed site, and prints the address to open in Orivon
+`orivon-sdk preview` serves that folder the way Orivon answers an installed site, and prints the address to open in Orivon
 
 
 ## Node in your components

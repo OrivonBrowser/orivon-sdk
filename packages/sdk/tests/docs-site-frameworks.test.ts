@@ -343,17 +343,24 @@ describe('site-frameworks.md, Nuxt', () => {
 })
 
 describe('site-frameworks.md, SvelteKit', () => {
-  it('shows the three steps, and the one line of the layout the row names, in the file the row names', async () => {
+  it('shows the two steps, the hash router in the file the row names, and says the line of the layout is for the default router only', async () => {
     const text = await heading('SvelteKit')
-    const [layout] = fences(text).filter((one) => one.lang === 'ts').map((one) => one.body)
-    expect(layout).toBe('export const prerender = true;')
+    const [options] = fences(text).filter((one) => one.lang === 'ts').map((one) => one.body)
+    expect(options).toBe("sveltekit({ adapter: adapter(), router: { type: 'hash' } })")
     const said = row('sveltekit').staticSite as string
-    expect(said).toContain('export const prerender = true in src/routes/+layout.ts (+layout.js in a JavaScript project; create the file when the project has none)')
+    expect(said).toContain("router: { type: 'hash' } in the options sveltekit() takes in vite.config.ts (svelte.config.js before SvelteKit 3), and no export const prerender = true: the hash router turns prerendering off and SvelteKit stops the build for that line under it")
+    expect(said).toContain('only with the default router does the adapter ask for it, in src/routes/+layout.ts (+layout.js in a JavaScript project; create the file when the project has none)')
     expect(said).toContain('"all routes must be fully prerenderable"')
     expect(row('sveltekit').underPath).toContain('leave paths.relative at its default, true')
     expect(said).toContain('are in section SvelteKit of docs/site-frameworks.md of the SDK')
     expect(anchorsOf(await read(PAGE))).toContain('sveltekit')
-    for (const part of ['`npm install -D @sveltejs/adapter-static`', '`@sveltejs/adapter-auto`', '`src/routes/+layout.ts`', 'Without it the adapter stops the build with "all routes must be fully prerenderable"']) expect(text, part).toContain(part)
+    for (const part of ['`npm install -D @sveltejs/adapter-static`', '`@sveltejs/adapter-auto`', 'The hash router turns server rendering and prerendering off, so leave `export const prerender = true` out: SvelteKit stops the build for it (kit 3.5.3)', 'Only the default router needs the line, in `src/routes/+layout.ts` (`+layout.js` in a JavaScript project), or the adapter stops it with "all routes must be fully prerenderable"']) expect(text, part).toContain(part)
+  })
+
+  it('says in the row of routing, as the section does, that the hash router turns server rendering and prerendering off, so the line is an error with it', async () => {
+    const text = await heading('SvelteKit')
+    expect(row('sveltekit').routing).toContain("router: { type: 'hash' } keeps the route after # (it turns server rendering and prerendering off, so export const prerender = true is an error with it); with the default router its prerendered pages refer to their files by relative addresses")
+    expect(text).toContain('The hash router turns server rendering and prerendering off')
   })
 
   it('says what a route of two parts showed, as the file `inbox/42.html` and as the route, with the address the browser asked for', async () => {

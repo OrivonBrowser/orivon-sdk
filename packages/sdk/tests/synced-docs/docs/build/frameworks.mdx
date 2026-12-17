@@ -123,24 +123,25 @@ export const router = createRouter({
 
 `init` writes a Svelte project on Vite, with no settings to change. Open things in `onMount` and return the cleanup from it (rule 2).
 
-With SvelteKit:
+With SvelteKit 3, whose options go to `sveltekit({ ... })` in `vite.config.ts` (earlier releases read `svelte.config.js`):
 
 | Setting | Why |
 |---|---|
 | `@sveltejs/adapter-static` in place of `adapter-auto` | Rule 1 |
-| `export const prerender = true` in `src/routes/+layout.ts` | The static adapter stops the build without it |
-| `router: { type: 'hash' }` | Rule 3 |
+| `router: { type: 'hash' }` | Rule 3. SvelteKit then prerenders nothing, and stops the build for `export const prerender = true`, which the static adapter asks of the default router |
 | `version: { name }` set to your commit | SvelteKit stamps each build with the time. With a fixed name, the same source builds to the same bytes |
 
-Node and Electron code belongs in `onMount`, which never runs while the site is built. Code at the top of a component's `<script>` runs during prerendering too, on your computer.
+Add `plugins: [orivon()]` before `sveltekit()` in the same file, with `orivon` imported from `orivon-sdk/vite`: a page that imports a Node or Electron module is blank without it.
+
+Node and Electron code belongs in `onMount` (rule 2). With the hash router nothing in a component runs while the site is built, because SvelteKit prerenders no page.
 
 ## Other frameworks
 
-Anything that builds to a folder of static files can be a Web3site. The five rules are the whole requirement. Importing a Node or Electron module also needs a build with Vite, Next, webpack or esbuild. When your own commands run Vite, webpack or esbuild, add one line to the bundler's config, `plugins: [orivon()]`, with `orivon` imported from `orivon-sdk/vite`, `orivon-sdk/webpack` or `orivon-sdk/esbuild`, and name the commands in `orivon.json`: `build` takes a `command` and the `output` folder, and `start` a `command` and the `url` it answers at.
+Anything that builds to a folder of static files can be a Web3site. The five rules are the whole requirement. Importing a Node or Electron module also needs a build with Vite, Next, webpack or esbuild. When your own commands run Vite, webpack or esbuild, add one line to the bundler's config, `plugins: [orivon()]`, with `orivon` imported from `orivon-sdk/vite`, `orivon-sdk/webpack` or `orivon-sdk/esbuild`, and name the commands in `orivon.json`: `build` takes a `command` and the `output` folder, and `start` a `command` and the `url` it answers at. In Nuxt and Astro the line goes in the `vite` option of `nuxt.config.ts` and `astro.config.mjs`: `vite: { plugins: [orivon()] }`.
 
 | Framework | What to set |
 |---|---|
-| Nuxt | Build with `nuxt generate`, and set `experimental: { entryImportMap: false }`: Orivon refuses the inline import map Nuxt writes by default |
+| Nuxt | Build with `nuxt generate`, and set `experimental: { entryImportMap: false }`: once the site is installed or holds a grant, Orivon refuses the inline import map Nuxt writes by default |
 | Astro | Nothing |
-| Angular | `withHashLocation()` in `provideRouter(...)`, for rule 3 |
+| Angular | `withHashLocation()` in `provideRouter(...)`, for rule 3. `ng build` writes into `dist/`, so `init` sets `"out": "dist-orivon"` in `orivon.json`, and the Web3site is in `dist-orivon/` |
 | Plain HTML | Nothing. `init` takes a folder of pages as it is |
