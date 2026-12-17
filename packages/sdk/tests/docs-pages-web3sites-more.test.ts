@@ -14,10 +14,10 @@ import { permissionsBlock } from '../src/detect/table.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { contractProse, lineOf, shimSupport, supportData, withShim } from './docs-pages-checks.ts'
 import { insideLeftOut } from './docs-pages-hosts.ts'
-import { ANGULAR_PROJECT, electronSite } from './docs-pages-fixtures.ts'
+import { ANGULAR_PROJECT, electronSite, reactProject } from './docs-pages-fixtures.ts'
 import { initAnswered } from './docs-pages-init.ts'
 import { shimFile, shimRowsOf, withShimSource } from './docs-pages-shim.ts'
-import { SYNCED_DOCS, at, atPort, bootConfigOf, detected, fails, freePort, holds, initIn, manifestOf, pageOf, plainSite, projectOf, runCli, templateDir, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
+import { SYNCED_DOCS, at, atPort, bootConfigOf, detected, fails, freePort, holds, initIn, manifestOf, pageOf, plainSite, projectOf, runCli, templateDir, treeOf, whilePreviewing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import * as words from '../src/words.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -357,4 +357,36 @@ describe('the examples in a project init --desktop has written', () => {
       if (example === 'ElectronModules') expect(found['desktop']?.capabilities, 'the pick is the permission').toEqual({})
     }
   })
+})
+
+describe('a script a component forks', () => {
+  const reads = where(/^It reads a script a component starts with `child_process.fork` as well/)
+  const root = where(/^A path counts from the site's root/)
+  const FORK = "import { fork } from 'node:child_process'\n"
+  const CHILD = "import { writeFileSync } from 'node:fs'\nwriteFileSync('out.txt', 'x')\n"
+  const rowsOf = (found: Awaited<ReturnType<typeof detected>>): string[] => found.rows.map((row) => `${row.permission} ${row.file}:${String(row.line)} ${row.reads}`)
+
+  holds(`${reads} a script written as fork('/child.js') or as fork(new URL('./child.js', import.meta.url)) is read: what it uses is a row at its own line, and the row says which line forks it`, async () => {
+    for (const call of ["'/child.js'", "new URL('./child.js', import.meta.url)"]) {
+      const found = await detected(plainSite(`${FORK}fork(${call})\n`, 'main.js', { 'child.js': CHILD }))
+      expect(rowsOf(found), call).toEqual([`fs child.js:1 ${words.readsForked(words.READS_FS, 'main.js', 2)}`])
+      expect(found.capabilities, call).toEqual({ fs: {} })
+    }
+  })
+
+  holds(`${root} a path counts from the site's root: the public folder of a project built by a framework, which the build copies into the site, and the folder of a site of plain pages`, withShim('aliases', async () => {
+    const plain = await detected(plainSite(`${FORK}fork('/child.js')\n`, 'main.js', { 'child.js': CHILD }))
+    expect(rowsOf(plain)).toEqual([`fs child.js:1 ${words.readsForked(words.READS_FS, 'main.js', 2)}`])
+    const files = { ...reactProject(`${FORK}export default function App () {\n  fork('/child.js')\n  return null\n}\n`), 'public/child.js': CHILD }
+    expect(rowsOf(await detected(files))).toEqual([`fs public/child.js:1 ${words.readsForked(words.READS_FS, 'src/App.tsx', 4)}`])
+    const dir = writeFolderWithVite(files)
+    const built = await runCli(dir, ['build'], undefined, 100_000)
+    expect(built.code, built.text).toBe(0)
+    expect(readFileSync(join(dir, 'dist/child.js'), 'utf8')).toBe(CHILD)
+    const manifest = JSON.parse(readFileSync(join(dir, 'dist/.well-known/orivon.json'), 'utf8')) as { assets: string[] }
+    expect(manifest.assets).toContain('child.js')
+    const outside = await detected({ ...reactProject(files['src/App.tsx'] ?? ''), 'child.js': CHILD })
+    expect(rowsOf(outside), 'a file the build does not copy is not the site\'s').toEqual([])
+    expect(outside.warnings.map((warning) => warning.text)).toEqual([words.warnForkScript('public/child.js')])
+  }))
 })
