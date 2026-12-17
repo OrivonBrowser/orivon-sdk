@@ -53,10 +53,11 @@ export function configFiles (dir: string, names: readonly string[]): { name: str
   return names.filter((name) => existsSync(join(dir, name))).map((name) => ({ name, text: readFileSync(join(dir, name), 'utf8') }))
 }
 
-/** The tree of a configuration file, read as TypeScript or JavaScript by its name. */
+/** The tree of a file read as the language its name says: TypeScript, TSX, JSX or JavaScript. */
 export function configTree (name: string, text: string): ts.SourceFile {
   const t = typescript()
-  return t.createSourceFile(name, text, t.ScriptTarget.Latest, true, /\.[cm]?ts$/.test(name) ? t.ScriptKind.TS : t.ScriptKind.JS)
+  const kind = /\.[cm]?ts$/i.test(name) ? t.ScriptKind.TS : /\.tsx$/i.test(name) ? t.ScriptKind.TSX : /\.jsx$/i.test(name) ? t.ScriptKind.JSX : t.ScriptKind.JS
+  return t.createSourceFile(name, text, t.ScriptTarget.Latest, true, kind)
 }
 
 /** The string the first of the configuration files `names` that `dir` holds sets `key` to, on the object it exports. */

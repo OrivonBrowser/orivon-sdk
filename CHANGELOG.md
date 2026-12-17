@@ -8,6 +8,20 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `start` and `build` read the source of a React Router, a Gatsby, a Create React App and a Parcel project for the permissions its code needs, as they read the other
+  frameworks, so the sentence of the Web3sites page that they read your code and write the manifest holds for every framework the Frameworks page names. React Router
+  is read from `root` and `entry.client` of its app folder (`app/`, or the `appDirectory` of `react-router.config`) and from each route module `routes.ts` names (the
+  file is parsed and never run: `route`, `index`, `layout`, `prefix` and `flatRoutes`, through an array, a name the file declares, `satisfies`, `as`, `!` and `await`);
+  a route module is read as React Router's client build has it, without its `loader`, `action`, `middleware` and `headers` and without the imports and helpers only they
+  used, and `entry.server`, the routes file, the config and a `.server` module are never read. A route that is not a file name written out, or an option of `flatRoutes`
+  other than `rootDirectory`, would take running `routes.ts` to know: the project is left unread, with one warning at that line. Gatsby is read from every code file of
+  `src/` and from `gatsby-browser` (the project's and each local plugin's), not from `gatsby-config`, `gatsby-node`, `gatsby-ssr`, `src/api/`, `src/html`, a test or a
+  declaration, and a page or a template is read without its `getServerData` and `config`. Create React App is read from `src/index`, in the order `react-scripts` tries
+  its extensions, and what it imports. Parcel is read from the files its build command names, else the `source` of `package.json` and of each target; a pattern such as
+  `src/*.html` is not expanded, and leaves the project unread, with a warning at the line that writes it. The warning that detection does not read a framework is gone:
+  no framework of the table is left unread. One fixture of each framework holds the page's first example (a Node HTTP server, as a React component) and the Permissions
+  block it gives.
+
 - The conformance suite holds the Web3sites page's sentence that `start` and `build` read your code and write the manifest, for a Nuxt, an Astro and an Angular project as
   for the others (one row: the first example, written as each framework writes a page, gives `net.tcp.listen.local 8080` in the manifest and the Permissions block at its
   own file and line); the Frameworks page's sentence that the commands of a SvelteKit, a Nuxt and an Astro project stop before they run when the config lacks

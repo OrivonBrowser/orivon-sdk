@@ -1,0 +1,1 @@
+{ "name": "react-router-first", "version": "0.1.0", "type": "module", "dependencies": { "@react-router/dev": "8.5.5", "react": "19.2.0", "react-dom": "19.2.0", "react-router": "8.5.5" } }

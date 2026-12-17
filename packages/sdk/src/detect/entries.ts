@@ -2,19 +2,24 @@
 // data for each framework of `frameworks.ts` and each name `orivon.json` takes says which files are entries: a page's
 // scripts (a page's inline script is read in place, the rest of the page blanked so its lines and columns stay the page's
 // own, and its `<webview>` tags are uses of their own), SvelteKit's routes, or the modules under Next's 'use client'
-// boundary (`page-modules.ts`), Nuxt's source folder, Astro's `.astro` files or Angular's main file (`page-modules.ts`). A
-// framework whose entries are not read is named, with where the project names it. An
+// boundary (`page-modules.ts`), Nuxt's source folder, Astro's `.astro` files, Angular's main file and Create React App's
+// `src/index` (`page-modules.ts`), React Router's route modules (`react-router.ts`), Gatsby's `src/` (`gatsby.ts`) and the files
+// Parcel's build starts from (`parcel.ts`). A project whose routes or entry file detection would have to run to know is named,
+// with where it is written. An
 // Electron app (an `electron` block in orivon.json) starts from its main process, its preload and each of its processes,
 // each run as Node, and from the scripts of each page it lists, as the app's build has written them.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, join, relative, sep } from 'node:path'
+import { dirname, join } from 'node:path'
 import { readPage } from '../bundle/page-read.ts'
 import { layoutOf } from '../electron/app.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
-import type { Framework } from '../frameworks.ts'
 import { frameworkOf } from '../project.ts'
 import type { ElectronSettings, Project } from '../project.ts'
-import { angularEntries, astroFiles, clientModules, nuxtModules, svelteKitModules } from './page-modules.ts'
+import { gatsbySources } from './gatsby.ts'
+import { angularEntries, astroFiles, clientModules, craEntries, nuxtModules, svelteKitModules } from './page-modules.ts'
+import { parcelSources } from './parcel.ts'
+import { reactRouterSources } from './react-router.ts'
+import type { ModuleText } from './route-exports.ts'
 import type { ScannedUse } from './scan.ts'
 import type { Use } from './types.ts'
 
@@ -30,18 +35,18 @@ export interface Entry {
   markup?: ScannedUse[]
 }
 
-/** The entries of a project, and the framework whose entries detection does not read, with where the project names it. */
-export interface Entries { entries: Entry[], unread?: { name: string, file: string, line: number } }
+/** The entries of a project, and the warning for a project whose routes or entry detection does not read, with where it is written. */
+export interface Entries { entries: Entry[], unread?: { text: string, file: string, line: number } }
 
 /**
  * Which files start a framework's code: `module-scripts` the module scripts of one page at the project root, as Vite
  * reads its `index.html`; `every-page` every script of every page in the folder that holds the site; `routes` SvelteKit's
  * routes and hooks that run in the page; `client-boundary` each module of the project that opens with 'use client'; `nuxt` every
  * code file of Nuxt's source folder that is not a server file; `astro` every `.astro` file of its source folder; `angular` the
- * file angular.json says each project is built from.
- * `null`: the framework's entries are not read, so detection finds no use in it.
+ * file angular.json says each project is built from; `react-router` its root, client entry and the route modules its routes file
+ * names; `gatsby` every code file of `src/` that runs in the page; `cra` `src/index`; `parcel` the files its build is given.
  */
-export type EntryRule = { from: 'module-scripts', page: string } | { from: 'every-page' } | { from: 'routes' } | { from: 'client-boundary' } | { from: 'nuxt' } | { from: 'astro' } | { from: 'angular' } | null
+export type EntryRule = { from: 'module-scripts', page: string } | { from: 'every-page' } | { from: 'routes' } | { from: 'client-boundary' } | { from: 'nuxt' } | { from: 'astro' } | { from: 'angular' } | { from: 'react-router' } | { from: 'gatsby' } | { from: 'cra' } | { from: 'parcel' }
 
 const VITE: EntryRule = { from: 'module-scripts', page: 'index.html' }
 const PAGES: EntryRule = { from: 'every-page' }
@@ -58,10 +63,10 @@ export const ENTRY_RULES: Readonly<Record<string, EntryRule>> = {
   nuxt: { from: 'nuxt' },
   astro: { from: 'astro' },
   angular: { from: 'angular' },
-  'react-router': null,
-  gatsby: null,
-  cra: null,
-  parcel: null
+  'react-router': { from: 'react-router' },
+  gatsby: { from: 'gatsby' },
+  cra: { from: 'cra' },
+  parcel: { from: 'parcel' }
 }
 
 const SKIPPED = new Set(['node_modules'])
@@ -73,16 +78,6 @@ const entriesFrameworkOf = (project: Project): string | undefined => frameworkOf
 
 /** The line of `text` that first holds `needle`, from 1; 1 when none does. */
 export const lineOf = (text: string, needle: string): number => Math.max(1, text.split('\n').findIndex((line) => line.includes(needle)) + 1)
-
-/** Where the project names `row`: the `framework` of orivon.json, else the line of package.json that names its dependency, else the project file. */
-function namedAt (project: Project, row: Framework): { file: string, line: number } {
-  const own = project.file === null ? undefined : relative(project.dir, project.file).split(sep).join('/')
-  if (project.settings.framework !== undefined && project.file !== null) return { file: own ?? '', line: lineOf(readFileSync(project.file, 'utf8'), '"framework"') }
-  const pkg = join(project.dir, 'package.json')
-  const text = existsSync(pkg) ? readFileSync(pkg, 'utf8') : ''
-  const named = row.detect.flatMap((detector) => ('dependency' in detector ? [`"${detector.dependency}"`] : [])).find((name) => text.includes(name))
-  return named === undefined ? { file: own ?? 'package.json', line: 1 } : { file: 'package.json', line: lineOf(text, named) }
-}
 
 /** Line and column, from 1, of `offset` in `text`. */
 export function placeIn (text: string, offset: number): { line: number, column: number } {
@@ -166,11 +161,8 @@ export function entriesOf (project: Project): Entries {
 /** The entries of a project by its framework's row. */
 function sourceEntries (project: Project): Entries {
   const id = entriesFrameworkOf(project)
-  const rule = id === undefined ? null : ENTRY_RULES[id] ?? null
-  if (rule === null) {
-    const row = FRAMEWORKS.find((framework) => framework.id === id)
-    return { entries: [], ...(row === undefined ? {} : { unread: { name: row.name, ...namedAt(project, row) } }) }
-  }
+  const rule = id === undefined ? undefined : ENTRY_RULES[id]
+  if (rule === undefined) return { entries: [] }
   if (rule.from === 'module-scripts') {
     const page = join(project.dir, rule.page)
     return { entries: existsSync(page) ? pageEntries(page, project.dir, true) : [] }
@@ -180,6 +172,18 @@ function sourceEntries (project: Project): Entries {
   if (rule.from === 'nuxt') return { entries: nuxtModules(project).map(inPage) }
   if (rule.from === 'astro') return { entries: astroFiles(project).map(inPage) }
   if (rule.from === 'angular') return { entries: angularEntries(project).map(inPage) }
+  if (rule.from === 'cra') return { entries: craEntries(project).map(inPage) }
+  const ofModules = (modules: readonly ModuleText[]): Entry[] => modules.map(({ file, text }) => ({ ...inPage(file), ...(text === undefined ? {} : { text }) }))
+  if (rule.from === 'gatsby') return { entries: ofModules(gatsbySources(project)) }
+  if (rule.from === 'react-router') {
+    const found = reactRouterSources(project)
+    return 'unread' in found ? { entries: [], unread: found.unread } : { entries: ofModules(found.modules) }
+  }
+  if (rule.from === 'parcel') {
+    const found = parcelSources(project)
+    if ('unread' in found) return { entries: [], unread: found.unread }
+    return { entries: [...found.pages.flatMap((page) => pageEntries(page, project.dir, false)), ...found.scripts.map(inPage)] }
+  }
   if (rule.from === 'client-boundary') {
     const output = project.settings.build?.output ?? FRAMEWORKS.find((framework) => framework.id === id)?.build?.output
     return { entries: clientModules(project.dir, [project.outDir, ...(output === undefined ? [] : [join(project.dir, output)])]).map(inPage) }

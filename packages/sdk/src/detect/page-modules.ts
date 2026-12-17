@@ -5,7 +5,8 @@
 // ships code to the page. A server component and what only it imports run at build time, never in the page. Nuxt: every code
 // file of the source folder, since Nuxt imports a component, a composable and a plugin by the folder it stands in and not by
 // an import, but never a server file (`server/`, a `.server` part), a module, or a test. Astro: every `.astro` file of its
-// source folder, whose scripts and hydrated components `astro.ts` reads. Angular: the file each project's build starts from.
+// source folder, whose scripts and hydrated components `astro.ts` reads. Angular: the file each project's build starts from. Create React
+// App: `src/index`, the one entry its webpack build has. React Router, Gatsby and Parcel have a file of their own for what they read.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import type { Project } from '../project.ts'
@@ -27,7 +28,7 @@ const NUXT_ROOT_FOLDERS = ['pages', 'components', 'composables', 'layouts', 'mid
 const NUXT_SHARED = 'shared'
 
 /** Every file under `dir`, in order, leaving out `node_modules`, a hidden folder and each folder of `skipped`. */
-function filesUnder (dir: string, skipped: ReadonlySet<string> = new Set()): string[] {
+export function filesUnder (dir: string, skipped: ReadonlySet<string> = new Set()): string[] {
   return readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((entry) => {
     const path = join(dir, entry.name)
     if (!entry.isDirectory()) return entry.isFile() ? [path] : []
@@ -158,4 +159,13 @@ export function angularEntries (project: Project): string[] {
     // No angular.json, or none that reads: Angular's own default entry stands.
   }
   return existsSync(fallback) ? [fallback] : []
+}
+
+/** The extensions react-scripts tries for `src/index`, in its order (`config/paths.js`), leaving out `json`. */
+const CRA_EXTENSIONS = ['web.mjs', 'mjs', 'web.js', 'js', 'web.ts', 'ts', 'web.tsx', 'tsx', 'web.jsx', 'jsx']
+
+/** The entry of a Create React App project: the first file of `src/index` that react-scripts' extension order finds. `src/setupProxy.js` runs in the dev server, never in the page. */
+export function craEntries (project: Project): string[] {
+  const found = CRA_EXTENSIONS.map((extension) => join(project.dir, 'src', `index.${extension}`)).find((file) => existsSync(file))
+  return found === undefined ? [] : [found]
 }
