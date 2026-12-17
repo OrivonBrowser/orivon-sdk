@@ -2004,6 +2004,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- `vite-few-files.test.ts` lists what a build wrote with `/` between folders on every system, as it compares them, where it took
+  Windows' `\` from the path.
+
 - A Web3site that Vite builds on Windows keeps the shim's licence notice (`/*! ... MIT License ... */`): the files a bundle holds are
   read in the system's own separators before they are matched to the shim's folder, where Vite names them with `/` and the folder was
   matched with `\`, so no notice was found and the minifier's copy without it was shipped.

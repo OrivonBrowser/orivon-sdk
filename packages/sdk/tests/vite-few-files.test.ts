@@ -2,7 +2,7 @@
 // loads it, and the shim's modules that the page loads only later in one chunk, each unless the project's own configuration sets
 // it, which is then kept and named. Over the Vite this repository installs and a small shim folder.
 import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { INLINE_LIMIT, SHIM_CHUNK, fewFiles } from '../src/adapters/vite-output.ts'
@@ -45,9 +45,9 @@ function viteProject (files: Readonly<Record<string, string>>): Project {
 
 const contextOf = (project: Project, shim: string, lines: string[] = []): AdapterContext => ({ project, mode: 'build', shim, log: (line) => { lines.push(line) } })
 
-/** The files of a folder, from it, with the hash Vite puts in a name taken out. */
+/** The files of a folder, from it and with `/` between folders, with the hash Vite puts in a name taken out. */
 const written = (dir: string): string[] => readdirSync(dir, { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1).replace(/-[\w-]{8}\./, '.')).sort()
+  .filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1).split(sep).join('/').replace(/-[\w-]{8}\./, '.')).sort()
 
 const VITE_VERSION = (): string => (JSON.parse(readFileSync(join(VITE, 'package.json'), 'utf8')) as { version: string }).version
 
