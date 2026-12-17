@@ -8,6 +8,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `start` and `build` follow a server or a socket that a component keeps in a Vue `ref` or `shallowRef` (`x.value`) or in a React `useRef` (`x.current`), as they
+  follow one in a plain variable: the cell given the server (`shallowRef(http.createServer(...))`, or a name that holds it) and the cell the mount hook assigns it to
+  are each read at the line of the `listen` or `connect`, so the Permissions block names it and the manifest declares the port. Before, a Vue component that held its
+  server in a `shallowRef`, as the Frameworks page advises, or in a `ref`, got an empty manifest, nobody was asked, and `listen` was refused. A cell declared `const`
+  is followed in a component whose template binds names; the cell is known by an import from `vue` or `react`, a `require` of either, or the name Nuxt imports for
+  `ref` and `shallowRef`. Not followed: a value `reactive` wraps, a cell a function makes or is given, a server a function returns, a cell read by its name in a
+  template, and a `let` cell that the code gives another value or a template may bind. One row of the conformance suite holds the Frameworks page's advice of a plain
+  variable or `shallowRef` for a server against detection (the first example with its server in a `shallowRef` declares port 8080 and its Permissions block names the
+  line of the listen). 423 rows before, 424 after, none expected to fail.
+
 - The conformance suite holds the Frameworks page's sentence that a page that imports a Node or Electron module stops `build` and `start` without the plugin line, with a
   problem that names the line to add (one row: SvelteKit's config with no `plugins: [orivon()]` ends both with exit 1 before the command runs, and the same project whose page
   imports no Node module builds), and the row of the Web3sites page's sentence that `start` and `build` read your code now runs over the fixtures of React Router, Gatsby,

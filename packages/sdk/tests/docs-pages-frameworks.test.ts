@@ -9,6 +9,7 @@ import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { withOrivon } from '../src/adapters/next-config.ts'
 import { detect } from '../src/detect/index.ts'
+import { permissionsBlock } from '../src/detect/table.ts'
 import { problem } from '../src/findings.ts'
 import { loadProject } from '../src/project.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
@@ -16,12 +17,15 @@ import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { smallShim } from './adapter-support.ts'
 import { builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fixturePackage, installedTemplate, lineOf, orivonSdkFile, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
+import { lineHolding, vueHeldIn } from './detect-cells-fixtures.ts'
 import { ANGULAR_PROJECT } from './docs-pages-fixtures.ts'
 import { NAVIGATION, at, detected, freePort, getAs, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
 const page = await pageOf('frameworks')
+/** The first example of the Web3sites page in Vue and TypeScript: a component that runs a server held in a plain variable. */
+const FIRST_VUE = (await pageOf('web3sites')).fences.find((fence) => fence.variant?.example === 'FirstApp' && fence.variant.framework === 'vue' && fence.variant.lang === 'ts')?.body ?? ''
 /** `frameworks.mdx:<line>` of the line that matches `needle`. */
 const where = (needle: RegExp): string => lineOf('frameworks', needle)
 /** The text of the call of `name` in `text`, from its name to the parenthesis that closes it; '' when there is none. */
@@ -378,6 +382,17 @@ describe('Vue', () => {
     expect(text).toMatch(/clearInterval\(timer\)/)
     expect(text).not.toMatch(/\btimer\w*\s*=\s*(?:ref|reactive)\(/)
     expect(text).toContain('A timer, a server or a socket is held in a plain variable (or a shallowRef)')
+  })
+
+  holds(`${rowAt(table, 2)} a server held in a shallowRef, the holder the row recommends, is read by detection as one in a plain variable is: the first example with its server in a shallowRef declares port 8080 and the Permissions block names the line of the listen`, async () => {
+    const held = vueHeldIn(FIRST_VUE, 'shallowRef')
+    const read = async (text: string) => detect(projectOf(templateWith('vue', null, 'src/App.vue', text)))
+    const found = await read(held)
+    expect(found.capabilities).toMatchObject({ net: { tcp: { listen: { local: ['8080'] } } } })
+    expect(found.warnings).toEqual([])
+    const wanted = permissionsBlock((await read(FIRST_VUE)).rows).map((line) => line.replace(/:\d+$/, `:${String(lineHolding(held, '.listen('))}`))
+    expect(wanted).toHaveLength(2)
+    expect(permissionsBlock(found.rows)).toEqual(wanted)
   })
 })
 
