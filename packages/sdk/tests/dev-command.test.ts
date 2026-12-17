@@ -72,7 +72,8 @@ describe('dev --no-watch in an Orivon that has Unpacked integrations', () => {
     expect(JSON.parse(readFileSync(join(root, 'site', MANIFEST), 'utf8')).assets).toEqual(['a.js'])
   })
 
-  it('ends with the problems, exit 1, when the folder cannot be hashed', async () => {
+  // Windows writes no file by a name the browser refuses, so no folder there holds one.
+  it.skipIf(process.platform === 'win32')('ends with the problems, exit 1, when the folder cannot be hashed', async () => {
     expect(await runDev(temporary(), ['--no-watch'], { table: [WITH_MODE] })).toEqual({ code: 1, out: [`problem orivon.json: ${words.projectNoFile}`], err: [] })
     const root = project({ 'index.html': 'x', 'bad:name.js': 'x' }, WITH_INTEGRATION)
     const ran = await runDev(root, ['--no-watch'], { table: [WITH_MODE] })
@@ -227,7 +228,8 @@ describe('dev watches the site folder', () => {
     expect(await finish()).toBe(0)
   })
 
-  it('says what stops the hash, and prints the hash again once the folder can be hashed', async () => {
+  // On Windows that name writes the stream name.js of a file named bad, which the browser takes.
+  it.skipIf(process.platform === 'win32')('says what stops the hash, and prints the hash again once the folder can be hashed', async () => {
     const root = pagesCopy()
     const { out, finish } = await watching(root)
     writeFileSync(join(root, 'site', 'bad:name.js'), 'x')

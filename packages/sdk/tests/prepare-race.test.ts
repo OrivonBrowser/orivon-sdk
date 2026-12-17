@@ -84,7 +84,8 @@ describe('prepareAndWrite', () => {
     expect(JSON.parse(read(root, MANIFEST)).description).toBe(`edit ${String(ATTEMPTS)}`)
   })
 
-  it('answers the problems of a folder that cannot be hashed as prepare does, and writes nothing', async () => {
+  // Windows writes no file by such a name, so no folder there holds one to refuse.
+  it.skipIf(process.platform === 'win32')('answers the problems of a folder that cannot be hashed as prepare does, and writes nothing', async () => {
     const root = project({ 'index.html': 'x', 'bad:name.js': 'x' })
     const done = await prepareAndWrite(root)
     expect(done.written).toEqual([])

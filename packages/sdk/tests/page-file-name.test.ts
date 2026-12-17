@@ -83,7 +83,8 @@ describe('a page whose name holds a line end', () => {
     expect(fileOf(fitPage(BOTH, 'index.html')).startsWith('// The on... attributes of index.html, set on')).toBe(true)
   })
 
-  it('is no different in a folder the build writes: a page named so that holds a U+2028 gets a file that compiles and calls nothing', () => {
+  // Windows writes no file by such a name, so no folder there holds one to refuse.
+  it.skipIf(process.platform === 'win32')('is no different in a folder the build writes: a page named so that holds a U+2028 gets a file that compiles and calls nothing', () => {
     const root = temporary()
     mkdirSync(root, { recursive: true })
     writeFileSync(join(root, 'index.html'), BOTH)

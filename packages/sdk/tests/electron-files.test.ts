@@ -116,7 +116,8 @@ describe('the files an Electron app lists', () => {
     expect(paths.filter((path) => path.startsWith('dist-orivon/') || path.startsWith('.orivon/'))).toEqual([])
   })
 
-  it('refuses an entry that leads outside the project, one that is not there, one in a folder orivon-sdk writes, a link and a name a packed path cannot hold, and writes nothing', () => {
+  // Windows makes a link to a file only for an administrator or in Developer Mode, and writes no file whose name holds a backslash.
+  it.skipIf(process.platform === 'win32')('refuses an entry that leads outside the project, one that is not there, one in a folder orivon-sdk writes, a link and a name a packed path cannot hold, and writes nothing', () => {
     const outside = folder()
     writeFiles(outside, { 'secret.txt': 'not the app\'s\n' })
     const project = listing(['../elsewhere', 'missing', 'dist-orivon/index.html', 'linked', 'migrations', 'shared'], MIGRATIONS)

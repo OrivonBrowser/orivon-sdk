@@ -132,7 +132,8 @@ describe('build --no-run', () => {
 })
 
 describe('build, when the output is not a site folder', () => {
-  it('names a symbolic link and writes nothing', async () => {
+  // A link to a file takes an administrator or Developer Mode on Windows.
+  it.skipIf(process.platform === 'win32')('names a symbolic link and writes nothing', async () => {
     const root = handBuilt({ 'index.html': '<!doctype html>\n<title>x</title>\n' })
     symlinkSync('index.html', join(root, 'build', 'link.html'))
     expect(await run(root, ENV, 'build', '--no-run')).toEqual({ code: 1, out: [`problem build/link.html: ${words.walkSymlink}`], err: [] })
@@ -159,7 +160,8 @@ describe('build, when the output is not a site folder', () => {
     expect(await run(root, ENV, 'build', '--no-run')).toEqual({ code: 1, out: [`problem build: ${words.limitEntries(MAX_BUNDLE_ENTRIES + 1, MAX_BUNDLE_ENTRIES)}`], err: [] })
   })
 
-  it('refuses a name the browser refuses on every platform, as hash does, with the path from the project', async () => {
+  // Windows writes no file by such a name, so no folder there holds one to refuse.
+  it.skipIf(process.platform === 'win32')('refuses a name the browser refuses on every platform, as hash does, with the path from the project', async () => {
     const root = handBuilt({ 'index.html': '<!doctype html>\n<title>x</title>\n', 'a|b.txt': 'x' })
     const ran = await run(root, ENV, 'build', '--no-run')
     expect(ran.code).toBe(1)

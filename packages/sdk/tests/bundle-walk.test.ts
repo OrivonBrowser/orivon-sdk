@@ -62,7 +62,7 @@ describe('walkSite', () => {
     expect(problems[0]?.what).toContain('cannot be read')
   })
 
-  it('refuses a file name the browser refuses on every platform, with the reason', () => {
+  it.skipIf(!posix)('refuses a file name the browser refuses on every platform, with the reason', () => {
     const { problems } = walked({ 'a:b.js': 'x', 'CON.txt': 'x', 'dot.': 'x', 'pipe|.js': 'x', 'good.js': 'x' })
     expect(problems.map((found) => [found.file, found.what])).toEqual(['CON.txt', 'a:b.js', 'dot.', 'pipe|.js'].map((name) => [name, words.walkNoCanonical(words.notCanonicalPath(`/${name}`))]))
   })

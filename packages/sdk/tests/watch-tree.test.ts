@@ -125,7 +125,8 @@ describe('watchTree', () => {
     expect(names).not.toContain('src/App.tsx')
   })
 
-  it('names a symbolic link when what it points to changes, also after that was saved by rename', async () => {
+  // A link to a file takes an administrator or Developer Mode on Windows.
+  it.skipIf(process.platform === 'win32')('names a symbolic link when what it points to changes, also after that was saved by rename', async () => {
     const outside = folderOf({ 'note.md': 'one\n' })
     const dir = folderOf({ 'index.html': '' })
     symlinkSync(join(outside, 'note.md'), join(dir, 'note.md'))

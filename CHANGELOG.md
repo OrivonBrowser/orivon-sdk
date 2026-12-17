@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- The tests skip on Windows what a folder there cannot hold. A link to a file takes an administrator or Developer Mode (`EPERM` on
+  `symlink`), the system keeps no executable bit, and a name the browser refuses (`bad:name.js`, `a|b.txt`, `CON.txt`, a U+2028)
+  cannot be written, or, with a `:`, writes the stream of another file. The same specs still run on Linux and macOS.
+
 - The tests compare a path as Windows writes it. They compared a path the system or TypeScript gives, which joins folders with `\`
   and with `/` there, against one written with `/` (the desktop main file, detection, the static build, init in an Electron app,
   the SQLite engine of a process, a webpack alias, the type checks of the pages, the standards configs, `require.resolve` of the

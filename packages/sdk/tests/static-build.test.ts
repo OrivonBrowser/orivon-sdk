@@ -68,7 +68,8 @@ describe('the static adapter builds', () => {
     expect(filesIn(rawDir).map(unhashed)).toEqual(['about.html', 'app.<hash>.js', 'data.json', 'index.html', 'plain.js', 'shared.js', 'ui.js'])
   })
 
-  it('refuses a page whose script loads a Node module the shim has none for, by the page and the line, and one that links elsewhere', async () => {
+  // A link to a file takes an administrator or Developer Mode on Windows.
+  it.skipIf(process.platform === 'win32')('refuses a page whose script loads a Node module the shim has none for, by the page and the line, and one that links elsewhere', async () => {
     const project = projectOf({ 'orivon.json': '{ "name": "Notes" }\n', 'index.html': '<!doctype html>\n<title>Notes</title>\n<script>\n  require(\'node:cluster\').fork()\n</script>\n' })
     symlinkSync(join(project.dir, 'index.html'), join(project.dir, 'home.html'))
     const lines: string[] = []

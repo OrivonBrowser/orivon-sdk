@@ -140,7 +140,8 @@ describe('hash refuses what it cannot declare', () => {
     expect(await problems(withManifest({ entry: '.hidden.html' }, { '.hidden.html': 'x' }))).toEqual([`problem ${MANIFEST}: ${words.entryNotBundled('.hidden.html')}`])
   })
 
-  it('names a file the browser refuses and a folder that does not belong, before anything is written', async () => {
+  // Windows writes no file by such a name, so no folder there holds one to refuse.
+  it.skipIf(process.platform === 'win32')('names a file the browser refuses and a folder that does not belong, before anything is written', async () => {
     const root = project({ 'index.html': 'x', 'bad:name.js': 'x', 'node_modules/a.js': 'x' })
     const before = read(root, MANIFEST)
     const out = await problems(root)

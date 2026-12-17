@@ -64,7 +64,8 @@ describe('checkPublicWords', () => {
     expect((await checkPublicWords(root, NO_ENV)).map((p) => p.file)).toEqual(['.github/workflows/x.yml', 'LICENSE', 'packages/sdk/src/a.ts', 'scripts/notes.ts'])
   })
 
-  it('does not follow a tracked link out of the tree', async () => {
+  // A link to a file takes an administrator or Developer Mode on Windows.
+  it.skipIf(process.platform === 'win32')('does not follow a tracked link out of the tree', async () => {
     const outside = await makeTree({ 'secret.txt': 'hidden-thing\n' })
     const root = await makeRepository(cleanFiles())
     await symlink(join(outside, 'secret.txt'), join(root, 'link.txt'))

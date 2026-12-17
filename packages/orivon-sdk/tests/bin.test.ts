@@ -11,7 +11,8 @@ const run = (...args: string[]): { status: number | null, out: string, err: stri
 }
 
 describe('bin/orivon-sdk.js', () => {
-  it('is an executable script for node', () => {
+  // Windows keeps no executable bit: npm starts a package's bin there through a launcher of its own.
+  it.skipIf(process.platform === 'win32')('is an executable script for node', () => {
     expect(statSync(BIN).mode & 0o111).not.toBe(0)
   })
 
