@@ -378,7 +378,7 @@ describe('a script a component forks', () => {
     const plain = await detected(plainSite(`${FORK}fork('/child.js')\n`, 'main.js', { 'child.js': CHILD }))
     expect(rowsOf(plain)).toEqual([`fs child.js:1 ${words.readsForked(words.READS_FS, 'main.js', 2)}`])
     const files = { ...reactProject(`${FORK}export default function App () {\n  fork('/child.js')\n  return null\n}\n`), 'public/child.js': CHILD }
-    expect(rowsOf(await detected(files))).toEqual([`fs public/child.js:1 ${words.readsForked(words.READS_FS, 'src/App.tsx', 4)}`])
+    expect(rowsOf(await detected(files))).toEqual([`fs public/child.js:1 ${words.readsForked(words.READS_FS, 'src/App.tsx', 3)}`])
     const dir = writeFolderWithVite(files)
     const built = await runCli(dir, ['build'], undefined, 100_000)
     expect(built.code, built.text).toBe(0)
