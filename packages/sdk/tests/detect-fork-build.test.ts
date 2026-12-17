@@ -1,4 +1,4 @@
-// What `start` and `build` do with a script a component forks, in a project Vite builds: the Permissions block names what the script
+// What `start` and `build` do with a script a component forks, in a project Vite builds and in a site of plain pages: the Permissions block names what the script
 // uses at the script's line, with the fork's, and `build` ships the script as it is, listed among the manifest's assets, whether it
 // is a file of the public folder (the fork writes its path) or the file beside the component (the fork writes a URL, which Vite
 // emits as an asset and names by its hash). Nothing bundles a shipped script: what it imports from Node stays as it is written.
@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as words from '../src/words.ts'
 import { withShim } from './docs-pages-checks.ts'
 import { reactProject } from './docs-pages-fixtures.ts'
-import { blockAfter, runCli, startOutput, writeFolderWithVite } from './docs-pages-support.ts'
+import { blockAfter, plainSite, runCli, startOutput, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 
 vi.setConfig({ testTimeout: 120_000 })
 
@@ -41,5 +41,20 @@ describe.each(FORMS)('$name', ({ call, child }) => {
     expect(existsSync(join(dir, 'dist', shipped[0] as string))).toBe(true)
     expect(readFileSync(join(dir, 'dist', shipped[0] as string), 'utf8')).toBe(CHILD)
     expect(readdirSync(join(dir, 'dist'))).toContain(shipped[0]?.split('/')[0])
+  }))
+})
+
+describe('a site of plain pages', () => {
+  const files = plainSite("import { fork } from 'node:child_process'\nfork('/child.js')\n", 'main.js', { 'child.js': CHILD })
+
+  it('is read by build, which copies a script no page loads as it is and lists it among the manifest\'s assets', withShim('aliases', async () => {
+    const dir = writeFolder(files)
+    const run = await runCli(dir, ['build'], undefined, 60_000)
+    expect(run.code, run.text).toBe(0)
+    expect(blockAfter(run.text, 'Permissions').split('\n')[1]).toBe(`  fs   ${words.readsForked(words.READS_FS, 'main.js', 2)}   child.js:1`)
+    const manifest = JSON.parse(readFileSync(join(dir, 'dist/.well-known/orivon.json'), 'utf8')) as { assets: string[], capabilities: unknown }
+    expect(manifest.assets).toContain('child.js')
+    expect(manifest.capabilities).toEqual({ fs: {} })
+    expect(readFileSync(join(dir, 'dist/child.js'), 'utf8')).toBe(CHILD)
   }))
 })
