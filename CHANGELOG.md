@@ -2004,6 +2004,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- `next-real.test.ts` ends the `next dev` it started with taskkill on Windows, which has no process groups: `process.kill(-pid)`
+  threw ESRCH there and left Next running in the fixture folder.
+
 - `desktop-both.test.ts` runs on Windows: its stand-in npm is a Node script with a `.cmd` launcher on a PATH joined with the
   system's separator, the packages are linked as junctions, and Vite's program gets the launcher npm would write, where a file
   symlink needs Developer Mode. `stand-in.ts` gains `writeLauncher` for that.

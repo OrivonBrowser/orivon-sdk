@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { LINKS_FOLDER } from '../src/adapters/next-links.ts'
 import { shimModules } from '../src/adapters/shim-modules.ts'
+import { systemKiller, taskkillCommand } from '../src/dev/tree-end.ts'
 import * as words from '../src/words.ts'
 import { FIXTURE_MODULES_VARIABLE, builtShim } from './adapter-support.ts'
 import { run } from './bundle-support.ts'
@@ -280,7 +281,14 @@ describe.skipIf(missing !== '')(`a Next.js project with the real shim (${missing
       expect(code).not.toMatch(STAND_IN_PATHS)
       expect(code).toContain(own())
     } finally {
-      if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL')
+      // Next's server is a child of the program started here. Linux and macOS end the group by its negative id; Windows has no
+      // groups, and there taskkill ends the tree, as `start` ends a dev server.
+      if (child.pid !== undefined && process.platform === 'win32') {
+        const { file, args } = taskkillCommand(child.pid, process.env)
+        await systemKiller.run(file, args)
+      } else if (child.pid !== undefined) {
+        process.kill(-child.pid, 'SIGKILL')
+      }
       await ended
     }
   }, 300_000)
