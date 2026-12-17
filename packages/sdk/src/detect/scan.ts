@@ -4,8 +4,9 @@
 // tag. The page's APIs are `fetch`, `navigator` and `orivon`, reached as globals or through `window`. It also lists the other
 // modules the file loads, for the crawl to follow. Where the text holds a template's expressions, a name there is read as
 // the template reads it (`TemplateNames`). A server or a socket the code makes is followed through the names that hold it and
-// through a property the file assigns it to (`held.ts`); `a || made` and `a ?? made` stand for the object made there, the one
-// the code opens where it is given none. A datagram socket the code sends on and never binds is bound by Node to port 0 on every
+// through a property the file assigns it to (`held.ts`), the `.value` of a Vue `ref` or `shallowRef` and the `.current` of a
+// React `useRef` among them (`cells.ts`); `a || made` and `a ?? made` stand for the object made there, the one the code opens
+// where it is given none. A datagram socket the code sends on and never binds is bound by Node to port 0 on every
 // interface at its first send: the scan gives that bind, a use of `Socket.bind` with no argument, at that send. A session that
 // `session.fromPartition` or `fromPath` answers, and the session of a window's `webContents`, is followed the same way, and its
 // members are named under `session`, as the default session's are. A static read: a computed key, a require of a variable or a
