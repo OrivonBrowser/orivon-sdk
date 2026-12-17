@@ -7,8 +7,10 @@ export default defineConfig({
   test: {
     environment: 'node',
     // A spec that starts programs (git, npm, node) takes seconds on Windows, which starts a program many times more slowly than Linux,
-    // and slower still under a full run: the default of 5 s is too little there.
+    // and slower still under a full run: the default of 5 s is too little there. A hook that removes the projects a file built
+    // also takes longer than its default of 10 s there.
     testTimeout: 60_000,
+    hookTimeout: 60_000,
     include: ['packages/**/*.test.ts', 'scripts/**/*.test.ts', 'templates/*/smoke.test.ts'],
     exclude: ['**/node_modules/**', 'out', 'dist']
   }

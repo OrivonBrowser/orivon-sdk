@@ -2004,6 +2004,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- A hook has 60 s: removing the projects a test file built took over the default 10 s on Windows.
+
 - `next-real.test.ts` ends the `next dev` it started with taskkill on Windows, which has no process groups: `process.kill(-pid)`
   threw ESRCH there and left Next running in the fixture folder.
 
