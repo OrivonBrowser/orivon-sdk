@@ -96,7 +96,7 @@ describe('site-folder-pages.md, a page built as a folder', () => {
     ]) expect(text, row).toContain(row)
     for (const version of ['7.4.13', '4.7.0', '16.4.6', '3.4.1']) expect(frameworks, version).toContain(version)
     expect(words.fwAstroRouting).toContain("'directory', the default, writes about/index.html")
-    expect(FRAMEWORKS.find((row) => row.id === 'next')?.underPath).toContain('leave trailingSlash at its default, false, and Next writes about.html beside _next/')
+    expect(FRAMEWORKS.find((row) => row.id === 'next')?.underPath).toContain('set trailingSlash: false, which withOrivon otherwise sets to true, and Next writes about.html beside _next/')
     expect(words.fwAstroRouting).toContain("build.format: 'file' writes about.html")
   })
 
@@ -140,14 +140,14 @@ describe('site-folder-pages.md, a page built as a file', () => {
   it('says which builds write the file, what each address shows, why the entry of SvelteKit shows no script at /about/, and what to link', async () => {
     const text = await heading('A page built as a file')
     for (const part of [
-      'Next.js by default and SvelteKit by default write the second page as `about.html`. At this Orivon, in both, typed and reloaded:',
+      'Next.js with `trailingSlash: false` and SvelteKit by default write the second page as `about.html`. At this Orivon, in both, typed and reloaded:',
       '| `/about`, `/about/` and `/about/?x=1` | the entry: the first page shows at the address |',
       '| `/about/index.html` | 404 |',
       '| `/about.html` | the page, with its script and style |',
       "A click on the router's link to `/about` shows the page, and back and a second click worked; a reload there shows the first page at `/about`.",
       "A link written with the closing slash shows the first page too, and in SvelteKit's build with no script and no style: its entry names its files by relative addresses (`./_app/...`), which at `/about/` lead into `/about/_app/...` and answer 404, where Next.js's entry names them from the root and shows both.",
       '`check` says nothing of either build (`0 problems, 0 warnings`).',
-      "Link `/about.html`, let the router take the click, or build the folder: `trailingSlash: 'always'` for SvelteKit, `trailingSlash: true` for Next.js, where a page in a folder is blank once a site is built to open under a path ([Opening under a path](site-frameworks.md#opening-under-a-path))."
+      "Link `/about.html`, let the router take the click, or build the folder: `trailingSlash: 'always'` for SvelteKit, `trailingSlash: true` for Next.js, which `withOrivon` sets where the config sets none, where a page in a folder is blank once a site is built to open under a path ([Opening under a path](site-frameworks.md#opening-under-a-path))."
     ]) expect(text, part).toContain(part)
     expect(new URL('./_app/start.js', `${ORIGIN}/about/`).pathname).toBe('/about/_app/start.js')
     expect(ask(FILE, '/about/_app/start.js', false)).toBe('404 not in the pinned asset set')

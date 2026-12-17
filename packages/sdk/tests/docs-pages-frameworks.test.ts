@@ -8,9 +8,11 @@ import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { withOrivon } from '../src/adapters/next-config.ts'
+import { walkSite } from '../src/bundle/walk.ts'
 import { detect } from '../src/detect/index.ts'
 import { permissionsBlock } from '../src/detect/table.ts'
 import { problem } from '../src/findings.ts'
+import { answerRequest, holdSite } from '../src/preview/answer.ts'
 import { loadProject } from '../src/project.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import { SDK_VERSION } from '../src/version.ts'
@@ -238,6 +240,69 @@ describe('Next.js', () => {
     expect(imagesOf({ output: 'export' })).toEqual({ unoptimized: true })
     expect(imagesOf({ output: 'export', images: { loader: 'custom', loaderFile: './image-loader.ts' } })).toEqual({ loader: 'custom', loaderFile: './image-loader.ts' })
   })
+
+  const routes = where(/^Next has no hash router\. It exports a folder for each route/)
+  /** What Orivon answers for `path` at a site of `files`, whose entry is `index.html`, asked of the decision its loader makes (the one `preview` uses), as a page load asks. */
+  const answerOf = (files: Readonly<Record<string, string>>, path: string): string => {
+    const walked = walkSite(writeFolder(files))
+    expect(walked.problems).toEqual([])
+    const answer = answerRequest(holdSite(walked.files, 'index.html'), `http://127.0.0.1:4781${path}`, new Headers(NAVIGATION))
+    if (answer.status === 404) return '404'
+    return `${String(answer.status)} ${answer.status === 302 ? answer.location : answer.file.relative}`
+  }
+  holds(`${routes} withOrivon sets trailingSlash: true in a static export whose config sets none, and leaves the one the config sets`, () => {
+    const project = writeFolder({ 'package.json': '{ "name": "shop" }' })
+    const slashOf = (written: Record<string, unknown>): unknown => withOrivon(written, { shim: smallShim(), project })['trailingSlash']
+    expect(slashOf({ output: 'export' })).toBe(true)
+    expect(slashOf({ output: 'export', trailingSlash: false })).toBe(false)
+    expect(slashOf({ output: 'export', trailingSlash: true })).toBe(true)
+  })
+
+  holds(`${routes} Next exports a folder for each route (/about is about/index.html), which Orivon opens at /about and /about/; with trailingSlash: false a route is the file about.html, which Orivon opens at /about.html only`, withPackages(templateNeeds('next', true), async () => {
+    const ABOUT = 'export default function About() {\n  return <p>ABOUT-ROUTE</p>\n}\n'
+    const home = templateText('next', 'app/page.tsx')
+    const folder = await builtTemplate('next', null, 'app/page.tsx', home, { 'app/about/page.tsx': ABOUT })
+    expect(folder.code, folder.text).toBe(0)
+    expect(folder.files['about/index.html']).toContain('ABOUT-ROUTE')
+    expect(folder.files['about.html']).toBeUndefined()
+    expect(['/about/', '/about', '/about.html'].map((path) => answerOf(folder.files, path))).toEqual(['200 about/index.html', '302 /about/', '404'])
+
+    const file = await builtTemplate('next', null, 'app/page.tsx', home, { 'app/about/page.tsx': ABOUT, 'next.config.ts': config.body.replace("output: 'export',", "output: 'export',\n  trailingSlash: false,") })
+    expect(file.code, file.text).toBe(0)
+    expect(file.files['about.html']).toContain('ABOUT-ROUTE')
+    expect(file.files['about/index.html']).toBeUndefined()
+    expect(file.text, 'what build says of the setting it kept').toContain(words.adaptersNextFlat)
+    expect(folder.text).not.toContain(words.adaptersNextFlat)
+    expect(['/about.html', '/about', '/about/'].map((path) => answerOf(file.files, path))).toEqual(['200 about.html', '200 index.html', '200 index.html'])
+  }), 600_000)
+
+  const handlers = where(/^Route handlers \(`app\/api`\).*apart from a `GET` route handler marked `export const dynamic = 'force-static'`, which it writes as a file\./)
+  const built = (extra: Record<string, string>): ReturnType<typeof builtTemplate> => builtTemplate('next', null, 'app/page.tsx', templateText('next', 'app/page.tsx'), extra)
+  const HANDLER = "export function GET() {\n  return Response.json({ hello: 'world' })\n}\n"
+  holds(`${handlers} a route handler needs a server, so the export refuses it, apart from a GET handler marked export const dynamic = 'force-static', which it writes as a file`, withPackages(templateNeeds('next', true), async () => {
+    const plain = await built({ 'app/api/hello/route.ts': HANDLER })
+    expect(plain.code, 'a GET handler with no setting').not.toBe(0)
+    const dynamic = await built({ 'app/api/hello/route.ts': `export const dynamic = 'force-dynamic'\n\n${HANDLER}` })
+    expect(dynamic.code, 'a GET handler marked force-dynamic').not.toBe(0)
+    const fixed = await built({ 'app/api/hello/route.ts': `export const dynamic = 'force-static'\n\n${HANDLER}` })
+    expect(fixed.code, fixed.text).toBe(0)
+    expect(JSON.parse(fixed.files['api/hello'] ?? 'null')).toEqual({ hello: 'world' })
+  }), 600_000)
+
+  holds(`${handlers} a server action, cookies() and headers() need a server, so the export refuses each`, withPackages(templateNeeds('next', true), async () => {
+    const action = await built({ 'app/act/page.tsx': "async function act() {\n  'use server'\n}\n\nexport default function Page() {\n  return <form action={act}><button>go</button></form>\n}\n" })
+    expect(action.code, 'a server action').not.toBe(0)
+    expect(action.text).toContain('Server Actions are not supported with static export')
+    const request = await builtTemplate('next', null, 'app/page.tsx', "import { cookies, headers } from 'next/headers'\n\nexport default async function Page() {\n  const jar = await cookies()\n  const list = await headers()\n  return <p>{jar.size} {list.get('accept')}</p>\n}\n")
+    expect(request.code, 'cookies() and headers()').not.toBe(0)
+    expect(request.text).toMatch(/cookies\(\)/)
+  }), 600_000)
+
+  holds(`${handlers} middleware needs a server, so the export leaves it out`, withPackages(templateNeeds('next', true), async () => {
+    const middleware = await built({ 'middleware.ts': "import { NextResponse } from 'next/server'\n\nexport function middleware() {\n  return NextResponse.next()\n}\n" })
+    expect(middleware.code, middleware.text).toBe(0)
+    expect(Object.keys(middleware.files).filter((path) => /middleware|proxy/.test(path))).toEqual([])
+  }), 600_000)
 
   const existing = where(/^In a project that existed before `init`, `build` and `start` check it first/)
   holds(`${existing} in a Next.js project that existed before init, build and start stop before Next.js runs, with one line for each setting the build needs that is still missing, naming the file and the line to add`, async () => {

@@ -61,7 +61,7 @@ The visitor page hands Orivon the address the visitor is on when it maps to one 
 
 ## What `build` writes
 
-- It copies the five files of `@orivon/site`'s `gate/` folder, `core.js`, `gate.js`, `gate.css`, `orivon-mark.png` and `noscript.html`, into `<out>/orivon-gate/`. It writes two script tags ahead of the first script or stylesheet of every page, with the link to the manifest before them, and the text of `noscript.html` first in `<body>`, changes no other byte of a page, and says "Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs". For a page at the root:
+- It copies the five files of `@orivon/site`'s `gate/` folder, `core.js`, `gate.js`, `gate.css`, `orivon-mark.png` and `noscript.html`, into `<out>/orivon-gate/`. It writes two script tags ahead of the first script or stylesheet of every page, with the link to the manifest before them, and the text of `noscript.html` first in `<body>`, without the newline the file ends with, so that no text node of its own stands before the page's first element (a Next.js page, which React reads node by node, would be drawn again), changes no other byte of a page, and says "Visitor page on 1 page (mode page): a browser that is not Orivon is told what this site needs". For a page at the root:
 
 ```html
 <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js" data-address="mysite.eth"></script>

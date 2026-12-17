@@ -174,6 +174,7 @@ describe('site-frameworks.md and site-start.md, Next.js built by its own command
       'Before Next.js runs, both read `next.config.*` and `package.json` and stop with one problem for each setting still missing, which names the file, the line where it goes when the file shows one, and the line to add: `withOrivon(...)` around the export, `output: "export"`, no `cacheComponents: true` or `partialPrefetching: true`, which a static export stops with, and `orivon-sdk` in `devDependencies`',
       'A project with no Next.js installed stops with one finding that names `package.json`; a configuration the check cannot read whole (one made in another file) stops after Next.js ran, in the same words',
       '`withOrivon` sets `images: { unoptimized: true }` where the configuration writes a static export and names no image loader',
+      'and `trailingSlash: true` where it sets none, so a route is written as `about/index.html`, which Orivon opens at `/about` and `/about/` and a static host at `/about/`; a configuration that sets `trailingSlash: false` keeps it, and `build` says so after it ran',
       '`build` takes the export from `out`, or from the `distDir` the configuration names, and moves it to `.orivon/raw`',
       '`init` in a Next.js project that exists writes `framework` alone, so the project is made this way, and says in one line how many settings are still missing'
     ]) expect(text, part).toContain(part)
@@ -187,6 +188,8 @@ describe('site-frameworks.md and site-start.md, Next.js built by its own command
     const checked = await read('packages/sdk/tests/next-check.test.ts')
     for (const part of ['asks to remove cacheComponents and partialPrefetching', 'takes orivon-sdk as there when a dependency list names it']) expect(checked, part).toContain(part)
     expect(await read('packages/sdk/tests/next-config.test.ts')).toContain('files as they are in a static export whose images name no loader')
+    expect(await read('packages/sdk/tests/next-config.test.ts')).toContain('writes each route as a folder with its index.html in a static export whose configuration sets no trailingSlash')
+    expect(words.adaptersNextFlat).toContain('kept trailingSlash: false as your Next.js configuration sets it')
   })
 })
 
@@ -251,8 +254,8 @@ describe('site-frameworks.md, Next.js', () => {
     const text = await heading('Next.js')
     expect(text).toContain('the scaffold of `create-next-app` 16.4.6 sets two, `cacheComponents` and `partialPrefetching`, to remove')
     expect(words.adaptersNextRemove('cacheComponents')).toContain('the build stops at the export')
-    expect(await under('Next.js')).toContain('so leave `trailingSlash` at `false`')
-    expect(row('next').underPath).toContain('leave trailingSlash at its default, false, and Next writes about.html beside _next/')
+    expect(await under('Next.js')).toContain('so set `trailingSlash: false` (`withOrivon` sets `true`)')
+    expect(row('next').underPath).toContain('set trailingSlash: false, which withOrivon otherwise sets to true, and Next writes about.html beside _next/')
   })
 
   it('moves the inline scripts of a page into files, as the page says three a page do for Next, and writes the SDK\'s own output beside Next\'s `out` for a project that writes `build`', async () => {

@@ -40,7 +40,10 @@ export interface PageOptions {
    * the table): by what its own scripts and style sheets are. A caller that fits a page at the address of its own file, as the dev proxy does, asks for `relative`.
    */
   form?: AddressForm
-  /** Text placed first in `<body>`, exactly as given. */
+  /**
+   * Text placed first in `<body>`, as given but for the white space at its two ends: a text node of the SDK's before the page's own first node in `<body>` is one a framework
+   * that hydrates `<body>` (React in a Next.js page) does not expect, and it draws the whole document again.
+   */
   firstInBody?: string
   /**
    * The path, from the site's root, of the script `aheadOfCode` loads. A page that loads it already is a problem and is given no text,
@@ -89,6 +92,8 @@ export const isInlineFile = (path: string): boolean => /\.inline\.[0-9a-f]{12}\.
 /** Whether a path is a file this module writes beside a page: the one that holds its moved inline scripts, or its early file (the handlers of its elements, the window and <html> included). */
 export const isFittedFile = (path: string): boolean => isInlineFile(path) || /\.early\.[0-9a-f]{12}\.js$/.test(path)
 const BLANK = /[ \t\n\f\r]/
+/** The white space of HTML at either end of a text. */
+const BLANKS_AT_ENDS = /^[ \t\n\f\r]+|[ \t\n\f\r]+$/g
 
 interface State {
   source: string
@@ -429,7 +434,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     else if (options.aheadOfCode !== undefined) {
       place(aheadAt, typeof options.aheadOfCode === 'string' ? options.aheadOfCode : options.aheadOfCode(folderAt(state, aheadAt), form), 0)
     }
-    if (options.firstInBody !== undefined && !holdsAlready) splices.push({ from: page.bodyStart, to: page.bodyStart, text: options.firstInBody, rank: 2 })
+    if (options.firstInBody !== undefined && !holdsAlready) splices.push({ from: page.bodyStart, to: page.bodyStart, text: options.firstInBody.replace(BLANKS_AT_ENDS, ''), rank: 2 })
     for (const [element, edit] of state.tags) if (element.open !== undefined) splices.push(...tagSplices(source, element, element.open, edit))
   }
   return {

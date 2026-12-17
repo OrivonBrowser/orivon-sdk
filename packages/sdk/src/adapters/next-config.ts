@@ -4,7 +4,8 @@
 // Turbopack it is an alias for every name, to the files `next-links.ts` writes into the project. On a server every built-in is
 // Node's own, and only `electron` goes to the shim's stand-in for it. Turbopack also gets the chunking weights of `next-output.ts`,
 // for fewer files, where the configuration has none. A configuration that writes a static export and names no image loader gets
-// `images.unoptimized`: Next.js stops such an export at a page that uses `next/image`, whose default loader needs a server. It is
+// `images.unoptimized`: Next.js stops such an export at a page that uses `next/image`, whose default loader needs a server. One that
+// writes a static export and sets no `trailingSlash` gets `trailingSlash: true`, so each route is exported as a folder. It is
 // written against the shape of Next's configuration and of webpack's hooks, with no import of either: the project's own Next.js
 // calls it.
 import { existsSync, renameSync, writeFileSync } from 'node:fs'
@@ -83,6 +84,7 @@ const PROCESS = 'process'
 /** How webpack marks a request that stands for a global a file names and never imports. */
 const PROVIDED = 'provided'
 const STATIC_EXPORT = 'export'
+const TRAILING_SLASH = 'trailingSlash'
 /** The settings of `images` that choose how an image is served, any of which the developer's own choice is. */
 const IMAGE_CHOICES = ['loader', 'loaderFile', 'unoptimized']
 
@@ -178,6 +180,15 @@ function turbopackOf (links: Links, project: string, written: unknown): Fields {
   return { ...own, resolveAlias: { ...alias, ...(isFields(own['resolveAlias']) ? own['resolveAlias'] : {}) } }
 }
 
+/**
+ * The `trailingSlash` of a configuration `written` that writes a static export and sets none: `true`, which exports a route as a folder with its
+ * `index.html` (`about/index.html`), the file Orivon opens at `/about` and `/about/` and a static host at `/about/`. Next.js exports it as
+ * `about.html` by default, which Orivon opens at `/about.html` alone, and a static host the same.
+ */
+function slashOf (written: NextSettings): { trailingSlash?: true } {
+  return written['output'] === STATIC_EXPORT && written[TRAILING_SLASH] === undefined ? { [TRAILING_SLASH]: true } : {}
+}
+
 /** The `images` of a configuration `written` that writes a static export and chooses no way to serve an image: each file as it is. */
 function imagesOf (written: NextSettings): { images?: Fields } {
   const own = written['images'] ?? {}
@@ -186,13 +197,14 @@ function imagesOf (written: NextSettings): { images?: Fields } {
 }
 
 /**
- * Writes the file the environment names, when it names one: that `withOrivon` ran, and where the configuration it was handed
- * writes a static export. The file is put in place whole, since more than one of Next's processes reads the configuration.
+ * Writes the file the environment names, when it names one: that `withOrivon` ran, where the configuration it was handed
+ * writes a static export, and that it sets `trailingSlash: false`, which `build` says it kept. The file is put in place whole,
+ * since more than one of Next's processes reads the configuration.
  */
 function say (written: NextSettings): void {
   const file = process.env[APPLIED_VARIABLE]
   if (file === undefined || file === '') return
-  const told = { ...(typeof written['output'] === 'string' ? { output: written['output'] } : {}), ...(typeof written['distDir'] === 'string' ? { distDir: written['distDir'] } : {}) }
+  const told = { ...(typeof written['output'] === 'string' ? { output: written['output'] } : {}), ...(typeof written['distDir'] === 'string' ? { distDir: written['distDir'] } : {}), ...(written[TRAILING_SLASH] === false ? { [TRAILING_SLASH]: false } : {}) }
   const partial = `${file}.${String(process.pid)}.part`
   writeFileSync(partial, JSON.stringify(told))
   renameSync(partial, file)
@@ -209,7 +221,7 @@ export function withOrivon<Config extends object> (config: Config, options: With
   const version = nextVersionOf(project)
   const over = (written: NextSettings): NextSettings => {
     say(written)
-    return { ...written, webpack: webpackOf(links, written.webpack), turbopack: turbopackOf(links, project, written.turbopack), ...fewerChunks(written, version), ...imagesOf(written) }
+    return { ...written, webpack: webpackOf(links, written.webpack), turbopack: turbopackOf(links, project, written.turbopack), ...fewerChunks(written, version), ...imagesOf(written), ...slashOf(written) }
   }
   if (typeof config !== 'function') return over(config as NextSettings) as Config
   say({})

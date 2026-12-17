@@ -71,6 +71,8 @@ interface Installed {
 interface Applied {
   output?: string
   distDir?: string
+  /** Set when the configuration sets `trailingSlash: false`, which `withOrivon` keeps. */
+  trailingSlash?: false
 }
 
 function nextOf (project: Project): Installed {
@@ -127,7 +129,7 @@ function appliedOf (file: string): Applied | undefined {
   try {
     const read: unknown = JSON.parse(readFileSync(file, 'utf8'))
     if (!isFields(read)) return undefined
-    return { ...(typeof read['output'] === 'string' ? { output: read['output'] } : {}), ...(typeof read['distDir'] === 'string' ? { distDir: read['distDir'] } : {}) }
+    return { ...(typeof read['output'] === 'string' ? { output: read['output'] } : {}), ...(typeof read['distDir'] === 'string' ? { distDir: read['distDir'] } : {}), ...(read['trailingSlash'] === false ? { trailingSlash: false as const } : {}) }
   } catch {
     return undefined
   }
@@ -296,6 +298,7 @@ export const nextAdapter: Adapter = {
     } catch (error) {
       throw new AdapterFailure([problem(`${STATE_FOLDER}/${RAW}`, words.cannotWrite(`${STATE_FOLDER}/${RAW}`, (error as Error).message))])
     }
+    if (told.trailingSlash === false) ctx.log(words.adaptersNextFlat)
     return { rawDir }
   }
 }

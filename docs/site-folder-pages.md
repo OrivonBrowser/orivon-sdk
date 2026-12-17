@@ -31,7 +31,7 @@ A link to the page, back, and the link again worked in all five: Astro's plain a
 
 ## A page built as a file
 
-Next.js by default and SvelteKit by default write the second page as `about.html`. At this Orivon, in both, typed and reloaded:
+Next.js with `trailingSlash: false` and SvelteKit by default write the second page as `about.html`. At this Orivon, in both, typed and reloaded:
 
 | Address | Orivon answers |
 |---|---|
@@ -41,7 +41,7 @@ Next.js by default and SvelteKit by default write the second page as `about.html
 
 A click on the router's link to `/about` shows the page, and back and a second click worked; a reload there shows the first page at `/about`. A link written with the closing slash shows the first page too, and in SvelteKit's build with no script and no style: its entry names its files by relative addresses (`./_app/...`), which at `/about/` lead into `/about/_app/...` and answer 404, where Next.js's entry names them from the root and shows both. `check` says nothing of either build (`0 problems, 0 warnings`).
 
-Link `/about.html`, let the router take the click, or build the folder: `trailingSlash: 'always'` for SvelteKit, `trailingSlash: true` for Next.js, where a page in a folder is blank once a site is built to open under a path ([Opening under a path](site-frameworks.md#opening-under-a-path)).
+Link `/about.html`, let the router take the click, or build the folder: `trailingSlash: 'always'` for SvelteKit, `trailingSlash: true` for Next.js, which `withOrivon` sets where the config sets none, where a page in a folder is blank once a site is built to open under a path ([Opening under a path](site-frameworks.md#opening-under-a-path)).
 
 ## What `fetch` reads
 

@@ -74,7 +74,7 @@ describe('check of a project with no build, on a page that carries the visitor p
 
   it('says nothing of it when its five files are there, in any mode, with or without a gate key', async () => {
     expect(page).toContain(visitorTags('', { mode: 'page' }))
-    expect(page).toContain(visitorNoscript())
+    expect(page).toContain(visitorNoscript().trim())
     for (const project of [{}, { gate: 'off' }, { gate: 'card' }]) expect(await findingsFor({ 'index.html': page, ...FILES }, project), JSON.stringify(project)).toEqual([])
   })
 

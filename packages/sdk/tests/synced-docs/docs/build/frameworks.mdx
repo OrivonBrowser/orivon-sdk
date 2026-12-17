@@ -90,9 +90,9 @@ In a project that existed before `init`, `build` and `start` check it first: the
 
 **A Server Component runs on your computer, not the visitor's.** In a static export it runs once, during `build`. An `fs.readFile` there reads your own disk and freezes the answer into the page. Code that must run for the person who opens the site goes in a Client Component.
 
-Route handlers (`app/api`), server actions, middleware, `cookies()` and `headers()` need a server, so the export refuses them or leaves them out.
+Route handlers (`app/api`), server actions, middleware, `cookies()` and `headers()` need a server, so the export refuses them or leaves them out, apart from a `GET` route handler marked `export const dynamic = 'force-static'`, which it writes as a file.
 
-Next has no hash router. It exports one file for each route instead, which opens anywhere. A dynamic route (`/post/[id]`) needs `generateStaticParams`, or its parameter in the query string (`/post?id=42`).
+Next has no hash router. It exports a folder for each route instead: `/about` is `about/index.html`. Orivon opens it at `/about` and `/about/`, and a static host at `/about/`. `withOrivon` sets `trailingSlash: true` for this when the config sets none; with `trailingSlash: false` a route is the file `about.html`, which Orivon opens at `/about.html` only. A dynamic route (`/post/[id]`) needs `generateStaticParams`, or its parameter in the query string (`/post?id=42`).
 
 In a Next page the global `process` is Next's own, with `process.env` and `nextTick`.
 

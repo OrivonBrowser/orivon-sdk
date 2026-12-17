@@ -47,8 +47,10 @@ describe('a page written on several lines', () => {
     expect(crlf.replace(/\r\n/g, '')).not.toContain('\n')
   })
 
-  it('gets the text for the body first in <body>, exactly as it is given', () => {
-    expect(fitPage(PAGE, 'index.html', { firstInBody: '<noscript>n</noscript>\n' }).text).toContain('<body><noscript>n</noscript>\n\n<p>x</p>')
+  it('gets the text for the body first in <body>, as it is given but for the white space at its two ends, which would be a text node of its own before the page\'s first node', () => {
+    expect(fitPage(PAGE, 'index.html', { firstInBody: '<noscript>n</noscript>\n' }).text).toContain('<body><noscript>n</noscript>\n<p>x</p>')
+    expect(fitPage(PAGE, 'index.html', { firstInBody: ' \t\r\n<noscript>n\n<b>m</b> </noscript>\f\n ' }).text).toContain('<body><noscript>n\n<b>m</b> </noscript>\n<p>x</p>')
+    expect(fitPage('<body><p>x</p></body>', 'index.html', { firstInBody: '<noscript>n</noscript>\n' }).text).toContain('<body><noscript>n</noscript><p>x</p>')
   })
 })
 
