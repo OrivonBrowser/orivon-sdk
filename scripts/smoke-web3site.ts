@@ -151,8 +151,12 @@ const DESKTOP_SITE = 'dist-orivon'
 /** What the page of an Electron app's site loads before the page's own script: the boot, which runs the main file first. */
 const BOOT = 'orivon-electron/boot.'
 
+/** Each file below `dir`, from it with `/` between folders, as the problems below name it on every system. */
 const filesUnder = (dir: string, at = ''): string[] =>
-  readdirSync(join(dir, at), { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? filesUnder(dir, join(at, entry.name)) : [join(at, entry.name)])).sort()
+  readdirSync(join(dir, at), { withFileTypes: true }).flatMap((entry) => {
+    const path = at === '' ? entry.name : `${at}/${entry.name}`
+    return entry.isDirectory() ? filesUnder(dir, path) : [path]
+  }).sort()
 
 /**
  * What stops the built desktop project in `project` from being one build in both places: the page Vite wrote in `dist/` must
