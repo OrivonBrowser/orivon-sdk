@@ -4,8 +4,9 @@ import { cleanFiles, FIXTURE_LICENCE, FIXTURE_LICENCE_MIT, FIXTURE_NOTICE, makeT
 
 afterEach(removeTrees)
 
-// Each check asks npm what it would pack, once for every package of the tree: on a busy machine that takes longer than the default.
-vi.setConfig({ testTimeout: 60_000 })
+// Each check asks npm what it would pack, once for every package of the tree: on a busy machine that takes longer than the default,
+// and on Windows, which starts npm in seconds, a spec takes up to 30 s alone and more in a full run.
+vi.setConfig({ testTimeout: 180_000 })
 
 const manifest = (license: string, files: string[] = ['LICENSE']): string => JSON.stringify({ name: 'p', version: '0.0.0', license, files })
 

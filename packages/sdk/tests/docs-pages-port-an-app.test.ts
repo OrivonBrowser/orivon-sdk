@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm'
 import { describe, expect, vi } from 'vitest'
 import { brokenLinks, compilerIssues, lineOf, orivonSdkExports, reportMemberRows, schemaIssues, shimSupport, sourceOf, tableFromData, withShim } from './docs-pages-checks.ts'
 import { electronSite, freetubeConfig, freetubeProject, freetubeRenderer } from './docs-pages-fixtures.ts'
-import { expectDefaultThenFull } from './docs-pages-report.ts'
+import { expectDefaultThenFull, REPORT_ROW_MS } from './docs-pages-report.ts'
 import { IPC_BUS, expectIpcCopy, shimFile, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
 import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, detected, fails, holds, manifestOf, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, whileServing, writeFolder } from './docs-pages-support.ts'
 import { FIXTURES } from './support.ts'
@@ -142,7 +142,7 @@ describe('start', () => {
     const example = page.inlineCode.find((span) => /^ws: /.test(span.text))
     if (example === undefined) throw new Error('port-an-app.mdx shows no line for a package')
     await expectDefaultThenFull(example.text)
-  })
+  }, REPORT_ROW_MS)
 
   holds(`${where(/^An address that is no file of the site is answered with the first page/)} with a \`start\` command, the answer at an address that is no file is that server's, and the main process runs there as on the first page`, withShim('electron/boot', async () => {
     const page = '<!doctype html>\n<html><head><title>Toy</title><script src="app.js"></script></head><body></body></html>\n'

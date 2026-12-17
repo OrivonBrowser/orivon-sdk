@@ -156,7 +156,8 @@ function endRun (child: ChildProcess, signal: NodeJS.Signals): void {
   void systemKiller.run(file, args)
 }
 
-export function runCli (cwd: string, argv: readonly string[], until?: RegExp, limit = 20_000, env: NodeJS.ProcessEnv = {}): Promise<{ code: number | null, lines: string[], text: string }> {
+/** A run of the command line in `cwd`, ended once a line matches `until`, or after `limit` ms: a build takes 20 s and more on Windows in a full run. */
+export function runCli (cwd: string, argv: readonly string[], until?: RegExp, limit = 60_000, env: NodeJS.ProcessEnv = {}): Promise<{ code: number | null, lines: string[], text: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [EXECUTABLE, ...argv], { cwd, env: { ...process.env, NO_COLOR: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
     let text = ''

@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- The specs that run the command line four times, or npm once for each package, have 180 s, and a run of the command line in the
+  conformance tests ends after 60 s where it ended after 20 s: on Windows a build takes 20 s and more in a full run, and the four
+  runs of the report rows took over 60 s there.
+
 - The smoke names a file of the desktop page with `/` between folders on Windows too, where it wrote
   `dist-orivon/assets\index-a.js`.
 

@@ -13,7 +13,7 @@ import { builtCopy, projectFile } from './build-support.ts'
 import { directivesOfReach, mediaLeftOut, problemsOfHosts } from './docs-pages-hosts.ts'
 import { importBuilt } from './own-bundler-support.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
-import { expectDefaultThenFull } from './docs-pages-report.ts'
+import { expectDefaultThenFull, REPORT_ROW_MS } from './docs-pages-report.ts'
 import { NAVIGATION, answers, at, atPort, getAs, blockAfter, initIn, rowAt, commandTable, composed, detected, fails, holds, manifestOf, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whilePreviewing, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import { orivon } from '../src/adapters/vite-plugin.ts'
 import { loadProject, makingOf } from '../src/project.ts'
@@ -680,7 +680,7 @@ describe('what start and build tell you', () => {
     const example = page.inlineCode.find((span) => /^ws: /.test(span.text))
     if (example === undefined) throw new Error('web3sites.mdx shows no line for a package')
     await expectDefaultThenFull(example.text)
-  })
+  }, REPORT_ROW_MS)
 
   holds(`${at(table)} the report never stops a build: build ends with exit 0 over code that calls an unsupported function, and prints the report`, async () => {
     const dir = writeFolder(plainSite("import { net } from 'electron'\nnet.request('https://example.com/items')\n"))

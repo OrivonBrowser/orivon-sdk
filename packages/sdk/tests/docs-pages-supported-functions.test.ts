@@ -7,7 +7,7 @@ import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { atPath, brokenLinks, levelsOf, lineOf, pageLevelsOf, shimAliases, shimSupport, sourceOf, supportData, tableFromData, tableMismatches, withShim } from './docs-pages-checks.ts'
 import { electronSite } from './docs-pages-fixtures.ts'
-import { expectDefaultThenFull } from './docs-pages-report.ts'
+import { expectDefaultThenFull, REPORT_ROW_MS } from './docs-pages-report.ts'
 import { IPC_BUS, Point, busOf, platformObject, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
 import { bootConfigOf, detected, holds, pageOf, plainSite, rowAt, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
 import { supportReport } from '../src/report/support.ts'
@@ -70,7 +70,7 @@ describe('the table of functions', () => {
     expect(lines.some((line) => line.includes('≠ different') && line.includes('electron.shell.trashItem')), lines.join(' | ')).toBe(true)
   }))
 
-  holds(`${title} the report lists your own code in full and every function that does not work at all, and counts the rest of each package in one line: \`--full\` lists every function`, () => expectDefaultThenFull('ws: 4 functions work slightly differently'))
+  holds(`${title} the report lists your own code in full and every function that does not work at all, and counts the rest of each package in one line: \`--full\` lists every function`, () => expectDefaultThenFull('ws: 4 functions work slightly differently'), REPORT_ROW_MS)
 })
 
 describe('what holds for every function', () => {
