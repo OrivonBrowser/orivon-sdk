@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- A Web3site that Vite builds on Windows keeps the shim's licence notice (`/*! ... MIT License ... */`): the files a bundle holds are
+  read in the system's own separators before they are matched to the shim's folder, where Vite names them with `/` and the folder was
+  matched with `\`, so no notice was found and the minifier's copy without it was shipped.
+
 - The tests that link a folder into a project's `node_modules` (Vite, a bundler, `orivon-sdk`) make the link a junction, which
   Windows lets any user make, where a directory symlink needs an administrator or Developer Mode (`EPERM`, 33 tests). Elsewhere
   Node makes the same symlink as before.

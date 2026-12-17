@@ -3,7 +3,7 @@
 // shim's own package: the table it exports as `./aliases`, and the files its `exports` name.
 import { existsSync, readFileSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
-import { join, sep } from 'node:path'
+import { join, normalize, sep } from 'node:path'
 import { isFields } from '../findings.ts'
 import * as words from '../words.ts'
 import { exportTarget } from './package-exports.ts'
@@ -68,7 +68,8 @@ export function shimModules (root: string): ShimModules {
     noticesOf (files) {
       const found = new Set<string>()
       for (const id of files) {
-        const file = id.split('?')[0] as string
+        // In the system's own separators: Vite names a file with `/` on Windows too.
+        const file = normalize(id.split('?')[0] as string)
         if (!file.startsWith(within)) continue
         let held = notices.get(file)
         if (held === undefined) {
