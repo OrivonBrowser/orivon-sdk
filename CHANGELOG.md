@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- `test-command.test.ts` skips on Windows the spec of a module script that throws as it loads: in the test runner the module is
+  run by Vite's runner, which names it `C:/…` in the stack, where Node, which `orivon-sdk test` runs in, names it by its file URL,
+  as the command reads it.
+
 - The dev proxy's specs of an answer given before a posted body was read are skipped on Windows. There a server that closes a
   connection while the body is still coming resets it, and the system drops what the other end had received and not yet read: the
   answer is lost, on the way to the proxy and on the way to the browser. Plain Node, with no proxy, loses a 413 so in 16 of 20

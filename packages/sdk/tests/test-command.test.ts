@@ -134,7 +134,8 @@ describe('test on a project that fails a vector', () => {
     expect(ran.out[2]).toMatch(/ · 1 failure$/)
   })
 
-  it('names a module script too, by the file it was imported from', async () => {
+  // In the test runner a module is run by Vite's own runner, which on Windows names it as C:/…, where Node names it by its file URL.
+  it.skipIf(process.platform === 'win32')('names a module script too, by the file it was imported from', async () => {
     const root = pagesCopy()
     write(root, 'names.html', '<!doctype html>\n<script type="module" src="./resolver.js"></script>\n')
     write(root, 'resolver.js', 'export const a = 1\nthrow new Error("module boom")\n')
