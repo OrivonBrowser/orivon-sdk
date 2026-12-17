@@ -1,7 +1,8 @@
 // More rows of docs/build/web3sites.mdx, which its own test file has no room for (a test file stays under 800 lines): what a wildcard
 // never reaches, the questions `init` asks, the type of the `electron` import in a project set up by hand, and that detection reads
-// the code and never runs it, the modules a component cannot import, the paths the person picked, and the addresses the `fetch` permission
-// reads; and the ready line `start` prints for every framework. Each row finds its sentence by its text, as the others do.
+// the code and never runs it, the modules a component cannot import, the paths the person picked, the addresses the `fetch` permission
+// reads, the folder `note.txt` is written to, the projects `init --desktop` takes, and the ready line `start` prints for every framework.
+// Each row finds its sentence by its text, as the others do.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -14,7 +15,7 @@ import { insideLeftOut } from './docs-pages-hosts.ts'
 import { ANGULAR_PROJECT } from './docs-pages-fixtures.ts'
 import { initAnswered } from './docs-pages-init.ts'
 import { shimFile, shimRowsOf, withShimSource } from './docs-pages-shim.ts'
-import { SYNCED_DOCS, at, atPort, detected, fails, freePort, holds, manifestOf, pageOf, plainSite, runCli, templateDir, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
+import { SYNCED_DOCS, at, atPort, detected, fails, freePort, holds, initIn, manifestOf, pageOf, plainSite, runCli, templateDir, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 import * as words from '../src/words.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -274,5 +275,27 @@ describe('the ready line of every framework', () => {
       expect(run.lines[index + 1], framework).toBe(words.devStops(true))
       expect(run.lines.filter((line) => line.startsWith('Open ')), framework).toEqual([])
     }
+  })
+})
+
+describe('init --desktop', () => {
+  holds(`${where(/^`note.txt` is written to a folder on the person's computer that belongs to your site alone/)} the example saves note.txt by a relative path, and in the desktop app the main file makes the folder Electron keeps for the app the working folder, so it lands in a folder of the app's own`, async () => {
+    const fences = page.fences.filter((fence) => fence.variant?.example === 'NodeModules')
+    expect(fences.length).toBeGreaterThan(0)
+    for (const fence of fences) expect(fence.body, at(fence)).toContain("writeFile('note.txt'")
+    const main = treeOf(await initIn(['--desktop', '--yes']))['main.cjs'] ?? ''
+    expect(main).toMatch(/const home = app\.getPath\('userData'\)\n\s+fs\.mkdirSync\(home, \{ recursive: true \}\)\n\s+process\.chdir\(home\)/)
+  })
+
+  holds(`${where(/^\*\*Note:\*\* If you are planning to make your React, Vue or Svelte Web3site also available as a Desktop App/)} the note is for a React, Vue or Svelte Web3site: init --desktop writes the shell for each of the three, and refuses a Next.js one by name and writes nothing`, async () => {
+    for (const framework of ['react', 'vue', 'svelte']) {
+      const tree = treeOf(await initIn(['--desktop', '--yes', '--framework', framework]))
+      expect(Object.keys(tree), framework).toEqual(expect.arrayContaining(['main.cjs', 'vite.desktop.config.ts']))
+    }
+    const dir = writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }), 'package-lock.json': '{}\n' })
+    const run = await runCli(dir, ['init', '--desktop', '--framework', 'next', '--yes'])
+    expect(run.code, run.text).toBe(2)
+    expect(run.text).toContain('Next.js')
+    expect(Object.keys(treeOf(dir))).not.toContain('main.cjs')
   })
 })

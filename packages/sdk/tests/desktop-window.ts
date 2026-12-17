@@ -1,6 +1,6 @@
-// Run by `desktop-both.test.ts` in a Node process of its own, whose folder is a new one: the built page of a desktop project,
-// opened the way Electron opens it. The page is the file `dist/index.html`, its script is evaluated in a DOM, and the window has
-// a `require` as a window with Node integration has: Node's own modules are Node's own, so the server the page starts listens
+// Run by `desktop-both.test.ts` in a Node process of its own, whose folder is a new one: the built page of a desktop project, run
+// as the desktop app runs it. The page is the file `dist/index.html`, its script is evaluated in a DOM, and the window has
+// a `require` as a window with Node integration has (the scheme the window loads the page by is `desktop-main.test.ts`'s): Node's own modules are Node's own, so the server the page starts listens
 // and the file it writes is a file, while `electron` and `@electron/remote` are stand-ins, since no Electron is started. One
 // thing is moved: the server listens on a port the system picks, not on the one the page names, which another program of
 // this computer may hold. It prints one line of JSON: what the page showed and did.
@@ -66,7 +66,7 @@ dom.require = (name: string): unknown => {
 }
 dom.addEventListener('error', (event: { message?: string }) => { errors.push(String(event.message)) })
 
-// The page names its one script by an address beside it, as a page loaded from a file must.
+// The page names its one script by an address beside it, so the same file is served in both places.
 const script = /<script type="module"[^>]* src="(\.\/[^"]+)"/.exec(html)?.[1]
 if (script === undefined) throw new Error(`the page names no script beside it: ${html}`)
 dom.eval(readFileSync(join(dist, script), 'utf8'))

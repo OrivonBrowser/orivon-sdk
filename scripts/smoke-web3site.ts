@@ -155,13 +155,13 @@ const filesUnder = (dir: string, at = ''): string[] =>
 
 /**
  * What stops the built desktop project in `project` from being one build in both places: the page Vite wrote in `dist/` must
- * name its scripts beside it, as a page the desktop app loads from a file must; the site in `dist-orivon/` must hold every
+ * name its scripts beside it, so the same files are served at the desktop app's address and at the site's; the site in `dist-orivon/` must hold every
  * other file of that page byte for byte; and the site's page must load the boot before the page's own script.
  */
 export function oneBuildProblems (project: string): string[] {
   const page = readFileSync(join(project, DESKTOP_PAGE, 'index.html'), 'utf8')
   const scripts = [...page.matchAll(/<script[^>]* src="([^"]+)"/g)].map((match) => match[1] as string)
-  const problems = scripts.filter((src) => !src.startsWith('./')).map((src) => `${DESKTOP_PAGE}/index.html names its script ${src}, which a page loaded from a file cannot find: the desktop configuration sets base to './'`)
+  const problems = scripts.filter((src) => !src.startsWith('./')).map((src) => `${DESKTOP_PAGE}/index.html names its script ${src}, which is not beside the page: the desktop configuration sets base to './'`)
   if (scripts.length === 0) problems.push(`${DESKTOP_PAGE}/index.html names no script`)
   for (const file of filesUnder(join(project, DESKTOP_PAGE)).filter((name) => name !== 'index.html')) {
     const inSite = join(project, DESKTOP_SITE, file)

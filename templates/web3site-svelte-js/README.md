@@ -49,8 +49,8 @@ Electron too. `init` without `--desktop` writes none of it.
 
 | File | What it holds |
 |---|---|
-| `desktop/main.cjs` | The main process, written to the project as `main.cjs`: one window that loads the built page. It gives the page Node (`nodeIntegration` on, `contextIsolation` off), which is what lets a component import `node:fs` as it is written, and which means code that runs in that page can do what the app can: the file loads the project's own page alone, and sends a link to another site to the person's browser |
-| `desktop/vite.desktop.config.ts` | The build settings: `vite.config.ts` with `base: './'` and `orivon({ desktop: true })` laid over it, so one build of the page runs in Orivon and from a file in Electron |
+| `desktop/main.cjs` | The main process, written to the project as `main.cjs`: one window that loads the built page from `app://dist/`, a scheme of the app's own that the file answers from `dist/` alone, with the working folder set to `app.getPath('userData')`, so a relative path lands in the app's own folder. It gives the page Node (`nodeIntegration` on, `contextIsolation` off), which is what lets a component import `node:fs` as it is written, and which means code that runs in that page can do what the app can: the file loads the project's own page alone, and sends a link to another site to the person's browser |
+| `desktop/vite.desktop.config.ts` | The build settings: `vite.config.ts` with `base: './'` and `orivon({ desktop: true })` laid over it, so one build of the page runs in Orivon and in Electron |
 | `desktop/package.json` | What is merged into the project's `package.json`: `"main"`, the scripts `desktop`, `desktop:build` and `desktop:dev` (Vite's dev server with the same settings, which `orivon-sdk start` runs: `orivon.json` names it as `electron.start`), and the two packages below |
 
 | Package | Version | Why |
