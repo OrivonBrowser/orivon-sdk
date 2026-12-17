@@ -10,9 +10,9 @@ import * as words from '../src/words.ts'
 const SCRIPTS = 32_000
 const ENDINGS = ['\n', '\r\n', '\r']
 
-/** One script on each line, the line ends of the three kinds in turn; every second script reads `import.meta`, which is said with its line. */
+/** One script on each line, the line ends of the three kinds in turn; every second script reads `import.meta`, which is said with its line. A classic script declares a name, so that none is one of a run. */
 function largePage (count: number): string {
-  const lines = Array.from({ length: count }, (_, at) => (at % 2 === 0 ? `<script>${String(at)}</script>` : `<script type="module">console.log(import.meta.url, ${String(at)})</script>`) + (ENDINGS[at % 3] as string))
+  const lines = Array.from({ length: count }, (_, at) => (at % 2 === 0 ? `<script>var n${String(at)} = ${String(at)}</script>` : `<script type="module">console.log(import.meta.url, ${String(at)})</script>`) + (ENDINGS[at % 3] as string))
   return `<!doctype html><html><head></head><body>\n${lines.join('')}</body></html>`
 }
 
@@ -27,7 +27,7 @@ function lineByCounting (text: string, offset: number): number {
 }
 
 /** The digest of everything `fitPage` gives for the page of `SCRIPTS` scripts: its text, the files beside it and what it says. It changes only when a fitted page does. */
-const FITTED_DIGEST = '061ac3c8defb27716d412ff2462559212098b2b9585e56b5e9b6b6da69f7339f'
+const FITTED_DIGEST = '959e7cf5b40c420e142d82609d48b41a8e148e8d87cae7c62fb27c2360a291ab'
 /** How many times the cost of reading the page fitting it may cost: about twice when a line is found by bisection, and some thirty times with a search through the lines for each script. */
 const MOST_TIMES = 8
 /** What twenty thousand lookups of a line may take, in milliseconds: a few are enough, and a search from the first line takes seconds. */

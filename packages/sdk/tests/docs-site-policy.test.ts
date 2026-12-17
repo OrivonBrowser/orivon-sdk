@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { markerOf } from '../src/bundle/page-handlers.ts'
-import { fitPage } from '../src/bundle/page.ts'
+import { fitPage, isInlineFile } from '../src/bundle/page.ts'
 import { FRAME_DEPTH } from '../src/bundle/page-frame.ts'
 import { loadCompat } from '../src/compat.ts'
 import { warning } from '../src/findings.ts'
@@ -123,7 +123,7 @@ describe('site-policy.md, what `build` moves', () => {
 
   it('moves a classic and a module script of HTML into files, and every on...= attribute of an element into one early file, whatever its event, and no file at the end of the body', () => {
     const names = fitted.files.map((file) => file.path)
-    expect(names.filter((name) => name.includes('.inline.'))).toHaveLength(2)
+    expect(names.filter(isInlineFile)).toHaveLength(2)
     expect(names.filter((name) => name.includes('.early.'))).toHaveLength(1)
     expect(names).toHaveLength(3)
     for (const gone of ['window.a = 1', 'window.b = 2', '<button onclick="go()">x</button>', 'onload="seen()"', '<button onclick="go()">t</button>']) expect(fitted.text, gone).not.toContain(gone)
@@ -135,7 +135,7 @@ describe('site-policy.md, what `build` moves', () => {
 
   it('stands the early file ahead of the scripts of the page itself: the ones moved into files and the ones that name a file', () => {
     expect(fitted.text.indexOf('.early.'), 'the early tag').toBeGreaterThan(0)
-    expect(fitted.text.indexOf('.early.')).toBeLessThan(fitted.text.indexOf('.inline.'))
+    expect(fitted.text.indexOf('.early.')).toBeLessThan(fitted.text.indexOf('inline.'))
     const named = fitPage('<!doctype html>\n<html>\n<head>\n<script src="app.js"></script>\n</head>\n<body><button onclick="go()">x</button></body>\n</html>\n', 'index.html')
     expect(named.text.indexOf('.early.'), 'the early tag').toBeGreaterThan(0)
     expect(named.text.indexOf('.early.')).toBeLessThan(named.text.indexOf('app.js'))
@@ -250,6 +250,41 @@ describe('site-policy.md, what `build` moves', () => {
     second.dispatch('click')
     stand.window.dispatch('load')
     expect(letters.join('')).toBe('fHLW')
+  })
+})
+
+describe('site-policy.md, scripts that run one after another', () => {
+  const text = async (): Promise<string> => section(await page('site-policy'), 'What `build` moves').split('### Scripts that run one after another')[1] ?? ''
+  const files = (between: string): number => fitPage(`<body><script>one(1)</script>${between}<script>two(2)</script></body>`, 'index.html').files.length
+
+  it('names what ends a run and what a run steps over, as `fitPage` takes them', async () => {
+    const said = await text()
+    for (const [name, between] of [['a script that loads before the next', '<script src="a.js"></script>'], ['a style sheet', '<link rel="stylesheet" href="a.css">'], ['an element', '<p></p>'], ['text', 'x'], ['a block of data', '<script type="application/json">{}</script>']] as const) {
+      expect(said, name).toContain(name)
+      expect(files(between), name).toBe(2)
+    }
+    for (const [name, between] of [['whitespace', ' \n'], ['comments', '<!-- x -->'], ['async', '<script src="a.js" async></script>'], ['defer', '<script src="a.js" defer></script>'], ['type="module"', '<script type="module" src="a.js"></script>']] as const) {
+      expect(said, name).toContain(name)
+      expect(files(between), name).toBe(1)
+    }
+  })
+
+  it('names what a script may not do to be one of a run, as `fitPage` takes it', async () => {
+    const said = await text()
+    for (const [name, code] of [['function', 'function f () {}'], ['let', 'let x = 1'], ['const', 'const x = 1'], ['var', 'var x = 1'], ['class', 'class X {}'], ['"use strict"', '"use strict"'], ['document.currentScript', 'document.currentScript'], ['document.write', 'document.write("")'], ['document.scripts', 'document.scripts'], ['a search for a `script` element', 'document.querySelector("script")']] as const) {
+      expect(said, name).toContain(name)
+      expect(fitPage(`<body><script>one(1)</script><script>${code}</script></body>`, 'index.html').files, name).toHaveLength(2)
+    }
+    expect(said).toContain('a module is a file of its own')
+  })
+
+  it('says the file is named by its text, holds each script in a block of its own and reports what one throws', async () => {
+    const said = await text()
+    expect(said).toContain('`inline.<12 hex digits of its text>.js`')
+    expect(said).toContain('`reportError`')
+    const [file] = fitPage('<body><script>one(1)</script><script>two(2)</script></body>', 'index.html').files
+    expect(file?.path).toMatch(/^inline\.[0-9a-f]{12}\.js$/)
+    expect(file?.text).toContain('catch (error) {\n  reportError(error)\n}')
   })
 })
 

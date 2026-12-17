@@ -23,7 +23,7 @@ describe('a page of the dev server', () => {
     expect(first.text()).toBe(fitted.text)
     const names = sources(first.text())
     expect([...names].sort()).toEqual(fitted.files.map((file) => file.path).sort())
-    expect(names.map((name) => /\.(early|inline)\./.exec(name)?.[1])).toEqual(['early', 'inline', 'inline'])
+    expect(names.map((name) => /(?:^|[./])(early|inline)\./.exec(name)?.[1])).toEqual(['early', 'inline', 'inline'])
     for (const file of fitted.files) {
       const got = await ask(proxy.port, `/${file.path}`, { headers: { accept: '*/*' } })
       expect(got.status).toBe(200)

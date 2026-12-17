@@ -83,7 +83,7 @@ describe('the static adapter starts', () => {
     expect((await fetch(`${upstream}/no-such-file.js`)).status).toBe(404)
     expect((await fetch(`${upstream}/index.html`, { method: 'POST' })).status).toBe(405)
 
-    const moved = /src="\.\/(index\.inline\.[0-9a-f]{12}\.js)"/.exec(page)?.[1] ?? 'none'
+    const moved = /src="\.\/(inline\.[0-9a-f]{12}\.js)"/.exec(page)?.[1] ?? 'none'
     expect(await text(`/${moved}`), 'what fitting the page moved into a file is answered').toContain('document.body.dataset.ready = \'yes\'')
   })
 
@@ -94,7 +94,7 @@ describe('the static adapter starts', () => {
     const served = join(project.stateDir, 'start')
     expect(existsSync(join(served, 'index.html'))).toBe(true)
     expect(existsSync(join(served, 'orivon-start'))).toBe(false)
-    expect(readdirSync(served).some((name) => name.includes('.inline.'))).toBe(false)
+    expect(readdirSync(served).some((name) => name.startsWith('inline.'))).toBe(false)
     const events = await eventsOf(upstream)
     expect(events.type).toBe('text/event-stream')
     expect(await events.next()).toMatch(/^data: \S+$/)

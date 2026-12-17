@@ -85,7 +85,7 @@ describe('a page given the identity script', () => {
     const written = PAGE.replace('  <script src="renderer.js">', '  <script>window.early = process.versions.electron</script>\n  <script src="renderer.js">')
     const fitted = fitPage(identifyPage(written, 'index.html', SCRIPT, '44.9.3'), 'index.html', visitorOptions({ mode: 'page' })).text
     const scripts = [...fitted.matchAll(/<script\b[^>]*>/g)].map((found) => found[0])
-    expect(scripts.map((script) => /src="([^"]*)"/.exec(script)?.[1]?.replace(/\.[0-9a-f]{12}\.js$/, '.<hash>.js'))).toEqual(['orivon-gate/core.js', 'orivon-gate/gate.js', SCRIPT, './index.inline.<hash>.js', 'renderer.js'])
+    expect(scripts.map((script) => /src="([^"]*)"/.exec(script)?.[1]?.replace(/\.[0-9a-f]{12}\.js$/, '.<hash>.js'))).toEqual(['orivon-gate/core.js', 'orivon-gate/gate.js', SCRIPT, './inline.<hash>.js', 'renderer.js'])
     expect(fitted).toContain(tag(SCRIPT))
   })
 })

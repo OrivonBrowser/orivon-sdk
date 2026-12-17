@@ -33,6 +33,10 @@ The early file is told of each element a script adds or removes for as long as t
 
 A project with no `build` is fitted by nothing: `check` says each inline script and each `on...=` attribute as a problem ([site-checking.md](site-checking.md#a-script-that-will-not-run)).
 
+### Scripts that run one after another
+
+A browser waits for each `<script src>` in turn, so `build` puts the classic scripts of a page that run one after another into one file. A script goes in when it only runs expressions (no top-level `function`, `let`, `const`, `var` or `class`, no `"use strict"`), reads nothing of where it stands (`document.currentScript`, `document.write`, `document.scripts`, a search for a `script` element) and, unless it is the first, has no attribute but `async`, `defer`, `integrity`, `nonce` and a classic `type`. Between two of a run stand whitespace, comments and scripts with `async`, `defer` or `type="module"`; a script that loads before the next, a style sheet, an element, text or a block of data ends the run, and a module is a file of its own. Each script stands in a block of its own, and one that throws is reported with `reportError` and does not stop the next. The file is `inline.<12 hex digits of its text>.js`, so the pages of a folder that hold the same scripts share it.
+
 ## What `build` leaves, and says
 
 Each of these stays as written and will not run. `build`, `dev` and `check` say it with its line, as a warning unless marked; the last column is what the warning says to do.

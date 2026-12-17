@@ -1,7 +1,7 @@
 // fitPage and the scripts that nothing moves and the policy of a registered site refuses: the text of a script of an inline `<svg>`, a script with text inside a `<template>`,
 // and a script whose address is a `data:` address. Each is said once, as a warning at the line of its start tag, and the page is left exactly as it was.
 import { describe, expect, it } from 'vitest'
-import { fitPage } from '../src/bundle/page.ts'
+import { fitPage, isInlineFile } from '../src/bundle/page.ts'
 import { readPage } from '../src/bundle/page-read.ts'
 import { hint, warning } from '../src/findings.ts'
 import type { Finding } from '../src/findings.ts'
@@ -182,7 +182,7 @@ describe('the three kinds together, and an ordinary script and handler beside th
 
   it('moves the script and the handler into their files as it always did, and says each of the three once, in the order the page writes them', () => {
     const fitted = fitPage(PAGE, 'index.html')
-    const inline = fitted.files.find((file) => file.path.includes('.inline.'))
+    const inline = fitted.files.find((file) => isInlineFile(file.path))
     const early = fitted.files.find((file) => file.path.includes('.early.'))
     expect(fitted.files).toHaveLength(2)
     expect(inline?.text).toBe('d()')

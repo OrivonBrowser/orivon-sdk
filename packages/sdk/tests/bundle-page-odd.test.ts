@@ -10,7 +10,7 @@ import { hint, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
 import { FIXTURES } from './support.ts'
 
-const scriptName = (text: string): string => `index.inline.${createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)}.js`
+const scriptName = (text: string): string => `inline.${createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)}.js`
 const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
 /** The marker an element gets that held this one row. */
 const marked = (event: string, code: string): string => `onorivon="${markerOf([{ event, window: false, code }])}"`
@@ -46,7 +46,7 @@ describe('the shape of the file', () => {
   it('reads upper-case tags and attribute names, and writes the tag it found as it found it', () => {
     const fitted = fitPage('<HTML><HEAD></HEAD><BODY><SCRIPT TYPE="MODULE" ASYNC>a()</SCRIPT><IMG SRC=x ONERROR="e()"></BODY></HTML>', 'index.html')
     const early = fitted.files.find((file) => file.path.includes('.early.'))
-    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'early'])
+    expect(fitted.files.map((file) => file.path.replace(/\.[0-9a-f]{12}\.js$/, ''))).toEqual(['inline', 'index.early'])
     expect(fitted.text).toBe(`<HTML><HEAD>${LINK}<script src="./${early?.path ?? ''}"></script></HEAD><BODY><SCRIPT TYPE="MODULE" ASYNC src="./${scriptName('a()')}"></SCRIPT><IMG SRC=x ${marked('error', 'e()')}></BODY></HTML>`)
   })
 
@@ -70,7 +70,7 @@ describe('the shape of the file', () => {
     expect(fitPage('<img onerror="e()"src=x>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=x onorivon="[0-9a-f]{16}">$/)
     expect(fitPage('<img src=a\n  onerror="e()"\n  alt=b\n>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><img src=a\n  alt=b onorivon="[0-9a-f]{16}"\n>$/)
     expect(fitPage('<p\nonclick="a()"\n>x</p>', 'index.html').text).toMatch(/^<link[^>]*><script src="[^"]*"><\/script><p onorivon="[0-9a-f]{16}"\n>x<\/p>/)
-    expect(fitPage('<script\n  async\n  nonce="x"\n>run()</script>', 'index.html').text).toMatch(/^<script src="\.\/index\.inline\.[0-9a-f]{12}\.js"\n><\/script><link/)
+    expect(fitPage('<script\n  async\n  nonce="x"\n>run()</script>', 'index.html').text).toMatch(/^<script src="\.\/inline\.[0-9a-f]{12}\.js"\n><\/script><link/)
   })
 
   it('does not trip on a document with no html, head or body, nor on text that is not a page, and a second pass leaves it', () => {
@@ -102,7 +102,7 @@ describe('a second pass', () => {
   })
 
   it('is the same bytes on every run, whatever the order the scripts were found in', () => {
-    const page = '<script>b()</script><script>a()</script><script>b()</script>'
+    const page = '<script>b()</script><p>1</p><script>a()</script><p>2</p><script>b()</script>'
     expect(fitPage(page, 'index.html')).toEqual(fitPage(page, 'index.html'))
     expect(fitPage(page, 'index.html').files.map((file) => file.text)).toEqual(['b()', 'a()'])
   })

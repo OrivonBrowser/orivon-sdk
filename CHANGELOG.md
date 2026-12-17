@@ -728,6 +728,20 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` and `start` put the classic inline scripts of a page that run one after another into one file, where each was a file of its own, and name the file by its text
+  alone (`inline.<12 hex>.js`) where the name began with the page's (`index.inline.<12 hex>.js`), so the pages of a folder that hold the same scripts share it. A browser
+  waits for each `<script src>` in turn, and a page of Next.js writes a dozen small scripts for its data. A script goes into the file of a run when it only runs
+  expressions (no top-level `function`, `let`, `const`, `var` or `class`, no `"use strict"`), reads nothing of where it stands (`document.currentScript`,
+  `document.write`, `document.scripts`, a search for a `script` element; a word inside a string is no read) and, unless it is the first of its run, has no attribute but
+  `async`, `defer`, `integrity`, `nonce`, `language` and a classic `type`. Between two scripts of a run stand only whitespace, comments and scripts that a page does not
+  place in order (`async`, `defer`, `type="module"`); a script that loads before the next, a style sheet, any other element, text, a block of data or an import map ends
+  the run, and a module is always a file of its own. Each script stands in a block of its own in the file, and one that throws is reported with `reportError` and does
+  not stop the next, as it would not in a file of its own. The text of the file must compile as one script, or its scripts stay apart. The first example of the Web3sites
+  page, built for Next.js 16.5.1, went from 42 files and 822,892 bytes to 25 files and 816,730 bytes: its three pages held 19 inline scripts, which are two files, one of
+  them shared by `404` and `_not-found`; the committed Next export of the tests, three pages in three folders, from 9 inline files to 6. The frozen CIDs of `web3site-next`
+  and `web3site-next-js` moved, and the bundle hash of every site that moves an inline script. `check` reads the new name as the SDK's own address, and `isInlineFile`
+  tells it. `docs/site-policy.md` has the rule, and `docs/site-frameworks.md` no longer says that the scripts of a Next.js page are files of their own.
+
 - The problem `build` and `start` print when a SvelteKit, Nuxt or Astro config lacks the plugin line names the module as the code writes it (`imports 'node:http'` for
   `import http from 'node:http'`, `'http'` for `from 'http'`, `'electron'` for Electron's own), where it named every Node module without its `node:` prefix. The module
   is read from the file at the place detection found it, and the problem names the first import of the project's own code, where it named the first use.

@@ -190,7 +190,7 @@ describe('start for a project whose own command is its dev server', () => {
     const run = await started(root)
     const page = await text(run.base, '/')
     expect(scripts(page).slice(0, 3)).toEqual([WAIT_SCRIPT, 'orivon-gate/core.js', 'orivon-gate/gate.js'])
-    expect(scripts(page)[3], 'the script of the page, moved into a file, behind the tags').toMatch(/^\.\/index\.inline\.[0-9a-f]{12}\.js$/)
+    expect(scripts(page)[3], 'the script of the page, moved into a file, behind the tags').toMatch(/^\.\/inline\.[0-9a-f]{12}\.js$/)
     const { before } = await gateRuns(run.base, page)
     expect(before.world.log.filter((entry) => entry === 'write')).toHaveLength(1)
 

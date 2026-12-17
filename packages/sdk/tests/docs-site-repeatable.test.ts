@@ -63,7 +63,7 @@ describe('site-repeatable-builds.md, the line and the three ways of comparing', 
     expect(words.hashLine('sha256:x', 5, 661)).toBe('Bundle sha256:x · 5 files · 661 bytes')
     const root = builtCopy()
     expect(await bundleOf(root)).toMatch(HASH)
-    expect(treeOf(root, 'dist').filter((path) => /^dist\/index\.inline\.[0-9a-f]{12}\.js$/.test(path))).toHaveLength(1)
+    expect(treeOf(root, 'dist').filter((path) => /^dist\/inline\.[0-9a-f]{12}\.js$/.test(path))).toHaveLength(1)
     expect(text).toContain('compare each pair, the framework\'s folder first: `build` makes the script files named by their content, the asset list, `.well-known/orivon-ddoc.json` and `build.json` from it, and they move only after it.')
   })
 
@@ -87,9 +87,9 @@ describe('site-repeatable-builds.md, the line and the three ways of comparing', 
   it('has a build that writes a clock print another line each time, and the file `build` names by its content move with it: a consequence, not a cause', async () => {
     const root = project("' + process.hrtime.bigint() + '")
     const first = await bundleOf(root)
-    const named = treeOf(root, 'dist').filter((path) => path.includes('index.inline.'))
+    const named = treeOf(root, 'dist').filter((path) => path.includes('inline.'))
     expect(await bundleOf(root)).not.toBe(first)
-    expect(treeOf(root, 'dist').filter((path) => path.includes('index.inline.')), 'the file named by its content').not.toEqual(named)
+    expect(treeOf(root, 'dist').filter((path) => path.includes('inline.')), 'the file named by its content').not.toEqual(named)
     const text = await read(PAGE)
     expect(text).toContain('A project with no framework printed one line at every build, so `build` writes no time and no machine path of its own.')
     expect(await read('docs/cli-site.md')).toContain('no time and no machine path')

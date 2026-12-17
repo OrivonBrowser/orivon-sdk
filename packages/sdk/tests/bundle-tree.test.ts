@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, sym
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { markerOf } from '../src/bundle/page-handlers.ts'
+import { runText } from '../src/bundle/page-run.ts'
 import { fitTree } from '../src/bundle/tree.ts'
 import { hint, problem, warning } from '../src/findings.ts'
 import * as words from '../src/words.ts'
@@ -11,7 +12,8 @@ import { temporary } from './bundle-support.ts'
 import { FIXTURES } from './support.ts'
 
 const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)
-const named = (stem: string, kind: string, text: string): string => `${stem}.${kind}.${digest(text)}.js`
+/** The name a file of moved scripts gets: `inline` and twelve hex digits of its text. */
+const named = (text: string): string => `inline.${digest(text)}.js`
 
 /** A new folder holding a copy of the committed tree `name`. */
 function copyOf (name: string): string {
@@ -62,34 +64,38 @@ describe('nested pages with inline scripts, as a Next export writes them', () =>
   const pages = ['about/index.html', 'docs/guide/index.html', 'index.html']
   // The export names its own scripts from the root (`/_next/...`), so a page in any folder is given the link, and the files that hold its moved scripts, from the root too.
   const hrefs: Record<string, string> = { 'index.html': '/.well-known/orivon.json', 'about/index.html': '/.well-known/orivon.json', 'docs/guide/index.html': '/.well-known/orivon.json' }
-  const inline = ['self.__next_f=self.__next_f||[]', 'self.__next_f.push([1,"0:[\\"$\\",\\"main\\",null,{}]\\n"])', 'self.__next_f.push([1,"done"])']
+  /** The first two scripts of a page run one after another, which is one file; the third stands behind a block of data, which is a file of its own. */
+  const start = ['self.__next_f=self.__next_f||[]', 'self.__next_f.push([1,"0:[\\"$\\",\\"main\\",null,{}]\\n"])']
+  const last = 'self.__next_f.push([1,"done"])'
+  const made = [runText(start), last]
 
-  it('moves each script that runs into a file of its page folder, in the same place, and leaves the JSON block', () => {
+  it('moves its scripts into files of its page folder, those that run in order into one, in the places they were, and leaves the JSON block', () => {
     const root = copyOf('next-export')
     const before = snapshot(root)
     const fitted = fitTree(root)
     expect(fitted.findings).toEqual([])
     expect(fitted.pages).toEqual(pages)
     const folderOf = (page: string): string => page.slice(0, page.length - 'index.html'.length)
-    expect(fitted.files).toEqual(pages.flatMap((page) => inline.map((text) => `${folderOf(page)}${named('index', 'inline', text)}`)))
+    expect(fitted.files).toEqual(pages.flatMap((page) => made.map((text) => `${folderOf(page)}${named(text)}`)))
     for (const page of pages) {
       const text = read(root, page)
       const original = before[page] ?? ''
       expect(scriptTags(text)).toEqual([
         '<script src="/_next/static/chunks/webpack.js" async="">',
         '<script src="/_next/static/chunks/main.js" async="">',
-        `<script src="/${folderOf(page)}${named('index', 'inline', inline[0] ?? '')}">`,
-        `<script src="/${folderOf(page)}${named('index', 'inline', inline[1] ?? '')}">`,
+        `<script src="/${folderOf(page)}${named(made[0] ?? '')}">`,
         '<script src="/_next/static/chunks/page.js" defer="">',
         '<script id="__NEXT_DATA__" type="application/json">',
-        `<script src="/${folderOf(page)}${named('index', 'inline', inline[2] ?? '')}">`
+        `<script src="/${folderOf(page)}${named(last)}">`
       ])
       expect(text).toContain('<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{}},"page":"/"}</script>')
       expect(text).toContain(`<link rel="orivon-manifest" href="${hrefs[page] ?? ''}"></head>`)
-      let expected = original.replace('</head>', `<link rel="orivon-manifest" href="${hrefs[page] ?? ''}"></head>`)
-      for (const script of inline) expected = expected.replace(`<script>${script}</script>`, `<script src="/${folderOf(page)}${named('index', 'inline', script)}"></script>`)
+      const expected = original.replace('</head>', `<link rel="orivon-manifest" href="${hrefs[page] ?? ''}"></head>`)
+        .replace(`<script>${start[0] ?? ''}</script>`, `<script src="/${folderOf(page)}${named(made[0] ?? '')}"></script>`)
+        .replace(`<script>${start[1] ?? ''}</script>`, '')
+        .replace(`<script>${last}</script>`, `<script src="/${folderOf(page)}${named(last)}"></script>`)
       expect(text).toBe(expected)
-      for (const [index, script] of inline.entries()) expect(read(root, `${folderOf(page)}${named('index', 'inline', script)}`), `${page} ${String(index)}`).toBe(script)
+      for (const [index, script] of made.entries()) expect(read(root, `${folderOf(page)}${named(script)}`), `${page} ${String(index)}`).toBe(script)
     }
     expect(readFileSync(join(root, '_next/static/chunks/main.js'), 'utf8')).toBe(before['_next/static/chunks/main.js'])
   })
@@ -101,8 +107,18 @@ describe('nested pages with inline scripts, as a Next export writes them', () =>
     expect(fitTree(root)).toEqual({ findings: [], pages: [], files: [], attributeFiles: 0 })
     expect(snapshot(root)).toEqual(once)
     const other = copyOf('next-export')
-    expect(fitTree(other).files).toHaveLength(9)
+    expect(fitTree(other).files).toHaveLength(6)
     expect(snapshot(other)).toEqual(once)
+  })
+
+  it('writes one file for the pages of a folder that hold the same scripts, as a Next export writes its 404 beside its other pages', () => {
+    const root = copyOf('next-export')
+    writeFileSync(join(root, '404.html'), read(root, 'index.html'))
+    writeFileSync(join(root, 'about.html'), read(root, 'index.html'))
+    const fitted = fitTree(root)
+    expect(fitted.pages).toEqual(['404.html', 'about.html', 'about/index.html', 'docs/guide/index.html', 'index.html'])
+    expect(fitted.files.filter((path) => !path.includes('/'))).toEqual(made.map((text) => named(text)))
+    for (const page of ['404.html', 'about.html', 'index.html']) expect(read(root, page)).toContain(`<script src="/${named(made[0] ?? '')}"></script>`)
   })
 })
 
@@ -112,11 +128,11 @@ describe('a <base href="/">', () => {
     const fitted = fitTree(root)
     expect(fitted.findings).toEqual([])
     expect(fitted.pages).toEqual(['docs/page.html', 'index.html'])
-    expect(fitted.files).toEqual([named('page', 'inline', 'window.docsPage = true'), named('index', 'inline', 'window.rootPage = true')])
-    expect(read(root, named('page', 'inline', 'window.docsPage = true'))).toBe('window.docsPage = true')
-    expect(read(root, 'docs/page.html')).toContain(`<script src="/${named('page', 'inline', 'window.docsPage = true')}"></script>`)
+    expect(fitted.files).toEqual([named('window.docsPage = true'), named('window.rootPage = true')])
+    expect(read(root, named('window.docsPage = true'))).toBe('window.docsPage = true')
+    expect(read(root, 'docs/page.html')).toContain(`<script src="/${named('window.docsPage = true')}"></script>`)
     expect(read(root, 'docs/page.html')).toContain('<title>Docs page</title>\n<link rel="orivon-manifest" href="/.well-known/orivon.json">\n</head>')
-    expect(existsSync(join(root, 'docs', named('page', 'inline', 'window.docsPage = true')))).toBe(false)
+    expect(existsSync(join(root, 'docs', named('window.docsPage = true')))).toBe(false)
   })
 })
 
@@ -125,9 +141,9 @@ describe('an inline module that imports a sibling', () => {
     const root = copyOf('inline-module')
     const text = "\nimport { run } from './sibling.js'\nrun()\n"
     const fitted = fitTree(root)
-    expect(fitted.files).toEqual([named('index', 'inline', text)])
-    expect(read(root, named('index', 'inline', text))).toBe(text)
-    expect(read(root, 'index.html')).toContain(`<script type="module" src="./${named('index', 'inline', text)}"></script>`)
+    expect(fitted.files).toEqual([named(text)])
+    expect(read(root, named(text))).toBe(text)
+    expect(read(root, 'index.html')).toContain(`<script type="module" src="./${named(text)}"></script>`)
     expect(existsSync(join(root, 'sibling.js'))).toBe(true)
   })
 })
@@ -183,7 +199,7 @@ describe('which files are pages', () => {
     expect(fitted.pages).toEqual(['B.HTML', 'a.htm'])
     expect(read(root, 'c.html.txt')).toBe('<script>c()</script>')
     expect(read(root, '.hidden/e.html')).toBe('<script>e()</script>')
-    expect(fitted.files).toEqual([named('B', 'inline', 'b()'), named('a', 'inline', 'a()')])
+    expect(fitted.files).toEqual([named('b()'), named('a()')])
   })
 
   it('leaves a page that is not UTF-8 as it was written and says so', () => {
@@ -198,7 +214,7 @@ describe('which files are pages', () => {
 })
 
 describe('a name that a file with other content holds', () => {
-  const taken = named('index', 'inline', 'self.__next_f=self.__next_f||[]')
+  const taken = named('self.__next_f.push([1,"done"])')
 
   it('is a problem and nothing is written or overwritten, whatever else the site holds', () => {
     const root = copyOf('next-export')
@@ -219,10 +235,10 @@ describe('a name that a file with other content holds', () => {
 
   it('is no problem when the file holds the very content, and that file is not counted as written', () => {
     const root = copyOf('next-export')
-    writeFileSync(join(root, taken), 'self.__next_f=self.__next_f||[]')
+    writeFileSync(join(root, taken), 'self.__next_f.push([1,"done"])')
     const fitted = fitTree(root)
     expect(fitted.findings).toEqual([])
-    expect(fitted.files).toHaveLength(8)
+    expect(fitted.files).toHaveLength(5)
     expect(fitted.pages).toHaveLength(3)
   })
 })

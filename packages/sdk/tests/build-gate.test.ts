@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { readPage } from '../src/bundle/page-read.ts'
+import { runText } from '../src/bundle/page-run.ts'
 import { VISITOR_FILES, visitorBytes } from '../src/bundle/visitor.ts'
 import * as words from '../src/words.ts'
 import { loadPage } from '../../site/tests/gate-dom.ts'
@@ -14,9 +15,9 @@ import { BUILT, ENV, built, handBuilt, pagesBuilt, pagesCopy, projectText, snaps
 vi.setConfig({ testTimeout: 60_000 })
 
 /** What the project of three pages makes with the visitor page: the bundle hash moves when a file of `@orivon/site`'s gate/ does, or the form or the place of what `build` writes into a page (its tags, its link to the manifest, the files that hold a moved script) does, on purpose. */
-const PAGES_BUNDLE_LINE = 'Bundle sha256:85e3c6b7adff789f916117582b899a1e021bf3a712ade5503f32e37e92874f4a · 16 files · 73102 bytes'
+const PAGES_BUNDLE_LINE = 'Bundle sha256:315926eb7a05f6d6bde16f2f9cd8d500cdc82c332eda9c6bbb3c56fbf2ba68b7 · 15 files · 73050 bytes'
 /** The committed project with one page, with the gate off, as it was before the visitor page: its hash must not move. */
-const BEFORE_LINE = 'Bundle sha256:6fa643e7d7368a3b5545e3467fa83c0a96dfbb40a5866ff53681b93858ecebb6 · 5 files · 661 bytes'
+const BEFORE_LINE = 'Bundle sha256:98d1f84d877d214c1cc83edbf93045a0f128023b4ea2b18136e7e7e82a96711a · 5 files · 649 bytes'
 const VISITOR_LINE = 'Visitor page on 3 pages (mode page): a browser that is not Orivon is told what this site needs'
 const NOSCRIPT = visitorBytes('noscript.html').toString('utf8')
 const PAGE_PATHS = ['index.html', 'docs/guide/index.html', 'docs/page.html']
@@ -43,7 +44,7 @@ describe('build, with the visitor page on every page', () => {
     const index = readPageOf(root, 'index.html')
     expect(index).toContain(`  <title>Pages</title>\n  ${link('')}\n  ${tags('')}\n  <link rel="stylesheet" href="./assets/app.css">\n`)
     expect(readPageOf(root, 'docs/guide/index.html')).toContain(`  <title>Guide</title>\n  ${link('../../')}\n  ${tags('../../')}\n  <link rel="stylesheet" href="../../assets/app.css">\n`)
-    expect(readPageOf(root, 'docs/page.html')).toContain(`<base href="/">\n<title>Docs page</title>\n${link('/')}\n${tags('/')}\n<script src="/page.inline.`)
+    expect(readPageOf(root, 'docs/page.html')).toContain(`<base href="/">\n<title>Docs page</title>\n${link('/')}\n${tags('/')}\n<script src="/inline.`)
     for (const path of PAGE_PATHS) expect((readPageOf(root, path).match(/orivon-gate\/gate\.js/g) ?? []).length, path).toBe(1)
   })
 
@@ -58,7 +59,7 @@ describe('build, with the visitor page on every page', () => {
     const placed = (path: string, before: string, up: string, indent: string): string => readPageOf(off, path).replace(`${indent}${link(up)}\n</head>`, '</head>').replace(`${indent}${before}`, `${indent}${link(up)}\n${indent}${tags(up)}\n${indent}${before}`).replace('<body>', `<body>${NOSCRIPT}`)
     expect(readPageOf(root, 'index.html')).toBe(placed('index.html', '<link rel="stylesheet"', '', '  '))
     expect(readPageOf(root, 'docs/guide/index.html')).toBe(placed('docs/guide/index.html', '<link rel="stylesheet"', '../../', '  '))
-    expect(readPageOf(root, 'docs/page.html')).toBe(placed('docs/page.html', '<script src="/page.inline.', '/', ''))
+    expect(readPageOf(root, 'docs/page.html')).toBe(placed('docs/page.html', '<script src="/inline.', '/', ''))
     expect(snapshotOf(join(root, 'dist/assets'))).toEqual(snapshotOf(join(off, 'dist/assets')))
   })
 
@@ -79,7 +80,7 @@ describe('build, with the visitor page on every page', () => {
     const guide = readPageOf(root, 'docs/guide/index.html')
     const sources = [...guide.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1] as string)
     expect(sources.slice(0, 2)).toEqual(['../../orivon-gate/core.js', '../../orivon-gate/gate.js'])
-    expect(sources.slice(2).map((source) => readFileSync(join(root, 'dist/docs/guide', source), 'utf8'))).toEqual(['window.guide = 1', 'window.guide += 1'])
+    expect(sources.slice(2).map((source) => readFileSync(join(root, 'dist/docs/guide', source), 'utf8'))).toEqual([runText(['window.guide = 1', 'window.guide += 1'])])
     const index = readPageOf(root, 'index.html')
     const ordered = [...index.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1] as string)
     expect(ordered.slice(0, 2)).toEqual(['orivon-gate/core.js', 'orivon-gate/gate.js'])
@@ -91,7 +92,7 @@ describe('build, with the visitor page on every page', () => {
     expect(out).toEqual([
       words.buildRunning('node make-site.mjs'),
       words.buildCopied('build', 'dist', 5),
-      words.buildPrepared(3, 5, 0),
+      words.buildPrepared(3, 4, 0),
       VISITOR_LINE,
       PAGES_BUNDLE_LINE
     ])

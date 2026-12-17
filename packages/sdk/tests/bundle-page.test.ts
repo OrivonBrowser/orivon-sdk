@@ -9,8 +9,8 @@ import * as words from '../src/words.ts'
 import { StandPage, written } from './page-stand-page.ts'
 
 const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)
-/** The name a script file gets: the page's name, `inline`, and twelve hex digits of the script's text. */
-const scriptName = (stem: string, text: string): string => `${stem}.inline.${digest(text)}.js`
+/** The name a script file gets: `inline` and twelve hex digits of its text. */
+const scriptName = (text: string): string => `inline.${digest(text)}.js`
 const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
 const tag = (name: string): string => `<script src="./${name}"></script>`
 
@@ -98,33 +98,34 @@ describe('inline scripts that run', () => {
     const first = 'self.a = 1'
     const second = '\n  self.b = [1, 2]\n'
     const fitted = fitPage(`<head></head><body><script>${first}</script><p>x</p><script>${second}</script></body>`, 'docs/index.html')
-    expect(fitted.text).toBe(`<head>${LINK.replace('href="', 'href="../')}</head><body><script src="./${scriptName('index', first)}"></script><p>x</p><script src="./${scriptName('index', second)}"></script></body>`)
-    expect(fitted.files).toEqual([{ path: `docs/${scriptName('index', first)}`, text: first }, { path: `docs/${scriptName('index', second)}`, text: second }])
+    expect(fitted.text).toBe(`<head>${LINK.replace('href="', 'href="../')}</head><body><script src="./${scriptName(first)}"></script><p>x</p><script src="./${scriptName(second)}"></script></body>`)
+    expect(fitted.files).toEqual([{ path: `docs/${scriptName(first)}`, text: first }, { path: `docs/${scriptName(second)}`, text: second }])
     expect(fitted.findings).toEqual([])
   })
 
-  it('takes its name from the page, so about.html and about.htm give about.inline', () => {
-    expect(fitPage('<script>x()</script>', 'a/about.html').files.map((file) => file.path)).toEqual([`a/${scriptName('about', 'x()')}`])
-    expect(fitPage('<script>x()</script>', 'about.htm').files.map((file) => file.path)).toEqual([scriptName('about', 'x()')])
+  it('takes its name from its text and its folder, whatever the page is called', () => {
+    expect(fitPage('<script>x()</script>', 'a/about.html').files.map((file) => file.path)).toEqual([`a/${scriptName('x()')}`])
+    expect(fitPage('<script>x()</script>', 'about.htm').files.map((file) => file.path)).toEqual([scriptName('x()')])
+    expect(fitPage('<script>x()</script>', 'index.html').files.map((file) => file.path)).toEqual([scriptName('x()')])
   })
 
   it('gives equal scripts one file and the same name on every pass', () => {
     const page = '<script>same()</script><p>x</p><script>same()</script>'
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.files).toEqual([{ path: scriptName('index', 'same()'), text: 'same()' }])
-    expect(fitted.text.match(/src="\.\/index\.inline\.[0-9a-f]{12}\.js"/g)).toHaveLength(2)
+    expect(fitted.files).toEqual([{ path: scriptName('same()'), text: 'same()' }])
+    expect(fitted.text.match(/src="\.\/inline\.[0-9a-f]{12}\.js"/g)).toHaveLength(2)
     expect(fitPage(page, 'index.html')).toEqual(fitted)
   })
 
   it('drops async, defer, integrity and nonce from a classic script and keeps every other attribute as written', () => {
     const fitted = fitPage('<script id="x" async defer nonce="n" integrity="sha384-x" data-k=v>c()</script>', 'index.html')
-    expect(fitted.text).toBe(`<script id="x" data-k=v src="./${scriptName('index', 'c()')}"></script>${LINK}`)
-    expect(fitPage('<script ASYNC = "" DEFER=defer>c()</script>', 'index.html').text).toBe(`<script src="./${scriptName('index', 'c()')}"></script>${LINK}`)
+    expect(fitted.text).toBe(`<script id="x" data-k=v src="./${scriptName('c()')}"></script>${LINK}`)
+    expect(fitPage('<script ASYNC = "" DEFER=defer>c()</script>', 'index.html').text).toBe(`<script src="./${scriptName('c()')}"></script>${LINK}`)
   })
 
   it('keeps async on a module script, and its type as written', () => {
-    expect(fitPage('<script type="module" async nonce=n>m()</script>', 'index.html').text).toBe(`<script type="module" async src="./${scriptName('index', 'm()')}"></script>${LINK}`)
-    expect(fitPage('<script TYPE="Text/JavaScript" language="x">j()</script>', 'index.html').text).toBe(`<script TYPE="Text/JavaScript" language="x" src="./${scriptName('index', 'j()')}"></script>${LINK}`)
+    expect(fitPage('<script type="module" async nonce=n>m()</script>', 'index.html').text).toBe(`<script type="module" async src="./${scriptName('m()')}"></script>${LINK}`)
+    expect(fitPage('<script TYPE="Text/JavaScript" language="x">j()</script>', 'index.html').text).toBe(`<script TYPE="Text/JavaScript" language="x" src="./${scriptName('j()')}"></script>${LINK}`)
   })
 
   it.each([
@@ -145,20 +146,20 @@ describe('inline scripts that run', () => {
   })
 
   it('keeps the order of the scripts of a page: the same tags in the same places, no async or defer added', () => {
-    const page = '<script src="a.js"></script><script>one()</script><script src="b.js" defer></script><script>two()</script><script src="c.js" async></script>'
+    const page = '<script src="a.js"></script><script>one()</script><script src="b.js"></script><script>two()</script><script src="c.js" async></script>'
     const fitted = fitPage(page, 'index.html')
-    expect(fitted.text).toBe(`<script src="a.js"></script><script src="./${scriptName('index', 'one()')}"></script><script src="b.js" defer></script><script src="./${scriptName('index', 'two()')}"></script><script src="c.js" async></script>${LINK}`)
+    expect(fitted.text).toBe(`<script src="a.js"></script><script src="./${scriptName('one()')}"></script><script src="b.js"></script><script src="./${scriptName('two()')}"></script><script src="c.js" async></script>${LINK}`)
   })
 
   it('puts the file where the <base> of the page resolves, and a script ahead of the base where the page does', () => {
     const fitted = fitPage('<script>before()</script><base href="/"><script>after()</script>', 'a/b/page.html', { form: 'root' })
-    expect(fitted.text).toBe(`<script src="/a/b/${scriptName('page', 'before()')}"></script><base href="/"><script src="/${scriptName('page', 'after()')}"></script>${LINK.replace('href="', 'href="/')}`)
-    expect(fitted.files.map((file) => file.path)).toEqual([`a/b/${scriptName('page', 'before()')}`, scriptName('page', 'after()')])
+    expect(fitted.text).toBe(`<script src="/a/b/${scriptName('before()')}"></script><base href="/"><script src="/${scriptName('after()')}"></script>${LINK.replace('href="', 'href="/')}`)
+    expect(fitted.files.map((file) => file.path)).toEqual([`a/b/${scriptName('before()')}`, scriptName('after()')])
   })
 
   it('puts the file of a module beside what its relative imports name', () => {
     const module = "import { run } from './sibling.js'\nrun()\n"
-    expect(fitPage(`<script type="module">${module}</script>`, 'app/index.html').files).toEqual([{ path: `app/${scriptName('index', module)}`, text: module }])
+    expect(fitPage(`<script type="module">${module}</script>`, 'app/index.html').files).toEqual([{ path: `app/${scriptName(module)}`, text: module }])
   })
 
   it('names what a script reads that a file answers otherwise', () => {
@@ -494,8 +495,8 @@ count(); return false
 
   it('keep the handler of a script element beside the move of its text', () => {
     const fitted = fitPage('<script onerror="bad()">run()</script>', 'index.html')
-    expect(fitted.files.map((file) => file.path.split('.')[1])).toEqual(['inline', 'early'])
-    expect(fitted.text).toBe(`${tag(fitted.files[1]?.path ?? '')}<script src="./${scriptName('index', 'run()')}" onorivon="${markerFor(['error', 'bad()'])}"></script>${LINK}`)
+    expect(fitted.files.map((file) => file.path.replace(/\.[0-9a-f]{12}\.js$/, ''))).toEqual(['inline', 'index.early'])
+    expect(fitted.text).toBe(`${tag(fitted.files[1]?.path ?? '')}<script src="./${scriptName('run()')}" onorivon="${markerFor(['error', 'bad()'])}"></script>${LINK}`)
   })
 
   it('stand where the head ends, whether the page has a </body>, and where the <base> resolves', () => {
@@ -506,11 +507,11 @@ count(); return false
 
 describe('a <meta> policy', () => {
   const policy = (content: string, quote = '"'): string => `<head><meta http-equiv="Content-Security-Policy" content=${quote}${content}${quote}></head><body><script>a()</script></body>`
-  const moved = (path: string): string => `<script src="./${scriptName(path, 'a()')}"></script>`
+  const moved = (): string => `<script src="./${scriptName('a()')}"></script>`
 
   it("gets 'self' in its script-src when the files the scripts became would be refused, and a hint", () => {
     const fitted = fitPage(`\n${policy("script-src 'sha256-AB='; object-src 'none'")}`, 'index.html')
-    expect(fitted.text).toBe(`\n<head><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-AB='; object-src 'none'">${LINK}</head><body>${moved('index')}</body>`)
+    expect(fitted.text).toBe(`\n<head><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-AB='; object-src 'none'">${LINK}</head><body>${moved()}</body>`)
     expect(fitted.findings).toEqual([hint('index.html', words.pageMetaPolicyPatched(2))])
     expect(fitPage(policy("default-src 'none'; SCRIPT-SRC 'unsafe-inline'"), 'index.html').text).toContain(`content="default-src 'none'; SCRIPT-SRC 'self' 'unsafe-inline'"`)
     expect(fitPage(policy('script-src &#39;sha256-AB=&#39;', "'"), 'index.html').text).toContain("content='script-src &#39;self&#39; &#39;sha256-AB=&#39;'")

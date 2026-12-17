@@ -30,7 +30,8 @@ describe('the files that hold rows', () => {
     writeFileSync(join(root, 'var rows = [.html'), page)
     const fitted = fitTree(root)
     expect(fitted.findings.filter((finding) => finding.level === 'problem')).toEqual([])
-    expect(fitted.files.map(kindOf).sort()).toEqual(['early', 'early', 'inline', 'inline'])
+    // The two pages hold the same script, which is one file.
+    expect(fitted.files.map(kindOf).sort()).toEqual(['early', 'early', 'inline'])
     expect(fitted.attributeFiles).toBe(2)
   })
 })

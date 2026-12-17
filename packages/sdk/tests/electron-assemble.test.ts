@@ -127,7 +127,7 @@ describe('the Electron stage of a build', () => {
     expect(config.identity).toEqual({ electron: '41.2.0', chrome: '', identify: false })
     expect(config.mainDirname).toBe(`${APP_PATH}/dist`)
     expect(read(rawDir, 'windows/worker.html')).toContain(`<script src="../${made.boot ?? ''}"></script>`)
-    expect(filesIn(rawDir).some((file) => /^windows\/worker\.inline\.[0-9a-f]{12}\.js$/.test(file))).toBe(true)
+    expect(filesIn(rawDir).some((file) => /^windows\/inline\.[0-9a-f]{12}\.js$/.test(file))).toBe(true)
   })
 
   it('names no script for a process where the app lists none, and warns where the shim has none for an app that does', async () => {
@@ -214,7 +214,7 @@ describe('the Electron stage of a build', () => {
     writeFileSync(join(taken, 'index.html'), inline)
     const first = await assemblePort({ project, rawDir: taken, bundle: recordingBundler(), shim: bootShim() })
     expect(first.problems).toEqual([])
-    const moved = filesIn(taken).find((file) => /^index\.inline\.[0-9a-f]{12}\.js$/.test(file)) ?? 'none'
+    const moved = filesIn(taken).find((file) => /^inline\.[0-9a-f]{12}\.js$/.test(file)) ?? 'none'
     const other = rawOf(project)
     writeFileSync(join(other, 'index.html'), inline)
     mkdirSync(join(other, 'orivon-electron'), { recursive: true })

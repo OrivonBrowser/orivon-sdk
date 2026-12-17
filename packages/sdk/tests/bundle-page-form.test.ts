@@ -2,7 +2,7 @@
 // the address the site is served at, for a page whose own scripts are all written that way (its style sheets where it has no script), and relative
 // to the page, for every other page. `bundle-page-table.test.ts` holds the whole rule, row by row.
 import { describe, expect, it } from 'vitest'
-import { fitPage } from '../src/bundle/page.ts'
+import { fitPage, isInlineFile } from '../src/bundle/page.ts'
 import { beginsAtRoot, kindOfAddress } from '../src/bundle/page-head.ts'
 import { carriesVisitor, visitorOptions } from '../src/bundle/visitor.ts'
 import { problem } from '../src/findings.ts'
@@ -144,7 +144,7 @@ describe('a page made to carry the tags, in either form', () => {
 })
 
 describe('the files put beside a page, which hold its moved inline scripts and its early file', () => {
-  const MOVED = /src="([^"]*\.(?:inline|early)\.[0-9a-f]{12}\.js)"/g
+  const MOVED = /src="([^"]*(?:inline|\.early)\.[0-9a-f]{12}\.js)"/g
   const withCode = (head: string): string => `${head}<script>go()</script>`
   const fitted = (head: string, path: string, body = '<div id="app"></div>'): { srcs: string[], files: string[], text: string } => {
     const text = page(withCode(head)).replace('<div id="app"></div>', body)
@@ -156,10 +156,10 @@ describe('the files put beside a page, which hold its moved inline scripts and i
     const root = fitted('<script type="module" src="/assets/a.js"></script>', 'inbox/index.html')
     expect(root.files).toHaveLength(1)
     expect(root.srcs).toEqual([`/${root.files[0] as string}`])
-    expect(root.files[0]).toMatch(/^inbox\/index\.inline\.[0-9a-f]{12}\.js$/)
+    expect(root.files[0]).toMatch(/^inbox\/inline\.[0-9a-f]{12}\.js$/)
     const relative = fitted('<script type="module" src="./assets/a.js"></script>', 'inbox/index.html')
     expect(relative.srcs).toEqual([`./${(relative.files[0] as string).slice('inbox/'.length)}`])
-    expect(fitted('<p>x</p>', 'index.html').srcs).toEqual([expect.stringMatching(/^\.\/index\.inline\./)])
+    expect(fitted('<p>x</p>', 'index.html').srcs).toEqual([expect.stringMatching(/^\.\/inline\./)])
   })
 
   it('are named from the root for the early file of an element\'s handler too, with each folder of the page escaped as an address is', () => {
@@ -172,7 +172,7 @@ describe('the files put beside a page, which hold its moved inline scripts and i
 
   it('are named from the root for the early file of an image\'s handler too, the same way', () => {
     const result = fitted('<link rel="stylesheet" href="/a.css">', 'my docs/a#b/page.html', '<img src="a.png" onerror="go()">')
-    expect(result.files.map((file) => file.split('.')[1])).toEqual(['inline', 'early'])
+    expect(result.files.map((file) => (isInlineFile(file) ? 'inline' : 'early'))).toEqual(['inline', 'early'])
     expect(result.srcs).toHaveLength(2)
     for (const file of result.files) expect(result.srcs, file).toContain(`/${file.replace('my docs/a#b/', 'my%20docs/a%23b/')}`)
   })
@@ -181,7 +181,7 @@ describe('the files put beside a page, which hold its moved inline scripts and i
     const result = fitted('<base href="/docs/"><script type="module" src="/a.js"></script>', 'docs/guide/page.html')
     expect(result.srcs).toHaveLength(1)
     expect(result.files).toEqual([`docs/${result.srcs[0]?.split('/').pop() as string}`])
-    expect(result.srcs[0]).toMatch(/^\/docs\/page\.inline\.[0-9a-f]{12}\.js$/)
+    expect(result.srcs[0]).toMatch(/^\/docs\/inline\.[0-9a-f]{12}\.js$/)
   })
 
   it('leave a page unchanged when it is fitted again, in either form: the moved file is already an external script', () => {
@@ -194,7 +194,7 @@ describe('the files put beside a page, which hold its moved inline scripts and i
 
   it('stay beside the page, relative, where the caller asks for the relative form, as the dev proxy does at the address of the file', () => {
     const text = fitPage(page(withCode('<script type="module" src="/assets/a.js"></script>')), 'inbox/index.html', { form: 'relative' }).text
-    expect(text).toMatch(/<script src="\.\/index\.inline\.[0-9a-f]{12}\.js">/)
+    expect(text).toMatch(/<script src="\.\/inline\.[0-9a-f]{12}\.js">/)
   })
 })
 

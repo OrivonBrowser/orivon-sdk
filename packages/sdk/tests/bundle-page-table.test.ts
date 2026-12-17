@@ -22,7 +22,7 @@ describe('the form of the addresses build writes, by what the page itself loads'
     const fitted = fitPage(pageOf(row), path, OPTIONS)
     const tag = /<script src="([^"]*orivon-gate\/core\.js)">/.exec(fitted.text)?.[1] as string
     const link = /<link rel="orivon-manifest" href="([^"]+)"/.exec(fitted.text)?.[1] as string
-    const moved = /<script[^>]* src="([^"]*\.inline\.[0-9a-f]{12}\.js)"/.exec(fitted.text)?.[1]
+    const moved = /<script[^>]* src="([^"]*inline\.[0-9a-f]{12}\.js)"/.exec(fitted.text)?.[1]
     expect(tag).toBe(form === 'root' ? `/${GATE}` : `${up}${GATE}`)
     expect(link).toBe(form === 'root' ? '/.well-known/orivon.json' : `${up}.well-known/orivon.json`)
     if (moved !== undefined) expect(moved.startsWith(form === 'root' ? '/' : './'), moved).toBe(true)
@@ -63,7 +63,7 @@ describe('the review\'s probes of the form', () => {
 
   it('writes the moved file of a page with no file of its own where its inline code was: beside the page, and from the root under a root <base>', () => {
     const single = '<!doctype html><html><head><title>app</title><style>body{margin:0}</style><script type="module">window.app = 1</script></head><body></body></html>'
-    expect(fitPage(single, 'index.html', OPTIONS).text).toMatch(/<script type="module" src="\.\/index\.inline\.[0-9a-f]{12}\.js">/)
-    expect(fitPage(single.replace('<head>', '<head><base href="/">'), 'index.html', OPTIONS).text).toMatch(/<script type="module" src="\/index\.inline\.[0-9a-f]{12}\.js">/)
+    expect(fitPage(single, 'index.html', OPTIONS).text).toMatch(/<script type="module" src="\.\/inline\.[0-9a-f]{12}\.js">/)
+    expect(fitPage(single.replace('<head>', '<head><base href="/">'), 'index.html', OPTIONS).text).toMatch(/<script type="module" src="\/inline\.[0-9a-f]{12}\.js">/)
   })
 })

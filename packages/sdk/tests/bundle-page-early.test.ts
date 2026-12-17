@@ -68,7 +68,7 @@ describe('the tag of the early file', () => {
 
   it('stands ahead of a script the build moves out of the page too, which is the page\'s own', () => {
     const fitted = fitPage('<head><title>t</title><script>var x = 1</script></head><body><button onclick="go()">b</button></body>', 'index.html')
-    expect(fitted.text).toMatch(new RegExp(`^<head><title>t</title>${tag(nameOf(fitted)).replace(/[.]/g, '\\.')}<script src="\\./index\\.inline\\.[0-9a-f]{12}\\.js"></script>`))
+    expect(fitted.text).toMatch(new RegExp(`^<head><title>t</title>${tag(nameOf(fitted)).replace(/[.]/g, '\\.')}<script src="\\./inline\\.[0-9a-f]{12}\\.js"></script>`))
   })
 
   it('is not put ahead of what runs nothing: a block of data, an import map, a script in a <template>, or a script of the body, so a head with none of the page\'s scripts ends with it', () => {
@@ -234,7 +234,7 @@ describe('the tag of the early file', () => {
 
   it('marks the file as one that holds rows, which a count of a build\'s attribute files reads', () => {
     const fitted = fitPage('<body><img src="a.png" onerror="one()"><script>var x = 1</script></body>', 'index.html')
-    expect(fitted.files.map((file) => [file.path.split('.')[1], file.rows])).toEqual([['inline', undefined], ['early', true]])
+    expect(fitted.files.map((file) => [isInlineFile(file.path) ? 'inline' : 'early', file.rows])).toEqual([['inline', undefined], ['early', true]])
   })
 })
 
@@ -306,7 +306,9 @@ describe('a page fitted again', () => {
 
 describe('the files a page is fitted into', () => {
   it.each([
-    ['index.inline.0123456789ab.js', true],
+    ['inline.0123456789ab.js', true],
+    ['docs/inline.0123456789ab.js', true],
+    ['index.inline.0123456789ab.js', false],
     ['index.early.0123456789ab.js', true],
     ['a b/caf%C3%A9.early.0123456789ab.js', true],
     ['docs/page.handlers.0123456789ab.js', false],
@@ -319,13 +321,15 @@ describe('the files a page is fitted into', () => {
   })
 
   it.each([
-    ['index.inline.0123456789ab.js', true],
+    ['inline.0123456789ab.js', true],
+    ['docs/guide/inline.0123456789ab.js', true],
     ['index.early.0123456789ab.js', false],
+    ['index.inline.0123456789ab.js', false],
     ['notes.inline.html', false],
     ['notes.inline.early.0123456789ab.js', false],
-    ['notes.inline.inline.0123456789ab.js', true],
-    ['notes.early.inline.0123456789ab.js', true],
-    ['index.inline.0123456789a.js', false]
+    ['notes.early.inline.0123456789ab.js', false],
+    ['inline.0123456789a.js', false],
+    ['inline.0123456789ab.mjs', false]
   ])('are told apart as moved inline scripts by isInlineFile: %s is %s', (path, inline) => {
     expect(isInlineFile(path)).toBe(inline)
   })
