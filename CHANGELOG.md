@@ -730,11 +730,10 @@ All notable changes to this repository are recorded here. The format follows
   with or without `crossorigin`, while `webSecurity: false` would run it and open the window to every file. `main.cjs` now registers `app` as a standard,
   secure scheme before the app is ready, answers it from `dist/` alone (a path that leaves `dist/`, a file that is not there and a folder answer 404, and
   the page itself is at `app://dist/index.html`), and loads that address with web security on; a link to another site still goes to the person's browser, and
-  the app's own scheme counts as inside. In Orivon the two `protocol` calls do nothing. It also makes `app.getPath('userData')` the working folder, made when
-  it is not there, before the window opens, so `writeFile('note.txt', text)` lands there and no longer in the folder the app was started from (where
+  the app's own scheme counts as inside. In Orivon the two `protocol` calls do nothing. It also makes `app.getPath('userData')` the working folder, once the
+  app is ready and before the window opens, so `writeFile('note.txt', text)` lands there and no longer in the folder the app was started from (where
   Orivon puts it too, the site's private folder); the window's `process.cwd()` follows, as measured in Electron 44.9.3. In Orivon's page, which has no
-  `process.chdir`, nothing is done. Since `main.cjs` now uses `node:fs`, the `fs` row of the Permissions block of a project that has the shell names
-  `main.cjs`, where it named the `electron` block of `orivon.json`; the manifest declares the same permission. `docs/site-desktop.md` and the templates'
+  `process.chdir`, nothing is done. `docs/site-desktop.md` and the templates'
   README rows say so; the Web3sites page's note about `init --desktop` says it is for a React, Vue or Svelte Web3site (two new rows: that note, and the sentence that `note.txt` is in a folder of the site's own). The new
   `desktop-main.test.ts` runs the main file of each of the six templates against a stand-in for `electron`: the scheme is registered before the app is ready,
   the window loads it, a path outside `dist/` is refused, the working folder. A run in Electron itself is not part of the suite.
@@ -900,11 +899,18 @@ All notable changes to this repository are recorded here. The format follows
   of the page (`electron.start`) runs the build once, before anything else, only when a part is missing, and says what it reads from the
   project once it has. `init` says, where `package.json`'s `main` is not there and no config names its source, that the key takes the
   source or that file with the command that writes it as `electron.build`.
-- Every Electron app declares `fs`, the permission its start waits for. The script that starts the main process holds the page until the
-  Web3site may keep files in a private folder, so an app whose code asked for no file was built into a site that never started. Detection
-  now gives an Electron app the `fs` row and capability whatever its code asks for: at the line of its own code that asks for it where there
-  is one, and at the `electron` block of `orivon.json` where none does. With `detectPermissions` off and no `fs` in `capabilities`, `build`
-  and `start` stop with a problem that says what to add, where they used to warn and write the manifest.
+- An Electron app that lists files (`electron.files`) declares `fs`, the permission its start waits for. The script that starts the main process
+  writes those files into the Web3site's private folder first and holds the page until the Web3site may keep files there, so such an app whose code
+  asked for no file was built into a site that never started. Detection gives it the `fs` row and capability whatever its code asks for: at the line
+  of its own code that asks for it where there is one, and at the `electron` block of `orivon.json` where none does. With `detectPermissions` off and
+  no `fs` in `capabilities`, `build` and `start` stop with a problem that says what to add, where they used to warn and write the manifest.
+- The start of an Electron app waits for the Web3site's private folder only when the app needs it before its main file runs: when the build packed files
+  for it (`electron.files`), or its manifest declares `fs`. An app that lists no files and declares no `fs` starts as soon as the page has its process,
+  so it asks the person for no folder, and its own code that uses files is a row of its own, `fs`, as it is in any Web3site. Before, the boot held every
+  Electron app for `fs`, and detection declared `fs` for every one, so a Web3site made by `init --desktop` declared `fs` where its first example declared
+  only its server and its third nothing. Detection follows: where the capabilities leave out an `fs` that an app's code uses, `build` and `start`
+  warn as for any permission, and stop only for an app that lists files. The desktop shell writes no file-system call of its own, so a new
+  `init --desktop` project's manifest and Permissions block hold what its examples declare. `docs/site-desktop.md` says so.
 - An Electron app with a build of its own (`electron.build`) is read for what it needs once that build has run: under `build`, and under
   `start` once the app is made for the first time. The Permissions block, the support report and the manifest's capabilities then come from
   the scripts of the pages and the main process as that build wrote them, so a `build` in a folder where the app's own build has never run
