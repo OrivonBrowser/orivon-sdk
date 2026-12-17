@@ -692,7 +692,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "d99264a8bbadc584f6520494ba640eebfd6128a6",
+    "commit": "ed258951d1f2ddf9c44bb815813d7f84ac8f11ce",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -712,8 +712,8 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/frameworks.mdx": {
         "from": "docs/build/frameworks.mdx",
-        "upstream": "sha256:7dd993ca279fd41afa40e7e08d835ad1c96cdb411590a68d94f22816aef37aaa",
-        "here": "sha256:7dd993ca279fd41afa40e7e08d835ad1c96cdb411590a68d94f22816aef37aaa"
+        "upstream": "sha256:3cbd7c3b43c6da7c4b8adf69c669277564aa6a8106c6a0ae5bf4c5d138d544f3",
+        "here": "sha256:3cbd7c3b43c6da7c4b8adf69c669277564aa6a8106c6a0ae5bf4c5d138d544f3"
       },
       "packages/sdk/tests/synced-docs/docs/build/orivon-functions.mdx": {
         "from": "docs/build/orivon-functions.mdx",
@@ -732,8 +732,8 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/web3sites.mdx": {
         "from": "docs/build/web3sites.mdx",
-        "upstream": "sha256:6a9fde3234a57b036ed9f0d99f887ed65bac4b4ec7b97db57192c72f2d0bdd4d",
-        "here": "sha256:6a9fde3234a57b036ed9f0d99f887ed65bac4b4ec7b97db57192c72f2d0bdd4d"
+        "upstream": "sha256:e273fbcef650fdd3b7b1bf06cb538dd7dad9492f498cb5f3ec8df8aec8085156",
+        "here": "sha256:e273fbcef650fdd3b7b1bf06cb538dd7dad9492f498cb5f3ec8df8aec8085156"
       },
       "packages/sdk/tests/synced-docs/src/components/NodeSupport/data.js": {
         "from": "src/components/NodeSupport/data.js",
