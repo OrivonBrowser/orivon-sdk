@@ -771,8 +771,8 @@ All notable changes to this repository are recorded here. The format follows
   code imports a Node or Electron module and its commands are React Router's own, they read the config before they run the command and end with one problem that names the first such import as
   the code writes it, the config, the line where the plugin goes and the line to add (`put orivon() in the plugins of the config, before reactRouter()`). Before, `react-router build` ended 0
   and Vite wrote an empty module for the import (`const n = {}` in the built page, measured with React Router 8.5.5 and Vite 7.3.8), so the page broke where it used the import, and nothing said
-  why: the built script holds no marker the check after the build reads. With the line in `plugins`, in front of `reactRouter()` or behind it, the built page holds the shim's module. One row of
-  the conformance suite holds the Frameworks page's sentence about the plugin line for React Router too. 431 rows before, 432 after, none expected to fail.
+  why: the built script holds no marker the check after the build reads. With the line in `plugins`, in front of `reactRouter()` or behind it, the built page holds the shim's module. The row of
+  the conformance suite that holds the Frameworks page's sentence about the plugin line runs a React Router project too. 432 rows before and after, none expected to fail.
 - `withOrivon` sets `trailingSlash: true` where the configuration writes a static export and sets none, so Next.js exports each route as a folder with its `index.html`
   (`about/index.html`), which Orivon opens at `/about` and `/about/` and a static host at `/about/`. Next.js exports `about.html` by default, which Orivon opens at `/about.html`
   alone: a typed or reloaded `/about` showed the first page there, and a static host answered 404. A configuration that sets `trailingSlash` itself keeps it, and for `false`
