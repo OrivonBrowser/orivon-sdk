@@ -42,11 +42,11 @@ export async function detect (project: Project): Promise<Detection> {
   const [{ crawl }, { projectResolver }, { builtinRule }] = await Promise.all([import('./crawl.ts'), import('./resolve.ts'), import('./builtins.ts')])
   const electron = project.settings.electron
   const pages = electron === undefined ? {} : { nodePages: join(project.dir, layoutOf(electron).folder) }
-  const { uses, notes, computed, forks, unreadForks } = crawl(entries, { dir: project.dir, resolver: projectResolver(project.dir), builtins: builtinRule(shimOrNone()), cache: join(project.stateDir, CACHE_FOLDER), siteRoots: siteRoots(project), ...pages })
+  const { uses, notes, computed, forks, unreadForks, forkScripts } = crawl(entries, { dir: project.dir, resolver: projectResolver(project.dir), builtins: builtinRule(shimOrNone()), cache: join(project.stateDir, CACHE_FOLDER), siteRoots: siteRoots(project), ...pages })
   const found = permissionsOf(uses, { notes, declared: project.manifestSource.capabilities, forks })
   const unseen = [
     ...computed.map((place) => ({ kind: 'not-declared' as const, text: words.WARN_COMPUTED_MODULE, ...place })),
     ...unreadForks.map(({ file, line, path }) => ({ kind: 'not-declared' as const, text: words.warnForkScript(path), file, line }))
   ]
-  return withBootNeeds(project, { uses, ...found, warnings: [...found.warnings, ...unseen].sort(byPlace) })
+  return withBootNeeds(project, { uses, ...found, warnings: [...found.warnings, ...unseen].sort(byPlace), ...(forkScripts.length === 0 ? {} : { forks: forkScripts }) })
 }
