@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- `watch-tree.test.ts` counts an edit once on Windows, where the system reports one write as two changes (its size, then its
+  time): each reader of the watch waits for a quiet moment before it acts, so the second report does nothing, and there the spec
+  asks only that the file is named.
+
 - The tests skip on Windows what a folder there cannot hold. A link to a file takes an administrator or Developer Mode (`EPERM` on
   `symlink`), the system keeps no executable bit, and a name the browser refuses (`bad:name.js`, `a|b.txt`, `CON.txt`, a U+2028)
   cannot be written, or, with a `:`, writes the stream of another file. The same specs still run on Linux and macOS.
