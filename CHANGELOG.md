@@ -699,7 +699,8 @@ All notable changes to this repository are recorded here. The format follows
   `main.cjs`, where it named the `electron` block of `orivon.json`; the manifest declares the same permission. `docs/site-desktop.md` and the templates'
   README rows say so; the Web3sites page's note about `init --desktop` says it is for a React, Vue or Svelte Web3site (two new rows: that note, and the sentence that `note.txt` is in a folder of the site's own). The new
   `desktop-main.test.ts` runs the main file of each of the six templates against a stand-in for `electron`: the scheme is registered before the app is ready,
-  the window loads it, a path outside `dist/` is refused, the working folder. A run in Electron itself is not part of the suite. 408 rows before, 410 after, none expected to fail.
+  the window loads it, a path outside `dist/` is refused, the working folder. A run in Electron itself is not part of the suite.
+  The pages the suite reads are synced from the docs checkout again, with that note. 408 rows before, 410 after, none expected to fail.
 
 - A listen or a bind of port 0 is covered by any port or range the file's list holds, under `net.tcp.listen.local`, `net.tcp.listen.network`,
   `net.udp.bind.local` and `net.udp.bind.network`: the free range detection declares for it (`49152-65535`) is no longer added beside a list that writes a
@@ -1869,3 +1870,4 @@ All notable changes to this repository are recorded here. The format follows
   `readlinkSync`. It replaces the row that held the older sentence, so the count stays at 405 rows, none expected to fail. The page's `fetch()` of an address
   that `orivon.fetch` refuses has no row: what it does is the browser's, and no synced contract or table states it. Nothing under `src/` or `templates/` changed.
 - Synced the documentation pages the conformance tests read from the docs checkout at 201416389
+- Synced the documentation pages the conformance tests read from the docs checkout at d99264a8b
