@@ -119,18 +119,24 @@ describe('a script detection cannot read', () => {
 })
 
 describe('where a path that starts with a slash leads', () => {
-  const vite = (extra: Record<string, string>): Record<string, string> => ({
+  const vite = (extra: Record<string, string>, framework = 'vite'): Record<string, string> => ({
     ...siteFiles(''),
-    'orivon.json': '{ "framework": "vite" }\n',
+    'orivon.json': `{ "framework": "${framework}" }\n`,
     'index.html': '<!doctype html>\n<html><body><script type="module" src="/src/main.js"></script></body></html>\n',
     'src/main.js': `${FORK}fork('/child.js')\n`,
     ...extra
   })
 
-  it('is the public folder of a framework that has one, which the build copies into the site', async () => {
-    const found = await detect(projectOf(vite({ 'public/child.js': CHILD })))
+  it.each(['vite', 'react', 'vue', 'svelte'])('is the public folder of a %s project, which the build copies into the site', async (framework) => {
+    const found = await detect(projectOf(vite({ 'public/child.js': CHILD }, framework)))
     expect(found.rows.map((row) => `${row.permission} ${row.file}:${String(row.line)}`)).toEqual(['fs public/child.js:1'])
     expect(found.warnings).toEqual([])
+  })
+
+  it('is the static folder of a SvelteKit project, where the framework has one by another name', async () => {
+    const files = { ...vite({ 'static/child.js': CHILD }, 'sveltekit'), 'src/routes/+page.js': `${FORK}fork('/child.js')\n` }
+    const found = await detect(projectOf(files))
+    expect(found.rows.map((row) => `${row.permission} ${row.file}:${String(row.line)}`)).toEqual(['fs static/child.js:1'])
   })
 
   it('is not a file of the project outside it, which the build does not copy: the warning names where the file belongs', async () => {

@@ -8,6 +8,7 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { layoutOf } from '../electron/app.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
+import { VITE_FRAMEWORKS } from '../project.ts'
 import type { Project } from '../project.ts'
 import { entriesFrameworkOf, siteFolder } from './entries.ts'
 import type { ForkScript } from './fork-call.ts'
@@ -19,14 +20,19 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/i
 /** What the path of a fork leads to: the file, or what detection says it cannot read (from the project's folder; the path as written for an address, none for no path). */
 export type Located = { file: string } | { unread: string | null }
 
-/** The folders a site's own files are served from, which a path counted from the site's root leads into: none where the project says none. */
+/**
+ * The folders a site's own files are served from, which a path counted from the site's root leads into: the folder of an Electron
+ * app's pages, the public folder of the framework's row (Vite's for `react`, `vue` and `svelte`), and for a site that is files
+ * already the folder that holds them. None where the project says none.
+ */
 export function siteRoots (project: Project): string[] {
   const electron = project.settings.electron
-  if (electron !== undefined && project.settings.framework === undefined) return [join(project.dir, layoutOf(electron).folder)]
-  const framework = FRAMEWORKS.find((row) => row.id === entriesFrameworkOf(project))
-  if (framework?.publicDir !== undefined) return [join(project.dir, framework.publicDir)]
-  const site = framework?.build === undefined ? siteFolder(project) : undefined
-  return site === undefined ? [] : [site]
+  const roots = electron === undefined ? [] : [join(project.dir, layoutOf(electron).folder)]
+  const id = entriesFrameworkOf(project)
+  const row = FRAMEWORKS.find((one) => one.id === (id !== undefined && VITE_FRAMEWORKS.includes(id) ? 'vite' : id))
+  if (row?.publicDir !== undefined) return [...roots, join(project.dir, row.publicDir)]
+  const site = electron === undefined && row?.build === undefined ? siteFolder(project) : undefined
+  return site === undefined ? roots : [...roots, site]
 }
 
 function isFile (path: string): boolean {
