@@ -150,7 +150,7 @@ What it cannot see, you add in `orivon.json`, as for [any Web3site](./web3sites#
 The hosts a server answers with, such as the images and videos of a feed, are added there too, and may be a sub-domain wildcard: `*.example.com:443`.  
 In Orivon, a listen, a bind or a connect your permissions do not cover fails with Node's `EACCES` error, which names the key to add, and the port or the host it asked for.
 
-Every port declares `fs`: the main process starts only once the Web3site may keep files. Where no line of the app asks for it, the permissions `start` and `build` print show it at the `electron` block of `orivon.json`.
+A port that lists `files` declares `fs`: its files are written into the Web3site's private folder before the main process runs, so it starts only once the Web3site may keep files. Where no line of the app asks for it, the permissions `start` and `build` print show it at the `electron` block of `orivon.json`. Any other port declares `fs` where its own code uses files.
 
 FreeTube's thumbnails come from `i.ytimg.com` and its channel pictures from `yt3.ggpht.com`, hosts YouTube's answers name, so `build` cannot see them. Its `orivon.json` lists them, and detection adds the three its code writes: `www.youtube.com`, `api.github.com` and `api.invidious.io`:
 
