@@ -8,6 +8,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `build` and `start` of a SvelteKit, a Nuxt or an Astro project run by its own commands stop before the command runs, with one problem, when the project's own code
+  imports a Node or Electron module and its config does not use the plugin of `orivon-sdk/vite`: Vite writes an empty module for the import, `build` ended 0, and
+  the page broke where it used the import. The problem names the config (`vite.config`, `nuxt.config`, `astro.config`), the line where the plugin goes (the
+  `plugins` or the `vite` option, else the object the file exports) and the line to add, as the Next.js check does. The config is read as text, parsed and never
+  run: it imports `orivon` from `orivon-sdk/vite` (an import, a `require` or an `import()`, under any name) and calls it. A config that loads a file of the project
+  is not asked, nor is a run with `--no-run`. One fixture of each framework has the line and one has not.
+
 - `start` and `build` read the source of a Nuxt, an Astro and an Angular project for the permissions its code needs, as they read a Vite, a SvelteKit or a
   Next.js one, and the Permissions block names the file and line in each. Nuxt is read from every code file of its source folder (`app/`, the `srcDir` of
   `nuxt.config`, or the project folder when it has no `app/`), since Nuxt imports a component, a composable and a plugin by the folder it stands in, and not from

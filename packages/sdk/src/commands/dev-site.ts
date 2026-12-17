@@ -6,9 +6,12 @@
 // what the block is read from. The proxy changes each page through one hook: the adapter's own, or the one that tells a page that
 // imports `electron` that it runs in Electron (`electron/identity-script.ts`). A site whose code needs its permissions has each
 // page wait for them as its built page does: whether it waits is read from the project as it is now, and said in one line when an
-// edit changes it. It says the one address to open, and ends everything on Ctrl+C, or when the command's dev server ends.
+// edit changes it. A framework that runs its own Vite is stopped before its dev server starts when its config lacks the SDK's
+// plugin and the code imports a Node module (`plugin-line.ts`). It says the one address to open, and ends everything on Ctrl+C, or
+// when the command's dev server ends.
 import { failureFindings } from '../adapters/failure.ts'
 import { adapterFor } from '../adapters/index.ts'
+import { pluginLineMissing } from '../adapters/plugin-line.ts'
 import type { Adapter } from '../adapters/types.ts'
 import type { Parsed } from '../args.ts'
 import { sourceOf } from '../bundle/build-source.ts'
@@ -302,6 +305,12 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
   for (const line of siteReport(project.project, detected, { full: parsed.switches.has('full') })) io.out(line)
   for (const finding of source.findings) io.out(words.findingLine(finding))
   if (source.source === undefined) return 1
+  // A framework run by its own command is stopped before its command runs when its config lacks the plugin the code needs (`plugin-line.ts`).
+  const lacking = parsed.switches.has('no-run') ? undefined : await pluginLineMissing(project.project, detected)
+  if (lacking !== undefined) {
+    io.out(words.findingLine(lacking))
+    return 1
+  }
   const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }
   // A dev server started where another program answers moves to the next port, and the proxy would serve that program as the site.
   if (!parsed.switches.has('no-run') && (await accepts(new URL(dev.url), ending.signal)) !== undefined) {

@@ -24,3 +24,16 @@ export const buildBuiltinCalled = (name: string, bundler: PageBundler | undefine
 /** A bundler's empty stand-in for a built-in, `name` where the script says which. */
 export const buildBuiltinStandIn = (name: string | undefined, bundler: PageBundler | undefined): string =>
   `this page script holds ${bundler === undefined ? "a bundler's" : STAND_INS[bundler]} empty stand-in in place of ${name === undefined ? 'a Node module' : `'${name}'`}, where the shim's module would work: ${lineOf(bundler)}`
+
+/** A framework that runs its own Vite, whose configuration the SDK's plugin line is asked of. */
+export type PluginFramework = 'sveltekit' | 'nuxt' | 'astro'
+
+const LINE_OF_FRAMEWORK: Readonly<Record<PluginFramework, string>> = {
+  sveltekit: "import { orivon } from 'orivon-sdk/vite' and put orivon() in the plugins of the config, before sveltekit()",
+  nuxt: "import { orivon } from 'orivon-sdk/vite' and add vite: { plugins: [orivon()] } to the object defineNuxtConfig takes",
+  astro: "import { orivon } from 'orivon-sdk/vite' and add vite: { plugins: [orivon()] } to the object defineConfig takes"
+}
+
+/** Code at `place` imports the Node module `name`, in a project that runs its framework's own commands whose config lacks the plugin: nothing was run. */
+export const buildPluginLineMissing = (framework: PluginFramework, name: string, place: string): string =>
+  `${place} imports '${name}', a Node module no page has, and this config does not use the plugin that gives the page the shim's module in its place, so the built page would hold an empty stand-in and fail where the import is used; nothing was run: ${LINE_OF_FRAMEWORK[framework]}`

@@ -1,0 +1,1 @@
+{"framework": "sveltekit", "build": {"command": "npm run build", "output": "build"}, "start": {"command": "npm run dev", "url": "http://localhost:5173"}}

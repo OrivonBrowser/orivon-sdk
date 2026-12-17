@@ -1,0 +1,14 @@
+{
+  "name": "astro-notes",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "node build.mjs dist",
+    "dev": "node dev.mjs"
+  },
+  "dependencies": {
+    "astro": "7.5.2"
+  },
+  "devDependencies": {
+    "orivon-sdk": "0.1.0"
+  }
+}

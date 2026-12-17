@@ -425,6 +425,30 @@ describe('Other frameworks', () => {
     expect(run.text).toContain(words.findingLine({ level: 'problem', file: 'out/page.js', what: words.buildBuiltinImported('node:fs', undefined) }))
   })
 
+  holds(`${anything} when your own commands run Vite, as SvelteKit, Nuxt and Astro do, a config with no \`plugins: [orivon()]\` stops \`build\` and \`start\` before the commands run, naming the config, the line and the line to add; with the line they run`, async () => {
+    const FIXTURES = join(REPO_ROOT, 'packages/sdk/tests/fixtures/plugin-line')
+    const framework = { sveltekit: { config: 'vite.config.ts', output: 'build', line: 5 }, nuxt: { config: 'nuxt.config.ts', output: '.output/public', line: 1 }, astro: { config: 'astro.config.mjs', output: 'dist', line: 3 } }
+    for (const [name, one] of Object.entries(framework)) {
+      const project = (variant: string): string => {
+        const files = treeOf(join(FIXTURES, `${name}-${variant}`))
+        const settings = JSON.parse(files['orivon.json'] ?? '{}') as Record<string, unknown>
+        return writeFolder({ ...files, 'orivon.json': JSON.stringify({ ...settings, build: { command: 'node build.mjs', output: one.output }, start: { command: 'node dev.mjs', url: 'http://127.0.0.1:9' } }), 'build.mjs': `import { mkdirSync, writeFileSync } from 'node:fs'\nmkdirSync(${JSON.stringify(one.output)}, { recursive: true })\nwriteFileSync(${JSON.stringify(`${one.output}/index.html`)}, '<!doctype html><title>t</title>')\nwriteFileSync('ran.txt', 'ran')\n`, 'dev.mjs': "import { writeFileSync } from 'node:fs'\nwriteFileSync('ran.txt', 'ran')\n" })
+      }
+      const without = project('without')
+      for (const command of ['build', 'start']) {
+        const run = await runCli(without, [command], undefined, 60_000)
+        expect(run.code, `${name} ${command}: ${run.text}`).toBe(1)
+        expect(run.lines.find((line) => line.startsWith('problem '))?.startsWith(`problem ${one.config}:${String(one.line)}: `), `${name} ${command}: ${run.text}`).toBe(true)
+        expect(run.text, name).toContain("import { orivon } from 'orivon-sdk/vite'")
+        expect(existsSync(join(without, 'ran.txt')), `${name} ${command} ran the command`).toBe(false)
+      }
+      const built = project('with')
+      const run = await runCli(built, ['build'], undefined, 60_000)
+      expect(run.code, `${name}: ${run.text}`).toBe(0)
+      expect(existsSync(join(built, 'ran.txt')), `${name} built`).toBe(true)
+    }
+  }, 300_000)
+
   holds(`${anything} importing a Node or Electron module works with esbuild and orivon() from orivon-sdk/esbuild: the project's own build ships the page with the shim's modules in it`, withShim('aliases', async () => {
     const esbuild = pathToFileURL(join(REPO_ROOT, 'node_modules/esbuild-wasm/lib/main.js')).href
     const plugin = pathToFileURL(orivonSdkFile('./esbuild')).href
