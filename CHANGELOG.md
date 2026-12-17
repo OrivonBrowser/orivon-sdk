@@ -2002,6 +2002,12 @@ All notable changes to this repository are recorded here. The format follows
   `ProtocolReach`, the template `protocol` no longer writes `"net": []`, and `docs/types-and-codes.md` and `docs/getting-judged.md` drop
   what they said of it.
 
+### Fixed
+
+- The git checkouts the sync tests make read no configuration of the computer on Windows too: they named `os.devNull` (`\\.\nul`),
+  which Git for Windows cannot open, so `git init` ended with exit 128 in 97 tests; they name `/dev/null`, which git reads as an
+  empty file on every system.
+
 ### Synced from Orivon
 
 - Synced from Orivon at 389060ba5 (no release)

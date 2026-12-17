@@ -1,11 +1,11 @@
 // A throwaway git checkout standing in for Orivon's, for the sync tests.
 import { execFileSync } from 'node:child_process'
 import { appendFile, mkdir, writeFile } from 'node:fs/promises'
-import { devNull } from 'node:os'
 import { dirname, join } from 'node:path'
 import { makeTree } from '../fixture.ts'
 
-const ENV = { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_SYSTEM: devNull }
+/** No configuration but the commands' own: git reads `/dev/null` as an empty file on every system, where Git for Windows cannot open `os.devNull`. */
+const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' }
 
 export function git (cwd: string, ...args: string[]): string {
   const identity = ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false']
