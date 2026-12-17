@@ -5,6 +5,7 @@
 // `it.fails`: the run is green while it fails, and red the moment it starts passing, until its mark is changed to `holds`.
 // `ORIVON_DOCS_ROWS=live` runs every `fails` row as a plain test, to read why each one fails.
 import { spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { createConnection, createServer } from 'node:net'
@@ -18,6 +19,7 @@ import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { templatePlan } from '../src/commands/init-scaffold.ts'
 import { detect } from '../src/detect/index.ts'
 import type { Detection } from '../src/detect/types.ts'
+import { systemKiller, taskkillCommand } from '../src/dev/tree-end.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { loadProject } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
@@ -141,6 +143,19 @@ export function commandTable (): Promise<CommandLine> {
 const EXECUTABLE = join(REPO_ROOT, 'packages/sdk/bin/orivon-sdk.js')
 
 /** The lines the command line prints, standard output first, and its exit code. `until` ends the run (and kills it) at the first line it matches, and `limit` milliseconds end it in any case; `env` is added to this process's own. */
+/**
+ * Ends the run of `child` and what it started. Windows has no signal one process can send another: `kill` ends `child` at once,
+ * before it can end its dev server, so there the tree is ended with the system's `taskkill`, as `start` ends its own.
+ */
+function endRun (child: ChildProcess, signal: NodeJS.Signals): void {
+  if (process.platform !== 'win32' || child.pid === undefined) {
+    child.kill(signal)
+    return
+  }
+  const { file, args } = taskkillCommand(child.pid, process.env)
+  void systemKiller.run(file, args)
+}
+
 export function runCli (cwd: string, argv: readonly string[], until?: RegExp, limit = 20_000, env: NodeJS.ProcessEnv = {}): Promise<{ code: number | null, lines: string[], text: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [EXECUTABLE, ...argv], { cwd, env: { ...process.env, NO_COLOR: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -150,11 +165,11 @@ export function runCli (cwd: string, argv: readonly string[], until?: RegExp, li
       clearTimeout(timer)
       resolve({ code, lines: lines(), text })
     }
-    const timer = setTimeout(() => { child.kill('SIGKILL') }, limit)
+    const timer = setTimeout(() => { endRun(child, 'SIGKILL') }, limit)
     for (const stream of [child.stdout, child.stderr]) {
       stream.on('data', (chunk: Buffer) => {
         text += chunk.toString()
-        if (until !== undefined && lines().some((line) => until.test(line))) child.kill('SIGTERM')
+        if (until !== undefined && lines().some((line) => until.test(line))) endRun(child, 'SIGTERM')
       })
     }
     child.on('error', reject)
@@ -297,7 +312,7 @@ export async function whileServing<T> (files: Readonly<Record<string, string>>, 
     })
     return await task(port)
   } finally {
-    child.kill('SIGTERM')
+    endRun(child, 'SIGTERM')
   }
 }
 

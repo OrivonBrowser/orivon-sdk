@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- The conformance tests that run `start` end it with what it started on Windows: `kill` ends a process there at once, before
+  `start` can end its dev server, so the server outlived the test, kept the folder (`EPERM` when the suite removed it) and held
+  the output open (the ready line's row timed out after 60 s). There the run is ended with `taskkill /T`, as `start` ends its own.
+
 - The tests of `init` that install a new project run on Windows: the package manager they put on the PATH in place of npm, pnpm,
   yarn and bun was a POSIX shell script on a `:`-joined PATH, which Windows' shell cannot run (`'npm' is not recognized`, 37
   tests). `tests/stand-in.ts` writes it once as a Node script with a `.cmd` file and a shell script that start it, on a PATH joined
