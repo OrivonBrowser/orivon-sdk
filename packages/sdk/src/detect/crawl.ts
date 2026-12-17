@@ -15,6 +15,7 @@ import { fromKey, openCache } from './cache.ts'
 import type { DetectionCache, Kept } from './cache.ts'
 import { astroCode, isAstro } from './astro.ts'
 import type { Entry } from './entries.ts'
+import { locate } from './fork-file.ts'
 import { loadsIn } from './loads.ts'
 import type { Resolver, Side } from './resolve.ts'
 import { moduleOf, scanSource } from './scan.ts'
@@ -40,7 +41,16 @@ export interface CrawlOptions {
    * so a page entry inside it is read on Node's side. Left out, every page is read as a browser build takes it.
    */
   nodePages?: string
+  /**
+   * The folders a path that starts with `/` leads into on the site, absolute (`fork-file.ts`). With them, the crawl follows a script
+   * the page's own code starts with `child_process.fork` as it follows an import, and says the ones it cannot read; left out, it
+   * follows none.
+   */
+  siteRoots?: readonly string[]
 }
+
+/** A `fork` in the project's own code, from the project's folder. */
+export interface ForkPlace { file: string, line: number }
 
 export interface Crawled {
   /** Every use the files hold, by file, line and column. */
@@ -55,6 +65,10 @@ export interface Crawled {
   notes: ReadonlyMap<Use, UseNotes>
   /** Where the project's own code of main, the preload or a process loads a module by a name it computes as it runs. */
   computed: { file: string, line: number }[]
+  /** Each file only a forked script reaches, from the project folder, with the fork that starts the script (the one that starts the script it imports, for a file it imports). */
+  forks: ReadonlyMap<string, ForkPlace>
+  /** Each `fork` of the page's own code whose script cannot be read: its place, and the path from the project folder where there is one the code writes. */
+  unreadForks: (ForkPlace & { path: string | null })[]
 }
 
 /** What a file must end with to be read as code. */
@@ -67,8 +81,8 @@ const PAGE_WORDS = /\bfetch\s*\(|<webview|UserMedia|DisplayMedia|orivon|Orivon/
 export const sideOf = (role: Use['role']): Side => (role === 'page' ? 'browser' : 'node')
 const otherSide = (side: Side): Side => (side === 'browser' ? 'node' : 'browser')
 
-/** An entry with the side it is read on, which every file it loads is read on too. */
-type Walk = Entry & { side: Side }
+/** An entry with the side it is read on, which every file it loads is read on too, and the fork that started the script it is or is loaded by. */
+type Walk = Entry & { side: Side, fork?: ForkPlace }
 
 /** What the scanner reads of a file: its text, the name it is parsed under (whose extension says how), the uses its markup holds, and how its template reads a name. */
 interface Source { text: string, parseAs: string, markup: ScannedUse[], template?: TemplateNames }
@@ -112,6 +126,11 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
   /** The readings whose uses are given, by file. */
   const given = new Map<string, Set<FileScan>>()
   const computed = new Map<string, { file: string, line: number }>()
+  /** The scripts a fork starts, walked after every file the page reaches without one; the first walk of a file by a fork names it, a walk without one frees it. */
+  const forkQueue: Walk[] = []
+  const forkedFiles = new Map<string, ForkPlace>()
+  const reachedWithout = new Set<string>()
+  const unreadForks = new Map<string, ForkPlace & { path: string | null }>()
   const { nodePages } = options
   const bundledForNode = (file: string): boolean => nodePages !== undefined && (file === nodePages || file.startsWith(nodePages.endsWith(sep) ? nodePages : `${nodePages}${sep}`))
   const queue: Walk[] = entries.map((entry) => ({ ...entry, side: entry.role === 'page' && bundledForNode(entry.file) ? 'node' : sideOf(entry.role) }))
@@ -172,7 +191,8 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     return kept.scan
   }
 
-  for (let at = 0; at < queue.length; at += 1) {
+  for (let at = 0; at < queue.length || forkQueue.length > 0; at += 1) {
+    if (at === queue.length) queue.push(...forkQueue.splice(0))
     const entry = queue[at] as Walk
     const { side } = entry
     const key = `${entry.role}\0${side}\0${entry.file}`
@@ -182,6 +202,8 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     const scan = scanOf(entry, side)
     const file = shown(entry.file)
     files.add(file)
+    if (entry.fork === undefined) reachedWithout.add(file)
+    else if (!forkedFiles.has(file)) forkedFiles.set(file, entry.fork)
     const done = given.get(entry.file) ?? new Set<FileScan>()
     given.set(entry.file, done)
     if (!done.has(scan)) {
@@ -196,13 +218,23 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     if (entry.package === null && entry.role !== 'page') for (const { line } of scan.computed ?? []) computed.set(`${file}:${String(line)}`, { file, line })
     for (const found of scan.imports) {
       const resolved = resolver.resolve(found.specifier, entry.file, { side, inPackage: entry.package !== null, packages: withPackages })
-      if (resolved.kind === 'own') queue.push({ file: resolved.file, role: entry.role, package: null, side })
-      else if (resolved.kind === 'package' && resolved.file !== null && withPackages) queue.push({ file: resolved.file, role: entry.role, package: resolved.name, side })
+      const from = entry.fork === undefined ? {} : { fork: entry.fork }
+      if (resolved.kind === 'own') queue.push({ file: resolved.file, role: entry.role, package: null, side, ...from })
+      else if (resolved.kind === 'package' && resolved.file !== null && withPackages) queue.push({ file: resolved.file, role: entry.role, package: resolved.name, side, ...from })
+    }
+    if (options.siteRoots !== undefined && entry.package === null && entry.role === 'page') {
+      for (const fork of scan.forks ?? []) {
+        const place = { file, line: fork.line }
+        const found = locate(fork, entry.file, options.siteRoots, dir)
+        if ('file' in found) forkQueue.push({ file: found.file, role: entry.role, package: null, side, fork: place })
+        else unreadForks.set(`${file}:${String(fork.line)}`, { ...place, path: found.unread })
+      }
     }
   }
   cache.save()
   const order = (a: Use, b: Use): number => (a.file === b.file ? a.line - b.line || a.column - b.column : a.file < b.file ? -1 : 1)
   const named = (list: readonly string[]): string[] => [...new Set(list.map(shown))].sort()
   const places = [...computed.values()].sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1))
-  return { uses: uses.sort(order), files: [...files].sort(), read: named(cache.read), parsed: parsed.map(shown).sort(), notes, computed: places }
+  const forks = new Map([...forkedFiles].filter(([file]) => !reachedWithout.has(file)))
+  return { uses: uses.sort(order), files: [...files].sort(), read: named(cache.read), parsed: parsed.map(shown).sort(), notes, computed: places, forks, unreadForks: [...unreadForks.values()] }
 }

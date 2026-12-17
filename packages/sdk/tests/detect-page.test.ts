@@ -43,6 +43,7 @@ const CANNOT_SEE_TABLE = `
 | A server on a host read from a setting | Detection picks the narrower reach, this device only |
 | A \`<webview>\` that shows an address the person types in | The site is not in the code |
 | A set amount of disk space | A size is your decision |
+| \`child_process.fork\` of a script whose path the code builds as it runs, or whose file the project does not hold | The script cannot be read |
 `
 
 /** The rows of a markdown table, each a list of its cells. */
@@ -110,7 +111,8 @@ const WARNING_SITES: readonly { kind: DetectionWarning['kind'], main: string, fi
   { kind: 'built-address', main: "import net from 'node:net'\nconst host = ['irc', 'libera', 'chat'].join('.')\nnet.connect(6667, host)\n", line: 3 },
   { kind: 'network-reach', main: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080, process.env.HOST)\n", line: 2 },
   { kind: 'webview', main: "document.body.innerHTML = '<webview src=\"' + prompt('Which site?') + '\"></webview>'\n", line: 1 },
-  { kind: 'quota', main: "import fs from 'node:fs'\nfs.writeFileSync('library.bin', new Uint8Array(512 * 1024 * 1024))\n", line: 2 }
+  { kind: 'quota', main: "import fs from 'node:fs'\nfs.writeFileSync('library.bin', new Uint8Array(512 * 1024 * 1024))\n", line: 2 },
+  { kind: 'not-declared', main: "import { fork } from 'node:child_process'\nfork(prompt('Which script?'))\n", line: 2 }
 ]
 
 /** The words of each warning kind, as detection prints them. */
@@ -120,7 +122,8 @@ const WORDS: Readonly<Record<string, string>> = {
   'built-address': words.warnBuiltAddress('net.tcp.connect'),
   'network-reach': words.warnNetworkReach('net.tcp.listen', '8080'),
   webview: words.WARN_WEBVIEW,
-  quota: words.WARN_QUOTA
+  quota: words.WARN_QUOTA,
+  'not-declared': words.warnForkScript(null)
 }
 
 describe('the permission table of the Web3sites page', () => {
@@ -191,7 +194,7 @@ describe('the members of orivon the Orivon functions page names, and the page\'s
 
 describe('what the Web3sites page says detection cannot see', () => {
   it('is a warning kind for each row, in the table\'s order, whose words start with the reason the page gives', () => {
-    expect(WARNING_SITES.map((row) => row.kind)).toEqual(['host', 'port', 'built-address', 'network-reach', 'webview', 'quota'])
+    expect(WARNING_SITES.map((row) => row.kind)).toEqual(['host', 'port', 'built-address', 'network-reach', 'webview', 'quota', 'not-declared'])
     expect(CANNOT_SEE.length).toBe(WARNING_SITES.length)
     CANNOT_SEE.forEach((row, index) => {
       const reason = row[1] ?? ''

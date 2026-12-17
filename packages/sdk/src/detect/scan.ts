@@ -17,6 +17,8 @@ import { noteOf } from './args.ts'
 import type { ArgNote, NoteContext, UseNotes } from './args.ts'
 import { folded, inner, keyOf } from './fold.ts'
 import type { FoldContext } from './fold.ts'
+import { forkScript } from './fork-call.ts'
+import type { ScannedFork } from './fork-call.ts'
 import { chainKey, heldIn, isChain } from './held.ts'
 import type { Chain } from './held.ts'
 import { scopesOf } from './scope.ts'
@@ -44,6 +46,8 @@ export interface FileScan {
   imports: ScannedImport[]
   /** Where the file loads a module by a name it computes as it runs (`require(name)`, `import(\`./${part}.js\`)`); absent when it has none. */
   computed?: { line: number, column: number }[]
+  /** The scripts the file starts with `child_process.fork`, each with what the call writes of its path; absent when it starts none. */
+  forks?: ScannedFork[]
 }
 
 /** The bare names of built-ins that mean a package of the same name where the file stands, as a set answers. */
@@ -223,6 +227,7 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   const uses: ScannedUse[] = []
   const imports: ScannedImport[] = []
   const computed: { line: number, column: number }[] = []
+  const forks: ScannedFork[] = []
   const declared = new Map<ts.Node, Ref | null>()
   /** The first value assigned to a variable declared with none. */
   const assigned = new Map<ts.Node, ts.Expression>()
@@ -415,6 +420,7 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     if (use === undefined) return
     const call = callee.parent
     const scanned = record(use, (ts.isCallExpression(call) || ts.isNewExpression(call)) && call.expression === callee ? [...(call.arguments ?? [])] : [], place(at))
+    if (use.module === 'child_process' && use.member === 'fork' && ts.isCallExpression(call) && call.expression === callee) forks.push({ ...forkScript(call, fold), ...place(at) })
     if (ref?.origin === undefined || use.module !== 'dgram' || (use.member !== 'Socket.bind' && use.member !== 'Socket.send')) return
     const socket = sockets.get(ref.origin) ?? { sends: [], bound: false }
     sockets.set(ref.origin, socket)
@@ -468,5 +474,5 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   visit(tree)
   const byPlace = (a: { line: number, column: number }, b: { line: number, column: number }): number => a.line - b.line || a.column - b.column
   uses.push(...implicitBinds())
-  return { uses: uses.sort(byPlace), imports: imports.sort(byPlace), ...(computed.length === 0 ? {} : { computed: computed.sort(byPlace) }) }
+  return { uses: uses.sort(byPlace), imports: imports.sort(byPlace), ...(computed.length === 0 ? {} : { computed: computed.sort(byPlace) }), ...(forks.length === 0 ? {} : { forks: forks.sort(byPlace) }) }
 }

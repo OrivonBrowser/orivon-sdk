@@ -10,6 +10,7 @@ import { isUnwritten, merged } from './rule.ts'
 import type { Asked, NotesOf, PermissionRule } from './rule.ts'
 import { NET_RULES } from './rules-net.ts'
 import { PAGE_RULES } from './rules-page.ts'
+import type { ForkPlace } from './crawl.ts'
 import type { DetectionWarning, PermissionRow, Use } from './types.ts'
 
 export type { Detected, PermissionRule } from './rule.ts'
@@ -45,8 +46,12 @@ export function byPlace (a: { file: string, line: number, column?: number }, b: 
   return a.line - b.line || (a.column ?? 0) - (b.column ?? 0)
 }
 
-/** The project's own uses before the packages', each by place: the order uses are read in, so a row names the project's own line where there is one. */
-const ownFirst = (a: Use, b: Use): number => Number(!a.own) - Number(!b.own) || byPlace(a, b)
+/**
+ * The project's own uses before the packages', then the page's before a forked script's, each by place: the order uses are read in, so
+ * a row names the project's own line where there is one, and the page's where the page asks for it as well as a script it forks.
+ */
+const ownFirstOf = (forks: ReadonlyMap<string, ForkPlace>) => (a: Use, b: Use): number =>
+  Number(!a.own) - Number(!b.own) || Number(forks.has(a.file)) - Number(forks.has(b.file)) || byPlace(a, b)
 
 /** What makes a warning the same as one already given: its place, or for an address a package builds, the package. */
 const warningKey = (use: Use, kind: DetectionWarning['kind'], text: string): string =>
@@ -67,10 +72,14 @@ export interface PermissionsOptions {
   notes?: ReadonlyMap<Use, UseNotes>
   /** The capabilities orivon.json declares: a warning about one of them is left out. */
   declared?: unknown
+  /** The files only a forked script reaches, by the fork that starts each: a row first asked for in one says so. */
+  forks?: ReadonlyMap<string, ForkPlace>
 }
 
 /** The permission rows, the capabilities that declare them and the warnings, from `uses`: a row for each distinct value, where it is first used. */
 export function permissionsOf (uses: readonly Use[], options: PermissionsOptions = {}): { rows: PermissionRow[], capabilities: Capabilities, warnings: DetectionWarning[] } {
+  const forks = options.forks ?? new Map<string, ForkPlace>()
+  const ownFirst = ownFirstOf(forks)
   const ordered = [...uses].sort(ownFirst)
   const notes: NotesOf = (use) => options.notes?.get(use)
   const rows: PermissionRow[] = []
@@ -89,7 +98,9 @@ export function permissionsOf (uses: readonly Use[], options: PermissionsOptions
       const key = `${answer.permission}\0${answer.value ?? ''}`
       if (asked.has(key)) continue
       asked.set(key, answer)
-      rows.push({ permission: answer.permission, value: answer.value, reads: READS[answer.permission] ?? answer.permission, file: use.file, line: use.line })
+      const reads = READS[answer.permission] ?? answer.permission
+      const fork = forks.get(use.file)
+      rows.push({ permission: answer.permission, value: answer.value, reads: fork === undefined ? reads : words.readsForked(reads, fork.file, fork.line), file: use.file, line: use.line })
     }
     if (asked.size > 0) capabilities = merged(capabilities, rule.declare([...asked.values()]) as Record<string, unknown>)
   }
