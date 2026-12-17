@@ -692,7 +692,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "d6ccc00c63d1314f0578a5c65a89b8c122302a47",
+    "commit": "2e1cc26a623ea740affa78f380bbc9a657e0d00d",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
