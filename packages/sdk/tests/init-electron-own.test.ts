@@ -1,6 +1,7 @@
 // `init` in an Electron app reads the app's own files only: main and the files it imports are read once each, and no file of
 // a package main imports is read, by the SDK or by TypeScript's resolver. Every read of a file is recorded here.
 import { readFileSync } from 'node:fs'
+import { sep } from 'node:path'
 import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { main } from '../src/main.ts'
@@ -54,9 +55,11 @@ describe('init in an Electron app', () => {
     const out: string[] = []
     const io: Io = { cwd: root, env: { PATH: '/nonexistent' }, out: (line) => out.push(line), err: (line) => out.push(line) }
     expect(await main(['init'], io)).toBe(0)
-    const all = [...reads, ...typescriptReads.mock.calls.map((call) => String(call[0]))].filter((path) => path.startsWith(root))
+    // With `/` between folders: TypeScript names a file so on Windows too, where the SDK reads it by the system's own separator.
+    const slashed = (path: string): string => path.split(sep).join('/')
+    const all = [...reads, ...typescriptReads.mock.calls.map((call) => String(call[0]))].map(slashed).filter((path) => path.startsWith(slashed(root)))
     expect(all.filter((path) => path.includes('/node_modules/'))).toEqual([])
-    expect(all.filter((path) => path.endsWith('/main.js') || path.endsWith('/window.js')).sort()).toEqual([`${root}/main.js`, `${root}/window.js`])
+    expect(all.filter((path) => path.endsWith('/main.js') || path.endsWith('/window.js')).sort()).toEqual([`${slashed(root)}/main.js`, `${slashed(root)}/window.js`])
     expect(out.find((line) => line.startsWith('  main'))?.trim().split(/ {3,}/)).toEqual(['main', 'main.js', '1 ipcMain handler'])
     expect(JSON.parse(readFileSync(`${root}/orivon.json`, 'utf8'))).toEqual({ electron: { main: 'main.js', page: 'index.html' } })
   })

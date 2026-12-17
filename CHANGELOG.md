@@ -2004,6 +2004,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- The tests compare a path as Windows writes it. They compared a path the system or TypeScript gives, which joins folders with `\`
+  and with `/` there, against one written with `/` (the desktop main file, detection, the static build, init in an Electron app,
+  the SQLite engine of a process, a webpack alias, the type checks of the pages, the standards configs, `require.resolve` of the
+  package), and a path the sync resolves, which gains a drive there (`C:\x\orivon`).
+
 - The conformance tests that run `start` end it with what it started on Windows: `kill` ends a process there at once, before
   `start` can end its dev server, so the server outlived the test, kept the folder (`EPERM` when the suite removed it) and held
   the output open (the ready line's row timed out after 60 s). There the run is ended with `taskkill /T`, as `start` ends its own.

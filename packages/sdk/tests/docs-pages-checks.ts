@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { builtinModules, createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Fence, Page } from '../../../scripts/docs-page-extract.ts'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
@@ -81,8 +81,10 @@ export function scriptOf (file: string, text: string): string {
 
 type Typescript = typeof import('typescript')
 
-/** What the compiler says about `text` as the file `fileName`, which need not exist on disk, under `options`. */
-async function checkedAs (fileName: string, text: string, options: import('typescript').CompilerOptions): Promise<string[]> {
+/** What the compiler says about `text` as the file `file`, which need not exist on disk, under `options`. */
+async function checkedAs (file: string, text: string, options: import('typescript').CompilerOptions): Promise<string[]> {
+  // The compiler names every file with `/` between folders, on Windows too.
+  const fileName = file.split(sep).join('/')
   const ts: Typescript = (await import('typescript')).default
   const host = ts.createCompilerHost(options)
   const getSourceFile = host.getSourceFile.bind(host)
@@ -123,7 +125,8 @@ export async function compilerIssues (dir: string, file: string, text: string): 
  */
 export async function snippetIssues (code: string, options: { imported?: boolean } = {}): Promise<string[]> {
   const ts: Typescript = (await import('typescript')).default
-  const contracts = join(REPO_ROOT, 'packages/contracts/src/index.ts')
+  // With `/` between folders: a `\` in the string the import names would be an escape.
+  const contracts = join(REPO_ROOT, 'packages/contracts/src/index.ts').split(sep).join('/')
   const head = options.imported === true ? ['export {};'] : [`import type { Orivon } from '${contracts}';`, 'declare const orivon: Orivon;']
   const prelude = [
     ...head,

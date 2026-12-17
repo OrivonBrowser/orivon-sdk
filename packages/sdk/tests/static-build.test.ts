@@ -1,7 +1,7 @@
 // The static adapter's `build`: a folder of pages copied into the project's state folder, with each script that loads a Node
 // module, `electron` or calls `require()` bundled beside it and its tag pointed at the bundle, and every other byte as written.
 import { readFileSync, readdirSync, symlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { staticAdapter } from '../src/adapters/static.ts'
 import { pagesFolder } from '../src/adapters/static-pages.ts'
@@ -11,9 +11,9 @@ import { PAGES, contextOf, projectOf, read } from './own-bundler-support.ts'
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 
-/** Every file below `dir`, from it, sorted. */
+/** Every file below `dir`, from it with `/` between folders, sorted. */
 const filesIn = (dir: string): string[] =>
-  readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1)).sort()
+  readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1).split(sep).join('/')).sort()
 const unhashed = (path: string): string => path.replace(/\.[0-9a-f]{8}\.js$/, '.<hash>.js')
 
 describe('the static adapter builds', () => {

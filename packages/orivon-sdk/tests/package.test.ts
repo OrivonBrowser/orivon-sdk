@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as site from '@orivon/site'
 
@@ -123,7 +123,8 @@ describe('the specifiers, resolved by Node', () => {
     const resolved = node('--input-type=module', '-e', `console.log(import.meta.resolve('${specifier}'))`)
     expect(resolved.out.endsWith(`/orivon-sdk/${esm}`), resolved.out + resolved.err).toBe(true)
     const required = node('-e', `console.log(require.resolve('${specifier}'))`)
-    expect(required.out.endsWith(`/orivon-sdk/${cjs}`), required.out + required.err).toBe(true)
+    // `require.resolve` answers a path in the system's own separators, where `import.meta.resolve` answers a URL.
+    expect(required.out.split(sep).join('/').endsWith(`/orivon-sdk/${cjs}`), required.out + required.err).toBe(true)
   })
 
   it('sends electron to the same files under the browser and the node conditions, as the shim does by its own', () => {

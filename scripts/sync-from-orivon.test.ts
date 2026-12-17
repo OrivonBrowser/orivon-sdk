@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkDocsLinks } from './check-docs-links.ts'
@@ -660,7 +660,7 @@ describe('runSync: the documentation', () => {
   })
 
   it('reads --docs and --docs-commit, and refuses the commit with no checkout and either without its value', () => {
-    expect(parseArgs(['/x/orivon', '--docs', '/x/docs', '--docs-commit', 'abc1234'])).toEqual({ checkout: '/x/orivon', docs: '/x/docs', docsCommit: 'abc1234', dryRun: false, allowUnpublished: false })
+    expect(parseArgs(['/x/orivon', '--docs', '/x/docs', '--docs-commit', 'abc1234'])).toEqual({ checkout: resolve('/x/orivon'), docs: resolve('/x/docs'), docsCommit: 'abc1234', dryRun: false, allowUnpublished: false })
     expect(() => parseArgs(['/x', '--docs-commit', 'abc1234'])).toThrow(/--docs-commit needs --docs/)
     expect(() => parseArgs(['/x', '--docs'])).toThrow(/--docs needs a checkout of the documentation/)
     expect(() => parseArgs(['/x', '--docs', '/y', '--docs-commit'])).toThrow(/--docs-commit needs a sha/)
@@ -669,18 +669,18 @@ describe('runSync: the documentation', () => {
 
 describe('parseArgs', () => {
   it('reads the checkout, --commit and --dry-run', () => {
-    expect(parseArgs(['/x/orivon'])).toEqual({ checkout: '/x/orivon', dryRun: false, allowUnpublished: false })
-    expect(parseArgs(['/x/orivon', '--commit', 'abc1234', '--dry-run'])).toEqual({ checkout: '/x/orivon', commit: 'abc1234', dryRun: true, allowUnpublished: false })
+    expect(parseArgs(['/x/orivon'])).toEqual({ checkout: resolve('/x/orivon'), dryRun: false, allowUnpublished: false })
+    expect(parseArgs(['/x/orivon', '--commit', 'abc1234', '--dry-run'])).toEqual({ checkout: resolve('/x/orivon'), commit: 'abc1234', dryRun: true, allowUnpublished: false })
   })
 
   it('reads --allow-unpublished and --public-remote, and refuses the second without a name', () => {
-    expect(parseArgs(['/x/orivon', '--allow-unpublished', '--public-remote', 'upstream'])).toEqual({ checkout: '/x/orivon', dryRun: false, allowUnpublished: true, publicRemote: 'upstream' })
+    expect(parseArgs(['/x/orivon', '--allow-unpublished', '--public-remote', 'upstream'])).toEqual({ checkout: resolve('/x/orivon'), dryRun: false, allowUnpublished: true, publicRemote: 'upstream' })
     expect(() => parseArgs(['/x', '--public-remote'])).toThrow(/needs a remote name/)
     expect(() => parseArgs(['/x', '--public-remote', '--dry-run'])).toThrow(/needs a remote name/)
   })
 
   it('reads --store and --store-commit, and refuses the commit with no checkout and either without its value', () => {
-    expect(parseArgs(['/x/orivon', '--store', '/x/store', '--store-commit', 'abc1234'])).toEqual({ checkout: '/x/orivon', store: '/x/store', storeCommit: 'abc1234', dryRun: false, allowUnpublished: false })
+    expect(parseArgs(['/x/orivon', '--store', '/x/store', '--store-commit', 'abc1234'])).toEqual({ checkout: resolve('/x/orivon'), store: resolve('/x/store'), storeCommit: 'abc1234', dryRun: false, allowUnpublished: false })
     expect(() => parseArgs(['/x', '--store-commit', 'abc1234'])).toThrow(/--store-commit needs --store/)
     expect(() => parseArgs(['/x', '--store'])).toThrow(/--store needs a checkout of the Store site/)
     expect(() => parseArgs(['/x', '--store', '--dry-run'])).toThrow(/--store needs a checkout/)

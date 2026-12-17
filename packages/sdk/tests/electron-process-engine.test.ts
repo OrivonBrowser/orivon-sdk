@@ -3,6 +3,7 @@
 // each process here is built through the real bundler and shim and forked through the shim's own `utilityProcess.fork`
 // (`electron-processes-support.ts`), and answers with the rows of a table its first statement made. The engine's WebAssembly is
 // answered from the file the build put beside the bundle, as the site's server answers it.
+import { sep } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TestContext } from 'vitest'
 import { APP_PATH } from '../src/electron/app.ts'
@@ -44,7 +45,7 @@ describe('a process that holds the SQLite engine, forked through the shim', () =
     vi.unstubAllGlobals()
   })
 
-  /** What the process forked from `forks` answers to a message, or how it ended without answering and what its module threw; and each file the engine asked the site for. */
+  /** What the process forked from `forks` answers to a message, or how it ended without answering and what its module threw; and each file the engine asked the site for, from the site with `/` between folders. */
   async function answerOf (context: TestContext, files: Readonly<Record<string, string>>, forks: string, env: Readonly<Record<string, string>> = {}): Promise<{ answer: unknown, asked: string[] }> {
     const made = await built(context, { processes: Object.keys(files) }, files, { crossOriginIsolated: true })
     expect(made.problems.filter((finding) => finding.level !== 'hint')).toEqual([])
@@ -61,7 +62,7 @@ describe('a process that holds the SQLite engine, forked through the shim', () =
     const answer = await Promise.race([answered.then((rows) => ({ rows })), exited.then((code) => ({ exited: code, failures: page.failures }))])
     if ('rows' in answer) child.postMessage('bye')
     await exited
-    return { answer, asked: asked.map((file) => file.slice(made.rawDir.length + 1)) }
+    return { answer, asked: asked.map((file) => file.slice(made.rawDir.length + 1).split(sep).join('/')) }
   }
 
   /** The rows of the table the first statement made, and the one file the engine asked the site for: its WebAssembly, beside the bundle. */

@@ -6,7 +6,7 @@
 // works in is the one Electron names after the project's package.json, which `init --desktop` gives a name.
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { main } from '../src/main.ts'
@@ -185,7 +185,7 @@ describe.each(TEMPLATES)('the main file of the %s template', (template) => {
       expect(refused.text, path).not.toContain('older build')
     }
     expect(ran.fetched.length).toBeGreaterThan(0)
-    for (const url of ran.fetched) expect(fileURLToPath(url).startsWith(`${join(folder, 'dist')}/`), url).toBe(true)
+    for (const url of ran.fetched) expect(fileURLToPath(url).startsWith(`${join(folder, 'dist')}${sep}`), url).toBe(true)
   })
 
   it('answers the page at the root of the scheme, the address a person types', async () => {

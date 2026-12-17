@@ -343,9 +343,10 @@ describe('the parts of an app that has such a config', () => {
     const made = await bundleParts({ project, electron, outDir: folder(), bundle, shim: bootShim() })
     expect(made.findings.filter((finding) => finding.level === 'problem')).toEqual([])
     const asked = Object.fromEntries(bundle.asked.map((input) => [input.role, { define: input.define, alias: input.alias }]))
-    expect(asked['main']).toEqual({ define: { PART: '"main"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': join(project.dir, 'src/lib') } })
-    expect(asked['preload']).toEqual({ define: { PART: '"preload"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': join(project.dir, 'src/lib') } })
-    expect(asked['process'], 'a process the app starts reads the constants and the names main reads').toEqual({ define: { PART: '"main"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': join(project.dir, 'src/lib') } })
+    // The path as the config wrote it, which joins with `/` on Windows too.
+    expect(asked['main']).toEqual({ define: { PART: '"main"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': `${project.dir}/src/lib` } })
+    expect(asked['preload']).toEqual({ define: { PART: '"preload"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': `${project.dir}/src/lib` } })
+    expect(asked['process'], 'a process the app starts reads the constants and the names main reads').toEqual({ define: { PART: '"main"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': `${project.dir}/src/lib` } })
     expect(made.findings[0], 'what the config gave is said before anything of a bundle').toEqual({ level: 'hint', file: 'webpack.config.js', what: words.electronHarvestDefine('main', 'PART', '"main"') })
     expect(bundle.asked).toHaveLength(3)
   })

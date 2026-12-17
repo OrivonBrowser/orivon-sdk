@@ -3,7 +3,7 @@
 // `main`), and by the fields Node reads for the code of an Electron app's main process.
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { projectResolver } from '../src/detect/resolve.ts'
 import type { Resolved } from '../src/detect/resolve.ts'
@@ -22,10 +22,11 @@ function folderOf (files: Readonly<Record<string, string>>): string {
   return dir
 }
 
-/** What `resolved` names, with its file from `dir`. */
+/** What `resolved` names, with its file from `dir` and `/` between folders. */
 const shown = (dir: string, resolved: Resolved): string => {
-  if (resolved.kind === 'own') return `own ${resolved.file.slice(dir.length + 1)}`
-  if (resolved.kind === 'package') return `package ${resolved.name} ${resolved.file === null ? 'no file' : resolved.file.slice(dir.length + 1)}`
+  const from = (file: string): string => file.slice(dir.length + 1).split(sep).join('/')
+  if (resolved.kind === 'own') return `own ${from(resolved.file)}`
+  if (resolved.kind === 'package') return `package ${resolved.name} ${resolved.file === null ? 'no file' : from(resolved.file)}`
   return resolved.kind
 }
 

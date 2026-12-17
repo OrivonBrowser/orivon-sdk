@@ -4,7 +4,7 @@
 // detection cannot see in main and the preload (a module named as the code runs, a host it builds) is a warning with its line.
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { crawl } from '../src/detect/crawl.ts'
 import type { Crawled } from '../src/detect/crawl.ts'
@@ -73,7 +73,7 @@ const SHARED = "import fs from 'node:fs'\nexport const notes = () => fs.readFile
 describe('the entries of an Electron app', () => {
   it('are main, the preload, each process and the scripts of each page, each with its role', () => {
     const project = projectOf(app({ 'jobs/server.js': '\n', 'classic.js': '\n', 'index.html': '<script src="classic.js"></script><script type="module" src="page.js"></script>\n' }, { processes: ['jobs/server.js'] }))
-    expect(entriesOf(project).entries.map((entry) => `${entry.role} ${entry.file.slice(project.dir.length + 1)}`)).toEqual([
+    expect(entriesOf(project).entries.map((entry) => `${entry.role} ${entry.file.slice(project.dir.length + 1).split(sep).join('/')}`)).toEqual([
       'main main.js', 'preload preload.js', 'process jobs/server.js', 'page classic.js', 'page page.js'
     ])
   })
@@ -86,7 +86,7 @@ describe('the entries of an Electron app', () => {
     mkdirSync(join(project.dir, 'dist'))
     writeFileSync(join(project.dir, 'dist/index.html'), '<script src="/app.js"></script>\n')
     writeFileSync(join(project.dir, 'dist/app.js'), '\n')
-    expect(entriesOf(project).entries.map((entry) => `${entry.role} ${entry.file.slice(project.dir.length + 1)}`)).toEqual(['main main.js', 'preload preload.js', 'page dist/app.js'])
+    expect(entriesOf(project).entries.map((entry) => `${entry.role} ${entry.file.slice(project.dir.length + 1).split(sep).join('/')}`)).toEqual(['main main.js', 'preload preload.js', 'page dist/app.js'])
   })
 })
 

@@ -1,6 +1,6 @@
 // The standards package's sources are checked with no Node types, so a Node global in them is a type error; its tests,
 // which run under Node, have a config of their own. Both are read with the compiler, as `tsc -p` reads them.
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
@@ -20,7 +20,8 @@ function parse (name: string): ts.ParsedCommandLine {
 /** The diagnostic codes of `source` compiled as a file of the package, under the options of the config `name`. */
 function codesFor (name: string, source: string): number[] {
   const options = { ...parse(name).options, noEmit: true }
-  const probe = join(PACKAGE, 'src', 'probe-under-test.ts')
+  // With `/` between folders, as the compiler names every file, on Windows too.
+  const probe = join(PACKAGE, 'src', 'probe-under-test.ts').split(sep).join('/')
   const host = ts.createCompilerHost(options)
   const { fileExists, readFile, getSourceFile } = host
   host.fileExists = (path) => path === probe || fileExists(path)
