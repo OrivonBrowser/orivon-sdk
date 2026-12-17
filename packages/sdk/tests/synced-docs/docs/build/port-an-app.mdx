@@ -120,7 +120,8 @@ Each one says what will be missing in Orivon:
 | Unsupported | The call fails, and only when it runs. FreeTube's proxy runs when someone turns its setting on. A Node module Orivon has none of, such as `cluster`, fails the build where your own code imports it |
 | Unknown | The table has no row for it, so the report cannot say what the call does. Check it by hand |
 
-An unsupported call that runs when the app starts is the one to act on, because the app stops there
+An unsupported call that runs when the app starts is the one to act on: if it throws, or rejects where the app awaits it, before the first window opens, the app stops there and the page shows the error  
+A call the app catches, or a rejection nobody awaits, does not stop it, and only the console says so
 
 The app's own code is listed in full, and so is every function that does not work at all, wherever it is  
 For the rest of each package the report prints one line, such as `ws: 4 functions work slightly differently`, and `--full` prints every line
