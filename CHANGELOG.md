@@ -2004,6 +2004,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- The `build` specs that run the command line keep ComSpec in its environment on Windows: the build command runs in the shell,
+  which Windows finds by ComSpec, and with PATH alone it was not found (`spawnSync cmd.exe ENOENT`).
+
 - `electron-start-dev.test.ts` takes the code Windows ends a killed dev server with: there `kill` sends no signal and ends the
   program with 1, which the shell reports as its own, and `start` says so (`exited with 1`).
 
