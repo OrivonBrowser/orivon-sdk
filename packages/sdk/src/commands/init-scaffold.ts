@@ -10,7 +10,7 @@ import type { Parsed } from '../args.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Io } from '../main.ts'
-import { installCommand, packageManagerOf } from '../project-scripts.ts'
+import { installCommand, packageManagerOf, runInstalled } from '../project-scripts.ts'
 import { ASKS, TEMPLATE_FILE, projectFiles, projectPath } from '../scaffold.ts'
 import { packageNameFor } from '../site-project.ts'
 import { SDK_VERSION } from '../version.ts'
@@ -248,14 +248,15 @@ export async function scaffold (parsed: Parsed, io: Io, own: Fields | undefined,
   if (ignored.length > 0) io.out(words.initIgnored(ignored))
   const added = more?.(folder) ?? 0
   if (added !== 0) return added
-  const [program, args] = installCommand(packageManagerOf(merged.pkg, files))
+  const manager = packageManagerOf(merged.pkg, files)
+  const [program, args] = installCommand(manager)
   const command = [program, ...args].join(' ')
   io.out(words.initInstalling(command))
   const failed = await runInstall(root, program, args, io)
   if (failed !== undefined) {
-    io.out(words.findingLine(problem(PACKAGE_FILE, words.initInstallFailed(command, failed))))
+    io.out(words.findingLine(problem(PACKAGE_FILE, words.initInstallFailed(command, failed, runInstalled(manager)))))
     return 1
   }
-  for (const line of words.initNextNew(pageOf(folder))) io.out(line)
+  for (const line of words.initNextNew(pageOf(folder), runInstalled(manager))) io.out(line)
   return 0
 }

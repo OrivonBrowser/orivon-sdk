@@ -32,6 +32,9 @@ export const packageManagerOf = (pkg: Fields, files: readonly string[]): Package
 /** The command that installs what a project's package.json names, as the program and its arguments: the same form for the four managers. */
 export const installCommand = (manager: PackageManager): [string, string[]] => [manager, ['install']]
 
+/** What runs a program a project installed, before its name: pnpm's own exec where pnpm installs, since npx starts the Windows launcher pnpm writes by a quoted name, and cmd then takes the current folder for the launcher's. */
+export const runInstalled = (manager: PackageManager): string => (manager === 'pnpm' ? 'pnpm exec' : 'npx')
+
 /** The command that runs the script `name` of a project: the same form for the four managers. */
 export const runScript = (manager: PackageManager, name: string): string => `${manager} run ${name}`
 

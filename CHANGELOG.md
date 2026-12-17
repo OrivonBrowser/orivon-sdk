@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- `init` ends a new project that pnpm installs with `pnpm exec orivon-sdk start`, where it said `npx orivon-sdk start`, which
+  fails on Windows with `Cannot find module` for a folder beside the project: npx starts the `.cmd` launcher pnpm writes by its
+  quoted name, and cmd then gives the current folder for the launcher's own (`%~dp0`).
+
 - `init` installs a new project on Windows without Node's DEP0190 warning (`Passing args to a child process with shell option true
   can lead to security vulnerabilities`), which every developer saw under `npx orivon-sdk init`: the shell that starts the package
   manager's `.cmd` file gets the whole line, `npm install`, where it got its arguments apart.

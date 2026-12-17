@@ -97,8 +97,9 @@ const did = (dry: boolean, done: string, would: string): string => (dry ? `would
 export const initNamed = (name: string, fromFolder: boolean, dry: boolean): string =>
   `${did(dry, 'named', 'name')} the project ${name} in package.json${fromFolder ? ', after this folder' : ': no name npm takes can be made from this folder\'s name, so write one of your own there'}`
 export const initInstalling = (command: string): string => `installing: ${command}`
-export const initInstallFailed = (command: string, reason: string): string => `${command} did not finish (${reason}): run it yourself, then npx orivon-sdk start`
-export const initNextNew = (page: string): string[] => ['Next:', `  put your page in ${page}`, '  npx orivon-sdk start']
+/** `run` is what starts orivon-sdk in the project: `npx`, or `pnpm exec` where pnpm installs it. */
+export const initInstallFailed = (command: string, reason: string, run: string): string => `${command} did not finish (${reason}): run it yourself, then ${run} orivon-sdk start`
+export const initNextNew = (page: string, run: string): string[] => ['Next:', `  put your page in ${page}`, `  ${run} orivon-sdk start`]
 
 // `init --desktop`: the desktop app beside the Web3site. What it adds, what it keeps of the developer's, what `--dry-run` names, and what it does not take.
 export const initDesktopHere = 'init --desktop works in the folder it runs in: it takes no folder and no --template'
