@@ -588,8 +588,8 @@ describe('Other frameworks', () => {
     expect(run.text).toContain(words.findingLine({ level: 'problem', file: 'out/page.js', what: words.buildBuiltinImported('node:fs', undefined) }))
   })
 
-  holds(`${anything} when your own commands run Vite, as SvelteKit, Nuxt and Astro do, a config with no \`plugins: [orivon()]\` stops \`build\` and \`start\` before the commands run, naming the config, the line and the line to add; with the line they run`, async () => {
-    const framework = { sveltekit: { config: 'vite.config.ts', output: 'build', line: 5 }, nuxt: { config: 'nuxt.config.ts', output: '.output/public', line: 1 }, astro: { config: 'astro.config.mjs', output: 'dist', line: 3 } }
+  holds(`${anything} when your own commands run Vite, as SvelteKit, Nuxt, Astro and React Router do, a config with no \`plugins: [orivon()]\` stops \`build\` and \`start\` before the commands run, naming the config, the line and the line to add; with the line they run`, async () => {
+    const framework = { sveltekit: { config: 'vite.config.ts', output: 'build', line: 5 }, nuxt: { config: 'nuxt.config.ts', output: '.output/public', line: 1 }, astro: { config: 'astro.config.mjs', output: 'dist', line: 3 }, 'react-router': { config: 'vite.config.ts', output: 'build/client', line: 5 } }
     for (const [name, one] of Object.entries(framework)) {
       const project = (variant: string): string => pluginLineProject(`${name}-${variant}`, one.output)
       const without = project('without')

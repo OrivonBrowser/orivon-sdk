@@ -26,12 +26,13 @@ export const buildBuiltinStandIn = (name: string | undefined, bundler: PageBundl
   `this page script holds ${bundler === undefined ? "a bundler's" : STAND_INS[bundler]} empty stand-in in place of ${name === undefined ? 'a Node module' : `'${name}'`}, where the shim's module would work: ${lineOf(bundler)}`
 
 /** A framework that runs its own Vite, whose configuration the SDK's plugin line is asked of. */
-export type PluginFramework = 'sveltekit' | 'nuxt' | 'astro'
+export type PluginFramework = 'sveltekit' | 'nuxt' | 'astro' | 'react-router'
 
 const LINE_OF_FRAMEWORK: Readonly<Record<PluginFramework, string>> = {
   sveltekit: "import { orivon } from 'orivon-sdk/vite' and put orivon() in the plugins of the config, before sveltekit()",
   nuxt: "import { orivon } from 'orivon-sdk/vite' and add vite: { plugins: [orivon()] } to the object defineNuxtConfig takes",
-  astro: "import { orivon } from 'orivon-sdk/vite' and add vite: { plugins: [orivon()] } to the object defineConfig takes"
+  astro: "import { orivon } from 'orivon-sdk/vite' and add vite: { plugins: [orivon()] } to the object defineConfig takes",
+  'react-router': "import { orivon } from 'orivon-sdk/vite' and put orivon() in the plugins of the config, before reactRouter()"
 }
 
 /** Code at `place` imports the Node module `name`, in a project that runs its framework's own commands whose config lacks the plugin: nothing was run. */

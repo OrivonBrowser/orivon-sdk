@@ -1,0 +1,1 @@
+{"framework": "react-router", "build": {"command": "npm run build", "output": "build/client"}, "start": {"command": "npm run dev", "url": "http://localhost:5173"}}
