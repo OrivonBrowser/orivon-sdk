@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the Web3sites page's sentence that `start` and `build` read your code and write the manifest, for a Nuxt, an Astro and an Angular project as
+  for the others (one row: the first example, written as each framework writes a page, gives `net.tcp.listen.local 8080` in the manifest and the Permissions block at its
+  own file and line); the Frameworks page's sentence that the commands of a SvelteKit, a Nuxt and an Astro project stop before they run when the config lacks
+  `plugins: [orivon()]` (one row); that `start` prints the page's ready line for every framework (one row); and that Astro needs nothing set where an AI agent runs `start`
+  (one row). 408 rows before, 412 after, none expected to fail.
+
 - `build` and `start` of a SvelteKit, a Nuxt or an Astro project run by its own commands stop before the command runs, with one problem, when the project's own code
   imports a Node or Electron module and its config does not use the plugin of `orivon-sdk/vite`: Vite writes an empty module for the import, `build` ended 0, and
   the page broke where it used the import. The problem names the config (`vite.config`, `nuxt.config`, `astro.config`), the line where the plugin goes (the
