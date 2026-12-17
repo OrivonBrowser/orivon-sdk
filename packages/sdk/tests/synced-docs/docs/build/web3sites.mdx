@@ -106,7 +106,7 @@ An Electron app is two programs: a main process that owns the window and reaches
 
 A Web3site instead runs both halves in one page
 
-- **`main.js` runs in the page.** It runs first, and its `ipcMain` handlers answer the page directly.
+- **The main file runs in the page.** In a project `init --desktop` wrote it is `main.cjs`. It runs first, and its `ipcMain` handlers answer the page directly.
 - **Tab is the window.** The first `BrowserWindow` is the tab, and a second one throws an error that names it. `Menu` and `Tray` do nothing: a tab has neither.
 - **The preload runs as well.** `contextBridge.exposeInMainWorld` puts its API on `window` before the page's own code runs.
 - **Page assumes Electron.** When your site imports `electron`, orivon-sdk makes it answer the way an Electron page does: `process.type` is `'renderer'`, `process.versions.electron` is your electron version and `navigator.userAgent` carries an `Electron/` token

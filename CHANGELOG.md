@@ -8,6 +8,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the Web3sites page's sentence that the main file runs in the page, which now says `main.cjs` for a project `init --desktop` wrote where it
+  said `main.js` (one row: the `orivon.json` that `init --desktop` writes names `main.cjs`, and `build` of an Electron project whose main file ends `.cjs` puts it in the
+  site, where the boot loads before the page's own script). The row of the sentence that `note.txt` is written to a folder that belongs to the site holds that the
+  project `init --desktop` wrote has a name, which names the desktop app's folder. The page is synced from the docs checkout again. 424 rows before, 425 after, none
+  expected to fail.
+
 - `init` in a folder that holds no project gives the new project a `name` in its `package.json`: the folder's name in lowercase, each run of characters other than letters and
   digits made one hyphen, none at either end, cut at the 214 characters npm takes (`My Site` is `my-site`), and said in one line. Where nothing is left of the folder's name, or
   it is the name of a module of Node (`http`), under which npm takes no new package, the name is `web3site` and the line says to write one of your own; a name the rule gives is lowercase, URL-safe and no module of Node, which
@@ -1958,3 +1964,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at d99264a8b
 - Synced the documentation pages the conformance tests read from the docs checkout at a3a85cc1a
 - Synced the documentation pages the conformance tests read from the docs checkout at d308382b9
+- Synced the documentation pages the conformance tests read from the docs checkout at 2fca23da4
