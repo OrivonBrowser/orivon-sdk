@@ -1,7 +1,7 @@
 // The main file `init --desktop` writes (`templates/web3site-<framework>/desktop/main.cjs`), run against a stand-in for `electron`
 // in every template: the window loads the built page through a scheme of the app's own that is registered before the app is ready,
 // that scheme answers the files of `dist/` and nothing outside it, the window keeps web security on, and the app works in a folder
-// of its own. What only a real Electron can show (that a module script runs from the scheme, where the process of the page is
+// of its own once it is ready, with no file-system call of the file's own. What only a real Electron can show (that a module script runs from the scheme, where the process of the page is
 // working) is left to a run on a desktop; here the calls the file makes, their order and their arguments are held.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -25,7 +25,7 @@ interface Win {
 type Handler = (request: Request) => Promise<Response> | Response
 
 interface Ran {
-  /** What the file did, in order: `scheme`, `handle`, `chdir`, `window`. */
+  /** What the file did, in order: `scheme`, `ready`, `chdir`, `handle`, `window`. */
   steps: string[]
   schemes: Array<{ scheme: string, privileges: Record<string, boolean> }>
   handled: Map<string, Handler>
@@ -43,6 +43,8 @@ interface Setup {
   env?: Record<string, string>
   /** A process that can change its folder, as the main process of Electron can; Orivon's page has no `chdir`. */
   chdir?: boolean
+  /** A folder Electron has not made: `chdir` to it throws, as Node's does. */
+  absent?: boolean
 }
 
 /** `net.fetch` of a file: address, answering what Chromium does: the bytes of a file, and a failure for a folder or a file that is not there. */
@@ -95,10 +97,15 @@ async function run (template: string, setup: Setup = {}): Promise<Ran> {
   const process = {
     env: setup.env ?? {},
     platform: 'linux',
-    ...(setup.chdir === false ? {} : { chdir: (folder: string) => { ran.steps.push('chdir'); ran.chdirs.push(folder) } })
+    ...(setup.chdir === false ? {} : { chdir: (folder: string) => {
+      ran.steps.push('chdir')
+      if (setup.absent === true) throw Object.assign(new Error(`ENOENT: no such file or directory, chdir '${folder}'`), { code: 'ENOENT' })
+      ran.chdirs.push(folder)
+    } })
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', '__dirname', 'process', readFileSync(file, 'utf8'))(node, module, module.exports, setup.folder ?? '/app', process)
+  ran.steps.push('ready')
   ready()
   await whenReady
   // The callbacks of `then` run after this turn.
@@ -191,21 +198,35 @@ describe.each(TEMPLATES)('the main file of the %s template', (template) => {
     expect(ran.opened).toEqual(['https://example.com/docs', 'https://example.com/docs'])
   })
 
-  it('works in the folder the app keeps for itself, made when it is not there, before the window opens', async () => {
+  it('works in the folder the app keeps for itself once the app is ready, before the page is served and the window opens', async () => {
     const userData = join(temporary(), 'config', 'my-app')
-    expect(existsSync(userData)).toBe(false)
     const ran = await run(template, { userData })
     expect(ran.chdirs).toEqual([userData])
-    expect(existsSync(userData), 'the folder exists once the app works in it').toBe(true)
+    expect(ran.steps.indexOf('ready'), 'the folder is Electron\'s, which it has made once the app is ready').toBeLessThan(ran.steps.indexOf('chdir'))
     expect(ran.steps.indexOf('chdir'), 'a relative path resolves there from the first line the page runs').toBeLessThan(ran.steps.indexOf('window'))
+    expect(ran.steps.indexOf('chdir'), 'the process the window starts is made after it').toBeLessThan(ran.steps.indexOf('handle'))
+    expect(existsSync(userData), 'the file makes no folder of its own').toBe(false)
+  })
+
+  it('opens its window where the folder is not there, and stays where the app was started', async () => {
+    const ran = await run(template, { userData: join(temporary(), 'config', 'my-app'), absent: true })
+    expect(ran.chdirs).toEqual([])
+    expect(ran.windows.map((win) => win.loaded)).toEqual([[BUILT]])
   })
 
   it('opens its window where the process cannot change its folder, as in Orivon\'s page, where a relative path is the site\'s own already', async () => {
     const userData = join(temporary(), 'config', 'my-app')
     const ran = await run(template, { userData, chdir: false })
     expect(ran.chdirs).toEqual([])
+    expect(ran.steps).not.toContain('chdir')
     expect(existsSync(userData), 'nothing is made in a folder it does not use').toBe(false)
     expect(ran.windows.map((win) => win.loaded)).toEqual([[BUILT]])
+  })
+
+  it('makes no file-system call of its own, so a project that has it declares no fs for it', () => {
+    const text = readFileSync(join(TEMPLATES_ROOT, `web3site-${template}`, 'desktop/main.cjs'), 'utf8')
+    expect(text).not.toMatch(/require\(\s*['"](?:node:)?fs(?:\/promises)?['"]\s*\)/)
+    expect(text).not.toMatch(/\bfrom\s+['"](?:node:)?fs/)
   })
 })
 
