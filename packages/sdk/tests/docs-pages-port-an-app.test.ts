@@ -485,7 +485,7 @@ describe('the levels of the report, and what a port declares', () => {
     for (const [name, capabilities] of Object.entries(KEYS)) expect(schemaIssues({ capabilities }), name).toEqual([])
   }))
 
-  const declares = where(/^Every port declares `fs`/)
+  const declares = where(/^A port that lists `files` declares `fs`/)
   const declared = async (dir: string): Promise<{ block: string, capabilities: Record<string, unknown> }> => {
     const run = await runCli(dir, ['build'])
     expect(run.code, run.text).toBe(0)
@@ -493,13 +493,7 @@ describe('the levels of the report, and what a port declares', () => {
     return { block: blockAfter(run.text, 'Permissions'), capabilities: manifest.capabilities }
   }
 
-  fails(`${declares} every port declares fs: the manifest holds it, and where no line of the app asks for it the Permissions block of start and build shows it at the electron block of orivon.json`, withShim('electron/boot', async () => {
-    const { block, capabilities } = await declared(writeFolder(electronSite()))
-    expect(block).toMatch(/^ {2}fs\s+.*\borivon\.json:\d+$/m)
-    expect(capabilities).toHaveProperty('fs')
-  }))
-
-  holds(`${declares} a port that lists files declares fs, which its start writes them under before main runs: the manifest holds it, and where no line of the app asks for it the Permissions block shows it at the electron block of orivon.json; a port that lists none and asks for none declares none`, withShim('electron/boot', async () => {
+  holds(`${declares} a port that lists files declares fs, which its start writes them under before main runs: the manifest holds it, and where no line of the app asks for it the Permissions block shows it at the electron block of orivon.json; any other port declares fs where its own code uses files, and none where it asks for none`, withShim('electron/boot', async () => {
     const listed = await declared(writeFolder(electronSite({ 'static/a.txt': 'a\n' }, { files: ['static'] })))
     expect(listed.block).toMatch(/^ {2}fs\s+.*\borivon\.json:\d+$/m)
     expect(listed.capabilities).toHaveProperty('fs')
