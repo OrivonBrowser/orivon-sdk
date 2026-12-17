@@ -692,7 +692,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "d308382b936953b36ef06bbf142c26dd9fb22229",
+    "commit": "44bb0493a530f8d2b7fa17b4747da0e36d12c9f1",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -712,8 +712,8 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/frameworks.mdx": {
         "from": "docs/build/frameworks.mdx",
-        "upstream": "sha256:ec885e935a3daef4bd306f383974720795122b8f762fa344c731f40679d03995",
-        "here": "sha256:ec885e935a3daef4bd306f383974720795122b8f762fa344c731f40679d03995"
+        "upstream": "sha256:b00c90d5d18a5df81dafe6524345897a1dfc91e6453e0a35ed2f00906d82560c",
+        "here": "sha256:b00c90d5d18a5df81dafe6524345897a1dfc91e6453e0a35ed2f00906d82560c"
       },
       "packages/sdk/tests/synced-docs/docs/build/orivon-functions.mdx": {
         "from": "docs/build/orivon-functions.mdx",
