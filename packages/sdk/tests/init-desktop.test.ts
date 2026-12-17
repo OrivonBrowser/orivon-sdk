@@ -1,8 +1,8 @@
 // `init --desktop`: the desktop app beside the Web3site. In a folder with no project it writes the framework template and the
 // desktop shell and installs once; in a Web3site it adds the shell and changes nothing the developer wrote; `--dry-run` names
 // what it would do and writes nothing. The install runs a stand-in package manager put first on the PATH.
-import { chmodSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { firstExampleFinds, firstExampleOf } from '../../../scripts/smoke-web3site.ts'
 import { detect } from '../src/detect/index.ts'
@@ -12,6 +12,7 @@ import { loadProject, parseProjectText } from '../src/project.ts'
 import { TEMPLATES_ROOT } from '../src/scaffold.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
+import { managerScript, pathWith, writeStandIn } from './stand-in.ts'
 
 const TS_FILES = ['.gitignore', 'index.html', 'orivon.json', 'package.json', 'src/App.tsx', 'src/main.tsx', 'tsconfig.json', 'vite.config.ts']
 const SHELL = ['main.cjs', 'vite.desktop.config.ts']
@@ -31,10 +32,9 @@ async function init (cwd: string, argv: string[] = []): Promise<Result> {
   const err: string[] = []
   const bin = temporary()
   for (const name of ['npm', 'pnpm', 'yarn', 'bun']) {
-    writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $* in $PWD" >> "${join(bin, 'log')}"\nexit 0\n`)
-    chmodSync(join(bin, name), 0o755)
+    writeStandIn(bin, name, managerScript(name, join(bin, 'log')))
   }
-  const io: Io = { cwd, env: { PATH: `${bin}:${dirname(process.execPath)}` }, out: (line) => out.push(line), err: (line) => err.push(line) }
+  const io: Io = { cwd, env: { PATH: pathWith(bin) }, out: (line) => out.push(line), err: (line) => err.push(line) }
   const code = await main(['init', ...argv], io)
   const log = join(bin, 'log')
   return { code, out, err, installs: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] }

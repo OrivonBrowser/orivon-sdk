@@ -5,7 +5,7 @@
 // `it.fails`: the run is green while it fails, and red the moment it starts passing, until its mark is changed to `holds`.
 // `ORIVON_DOCS_ROWS=live` runs every `fails` row as a plain test, to read why each one fails.
 import { spawn } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { createConnection, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -21,6 +21,7 @@ import type { Detection } from '../src/detect/types.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { loadProject } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
+import { pathWith, writeStandIn } from './stand-in.ts'
 
 export const SYNCED_DOCS = join(REPO_ROOT, 'packages/sdk/tests/synced-docs')
 export const EXPECTED_TO_FAIL = '(expected to fail)'
@@ -356,9 +357,9 @@ export function answers (host: string, port: number): Promise<boolean> {
 /** `init` with `argv` in the page's own folder, as `npm install orivon-sdk` leaves it, with an npm that installs nothing: the folder. */
 export async function initIn (argv: readonly string[]): Promise<string> {
   const dir = writeFolder({ 'package.json': JSON.stringify({ dependencies: { 'orivon-sdk': '^0.0.0' } }), 'package-lock.json': '{}\n' })
-  const bin = writeFolder({ npm: '#!/bin/sh\nexit 0\n' })
-  chmodSync(join(bin, 'npm'), 0o755)
-  vi.stubEnv('PATH', `${bin}:${dirname(process.execPath)}`)
+  const bin = writeFolder({})
+  writeStandIn(bin, 'npm', '')
+  vi.stubEnv('PATH', pathWith(bin))
   try {
     const run = await runCli(dir, ['init', ...argv])
     expect(run.code, run.text).toBe(0)

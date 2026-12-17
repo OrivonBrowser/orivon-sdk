@@ -2004,6 +2004,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- The tests of `init` that install a new project run on Windows: the package manager they put on the PATH in place of npm, pnpm,
+  yarn and bun was a POSIX shell script on a `:`-joined PATH, which Windows' shell cannot run (`'npm' is not recognized`, 37
+  tests). `tests/stand-in.ts` writes it once as a Node script with a `.cmd` file and a shell script that start it, on a PATH joined
+  with the system's own separator.
+
 - `vite-few-files.test.ts` lists what a build wrote with `/` between folders on every system, as it compares them, where it took
   Windows' `\` from the path.
 

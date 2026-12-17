@@ -1,8 +1,9 @@
 // `init` with no folder and no template, by the order it decides in: a project file already here, an Electron app, a framework it
 // knows, a folder of pages, and otherwise a new project from the framework template, merged into the folder's package.json and
 // installed. The install runs a stand-in package manager put first on the PATH, which says what it was asked and where.
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { main } from '../src/main.ts'
@@ -11,8 +12,10 @@ import { TEMPLATES_ROOT } from '../src/scaffold.ts'
 import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
+import { managerScript, pathWith, writeStandIn } from './stand-in.ts'
 
 const TREES = fileURLToPath(new URL('./fixtures/frameworks/', import.meta.url))
+const BIN = fileURLToPath(new URL('../bin/orivon-sdk.js', import.meta.url))
 const REACT = join(TEMPLATES_ROOT, 'web3site-react')
 const TEMPLATE_PACKAGE = JSON.parse(readFileSync(join(REACT, 'package.json'), 'utf8')) as { dependencies: Record<string, string>, devDependencies: Record<string, string>, scripts: Record<string, string> }
 const TS_FILES = ['.gitignore', 'index.html', 'orivon.json', 'package.json', 'src/App.tsx', 'src/main.tsx', 'tsconfig.json', 'vite.config.ts']
@@ -30,8 +33,7 @@ interface Result {
 function managers (): string {
   const bin = temporary()
   for (const name of ['npm', 'pnpm', 'yarn', 'bun']) {
-    writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $* in $PWD" >> "${join(bin, 'log')}"\necho "${name}: added 0 packages"\nexit \${FAKE_EXIT:-0}\n`)
-    chmodSync(join(bin, name), 0o755)
+    writeStandIn(bin, name, managerScript(name, join(bin, 'log'), `${name}: added 0 packages`))
   }
   return bin
 }
@@ -42,7 +44,7 @@ async function init (cwd: string, argv: string[] = [], options: { answers?: stri
   const questions: string[] = []
   const queue = [...(options.answers ?? [])]
   const bin = managers()
-  const env = { PATH: `${bin}:${dirname(process.execPath)}`, ...(options.fail === true ? { FAKE_EXIT: '3' } : {}) }
+  const env = { PATH: pathWith(bin), ...(options.fail === true ? { FAKE_EXIT: '3' } : {}) }
   const io: Io = { cwd, env, out: (line) => out.push(line), err: (line) => err.push(line) }
   if (options.answers !== undefined) {
     io.ask = async (question) => { questions.push(question); return queue.shift() }
@@ -171,7 +173,7 @@ describe('init decides in order', () => {
       words.initNamed(basename(root).toLowerCase(), true, false),
       words.initInstalling('npm install'),
       'npm: added 0 packages',
-      ...words.initNextNew('src/App.tsx')
+      ...words.initNextNew('src/App.tsx', 'npx')
     ])
   })
 })
@@ -360,11 +362,30 @@ describe('init installs a new project', () => {
     expect(ran.out).toContain(words.initInstalling('pnpm install'))
   })
 
+  it('says to start with pnpm exec where pnpm installs: npx starts the Windows launcher pnpm writes from the current folder', async () => {
+    const pnpm = (): string => {
+      const root = withOrivonSdk()
+      writeFileSync(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n')
+      return root
+    }
+    expect((await init(pnpm(), ['--yes'])).out.at(-1)).toBe('  pnpm exec orivon-sdk start')
+    expect((await init(pnpm(), ['--yes'], { fail: true })).out.at(-1)).toContain('run it yourself, then pnpm exec orivon-sdk start')
+  })
+
   it('says how to finish when the install fails, leaving what it wrote, and ends with exit 1', async () => {
     const root = temporary()
     const ran = await init(root, ['--yes'], { fail: true })
     expect(ran.code).toBe(1)
-    expect(ran.out.at(-1)).toBe(words.findingLine({ level: 'problem', file: 'package.json', what: words.initInstallFailed('npm install', 'exit 3') }))
+    expect(ran.out.at(-1)).toBe(words.findingLine({ level: 'problem', file: 'package.json', what: words.initInstallFailed('npm install', 'exit 3', 'npx') }))
     expect(existsSync(join(root, 'src', 'App.tsx'))).toBe(true)
+  })
+
+  it('starts the package manager without a warning of Node, in a process of its own: Node warns once a process at most', () => {
+    const root = temporary()
+    const bin = managers()
+    const ran = spawnSync(process.execPath, [BIN, 'init', '--yes'], { cwd: root, env: { ...process.env, PATH: pathWith(bin) }, encoding: 'utf8' })
+    expect(ran.status, ran.stderr).toBe(0)
+    expect(readFileSync(join(bin, 'log'), 'utf8')).toBe(`npm install in ${root}\n`)
+    expect(ran.stderr).not.toContain('Warning')
   })
 })
