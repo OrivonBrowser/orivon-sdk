@@ -2004,6 +2004,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- `electron-start-dev.test.ts` takes the code Windows ends a killed dev server with: there `kill` sends no signal and ends the
+  program with 1, which the shell reports as its own, and `start` says so (`exited with 1`).
+
 - `test-command.test.ts` skips on Windows the spec of a module script that throws as it loads: in the test runner the module is
   run by Vite's runner, which names it `C:/…` in the stack, where Node, which `orivon-sdk test` runs in, names it by its file URL,
   as the command reads it.

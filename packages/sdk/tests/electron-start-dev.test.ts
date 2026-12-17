@@ -138,7 +138,8 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     const { run, dir } = await startDevToy()
     process.kill(Number(readFileSync(join(dir, 'dev-server.pid'), 'utf8')), 'SIGTERM')
     // The shell the command runs in reports the end of the program it started as its own exit, 128 and the signal's number, unless it became that program.
-    const lines = ['SIGTERM', 143].map((how) => words.findingLine({ level: 'problem', file: 'orivon.json', what: words.electronStartGone('node dev-server.js', how) }))
+    // Windows has no signals: there `kill` ends the program with the code 1, which the shell reports as its own.
+    const lines = (process.platform === 'win32' ? [1] : ['SIGTERM', 143]).map((how) => words.findingLine({ level: 'problem', file: 'orivon.json', what: words.electronStartGone('node dev-server.js', how) }))
     await until('the end of the dev server is said', () => run.out.some((line) => lines.includes(line)))
   })
 
