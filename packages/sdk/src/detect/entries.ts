@@ -73,7 +73,7 @@ const SCRIPT_TYPE = /^(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script
 const OTHER_HOST = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
 
 /** The framework whose entries are read: the one `frameworkOf` gives, which decides how `start` and `build` make the project, and `html` for a project that names a folder of files in `site`. */
-const entriesFrameworkOf = (project: Project): string | undefined => frameworkOf(project) ?? (project.settings.site === undefined ? undefined : 'html')
+export const entriesFrameworkOf = (project: Project): string | undefined => frameworkOf(project) ?? (project.settings.site === undefined ? undefined : 'html')
 
 /** The line of `text` that first holds `needle`, from 1; 1 when none does. */
 export const lineOf = (text: string, needle: string): number => Math.max(1, text.split('\n').findIndex((line) => line.includes(needle)) + 1)
@@ -128,7 +128,7 @@ function pageEntries (page: string, root: string, modulesOnly: boolean): Entry[]
 }
 
 /** The folder that holds a site of plain pages: `site` of `orivon.json`, else the first of the project and the plain row's folders that has an index page. */
-function siteFolder (project: Project): string | undefined {
+export function siteFolder (project: Project): string | undefined {
   if (project.settings.site !== undefined) return join(project.dir, project.settings.site)
   const folders = ['', ...FRAMEWORKS.find((row) => row.id === 'plain')?.site ?? []]
   return folders.map((folder) => join(project.dir, folder)).find((dir) => existsSync(join(dir, 'index.html')))

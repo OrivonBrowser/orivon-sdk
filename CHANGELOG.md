@@ -8,6 +8,22 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- `start` and `build` follow a script a component starts with `child_process.fork`, written as a path (`fork('/child.js')`) or as `new URL('./child.js', import.meta.url)`, into the
+  script and what it imports: what they use is a permission of the site, as the component's own code is, so the Permissions block names it at the script's line and says which line
+  forks it (`keep files in a private folder, in a script that src/App.tsx:4 forks`), and the manifest declares it. A path counts from the site's root, which is the public folder of a
+  project a framework builds (`public/`, SvelteKit's and Gatsby's `static/`; `react`, `vue` and `svelte` are Vite's) or the folder of a site of plain pages, and a URL is the file beside the
+  code that writes it. A script whose path the code builds as it runs, whose file the project does not hold, or that stands outside the public folder, which the build does not copy, is a
+  warning at the line of the fork, the seventh row of what the Web3sites page says detection cannot see. Before, what the script used was not seen: a build whose component forked a script
+  that writes a file declared no `fs`, nobody was asked, and the write was refused. `build` ships the script as it is, listed among the manifest's assets whichever form names it (a file of
+  the public folder, or the file a URL names, which Vite emits as an asset under its hash), and nothing bundles it. Only the component's own code is followed: a fork in a package, in the main
+  file or in a process of an Electron app is not, and neither are `spawn` and `execFile` of `process.execPath`, which the shim does not run a script with. The Web3sites page says the first
+  two sentences, and two rows hold them. 431 rows before, 435 after, none expected to fail.
+- `start` and `build` follow a plain variable that the code declares empty (`let server`, `let server = null`, `undefined` or `void 0`) and gives a server or a socket later with `=`, `||=` or
+  `??=`, wherever in the file the assignment stands (a callback, another function than the one that listens), in a script, a React, Vue or Svelte component alike: the Permissions block names
+  the listen, as it does for a variable given its server where it is declared. Before, the `null` won over the assignments, so such a variable declared nothing. A variable that also holds a
+  value the reader cannot tell (a value a function returns, another kind of server, a name that is not one), or is written some other way (`+=`, `++`, a destructuring, a `for` loop's target,
+  a second `var` of the name), is not followed; nor is one the code never gives a value in the file, and a name the markup of a component binds is followed as if unbound. A variable declared
+  with a server is followed as before, whatever it is given later. A Svelte `$state` is read the same way and in the same place.
 - `start` and `build` follow a server or a socket that a Svelte 5 component keeps in `$state` or `$state.raw`, as they follow one in a plain variable: `let server = $state(null)`,
   then `server = http.createServer(...)` and `server.listen(8080)`, or the server given to `$state(...)` itself, in a `.svelte` component and in a `.svelte.ts` or `.svelte.js` module,
   and a field a class gives `$state` (`socket = $state(null)`, then `this.socket = new net.Socket()` and `this.socket.connect(...)`). The Permissions block names the line of the `listen`
@@ -2026,3 +2042,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 44bb0493a
 - Synced the documentation pages the conformance tests read from the docs checkout at 40b0b7f1d
 - Synced the documentation pages the conformance tests read from the docs checkout at 0d7d43796
+- Synced the documentation pages the conformance tests read from the docs checkout at a371de324

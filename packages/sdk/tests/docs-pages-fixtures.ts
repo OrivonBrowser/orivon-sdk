@@ -33,14 +33,15 @@ export const PERMISSIONS: Readonly<Record<string, PermissionFixture>> = {
   'protocols': { code: "import { app } from 'electron'\napp.setAsDefaultProtocolClient('magnet')\n", value: ['magnet'], hidden: "import { app } from 'electron'\napp.setAsDefaultProtocolClient(process.argv[2])\n" }
 }
 
-/** The sites the six rows of "What detection cannot see" describe, in the table's order, with the warning each one gives. */
+/** The sites the seven rows of "What detection cannot see" describe, in the table's order, with the warning each one gives. */
 export const CANNOT_SEE: readonly { kind: string, code: string, extra?: Record<string, string> }[] = [
   { kind: 'host', code: "import net from 'node:net'\nnet.connect(6667, prompt('Which server?'))\n" },
   { kind: 'port', code: "import net from 'node:net'\nimport settings from './settings.json'\nnet.connect(settings.port, 'irc.libera.chat')\n", extra: { 'settings.json': '{ "port": 6667 }\n' } },
   { kind: 'built-address', code: "import net from 'node:net'\nconst host = ['irc', 'libera', 'chat'].join('.')\nnet.connect(6667, host)\n" },
   { kind: 'network-reach', code: "import http from 'node:http'\nhttp.createServer(() => undefined).listen(8080, process.env.HOST)\n" },
   { kind: 'webview', code: "document.body.innerHTML = '<webview src=\"' + prompt('Which site?') + '\"></webview>'\n" },
-  { kind: 'quota', code: "import fs from 'node:fs'\nfs.writeFileSync('big.bin', new Uint8Array(512 * 1024 * 1024))\n" }
+  { kind: 'quota', code: "import fs from 'node:fs'\nfs.writeFileSync('big.bin', new Uint8Array(512 * 1024 * 1024))\n" },
+  { kind: 'not-declared', code: "import { fork } from 'node:child_process'\nfork(prompt('Which script?'))\n" }
 ]
 
 /** A project that makes the four calls of the support report the Web3sites page prints, each on the line and in the file the page names. */

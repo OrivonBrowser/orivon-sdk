@@ -263,7 +263,7 @@ describe('a network pattern', () => {
 describe('what detection cannot see', () => {
   const table = tableOf('In your code')
 
-  holds(`${at(table)} are six, in the order this suite's fixtures have them`, () => {
+  holds(`${at(table)} are seven, in the order this suite's fixtures have them`, () => {
     expect(table.rows.length).toBe(CANNOT_SEE.length)
   })
 

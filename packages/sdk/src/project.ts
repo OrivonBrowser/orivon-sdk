@@ -257,7 +257,7 @@ export interface Making {
 }
 
 /** The names of `framework` whose project is built through its own Vite, and those of a folder of pages. */
-const VITE_FRAMEWORKS = ['vite', 'react', 'vue', 'svelte']
+export const VITE_FRAMEWORKS = ['vite', 'react', 'vue', 'svelte']
 const PAGES_FRAMEWORKS = ['html', 'plain']
 const NEXT_FRAMEWORK = 'next'
 const ROOT_PAGE = 'index.html'
