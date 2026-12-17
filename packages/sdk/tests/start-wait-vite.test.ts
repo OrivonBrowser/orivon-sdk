@@ -38,7 +38,7 @@ function firstSite (): string {
     [FIRST?.variant?.file ?? 'src/App.tsx']: FIRST_EXAMPLE
   })
   mkdirSync(join(root, 'node_modules'), { recursive: true })
-  symlinkSync(VITE, join(root, 'node_modules/vite'), 'dir')
+  symlinkSync(VITE, join(root, 'node_modules/vite'), 'junction')
   return root
 }
 

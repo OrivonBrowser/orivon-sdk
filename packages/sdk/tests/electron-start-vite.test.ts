@@ -25,7 +25,7 @@ describe.skipIf(!SHIM_BOOTS || !existsSync(join(VITE, 'bin/vite.js')))('start fo
   it('holds the page Vite answers behind the boot, and an edit of a component reaches the page through the proxy by Vite\'s own hot reload', async () => {
     const linked = (dir: string): void => {
       mkdirSync(join(dir, 'node_modules'), { recursive: true })
-      symlinkSync(VITE, join(dir, 'node_modules/vite'), 'dir')
+      symlinkSync(VITE, join(dir, 'node_modules/vite'), 'junction')
     }
     const { run, dir, port } = await startDevToy(VITE_APP, linked)
     const held = (await page(port, '/')).text()

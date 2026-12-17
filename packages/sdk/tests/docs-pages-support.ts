@@ -76,7 +76,7 @@ export function writeFolder (files: Readonly<Record<string, string>>, parent = t
 export function writeFolderWithVite (files: Readonly<Record<string, string>>): string {
   const root = writeFolder(files)
   mkdirSync(join(root, 'node_modules'), { recursive: true })
-  symlinkSync(join(REPO_ROOT, 'node_modules/vite'), join(root, 'node_modules/vite'), 'dir')
+  symlinkSync(join(REPO_ROOT, 'node_modules/vite'), join(root, 'node_modules/vite'), 'junction')
   return root
 }
 

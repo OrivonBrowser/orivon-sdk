@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- The tests that link a folder into a project's `node_modules` (Vite, a bundler, `orivon-sdk`) make the link a junction, which
+  Windows lets any user make, where a directory symlink needs an administrator or Developer Mode (`EPERM`, 33 tests). Elsewhere
+  Node makes the same symlink as before.
+
 - `npm run smoke` makes the one commit a Next.js template's build id is read from on Windows too: it named `os.devNull` as git's
   global configuration, which Git for Windows cannot open (`git init` ended with exit 128), and names `/dev/null`.
 

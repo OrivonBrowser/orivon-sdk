@@ -91,7 +91,7 @@ function projectOf (framework: 'vue' | 'svelte'): string {
   })
   for (const name of ['vite', framework, made.plugin]) {
     mkdirSync(dirname(join(root, 'node_modules', name)), { recursive: true })
-    symlinkSync(join(modules as string, name), join(root, 'node_modules', name), 'dir')
+    symlinkSync(join(modules as string, name), join(root, 'node_modules', name), 'junction')
   }
   return root
 }

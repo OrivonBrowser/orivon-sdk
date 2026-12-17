@@ -396,7 +396,7 @@ export async function installedTemplate (framework: string, language: string | n
   for (const [path, body] of Object.entries(extra)) writeAt(join(dir, path), body)
   const link = (name: string, from: string): void => {
     mkdirSync(dirname(join(dir, 'node_modules', name)), { recursive: true })
-    symlinkSync(from, join(dir, 'node_modules', name), 'dir')
+    symlinkSync(from, join(dir, 'node_modules', name), 'junction')
   }
   if (next) linkTree(modules, join(dir, 'node_modules'), new Set(['orivon-sdk']))
   else for (const name of [...needs.build, ...needs.checker, ...needs.types]) if (fixturePackage(name) !== undefined) link(name, fixturePackage(name) as string)

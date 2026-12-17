@@ -22,7 +22,7 @@ const FILES = { 'orivon.json': '{ "framework": "vite" }', 'package.json': '{ "na
 function viteProject (files: Readonly<Record<string, string>> = FILES): string {
   const dir = folderOf(files)
   mkdirSync(join(dir, 'node_modules'), { recursive: true })
-  symlinkSync(VITE, join(dir, 'node_modules/vite'), 'dir')
+  symlinkSync(VITE, join(dir, 'node_modules/vite'), 'junction')
   return dir
 }
 

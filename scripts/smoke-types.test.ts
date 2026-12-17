@@ -29,7 +29,7 @@ async function compiled (named: 'types' | 'reference' | 'nothing'): Promise<{ st
   expect(await standInTypes(standIn)).toBeUndefined()
   const project = join(root, 'web3site')
   mkdirSync(join(project, 'node_modules'), { recursive: true })
-  symlinkSync(standIn, join(project, 'node_modules', 'orivon-sdk'), 'dir')
+  symlinkSync(standIn, join(project, 'node_modules', 'orivon-sdk'), 'junction')
   writeFileSync(join(project, 'page.tsx'), inComponent('next', await orivonExample() ?? ''))
   writeFileSync(join(project, 'copy.ts'), "import { clipboard } from 'electron'\n\nexport const copy = (text: string): void => { clipboard.writeText(text) }\n")
   // The JSX of the component reads as any element: the types of React are no part of what is checked here.

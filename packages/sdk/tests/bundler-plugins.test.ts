@@ -39,7 +39,7 @@ const STAND_INS = [/\(ignored\)/, /__vite-browser-external/, /\brequire\(["'](?:
 function project (bundler: string, files: Readonly<Record<string, string>>): string {
   const root = folderOf({ 'package.json': '{ "name": "fixture", "private": true }', ...CJS_DEP, ...files })
   mkdirSync(join(root, 'node_modules'), { recursive: true })
-  symlinkSync(installed(bundler) as string, join(root, 'node_modules', bundler), 'dir')
+  symlinkSync(installed(bundler) as string, join(root, 'node_modules', bundler), 'junction')
   return root
 }
 
@@ -163,8 +163,8 @@ function compiled (bundler: string, config: string): { ok: boolean, said: string
     'config.ts': config
   })
   mkdirSync(join(root, 'node_modules'))
-  symlinkSync(installed(bundler) as string, join(root, 'node_modules', bundler), 'dir')
-  symlinkSync(join(REPO_ROOT, 'packages/orivon-sdk'), join(root, 'node_modules/orivon-sdk'), 'dir')
+  symlinkSync(installed(bundler) as string, join(root, 'node_modules', bundler), 'junction')
+  symlinkSync(join(REPO_ROOT, 'packages/orivon-sdk'), join(root, 'node_modules/orivon-sdk'), 'junction')
   const run = spawnSync(process.execPath, [TSC, '--noEmit', '-p', join(root, 'tsconfig.json')], { encoding: 'utf8', cwd: dirname(root) })
   return { ok: run.status === 0, said: `${run.stdout}${run.stderr}`.trim() }
 }

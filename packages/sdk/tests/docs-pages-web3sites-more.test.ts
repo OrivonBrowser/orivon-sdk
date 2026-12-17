@@ -91,7 +91,7 @@ describe('the types of the electron import', () => {
       'src/main.ts': IMPORT
     })
     mkdirSync(join(dir, 'node_modules'), { recursive: true })
-    symlinkSync(join(REPO_ROOT, 'packages/orivon-sdk'), join(dir, 'node_modules/orivon-sdk'), 'dir')
+    symlinkSync(join(REPO_ROOT, 'packages/orivon-sdk'), join(dir, 'node_modules/orivon-sdk'), 'junction')
     expect(existsSync(join(dir, 'node_modules/electron'))).toBe(false)
     const run = spawnSync(process.execPath, [join(REPO_ROOT, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', dir], { encoding: 'utf8' })
     return run.status === 0 ? '' : `${run.stdout}${run.stderr}`.trim()

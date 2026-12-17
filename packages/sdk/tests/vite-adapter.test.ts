@@ -29,7 +29,7 @@ function viteProject (files: Readonly<Record<string, string>>, withVite = true):
   const dir = folderOf(files)
   if (withVite) {
     mkdirSync(join(dir, 'node_modules'), { recursive: true })
-    symlinkSync(VITE, join(dir, 'node_modules/vite'), 'dir')
+    symlinkSync(VITE, join(dir, 'node_modules/vite'), 'junction')
   }
   return loadProject(dir).project as Project
 }

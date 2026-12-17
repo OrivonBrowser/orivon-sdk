@@ -96,7 +96,7 @@ export function reactCopy (source: string, modules: string): string {
   cpSync(source, root, { recursive: true })
   for (const name of REACT_PACKAGES) {
     mkdirSync(dirname(join(root, 'node_modules', name)), { recursive: true })
-    symlinkSync(join(modules, name), join(root, 'node_modules', name), 'dir')
+    symlinkSync(join(modules, name), join(root, 'node_modules', name), 'junction')
   }
   return root
 }

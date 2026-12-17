@@ -70,7 +70,7 @@ describe.skipIf(!existsSync(VITE))('a build over packages with a browser field',
   const built = async (files: Record<string, string>): Promise<{ code: string, project: Project }> => {
     const dir = folderOf({ ...SITE, 'src/main.js': "import { read } from 'pkg'\ndocument.title = read()\n", ...files })
     mkdirSync(join(dir, 'node_modules'), { recursive: true })
-    symlinkSync(VITE, join(dir, 'node_modules/vite'), 'dir')
+    symlinkSync(VITE, join(dir, 'node_modules/vite'), 'junction')
     const project = loadProject(dir).project as Project
     const lines: string[] = []
     const context: AdapterContext = { project, mode: 'build', shim, log: (line) => { lines.push(line) } }
@@ -103,7 +103,7 @@ describe.skipIf(!existsSync(VITE))('a build over packages with a browser field',
   it('serves the same to the development server: the dependency Vite bundles ahead of time imports the package\'s own file, and nothing of the shim', async () => {
     const dir = folderOf({ ...SITE, 'src/main.js': "import { read } from 'pkg'\ndocument.title = read()\n", ...packageOf('pkg', { fs: './fs-browser.js', path: false }) })
     mkdirSync(join(dir, 'node_modules'), { recursive: true })
-    symlinkSync(VITE, join(dir, 'node_modules/vite'), 'dir')
+    symlinkSync(VITE, join(dir, 'node_modules/vite'), 'junction')
     const project = loadProject(dir).project as Project
     const started = await viteAdapter.start({ project, mode: 'start', shim, log: () => undefined })
     try {
