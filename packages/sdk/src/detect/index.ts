@@ -1,7 +1,7 @@
 // Permission and support detection: reads a project's source, and the packages it imports, and says which modules it uses,
 // with which arguments, and which capabilities that needs. The parser and the resolver are TypeScript's, loaded only when
-// there is a file to read; what a file gave is kept in the project's state folder for the next run. A project on a
-// framework whose entries detection does not read gets one warning that says so. An Electron app is read from its main
+// there is a file to read; what a file gave is kept in the project's state folder for the next run. A project whose routes
+// or entry detection would have to run a file to know gets one warning that says so. An Electron app is read from its main
 // process, preload and processes as well as its pages, and a module they load by a name the code computes is a warning. Its
 // pages are read as the SDK bundles them, for Node: there a package's `browser` field swaps nothing. It also holds the
 // permission its start waits for, whatever its code asks for (`boot-needs.ts`).
@@ -34,7 +34,7 @@ function shimOrNone (): string | undefined {
 export async function detect (project: Project): Promise<Detection> {
   const { entries, unread } = entriesOf(project)
   if (entries.length === 0) {
-    const warnings = unread === undefined ? [] : [{ kind: 'not-declared' as const, text: words.detectionReadNothing(unread.name), file: unread.file, line: unread.line }]
+    const warnings = unread === undefined ? [] : [{ kind: 'not-declared' as const, text: unread.text, file: unread.file, line: unread.line }]
     return withBootNeeds(project, { uses: [], rows: [], capabilities: {}, warnings })
   }
   const [{ crawl }, { projectResolver }, { builtinRule }] = await Promise.all([import('./crawl.ts'), import('./resolve.ts'), import('./builtins.ts')])

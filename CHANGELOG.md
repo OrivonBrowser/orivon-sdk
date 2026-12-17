@@ -8,6 +8,26 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Added
 
+- The conformance suite holds the Frameworks page's sentence that a page that imports a Node or Electron module stops `build` and `start` without the plugin line, with a
+  problem that names the line to add (one row: SvelteKit's config with no `plugins: [orivon()]` ends both with exit 1 before the command runs, and the same project whose page
+  imports no Node module builds), and the row of the Web3sites page's sentence that `start` and `build` read your code now runs over the fixtures of React Router, Gatsby,
+  Create React App and Parcel as well as the three before, so it holds for every framework the Frameworks page names. The pages the suite reads are synced from the docs
+  checkout again, with the Frameworks page's sentence. 422 rows before, 423 after, none expected to fail.
+
+- `start` and `build` read the source of a React Router, a Gatsby, a Create React App and a Parcel project for the permissions its code needs, as they read the other
+  frameworks, so the sentence of the Web3sites page that they read your code and write the manifest holds for every framework the Frameworks page names. React Router
+  is read from `root` and `entry.client` of its app folder (`app/`, or the `appDirectory` of `react-router.config`) and from each route module `routes.ts` names (the
+  file is parsed and never run: `route`, `index`, `layout`, `prefix` and `flatRoutes`, through an array, a name the file declares, `satisfies`, `as`, `!` and `await`);
+  a route module is read as React Router's client build has it, without its `loader`, `action`, `middleware` and `headers` and without the imports and helpers only they
+  used, and `entry.server`, the routes file, the config and a `.server` module are never read. A route that is not a file name written out, or an option of `flatRoutes`
+  other than `rootDirectory`, would take running `routes.ts` to know: the project is left unread, with one warning at that line. Gatsby is read from every code file of
+  `src/` and from `gatsby-browser` (the project's and each local plugin's), not from `gatsby-config`, `gatsby-node`, `gatsby-ssr`, `src/api/`, `src/html`, a test or a
+  declaration, and a page or a template is read without its `getServerData` and `config`. Create React App is read from `src/index`, in the order `react-scripts` tries
+  its extensions, and what it imports. Parcel is read from the files its build command names, else the `source` of `package.json` and of each target; a pattern such as
+  `src/*.html` is not expanded, and leaves the project unread, with a warning at the line that writes it. The warning that detection does not read a framework is gone:
+  no framework of the table is left unread. One fixture of each framework holds the page's first example (a Node HTTP server, as a React component) and the Permissions
+  block it gives.
+
 - The conformance suite holds the Web3sites page's sentence that `start` and `build` read your code and write the manifest, for a Nuxt, an Astro and an Angular project as
   for the others (one row: the first example, written as each framework writes a page, gives `net.tcp.listen.local 8080` in the manifest and the Permissions block at its
   own file and line); the Frameworks page's sentence that the commands of a SvelteKit, a Nuxt and an Astro project stop before they run when the config lacks
@@ -707,6 +727,10 @@ All notable changes to this repository are recorded here. The format follows
   not code as one `build` leaves; `docs/site-policy.md` has a row for it under what `build` leaves, and says so.
 
 ### Changed
+
+- The problem `build` and `start` print when a SvelteKit, Nuxt or Astro config lacks the plugin line names the module as the code writes it (`imports 'node:http'` for
+  `import http from 'node:http'`, `'http'` for `from 'http'`, `'electron'` for Electron's own), where it named every Node module without its `node:` prefix. The module
+  is read from the file at the place detection found it, and the problem names the first import of the project's own code, where it named the first use.
 
 - `init` and `docs/site-frameworks.md` say for SvelteKit what builds: `@sveltejs/adapter-static` with `router: { type: 'hash' }` in the options `sveltekit({ ... })`
   takes in `vite.config.ts`, and no `export const prerender = true`. The hash router turns server rendering and prerendering off, and SvelteKit stops the build for
@@ -1916,3 +1940,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at 201416389
 - Synced the documentation pages the conformance tests read from the docs checkout at 8331a449f
 - Synced the documentation pages the conformance tests read from the docs checkout at d99264a8b
+- Synced the documentation pages the conformance tests read from the docs checkout at a3a85cc1a
