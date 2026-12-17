@@ -172,10 +172,16 @@ export function ignoreFolders (root: string, folders: readonly string[]): string
   return added
 }
 
-/** Runs `program` with `args` in `root`, its lines passed on as they come; why it did not succeed, or undefined when it did. */
+/**
+ * Runs `program` with `args` in `root`, its lines passed on as they come; why it did not succeed, or undefined when it did. On
+ * Windows a package manager is a `.cmd` file only a shell starts, and the shell gets the whole line: it holds plain words alone
+ * (`npm install`), and Node warns of a shell handed its arguments apart (DEP0190).
+ */
 function runInstall (root: string, program: string, args: readonly string[], io: Io): Promise<string | undefined> {
   return new Promise((resolve) => {
-    const child = spawn(program, args, { cwd: root, env: io.env, stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32', windowsHide: true })
+    const windows = process.platform === 'win32'
+    const [file, given] = windows ? [[program, ...args].join(' '), []] : [program, args]
+    const child = spawn(file, given, { cwd: root, env: io.env, stdio: ['ignore', 'pipe', 'pipe'], shell: windows, windowsHide: true })
     createInterface({ input: child.stdout }).on('line', (line) => io.out(line))
     createInterface({ input: child.stderr }).on('line', (line) => io.err(line))
     child.once('error', (error) => resolve(error.message))

@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- `init` installs a new project on Windows without Node's DEP0190 warning (`Passing args to a child process with shell option true
+  can lead to security vulnerabilities`), which every developer saw under `npx orivon-sdk init`: the shell that starts the package
+  manager's `.cmd` file gets the whole line, `npm install`, where it got its arguments apart.
+
 - A hook has 60 s: removing the projects a test file built took over the default 10 s on Windows.
 
 - `next-real.test.ts` ends the `next dev` it started with taskkill on Windows, which has no process groups: `process.kill(-pid)`
