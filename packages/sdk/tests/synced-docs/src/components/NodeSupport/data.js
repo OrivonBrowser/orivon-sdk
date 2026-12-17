@@ -366,7 +366,7 @@ export const MODULES = [
     name: "child_process",
     about: "Children run as Web Workers and WebAssembly",
     rows: [
-      ["partial", "fork", "The module runs in a Web Worker with a Node-shaped `process`. It must be an ES module already bundled for the browser, served at its path on the site and listed in the manifest's assets."],
+      ["partial", "fork", "The module runs in a Web Worker with a Node-shaped `process`. orivon-sdk bundles it for Orivon, serves it at the address the fork writes and lists it in the manifest's assets. A site built without orivon-sdk needs an ES module already bundled for the browser, served at its path on the site and listed in the manifest's assets."],
       ["partial", "spawn, execFile, exec", "Run only WASI programs and JavaScript. A system binary fails with `ENOENT`, and `exec` has no shell, pipes or redirects."],
       ["partial", "spawnSync, execSync, execFileSync", "Works only in a Worker of a site whose manifest sets `crossOriginIsolated`."],
       ["different", "ChildProcess", "The type `spawn` returns, so `instanceof` works, but `new ChildProcess()` throws and there is no `spawn()` method."],
