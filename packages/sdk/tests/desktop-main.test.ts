@@ -3,7 +3,7 @@
 // that scheme answers the files of `dist/` and nothing outside it, the window keeps web security on, and the app works in a folder
 // of its own. What only a real Electron can show (that a module script runs from the scheme, where the process of the page is
 // working) is left to a run on a desktop; here the calls the file makes, their order and their arguments are held.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -189,6 +189,23 @@ describe.each(TEMPLATES)('the main file of the %s template', (template) => {
     expect(stopped).toBe(1)
     expect(win.openHandler?.({ url: 'https://example.com/docs' })).toEqual({ action: 'deny' })
     expect(ran.opened).toEqual(['https://example.com/docs', 'https://example.com/docs'])
+  })
+
+  it('works in the folder the app keeps for itself, made when it is not there, before the window opens', async () => {
+    const userData = join(temporary(), 'config', 'my-app')
+    expect(existsSync(userData)).toBe(false)
+    const ran = await run(template, { userData })
+    expect(ran.chdirs).toEqual([userData])
+    expect(existsSync(userData), 'the folder exists once the app works in it').toBe(true)
+    expect(ran.steps.indexOf('chdir'), 'a relative path resolves there from the first line the page runs').toBeLessThan(ran.steps.indexOf('window'))
+  })
+
+  it('opens its window where the process cannot change its folder, as in Orivon\'s page, where a relative path is the site\'s own already', async () => {
+    const userData = join(temporary(), 'config', 'my-app')
+    const ran = await run(template, { userData, chdir: false })
+    expect(ran.chdirs).toEqual([])
+    expect(existsSync(userData), 'nothing is made in a folder it does not use').toBe(false)
+    expect(ran.windows.map((win) => win.loaded)).toEqual([[BUILT]])
   })
 })
 

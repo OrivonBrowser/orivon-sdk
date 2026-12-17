@@ -1,6 +1,7 @@
 // The main process of the desktop app: Electron starts from this file, which package.json names as "main". In Orivon the same
 // file runs in the page, before the page's own code, and the window it opens is the tab: orivon.json names it in "electron".
 const { app, BrowserWindow, net, protocol, shell } = require('electron')
+const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const remote = require('@electron/remote/main')
@@ -8,6 +9,14 @@ const remote = require('@electron/remote/main')
 // On the desktop the page reaches what Electron keeps for this process, dialog and clipboard among it, through
 // @electron/remote. In Orivon the page has them itself, and these two calls do nothing.
 remote.initialize()
+
+// A relative path, as in writeFile('note.txt', text), resolves in a folder of the app's own, the one app.getPath('userData') names,
+// and not in the folder the app was started from. In Orivon it is the site's private folder, and a tab has no process.chdir.
+if (typeof process.chdir === 'function') {
+  const home = app.getPath('userData')
+  fs.mkdirSync(home, { recursive: true })
+  process.chdir(home)
+}
 
 // The built page is served from dist/ by a scheme of the app's own. A page loaded from a file cannot run the module script Vite
 // writes, and turning webSecurity off to let it would open the window to every file. A standard, secure scheme gives the page an

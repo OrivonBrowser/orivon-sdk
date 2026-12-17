@@ -67,7 +67,7 @@ The window loads `app://dist/index.html`, not the file. A page loaded from a fil
 
 - **The page has Node.** That is what lets a component import `node:fs`, and it means any code that runs in the page can do what the app can. Load only your own page in the window. `main.cjs` sends every link to another site to the person's browser, and whatever else you show belongs in an `<iframe sandbox>` or a `<webview>`.
 - **No permissions are asked.** Orivon asks the person for what the manifest declares. Electron asks nothing: on the desktop every Node function works for every path and every port.
-- **A relative path is another folder.** `writeFile('note.txt', text)` writes into the site's private folder in Orivon, and into the folder the app was started from on the desktop. A path under `app.getPath('userData')` is a private folder in both.
+- **A relative path is a folder of the app's own.** `writeFile('note.txt', text)` writes into the site's private folder in Orivon, and into `app.getPath('userData')` on the desktop: `main.cjs` makes it the working folder before the window opens. A path under `app.getPath('userData')` is a private folder in both.
 - **`dialog`, `clipboard` and the other modules of the main process** reach the page through `@electron/remote` on the desktop, which `main.cjs` turns on for its window. In Orivon the page has them itself. You import them from `electron` either way.
 - **Routes live in the hash.** The app's address answers the files of `dist/`, not routes, so `/about` is a 404: keep the hash router the templates start with.
 
