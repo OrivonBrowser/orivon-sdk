@@ -292,12 +292,12 @@ describe('visitor-page.md, what build writes', () => {
     const placed = fitPage(source, 'index.html', visitorOptions({ mode: 'page' })).text
     const tags = visitorTags('', { mode: 'page' })
     const link = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
-    expect(placed.replace(`${link}\n${tags}\n`, '').replace(visitorNoscript(), '')).toBe(fitPage(source, 'index.html').text.replace(`${link}\n`, ''))
+    expect(placed.replace(`${link}\n${tags}\n`, '').replace(visitorNoscript().trim(), '')).toBe(fitPage(source, 'index.html').text.replace(`${link}\n`, ''))
     expect(placed.indexOf(tags)).toBeLessThan(placed.indexOf('<link rel="stylesheet"'))
     expect(placed.indexOf(link)).toBe(placed.indexOf(tags) - link.length - 1)
     expect(placed.indexOf(link)).toBeGreaterThan(placed.indexOf('<title>'))
     expect(await page()).toContain('It writes two script tags ahead of the first script or stylesheet of every page, with the link to the manifest before them,')
-    expect(placed.indexOf(visitorNoscript())).toBe(placed.indexOf('<body>') + '<body>'.length)
+    expect(placed.indexOf(visitorNoscript().trim())).toBe(placed.indexOf('<body>') + '<body>'.length)
   })
 })
 

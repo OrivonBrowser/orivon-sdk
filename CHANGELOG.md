@@ -728,6 +728,15 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `build` places the visitor page's text for a visitor with no JavaScript first in `<body>` without the newline `noscript.html` ends with, so that no text node of the SDK's
+  stands before the page's own first node: `fitPage` leaves the white space at the two ends of `firstInBody` off. A Next.js page, which React 19 hydrates node by node,
+  found that newline where it expected its first element, so every built page logged `Minified React error #418` and the browser drew the whole document again. One new test
+  file holds it (`packages/sdk/tests/page-first-node.test.ts`): the first node of `<head>` and of `<body>` that is the page's own is the same in the page as a framework wrote it
+  and as `build` fitted it, for pages in the shape of each framework's and, where `ORIVON_SDK_FIXTURE_MODULES` names the packages, for the page of each of the eight framework
+  templates. Every built page is one byte shorter, so the CIDs the smoke freezes move: `site`, `web3site-react` and its twin, `web3site-vue` and its twin (`smoke.jsCid`),
+  `web3site-svelte` and its twin, and `web3site-next` and its twin (`smoke.jsCid`); the `site` template's `index.html` has one newline after its `<noscript>`, where it had two,
+  which is what `build` writes into the same page.
+
 - The problem `build` and `start` print when a SvelteKit, Nuxt or Astro config lacks the plugin line names the module as the code writes it (`imports 'node:http'` for
   `import http from 'node:http'`, `'http'` for `from 'http'`, `'electron'` for Electron's own), where it named every Node module without its `node:` prefix. The module
   is read from the file at the place detection found it, and the problem names the first import of the project's own code, where it named the first use.

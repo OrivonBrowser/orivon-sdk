@@ -14,11 +14,11 @@ import { BUILT, ENV, built, handBuilt, pagesBuilt, pagesCopy, projectText, snaps
 vi.setConfig({ testTimeout: 60_000 })
 
 /** What the project of three pages makes with the visitor page: the bundle hash moves when a file of `@orivon/site`'s gate/ does, or the form or the place of what `build` writes into a page (its tags, its link to the manifest, the files that hold a moved script) does, on purpose. */
-const PAGES_BUNDLE_LINE = 'Bundle sha256:85e3c6b7adff789f916117582b899a1e021bf3a712ade5503f32e37e92874f4a · 16 files · 73102 bytes'
+const PAGES_BUNDLE_LINE = 'Bundle sha256:03b419e7eac567cbff017148aa4ba71779447b09e0cf3c38152513ba88fad5f2 · 16 files · 73099 bytes'
 /** The committed project with one page, with the gate off, as it was before the visitor page: its hash must not move. */
 const BEFORE_LINE = 'Bundle sha256:6fa643e7d7368a3b5545e3467fa83c0a96dfbb40a5866ff53681b93858ecebb6 · 5 files · 661 bytes'
 const VISITOR_LINE = 'Visitor page on 3 pages (mode page): a browser that is not Orivon is told what this site needs'
-const NOSCRIPT = visitorBytes('noscript.html').toString('utf8')
+const NOSCRIPT = visitorBytes('noscript.html').toString('utf8').trim()
 const PAGE_PATHS = ['index.html', 'docs/guide/index.html', 'docs/page.html']
 
 const tags = (up: string, attributes = ''): string => `<script src="${up}orivon-gate/core.js"></script><script src="${up}orivon-gate/gate.js"${attributes}></script>`
@@ -47,7 +47,7 @@ describe('build, with the visitor page on every page', () => {
     for (const path of PAGE_PATHS) expect((readPageOf(root, path).match(/orivon-gate\/gate\.js/g) ?? []).length, path).toBe(1)
   })
 
-  it('puts the text for a visitor with no JavaScript first in <body>, as the package holds it', async () => {
+  it('puts the text for a visitor with no JavaScript first in <body>, as the package holds it but for the newline it ends with', async () => {
     const { root } = await pagesBuilt()
     for (const path of PAGE_PATHS) expect(readPageOf(root, path), path).toContain(`<body>${NOSCRIPT}`)
   })

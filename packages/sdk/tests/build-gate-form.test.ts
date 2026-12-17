@@ -79,7 +79,7 @@ describe('build, for a tree shaped like a framework\'s build', () => {
     const dist = { 'index.html': page(own('/')), 'docs/guide/index.html': page(own('../../')), ...ASSETS }
     const off = await built(dist, 'off')
     const placed = await built(dist)
-    const put = (path: string, tags: string, link: string): string => read(off, path).replace(`    ${link}\n  </head>`, '  </head>').replace('    <script type="module"', `    ${link}\n    ${tags}\n    <script type="module"`).replace('<body>', `<body>${visitorNoscript()}`)
+    const put = (path: string, tags: string, link: string): string => read(off, path).replace(`    ${link}\n  </head>`, '  </head>').replace('    <script type="module"', `    ${link}\n    ${tags}\n    <script type="module"`).replace('<body>', `<body>${visitorNoscript().trim()}`)
     expect(read(placed, 'index.html')).toBe(put('index.html', ROOT_TAGS, ROOT_LINK))
     expect(read(placed, 'docs/guide/index.html')).toBe(put('docs/guide/index.html', tagsFrom('../../'), linkFrom('../../')))
     expect(read(off, 'index.html')).toContain(`${ROOT_LINK}\n  </head>`)
