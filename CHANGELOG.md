@@ -722,6 +722,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The problem `build` and `start` print when a SvelteKit, Nuxt or Astro config lacks the plugin line names the module as the code writes it (`imports 'node:http'` for
+  `import http from 'node:http'`, `'http'` for `from 'http'`, `'electron'` for Electron's own), where it named every Node module without its `node:` prefix. The module
+  is read from the file at the place detection found it, and the problem names the first import of the project's own code, where it named the first use.
+
 - `init` and `docs/site-frameworks.md` say for SvelteKit what builds: `@sveltejs/adapter-static` with `router: { type: 'hash' }` in the options `sveltekit({ ... })`
   takes in `vite.config.ts`, and no `export const prerender = true`. The hash router turns server rendering and prerendering off, and SvelteKit stops the build for
   that line under it (`router_hash_page_options`, kit 3.5.3 and 2.70.4); only the default router needs it, and the adapter stops that router without it. `init` printed

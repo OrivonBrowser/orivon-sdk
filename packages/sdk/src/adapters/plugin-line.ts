@@ -10,9 +10,12 @@
 // the import is the line this problem asks for, a call of it is what puts the plugin to use, and where the call stands (a
 // `plugins` array, a hook of Nuxt's) is the framework's to read. A configuration that imports a file of the project (one that
 // may hold the plugin, or the whole configuration) is not asked: the command runs, and the scripts it wrote are read after.
+// The problem names the first import as the code writes it (`node:http`, `fs`, `electron`), read from the file at the place detection found.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type TypeScript from 'typescript'
 import { configFiles, configTree, exportedObject, typescript } from '../detect/config-string.ts'
-import type { Detection } from '../detect/types.ts'
+import type { Detection, Use } from '../detect/types.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { frameworkOf, makingOf } from '../project.ts'
@@ -94,10 +97,28 @@ function lineOf (ts: Ts, tree: TypeScript.SourceFile, option: string): number | 
   return tree.getLineAndCharacterOfPosition((property ?? object).getStart(tree)).line + 1
 }
 
-/** The first use of a Node or Electron module in the project's own code that runs in the page, where the import is written. */
-function importedBy (detected: Detection): { module: string, place: string } | undefined {
-  const use = detected.uses.find((one) => one.own && one.role === 'page' && one.module !== 'web' && one.module !== 'orivon')
-  return use === undefined ? undefined : { module: use.module, place: `${use.file}:${String(use.line)}` }
+/**
+ * The name the code writes for the module `use` loads, as written at the place the use stands: the first string after it that is the
+ * module's name, with or without `node:`, or an Electron name; the module's own name where the place holds none.
+ */
+function writtenAs (dir: string, use: Use): string {
+  try {
+    const lines = readFileSync(join(dir, use.file), 'utf8').split('\n')
+    const from = [lines[use.line - 1]?.slice(use.column - 1) ?? '', ...lines.slice(use.line)].join('\n')
+    const name = /(['"`])([^'"`\n]*)\1/.exec(from)?.[2]
+    const electron = use.module === 'electron' && name !== undefined && /^(?:electron|@electron\/remote)(?:\/|$)/.test(name)
+    if (name !== undefined && (name === use.module || name === `node:${use.module}` || electron)) return name
+  } catch {
+    // A file that is not there to read again names the module as detection does.
+  }
+  return use.module
+}
+
+/** The first import of a Node or Electron module in the project's own code that runs in the page, named as the code writes it, and where. */
+function importedBy (project: Project, detected: Detection): { module: string, place: string } | undefined {
+  const page = detected.uses.filter((one) => one.own && one.role === 'page' && one.module !== 'web' && one.module !== 'orivon')
+  const use = page.find((one) => one.member === null) ?? page[0]
+  return use === undefined ? undefined : { module: writtenAs(project.dir, use), place: `${use.file}:${String(use.line)}` }
 }
 
 /**
@@ -107,7 +128,7 @@ function importedBy (detected: Detection): { module: string, place: string } | u
 export async function pluginLineMissing (project: Project, detected: Detection): Promise<Finding | undefined> {
   const framework = frameworkOf(project)
   if (!isRow(framework) || makingOf(project)?.maker !== 'command') return undefined
-  const imported = importedBy(detected)
+  const imported = importedBy(project, detected)
   if (imported === undefined) return undefined
   const row = ROWS[framework]
   const ts = typescript()
