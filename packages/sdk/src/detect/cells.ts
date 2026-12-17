@@ -3,7 +3,9 @@
 // `current`. A call is one by where its name comes from: an import from `vue` or `react` (a named one, or the module as a
 // namespace or a default import that the call reads the name off), a `require` of either, or, for Vue's two, the name Nuxt
 // imports into a file that declares none. A name the file declares itself, one imported as a type, and one of another module
-// make no cell: what they return is not known to hold its value at that property.
+// make no cell: what they return is not known to hold its value at that property. Svelte 5's runes `$state` and `$state.raw`
+// make a cell that is the variable itself, with no property: Svelte reads them in a `.svelte` component and in a `.svelte.js`
+// or `.svelte.ts` module and nowhere else (`isStateRune`).
 import ts from 'typescript'
 import { inner, keyOf } from './fold.ts'
 import type { Scopes } from './scope.ts'
@@ -69,4 +71,19 @@ export function cellKey (call: ts.CallExpression, scopes: Scopes): string | unde
     return bound === undefined || bound.name !== null ? undefined : CELLS.get(bound.module)?.get(callee.name.text)
   }
   return undefined
+}
+
+/** The files Svelte reads runes in: a component, whose script the scan names `<file>.svelte.<ext>`, and a module `<name>.svelte.js` or `.svelte.ts`. */
+const RUNE_FILE = /\.svelte\.[cm]?[jt]sx?$/i
+
+/**
+ * Whether `call` is Svelte's `$state(...)` or `$state.raw(...)`, which make the variable, class field or property they are
+ * written for hold the value they are given and each value the code assigns it, with no property of their own to read it at.
+ * It is one in a file Svelte reads runes in, where the file declares no `$state` itself.
+ */
+export function isStateRune (call: ts.CallExpression, scopes: Scopes): boolean {
+  if (!RUNE_FILE.test(call.getSourceFile().fileName)) return false
+  const callee = inner(call.expression, false)
+  const name = ts.isPropertyAccessExpression(callee) && callee.name.text === 'raw' ? inner(callee.expression, false) : callee
+  return ts.isIdentifier(name) && name.text === '$state' && scopes.declarationOf(name) === undefined
 }

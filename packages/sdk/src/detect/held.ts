@@ -9,13 +9,17 @@
 // - A name declared with the cell Vue's `ref` or `shallowRef` or React's `useRef` makes (`cells.ts`) is the cell, which holds
 //   its value at `value` or at `current`. A cell declared `const` is followed whatever binds its name elsewhere (a
 //   template's `v-model`), where any other name a template may bind is not.
+// - A name declared with Svelte's `$state` or `$state.raw` (`cells.ts`) holds what it is given and each value the file assigns
+//   it with `=`, `||=` or `??=`, in the one place `statedIn` answers; `$state(...)` in a class field or a constructor's
+//   `this.x = $state(...)` gives the field what the call is given.
 // The values the file puts at a path are those assigned to it (`=`, `||=`, `??=`), a class's field, what the declaration of a
 // cell gives it, and what an object written in place gives each path below it (`this.pool = { server: ... }`,
 // `const pool = { server: ... }`, `ref({ server: ... })`). Not followed: `this` in any other function or in a static member,
 // a subclass's or another file's read, a computed key, a name assigned again, an import, a cell that a function makes or is
-// given (the file does not show what it holds), a name a template reads where Vue unwraps a cell, and what `reactive` wraps.
+// given (the file does not show what it holds), a name a template reads where Vue unwraps a cell, what `reactive` wraps, and
+// a `$state` name the code writes some other way (an operator that is no plain assignment, `++`, a destructuring).
 import ts from 'typescript'
-import { cellKey } from './cells.ts'
+import { cellKey, isStateRune } from './cells.ts'
 import { inner, keyOf } from './fold.ts'
 import type { Scopes } from './scope.ts'
 
@@ -40,6 +44,12 @@ type Owner = ts.Node | Instance
 export interface Held {
   /** Each value the file puts at the property `chain` reads, on the same object by the same path; none where the object is not one the reader can be sure of. */
   valuesAt: (chain: Chain) => readonly ts.Expression[]
+  /**
+   * Each value the file puts in the variable `declaration` declares when it is declared with `$state` or `$state.raw`: what it
+   * is given and what the file assigns it. None where it is declared another way, and where the file writes it in a way the
+   * reader does not read.
+   */
+  statedIn: (declaration: ts.Node) => readonly ts.Expression[] | undefined
 }
 
 const ASSIGNS: ReadonlySet<ts.SyntaxKind> = new Set([ts.SyntaxKind.EqualsToken, ts.SyntaxKind.BarBarEqualsToken, ts.SyntaxKind.QuestionQuestionEqualsToken])
@@ -102,6 +112,20 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
     return key === undefined ? undefined : { key, given: given === undefined || ts.isSpreadElement(given) ? undefined : given }
   }
 
+  /** The call of `$state` or `$state.raw` that `declaration` declares a name with, if it does. */
+  const stateOf = (declaration: ts.Node): ts.CallExpression | undefined => {
+    const value = ts.isVariableDeclaration(declaration) && ts.isIdentifier(declaration.name) && declaration.initializer !== undefined ? inner(declaration.initializer, false) : undefined
+    return value !== undefined && ts.isCallExpression(value) && isStateRune(value, scopes) ? value : undefined
+  }
+
+  /** What `value` puts in the place it is written for: for a call of `$state`, the value it is given (none where it is given none), for any other value that value. */
+  const unstated = (value: ts.Expression): ts.Expression | undefined => {
+    const at = inner(value, false)
+    if (!ts.isCallExpression(at) || !isStateRune(at, scopes)) return value
+    const first = at.arguments[0]
+    return first === undefined ? undefined : ts.isSpreadElement(first) ? value : first
+  }
+
   /** Whether the code gives the name `declaration` declares another value: never for a cell declared `const`, which a template's own binding of its name does not replace. */
   const assignedAgain = (declaration: ts.Node): boolean =>
     scopes.assignedAgain(declaration) && !(cellOf(declaration) !== undefined && (ts.getCombinedNodeFlags(declaration as ts.VariableDeclaration) & ts.NodeFlags.Const) !== 0)
@@ -131,15 +155,17 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
     return owner === undefined ? undefined : { owner, path: keys.join('\0') }
   }
 
-  /** Each value the file puts at each path, by the object it is put on. */
-  const valuesOf = (): Map<Owner, Map<string, ts.Expression[]>> => {
+  /** Each value the file puts at each path, by the object it is put on, and the `$state` names the file writes in a way that is not read. */
+  const valuesOf = (): { all: Map<Owner, Map<string, ts.Expression[]>>, unread: Set<ts.Node> } => {
     const all = new Map<Owner, Map<string, ts.Expression[]>>()
+    /** The names declared with `$state`, the ones the file assigns with a plain `=`, and the ones it writes otherwise. */
+    const states = new Set<ts.Node>()
+    const assigned = new Set<ts.Node>()
+    const unread = new Set<ts.Node>()
     const put = (owner: Owner, path: readonly string[], value: ts.Expression): void => {
-      if (path.length > 0) {
-        const paths = all.get(owner) ?? new Map<string, ts.Expression[]>()
-        all.set(owner, paths)
-        paths.set(path.join('\0'), [...(paths.get(path.join('\0')) ?? []), value])
-      }
+      const paths = all.get(owner) ?? new Map<string, ts.Expression[]>()
+      all.set(owner, paths)
+      paths.set(path.join('\0'), [...(paths.get(path.join('\0')) ?? []), value])
       const written = inner(value, false)
       if (!ts.isObjectLiteralExpression(written)) return
       for (const property of written.properties) {
@@ -148,31 +174,65 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
         else if (ts.isShorthandPropertyAssignment(property)) put(owner, [...path, property.name.text], property.name)
       }
     }
+    const putStated = (owner: Owner, path: readonly string[], value: ts.Expression): void => {
+      const given = unstated(value)
+      if (given !== undefined) put(owner, path, given)
+    }
+    /** The `$state` name an assignment or an increment writes, if it writes one. */
+    const writtenState = (target: ts.Expression): ts.Node | undefined => {
+      const name = inner(target, false)
+      const declaration = ts.isIdentifier(name) ? scopes.declarationOf(name) : undefined
+      return declaration !== undefined && stateOf(declaration) !== undefined ? declaration : undefined
+    }
     const read = (node: ts.Node): void => {
       if (ts.isBinaryExpression(node) && ASSIGNS.has(node.operatorToken.kind) && isChain(node.left)) {
         const place = placeOf(node.left)
-        if (place !== undefined) put(place.owner, place.path.split('\0'), node.right)
+        if (place !== undefined) putStated(place.owner, place.path.split('\0'), node.right)
+      } else if (ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
+        const declaration = writtenState(node.left)
+        if (declaration !== undefined && ASSIGNS.has(node.operatorToken.kind)) {
+          assigned.add(declaration)
+          put(declaration, [], node.right)
+        } else if (declaration !== undefined) {
+          unread.add(declaration)
+        }
+      } else if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) && (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken)) {
+        const declaration = writtenState(node.operand)
+        if (declaration !== undefined) unread.add(declaration)
       } else if (ts.isPropertyDeclaration(node) && ts.isClassLike(node.parent) && !isStatic(node) && node.initializer !== undefined) {
         const key = keyOf(node.name)
-        if (key !== undefined) put(instanceOf(node.parent), [key], node.initializer)
+        if (key !== undefined) putStated(instanceOf(node.parent), [key], node.initializer)
       } else if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
         const cell = cellOf(node)
-        if (ts.isObjectLiteralExpression(inner(node.initializer, false))) put(node, [], node.initializer)
-        else if (cell?.given !== undefined) put(node, [cell.key], cell.given)
+        if (stateOf(node) !== undefined) {
+          states.add(node)
+          putStated(node, [], node.initializer)
+        } else if (ts.isObjectLiteralExpression(inner(node.initializer, false))) {
+          put(node, [], node.initializer)
+        } else if (cell?.given !== undefined) {
+          put(node, [cell.key], cell.given)
+        }
       }
       ts.forEachChild(node, read)
     }
     read(tree)
-    return all
+    // A name written some way that no assignment above explains (a destructuring, a `for` loop) holds what the reader cannot tell.
+    for (const declaration of states) if (!assigned.has(declaration) && scopes.assignedAgain(declaration)) unread.add(declaration)
+    return { all, unread }
   }
-  let values: Map<Owner, Map<string, ts.Expression[]>> | undefined
+  let found: ReturnType<typeof valuesOf> | undefined
 
   return {
     valuesAt (chain) {
       const place = placeOf(chain)
       if (place === undefined) return []
-      values ??= valuesOf()
-      return values.get(place.owner)?.get(place.path) ?? []
+      found ??= valuesOf()
+      return found.all.get(place.owner)?.get(place.path) ?? []
+    },
+    statedIn (declaration) {
+      if (stateOf(declaration) === undefined) return undefined
+      found ??= valuesOf()
+      return found.unread.has(declaration) ? undefined : found.all.get(declaration)?.get('') ?? []
     }
   }
 }

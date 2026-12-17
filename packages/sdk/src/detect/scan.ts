@@ -5,12 +5,12 @@
 // modules the file loads, for the crawl to follow. Where the text holds a template's expressions, a name there is read as
 // the template reads it (`TemplateNames`). A server or a socket the code makes is followed through the names that hold it and
 // through a property the file assigns it to (`held.ts`), the `.value` of a Vue `ref` or `shallowRef` and the `.current` of a
-// React `useRef` among them (`cells.ts`); `a || made` and `a ?? made` stand for the object made there, the one the code opens
-// where it is given none. A datagram socket the code sends on and never binds is bound by Node to port 0 on every
-// interface at its first send: the scan gives that bind, a use of `Socket.bind` with no argument, at that send. A session that
-// `session.fromPartition` or `fromPath` answers, and the session of a window's `webContents`, is followed the same way, and its
-// members are named under `session`, as the default session's are. A static read: a computed key, a require of a variable or a
-// module passed in as a parameter is not seen.
+// React `useRef` among them, or through a variable Svelte's `$state` makes (`cells.ts`); `a || made` and `a ?? made` stand for
+// the object made there, the one the code opens where it is given none. A datagram socket the code sends on and never binds
+// is bound by Node to port 0 on every interface at its first send: the scan gives that bind, a use of `Socket.bind` with no
+// argument, at that send. A session that `session.fromPartition` or `fromPath` answers, and the session of a window's
+// `webContents`, is followed the same way, and its members are named under `session`, as the default session's are. A
+// static read: a computed key, a require of a variable or a module passed in as a parameter is not seen.
 import { builtinModules } from 'node:module'
 import ts from 'typescript'
 import { noteOf } from './args.ts'
@@ -329,9 +329,8 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     return undefined
   }
 
-  /** The object a property holds: the one made object that every value the file puts there is, where one empties it aside. */
-  const heldRef = (chain: Chain, depth: number): Ref | undefined => {
-    const values = held.valuesAt(chain)
+  /** The one made object that every value of `values` is, where one that empties it is left aside. */
+  const madeIn = (values: readonly ts.Expression[], depth: number): Ref | undefined => {
     if (values.length === 0) return undefined
     const known = heldRefs.get(values)
     if (known !== undefined) return known ?? undefined
@@ -351,6 +350,9 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
     return found
   }
 
+  /** The object a property holds: the one made object that every value the file puts there is, where one empties it aside. */
+  const heldRef = (chain: Chain, depth: number): Ref | undefined => madeIn(held.valuesAt(chain), depth)
+
   const fromDeclaration = (declaration: ts.Node, depth: number): Ref | undefined => {
     if (ts.isImportClause(declaration)) return declaration.isTypeOnly ? undefined : moduleRef(declaration.parent)
     if (ts.isNamespaceImport(declaration)) return declaration.parent.isTypeOnly ? undefined : moduleRef(declaration.parent.parent)
@@ -365,6 +367,8 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
       return { specifier: reference.expression.text, path: [], made: false }
     }
     if (ts.isVariableDeclaration(declaration)) {
+      const stated = held.statedIn(declaration)
+      if (stated !== undefined) return madeIn(stated, depth)
       const value = declaration.initializer ?? assigned.get(declaration)
       return value === undefined ? undefined : refOf(value, depth)
     }
