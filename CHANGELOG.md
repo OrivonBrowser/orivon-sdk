@@ -702,6 +702,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `start` keeps Astro's dev server in the foreground where an AI agent runs it. Astro 7 starts `astro dev` in the background and exits 0 when its environment holds an
+  agent's variables (`CLAUDECODE` among them), so `start` said `Your dev server exited with 0` and closed its proxy. `start` now gives the command of an Astro project
+  `ASTRO_DEV_BACKGROUND=0`, the value Astro reads as a foreground server, unless the caller set the variable; `build` passes the environment as it is, since `astro build`
+  has no such switch.
 - `start` prints the same ready line for every framework, `Web3site ready: open http://127.0.0.1:4780 in Orivon`, alone on its line. Only the frameworks the SDK runs
   itself printed it; a project whose own command is its dev server (SvelteKit, Nuxt, Astro, Angular, any `start.command`) printed `Open ... in Orivon and answer its
   question once. Ctrl+C stops both.`, and that line is gone. What Ctrl+C ends is the line after it: `Ctrl+C stops this proxy and your dev server.`, or `Ctrl+C

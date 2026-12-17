@@ -9,7 +9,8 @@
 // edit changes it. A framework that runs its own Vite is stopped before its dev server starts when its config lacks the SDK's
 // plugin and the code imports a Node module (`plugin-line.ts`). It says the one address to open, with the line every framework
 // prints (`Web3site ready: open ...`), and on a line of its own what Ctrl+C ends; and it ends everything on Ctrl+C, or when the
-// command's dev server ends.
+// command's dev server ends. An Astro project's command is given the variable that keeps its dev server in the foreground where an
+// AI agent runs `start` (`dev/framework-env.ts`).
 import { failureFindings } from '../adapters/failure.ts'
 import { adapterFor } from '../adapters/index.ts'
 import { pluginLineMissing } from '../adapters/plugin-line.ts'
@@ -21,6 +22,7 @@ import { problem, warning } from '../findings.ts'
 import { startDevProxy } from '../dev/proxy.ts'
 import type { DevProxy, PageHook } from '../dev/proxy.ts'
 import type { PageWait } from '../dev/proxy-fit.ts'
+import { devEnvOf } from '../dev/framework-env.ts'
 import { startServer } from '../dev/server-process.ts'
 import type { Ended, ServerProcess, Spawner } from '../dev/server-process.ts'
 import { accepts, waitForAddress } from '../dev/wait.ts'
@@ -359,7 +361,7 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
     if (!parsed.switches.has('no-run')) {
       io.out(words.devStarting(dev.command))
       try {
-        server = startServer({ command: dev.command, root, env: io.env, output: options.output ?? 'inherit', ...(options.spawn === undefined ? {} : { spawn: options.spawn }), ...(options.graceMs === undefined ? {} : { graceMs: options.graceMs }) })
+        server = startServer({ command: dev.command, root, env: devEnvOf(project.project, io.env), output: options.output ?? 'inherit', ...(options.spawn === undefined ? {} : { spawn: options.spawn }), ...(options.graceMs === undefined ? {} : { graceMs: options.graceMs }) })
       } catch (error) {
         io.out(words.findingLine(problem(file, words.devServerNotStarted(dev.command, (error as Error).message))))
         return 1

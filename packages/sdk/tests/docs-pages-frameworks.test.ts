@@ -16,7 +16,7 @@ import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { smallShim } from './adapter-support.ts'
 import { builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fixturePackage, installedTemplate, lineOf, orivonSdkFile, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
-import { NAVIGATION, at, detected, getAs, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
+import { NAVIGATION, at, detected, freePort, getAs, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -507,6 +507,19 @@ describe('Other frameworks', () => {
 
   holds(`${rowAt(table, 1)} Astro, and ${rowAt(table, 2)} Angular, are frameworks the SDK knows`, () => {
     expect(FRAMEWORKS.map((framework) => framework.id)).toEqual(expect.arrayContaining(['astro', 'angular']))
+  })
+
+  holds(`${rowAt(table, 1)} Astro needs nothing set, run by an AI agent as well: \`start\` passes ASTRO_DEV_BACKGROUND=0 to the command it starts, which keeps Astro's dev server in the foreground where it would start one in the background and end`, async () => {
+    const dev = await freePort()
+    const files = {
+      'orivon.json': JSON.stringify({ framework: 'astro', start: { command: `node dev.mjs ${String(dev)}`, url: `http://127.0.0.1:${String(dev)}` } }),
+      'package.json': '{ "name": "acme-shop", "version": "1.0.0" }\n',
+      'dev.mjs': "import { writeFileSync } from 'node:fs'\nimport { createServer } from 'node:http'\nwriteFileSync('seen.txt', String(process.env.ASTRO_DEV_BACKGROUND))\ncreateServer((request, response) => { response.setHeader('content-type', 'text/html'); response.end('<!doctype html><title>t</title>') }).listen(Number(process.argv[2]), '127.0.0.1')\n"
+    }
+    const dir = writeFolder(files)
+    const run = await runCli(dir, ['start'], /^Ctrl\+C/, 30_000, { CLAUDECODE: '1' })
+    expect(run.lines.some((line) => line.startsWith('Web3site ready')), run.text).toBe(true)
+    expect(readFileSync(join(dir, 'seen.txt'), 'utf8')).toBe('0')
   })
 
   holds(`${rowAt(table, 3)} \`init\` takes a folder of pages as it is: it writes orivon.json with framework html and edits nothing else`, async () => {
