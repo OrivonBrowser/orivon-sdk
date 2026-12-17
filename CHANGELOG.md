@@ -687,6 +687,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `init` and `docs/site-frameworks.md` say for SvelteKit what builds: `@sveltejs/adapter-static` with `router: { type: 'hash' }` in the options `sveltekit({ ... })`
+  takes in `vite.config.ts`, and no `export const prerender = true`. The hash router turns server rendering and prerendering off, and SvelteKit stops the build for
+  that line under it (`router_hash_page_options`, kit 3.5.3 and 2.70.4); only the default router needs it, and the adapter stops that router without it. `init` printed
+  the line for every SvelteKit project, so the settings it printed and the hash router the Frameworks page asks for stopped `build` together. The conformance suite
+  holds the Frameworks page's SvelteKit section against these words (four rows: the three settings that build together, the router and the line, the hash router and
+  the code of a component that never runs at build, and `orivon()` as a plugin of Vite), the page's sentences for Nuxt and Astro (the line goes in the `vite` option of
+  their configuration; Nuxt's inline import map is refused once the site is installed or holds a grant) and Angular (`init` sets `out` to `dist-orivon` since
+  `ng build` writes into `dist/`) in three rows, and the Web3sites page's folder `build` writes and `preview` serves in one. 408 rows before, 416 after, none expected
+  to fail. `docs/site-frameworks.md` has the steps for the hash router and for the default router, and what was seen with kit 3.5.3.
+
 - A listen or a bind of port 0 is covered by any port or range the file's list holds, under `net.tcp.listen.local`, `net.tcp.listen.network`,
   `net.udp.bind.local` and `net.udp.bind.network`: the free range detection declares for it (`49152-65535`) is no longer added beside a list that writes a
   port or a range, so the manifest holds what the file writes there and Orivon picks the port inside it. With `"local": ["9100-9110"]` a server on port 0 got a
@@ -1855,3 +1865,4 @@ All notable changes to this repository are recorded here. The format follows
   `readlinkSync`. It replaces the row that held the older sentence, so the count stays at 405 rows, none expected to fail. The page's `fetch()` of an address
   that `orivon.fetch` refuses has no row: what it does is the browser's, and no synced contract or table states it. Nothing under `src/` or `templates/` changed.
 - Synced the documentation pages the conformance tests read from the docs checkout at 201416389
+- Synced the documentation pages the conformance tests read from the docs checkout at 8331a449f

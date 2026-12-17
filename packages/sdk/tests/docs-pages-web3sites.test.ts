@@ -477,7 +477,7 @@ describe('what init, start and build do', () => {
 })
 
 describe('preview', () => {
-  holds(`${where(/^`orivon-sdk preview` serves `dist\/`/)} preview serves dist/ as Orivon answers an installed site and prints the address to open in Orivon: a file as build wrote it, and the first page for a path that is no file`, async () => {
+  holds(`${where(/^`orivon-sdk preview` serves that folder the way Orivon answers/)} preview serves the folder build wrote, dist/ here, as Orivon answers an installed site and prints the address to open in Orivon: a file as build wrote it, and the first page for a path that is no file`, async () => {
     const dir = writeFolder(plainSite('document.title = "notes"\n'))
     const built = await runCli(dir, ['build'])
     expect(built.code, built.text).toBe(0)

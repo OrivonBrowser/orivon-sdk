@@ -16,6 +16,7 @@ import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { smallShim } from './adapter-support.ts'
 import { builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fixturePackage, installedTemplate, lineOf, orivonSdkFile, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
+import { ANGULAR_PROJECT } from './docs-pages-fixtures.ts'
 import { NAVIGATION, at, detected, getAs, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -380,6 +381,12 @@ describe('Vue', () => {
   })
 })
 
+/** What `orivon()` of orivon-sdk/vite answers: the plugin a `plugins` list of Vite takes, and so does the `vite` option of Nuxt's and Astro's own configuration. */
+async function vitePluginOf (): Promise<unknown> {
+  const module = await import(pathToFileURL(orivonSdkFile('./vite')).href) as { orivon: () => unknown }
+  return module.orivon()
+}
+
 describe('Svelte', () => {
   const heading = page.headings.find((candidate) => candidate.text === 'Svelte')
 
@@ -389,6 +396,34 @@ describe('Svelte', () => {
     expect(text).toContain('onMount(')
     expect(text).toMatch(/onMount\([\s\S]*\breturn\b/)
   })
+
+  // SvelteKit is not installed here: each row holds the page's sentence against the words `init` prints for the row of the table, by text.
+  const lead = where(/^With SvelteKit 3, whose options go to `sveltekit\(\{ \.\.\. \}\)` in `vite\.config\.ts`/)
+  const settings = rowsUnder('Svelte')
+  const said = FRAMEWORKS.find((framework) => framework.id === 'sveltekit')
+
+  holds(`${lead} the settings are the three that build together, in the file the SDK names: the static adapter, the hash router and a version name go to the options sveltekit({ ... }) takes in vite.config.ts, and no prerender line is among them`, () => {
+    expect(settings.rows.map((cells) => cells[0])).toEqual(['`@sveltejs/adapter-static` in place of `adapter-auto`', "`router: { type: 'hash' }`", '`version: { name }` set to your commit'])
+    expect(said?.staticSite).toBe(words.fwSveltekitStatic)
+    expect(words.fwSveltekitStatic).toContain("use @sveltejs/adapter-static, which builds a static site, with router: { type: 'hash' } in the options sveltekit() takes in vite.config.ts (svelte.config.js before SvelteKit 3), and no export const prerender = true")
+    expect(words.fwSveltekitRepeatable).toContain('set version: { name: ... } in the options sveltekit() takes in vite.config.ts')
+  })
+
+  holds(`${rowAt(settings, 1)} the hash router turns prerendering off and SvelteKit stops the build for export const prerender = true under it, a line the static adapter asks of the default router only: the words init prints say the same, with the error the adapter gives that router without it`, () => {
+    expect(settings.rows[1]?.[1]).toBe("Rule 3. SvelteKit then prerenders nothing, and stops the build for `export const prerender = true`, which the static adapter asks of the default router")
+    expect(words.fwSveltekitStatic).toContain('the hash router turns prerendering off and SvelteKit stops the build for that line under it; only with the default router does the adapter ask for it, in src/routes/+layout.ts (+layout.js in a JavaScript project; create the file when the project has none)')
+    expect(words.fwSveltekitStatic).toContain('"all routes must be fully prerenderable"')
+    expect(words.fwSveltekitRouting).toContain("router: { type: 'hash' } keeps the route after # (it turns server rendering and prerendering off, so export const prerender = true is an error with it); with the default router its prerendered pages")
+  })
+
+  holds(`${where(/^Node and Electron code belongs in `onMount` \(rule 2\)/)} with the hash router nothing in a component runs while the site is built, since SvelteKit prerenders no page: the words init prints say the router turns server rendering and prerendering off, and the Svelte template opens in onMount`, () => {
+    expect(words.fwSveltekitRouting).toContain('(it turns server rendering and prerendering off,')
+    expect(templateText('svelte', 'src/App.svelte')).toContain('onMount(')
+  })
+
+  holds(`${where(/^Add `plugins: \[orivon\(\)\]` before `sveltekit\(\)`/)} orivon comes from orivon-sdk/vite and is a plugin of Vite, which the plugins list of vite.config.ts takes`, withShim('aliases', async () => {
+    expect(await vitePluginOf()).toMatchObject({ name: 'orivon', enforce: 'pre' })
+  }))
 })
 
 describe('Other frameworks', () => {
@@ -479,6 +514,27 @@ describe('Other frameworks', () => {
 
   holds(`${rowAt(table, 0)} Nuxt builds with \`nuxt generate\``, () => {
     expect(FRAMEWORKS.find((framework) => framework.id === 'nuxt')?.build?.command).toBe('nuxt generate')
+  })
+
+  holds(`${anything} in Nuxt and Astro the line goes in the vite option of nuxt.config.ts and astro.config.mjs: that option takes the plugins of Vite, and orivon() is one`, withShim('aliases', async () => {
+    expect(await vitePluginOf()).toMatchObject({ name: 'orivon', enforce: 'pre' })
+    expect(FRAMEWORKS.find((framework) => framework.id === 'nuxt')?.detect).toContainEqual({ file: 'nuxt.config.' })
+    expect(FRAMEWORKS.find((framework) => framework.id === 'astro')?.detect).toContainEqual({ file: 'astro.config.' })
+  }))
+
+  holds(`${rowAt(table, 0)} once the site is installed or holds a grant Orivon refuses the inline import map Nuxt writes by default: the words init prints for Nuxt name the setting and the grant`, () => {
+    expect(table.rows[0]?.[1]).toContain('once the site is installed or holds a grant, Orivon refuses the inline import map Nuxt writes by default')
+    expect(words.fwNuxtStatic).toContain('set experimental: { entryImportMap: false } in nuxt.config: the default page carries an inline import map, which Orivon refuses once the site holds a grant')
+  })
+
+  holds(`${rowAt(table, 2)} ng build writes into dist/, so init sets out to dist-orivon in orivon.json for an Angular project, and the Web3site is built into dist-orivon/`, async () => {
+    const dir = writeFolder(ANGULAR_PROJECT)
+    const run = await runCli(dir, ['init'])
+    expect(run.code, run.text).toBe(0)
+    const written = JSON.parse(readFileSync(join(dir, 'orivon.json'), 'utf8')) as { build: { command: string, output: string }, out: string }
+    expect(written.build).toEqual({ command: 'ng build', output: 'dist/demo-app/browser' })
+    expect(written.out).toBe('dist-orivon')
+    expect(table.rows[2]?.[1]).toContain('`ng build` writes into `dist/`, so `init` sets `"out": "dist-orivon"` in `orivon.json`, and the Web3site is in `dist-orivon/`')
   })
 
   holds(`${rowAt(table, 1)} Astro, and ${rowAt(table, 2)} Angular, are frameworks the SDK knows`, () => {

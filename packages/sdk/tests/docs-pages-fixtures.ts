@@ -183,3 +183,10 @@ export function freetubeProject (): Record<string, string> {
     'build.js': BUILD_SCRIPT
   }
 }
+
+/** A folder `init` takes for an Angular project: one project in `angular.json`, so `ng build` would write `dist/demo-app/browser`. */
+export const ANGULAR_PROJECT: Readonly<Record<string, string>> = {
+  'angular.json': '{ "projects": { "demo-app": {} } }\n',
+  'package.json': '{ "name": "ng-app", "version": "0.0.0", "dependencies": { "@angular/core": "^20.0.0" } }\n',
+  'src/index.html': '<!doctype html>\n<title>ng</title>\n'
+}

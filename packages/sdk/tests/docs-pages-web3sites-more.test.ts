@@ -3,16 +3,17 @@
 // the code and never runs it, the modules a component cannot import, the paths the person picked, and the addresses the `fetch` permission
 // reads. Each row finds its sentence by its text, as the others do.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { contractProse, lineOf, shimSupport, supportData, withShim } from './docs-pages-checks.ts'
 import { insideLeftOut } from './docs-pages-hosts.ts'
+import { ANGULAR_PROJECT } from './docs-pages-fixtures.ts'
 import { initAnswered } from './docs-pages-init.ts'
 import { shimFile, shimRowsOf, withShimSource } from './docs-pages-shim.ts'
-import { SYNCED_DOCS, detected, fails, holds, manifestOf, pageOf, plainSite, runCli, templateDir, treeOf, writeFolder } from './docs-pages-support.ts'
+import { SYNCED_DOCS, detected, fails, holds, manifestOf, pageOf, plainSite, runCli, templateDir, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 import * as words from '../src/words.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -214,5 +215,28 @@ describe('a port 0', () => {
     expect((await made()).manifest.capabilities).toEqual(all)
     expect((await made({ net: listens({ local: [], network: [] }) })).manifest.capabilities).toEqual(all)
     expect((await made({ net: listens({ local: ['9100'], network: [] }) })).manifest.capabilities).toEqual({ net: listens({ local: ['9100'], network: [FREE] }) })
+  })
+})
+
+describe('the folder build writes', () => {
+  const folder = where(/^`build` compiles the site into `dist\/` \(`dist-orivon\/` where the framework's own build writes into `dist\/`, as Angular's does\)/)
+  const SERVED = '<!doctype html>\n<title>ng</title>\n<script src="main.js"></script>\n'
+  // `ng build` is not installed here: its command is replaced by one that writes what it writes, into the folder `init` read from angular.json.
+  const NG_BUILD = `import { mkdirSync, writeFileSync } from 'node:fs'\nmkdirSync('dist/demo-app/browser', { recursive: true })\nwriteFileSync('dist/demo-app/browser/index.html', ${JSON.stringify(SERVED)})\nwriteFileSync('dist/demo-app/browser/main.js', 'document.title = "ng"\\n')\n`
+
+  holds(`${folder} for an Angular project init sets out to dist-orivon, build writes the site there and leaves what ng build wrote in dist/ as it is, and preview serves dist-orivon/ and not dist/`, async () => {
+    const dir = writeFolder({ ...ANGULAR_PROJECT, 'ng-build.mjs': NG_BUILD })
+    const inited = await runCli(dir, ['init'])
+    expect(inited.code, inited.text).toBe(0)
+    const written = JSON.parse(readFileSync(join(dir, 'orivon.json'), 'utf8')) as { build: { command: string, output: string }, out: string }
+    expect(written.out).toBe('dist-orivon')
+    writeFileSync(join(dir, 'orivon.json'), JSON.stringify({ ...written, build: { ...written.build, command: 'node ng-build.mjs' } }))
+    const built = await runCli(dir, ['build'])
+    expect(built.code, built.text).toBe(0)
+    expect(Object.keys(treeOf(join(dir, 'dist-orivon')))).toEqual(expect.arrayContaining(['index.html', 'main.js', '.well-known/orivon.json', '.well-known/orivon-ddoc.json']))
+    expect(Object.keys(treeOf(join(dir, 'dist'))).sort(), 'what ng build wrote stays where it is').toEqual(['demo-app/browser/index.html', 'demo-app/browser/main.js'])
+    await whilePreviewing(dir, async (port, printed) => {
+      expect(printed).toContain(`Serving dist-orivon at http://127.0.0.1:${String(port)}`)
+    })
   })
 })
