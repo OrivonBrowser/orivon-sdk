@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- A spec has 60 s by default, where it had Vitest's 5 s: a spec that starts git, npm or node takes seconds on Windows, which
+  starts a program many times more slowly than Linux (up to 30 s for one spec alone, more in a full run). The spec of a folder of
+  3,000 files has 180 s: about a minute there.
+
 - The `build` specs that run the command line keep ComSpec in its environment on Windows: the build command runs in the shell,
   which Windows finds by ComSpec, and with PATH alone it was not found (`spawnSync cmd.exe ENOENT`).
 

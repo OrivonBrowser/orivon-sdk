@@ -67,6 +67,7 @@ describe('pack and the CIDs Kubo computes', () => {
     expect(summaryOf(root)).toMatchObject({ cid: NESTED.cid, bundleHash: NESTED.hash, files: NESTED.files, car: '.orivon/com.example.nested-2.1.0.car' })
   })
 
+  // 3,000 files, each written, read and checked: about a minute on Windows, which opens and looks up a file far more slowly.
   it('gives a folder too large for one directory block the CID Kubo gave it', async () => {
     const many: Record<string, string> = { 'index.html': '<title>x</title>\n' }
     for (let at = 0; at < 3000; at += 1) many[`files/${'n'.repeat(60)}-${String(at).padStart(5, '0')}.txt`] = `file ${String(at)}\n`
@@ -74,7 +75,7 @@ describe('pack and the CIDs Kubo computes', () => {
     const ran = await packed(root)
     expect(ran.out.slice(1, 3)).toEqual([words.packCid(SHARDED.cid), words.packPkgHash(SHARDED.hash)])
     expect(summaryOf(root)).toMatchObject({ files: SHARDED.files })
-  })
+  }, 180_000)
 
   it('writes the same CAR bytes on every run, a CAR whose only root is the CID and whose every block hashes to its CID', async () => {
     const root = project(nestedFiles())
