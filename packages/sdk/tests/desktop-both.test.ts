@@ -11,9 +11,9 @@
 // holds Vite and the framework (`ORIVON_SDK_FIXTURE_MODULES`), and is skipped elsewhere. The entry of each project mounts the
 // component with no router, which those modules do not hold, and marks what `isOrivon()` answers.
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readPageFrom } from '../../../scripts/docs-page-extract.ts'
@@ -25,6 +25,7 @@ import { run, temporary } from './bundle-support.ts'
 import { start } from './dev-site-support.ts'
 import { SHIM_BOOTS, bootConfig, filesIn, named, unhashed } from './electron-support.ts'
 import { SHIM } from './own-bundler-support.ts'
+import { pathWith, writeLauncher, writeStandIn } from './stand-in.ts'
 
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 })
 
@@ -33,6 +34,8 @@ const SYNCED_DOCS = fileURLToPath(new URL('./synced-docs', import.meta.url))
 const ORIVON_SDK = fileURLToPath(new URL('../../orivon-sdk', import.meta.url))
 const WINDOW = fileURLToPath(new URL('./desktop-window.ts', import.meta.url))
 const MARK = "import { isOrivon } from 'orivon-sdk'\n\ndocument.documentElement.dataset.orivon = String(isOrivon())\n"
+/** The PATH a build and a start run with: the folder of Node, and the system's programs on Linux and macOS. */
+const RUN_PATH = [dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter)
 
 interface Framework { packages: string[], main: string, entry: string, page: string, chunk: RegExp }
 
@@ -90,24 +93,25 @@ async function projectOf (name: 'react' | 'vue' | 'svelte', component: string): 
   const framework = FRAMEWORKS[name]
   const dir = temporary()
   const bin = temporary()
-  writeFileSync(join(bin, 'npm'), '#!/bin/sh\nexit 0\n')
-  chmodSync(join(bin, 'npm'), 0o755)
-  const written = await run(dir, { PATH: `${bin}:${dirname(process.execPath)}` }, 'init', '--desktop', '--yes', '--framework', name)
+  writeStandIn(bin, 'npm', '')
+  const written = await run(dir, { PATH: pathWith(bin) }, 'init', '--desktop', '--yes', '--framework', name)
   expect(written.code, [...written.out, ...written.err].join('\n')).toBe(0)
   writeFileSync(join(dir, framework.main), framework.entry)
   writeFileSync(join(dir, framework.page), component)
   const modules = modulesOf(framework) as string
-  for (const [as, target] of [...['vite', ...framework.packages].map((one) => [one, join(modules, one)]), ['orivon-sdk', ORIVON_SDK], ['.bin/vite', join(modules, 'vite/bin/vite.js')]] as const) {
+  for (const [as, target] of [...['vite', ...framework.packages].map((one) => [one, join(modules, one)]), ['orivon-sdk', ORIVON_SDK]] as const) {
     mkdirSync(dirname(join(dir, 'node_modules', as)), { recursive: true })
-    symlinkSync(target, join(dir, 'node_modules', as))
+    symlinkSync(target, join(dir, 'node_modules', as), 'junction')
   }
+  mkdirSync(join(dir, 'node_modules/.bin'))
+  writeLauncher(join(dir, 'node_modules/.bin'), 'vite', join(modules, 'vite/bin/vite.js'))
   return dir
 }
 
 /** `orivon-sdk build` in `dir`, as a developer runs it: the script of the page it wrote, which is one file in both folders. */
 async function build (dir: string): Promise<string> {
   // A test runner sets NODE_ENV, which Vite reads before its own mode and the project's command inherits: a developer's shell has none.
-  const built = await withNodeEnv(undefined, () => run(dir, { PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, ORIVON_SHIM_ROOT: SHIM }, 'build'))
+  const built = await withNodeEnv(undefined, () => run(dir, { PATH: RUN_PATH, ORIVON_SHIM_ROOT: SHIM }, 'build'))
   expect(built.code, [...built.out, ...built.err].join('\n')).toBe(0)
   const scripts = filesIn(join(dir, 'dist')).filter((file) => file.endsWith('.js'))
   expect(scripts, 'the page is one script').toHaveLength(1)
@@ -351,7 +355,7 @@ describe('a project init --desktop wrote, built once', () => {
     if (why !== undefined) context.skip(why)
     const dir = await projectOf('react', await exampleOf('NodeModules', 'react'))
     const started = await withNodeEnv(undefined, async () => {
-      const running = await start(dir, [], { quietMs: 50 }, { env: { PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, ORIVON_SHIM_ROOT: SHIM } })
+      const running = await start(dir, [], { quietMs: 50 }, { env: { PATH: RUN_PATH, ORIVON_SHIM_ROOT: SHIM } })
       await running.line((line) => line.startsWith('Web3site ready') || line.includes('problem'))
       return running
     })

@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- `desktop-both.test.ts` runs on Windows: its stand-in npm is a Node script with a `.cmd` launcher on a PATH joined with the
+  system's separator, the packages are linked as junctions, and Vite's program gets the launcher npm would write, where a file
+  symlink needs Developer Mode. `stand-in.ts` gains `writeLauncher` for that.
+
 - The specs that run the command line four times, or npm once for each package, have 180 s, and a run of the command line in the
   conformance tests ends after 60 s where it ended after 20 s: on Windows a build takes 20 s and more in a full run, and the four
   runs of the report rows took over 60 s there.

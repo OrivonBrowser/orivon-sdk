@@ -1,14 +1,19 @@
-// A program the tests put on a PATH of their own in place of a real one (npm, pnpm): a Node script, started by a `.cmd` file
-// where Windows' shell looks for a program and by a shell script elsewhere, so a command the SDK runs by name finds it on every
-// system.
+// A program the tests put on a PATH of their own in place of a real one (npm, pnpm), and the program of a real package as npm puts
+// it in `node_modules/.bin`: a Node script, started by a `.cmd` file where Windows' shell looks for a program and by a shell script
+// elsewhere, so a command the SDK runs by name finds it on every system.
 import { chmodSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 
 /** Writes the program `name` into `bin`; `script` is the JavaScript it runs, its arguments in `process.argv.slice(2)`. */
 export function writeStandIn (bin: string, name: string, script: string): void {
   writeFileSync(join(bin, `${name}.mjs`), script)
-  writeFileSync(join(bin, `${name}.cmd`), `@node "%~dp0${name}.mjs" %*\r\n`)
-  writeFileSync(join(bin, name), `#!/bin/sh\nexec node "\${0%/*}/${name}.mjs" "$@"\n`)
+  writeLauncher(bin, name, join(bin, `${name}.mjs`))
+}
+
+/** Writes into `bin` the program `name`, which runs the Node script at the path `script` with its arguments. */
+export function writeLauncher (bin: string, name: string, script: string): void {
+  writeFileSync(join(bin, `${name}.cmd`), `@node "${script}" %*\r\n`)
+  writeFileSync(join(bin, name), `#!/bin/sh\nexec node "${script}" "$@"\n`)
   chmodSync(join(bin, name), 0o755)
 }
 
