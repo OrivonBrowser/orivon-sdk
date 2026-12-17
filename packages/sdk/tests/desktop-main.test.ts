@@ -2,12 +2,14 @@
 // in every template: the window loads the built page through a scheme of the app's own that is registered before the app is ready,
 // that scheme answers the files of `dist/` and nothing outside it, the window keeps web security on, and the app works in a folder
 // of its own once it is ready, with no file-system call of the file's own. What only a real Electron can show (that a module script runs from the scheme, where the process of the page is
-// working) is left to a run on a desktop; here the calls the file makes, their order and their arguments are held.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+// working) is left to a run on a desktop; here the calls the file makes, their order and their arguments are held. The folder it
+// works in is the one Electron names after the project's package.json, which `init --desktop` gives a name.
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { main } from '../src/main.ts'
 import { TEMPLATES_ROOT } from '../src/scaffold.ts'
 import { temporary } from './bundle-support.ts'
 
@@ -40,6 +42,8 @@ interface Setup {
   /** The folder that holds `dist/`, which the file sees as `__dirname`. */
   folder?: string
   userData?: string
+  /** The folder Electron keeps the folders of its apps in, with the one of this app, named as Electron names it, in place of `userData`. */
+  config?: string
   env?: Record<string, string>
   /** A process that can change its folder, as the main process of Electron can; Orivon's page has no `chdir`. */
   chdir?: boolean
@@ -53,11 +57,17 @@ async function fetchFile (url: string): Promise<Response> {
   return new Response(text, { status: 200, headers: { 'content-type': url.endsWith('.js') ? 'text/javascript' : 'text/html' } })
 }
 
+/** The name Electron gives the app whose main file is in `folder`: the `productName` or else the `name` of the package.json beside it, and `Electron` where it holds neither. */
+function appNameOf (folder: string): string {
+  const pkg = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as { productName?: string, name?: string }
+  return pkg.productName ?? pkg.name ?? 'Electron'
+}
+
 /** Runs the main file of `template` once the stand-in app is ready; the calls it made. */
 async function run (template: string, setup: Setup = {}): Promise<Ran> {
   const file = join(TEMPLATES_ROOT, `web3site-${template}`, 'desktop/main.cjs')
   const ran: Ran = { steps: [], schemes: [], handled: new Map(), windows: [], chdirs: [], opened: [], fetched: [] }
-  const userData = setup.userData ?? join(temporary(), 'user-data')
+  const userData = setup.userData ?? (setup.config === undefined ? join(temporary(), 'user-data') : join(setup.config, appNameOf(setup.folder ?? '/app')))
   let ready: () => void = () => undefined
   const whenReady = new Promise<void>((resolve) => { ready = resolve })
   class BrowserWindow {
@@ -79,6 +89,7 @@ async function run (template: string, setup: Setup = {}): Promise<Ran> {
   }
   const electron = {
     app: {
+      getName: () => appNameOf(setup.folder ?? '/app'),
       getPath: (name: string) => (name === 'userData' ? userData : '/nowhere'),
       whenReady: () => whenReady,
       on: () => undefined,
@@ -227,6 +238,36 @@ describe.each(TEMPLATES)('the main file of the %s template', (template) => {
     const text = readFileSync(join(TEMPLATES_ROOT, `web3site-${template}`, 'desktop/main.cjs'), 'utf8')
     expect(text).not.toMatch(/require\(\s*['"](?:node:)?fs(?:\/promises)?['"]\s*\)/)
     expect(text).not.toMatch(/\bfrom\s+['"](?:node:)?fs/)
+  })
+})
+
+/** `init --desktop --yes` in a new folder called `name`, with a package manager that installs nothing: the project's folder. */
+async function desktopProject (name: string): Promise<string> {
+  const bin = temporary()
+  writeFileSync(join(bin, 'npm'), '#!/bin/sh\nexit 0\n')
+  chmodSync(join(bin, 'npm'), 0o755)
+  const folder = join(temporary(), name)
+  mkdirSync(folder)
+  const code = await main(['init', '--desktop', '--yes'], { cwd: folder, env: { PATH: `${bin}:${dirname(process.execPath)}` }, out: () => undefined, err: () => undefined })
+  expect(code).toBe(0)
+  return folder
+}
+
+describe('the folder the main file works in, for a project init --desktop wrote', () => {
+  it('is named after the project, its folder\'s name, and is not the Electron that every app without a name shares', async () => {
+    const project = await desktopProject('Notes App')
+    const config = join(temporary(), 'config')
+    const ran = await run('react', { folder: project, config })
+    expect(ran.chdirs).toEqual([join(config, 'notes-app')])
+  })
+
+  it('is the Electron of every app without a name for a project whose package.json names none, which is why init writes one', async () => {
+    const project = await desktopProject('Notes App')
+    const { name: _name, ...unnamed } = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8')) as Record<string, unknown>
+    writeFileSync(join(project, 'package.json'), JSON.stringify(unnamed))
+    const config = join(temporary(), 'config')
+    const ran = await run('react', { folder: project, config })
+    expect(ran.chdirs).toEqual([join(config, 'Electron')])
   })
 })
 

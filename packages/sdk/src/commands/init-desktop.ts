@@ -2,13 +2,13 @@
 // project it writes the framework template (`init-scaffold.ts`) and the desktop shell, and installs once. In a Web3site it adds
 // the shell alone. The shell is the folder `desktop/` of the framework's template: the main file Electron starts, the build
 // settings laid over the project's own Vite configuration, and the part of package.json that names the main file, three scripts
-// and two packages. `orivon.json` gains the `electron` block that names the same main file, so in Orivon it runs in the page
-// and its window is the tab; the script that builds the page, which `build` runs; and the one that serves it through Vite's dev
-// server, which `start` runs, so an edit reaches the open page by Vite's own hot reload. Nothing the developer wrote changes: a
-// file that is there is kept, a key of package.json that is set is kept, each is named, and `--dry-run` names all of it and
-// writes nothing.
+// and two packages, and the project's name where it has none, since Electron keeps the app's own folder under it. `orivon.json`
+// gains the `electron` block that names the same main file, so in Orivon it runs in the page and its window is the tab; the script
+// that builds the page, which `build` runs; and the one that serves it through Vite's dev server, which `start` runs, so an edit
+// reaches the open page by Vite's own hot reload. Nothing the developer wrote changes: a file that is there is kept, a key of
+// package.json that is set is kept, each is named, and `--dry-run` names all of it and writes nothing.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { Parsed } from '../args.ts'
 import { detect, hasDependency } from '../framework-detect.ts'
 import { isFields, problem } from '../findings.ts'
@@ -22,7 +22,8 @@ import type { PackageManager } from '../project-scripts.ts'
 import { SDK_VERSION } from '../version.ts'
 import * as words from '../words.ts'
 import { isElectronApp } from './init-electron.ts'
-import { CHOICE_FLAGS, FRAMEWORK_NAMES, LANG_NAMES, SHELL_FOLDER, choose, ignoreFolders, mergePackage, scaffold, templateFolder, templatePlan, unignored } from './init-scaffold.ts'
+import { CHOICE_FLAGS, FRAMEWORK_NAMES, LANG_NAMES, SHELL_FOLDER, choose, ignoreFolders, mergePackage, scaffold, templateFolder, templatePlan, unignored, withName } from './init-scaffold.ts'
+import type { Named } from './init-scaffold.ts'
 import { initInPlace, readPackage } from './init-site.ts'
 
 const PACKAGE_FILE = 'package.json'
@@ -44,6 +45,8 @@ const BUILT_PAGE = 'dist/index.html'
 /** A project as the desktop app is laid over it: what it holds, or would hold once its template is written. */
 interface Site {
   framework: string
+  /** The name of the project's folder, which names a project whose package.json has no name. */
+  folder: string
   pkg: Fields
   /** `orivon.json`, as an object and as the text it was read from. */
   raw: Fields
@@ -70,6 +73,8 @@ interface Plan {
   packageText: string
   added: string[]
   kept: string[]
+  /** The name given to a project whose package.json has none. */
+  named?: Named
   /** The main the developer's package.json names, when it is kept in place of the shell's. */
   ownMain?: string
   block: Block
@@ -118,7 +123,8 @@ function planOf (site: Site, templatesRoot: string): Plan | Finding[] {
     // The settings import the template's configuration by its name: the project's own may end otherwise.
     writes.push({ to: name, text: name.startsWith(SETTINGS) ? text.replace(`'./vite.config.${lang}'`, `'./${config}'`) : text })
   }
-  const merged = mergePackage(site.pkg, fragment, {})
+  const { template: wanted, named } = withName(fragment, site.pkg, site.folder)
+  const merged = mergePackage(site.pkg, wanted, {})
   const manager = packageManagerOf(merged.pkg, site.files)
   const block: Block = { main: fragment['main'], page: BUILT_PAGE, build: runScript(manager, BUILD_SCRIPT), start: runScript(manager, DEV_SCRIPT) }
   const projectText = `${JSON.stringify({ ...site.raw, electron: block }, null, indentOf(site.rawText))}\n`
@@ -132,6 +138,7 @@ function planOf (site: Site, templatesRoot: string): Plan | Finding[] {
     packageText: `${JSON.stringify(merged.pkg, null, indentOf(site.packageText))}\n`,
     added: merged.added,
     kept: merged.kept,
+    ...(named === undefined ? {} : { named }),
     ...(merged.kept.includes('main') && typeof ownMain === 'string' ? { ownMain } : {}),
     block,
     projectText,
@@ -147,6 +154,7 @@ function say (plan: Plan, dry: boolean, io: Io): void {
   if (plan.keptFiles.length > 0) io.out(words.initDesktopFilesKept(plan.keptFiles, dry))
   if (plan.added.length > 0) io.out(words.initDesktopPackage(plan.added, dry))
   if (plan.kept.length > 0) io.out(words.initDesktopPackageKept(plan.kept, dry))
+  if (plan.named !== undefined) io.out(words.initNamed(plan.named.name, plan.named.fromFolder, dry))
   if (plan.ownMain !== undefined) io.out(words.initDesktopMainKept(plan.ownMain, plan.block.main))
   io.out(words.initDesktopBlock(plan.block, dry))
   if (plan.ignored.length > 0) io.out(words.initDesktopIgnored(plan.ignored, dry))
@@ -155,7 +163,7 @@ function say (plan: Plan, dry: boolean, io: Io): void {
 /** The project in `root` as it is on disk: a Web3site of `framework`. */
 function siteOf (root: string, framework: string, pkg: Fields, raw: Fields): Site {
   const read = (file: string): string | undefined => (existsSync(join(root, file)) ? readFileSync(join(root, file), 'utf8') : undefined)
-  return { framework, pkg, raw, rawText: read(words.PROJECT_FILE) ?? '', packageText: read(PACKAGE_FILE), ignore: read(IGNORE_FILE), files: listProject(root), has: (path) => existsSync(join(root, path)) }
+  return { framework, folder: basename(root), pkg, raw, rawText: read(words.PROJECT_FILE) ?? '', packageText: read(PACKAGE_FILE), ignore: read(IGNORE_FILE), files: listProject(root), has: (path) => existsSync(join(root, path)) }
 }
 
 /** The framework a project's `orivon.json` names, else the one its folder shows: for a Vite project the library it is built around. */
@@ -206,12 +214,14 @@ function dryNew (root: string, io: Io, own: Fields | undefined, files: readonly 
   if (clashes.length > 0) return stop(io, clashes.map((path) => problem(path, words.initScaffoldClash)))
   const template = (file: string): string => readFileSync(join(folder, paths.find(({ to }) => to === file)?.from ?? file), 'utf8')
   const templatePackage: unknown = JSON.parse(template(PACKAGE_FILE))
-  const merged = mergePackage(own, isFields(templatePackage) ? templatePackage : {}, { 'orivon-sdk': SDK_VERSION })
+  const { template: wanted, named } = withName(isFields(templatePackage) ? templatePackage : {}, own, basename(root))
+  const merged = mergePackage(own, wanted, { 'orivon-sdk': SDK_VERSION })
   const ownIgnore = existsSync(join(root, IGNORE_FILE)) ? readFileSync(join(root, IGNORE_FILE), 'utf8') : undefined
   const written = paths.map(({ to }) => to).filter((to) => (to !== PACKAGE_FILE || own === undefined) && (to !== IGNORE_FILE || ownIgnore === undefined)).sort()
   const rawText = template(words.PROJECT_FILE)
   const site: Site = {
     framework,
+    folder: basename(root),
     pkg: merged.pkg,
     raw: JSON.parse(rawText) as Fields,
     rawText,
@@ -225,6 +235,7 @@ function dryNew (root: string, io: Io, own: Fields | undefined, files: readonly 
   io.out(words.initDesktopDryNew(FRAMEWORK_NAMES[framework] as string, LANG_NAMES[choice['lang'] as string] as string))
   io.out(words.initDesktopWrote(written, true))
   if (merged.added.length > 0) io.out(words.initDesktopPackage(merged.added, true))
+  if (named !== undefined) io.out(words.initNamed(named.name, named.fromFolder, true))
   say(plan, true, io)
   io.out(words.initDesktopInstall(installLine(plan.manager)))
   return 0

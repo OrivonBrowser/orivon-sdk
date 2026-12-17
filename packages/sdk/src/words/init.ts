@@ -92,12 +92,15 @@ const joined = (items: readonly string[]): string => (items.length < 2 ? items.j
 export const initWroteProject = (files: readonly string[]): string => `wrote ${joined(files)}`
 export const initPackageAdded = (keys: readonly string[]): string => `added to package.json: ${keys.join(', ')}`
 export const initPackageKept = (keys: readonly string[]): string => `kept in package.json, where the template has another value: ${keys.join(', ')}`
+const did = (dry: boolean, done: string, would: string): string => (dry ? `would ${would}` : done)
+/** The name `init` gives a project whose package.json has none: its folder's name as npm takes it, or `web3site` where none can be made from it (`fromFolder` false). */
+export const initNamed = (name: string, fromFolder: boolean, dry: boolean): string =>
+  `${did(dry, 'named', 'name')} the project ${name} in package.json${fromFolder ? ', after this folder' : ': no name npm takes can be made from this folder\'s name, so write one of your own there'}`
 export const initInstalling = (command: string): string => `installing: ${command}`
 export const initInstallFailed = (command: string, reason: string): string => `${command} did not finish (${reason}): run it yourself, then npx orivon-sdk start`
 export const initNextNew = (page: string): string[] => ['Next:', `  put your page in ${page}`, '  npx orivon-sdk start']
 
 // `init --desktop`: the desktop app beside the Web3site. What it adds, what it keeps of the developer's, what `--dry-run` names, and what it does not take.
-const did = (dry: boolean, done: string, would: string): string => (dry ? `would ${would}` : done)
 export const initDesktopHere = 'init --desktop works in the folder it runs in: it takes no folder and no --template'
 export const initDesktopFlag = (flag: string): string => `--${flag} is no flag of init --desktop, which takes --framework and --lang for a new project, --yes and --dry-run`
 export const initDryRunAlone = '--dry-run goes with --desktop: init --desktop --dry-run names what it would write, and writes nothing'

@@ -17,6 +17,27 @@ All notable changes to this repository are recorded here. The format follows
   template, and a `let` cell that the code gives another value or a template may bind. One row of the conformance suite holds the Frameworks page's advice of a plain
   variable or `shallowRef` for a server against detection (the first example with its server in a `shallowRef` declares port 8080 and its Permissions block names the
   line of the listen). 423 rows before, 424 after, none expected to fail.
+- The conformance suite holds the Web3sites page's sentence that the main file runs in the page, which now says `main.cjs` for a project `init --desktop` wrote where it
+  said `main.js` (one row: the `orivon.json` that `init --desktop` writes names `main.cjs`, and `build` of an Electron project whose main file ends `.cjs` puts it in the
+  site, where the boot loads before the page's own script). The row of the sentence that `note.txt` is written to a folder that belongs to the site holds that the
+  project `init --desktop` wrote has a name, which names the desktop app's folder. The page is synced from the docs checkout again. 424 rows before, 425 after, none
+  expected to fail.
+
+- `init` in a folder that holds no project gives the new project a `name` in its `package.json`: the folder's name in lowercase, each run of characters other than letters and
+  digits made one hyphen, none at either end, cut at the 214 characters npm takes (`My Site` is `my-site`), and said in one line. Where nothing is left of the folder's name, or
+  it is the name of a module of Node (`http`), under which npm takes no new package, the name is `web3site` and the line says to write one of your own; a name the rule gives is lowercase, URL-safe and no module of Node, which
+  is what npm takes for a new package, and a test holds it for a list of folders. A `package.json` that has no name, as `npm install orivon-sdk` leaves it, is named too, and a name it has is kept. A site built
+  from the project keeps the `id` the folder gave (the manifest takes the package's name before the folder's, and the rule is the one the id is made by), and its `name`, the one
+  people read, is the package's name where it was the folder's as it is written: a folder called `My Site` gave a site named `My Site`, and gives one named `my-site` (a
+  `productName` in `package.json` still comes first); the folder `http`, or one with no letter or digit in its name, gives the id `web3site`. `docs/site-init.md` says the rule.
+
+- `init --desktop` gives the project a `name` in its `package.json` when it has none: the folder's name as `init` in a new folder gives it, listed among the keys it adds
+  (`added to package.json: name, main, ...`) and said in one line (`named the project notes-app in package.json, after this folder`); `--dry-run` says `would name`, in a folder
+  that holds a project and in a new one, and writes nothing. A name the project has is kept and not mentioned. Without a name Electron names the desktop app `Electron` and keeps
+  its files, the second example's `note.txt` among them, in `~/.config/Electron` on Linux, the folder every Electron app without a name shares; the folder is now
+  `~/.config/<name>`. The stand-in test of the main file (`desktop-main.test.ts`) shows the folder it works in under the name `init --desktop` wrote (`notes-app`) and under
+  `Electron` for a package.json that names none, and the row of the Web3sites page's sentence that `note.txt` is written to a folder that belongs to the site holds the name
+  too. `docs/site-desktop.md` says what the file adds and which folder the name gives.
 
 - The conformance suite holds the Frameworks page's sentence that a page that imports a Node or Electron module stops `build` and `start` without the plugin line, with a
   problem that names the line to add (one row: SvelteKit's config with no `plugins: [orivon()]` ends both with exit 1 before the command runs, and the same project whose page
@@ -1952,3 +1973,4 @@ All notable changes to this repository are recorded here. The format follows
 - Synced the documentation pages the conformance tests read from the docs checkout at d99264a8b
 - Synced the documentation pages the conformance tests read from the docs checkout at a3a85cc1a
 - Synced the documentation pages the conformance tests read from the docs checkout at d308382b9
+- Synced the documentation pages the conformance tests read from the docs checkout at 2fca23da4

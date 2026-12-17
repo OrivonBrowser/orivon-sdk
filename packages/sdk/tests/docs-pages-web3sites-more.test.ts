@@ -14,10 +14,10 @@ import { permissionsBlock } from '../src/detect/table.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { contractProse, lineOf, shimSupport, supportData, withShim } from './docs-pages-checks.ts'
 import { insideLeftOut } from './docs-pages-hosts.ts'
-import { ANGULAR_PROJECT } from './docs-pages-fixtures.ts'
+import { ANGULAR_PROJECT, electronSite } from './docs-pages-fixtures.ts'
 import { initAnswered } from './docs-pages-init.ts'
 import { shimFile, shimRowsOf, withShimSource } from './docs-pages-shim.ts'
-import { SYNCED_DOCS, at, atPort, detected, fails, freePort, holds, initIn, manifestOf, pageOf, plainSite, projectOf, runCli, templateDir, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
+import { SYNCED_DOCS, at, atPort, bootConfigOf, detected, fails, freePort, holds, initIn, manifestOf, pageOf, plainSite, projectOf, runCli, templateDir, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 import * as words from '../src/words.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -281,14 +281,31 @@ describe('the ready line of every framework', () => {
 })
 
 describe('init --desktop', () => {
-  holds(`${where(/^`note.txt` is written to a folder on the person's computer that belongs to your site alone/)} the example saves note.txt by a relative path, and in the desktop app the main file makes the folder Electron keeps for the app the working folder once the app is ready, so it lands in a folder of the app's own`, async () => {
+  holds(`${where(/^`note.txt` is written to a folder on the person's computer that belongs to your site alone/)} the example saves note.txt by a relative path, and in the desktop app the main file makes the folder Electron keeps for the app the working folder once the app is ready, so it lands in a folder of the app's own, which the name init writes in package.json gives, since Electron names the folder after it`, async () => {
     const fences = page.fences.filter((fence) => fence.variant?.example === 'NodeModules')
     expect(fences.length).toBeGreaterThan(0)
     for (const fence of fences) expect(fence.body, at(fence)).toContain("writeFile('note.txt'")
-    const main = treeOf(await initIn(['--desktop', '--yes']))['main.cjs'] ?? ''
+    const dir = await initIn(['--desktop', '--yes'])
+    const main = treeOf(dir)['main.cjs'] ?? ''
     expect(main).toContain("process.chdir(app.getPath('userData'))")
     expect(main, 'the shell makes no file-system call of its own').not.toContain("require('node:fs')")
+    expect(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')), 'without a name Electron names the folder Electron, which every app without one shares').toMatchObject({ name: expect.stringMatching(/^[a-z0-9][a-z0-9-]*$/) })
   })
+
+  holds(`${where(/^- \*\*The main file runs in the page/)} the main file is the file orivon.json names, main.cjs in a project init --desktop wrote, and a build puts it in the site, where the boot runs it before the page's own script`, withShim('electron/boot', async () => {
+    const written = JSON.parse(readFileSync(join(await initIn(['--desktop', '--yes']), 'orivon.json'), 'utf8')) as { electron: { main: string } }
+    expect(written.electron.main).toBe('main.cjs')
+    const { 'main.js': own, ...rest } = electronSite({ 'package.json': JSON.stringify({ name: 'toy-app', version: '1.0.0', main: 'main.cjs' }) }, { main: written.electron.main })
+    const dir = writeFolder({ ...rest, 'main.cjs': own ?? '' })
+    const run = await runCli(dir, ['build'])
+    expect(run.code, run.text).toBe(0)
+    const out = Object.fromEntries(Object.entries(treeOf(dir)).filter(([path]) => path.startsWith('dist-orivon/')).map(([path, text]) => [path.slice('dist-orivon/'.length), text]))
+    const config = bootConfigOf(out)
+    expect(Object.keys(out), 'the main file is part of the site').toContain((config['main'] as { url: string }).url)
+    const index = out[(config['pages'] as { path: string }[])[0]?.path ?? ''] ?? ''
+    expect(index.indexOf('orivon-electron/boot.'), 'the boot is loaded first').toBeGreaterThanOrEqual(0)
+    expect(index.indexOf('orivon-electron/boot.')).toBeLessThan(index.indexOf('orivon/held'))
+  }))
 
   holds(`${where(/^\*\*Note:\*\* If you are planning to make your React, Vue or Svelte Web3site also available as a Desktop App/)} the note is for a React, Vue or Svelte Web3site: init --desktop writes the shell for each of the three, and refuses a Next.js one by name and writes nothing`, async () => {
     for (const framework of ['react', 'vue', 'svelte']) {

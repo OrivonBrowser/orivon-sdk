@@ -23,7 +23,7 @@ import { TYPES_EXPORTS, orivonProblems, typeCheck } from './smoke-types.ts'
 
 const CLI = join(REPO_ROOT, 'packages', 'sdk', 'src', 'cli.ts')
 export const LOCK_FILE = 'smoke.lock.json'
-/** The folder the project is written in, whose name is the site's id and name: its package.json has none. */
+/** The folder the project is written in, whose name `init` gives the project in its package.json, and so is the site's id and name. */
 const PROJECT = 'web3site'
 const STAND_IN = 'orivon-sdk'
 /** What `npm install` is told: the cache first, and no audit, funding note or update check, which reach the network. */

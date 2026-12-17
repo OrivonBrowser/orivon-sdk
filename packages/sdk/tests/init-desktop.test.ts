@@ -221,7 +221,7 @@ describe('init --desktop in a Web3site', () => {
     writeFileSync(join(root, 'package.json'), `${JSON.stringify(json(root, 'package.json'), null, '\t')}\n`)
     writeFileSync(join(root, 'orivon.json'), `${JSON.stringify({ name: 'Mine', framework: 'react', port: 5000 }, null, 4)}\n`)
     expect((await init(root, ['--desktop'])).code).toBe(0)
-    expect(readFileSync(join(root, 'package.json'), 'utf8')).toMatch(/^\{\n\t"private"/)
+    expect(readFileSync(join(root, 'package.json'), 'utf8')).toMatch(/^\{\n\t"name"/)
     expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ name: 'Mine', framework: 'react', port: 5000, electron: BLOCK }, null, 4)}\n`)
   })
 

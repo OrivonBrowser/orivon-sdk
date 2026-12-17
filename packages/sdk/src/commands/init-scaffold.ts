@@ -1,9 +1,10 @@
 // `orivon-sdk init` in a folder that holds no project yet: a new Web3site from a framework template (`templates/web3site-<framework>`
 // in TypeScript, `web3site-<framework>-js` in JavaScript), merged into the folder's package.json and installed with the package
-// manager the folder already uses. It writes nothing over a file that is there: one such file, and nothing at all is written.
+// manager the folder already uses. A package.json with no name gets the folder's (`packageNameFor`). It writes nothing over a file
+// that is there: one such file, and nothing at all is written.
 import { spawn } from 'node:child_process'
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { Parsed } from '../args.ts'
 import { isFields, problem } from '../findings.ts'
@@ -11,6 +12,7 @@ import type { Fields } from '../findings.ts'
 import type { Io } from '../main.ts'
 import { installCommand, packageManagerOf } from '../project-scripts.ts'
 import { ASKS, TEMPLATE_FILE, projectFiles, projectPath } from '../scaffold.ts'
+import { packageNameFor } from '../site-project.ts'
 import { SDK_VERSION } from '../version.ts'
 import * as words from '../words.ts'
 
@@ -91,6 +93,22 @@ function clashOf (root: string, path: string): string | undefined {
     if (at < parts.length && !statSync(join(root, here)).isDirectory()) return here
   }
   return path
+}
+
+/** The name `init` gave a project whose package.json had none, and whether it is made from the folder's name (`packageNameFor`). */
+export interface Named {
+  name: string
+  fromFolder: boolean
+}
+
+/**
+ * `template`, the package.json of a template, with a `name` first for the project in the folder `folder` whose own package.json (`own`,
+ * none when there is no file) has none: its folder's name as npm takes it. A project that has a name gets `template` as it is.
+ */
+export function withName (template: Fields, own: Fields | undefined, folder: string): { template: Fields, named?: Named } {
+  if (own?.['name'] !== undefined) return { template }
+  const named = packageNameFor(folder)
+  return { template: { name: named.name, ...template }, named }
 }
 
 const sortedOf = (fields: Fields): Fields => Object.fromEntries(Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
@@ -193,7 +211,8 @@ export async function scaffold (parsed: Parsed, io: Io, own: Fields | undefined,
     return 1
   }
   const template: unknown = JSON.parse(readFileSync(join(folder, PACKAGE_FILE), 'utf8'))
-  const merged = mergePackage(own, isFields(template) ? template : {}, { [SDK_PACKAGE]: SDK_VERSION })
+  const { template: wanted, named } = withName(isFields(template) ? template : {}, own, basename(root))
+  const merged = mergePackage(own, wanted, { [SDK_PACKAGE]: SDK_VERSION })
   const ignoring = existsSync(join(root, IGNORE_FILE))
   const written: string[] = []
   let ignored: string[] = []
@@ -218,6 +237,7 @@ export async function scaffold (parsed: Parsed, io: Io, own: Fields | undefined,
   io.out(words.initScaffolding(FRAMEWORK_NAMES[choice['framework'] as string] as string, LANG_NAMES[choice['lang'] as string] as string))
   io.out(words.initWroteProject(written.sort()))
   if (merged.added.length > 0) io.out(words.initPackageAdded(merged.added))
+  if (named !== undefined) io.out(words.initNamed(named.name, named.fromFolder, false))
   if (merged.kept.length > 0) io.out(words.initPackageKept(merged.kept))
   if (ignored.length > 0) io.out(words.initIgnored(ignored))
   const added = more?.(folder) ?? 0
