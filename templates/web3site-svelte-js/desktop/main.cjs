@@ -1,7 +1,6 @@
 // The main process of the desktop app: Electron starts from this file, which package.json names as "main". In Orivon the same
 // file runs in the page, before the page's own code, and the window it opens is the tab: orivon.json names it in "electron".
 const { app, BrowserWindow, net, protocol, shell } = require('electron')
-const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const remote = require('@electron/remote/main')
@@ -10,12 +9,17 @@ const remote = require('@electron/remote/main')
 // @electron/remote. In Orivon the page has them itself, and these two calls do nothing.
 remote.initialize()
 
-// A relative path, as in writeFile('note.txt', text), resolves in a folder of the app's own, the one app.getPath('userData') names,
-// and not in the folder the app was started from. In Orivon it is the site's private folder, and a tab has no process.chdir.
-if (typeof process.chdir === 'function') {
-  const home = app.getPath('userData')
-  fs.mkdirSync(home, { recursive: true })
-  process.chdir(home)
+// A relative path, as in writeFile('note.txt', text), resolves in the folder of the app's own that app.getPath('userData') names, and
+// not in the folder the app was started from. It is changed once the app is ready and before the window opens, so the page's process
+// starts there; a folder that is not there leaves the app where it was started. In Orivon a relative path is in the site's private
+// folder already, and a tab has no process.chdir.
+function workInOwnFolder () {
+  if (typeof process.chdir !== 'function') return
+  try {
+    process.chdir(app.getPath('userData'))
+  } catch {
+    // The folder is not there: the app stays in the folder it was started from.
+  }
 }
 
 // The built page is served from dist/ by a scheme of the app's own. A page loaded from a file cannot run the module script Vite
@@ -76,6 +80,7 @@ function createWindow () {
 }
 
 app.whenReady().then(() => {
+  workInOwnFolder()
   protocol.handle(SCHEME, serve)
   createWindow()
   app.on('activate', () => {

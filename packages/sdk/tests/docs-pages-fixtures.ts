@@ -179,7 +179,8 @@ export function electronSite (extra: Readonly<Record<string, string>> = {}, elec
 export function freetubeProject (): Record<string, string> {
   return {
     ...freetubeCalls(),
-    'orivon.json': JSON.stringify({ electron: { main: 'src/main/index.js', preload: 'src/preload/main.js', page: 'dist/index.html', build: 'node build.js' } }),
+    'orivon.json': JSON.stringify({ electron: { main: 'src/main/index.js', preload: 'src/preload/main.js', page: 'dist/index.html', build: 'node build.js', files: ['external-player-map.json'] } }),
+    'external-player-map.json': '{}\n',
     'build.js': BUILD_SCRIPT
   }
 }

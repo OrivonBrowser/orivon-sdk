@@ -156,11 +156,9 @@ describe('init --desktop in a Web3site', () => {
     const { project } = loadProject(root)
     if (project === undefined) throw new Error('the project init --desktop wrote does not load')
     const found = (await detect(project)).rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)
-    // The page is built with each Node module asked for when it runs, so the built script names none: the source is what is read,
-    // beside the permission every Electron app starts behind, which the main file's own use of node:fs puts at its line.
-    const fsLine = readFileSync(join(root, 'main.cjs'), 'utf8').split('\n').findIndex((line) => line.includes("require('node:fs')")) + 1
-    expect(fsLine).toBeGreaterThan(0)
-    expect(found).toEqual([`fs main.cjs:${String(fsLine)}`, ...firstExampleFinds('src/App.tsx', example)])
+    // The page is built with each Node module asked for when it runs, so the built script names none: the source is what is read.
+    // The shell asks for no file, so it adds no permission of its own: the app declares what its examples do.
+    expect(found).toEqual(firstExampleFinds('src/App.tsx', example))
   })
 
   it('names with --dry-run each file and each key it would write, and writes nothing', async () => {

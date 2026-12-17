@@ -9,13 +9,15 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, vi } from 'vitest'
 import { REPO_ROOT } from '../../../scripts/lib.ts'
+import { detect } from '../src/detect/index.ts'
 import { permissionsBlock } from '../src/detect/table.ts'
+import { composeManifest } from '../src/manifest/compose.ts'
 import { contractProse, lineOf, shimSupport, supportData, withShim } from './docs-pages-checks.ts'
 import { insideLeftOut } from './docs-pages-hosts.ts'
 import { ANGULAR_PROJECT } from './docs-pages-fixtures.ts'
 import { initAnswered } from './docs-pages-init.ts'
 import { shimFile, shimRowsOf, withShimSource } from './docs-pages-shim.ts'
-import { SYNCED_DOCS, at, atPort, detected, fails, freePort, holds, initIn, manifestOf, pageOf, plainSite, runCli, templateDir, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
+import { SYNCED_DOCS, at, atPort, detected, fails, freePort, holds, initIn, manifestOf, pageOf, plainSite, projectOf, runCli, templateDir, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 import * as words from '../src/words.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -279,12 +281,13 @@ describe('the ready line of every framework', () => {
 })
 
 describe('init --desktop', () => {
-  holds(`${where(/^`note.txt` is written to a folder on the person's computer that belongs to your site alone/)} the example saves note.txt by a relative path, and in the desktop app the main file makes the folder Electron keeps for the app the working folder, so it lands in a folder of the app's own`, async () => {
+  holds(`${where(/^`note.txt` is written to a folder on the person's computer that belongs to your site alone/)} the example saves note.txt by a relative path, and in the desktop app the main file makes the folder Electron keeps for the app the working folder once the app is ready, so it lands in a folder of the app's own`, async () => {
     const fences = page.fences.filter((fence) => fence.variant?.example === 'NodeModules')
     expect(fences.length).toBeGreaterThan(0)
     for (const fence of fences) expect(fence.body, at(fence)).toContain("writeFile('note.txt'")
     const main = treeOf(await initIn(['--desktop', '--yes']))['main.cjs'] ?? ''
-    expect(main).toMatch(/const home = app\.getPath\('userData'\)\n\s+fs\.mkdirSync\(home, \{ recursive: true \}\)\n\s+process\.chdir\(home\)/)
+    expect(main).toContain("process.chdir(app.getPath('userData'))")
+    expect(main, 'the shell makes no file-system call of its own').not.toContain("require('node:fs')")
   })
 
   holds(`${where(/^\*\*Note:\*\* If you are planning to make your React, Vue or Svelte Web3site also available as a Desktop App/)} the note is for a React, Vue or Svelte Web3site: init --desktop writes the shell for each of the three, and refuses a Next.js one by name and writes nothing`, async () => {
@@ -297,5 +300,44 @@ describe('init --desktop', () => {
     expect(run.code, run.text).toBe(2)
     expect(run.text).toContain('Next.js')
     expect(Object.keys(treeOf(dir))).not.toContain('main.cjs')
+  })
+})
+
+describe('the examples in a project init --desktop has written', () => {
+  const sentence = where(/^This example declares no permission/)
+  const NODE = "from 'node:fs/promises'"
+  const LISTEN = '.listen(8080'
+  /** What each example declares, as the Permissions block names it: the server of the first, `fs` of the second at its own import, nothing for the third. */
+  const DECLARES: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
+    FirstApp: [['net.tcp.listen.local 8080', LISTEN]],
+    NodeModules: [['fs', NODE], ['net.tcp.listen.local 8080', LISTEN]],
+    ElectronModules: []
+  }
+  const rowsOf = (found: { rows: readonly { permission: string, value: string | null, file: string, line: number }[] }): string[] =>
+    found.rows.map((row) => `${row.permission}${row.value === null ? '' : ` ${row.value}`} ${row.file}:${String(row.line)}`)
+
+  holds(`${sentence} the three examples declare, in a project init --desktop has written, what they declare in one it has not: the first its server, the second fs at its own line and its server, the third no permission`, async () => {
+    const examples = page.fences.filter((fence) => fence.variant?.framework === 'react')
+    expect(examples.map((fence) => fence.variant?.example)).toEqual(Object.keys(DECLARES))
+    const plain = await initIn(['--yes'])
+    const desktop = await initIn(['--desktop', '--yes'])
+    expect(JSON.parse(readFileSync(join(desktop, 'orivon.json'), 'utf8'))).toMatchObject({ electron: { main: 'main.cjs' } })
+    expect(existsSync(join(plain, 'main.cjs'))).toBe(false)
+    for (const fence of examples) {
+      const example = fence.variant?.example ?? ''
+      const wanted = (DECLARES[example] ?? []).map(([permission, needle]) => `${permission} src/App.tsx:${String(fence.body.split('\n').findIndex((line) => line.includes(needle)) + 1)}`)
+      const found: Record<string, { rows: string[], capabilities: unknown, problems: unknown[] }> = {}
+      for (const [name, dir] of [['plain', plain], ['desktop', desktop]] as const) {
+        writeFileSync(join(dir, 'src/App.tsx'), fence.body)
+        const project = projectOf(dir)
+        const detection = await detect(project)
+        const composedManifest = composeManifest(project, detection)
+        found[name] = { rows: rowsOf(detection), capabilities: composedManifest.manifest.capabilities, problems: composedManifest.problems }
+      }
+      expect(found['desktop']?.rows, `${example} after init --desktop`).toEqual(wanted)
+      expect(found['desktop'], example).toEqual(found['plain'])
+      expect(found['desktop']?.problems, example).toEqual([])
+      if (example === 'ElectronModules') expect(found['desktop']?.capabilities, 'the pick is the permission').toEqual({})
+    }
   })
 })

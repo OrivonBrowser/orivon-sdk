@@ -107,19 +107,25 @@ describe('a permission main, the preload or a process asks for', () => {
   })
 })
 
-describe('the permission to keep files, which the script that starts the main process waits for', () => {
+describe('the permission to keep files, which the script that starts the main process waits for only when files are packed for it', () => {
   const FS_AT_PROJECT_FILE = { permission: 'fs', value: null, reads: words.READS_FS, file: 'orivon.json', line: 3 }
   /** `orivon.json` written over several lines, with the `electron` block opening on the third. */
   const spread = (electron: Readonly<Record<string, unknown>>): string => `{\n  "name": "Roles",\n  "electron": ${JSON.stringify(electron)}\n}\n`
 
-  it('is a row and a capability of every Electron app, at the electron block of orivon.json when no line of its code asks for it', async () => {
-    const found = await detect(projectOf(app({ 'orivon.json': spread({ main: 'main.js', preload: 'preload.js', page: 'index.html' }) })))
+  it('is a row and a capability of an Electron app that lists files, at the electron block of orivon.json when no line of its code asks for it', async () => {
+    const found = await detect(projectOf(app({ 'orivon.json': spread({ main: 'main.js', preload: 'preload.js', page: 'index.html', files: ['static'] }), 'static/a.txt': 'a\n' })))
     expect(found.rows).toEqual([FS_AT_PROJECT_FILE])
     expect(found.capabilities).toEqual({ fs: {} })
   })
 
-  it('is there before the app\'s own build has written the main process and the page', async () => {
-    const { 'main.js': _main, 'preload.js': _preload, 'index.html': _page, ...rest } = app({ 'orivon.json': spread({ main: 'build/main.js', page: 'dist/index.html', build: 'node build.js' }) })
+  it.each([['lists no files', {}], ['lists an empty list', { files: [] }]] as const)('is no row and no capability of an Electron app that %s and whose code asks for none: its start waits for no folder', async (_name, extra) => {
+    const found = await detect(projectOf(app({ 'orivon.json': spread({ main: 'main.js', preload: 'preload.js', page: 'index.html', ...extra }) })))
+    expect(found.rows).toEqual([])
+    expect(found.capabilities).toEqual({})
+  })
+
+  it('is there before the app\'s own build has written the main process and the page, for an app that lists files', async () => {
+    const { 'main.js': _main, 'preload.js': _preload, 'index.html': _page, ...rest } = app({ 'orivon.json': spread({ main: 'build/main.js', page: 'dist/index.html', build: 'node build.js', files: ['static'] }), 'static/a.txt': 'a\n' })
     const found = await detect(projectOf(rest))
     expect(found.uses).toEqual([])
     expect(found.rows).toEqual([FS_AT_PROJECT_FILE])
@@ -129,6 +135,8 @@ describe('the permission to keep files, which the script that starts the main pr
   it('keeps the line of the app\'s own code that asks for it, and is given to no project without an electron block', async () => {
     const own = await detect(projectOf(app({ 'main.js': "const fs = require('node:fs')\nfs.readFileSync('notes.txt')\n" })))
     expect(own.rows.map((row) => `${row.permission} ${row.file}:${String(row.line)}`)).toEqual(['fs main.js:1'])
+    const listed = await detect(projectOf(app({ 'main.js': "const fs = require('node:fs')\nfs.readFileSync('notes.txt')\n", 'notes.txt': 'n\n' }, { files: ['notes.txt'] })))
+    expect(listed.rows.map((row) => `${row.permission} ${row.file}:${String(row.line)}`)).toEqual(['fs main.js:1'])
     const site = await detect(projectOf({ 'orivon.json': '{ "framework": "html" }', 'index.html': '<script type="module" src="page.js"></script>\n', 'page.js': "document.title = 'site'\n" }))
     expect(site.rows).toEqual([])
     expect(site.capabilities).toEqual({})
@@ -208,15 +216,13 @@ const SOCKETS_OFF_IN_BROWSER = {
   'node_modules/swarm-client/lib/sockets.js': "const net = require('net')\nconst dgram = require('dgram')\nmodule.exports = function () {\n  net.connect(6881, 'peer.example.com')\n  const socket = dgram.createSocket('udp4')\n  socket.bind(6771)\n}\n"
 }
 const SOCKET_ROWS = ['net.tcp.connect peer.example.com:6881 node_modules/swarm-client/lib/sockets.js:4', 'net.udp.bind.network 6771 node_modules/swarm-client/lib/sockets.js:6']
-// Every Electron app holds the permission its start waits for, at its electron block where no line of its code asks for it.
-const BOOT_ROW = 'fs  orivon.json:1'
 const rowsOf = (found: { rows: readonly { permission: string, value: string | null, file: string, line: number }[] }): string[] =>
   found.rows.map((row) => `${row.permission} ${row.value ?? ''} ${row.file}:${String(row.line)}`)
 
 describe('the pages of an Electron app, read on the side they are bundled for', () => {
   it('reach the sockets of a package that a browser build leaves out, since the SDK bundles them for Node', async () => {
     const found = await detect(projectOf(app({ 'index.html': '<!doctype html>\n<script src="page.js"></script>\n', 'page.js': "const start = require('swarm-client')\nstart()\n", ...SOCKETS_OFF_IN_BROWSER })))
-    expect(rowsOf(found)).toEqual([...SOCKET_ROWS, BOOT_ROW])
+    expect(rowsOf(found)).toEqual(SOCKET_ROWS)
   })
 
   it('reach them through a file of the app outside the folder of its pages that a page loads', async () => {
@@ -225,7 +231,7 @@ describe('the pages of an Electron app, read on the side they are bundled for', 
       'renderer/main.js': "require('swarm-client')()\n",
       ...SOCKETS_OFF_IN_BROWSER
     }, { page: 'static/index.html' })))
-    expect(rowsOf(found)).toEqual([...SOCKET_ROWS, BOOT_ROW])
+    expect(rowsOf(found)).toEqual(SOCKET_ROWS)
   })
 
   it('leave an ordinary site\'s page read as a browser build takes it: the sockets are not there', async () => {
@@ -244,7 +250,7 @@ describe('the pages of an Electron app, read on the side they are bundled for', 
       'dist/assets/index.js': "document.title = 'built'\n",
       ...SOCKETS_OFF_IN_BROWSER
     }))
-    expect(rowsOf(found)).toEqual([BOOT_ROW])
+    expect(rowsOf(found)).toEqual([])
   })
 })
 
