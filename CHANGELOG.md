@@ -2004,6 +2004,9 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- `npm run smoke` makes the one commit a Next.js template's build id is read from on Windows too: it named `os.devNull` as git's
+  global configuration, which Git for Windows cannot open (`git init` ended with exit 128), and names `/dev/null`.
+
 - The sync and `check:synced --against` read a commit's files with their own line ends on Windows: `git archive` writes text files
   as git would check them out, CRLF under Git for Windows' default `core.autocrlf=true`, so every copy was refused for holding a
   carriage return. It is now run with `core.autocrlf=false` and `core.eol=lf`.
