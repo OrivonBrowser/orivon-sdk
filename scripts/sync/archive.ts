@@ -90,7 +90,8 @@ function finished (child: ChildProcess, name: string): Promise<string> {
 export async function archiveFiles (checkout: string, commit: string, paths: readonly string[]): Promise<Map<string, Buffer>> {
   const into = await mkdtemp(join(tmpdir(), 'orivon-sdk-archive-'))
   try {
-    const producer = spawn('git', ['-C', checkout, 'archive', '--format=tar', commit, ...paths], { stdio: ['ignore', 'pipe', 'pipe'] })
+    // The commit's own line ends: git writes an archive's text files as it would check them out, CRLF by Git for Windows' defaults.
+    const producer = spawn('git', ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf', '-C', checkout, 'archive', '--format=tar', commit, ...paths], { stdio: ['ignore', 'pipe', 'pipe'] })
     const consumer = spawn('tar', ['-x', '-C', into, '-f', '-'], { stdio: ['pipe', 'ignore', 'pipe'] })
     consumer.stdin?.on('error', () => undefined)
     producer.stdout?.pipe(consumer.stdin as NodeJS.WritableStream)

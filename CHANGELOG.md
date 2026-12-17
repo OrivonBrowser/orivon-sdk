@@ -2004,6 +2004,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Fixed
 
+- The sync and `check:synced --against` read a commit's files with their own line ends on Windows: `git archive` writes text files
+  as git would check them out, CRLF under Git for Windows' default `core.autocrlf=true`, so every copy was refused for holding a
+  carriage return. It is now run with `core.autocrlf=false` and `core.eol=lf`.
+
 - The git checkouts the sync tests make read no configuration of the computer on Windows too: they named `os.devNull` (`\\.\nul`),
   which Git for Windows cannot open, so `git init` ended with exit 128 in 97 tests; they name `/dev/null`, which git reads as an
   empty file on every system.
