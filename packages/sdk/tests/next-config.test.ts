@@ -207,6 +207,22 @@ describe('withOrivon', () => {
     expect(resolve(asked('punycode', 'esm', page))).toBe('punycode')
   })
 
+  it('writes each route as a folder with its index.html in a static export whose configuration sets no trailingSlash, and leaves the one it sets', async () => {
+    const project = projectDir()
+    const slashOf = (written: NextSettings): unknown => withOrivon(written, { shim, project })['trailingSlash']
+    expect(slashOf({ output: 'export' })).toBe(true)
+    expect(slashOf({ output: 'export', images: { unoptimized: true } })).toBe(true)
+    expect(slashOf({ output: 'export', trailingSlash: false })).toBe(false)
+    expect(slashOf({ output: 'export', trailingSlash: true })).toBe(true)
+    expect(slashOf({})).toBeUndefined()
+    expect(slashOf({ output: 'standalone' })).toBeUndefined()
+    const written = { output: 'export' }
+    withOrivon(written, { shim, project })
+    expect(written, 'the configuration it was handed').toEqual({ output: 'export' })
+    expect(withOrivon(() => ({ output: 'export' }), { shim, project })()).toMatchObject({ trailingSlash: true })
+    expect(await withOrivon(async () => await Promise.resolve({ output: 'export', trailingSlash: false }), { shim, project })()).toMatchObject({ trailingSlash: false })
+  })
+
   it('wraps a configuration written as a function, whatever it answers with', async () => {
     const project = projectDir()
     const sync = withOrivon((phase: string) => ({ output: 'export', env: { phase } }), { shim, project })
@@ -225,6 +241,8 @@ describe('withOrivon', () => {
       expect(JSON.parse(readFileSync(said, 'utf8'))).toEqual({})
       withOrivon({ output: 'export', distDir: 'site', trailingSlash: true }, { shim, project })
       expect(JSON.parse(readFileSync(said, 'utf8'))).toEqual({ output: 'export', distDir: 'site' })
+      withOrivon({ output: 'export', trailingSlash: false }, { shim, project })
+      expect(JSON.parse(readFileSync(said, 'utf8'))).toEqual({ output: 'export', trailingSlash: false })
       const later = withOrivon(() => ({ output: 'export' }), { shim, project })
       expect(JSON.parse(readFileSync(said, 'utf8'))).toEqual({})
       later()

@@ -38,6 +38,8 @@ export const adaptersNextRemove = (key: 'cacheComponents' | 'partialPrefetching'
   : 'remove partialPrefetching: true, which Next.js refuses without cacheComponents'
 /** A project whose configuration, `config`, imports `withOrivon` from a package that package.json does not name and the project does not have. */
 export const adaptersNextNoSdk = (version: string, config: string): string => `add "orivon-sdk": "${version}" to devDependencies and install it: ${config} imports withOrivon from ${NEXT_PLUGIN}`
+/** Said after a build of a configuration that sets `trailingSlash: false`, which `withOrivon` keeps in place of `true`: what a route is then, and where Orivon opens it. */
+export const adaptersNextFlat = 'kept trailingSlash: false as your Next.js configuration sets it, in place of trailingSlash: true: a route is the file about.html, which Orivon opens at /about.html, and shows the first page at /about'
 export const adaptersNextNoCommit = 'generateBuildId reads the commit with git rev-parse HEAD, and this folder has none: run git init, commit once, then build again'
 export const adaptersNextNothingWritten = (folder: string): string => `it ended well and wrote no static export to ${shown(folder)}`
 export const adaptersEnded = (code: number): string => `it ended with code ${String(code)}`

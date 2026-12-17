@@ -88,7 +88,7 @@ The rows of Gatsby and Angular are not confirmed against the framework's current
 
 - **Next.js with no `assetPrefix`**, and **Astro with no setting**, work at the root of an origin (a name) and not under a path.
 - **Nuxt works at the root of an origin only.** With `NUXT_APP_BASE_URL=./` the site works at the root of an origin; under a path the router replaces the address, so a later chunk and a reload answer 404 and the site does not work there.
-- **A page in a folder is blank with a relative prefix.** With the settings above, a page at the root of the site, or a page that is a file beside the asset folder (`about.html` beside `_next/`), finds its files at the root of an origin and under a path. A page at `about/index.html` names `./_next/...` or `./_astro/...`, which is read as `/about/_next/...`, a file the site lacks. So leave `trailingSlash` at its default, `false`, in Next.js, and give Astro `build.format: 'file'`.
+- **A page in a folder is blank with a relative prefix.** With the settings above, a page at the root of the site, or a page that is a file beside the asset folder (`about.html` beside `_next/`), finds its files at the root of an origin and under a path. A page at `about/index.html` names `./_next/...` or `./_astro/...`, which is read as `/about/_next/...`, a file the site lacks. So set `trailingSlash: false` in Next.js (`withOrivon` sets `true` where the config sets none), and give Astro `build.format: 'file'`.
 - **A `public/` file named in a component** (`/next.svg` in Next.js, `/favicon.svg` in Astro) stays root-absolute with the setting, so under a path it is not found.
 - **Not measured** (provisional): a page in a folder for any other row. Build a site of two pages with it, run `preview`, and open each page in Orivon.
 

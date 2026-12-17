@@ -263,7 +263,7 @@ const QUOTED: ReadonlyArray<readonly [string, string, string, string]> = (() => 
     ['traps-addresses.md', 'inline import map', 'the Nuxt row, static site', row('nuxt').staticSite as string],
     ['traps-addresses.md', 'which no server is sent, so it needs no rule anywhere', 'the Vite row, routing', row('vite').routing],
     ['traps-addresses.md', 'base: \'./\'', 'the Vite row, under a path', row('vite').underPath],
-    ['traps-addresses.md', 'Leave trailingSlash at its default, false', 'the Next.js row, under a path', row('next').underPath],
+    ['traps-addresses.md', 'set trailingSlash: false', 'the Next.js row, under a path', row('next').underPath],
     ['traps-addresses.md', './_next/', 'the Next.js row, under a path', row('next').underPath],
     ['traps-addresses.md', "build.format: 'file'", 'the Astro row, under a path', row('astro').underPath],
     ['traps-addresses.md', './_astro/', 'the Astro row, under a path', row('astro').underPath],

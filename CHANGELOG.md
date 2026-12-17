@@ -728,6 +728,18 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `withOrivon` sets `trailingSlash: true` where the configuration writes a static export and sets none, so Next.js exports each route as a folder with its `index.html`
+  (`about/index.html`), which Orivon opens at `/about` and `/about/` and a static host at `/about/`. Next.js exports `about.html` by default, which Orivon opens at `/about.html`
+  alone: a typed or reloaded `/about` showed the first page there, and a static host answered 404. A configuration that sets `trailingSlash` itself keeps it, and for `false`
+  `build` says after it ran that it kept it and what a route is then (`adaptersNextFlat`); the check that stops `build` and `start` for a setting still missing asks for no
+  `trailingSlash`, and `init` writes the same `next.config` as before. The way to open a site under a path (`assetPrefix: '.'`) needs the route as a file, so `init`'s line for
+  Next.js, `site-frameworks.md`, `site-routing.md`, `site-folder-pages.md` and the skill's trap now say to set `trailingSlash: false`, where they said to leave it at its default,
+  and `site-start.md` and `init`'s routing line say what `withOrivon` sets. The conformance suite holds the Frameworks page's sentences for the routes (two rows: the setting
+  `withOrivon` adds and leaves, and a built two-route project that writes `about/index.html` and answers `/about` with a move to `/about/` through the browser's own decision, then
+  `about.html` under `trailingSlash: false`, with the line `build` says) and for what needs a server (three rows, each a build with Next.js: a `GET` route handler with no
+  setting, with `force-dynamic` and with `force-static`; a server action, and `cookies()` with `headers()`; and middleware). 424 rows before, 429 after, none expected to fail. The smoke CIDs of
+  `web3site-next` and its twin (`smoke.jsCid`) are frozen again.
+
 - `build` places the visitor page's text for a visitor with no JavaScript first in `<body>` without the newline `noscript.html` ends with, so that no text node of the SDK's
   stands before the page's own first node: `fitPage` leaves the white space at the two ends of `firstInBody` off. A Next.js page, which React 19 hydrates node by node,
   found that newline where it expected its first element, so every built page logged `Minified React error #418` and the browser drew the whole document again. One new test

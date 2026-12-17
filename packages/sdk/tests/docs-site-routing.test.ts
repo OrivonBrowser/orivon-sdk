@@ -299,7 +299,7 @@ describe('site-routing.md, addresses from the root and relative addresses', () =
     ['nuxt', 'underPath', 'so a later chunk and a reload answer 404', 'Nuxt works at the root of an origin only'],
     ['next', 'underPath', 'a page at the root of the site, or one that is a file beside _next/ (about.html), finds its files', 'a page that is a file beside the asset folder (`about.html` beside `_next/`)'],
     ['next', 'underPath', 'a page in a folder (about/index.html, which trailingSlash: true writes) is blank', 'A page in a folder is blank'],
-    ['next', 'underPath', 'leave trailingSlash at its default, false, and Next writes about.html beside _next/', 'leave `trailingSlash` at its default, `false`'],
+    ['next', 'underPath', 'set trailingSlash: false, which withOrivon otherwise sets to true, and Next writes about.html beside _next/', 'set `trailingSlash: false` in Next.js (`withOrivon` sets `true` where the config sets none)'],
     ['astro', 'underPath', 'and a page in a folder (about/index.html) is blank', 'A page in a folder is blank'],
     ['astro', 'underPath', "about.html, which build.format: 'file' writes where the default, 'directory', writes about/index.html", "give Astro `build.format: 'file'`"],
     ['next', 'underPath', 'addresses of public/ files written in components (/next.svg) and the icon stay root-absolute', '`public/` file named in a component'],

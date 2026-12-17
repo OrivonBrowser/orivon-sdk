@@ -123,6 +123,18 @@ describe('the Next.js adapter', () => {
     expect(ranOf(project)).toEqual({ command: 'build', rest: [], shim, mode: 'production' })
   }, 30_000)
 
+  it('says after a build that it kept trailingSlash: false as the configuration sets it, and says nothing of a configuration that sets true or none', async () => {
+    const lines = async (settings: string): Promise<string[]> => {
+      const ctx = contextOf(nextProject({ ...FILES, 'next.config.mjs': wrapped(settings) }), 'build', shim)
+      await nextAdapter.build(ctx)
+      return ctx.lines
+    }
+    const kept = await lines("{ output: 'export', trailingSlash: false }")
+    expect(kept.at(-1)).toBe(words.adaptersNextFlat)
+    expect(kept.filter((line) => line === words.adaptersNextFlat)).toHaveLength(1)
+    for (const settings of ["{ output: 'export' }", "{ output: 'export', trailingSlash: true }"]) expect(await lines(settings), settings).not.toContain(words.adaptersNextFlat)
+  }, 30_000)
+
   it('puts each build in place of the last one, and reads the folder a configuration names for its export', async () => {
     const project = nextProject({ ...FILES, 'next.config.mjs': wrapped("{ output: 'export', distDir: 'site' }") })
     mkdirSync(join(project.stateDir, 'raw'), { recursive: true })
