@@ -125,7 +125,8 @@ You rarely write the manifest by hand
 Each time you run `start` or `build`, orivon-sdk reads your code, works out the permissions it needs and writes the manifest for you
 
 It reads a script a component starts with `child_process.fork` as well, written as `fork('/child.js')` or `fork(new URL('./child.js', import.meta.url))`, and lists what that script uses with the line of the fork  
-A path counts from the site's root: the framework's public folder, which the build copies into the site, or the folder of a site of plain pages
+A path counts from the site's root: the framework's public folder, which the build copies into the site, or the folder of a site of plain pages  
+It bundles that script for Orivon too, with the Node modules and packages it imports, at the address the fork writes
 
 For the React example in [Node in your components](#node-in-your-components) it prints:
 

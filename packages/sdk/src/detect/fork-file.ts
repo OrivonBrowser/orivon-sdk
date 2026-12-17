@@ -17,8 +17,12 @@ import type { ForkScript } from './fork-call.ts'
 const ORIGIN = 'http://site.invalid'
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
 
-/** What the path of a fork leads to: the file, or what detection says it cannot read (from the project's folder; the path as written for an address, none for no path). */
-export type Located = { file: string } | { unread: string | null }
+/**
+ * What the path of a fork leads to: the file, with the address the fork writes for it on the site (from the site's root, as the shim
+ * takes it, none for a file the code names beside itself, whose address is the bundler's), or what detection says it cannot read (from
+ * the project's folder; the path as written for an address, none for no path).
+ */
+export type Located = { file: string, address: string | null } | { unread: string | null }
 
 /**
  * The folders a site's own files are served from, which a path counted from the site's root leads into: the folder of an Electron
@@ -52,11 +56,11 @@ export function locate (script: ForkScript, file: string, roots: readonly string
   try {
     if (script.from === 'file') {
       const found = fileURLToPath(new URL(path, pathToFileURL(file)))
-      return isFile(found) ? { file: found } : { unread: fromProject(dir, found) }
+      return isFile(found) ? { file: found, address: null } : { unread: fromProject(dir, found) }
     }
     const pathname = decodeURIComponent(new URL(path.startsWith('/') ? path : `/${path}`, ORIGIN).pathname)
     const found = roots.map((root) => join(root, pathname)).find(isFile)
-    return found === undefined ? { unread: roots[0] === undefined ? pathname : fromProject(dir, join(roots[0], pathname)) } : { file: found }
+    return found === undefined ? { unread: roots[0] === undefined ? pathname : fromProject(dir, join(roots[0], pathname)) } : { file: found, address: pathname.slice(1) }
   } catch {
     return { unread: path }
   }

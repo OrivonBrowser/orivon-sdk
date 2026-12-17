@@ -26,4 +26,15 @@ export interface PermissionRow { permission: string, value: string | null, reads
 
 export interface DetectionWarning { kind: 'host' | 'port' | 'built-address' | 'network-reach' | 'webview' | 'quota' | 'not-declared', text: string, file: string, line: number }
 
-export interface Detection { uses: Use[], rows: PermissionRow[], capabilities: Capabilities, warnings: DetectionWarning[] }
+/** A script the page's own code starts with `child_process.fork` that detection read, which `build` and `start` bundle for Orivon. */
+export interface ForkedScript {
+  /** The script's own file, from the project folder, posix. */
+  file: string
+  /** The address the fork writes for it on the site, from the site's root with no slash first and as the site serves it; null where the fork names the file beside the code (`new URL('./child.js', import.meta.url)`), whose address the bundler that ships it chooses. */
+  address: string | null
+  /** The first fork that starts it, from the project folder: the file and the line. */
+  fork: { file: string, line: number }
+}
+
+/** What detection found; `forks` is there only where the page's code starts a script it read. */
+export interface Detection { uses: Use[], rows: PermissionRow[], capabilities: Capabilities, warnings: DetectionWarning[], forks?: ForkedScript[] }

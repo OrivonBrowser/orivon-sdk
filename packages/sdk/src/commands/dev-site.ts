@@ -23,6 +23,7 @@ import { startDevProxy } from '../dev/proxy.ts'
 import type { DevProxy, PageHook } from '../dev/proxy.ts'
 import type { PageWait } from '../dev/proxy-fit.ts'
 import { devEnvOf } from '../dev/framework-env.ts'
+import { forkedServer } from '../dev/forked.ts'
 import { startServer } from '../dev/server-process.ts'
 import type { Ended, ServerProcess, Spawner } from '../dev/server-process.ts'
 import { accepts, waitForAddress } from '../dev/wait.ts'
@@ -247,9 +248,11 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
       said = started.lines.join('\n')
     }
     const wanted = options.port ?? project.settings.port
+    const forked = forkedServer({ now: () => current, shim: shimRoot(io.env), say: (finding) => { io.out(words.findingLine(finding)) } })
+    closing.push(() => forked.close())
     let proxy: DevProxy
     try {
-      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) }, pages, wait: () => wait })
+      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) }, pages, wait: () => wait, forked: forked.answer })
     } catch (error) {
       const failed = error as NodeJS.ErrnoException
       io.out(words.findingLine(problem(file, failed.code === 'EADDRINUSE' ? words.devPortInUse(wanted) : words.devListenFailed(wanted, failed.message))))
@@ -331,6 +334,7 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
     return wait
   }
   const wanted = options.port ?? settings.port
+  const forked = forkedServer({ now: () => ({ project: project.project, detected }), shim: shimRoot(io.env), say: (finding) => { io.out(words.findingLine(finding)) } })
   let proxy: DevProxy
   try {
     proxy = await startDevProxy({
@@ -339,10 +343,12 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
       manifest: () => servedManifest(root, detected),
       log: (line) => { io.out(line) },
       pages: identityHook(() => ({ project: project.project, detected }), shimRoot(io.env)),
-      wait: waitNow
+      wait: waitNow,
+      forked: forked.answer
     })
   } catch (error) {
     ending.release()
+    await forked.close()
     const failed = error as NodeJS.ErrnoException
     io.out(words.findingLine(problem(file, failed.code === 'EADDRINUSE' ? words.devPortInUse(wanted) : words.devListenFailed(wanted, failed.message))))
     return 1
@@ -371,6 +377,7 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
   } finally {
     unwatch()
     await proxy.close()
+    await forked.close()
     await server?.stop()
     ending.release()
   }

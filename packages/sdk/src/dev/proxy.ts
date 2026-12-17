@@ -33,6 +33,8 @@ import type { PageWait } from './proxy-fit.ts'
 import { hostRefusal, originRefusal, requestRefusal } from './proxy-guard.ts'
 import type { Refusal } from './proxy-guard.ts'
 import { sendBody } from './proxy-body.ts'
+import { sendForked } from './proxy-forked.ts'
+import type { ForkedAnswer } from './proxy-forked.ts'
 import { MOST_UNREACHED, boundedLines, fileNamesShown, pageFindings, reachLines } from './proxy-log.ts'
 import { fittedHeaders, isPageRequest, passedHeaders, requestHeaders } from './proxy-headers.ts'
 import { RELOAD_EVENTS, WAIT_EVENTS, reloadStreams } from './proxy-reload.ts'
@@ -57,6 +59,8 @@ export interface DevProxyOptions {
   pages?: PageHook
   /** Whether the site waits for its permissions, read at every page: what its pages are made to wait with, or nothing for a site that does not wait. No page waits by default. */
   wait?: () => PageWait | undefined
+  /** The answer for the address a script a page forks is started at (`forked.ts`), asked for each read of a file; none for any other address, which goes on to the dev server. */
+  forked?: (pathname: string) => Promise<ForkedAnswer> | undefined
 }
 
 /** A page as the hook gives it back. */
@@ -430,6 +434,11 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
       }
       if (reading && waits !== undefined && pathname === `/${WAIT_EVENTS}` && askerOf(req.rawHeaders) !== 'another') {
         waits.open(res, req.method === 'HEAD')
+        return
+      }
+      const forked = reading ? options.forked?.(decoded(pathname) ?? pathname) : undefined
+      if (forked !== undefined) {
+        sendForked(res, forked, req.method === 'HEAD')
         return
       }
       const path = reading ? decoded(pathname)?.replace(/^\//, '') : undefined

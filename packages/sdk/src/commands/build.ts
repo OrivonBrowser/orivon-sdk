@@ -21,6 +21,7 @@ import type { CommandSpec, Parsed } from '../args.ts'
 import { RECORD_FILE, RECORD_PATH, digestOfFiles, gateRecord, outIsBuilt, outputDigest, recordText, unfinishedRecord } from '../bundle/build-record.ts'
 import { sourceDigest, sourceOf } from '../bundle/build-source.ts'
 import type { Source } from '../bundle/build-source.ts'
+import { bundleForked } from '../bundle/forked.ts'
 import { isInlineFile } from '../bundle/page.ts'
 import { plainOf, withoutPrecompressed } from '../bundle/precompressed.ts'
 import { prepareAndWrite } from '../bundle/prepare.ts'
@@ -49,6 +50,8 @@ export const spec: CommandSpec = { values: ['config'], switches: ['no-run', 'ful
 
 /** The folder the next out folder is made in, in `.orivon/`. */
 const STAGING = 'staging'
+/** The folder the scripts that pages fork are bundled in before they are staged, in `.orivon/`. */
+const FORKED = 'forked'
 const PAGE = /\.html?$/i
 
 const show = (io: Io, found: readonly Finding[]): void => {
@@ -189,7 +192,15 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
     return 1
   }
   const outputHash = digestOfFiles(output.files)
-  const installed = install(project, files, source, gate, (staging) => placeIdentity({ project, detected, dir: staging, shim: shimRoot(io.env) }))
+  const scratch = join(project.stateDir, FORKED)
+  const forked = await bundleForked({ project, forks: detected.forks ?? [], files, shim: shimRoot(io.env), scratch })
+  show(io, forked.findings)
+  if (forked.findings.some((found) => found.level === 'problem')) {
+    rmSync(scratch, { recursive: true, force: true })
+    return 1
+  }
+  const installed = install(project, forked.files, source, gate, (staging) => placeIdentity({ project, detected, dir: staging, shim: shimRoot(io.env) }))
+  rmSync(scratch, { recursive: true, force: true })
   if (installed.fitted === undefined) {
     show(io, installed.findings)
     return 1
@@ -201,8 +212,9 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
   }
   const { declaration } = prepared.prepared
   const replaced = files.some((file) => file.relative === MANIFEST_PATH)
-  io.out(words.buildCopied(made.output, project.settings.out, files.length - (replaced ? 1 : 0)))
+  io.out(words.buildCopied(made.output, project.settings.out, forked.files.length - (replaced ? 1 : 0)))
   if (replaced) show(io, [hint(`${made.output}/${MANIFEST_PATH}`, words.buildManifestReplaced)])
+  if (forked.placed.length > 0) io.out(words.forkedBundled(forked.placed.length))
   io.out(pagesLine(files, installed.fitted))
   for (const line of visitorLine(gate, installed.fitted)) io.out(line)
   show(io, installed.findings)
