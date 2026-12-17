@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { detect } from '../src/detect/index.ts'
+import { withoutExports } from '../src/detect/route-exports.ts'
 import { permissionsBlock } from '../src/detect/table.ts'
 import type { Detection } from '../src/detect/types.ts'
 import * as words from '../src/words.ts'
@@ -306,5 +307,52 @@ describe('Parcel', () => {
 
   it('reads a project with no entry at all as one with nothing to read, and says nothing', async () => {
     expect(await project({ 'src/main.ts': USE('net') })).toEqual(NOTHING)
+  })
+})
+
+describe('what a framework takes out of a module', () => {
+  const NAMES = ['loader', 'action']
+  const mask = (text: string): string => text.replace(/[^\r\n]/g, ' ')
+
+  it('gives the text itself when the module writes none of the names, and otherwise one of the same length with every line break where it was', () => {
+    const plain = "import os from 'node:os'\nexport default function A() { return os }\n"
+    expect(withoutExports(plain, 'a.tsx', NAMES)).toBe(plain)
+    const text = "import fs from 'node:fs'\n\nexport async function loader() {\n  return fs.readFileSync('a')\n}\nexport default function A() { return <p>a</p> }\n"
+    const out = withoutExports(text, 'a.tsx', NAMES)
+    expect(out.length).toBe(text.length)
+    expect([...out].map((char, index) => (char === '\n' ? index : -1)).filter((index) => index >= 0)).toEqual([...text].map((char, index) => (char === '\n' ? index : -1)).filter((index) => index >= 0))
+    expect(out).toBe(`${mask("import fs from 'node:fs'")}\n\n${mask('export async function loader() {')}\n${mask("  return fs.readFileSync('a')")}\n${mask('}')}\nexport default function A() { return <p>a</p> }\n`)
+  })
+
+  it('takes one name out of a list of declarators or of an export list, and a property assigned to a name it took out, and keeps the rest', () => {
+    const text = [
+      'export const first = 1, loader = () => first, last = 3',
+      'const kept = () => 1',
+      'const dropped = () => 2',
+      'export { kept as meta, dropped as action, last as other }',
+      'loader.hydrate = true',
+      'export default function A() { return null }',
+      ''
+    ].join('\n')
+    expect(withoutExports(text, 'a.tsx', NAMES)).toBe([
+      `export const first = 1, ${mask('loader = () => first, ')}last = 3`,
+      'const kept = () => 1',
+      mask('const dropped = () => 2'),
+      `export { kept as meta, ${mask('dropped as action, ')}last as other }`,
+      mask('loader.hydrate = true'),
+      'export default function A() { return null }',
+      ''
+    ].join('\n'))
+  })
+
+  it('keeps an import a part of the module that stays still binds, and a name that only a type or a property of the same name writes', () => {
+    const text = "import { a, b } from './x'\nimport type { T } from './t'\nexport const action = () => a\nexport default function A(props: { b: T }) { return b }\n"
+    expect(withoutExports(text, 'a.tsx', NAMES)).toBe(`${text.split('\n')[0]}\n${text.split('\n')[1]}\n${mask(text.split('\n')[2] ?? '')}\n${text.split('\n')[3]}\n`)
+  })
+
+  it('reads a JSX module, a TSX module with generics and a plain script by the extension of the file', () => {
+    expect(withoutExports('export const loader = () => 1\nexport default () => <p>a</p>\n', 'a.jsx', NAMES)).toBe(`${mask('export const loader = () => 1')}\nexport default () => <p>a</p>\n`)
+    expect(withoutExports('export const loader = <T,>(a: T) => a\nexport default () => <p>a</p>\n', 'a.tsx', NAMES)).toBe(`${mask('export const loader = <T,>(a: T) => a')}\nexport default () => <p>a</p>\n`)
+    expect(withoutExports('export function action() { return 1 }\nexport const x = 2\n', 'a.js', NAMES)).toBe(`${mask('export function action() { return 1 }')}\nexport const x = 2\n`)
   })
 })

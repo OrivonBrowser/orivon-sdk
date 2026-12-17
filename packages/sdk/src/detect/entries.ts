@@ -5,9 +5,8 @@
 // boundary (`page-modules.ts`), Nuxt's source folder, Astro's `.astro` files, Angular's main file and Create React App's
 // `src/index` (`page-modules.ts`), React Router's route modules (`react-router.ts`), Gatsby's `src/` (`gatsby.ts`) and the files
 // Parcel's build starts from (`parcel.ts`). A project whose routes or entry file detection would have to run to know is named,
-// with where it is written. An
-// Electron app (an `electron` block in orivon.json) starts from its main process, its preload and each of its processes,
-// each run as Node, and from the scripts of each page it lists, as the app's build has written them.
+// with where it is written. An Electron app (an `electron` block in orivon.json) starts from its main process, its preload and
+// each of its processes, each run as Node, and from the scripts of each page it lists, as the app's build has written them.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { readPage } from '../bundle/page-read.ts'
