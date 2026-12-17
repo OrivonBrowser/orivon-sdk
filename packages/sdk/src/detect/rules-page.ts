@@ -16,8 +16,11 @@ const SCHEME = /^[a-z][a-z0-9+.-]*$/
 const PAGE_SCHEMES = new Set(['http', 'https', 'data', 'blob', 'about'])
 const USER_MEDIA = new Set(['navigator.mediaDevices.getUserMedia', 'navigator.getUserMedia', 'navigator.webkitGetUserMedia'])
 
-/** A use of fs that asks for it: in the project's own code its load, in a package a use of one of its functions, since a package often loads fs for code a page never runs. */
-const fsUse = (use: Use): boolean => FS.has(use.module) && (use.own || use.member !== null)
+/** A use of the page's own files, which it reaches as `orivon.fs`: the object itself or one of its functions (`orivon.fs.readFile`). */
+const orivonFs = (use: Use): boolean => use.module === 'orivon' && (use.member === 'fs' || (use.member?.startsWith('fs.') ?? false))
+
+/** A use of fs that asks for it: in the project's own code its load, in a package a use of one of its functions, since a package often loads fs for code a page never runs; and a use of `orivon.fs`, which is the same permission. */
+const fsUse = (use: Use): boolean => (FS.has(use.module) && (use.own || use.member !== null)) || orivonFs(use)
 
 /**
  * `fs` for each file that asks for it, except a file whose every use of it is a call on a path the person picked in a dialog:
