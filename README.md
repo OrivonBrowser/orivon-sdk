@@ -83,18 +83,18 @@ reader.
 ## Quick start
 
 ```bash
-# Install the command line from npm
-npm install --global orivon-sdk
+# In the folder you work in, install the command line from npm
+npm install orivon-sdk
 
-orivon-sdk doctor            # Node, git and the Orivon this computer would use
-orivon-sdk init my-names --template name-resolution --package com.acme.names --namespace .acme
+npx orivon-sdk doctor            # Node, git and the Orivon this computer would use
+npx orivon-sdk init my-names --template name-resolution --package com.acme.names --namespace .acme
 cd my-names                  # then edit site/resolver.js and site/names.js
-orivon-sdk check             # read the manifest as the browser does
-orivon-sdk test              # run the official test vectors of each declared code
-orivon-sdk dev               # keep the bundle hash fresh and load site/ in Orivon
-orivon-sdk hash              # declare the bundle and print its hash
-orivon-sdk pack              # the bundle as a CAR file, with its CID
-orivon-sdk listing           # the Store listing draft, checked by the Store's own reader
+npx orivon-sdk check             # read the manifest as the browser does
+npx orivon-sdk test              # run the official test vectors of each declared code
+npx orivon-sdk dev               # keep the bundle hash fresh and load site/ in Orivon
+npx orivon-sdk hash              # declare the bundle and print its hash
+npx orivon-sdk pack              # the bundle as a CAR file, with its CID
+npx orivon-sdk listing           # the Store listing draft, checked by the Store's own reader
 ```
 
 [Getting started](docs/getting-started.md) walks through each command and what it writes.

@@ -15,14 +15,14 @@ For a developer whose site is made by a framework's own tool (Vite, Next.js, Nux
 
 - **Node 22.18 or newer**, and whatever your framework asks for on top.
 - **Orivon**, the one this SDK version is synced to: `orivon-sdk --version` names it ([versioning.md](versioning.md#the-orivon-it-is-synced-to)), and everything here holds for it. Until the release that is the pre-release Orivon: [PRE-RELEASE.md](../PRE-RELEASE.md).
-- **Two packages**, both on npm. `orivon-sdk` is the command line, a development tool: `npm install --global orivon-sdk`. `@orivon/site` is what your page imports, at the end of this page: `npm install @orivon/site` in your project.
+- **Two packages**, both on npm. `orivon-sdk` is the command line, a development tool: `npm install orivon-sdk` in your project, and `npx orivon-sdk <command>` runs it. `@orivon/site` is what your page imports, at the end of this page: `npm install @orivon/site` in your project.
 
 ## 1. init
 
 In the folder of your project, which holds its `package.json`:
 
 ```
-orivon-sdk init
+npx orivon-sdk init
 ```
 
 A dependency such as `vite` or a file such as `next.config.mjs` names the framework: [site-frameworks.md](site-frameworks.md) has the table. For a Vite project it prints:
@@ -54,7 +54,7 @@ The line that starts `Addresses` says where Orivon serves a site and that addres
 ## 2. dev
 
 ```
-orivon-sdk dev
+npx orivon-sdk dev
 ```
 
 For a project whose file holds `framework` alone, the SDK starts the project's own Vite or Next.js and prints what [site-start.md](site-start.md#a-project-started-through-its-framework) shows. What follows is a project built by its commands. It starts your dev server and prints:
@@ -76,7 +76,7 @@ Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Or
 ## 3. build
 
 ```
-orivon-sdk build
+npx orivon-sdk build
 ```
 
 For a project whose file holds `framework` alone, `build` runs the project's own Vite or Next.js, with no command of yours ([site-start.md](site-start.md#a-project-started-through-its-framework)). What follows is a project built by its commands.
@@ -94,7 +94,7 @@ It runs your build command, moves its output to `.orivon/raw` and writes the sit
 ## 4. preview
 
 ```
-orivon-sdk preview
+npx orivon-sdk preview
 ```
 
 ```
@@ -109,7 +109,7 @@ Open the address in Orivon: it answers each path as an installed site is answere
 ## 5. check
 
 ```
-orivon-sdk check
+npx orivon-sdk check
 ```
 
 It prints a line for each `problem`, `warning` and `hint`, then:
@@ -124,7 +124,7 @@ A problem is exit 1. What each line means and what to do is in [site-checking.md
 ## 6. pack
 
 ```
-orivon-sdk pack
+npx orivon-sdk pack
 ```
 
 ```

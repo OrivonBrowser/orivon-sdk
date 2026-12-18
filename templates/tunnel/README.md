@@ -140,12 +140,12 @@ twenty lines a minute are written, then one says the rest are left out.
 ## The commands
 
 ```
-orivon-sdk check      # the manifest as the browser reads it
-orivon-sdk test       # a tunnel provides no code: it says the page loads and has nothing to test
-orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
-orivon-sdk hash       # after an edit to anything under site/
-orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
-orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
+npx orivon-sdk check      # the manifest as the browser reads it
+npx orivon-sdk test       # a tunnel provides no code: it says the page loads and has nothing to test
+npx orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
+npx orivon-sdk hash       # after an edit to anything under site/
+npx orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
+npx orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
 `test/relay.test.ts` runs with vitest and the SDK's test host, which hands the page a `net` you script. Set it up in this order:

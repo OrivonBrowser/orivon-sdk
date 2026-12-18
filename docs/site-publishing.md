@@ -9,9 +9,9 @@ This page is for a Web3site, a site that carries a manifest (`.well-known/orivon
 ## Make the file
 
 ```
-orivon-sdk build     # a project with a framework: your build, then the site folder
-orivon-sdk check
-orivon-sdk pack
+npx orivon-sdk build     # a project with a framework: your build, then the site folder
+npx orivon-sdk check
+npx orivon-sdk pack
 ```
 
 A site with no build step runs `orivon-sdk hash` in place of `build`. `pack` refuses a folder `hash` has not declared as it stands, and a project `check` finds a problem in ([cli.md](cli.md#pack)). It writes `.orivon/<id>-<version>.car`, named from the manifest's `id` and `version`, and prints:

@@ -52,12 +52,12 @@ pinned where it stays reachable, since the browser fetches it again from the net
 ## The commands
 
 ```
-orivon-sdk check      # the manifest as the browser reads it
-orivon-sdk test       # a data integration has nothing to run: it says so
-orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
-orivon-sdk hash       # after an edit to anything under site/
-orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
-orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
+npx orivon-sdk check      # the manifest as the browser reads it
+npx orivon-sdk test       # a data integration has nothing to run: it says so
+npx orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
+npx orivon-sdk hash       # after an edit to anything under site/
+npx orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
+npx orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
 `orivon-sdk check` holds `feed` to `ipfs://` and a content identifier, as the install does, and warns when it is the identifier of none of the

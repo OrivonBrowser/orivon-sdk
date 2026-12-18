@@ -191,8 +191,10 @@ describe('the pages a developer reads', () => {
 
   it.each(SKILL_NAMES)('say, in the README of the %s skill, where the folder is after an install of the command line and that its pages work outside the repository', async (skill) => {
     const text = await read(`skills/${skill}/README.md`)
-    expect(text).toContain(`\`$(npm root -g)/orivon-sdk/node_modules/@orivon/sdk/skills/${skill}\``)
-    expect(text).toContain('`npm install --global orivon-sdk` puts `orivon-sdk` on the PATH, and the same folder is inside the package it installs, `@orivon/sdk`')
+    expect(text).toContain(`\`node_modules/@orivon/sdk/skills/${skill}\``)
+    expect(text).toContain('`npm install orivon-sdk` puts `orivon-sdk` in your project, and the same folder is inside the package it installs, `@orivon/sdk`')
+    expect(text).toContain(`cp -r node_modules/@orivon/sdk/skills/${skill} .claude/skills/`)
+    expect(text).not.toContain('npm root -g')
     expect(text).toContain(`cp -r path/to/orivon-sdk/skills/${skill} .claude/skills/`)
     expect(text).toContain('so a copy works outside it')
   })
@@ -258,15 +260,31 @@ describe('the pages of this repository', () => {
     expect(found).toEqual([])
   })
 
-  it('install the command line as `orivon-sdk`, the package a developer installs, and never as `@orivon/sdk`', async () => {
+  it('install the command line in the project as `orivon-sdk`, never as `@orivon/sdk` and never with `--global`', async () => {
     const pages = (await walk(REPO_ROOT)).filter((file) => file.endsWith('.md') && file !== 'CHANGELOG.md')
     const found: string[] = []
     for (const page of pages) {
       for (const [index, line] of (await read(page)).split('\n').entries()) {
-        if (/npm (?:install|i|add)\b[^`\n]*@orivon\/sdk(?![\w@/-])|npm root -g\)?\/@orivon\/sdk/.test(line)) found.push(`${page}:${String(index + 1)}`)
+        if (/npm (?:install|i|add)\b[^`\n]*(?:@orivon\/sdk(?![\w@/-])|(?:--global|\s-g)\b)|npm root -g/.test(line)) found.push(`${page}:${String(index + 1)}`)
       }
     }
     expect(found).toEqual([])
-    for (const page of ['README.md', 'docs/getting-started.md', 'docs/site-getting-started.md', 'PRE-RELEASE.md']) expect(await read(page), page).toContain('npm install --global orivon-sdk')
+    for (const page of ['README.md', 'docs/getting-started.md', 'docs/site-getting-started.md', 'PRE-RELEASE.md']) expect(await read(page), page).toContain('npm install orivon-sdk')
+  })
+
+  it('write a command a reader types in a code block as `npx orivon-sdk <command>`, except the lines `help` prints and the lines a command prints', async () => {
+    const pages = (await walk(REPO_ROOT)).filter((file) => file.endsWith('.md') && !['CHANGELOG.md', 'docs/cli.md', 'docs/cli-site.md'].includes(file))
+    const found: string[] = []
+    for (const page of pages) {
+      const lines = (await read(page)).split('\n')
+      let block: Array<[number, string]> | undefined
+      for (const [index, line] of lines.entries()) {
+        if (/^\s*(?:```|~~~)/.test(line)) {
+          if (block !== undefined && !block.some(([, text]) => /^Next\b/.test(text))) for (const [at, text] of block) if (/^\s*(?:\$ )?orivon-sdk\s+[a-z-]/.test(text)) found.push(`${page}:${String(at + 1)}`)
+          block = block === undefined ? [] : undefined
+        } else block?.push([index, line])
+      }
+    }
+    expect(found).toEqual([])
   })
 })

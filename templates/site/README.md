@@ -64,11 +64,11 @@ another browser, the page says it is a Web3site and to open it in Orivon.
 ## The commands
 
 ```
-orivon-sdk check      # the manifest and the files, as the browser reads them, and the capability keys
-orivon-sdk test       # says this site has no integration to test; the test of app.js is run by vitest, below
-orivon-sdk dev        # says how to serve this folder and open it in Orivon
-orivon-sdk hash       # after an edit to anything under site/: writes assets[] and the ddoc, prints the bundle hash
-orivon-sdk pack       # .orivon/{{id}}-<version>.car, the CID and the package hash
+npx orivon-sdk check      # the manifest and the files, as the browser reads them, and the capability keys
+npx orivon-sdk test       # says this site has no integration to test; the test of app.js is run by vitest, below
+npx orivon-sdk dev        # says how to serve this folder and open it in Orivon
+npx orivon-sdk hash       # after an edit to anything under site/: writes assets[] and the ddoc, prints the bundle hash
+npx orivon-sdk pack       # .orivon/{{id}}-<version>.car, the CID and the package hash
 ```
 
 `check` warns about a file `assets[]` lacks, and `pack` refuses a folder `hash` has not declared as it stands. The Store lists
