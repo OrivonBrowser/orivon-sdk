@@ -28,17 +28,17 @@ npm run dev -- --user-data-dir=../orivon-profile
 The named folder keeps a profile of its own across launches, apart from any Orivon you have installed. Orivon's
 README, section Run from source, has the details.
 
-**3. Install the SDK's command line** from npm.
+**3. Install the SDK's command line** from npm, in the folder you work in.
 
 ```bash
-npm install --global @orivon/sdk
+npm install orivon-sdk
 ```
 
 **4. Tell the SDK where Orivon is**, then check both.
 
 ```bash
 export ORIVON_MVP_ROOT=/path/to/orivon
-orivon-sdk doctor
+npx orivon-sdk doctor
 ```
 
 `doctor` prints one row per check. The `Orivon` row warns when your Orivon is too old for the SDK, and

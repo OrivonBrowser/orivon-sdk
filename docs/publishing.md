@@ -30,9 +30,9 @@ flowchart LR
 2. **Prepare the bundle.** Fill `listing.title`, `description`, `git`, `license` and the rest first. Then run:
 
    ```bash
-   orivon-sdk hash      # declares the bundle
-   orivon-sdk pack      # writes .orivon/<package>-<version>.car, prints the CID and pkg-hash
-   orivon-sdk listing   # writes .orivon/listing.draft.json, says whether the Store's own reader accepts it
+   npx orivon-sdk hash      # declares the bundle
+   npx orivon-sdk pack      # writes .orivon/<package>-<version>.car, prints the CID and pkg-hash
+   npx orivon-sdk listing   # writes .orivon/listing.draft.json, says whether the Store's own reader accepts it
    ```
 
    `check --score-hints` tells what a provider caps.

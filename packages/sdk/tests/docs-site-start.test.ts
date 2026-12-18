@@ -62,9 +62,9 @@ describe('site-getting-started.md, before you start', () => {
 
   it('gives the commands that install the packages as the page of the integration start and the template of a site give them', async () => {
     const text = await read(PAGE)
-    expect(await read('docs/getting-started.md')).toContain('`npm install --global @orivon/sdk`')
+    expect(await read('docs/getting-started.md')).toContain('`npm install orivon-sdk`')
     expect(await read('templates/site/README.md')).toContain('`npm install --save-dev @orivon/site`')
-    expect(text).toContain('`npm install --global @orivon/sdk`')
+    expect(text).toContain('`npm install orivon-sdk`')
     expect(text).toContain('`npm install @orivon/site` in your project')
   })
 

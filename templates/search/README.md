@@ -38,12 +38,12 @@ The engine learns every search made through it, and the address the request came
 ## The commands
 
 ```
-orivon-sdk check      # the manifest as the browser reads it
-orivon-sdk test       # a data integration has nothing to run: it says so
-orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
-orivon-sdk hash       # after an edit to anything under site/
-orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
-orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
+npx orivon-sdk check      # the manifest as the browser reads it
+npx orivon-sdk test       # a data integration has nothing to run: it says so
+npx orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
+npx orivon-sdk hash       # after an edit to anything under site/
+npx orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
+npx orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
 `orivon-sdk check` holds both addresses to the browser's rules (`%s` once in `url`, `suggest` https) and warns while either is still an `example.com`

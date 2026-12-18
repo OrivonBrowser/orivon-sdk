@@ -5,7 +5,7 @@ For a developer who writes an integration for Orivon, this page says what the `o
 The `orivon-sdk` command line: init, build, check, doctor, hash, pack, listing, test, start, dev and preview.
 
 **In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `listing`, `test`, `start`, `dev` and `preview`.** The
-package is on npm: `npm install --global @orivon/sdk` puts `orivon-sdk` on the PATH. To run this repository's own copy, after `npm ci`:
+package is on npm, and `npm install orivon-sdk` (which depends on it) lets `npx orivon-sdk <command>` run it. To run this repository's own copy, after `npm ci`:
 
 ```bash
 node packages/sdk/bin/orivon-sdk.js init my-names --template name-resolution

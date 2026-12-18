@@ -61,12 +61,12 @@ something to run; a node that only relays needs none.
 ## The commands
 
 ```
-orivon-sdk check      # the manifest as the browser reads it
-orivon-sdk test       # the official vectors of ETH_NET_0_1_READONLY, run through the browser's own host
-orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
-orivon-sdk hash       # after an edit to anything under site/
-orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
-orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
+npx orivon-sdk check      # the manifest as the browser reads it
+npx orivon-sdk test       # the official vectors of ETH_NET_0_1_READONLY, run through the browser's own host
+npx orivon-sdk dev        # keeps the bundle hash fresh and says where to load the folder
+npx orivon-sdk hash       # after an edit to anything under site/
+npx orivon-sdk pack       # .orivon/{{package}}-<version>.car, the CID and the pkg-hash
+npx orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own reader
 ```
 
 `test/node.test.ts` runs with vitest and the SDK's test host. Set it up in this order:
