@@ -44,10 +44,10 @@ What each line means: [`packages/sdk/commands.md`](../packages/sdk/commands.md).
 The template writes `test/resolver.test.ts`. Set the test dependencies up once, in this order, then run vitest:
 
 1. `npm install --save-dev vitest`.
-2. Link the SDK's packages, which are not on npm yet: in a clone of the SDK run `npm install` and `npm link --workspace @orivon/integration --workspace @orivon/standards`, then in your project run `npm link @orivon/integration @orivon/standards`. Once they are on npm, `npm install --save-dev @orivon/integration @orivon/standards` replaces this step.
+2. `npm install --save-dev @orivon/integration @orivon/standards`.
 3. `npx vitest run`.
 
-The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`. An editor or `tsc` reads the linked packages' TypeScript sources, so a `tsconfig.json` of yours needs `"allowImportingTsExtensions": true` (with `"noEmit": true`) for the snippets below; vitest needs no such setting.
+The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`.
 
 ```ts
 import { readFileSync } from 'node:fs'
@@ -108,7 +108,7 @@ const t = createTestHost({
 **Results are not checked.** Scripted answers and the results of your own functions are returned as given. The browser checks them against the Standard's result shape and the test host does not. A wrong shape, such as a record `type` that is not one of the Standard's, is an `invalid` answer in the browser and passes silently here. Assert it:
 
 ```ts
-// needs @orivon/standards: link it as the section above says, or `npm install --save-dev @orivon/standards`
+// needs @orivon/standards: install it as the section above says
 import { checkResult, createOfficialRegistry } from '@orivon/standards'
 
 const spec = createOfficialRegistry().lookup('NAMES_0_3')?.functions['resolve']

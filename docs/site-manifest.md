@@ -85,7 +85,7 @@ Scripts, style sheets and frames from another server are refused whatever the ma
 
 ## In the page
 
-`@orivon/site` is one plain JavaScript file with no import and no framework. It needs no window, so it can be imported where there is none: a server-rendering pass, a prerender step, a test. It is not published yet: the `site` template copies it to `site/vendor/orivon-site.js`, and a project with a framework links it from a clone of the SDK, as [the template's README](../templates/site/README.md) says.
+`@orivon/site` is one plain JavaScript file with no import and no framework. It needs no window, so it can be imported where there is none: a server-rendering pass, a prerender step, a test. It is on npm: a project with a framework installs it with `npm install @orivon/site`, and the `site` template copies it to `site/vendor/orivon-site.js`, as [the template's README](../templates/site/README.md) says.
 
 | Export | What it does |
 |---|---|

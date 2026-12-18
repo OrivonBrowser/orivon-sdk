@@ -83,8 +83,8 @@ reader.
 ## Quick start
 
 ```bash
-# Until the packages are on npm, work from a clone of this repository
-npm ci && npm link --workspace @orivon/sdk
+# Install the command line from npm
+npm install --global @orivon/sdk
 
 orivon-sdk doctor            # Node, git and the Orivon this computer would use
 orivon-sdk init my-names --template name-resolution --package com.acme.names --namespace .acme

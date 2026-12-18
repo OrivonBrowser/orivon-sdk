@@ -15,7 +15,7 @@ For a developer whose site is made by a framework's own tool (Vite, Next.js, Nux
 
 - **Node 22.18 or newer**, and whatever your framework asks for on top.
 - **Orivon**, the one this SDK version is synced to: `orivon-sdk --version` names it ([versioning.md](versioning.md#the-orivon-it-is-synced-to)), and everything here holds for it. Until the release that is the pre-release Orivon: [PRE-RELEASE.md](../PRE-RELEASE.md).
-- **Two packages.** `@orivon/sdk` is the command line, a development tool. `@orivon/site` is what your page imports, at the end of this page. Neither is on npm yet: in a clone of this repository run `npm ci`, `npm link --workspace @orivon/sdk` and `npm link --workspace @orivon/site`, then `npm link @orivon/site` in your project.
+- **Two packages**, both on npm. `@orivon/sdk` is the command line, a development tool: `npm install --global @orivon/sdk`. `@orivon/site` is what your page imports, at the end of this page: `npm install @orivon/site` in your project.
 
 ## 1. init
 

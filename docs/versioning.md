@@ -15,7 +15,7 @@ For a developer deciding which SDK version and which Orivon to build against: wh
 The six packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, `@orivon/site`, `@orivon/sdk`, `orivon-sdk`) carry one version, the root `package.json`'s. `npm run check:version` fails when one differs.
 
 - **While `orivonApiVersion` in the manifest is 0,** the SDK's version is 0.x.
-- **This SDK version is not published.** The version in the package files is a placeholder. The `reproduce` line of a listing names it (`npx @orivon/sdk@<version>`), which works once that version is on npm.
+- **This SDK version is on npm.** The `reproduce` line of a listing names it (`npx @orivon/sdk@<version>`), which runs that version.
 
 ## The Orivon it is synced to
 
