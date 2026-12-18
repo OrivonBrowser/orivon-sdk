@@ -798,6 +798,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- The pages say the packages are on npm, where they said they were not and told a reader to `npm link` from a clone: the quick start of `README.md`, `docs/getting-started.md`, `docs/site-getting-started.md`,
+  `docs/site-manifest.md`, `docs/testing.md`, `docs/versioning.md`, the README of each package and of the `site`, `name-resolution`, `protocol`, `tunnel` and `network-node` templates, and the two skills now give
+  `npm install --global @orivon/sdk` for the command line and `npm install --save-dev @orivon/integration`, `@orivon/standards` or `@orivon/site` for what a project imports. A page that runs the command line from
+  a clone says so beside the install. The pages that told a project to set `allowImportingTsExtensions` because a linked package is TypeScript source no longer say it: an installed package carries its compiled
+  files and declarations. `PRE-RELEASE.md` says the repository is public and the packages are on npm, and keeps what holds until Orivon's own release: the browser that runs integrations is the pre-release one,
+  links into Orivon's repository may answer 404, and `SOURCE.json` says `"published": false`. A test reads every page and fails on a sentence that says a package is not on npm or links one from a clone.
+
 - `build` and `start` stop a React Router project (framework mode) whose `vite.config` lacks `orivon()` of `orivon-sdk/vite`, as they stop SvelteKit, Nuxt and Astro: when the project's own
   code imports a Node or Electron module and its commands are React Router's own, they read the config before they run the command and end with one problem that names the first such import as
   the code writes it, the config, the line where the plugin goes and the line to add (`put orivon() in the plugins of the config, before reactRouter()`). Before, `react-router build` ended 0
