@@ -2010,6 +2010,8 @@ All notable changes to this repository are recorded here. The format follows
   is. `@orivon/standards` no longer exports `MAX_NET_NEEDS`, `MAX_NET_SERVER`, `MAX_NET_WHY`, `parseNetServer`, `protocolReachOf` and
   `ProtocolReach`, the template `protocol` no longer writes `"net": []`, and `docs/types-and-codes.md` and `docs/getting-judged.md` drop
   what they said of it.
+- `check:public-words`, its test, its place in `npm run check`, CI and the release, and the `.private-words.json` and `ORIVON_SDK_PRIVATE_WORDS` it read: the repository holds no check of
+  a list of words.
 
 ### Fixed
 

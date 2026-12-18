@@ -20,5 +20,4 @@ fake document and nothing else, to ask which address and mount the visitor page 
 read files under one directory and run nothing.
 
 What the repository does about leaks of its own: `npm run check:no-secrets` refuses a provider
-token, a private key block, a wallet key or a seed phrase in any text file, and
-`npm run check:public-words` refuses a word that names something not public in any tracked file.
+token, a private key block, a wallet key or a seed phrase in any text file.

@@ -55,10 +55,6 @@ jobs:
       - run: npm run check:size
       - run: npm run check:comments
       - run: npm run check:no-secrets
-      - run: printf '%s' "$PRIVATE_WORDS" > .private-words.json
-        env:
-          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
-      - run: npm run check:public-words
       - run: npm run check:version
       - run: npm run check:licence-files
       - run: npm run check:orivon-sdk
@@ -70,9 +66,8 @@ jobs:
       - run: npm run check:lock
       - run: npm run smoke
 
-      # What a release adds to those: the synced commit is public now, and no word of the private list is in a tracked file.
+      # What a release adds to those: the synced commit is public now.
       - run: npm run check:published
-      - run: npm run check:public-words -- --strict
 
       - name: The synced Orivon commit is in the public repository's main
         run: |

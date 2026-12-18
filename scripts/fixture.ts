@@ -138,7 +138,6 @@ export function cleanFiles (published = true): Record<string, string> {
     'packages/orivon-sdk/package.json': manifest('orivon-sdk'),
     'packages/orivon-sdk/LICENSE': FIXTURE_LICENCE_MIT,
     'packages/orivon-sdk/NOTICE': FIXTURE_NOTICE,
-    '.private-words.json': JSON.stringify({ _why: 'test', words: ['hidden-thing'] }),
     'README.md': `# A page\n\nNothing to hide.\n\n${line}\n`,
     'packages/contracts/README.md': `# Contracts\n\n${line}\n`,
     'packages/standards/README.md': `# Standards\n\n${line}\n`,

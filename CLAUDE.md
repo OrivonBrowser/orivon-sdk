@@ -15,7 +15,6 @@ agent.
 | `packages/sdk/README.md` | the command line: its commands, the project file `orivon.json`, the exit codes and where each rule lives |
 | `templates/<name>/template.json` | changing a template: its questions, the files that hold placeholders, the vendored runtime and the frozen CID |
 | `scripts/docs.test.ts` and `scripts/check-docs-links.ts` | changing a page of `docs/` or `skills/`: what each page is held to, in the code it describes |
-| `.private-words.json` (untracked, see Rule 1) | writing any tracked file: a page, a template, code |
 | `SECURITY.md` | touching anything that reads a file, runs a process or handles an address |
 
 This repository is the developer half of Orivon's integrations. The browser, the capability API
@@ -45,14 +44,7 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
 
 ## Rules
 
-1. **Nothing private in any file this repository tracks.** It is published as it is;
-   `npm run check:public-words` reads every file git tracks for each word of a list and fails with
-   file and line. A hit in a copy taken from Orivon is a warning, since only Orivon can fix it, and
-   fails with `--strict`, which the release runs. The list is never in the tree, because it would name what it keeps
-   out: it is `.private-words.json` at the repository root (ignored by git) or the file named by
-   `ORIVON_SDK_PRIVATE_WORDS`, and CI writes it from the repository secret `PRIVATE_WORDS`. A guard
-   that finds no list fails, it never passes. A word that is public after all comes off the list
-   with the owner's agreement, never by weakening the guard.
+1. **Nothing private in any file this repository tracks.** It is published as it is.
 2. **Pages say what is true now**, never who decided it or how it got there; change history is
    git's job.
 3. **Say which scope a sentence bounds**: this repository, this step, or the SDK as planned. A

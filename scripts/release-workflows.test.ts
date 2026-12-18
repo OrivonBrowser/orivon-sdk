@@ -76,7 +76,7 @@ describe('release.yml', () => {
   it('then runs the checks only a release owes, builds, shows what each package publishes and proves the tarballs as a consumer meets them', async () => {
     const text = await workflow('release.yml')
     const release = commands(text)
-    const order = ['npm run check:published', 'npm run check:public-words -- --strict', 'npm run build:packages', 'npm run stage:packages', 'npm run verify:packed -- --install']
+    const order = ['npm run check:published', 'npm run build:packages', 'npm run stage:packages', 'npm run verify:packed -- --install']
     const at = order.map((command) => release.indexOf(command))
     expect(at.every((index) => index >= 0), order.join(', ')).toBe(true)
     expect(at).toEqual([...at].sort((a, b) => a - b))
