@@ -87,10 +87,10 @@ orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's own re
 `test/resolver.test.ts` adds the assertions about your own table, and runs with vitest and the SDK's test host. Set it up in this order:
 
 1. `npm install --save-dev vitest`.
-2. Link the SDK's package, which is not on npm yet: in a clone of the SDK run `npm install` and `npm link --workspace @orivon/integration`, then in your project run `npm link @orivon/integration`. Once it is on npm, `npm install --save-dev @orivon/integration` replaces this step.
+2. `npm install --save-dev @orivon/integration`.
 3. `npx vitest run`.
 
-The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`. An editor or `tsc` reads the linked package's TypeScript sources, so a `tsconfig.json` of yours needs `"allowImportingTsExtensions": true` (with `"noEmit": true`); vitest needs no such setting.
+The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`.
 
 `orivon-sdk test --live` also runs the standard's live vector, which asks `resolve("vitalik.eth")`. A resolver of `{{namespace}}` answers it
 `invalid`, so `--live` fails on this template as it ships: run it only for a resolver that serves `.eth`. The answers of your own names

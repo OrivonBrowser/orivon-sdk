@@ -78,7 +78,7 @@ integrations, so `orivon-sdk listing` has nothing to draft for a site: a Web3sit
 `test/app.test.js` runs with vitest and the fake `window.orivon` of `@orivon/site/testing`. Set it up in this order:
 
 1. `npm install --save-dev vitest`.
-2. Link the SDK's package, which is not on npm yet: in a clone of the SDK run `npm install` and `npm link --workspace @orivon/site`, then in your project run `npm link @orivon/site`. Once it is on npm, `npm install --save-dev @orivon/site` replaces this step.
+2. `npm install --save-dev @orivon/site`.
 3. `npx vitest run`.
 
 The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`.
