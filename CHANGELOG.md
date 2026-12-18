@@ -807,6 +807,8 @@ All notable changes to this repository are recorded here. The format follows
   files and declarations. `PRE-RELEASE.md` says the repository is public and the packages are on npm, and keeps what holds until Orivon's own release: the browser that runs integrations is the pre-release one,
   links into Orivon's repository may answer 404, and `SOURCE.json` says `"published": false`. A test reads every page and fails on a sentence that says a package is not on npm or links one from a clone.
 
+- Every page that installs the command line names `orivon-sdk`, the package a developer installs (`npm install --global orivon-sdk`), where they said `@orivon/sdk`. The two skills' copy command reads the skill's folder where an installed `orivon-sdk` holds it, `$(npm root -g)/orivon-sdk/node_modules/@orivon/sdk/skills/<skill>`. A test fails on a page that installs `@orivon/sdk` or points into `$(npm root -g)/@orivon/sdk`.
+
 - `build` and `start` stop a React Router project (framework mode) whose `vite.config` lacks `orivon()` of `orivon-sdk/vite`, as they stop SvelteKit, Nuxt and Astro: when the project's own
   code imports a Node or Electron module and its commands are React Router's own, they read the config before they run the command and end with one problem that names the first such import as
   the code writes it, the config, the line where the plugin goes and the line to add (`put orivon() in the plugins of the config, before reactRouter()`). Before, `react-router build` ended 0

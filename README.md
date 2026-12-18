@@ -84,7 +84,7 @@ reader.
 
 ```bash
 # Install the command line from npm
-npm install --global @orivon/sdk
+npm install --global orivon-sdk
 
 orivon-sdk doctor            # Node, git and the Orivon this computer would use
 orivon-sdk init my-names --template name-resolution --package com.acme.names --namespace .acme

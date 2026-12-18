@@ -16,7 +16,7 @@ For a developer who has never written an Orivon integration: an empty folder to 
 ## Before you start
 
 - **Node 22.18 or newer**, git and an editor. `orivon-sdk doctor` checks them. On an older Node every command prints one line, `orivon-sdk needs Node 22.18.0 or newer; this is Node <yours>.`, and exits 1.
-- **The command line.** Install it from npm: `npm install --global @orivon/sdk`.
+- **The command line.** Install it from npm: `npm install --global orivon-sdk`.
 - **Orivon**, only for step 5. Until the release, that is the pre-release Orivon: [PRE-RELEASE.md](../PRE-RELEASE.md).
 - **No wallet, domain, account or node** until you publish ([publishing.md](publishing.md)).
 

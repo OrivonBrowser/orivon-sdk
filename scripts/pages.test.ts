@@ -191,8 +191,8 @@ describe('the pages a developer reads', () => {
 
   it.each(SKILL_NAMES)('say, in the README of the %s skill, where the folder is after an install of the command line and that its pages work outside the repository', async (skill) => {
     const text = await read(`skills/${skill}/README.md`)
-    expect(text).toContain(`\`$(npm root -g)/@orivon/sdk/skills/${skill}\``)
-    expect(text).toContain('`npm install -g @orivon/sdk` puts `orivon-sdk` on the PATH, and the same folder is inside the installed package')
+    expect(text).toContain(`\`$(npm root -g)/orivon-sdk/node_modules/@orivon/sdk/skills/${skill}\``)
+    expect(text).toContain('`npm install --global orivon-sdk` puts `orivon-sdk` on the PATH, and the same folder is inside the package it installs, `@orivon/sdk`')
     expect(text).toContain(`cp -r path/to/orivon-sdk/skills/${skill} .claude/skills/`)
     expect(text).toContain('so a copy works outside it')
   })
@@ -256,5 +256,17 @@ describe('the pages of this repository', () => {
       }
     }
     expect(found).toEqual([])
+  })
+
+  it('install the command line as `orivon-sdk`, the package a developer installs, and never as `@orivon/sdk`', async () => {
+    const pages = (await walk(REPO_ROOT)).filter((file) => file.endsWith('.md') && file !== 'CHANGELOG.md')
+    const found: string[] = []
+    for (const page of pages) {
+      for (const [index, line] of (await read(page)).split('\n').entries()) {
+        if (/npm (?:install|i|add)\b[^`\n]*@orivon\/sdk(?![\w@/-])|npm root -g\)?\/@orivon\/sdk/.test(line)) found.push(`${page}:${String(index + 1)}`)
+      }
+    }
+    expect(found).toEqual([])
+    for (const page of ['README.md', 'docs/getting-started.md', 'docs/site-getting-started.md', 'PRE-RELEASE.md']) expect(await read(page), page).toContain('npm install --global orivon-sdk')
   })
 })

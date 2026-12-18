@@ -13,11 +13,11 @@ mkdir -p .claude/skills
 cp -r path/to/orivon-sdk/skills/orivon-web3site .claude/skills/
 ```
 
-`npm install -g @orivon/sdk` puts `orivon-sdk` on the PATH, and the same folder is inside the installed package, at `$(npm root -g)/@orivon/sdk/skills/orivon-web3site`:
+`npm install --global orivon-sdk` puts `orivon-sdk` on the PATH, and the same folder is inside the package it installs, `@orivon/sdk`, at `$(npm root -g)/orivon-sdk/node_modules/@orivon/sdk/skills/orivon-web3site`:
 
 ```bash
 mkdir -p .claude/skills
-cp -r "$(npm root -g)/@orivon/sdk/skills/orivon-web3site" .claude/skills/
+cp -r "$(npm root -g)/orivon-sdk/node_modules/@orivon/sdk/skills/orivon-web3site" .claude/skills/
 ```
 
 `orivon-sdk init` in a project does not copy it for you: a skill is the developer's choice. Claude Code loads it when a task matches the `description` in `SKILL.md`, such as taking a framework project to Orivon, running `orivon-sdk build` or `preview`, or reading a failed `check`. The skill for writing an integration is a separate folder, `orivon-integration`.

@@ -31,7 +31,7 @@ README, section Run from source, has the details.
 **3. Install the SDK's command line** from npm.
 
 ```bash
-npm install --global @orivon/sdk
+npm install --global orivon-sdk
 ```
 
 **4. Tell the SDK where Orivon is**, then check both.
