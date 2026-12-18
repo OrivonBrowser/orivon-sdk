@@ -13,9 +13,7 @@ mkdir -p .claude/skills
 cp -r path/to/orivon-sdk/skills/orivon-integration .claude/skills/
 ```
 
-Until the packages are on npm, `npm install -g @orivon/sdk` fails: link the command line from the clone instead (`npm ci && npm link --workspace @orivon/sdk`). The link puts `orivon-sdk` on the PATH, but the skill is not in the global `node_modules`: it stays in the clone, at `skills/orivon-integration`, so copy it from there as above.
-
-Once the package is published, the same folder is inside the installed package, at `$(npm root -g)/@orivon/sdk/skills/orivon-integration`:
+`npm install -g @orivon/sdk` puts `orivon-sdk` on the PATH, and the same folder is inside the installed package, at `$(npm root -g)/@orivon/sdk/skills/orivon-integration`:
 
 ```bash
 mkdir -p .claude/skills

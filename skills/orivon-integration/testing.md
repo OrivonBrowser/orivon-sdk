@@ -34,7 +34,7 @@ t.close()
 
 ## What a pass does not prove
 
-- **A result's shape.** The test host returns your answer as given. The browser checks it against the Standard and turns a wrong shape into `invalid`. Assert it with `checkResult(spec, answer)` from `@orivon/standards`, and `createOfficialRegistry().lookup(code)` for the spec. The test imports `@orivon/integration/test-host` and `@orivon/standards`: until they are on npm, link them as `docs/testing.md` says (`npm link --workspace @orivon/integration --workspace @orivon/standards` in the SDK clone, then `npm link @orivon/integration @orivon/standards` in the project).
+- **A result's shape.** The test host returns your answer as given. The browser checks it against the Standard and turns a wrong shape into `invalid`. Assert it with `checkResult(spec, answer)` from `@orivon/standards`, and `createOfficialRegistry().lookup(code)` for the spec. The test imports `@orivon/integration/test-host` and `@orivon/standards`: install them as `docs/testing.md` says (`npm install --save-dev @orivon/integration @orivon/standards`).
 - **A sealed page.** Node does not refuse `fetch`, a WebSocket or another origin, and has no DOM: a script can pass here and fail in the browser. Read the script for both.
 - **Time and limits.** Deadlines fire only with `deadlineMs`; the browser's host, call and progress limits do not apply.
 - **A component.** There is no host for WebAssembly components here: `test` says that only the browser runs it, and how to load the folder there.
