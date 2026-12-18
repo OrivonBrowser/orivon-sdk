@@ -8,7 +8,7 @@ What a Web3site's page imports to work with `window.orivon`, whatever it is buil
 - **`src/testing/`**: a fake `window.orivon` for unit tests, in the state a test picks.
 - **`gate/`**: the files a built Web3site carries so that a visitor outside Orivon sees a page that says what the site needs, in place of one that cannot run. See below.
 
-In this repository today the package is not published; its only dependencies are `@orivon/contracts` (the types), and, for `@orivon/site/testing`,
+The package is on npm: `npm install @orivon/site`. Its only dependencies are `@orivon/contracts` (the types), and, for `@orivon/site/testing`,
 `@orivon/integration` and `@orivon/standards`. Licence: [MIT](../../LICENSE-MIT). Its [`NOTICE`](NOTICE) says which files of the MIT packages are copied from Orivon.
 
 ```js

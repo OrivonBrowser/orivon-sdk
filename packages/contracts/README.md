@@ -3,8 +3,7 @@
 The `orivon.*` capability API and the integration types, as TypeScript types and the few constants
 that go with them, for the author of a site or an integration. Everything in `src/`, `surface.txt` and
 `wit/` is copied from Orivon's own sources by the sync tool and is never edited here; `index.ts` and
-`globals.d.ts` are written by hand. This page describes this repository's package today: it is not
-published yet.
+`globals.d.ts` are written by hand. This page describes the package as this repository holds it, which is on npm: `npm install @orivon/contracts`.
 
 Synced from Orivon at 9c7675f1f (no release)
 

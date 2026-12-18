@@ -11,7 +11,7 @@ browser applies.
 
 Everything in `src/` is copied from Orivon's own sources by the sync tool and is never edited here;
 `index.ts` is written by hand; `generated/` is written by the sync's two generators. This page describes
-this repository's package today: it is not published yet.
+the package as this repository holds it, which is on npm: `npm install --save-dev @orivon/standards`.
 
 Synced from Orivon at 9c7675f1f (no release)
 

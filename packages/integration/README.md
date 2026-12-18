@@ -8,7 +8,7 @@ What an integration page imports, and what its tests import. Two parts, MIT-lice
 - **`src/test-host/`**: a fake browser for Node. It stands the same `window.orivonIntegration` up with the browser's rules, loads the
   entry page of a site folder, and runs the official vectors of a code against what the page provided.
 
-In this repository today the package is not published. `@orivon/standards` and `@orivon/contracts` are its only dependencies, and the
+The package is on npm: `npm install --save-dev @orivon/integration`. `@orivon/standards` and `@orivon/contracts` are its only dependencies, and the
 test host is the only part that uses them. Licence: [MIT](../../LICENSE-MIT). Its [`NOTICE`](NOTICE) says which files of the MIT packages are copied from Orivon.
 
 ## The page runtime

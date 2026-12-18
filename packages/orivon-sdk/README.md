@@ -8,7 +8,7 @@ npm install orivon-sdk
 npx orivon-sdk start
 ```
 
-In this repository today the package is not published. Its dependencies are `@orivon/sdk` (the command line), `@orivon/site` (the page library),
+The package is on npm. Its dependencies are `@orivon/sdk` (the command line), `@orivon/site` (the page library),
 `@orivon/contracts` (the types of `window.orivon`) and `@orivon/shim` (Node and Electron, rebuilt on `orivon.*`). Licence: [MIT](../../LICENSE-MIT). Its
 [`NOTICE`](NOTICE) says which files of the MIT packages are copied from Orivon: none of this package's.
 

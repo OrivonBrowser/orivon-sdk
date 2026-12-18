@@ -5,14 +5,14 @@ For a developer who writes an integration for Orivon, this page says what the `o
 The `orivon-sdk` command line: init, build, check, doctor, hash, pack, listing, test, start, dev and preview.
 
 **In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `listing`, `test`, `start`, `dev` and `preview`.** The
-package is not published. Run it from a clone, after `npm ci`:
+package is on npm: `npm install --global @orivon/sdk` puts `orivon-sdk` on the PATH. To run this repository's own copy, after `npm ci`:
 
 ```bash
 node packages/sdk/bin/orivon-sdk.js init my-names --template name-resolution
 node packages/sdk/bin/orivon-sdk.js check --config path/to/orivon.json
 ```
 
-Every other command runs the same way. `npm link --workspace @orivon/sdk` puts `orivon-sdk` on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
+Every other command runs the same way. `npm link --workspace @orivon/sdk` puts the clone's copy on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
 are, stripping their types: every file the command line loads is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is required: `bin/orivon-sdk.js`, which every
 way of running the command goes through, says so in one line and exits 1 on an older Node.
 
