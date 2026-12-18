@@ -6,6 +6,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-18
+
 ### Added
 
 - `build` bundles each script a component starts with `child_process.fork` for Orivon, as it bundles a page's own scripts: one ES module that holds what the script imports (Node's modules by the

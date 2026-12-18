@@ -1,6 +1,6 @@
 {
   "name": "orivon-sdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Build a Web3site: the orivon-sdk command, the page library that finds window.orivon, and the plugins and types a project builds with",
@@ -71,9 +71,9 @@
     "NOTICE"
   ],
   "dependencies": {
-    "@orivon/contracts": "0.0.0",
-    "@orivon/sdk": "0.0.0",
-    "@orivon/shim": "0.1.4",
-    "@orivon/site": "0.0.0"
+    "@orivon/contracts": "0.1.0",
+    "@orivon/sdk": "0.1.0",
+    "@orivon/shim": "0.2.0",
+    "@orivon/site": "0.1.0"
   }
 }

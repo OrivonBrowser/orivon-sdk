@@ -1,6 +1,6 @@
 {
   "name": "@orivon/site",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "What a Web3site's page imports to find window.orivon, follow its permissions, hear the links sent to it and word errors",
@@ -29,8 +29,8 @@
     "NOTICE"
   ],
   "dependencies": {
-    "@orivon/contracts": "0.0.0",
-    "@orivon/integration": "0.0.0",
-    "@orivon/standards": "0.0.0"
+    "@orivon/contracts": "0.1.0",
+    "@orivon/integration": "0.1.0",
+    "@orivon/standards": "0.1.0"
   }
 }
