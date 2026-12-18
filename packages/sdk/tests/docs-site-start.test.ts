@@ -49,22 +49,23 @@ function snapshot (root: string, at = ''): Record<string, string> {
 const blockWith = (text: string, part: string): string[] => (fences(text).find((one) => one.body.includes(part))?.body ?? '').split('\n')
 
 describe('site-getting-started.md, before you start', () => {
-  it('names the Node the packages ask for, and that neither package is on npm yet, which both package files say', async () => {
+  it('names the Node the packages ask for, and that both packages are on npm, with the command that installs each', async () => {
     const text = await read(PAGE)
-    const sdk = JSON.parse(await read('packages/sdk/package.json')) as { engines: { node: string }, private: boolean }
-    const siteFile = JSON.parse(await read('packages/site/package.json')) as { private: boolean }
+    const sdk = JSON.parse(await read('packages/sdk/package.json')) as { name: string, engines: { node: string } }
+    const siteFile = JSON.parse(await read('packages/site/package.json')) as { name: string }
     expect(sdk.engines.node).toBe('>=22.18.0')
     expect(text).toContain('**Node 22.18 or newer**')
-    expect([sdk.private, siteFile.private]).toEqual([true, true])
-    expect(text).toContain('Neither is on npm yet')
+    expect([sdk.name, siteFile.name]).toEqual(['@orivon/sdk', '@orivon/site'])
+    expect(text).toContain('**Two packages**, both on npm.')
+    expect(text).not.toContain('npm link')
   })
 
-  it('gives the three commands that link the packages as the page of the integration start and the template of a site give them', async () => {
+  it('gives the commands that install the packages as the page of the integration start and the template of a site give them', async () => {
     const text = await read(PAGE)
-    expect(JSON.parse(await read('package.json')).workspaces).toEqual(['packages/*'])
-    for (const command of ['npm ci', 'npm link --workspace @orivon/sdk']) expect(await read('docs/getting-started.md'), command).toContain(`\`${command}\``)
-    for (const command of ['npm link --workspace @orivon/site', 'npm link @orivon/site']) expect(await read('templates/site/README.md'), command).toContain(`\`${command}\``)
-    expect(text).toContain('run `npm ci`, `npm link --workspace @orivon/sdk` and `npm link --workspace @orivon/site`, then `npm link @orivon/site` in your project')
+    expect(await read('docs/getting-started.md')).toContain('`npm install --global @orivon/sdk`')
+    expect(await read('templates/site/README.md')).toContain('`npm install --save-dev @orivon/site`')
+    expect(text).toContain('`npm install --global @orivon/sdk`')
+    expect(text).toContain('`npm install @orivon/site` in your project')
   })
 
   it('says which Orivon it holds for and where `--version` names it, and names the pre-release page', async () => {

@@ -1,6 +1,6 @@
 // What the pages a developer starts from promise about the browser and the path to publish, held in one place: the words of
-// the screen a person meets, the three things publishing asks, and the sentence that makes a test run before the packages
-// are on npm. A template README is copied into a developer's own project, so each says all of it itself.
+// the screen a person meets, the three things publishing asks, and the command that installs what a test imports. A template
+// README is copied into a developer's own project, so each says all of it itself.
 import { cp, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -68,14 +68,6 @@ describe('the template READMEs', () => {
       expect(publish).toMatch(/^- A one-time fee: .+$/m)
       expect(publish).toMatch(/^- Staying reachable: .+$/m)
     })
-
-    it('follows an install of the SDK packages with how to link them until they are published', async () => {
-      const text = await readme()
-      for (const paragraph of text.split('\n\n').filter((one) => /npm install --save-dev vitest @orivon\/integration/.test(one))) {
-        expect(paragraph, paragraph).toContain('Until the packages are published, run `npm install` and then `npm link --workspace @orivon/integration')
-        expect(paragraph).toContain('`npm link @orivon/integration')
-      }
-    })
   })
 })
 
@@ -108,11 +100,11 @@ describe.each(SITE_TEMPLATES)('the README of %s, a site', (name) => {
     for (const line of ['Unpacked integrations', 'Add folder...', 'onTheFly', 'Unpacked view']) expect(text, line).not.toContain(line)
   })
 
-  it('says the same about linking @orivon/site, and that vitest alone runs its test', async () => {
+  it('says to install @orivon/site from npm, and that vitest alone runs its test', async () => {
     const text = await readme()
     expect(text).toContain('`npm install --save-dev vitest`')
     expect(text).toContain('`"type": "module"`')
-    expect(text).toContain('`npm link --workspace @orivon/site`')
+    expect(text).toContain('`npm install --save-dev @orivon/site`')
     expect(text).toContain('`npx vitest run`')
   })
 })
@@ -200,7 +192,7 @@ describe('the pages a developer reads', () => {
   it.each(SKILL_NAMES)('say, in the README of the %s skill, where the folder is after an install of the command line and that its pages work outside the repository', async (skill) => {
     const text = await read(`skills/${skill}/README.md`)
     expect(text).toContain(`\`$(npm root -g)/@orivon/sdk/skills/${skill}\``)
-    expect(text).toContain('`npm install -g @orivon/sdk` fails: link the command line from the clone instead (`npm ci && npm link --workspace @orivon/sdk`)')
+    expect(text).toContain('`npm install -g @orivon/sdk` puts `orivon-sdk` on the PATH, and the same folder is inside the installed package')
     expect(text).toContain(`cp -r path/to/orivon-sdk/skills/${skill} .claude/skills/`)
     expect(text).toContain('so a copy works outside it')
   })
@@ -230,25 +222,39 @@ describe('the pages a developer reads', () => {
     return at.every((position, index) => position > -1 && (index === 0 || position > (at[index - 1] as number)))
   }
 
-  it('tell the install of the test dependencies to install vitest first, then link the packages until they are published, then run vitest', async () => {
+  it('tell the install of the test dependencies to install vitest first, then the packages from npm, then run vitest', async () => {
     const text = await read('docs/testing.md')
-    expect(inOrder(text, ['`npm install --save-dev vitest`', 'which are not on npm yet', '`npm link --workspace @orivon/integration --workspace @orivon/standards`', '`npm link @orivon/integration @orivon/standards`', '`npx vitest run`'])).toBe(true)
+    expect(inOrder(text, ['`npm install --save-dev vitest`', '`npm install --save-dev @orivon/integration @orivon/standards`', '`npx vitest run`'])).toBe(true)
     expect(text).toContain('`"type": "module"`')
-    expect(text).toContain('`"allowImportingTsExtensions": true`')
+    expect(text).not.toContain('allowImportingTsExtensions')
     expect(text).not.toContain('npm install --save-dev vitest @orivon/integration')
   })
 
   it.each([['name-resolution', ['@orivon/integration']], ['protocol', ['@orivon/integration']], ['tunnel', ['@orivon/integration']], ['network-node', ['@orivon/integration', '@orivon/standards']]])('say the same in the %s template README', async (name, packages) => {
     const text = await read(`templates/${name}/README.md`)
-    const linked = packages.map((one) => `--workspace ${one}`).join(' ')
-    expect(inOrder(text, ['`npm install --save-dev vitest`', 'not on npm yet', `\`npm link ${linked}\``, `\`npm link ${packages.join(' ')}\``, '`npx vitest run`']), name).toBe(true)
+    expect(inOrder(text, ['`npm install --save-dev vitest`', `\`npm install --save-dev ${packages.join(' ')}\``, '`npx vitest run`']), name).toBe(true)
     expect(text, name).toContain('`"type": "module"`')
-    expect(text, name).toContain('`"allowImportingTsExtensions": true`')
+    expect(text, name).not.toContain('allowImportingTsExtensions')
   })
 
   it.each(['catalogue', 'web3-score', 'search', 'component-rust'])('tell the %s template README that vitest alone runs its test, and that its package.json holds the module type', async (name) => {
     const text = await read(`templates/${name}/README.md`)
     expect(text, name).toContain('`npm install --save-dev vitest`')
     expect(text, name).toContain('`"type": "module"`')
+  })
+})
+
+describe('the pages of this repository', () => {
+  it('say no package is missing from npm and link none from a clone, except the one page that runs the command line from a clone', async () => {
+    const pages = (await walk(REPO_ROOT)).filter((file) => file.endsWith('.md') && file !== 'CHANGELOG.md')
+    expect(pages.length).toBeGreaterThan(60)
+    const found: string[] = []
+    for (const page of pages) {
+      for (const [index, line] of (await read(page)).split('\n').entries()) {
+        const linked = /npm link/.test(line) && page !== 'packages/sdk/README.md'
+        if (linked || /not on npm|not published|until the packages are|link(ed)? (it|them|the packages?) from a clone/i.test(line)) found.push(`${page}:${String(index + 1)}`)
+      }
+    }
+    expect(found).toEqual([])
   })
 })

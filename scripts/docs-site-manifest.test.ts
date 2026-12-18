@@ -260,12 +260,12 @@ describe('site-manifest.md, @orivon/site', () => {
     for (const { body } of examples) expect(readme, body.split('\n')[0]).toContain(body)
   })
 
-  it('says the package is not published, and how a project takes it until it is', async () => {
+  it('says the package is on npm, and how a project takes it', async () => {
     const text = await page('site-manifest')
-    expect(await read('packages/site/README.md')).toContain('In this repository today the package is not published')
-    expect(text).toContain('It is not published yet: the `site` template copies it to `site/vendor/orivon-site.js`')
+    expect(await read('packages/site/README.md')).toContain('The package is on npm: `npm install @orivon/site`')
+    expect(text).toContain('It is on npm: a project with a framework installs it with `npm install @orivon/site`, and the `site` template copies it to `site/vendor/orivon-site.js`')
     expect(await read('templates/site/README.md')).toContain('| `site/vendor/orivon-site.js` | the runtime of `@orivon/site`, copied in by `init`')
-    expect(await read('templates/site/README.md')).toContain('`npm link --workspace @orivon/site`')
+    expect(await read('templates/site/README.md')).toContain('`npm install --save-dev @orivon/site`')
     expect(contracts).toContain('a URL whose scheme the manifest declares in `protocols` and that the person chose to open here')
   })
 })
