@@ -437,7 +437,9 @@ describe('what init, start and build do', () => {
     const built = dist[name ?? 'none'] ?? ''
     expect(name, 'the page script is bundled').toBeDefined()
     expect(built, 'no comment names a module').not.toContain('// main.js')
-    expect(built.trimEnd().split('\n').length, 'a few long lines').toBeLessThan(10)
+    // The licence notices of what the bundle holds (the shim's MIT notice) close the file as one comment, as esbuild keeps them.
+    const code = built.replace(/\/\*! Bundled license information:[\s\S]*\*\/\s*$/, '')
+    expect(code.trimEnd().split('\n').length, 'a few long lines').toBeLessThan(10)
     const folder = writeFolder({ 'package.json': '{ "type": "module" }\n', [name ?? 'none']: built })
     const { failure } = await importBuilt(join(folder, name ?? 'none')) as { failure: () => string }
     expect(failure()).toMatch(/at parseRow [\s\S]*at readRecord /)

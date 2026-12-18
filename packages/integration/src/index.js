@@ -1,4 +1,4 @@
-// @orivon/integration 0.0.0 (MIT): the page runtime of an Orivon integration.
+// @orivon/integration 0.1.0 (MIT): the page runtime of an Orivon integration.
 // One plain file with no imports, copied into a site as vendor/orivon-integration.js. Never edit the copy:
 // `orivon-sdk doctor` compares it with the SDK's. Everything here is sugar over `window.orivonIntegration`.
 

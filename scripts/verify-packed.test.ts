@@ -1,10 +1,12 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
 import { PACKAGES } from './stage-packages.ts'
 import { SKILL_FILES, strayFiles, verifyPacked, wantedFiles } from './verify-packed.ts'
+
+const { version } = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')) as { version: string }
 
 describe('strayFiles', () => {
   it('names a TypeScript source, a test and a node_modules file, and nothing else', () => {
@@ -34,7 +36,7 @@ describe('the six packages as published', () => {
       const result = await verifyPacked(REPO_ROOT, { stage: join(stage, 'release') })
       expect(result.problems, result.problems.join('\n')).toEqual([])
       expect(result.tarballs).toHaveLength(6)
-      expect(result.tarballs.map((tarball) => basename(tarball))).toEqual(PACKAGES.map((name) => `${name}-0.0.0.tgz`))
+      expect(result.tarballs.map((tarball) => basename(tarball))).toEqual(PACKAGES.map((name) => `${name}-${version}.tgz`))
       expect(result.steps.some((step) => step.includes('the consumer project compiles'))).toBe(true)
       expect(result.steps.some((step) => step.includes('the packed orivon-sdk wrote, checked, tested and packed'))).toBe(true)
       expect(result.steps.some((step) => step.includes('the packed orivon-sdk answers --version and --help'))).toBe(true)
