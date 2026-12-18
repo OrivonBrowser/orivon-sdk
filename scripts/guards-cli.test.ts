@@ -6,7 +6,6 @@ import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanFiles, lines, makeTree, removeTrees, syncedFiles } from './fixture.ts'
 import { REPO_ROOT } from './lib.ts'
-import { makeRepository } from './sync/git-fixture.ts'
 
 afterEach(removeTrees)
 
@@ -14,7 +13,7 @@ const run = promisify(execFile)
 
 async function exitOf (guard: string, root: string): Promise<{ code: number, out: string }> {
   try {
-    const { stdout } = await run(process.execPath, [join(REPO_ROOT, 'scripts', `${guard}.ts`), root], { env: { ...process.env, ORIVON_SDK_PRIVATE_WORDS: '' } })
+    const { stdout } = await run(process.execPath, [join(REPO_ROOT, 'scripts', `${guard}.ts`), root])
     return { code: 0, out: stdout }
   } catch (error) {
     const failed = error as { code?: number, stderr?: string }
@@ -26,7 +25,6 @@ const BAD: readonly (readonly [string, Record<string, string>, string])[] = [
   ['check-size', { 'a.ts': lines(501) }, 'a.ts'],
   ['check-comments', { 'a.ts': `${lines(26, '// why')}export {}\n` }, 'a.ts'],
   ['check-no-secrets', { 'a.txt': `PRIVATE_KEY=0x${'ef'.repeat(32)}` }, 'a.txt:1'],
-  ['check-public-words', { 'README.md': 'a hidden-thing\n' }, 'README.md:1'],
   ['check-version', { 'packages/sdk/package.json': JSON.stringify({ version: '9.9.9' }) }, 'packages/sdk/package.json'],
   ['check-licence-files', { 'packages/contracts/LICENSE': 'changed\n' }, 'packages/contracts/LICENSE'],
   ['check-synced', { 'packages/contracts/src/capability-api.ts': 'export {}\n' }, 'packages/contracts/src/capability-api.ts'],
@@ -38,12 +36,9 @@ const BAD: readonly (readonly [string, Record<string, string>, string])[] = [
   ['check-templates', { 'templates/x/template.json': JSON.stringify({ name: 'x', kind: 'web3site', lang: 'ts' }), 'templates/x/a.ts': 'export const a: number = 1\n' }, 'templates/x-js']
 ]
 
-// check-public-words reads the files git tracks, so its tree is a repository.
-const treeFor = (guard: string, files: Record<string, string>): Promise<string> => (guard === 'check-public-words' ? makeRepository(files) : makeTree(files))
-
 describe.each(BAD)('%s', (guard, bad, where) => {
   it('exits 0 on a clean tree', async () => {
-    const result = await exitOf(guard, await treeFor(guard, cleanFiles()))
+    const result = await exitOf(guard, await makeTree(cleanFiles()))
     expect(result).toEqual({ code: 0, out: `${guard.replace('check-', 'check:')}: ok\n` })
   })
 
@@ -55,30 +50,9 @@ describe.each(BAD)('%s', (guard, bad, where) => {
   })
 
   it('exits 1 and names the violation on a bad tree', async () => {
-    const result = await exitOf(guard, await treeFor(guard, { ...cleanFiles(), ...bad }))
+    const result = await exitOf(guard, await makeTree({ ...cleanFiles(), ...bad }))
     expect(result.code).toBe(1)
     expect(result.out).toContain(where)
-  })
-})
-
-describe('check-public-words without its list', () => {
-  it('exits 1 and says where to provide the list', async () => {
-    const files = cleanFiles()
-    delete files['.private-words.json']
-    const result = await exitOf('check-public-words', await makeTree(files))
-    expect(result.code).toBe(1)
-    expect(result.out).toContain('.private-words.json')
-    expect(result.out).toContain('ORIVON_SDK_PRIVATE_WORDS')
-  })
-
-  it('has its list kept out of the tree and written by CI before the guard', async () => {
-    const ignore = await readFile(join(REPO_ROOT, '.gitignore'), 'utf8')
-    expect(ignore.split('\n')).toContain('.private-words.json')
-    const workflow = await readFile(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
-    const writes = workflow.indexOf('> .private-words.json')
-    expect(writes).toBeGreaterThan(-1)
-    expect(writes).toBeLessThan(workflow.indexOf('npm run check:public-words'))
-    expect(workflow).toContain('secrets.PRIVATE_WORDS')
   })
 })
 

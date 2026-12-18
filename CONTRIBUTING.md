@@ -46,7 +46,6 @@ failing.
 | `check:size` | A source file passes 500 lines (800 for a test), or a page a developer reads passes 12 KB |
 | `check:comments` | A file opens with more than 25 lines of comment before its first line of code |
 | `check:no-secrets` | A file, ignored ones included, holds a provider token, a private key or a seed phrase |
-| `check:public-words` | A tracked file holds a word of the private list (below) |
 | `check:version` | A package's version differs from the root's, or a page's `Synced from Orivon` line differs from `SOURCE.json` |
 | `check:licence-files` | A package would publish without the `LICENSE` its `license` field names, or an MIT one without its `NOTICE` |
 | `check:synced` | A copied file differs from `SOURCE.json`, a copy has no record, or the generated files differ from what the copies yield |
@@ -55,12 +54,8 @@ failing.
 | `check:docs-links` | A link of a page names no file, or a link into Orivon's repository names another commit or a path not synced or allowlisted |
 | `check:lock` | An entry of `package-lock.json` lists a dependency, optional dependency or peer that no entry holds, so `npm ci` would refuse the lock; it reads the lock's own entries, not `package.json` or the versions in range, so a pass is not `npm ci` taking the lock |
 
-Two guards need more than the tree:
+One guard needs more than the tree:
 
-- **`check:public-words`** reads the private list from `.private-words.json` at the root (ignored by git) or the file
-  `ORIVON_SDK_PRIVATE_WORDS` names, and fails when there is none: the list would name what it keeps out, so it is never in
-  the tree. CI writes it from the repository secret `PRIVATE_WORDS`. A hit in a file copied from Orivon is a warning, since
-  only Orivon can fix it, and fails with `--strict`, which the release runs.
 - **`check:docs-links`** accepts a link into Orivon's repository only at the commit `SOURCE.json` records, and only to a
   path a copied file comes from or one [`scripts/doc-link-allowlist.json`](scripts/doc-link-allowlist.json) lists with its
   reason. `--against <orivon checkout>` asks that checkout whether each path exists at that commit. A template's README and
@@ -112,7 +107,7 @@ and compares each byte; `--against-store <store checkout>` does the same for the
 default. In order, it:
 
 1. runs CI's checks and the release's own: `check:published` (the synced commits are public, the compatibility table holds
-   no unpublished entry, and `PRE-RELEASE.md` is gone), `check:public-words --strict`, and `check:docs-links --against` the
+   no unpublished entry, and `PRE-RELEASE.md` is gone) and `check:docs-links --against` the
    public Orivon;
 2. builds the packages that are TypeScript to `dist/` (`npm run build:packages`) and lays all six out with a `package.json` that names
    `dist/` where a package has one (`npm run stage:packages`; `orivon-sdk` is plain JavaScript and has none); the source `package.json` files keep naming `.ts`;
@@ -133,7 +128,7 @@ default. In order, it:
 
 ## Docs, templates and skills
 
-They are published as they are, so they name nothing that is not public (`check:public-words`). They say what is true now,
+They are published as they are, so they name nothing that is not public. They say what is true now,
 never who decided it, and each sentence says which scope it bounds.
 
 ## Licence of your contribution

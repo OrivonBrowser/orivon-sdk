@@ -1,6 +1,6 @@
 // A throwaway git checkout standing in for Orivon's, for the sync tests.
 import { execFileSync } from 'node:child_process'
-import { appendFile, mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { makeTree } from '../fixture.ts'
 
@@ -43,16 +43,4 @@ export async function makeCheckout (files: Record<string, string>, options: Chec
   if (options.published !== false) setPublic(root, commit)
   if (options.tag !== undefined) git(root, 'tag', options.tag)
   return { root, commit }
-}
-
-/**
- * A git repository holding `files`, all tracked but `.private-words.json`, which a real checkout ignores: what a guard
- * that reads `git ls-files` sees. The files are staged, not committed.
- */
-export async function makeRepository (files: Record<string, string | Uint8Array>): Promise<string> {
-  const root = await makeTree(files)
-  git(root, 'init', '-q')
-  await appendFile(join(root, '.git', 'info', 'exclude'), '.private-words.json\n')
-  git(root, 'add', '-A')
-  return root
 }

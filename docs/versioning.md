@@ -95,7 +95,7 @@ A release re-syncs from Orivon's public repository, so that no published package
 
 | Step | What it is |
 |---|---|
-| Checks | `npm run check:published`, and the strict form of `check:public-words` |
+| Checks | `npm run check:published` |
 | Build | The five packages that are TypeScript are built to JavaScript; `orivon-sdk` is JavaScript already |
 | Proof | The release uses their tarballs alone (`npm run verify:packed`) before it publishes any |
 
