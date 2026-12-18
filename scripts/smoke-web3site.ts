@@ -1,5 +1,5 @@
 // `npm run smoke` for a framework template: the first section of the Web3sites page, word for word, in a new folder. `npm install
-// orivon-sdk` (a local stand-in package of that name: it is not on npm yet, and the commands run from this repository), then
+// orivon-sdk` (a local stand-in package of that name, so that the commands run from this repository), then
 // `orivon-sdk init --yes`, which writes the project and installs it from the template's frozen lock (`smoke.lock.json`, so the
 // same packages build the same bytes), then `build`, `check` and `pack`, whose CID the template freezes. Then the page's first
 // example, as the synced page holds it for the template's framework and language, goes into the page file: the framework's own

@@ -1,20 +1,20 @@
 # Before the release
 
-**Integrations are not in a public Orivon release yet.** Until they are, this SDK and the Orivon that runs
-integrations are shared privately, with the people writing the first ones. This page says how to work in that
-period. It is deleted at the release: `npm run check:published` refuses a release while it exists.
+**Integrations are not in a public Orivon release yet.** This SDK is public and its packages are on npm; until
+the release, the Orivon that runs integrations is shared privately, with the people writing the first ones. This page
+says how to work in that period. It is deleted at the release: `npm run check:published` refuses a release while it exists.
 
 ## What you need
 
 | What | Where | Why |
 |---|---|---|
-| This SDK | this repository | The `orivon-sdk` command line, the templates and the docs |
+| This SDK | npm, as `@orivon/sdk` | The `orivon-sdk` command line, the templates and the docs |
 | The pre-release Orivon | the private Orivon repository you were invited to | The only Orivon that runs integrations and loads a folder |
-| Node 22.18 or newer, and git | your computer | Both run from source |
+| Node 22.18 or newer, and git | your computer | The command line runs on Node, and Orivon runs from source |
 
 ## Set up, once
 
-**1. Accept both invitations** on GitHub: this repository, and the pre-release Orivon repository.
+**1. Accept the invitation** on GitHub to the pre-release Orivon repository.
 
 **2. Run the pre-release Orivon from source.**
 
@@ -28,13 +28,10 @@ npm run dev -- --user-data-dir=../orivon-profile
 The named folder keeps a profile of its own across launches, apart from any Orivon you have installed. Orivon's
 README, section Run from source, has the details.
 
-**3. Link the SDK's command line** from a clone of this repository.
+**3. Install the SDK's command line** from npm.
 
 ```bash
-git clone <this repository> orivon-sdk
-cd orivon-sdk
-npm ci
-npm link --workspace @orivon/sdk
+npm install --global @orivon/sdk
 ```
 
 **4. Tell the SDK where Orivon is**, then check both.
@@ -54,7 +51,7 @@ orivon-sdk doctor
 
 The SDK copies Orivon's rules from one Orivon commit ([the sync](docs/versioning.md#how-the-sync-works)). The
 line `Synced from Orivon at <commit>` at the top of the [README](README.md) names it. Run that commit of Orivon or a
-newer one: when you pull this repository, pull Orivon too, and run `orivon-sdk doctor` again.
+newer one: when you update the SDK, pull Orivon too, and run `orivon-sdk doctor` again.
 
 ## What is different until the release
 
@@ -62,10 +59,9 @@ newer one: when you pull this repository, pull Orivon too, and run `orivon-sdk d
 |---|---|---|
 | **Links into Orivon's repository** | Name the synced commit, which the public repository does not hold yet, so GitHub answers 404. Read the file in your clone: `git -C orivon show <commit>:<path>` | Open on GitHub |
 | **[`SOURCE.json`](SOURCE.json)** | Says `"published": false`, for the same reason | The SDK is synced from public Orivon; a release refuses anything else |
-| **Installing the SDK** | `npm link` from a clone (step 3). A project links the libraries the same way, as its README says | `npm i -g @orivon/sdk`, and the `npx @orivon/sdk` of a listing's `reproduce` line, work |
 | **Publishing** | The Store does not take listings yet (*provisional*). `orivon-sdk listing` already checks a draft with the Store's own reader: stop there | [Publishing](docs/publishing.md) applies |
 
-Both repositories stay private until the release.
+The pre-release Orivon repository stays private until the release; this repository is public.
 
 ## Problems
 
