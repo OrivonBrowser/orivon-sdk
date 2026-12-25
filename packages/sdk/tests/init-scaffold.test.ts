@@ -2,7 +2,7 @@
 // knows, a folder of pages, and otherwise a new project from the framework template, merged into the folder's package.json and
 // installed. The install runs a stand-in package manager put first on the PATH, which says what it was asked and where.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, realpathSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -169,7 +169,7 @@ describe('init decides in order', () => {
     expect(pkg['dependencies']).toEqual(TEMPLATE_PACKAGE.dependencies)
     expect(pkg['devDependencies']).toEqual({ ...TEMPLATE_PACKAGE.devDependencies, 'orivon-sdk': SDK_VERSION })
     expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ framework: 'react' })
-    expect(ran.installs).toEqual([`npm install in ${root}`])
+    expect(ran.installs).toEqual([`npm install in ${realpathSync(root)}`])
     expect(pkg['name']).toBe(basename(root).toLowerCase())
     expect(ran.out).toEqual([
       words.initScaffolding('React', 'TypeScript'),
@@ -195,7 +195,7 @@ describe('init merges a new project into the folder\'s package.json', () => {
     const added = ['name', 'private', 'version', 'type', 'scripts.start', 'scripts.build', ...Object.keys(TEMPLATE_PACKAGE.dependencies).map((name) => `dependencies.${name}`), ...Object.keys(TEMPLATE_PACKAGE.devDependencies).map((name) => `devDependencies.${name}`)]
     expect(ran.out).toContain(words.initPackageAdded(added))
     expect(ran.out).toContain(words.initWroteProject(TS_FILES.filter((file) => file !== 'package.json')))
-    expect(ran.installs).toEqual([`npm install in ${root}`])
+    expect(ran.installs).toEqual([`npm install in ${realpathSync(root)}`])
   })
 
   it('never changes a key the developer set, names each it kept that the template would have set otherwise, and keeps their indentation', async () => {
@@ -277,7 +277,7 @@ describe('init chooses the template of a new project', () => {
       expect(Object.keys(snapshot(root)).sort(), choice).toEqual([...files, ...INVITE_FILES].sort())
       expect(withoutInvite(json(root, 'orivon.json')), choice).toEqual({ framework })
       expect(ran.out[0]).toBe(words.initScaffolding(framework === 'vue' ? 'Vue' : 'Svelte', lang === 'ts' ? 'TypeScript' : 'JavaScript'))
-      expect(ran.installs).toEqual([`npm install in ${root}`])
+      expect(ran.installs).toEqual([`npm install in ${realpathSync(root)}`])
     }
   })
 
@@ -363,7 +363,7 @@ describe('init installs a new project', () => {
     const root = withOrivonSdk()
     writeFileSync(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n')
     const ran = await init(root, ['--yes'])
-    expect(ran.installs).toEqual([`pnpm install in ${root}`])
+    expect(ran.installs).toEqual([`pnpm install in ${realpathSync(root)}`])
     expect(ran.out).toContain(words.initInstalling('pnpm install'))
   })
 

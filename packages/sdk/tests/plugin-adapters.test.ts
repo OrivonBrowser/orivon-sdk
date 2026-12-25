@@ -14,11 +14,12 @@ import { folderOf, smallShim } from './adapter-support.ts'
 const shim = smallShim()
 const SERVER = { environment: { config: { consumer: 'server' } } }
 
-const PLUGIN = `export default {
+const PLUGIN = `import { fileURLToPath } from 'node:url'
+export default {
   api: 1,
   setup (app) {
     const own = new URL('./', import.meta.url)
-    const file = (name) => decodeURIComponent(new URL(name, own).pathname)
+    const file = (name) => fileURLToPath(new URL(name, own))
     return { imports: {
       'made-up': file('stand.js'),
       'wrapped': file('wrap.js'),

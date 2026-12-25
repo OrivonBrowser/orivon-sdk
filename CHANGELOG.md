@@ -72,6 +72,8 @@ The packages have new names: `@orivon/...` became `orivon-...`, so install the n
 
 - `start` and `preview` send the two headers of an isolated site where the manifest says `crossOriginIsolated`, so a Worker starts there as it does once
   the site is published.
+- `check` answers at once for an integration's icon that holds many comments: such a file could hold it for hours.
+- A source map kept with `keepSourceMaps` names no folder of your computer where `orivon-shim` or a package lies on another drive of Windows.
 
 ## [0.1.0] - 2026-12-18
 

@@ -1,9 +1,9 @@
 // What a consumer's compiler sees: the examples of the package README, compiled
 // alone with the package's own options, must find `window.orivon` and
 // `window.orivonIntegration` through the package root and nothing else.
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
@@ -20,6 +20,12 @@ async function consumerDirectory (): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'orivon-contracts-consumer-'))
   await writeFile(join(dir, 'package.json'), '{"type":"module"}')
   return dir
+}
+
+/** The package in `dir`'s node_modules, as a consumer has it: a path to it is none where `dir` is on another drive. */
+async function install (dir: string): Promise<void> {
+  await mkdir(join(dir, 'node_modules'))
+  await symlink(PACKAGE, join(dir, 'node_modules', 'orivon-contracts'), 'junction')
 }
 
 function diagnose (files: string[]): string[] {
@@ -53,8 +59,8 @@ describe('the package root as a consumer imports it', () => {
     const dir = await consumerDirectory()
     try {
       const file = join(dir, 'unchecked.ts')
-      const root = relative(dir, join(PACKAGE, 'index.ts')).replaceAll('\\', '/')
-      await writeFile(file, `import type { Orivon } from '${root}'\nexport type Api = Orivon\nexport const bare = (): unknown => orivon.fetch('a.eth')\nexport const onWindow = (): unknown => window.orivon.fetch('a.eth')\nexport const onGlobal = (): unknown => globalThis.orivon.fetch('a.eth')\n`)
+      await install(dir)
+      await writeFile(file, `import type { Orivon } from 'orivon-contracts'\nexport type Api = Orivon\nexport const bare = (): unknown => orivon.fetch('a.eth')\nexport const onWindow = (): unknown => window.orivon.fetch('a.eth')\nexport const onGlobal = (): unknown => globalThis.orivon.fetch('a.eth')\n`)
       expect(diagnose([file])).toEqual(["'orivon' is possibly 'undefined'.", "'window.orivon' is possibly 'undefined'.", "'globalThis.orivon' is possibly 'undefined'."])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -65,8 +71,8 @@ describe('the package root as a consumer imports it', () => {
     const dir = await consumerDirectory()
     try {
       const file = join(dir, 'wrong.ts')
-      const root = relative(dir, join(PACKAGE, 'index.ts')).replaceAll('\\', '/')
-      await writeFile(file, `import type { Manifest } from '${root}'\nexport const wrong = (m: Manifest): number => window.orivon!.app.manifest\nexport const unchecked = window.orivonIntegration.version\n`)
+      await install(dir)
+      await writeFile(file, `import type { Manifest } from 'orivon-contracts'\nexport const wrong = (m: Manifest): number => window.orivon!.app.manifest\nexport const unchecked = window.orivonIntegration.version\n`)
       const found = diagnose([file])
       expect(found).toHaveLength(2)
       expect(found[0]).toContain("is not assignable to type 'number'")

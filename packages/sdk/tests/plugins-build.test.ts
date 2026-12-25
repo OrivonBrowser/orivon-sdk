@@ -1,6 +1,6 @@
 // The manifest a plugin adds to, its build, the folder its files are placed in, and `check`, which runs no build.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { walkSite } from '../src/bundle/walk.ts'
 import { hint, problem } from '../src/findings.ts'
@@ -64,7 +64,7 @@ describe('build', () => {
     ['return { async build () { return { files: { "../x": new Uint8Array(1) } } } }', words.pluginPathLeaves('../x')],
     ['return { async build () { return { files: { "a/../x": new Uint8Array(1) } } } }', words.pluginPathLeaves('a/../x')],
     ['return { async build () { return { early: {} } } }', 'wrong shape at early.command'],
-    ['return { imports: { x: "/no/such/file.js" }, async build () { return {} } }', words.pluginNoFile('x', '/no/such/file.js')]
+    ['return { imports: { x: "/no/such/file.js" }, async build () { return {} } }', words.pluginNoFile('x', resolve('/no/such/file.js'))]
   ])('gives nothing to write when one fails: %s', async (body, said) => {
     const app = project(['bad', 'good'])
     installPlugin(app.dir, 'bad', setupCode(body))

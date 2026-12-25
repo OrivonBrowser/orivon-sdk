@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpat
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { BuildFailure, BuildOptions, Loader, Message, Metafile, OutputFile, Plugin } from 'esbuild-wasm'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -220,18 +220,21 @@ const withShownPaths = (text: string, shown: (file: string) => string): string =
 
 /**
  * The source map esbuild wrote for a script, made the one any computer writes: it names the file the script was renamed to, and each
- * of its sources as `shown` names a file (esbuild writes them from `from`, the folder of the script).
+ * of its sources as `shown` names a file. esbuild writes a source from `from`, the folder of the script, and one on another drive of
+ * Windows, which no relative path reaches, as a `file:` address with its whole path on this computer.
  */
-function stableMap (text: string, file: string, from: string, shown: (file: string) => string): string {
+export function stableMap (text: string, file: string, from: string, shown: (file: string) => string): string {
   const map = JSON.parse(text) as Record<string, unknown>
   const sources = Array.isArray(map['sources']) ? map['sources'] as string[] : []
   const contents = map['sourcesContent']
+  const fileOf = (source: string): string | undefined => source.startsWith('file:') ? fileURLToPath(source) : NAMESPACED.test(source) ? undefined : resolve(from, source)
+  const files = sources.map(fileOf)
   return `${JSON.stringify({
     ...map,
     file: basename(file),
-    sources: sources.map((source) => (NAMESPACED.test(source) ? source : shown(resolve(from, source)))),
+    sources: sources.map((source, index) => (files[index] === undefined ? source : shown(files[index]))),
     // A module that is no file is the shim's own text, which names the files it loads by their paths on this computer.
-    ...(Array.isArray(contents) ? { sourcesContent: contents.map((content: unknown, index) => (NAMESPACED.test(sources[index] ?? '') && typeof content === 'string' ? withShownPaths(content, shown) : content)) } : {})
+    ...(Array.isArray(contents) ? { sourcesContent: contents.map((content: unknown, index) => (files[index] === undefined && typeof content === 'string' ? withShownPaths(content, shown) : content)) } : {})
   })}\n`
 }
 

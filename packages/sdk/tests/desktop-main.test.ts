@@ -4,14 +4,15 @@
 // of its own once it is ready, with no file-system call of the file's own. What only a real Electron can show (that a module script runs from the scheme, where the process of the page is
 // working) is left to a run on a desktop; here the calls the file makes, their order and their arguments are held. The folder it
 // works in is the one Electron names after the project's package.json, which `init --desktop` gives a name.
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { dirname, join, sep } from 'node:path'
+import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { main } from '../src/main.ts'
 import { TEMPLATES_ROOT } from '../src/scaffold.ts'
 import { temporary } from './bundle-support.ts'
+import { pathWith, writeStandIn } from './stand-in.ts'
 
 const TEMPLATES = ['react', 'react-js', 'vue', 'vue-js', 'svelte', 'svelte-js']
 const BUILT = 'app://dist/index.html'
@@ -244,11 +245,10 @@ describe.each(TEMPLATES)('the main file of the %s template', (template) => {
 /** `init --desktop --yes` in a new folder called `name`, with a package manager that installs nothing: the project's folder. */
 async function desktopProject (name: string): Promise<string> {
   const bin = temporary()
-  writeFileSync(join(bin, 'npm'), '#!/bin/sh\nexit 0\n')
-  chmodSync(join(bin, 'npm'), 0o755)
+  writeStandIn(bin, 'npm', '')
   const folder = join(temporary(), name)
   mkdirSync(folder)
-  const code = await main(['init', '--desktop', '--yes'], { cwd: folder, env: { PATH: `${bin}:${dirname(process.execPath)}` }, out: () => undefined, err: () => undefined })
+  const code = await main(['init', '--desktop', '--yes'], { cwd: folder, env: { PATH: pathWith(bin) }, out: () => undefined, err: () => undefined })
   expect(code).toBe(0)
   return folder
 }

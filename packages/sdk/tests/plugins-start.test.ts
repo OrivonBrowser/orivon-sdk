@@ -99,7 +99,8 @@ describe('start of a plain site whose plugins change', () => {
       writeFileSync(join(dir, 'app.js'), "import w from 'words'\nconsole.log(w)\n// note CCC\n")
       writeFileSync(join(dir, 'orivon.json'), conf({ p: false }))
       await until(async () => { expect(await s.held()).toEqual([]) })
-      expect(await s.sockets()).toBeUndefined()
+      // The manifest follows the page: it is composed once the source was read again.
+      await until(async () => { expect(await s.sockets()).toBeUndefined() })
     } finally {
       await s.stop()
     }
@@ -180,7 +181,7 @@ describe('a CommonJS module a replacement meets, under Vite\'s start', () => {
       'node_modules/words/more.js': 'module.exports = "MORE"\n'
     })
     const { dir } = project
-    installPlugin(dir, 'p', setupCode(`const at = (name) => decodeURIComponent(new URL(name, import.meta.url).pathname); return { imports: { cjs: at('./two.cjs'), words: at('./wrap.js') } }`))
+    installPlugin(dir, 'p', setupCode(`return { imports: { cjs: ${JSON.stringify(join(dir, 'node_modules/p/two.cjs'))}, words: ${JSON.stringify(join(dir, 'node_modules/p/wrap.js'))} } }`))
     writeFileSync(join(dir, 'node_modules/p/two.cjs'), 'module.exports = "MODULE-TWO"\n')
     writeFileSync(join(dir, 'node_modules/p/wrap.js'), "import real, { said } from 'words'\nexport default 'WRAPPED-' + real.said + said\n")
     symlinkSync(VITE, join(dir, 'node_modules/vite'))

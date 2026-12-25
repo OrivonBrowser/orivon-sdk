@@ -1,5 +1,5 @@
 // Where the SDK finds the shim: the folder ORIVON_SHIM_ROOT names, or else the installed package.
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { shimRoot } from '../src/shim-location.ts'
@@ -20,10 +20,16 @@ describe('shimRoot', () => {
   })
 
   it('makes a relative name absolute', () => {
-    const folder = packageFolder('orivon-shim')
-    const named = relative(process.cwd(), folder)
-    expect(named).not.toBe(folder)
-    expect(shimRoot({ ORIVON_SHIM_ROOT: named })).toBe(folder)
+    // On the drive of the working folder: Windows has no relative name from one drive to another.
+    const folder = mkdtempSync(join(process.cwd(), '.orivon-sdk-test-'))
+    try {
+      writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'orivon-shim', version: '0.0.0' }))
+      const named = relative(process.cwd(), folder)
+      expect(named).not.toBe(folder)
+      expect(shimRoot({ ORIVON_SHIM_ROOT: named })).toBe(folder)
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
   })
 
   it('names the variable when the folder has no package.json', () => {
