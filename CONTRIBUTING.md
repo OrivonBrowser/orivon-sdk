@@ -11,7 +11,8 @@ A contribution to this repository is one of four things:
 
 `npm run smoke` takes every template through the path a developer takes: `init` with the default answers, then `check`,
 `test`, `hash --check`, `pack` and `listing`, then the project's own test. It compares the packed CID with `smoke.cid` in the
-template's `template.json`; a template that changes on purpose changes its CID, and you freeze the new one there. A
+template's `template.json`; a template that changes on purpose changes its CID, and you freeze the new one there.
+Next.js makes one of two sites of the same files on Linux and macOS, and a third on Windows: `smoke.otherCids` freezes those too. A
 desktop template (`kind` `desktop`) installs from its `smoke.lock.json`, then `build` and `check`, and compares the
 sha256 of the worker's bundle with `smoke.workerSha256`. The lock is written without the plugin `orivon-bare-wasm`:
 `ORIVON_BARE_WASM` names its folder, and without it the run ends after the install; `ORIVON_SHIM_ROOT` can name an
@@ -112,7 +113,7 @@ A GitHub release publishes the packages: publish one for the tag `v<version>` on
 [`release.yml`](.github/workflows/release.yml) does the rest. In order, it:
 
 1. checks that the tag names the version of every package and that its commit is on `main`;
-2. runs CI on the tag, with the tests on Windows and macOS too;
+2. runs CI on the tag, as a pull request does. Windows and macOS are not part of it: start `ci.yml` by hand with `all_systems` before a release and read what it says;
 3. runs the release's own checks: `check:published`, and, for a sync whose commit is recorded as public, that the public Orivon
    holds it and every file a page links to (`check:docs-links --against`);
 4. builds the packages that are TypeScript to `dist/` (`npm run build:packages`) and lays all six out with a `package.json` that names

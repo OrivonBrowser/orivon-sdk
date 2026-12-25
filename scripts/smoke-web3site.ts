@@ -77,11 +77,13 @@ interface Meta {
   lang: string
   page: string
   cid?: string
+  /** The other sites the framework's own build makes of the same files: Next.js' gives one of two on Linux and macOS, and a third on Windows. Each is frozen as `cid` is. */
+  otherCids: string[]
 }
 
 function metaOf (name: string): Meta {
-  const raw = JSON.parse(readFileSync(join(REPO_ROOT, 'templates', name, 'template.json'), 'utf8')) as { framework: string, lang: string, page: string, smoke?: { cid?: string } }
-  return { framework: raw.framework, lang: raw.lang, page: raw.page, ...(raw.smoke?.cid === undefined || raw.smoke.cid === '' ? {} : { cid: raw.smoke.cid }) }
+  const raw = JSON.parse(readFileSync(join(REPO_ROOT, 'templates', name, 'template.json'), 'utf8')) as { framework: string, lang: string, page: string, smoke?: { cid?: string, otherCids?: string[] } }
+  return { framework: raw.framework, lang: raw.lang, page: raw.page, ...(raw.smoke?.cid === undefined || raw.smoke.cid === '' ? {} : { cid: raw.smoke.cid }), otherCids: raw.smoke?.otherCids ?? [] }
 }
 
 /**
@@ -219,6 +221,13 @@ export interface Web3siteSmoke {
 export const shellRow = (name: string, result: Web3siteSmoke): string | undefined =>
   (result.desktop === true ? `smoke ${name} with init --desktop: ok · one build of the first example, in ${DESKTOP_PAGE}/ for the desktop app and behind the boot in ${DESKTOP_SITE}/, its port declared\n` : undefined)
 
+/** What is wrong when the built site packs to `packed` and the template freezes `frozen`: every site its framework makes of the same files, each by its exact CID. */
+export function siteCidProblem (name: string, frozen: readonly string[], packed: string, at: string): string | undefined {
+  if (frozen.length === 0) return `templates/${name}/template.json holds no smoke.cid: freeze ${packed} ${at}`
+  if (frozen.includes(packed)) return undefined
+  return `the built site packs to ${packed} and templates/${name}/template.json freezes ${frozen.join(', ')}: if the template, its lock or build changed on purpose, freeze the new CID ${at}`
+}
+
 /** One framework template through the page's path; `lock` writes the lock the install made into the template instead of holding the install to it. */
 export async function smokeWeb3site (name: string, lock = false): Promise<Web3siteSmoke> {
   const meta = metaOf(name)
@@ -265,8 +274,8 @@ export async function smokeWeb3site (name: string, lock = false): Promise<Web3si
     result.cid = packed.cid
     // A twin is generated: its CID is its template's, or the one its template names as `smoke.jsCid`.
     const at = meta.lang === 'js' && name.endsWith('-js') ? `as smoke.jsCid in templates/${name.slice(0, -3)}/template.json, then run npm run generate:templates` : `in templates/${name}/template.json`
-    if (meta.cid === undefined) problems.push(`templates/${name}/template.json holds no smoke.cid: freeze ${packed.cid} ${at}`)
-    else if (meta.cid !== packed.cid) problems.push(`the built site packs to ${packed.cid} and templates/${name}/template.json freezes ${meta.cid}: if the template, its lock or build changed on purpose, freeze the new CID ${at}`)
+    const moved = siteCidProblem(name, meta.cid === undefined ? [] : [meta.cid, ...meta.otherCids], packed.cid, at)
+    if (moved !== undefined) problems.push(moved)
     if (meta.lang === 'ts') problems.push(...await orivonProblems(project, meta.framework, meta.page, join(parent, STAND_IN), shellEnv()))
     problems.push(...await firstExample(project, meta))
     if (problems.length === 0 && existsSync(join(REPO_ROOT, 'templates', name, SHELL_FOLDER))) {

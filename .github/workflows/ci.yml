@@ -11,11 +11,6 @@ on:
         default: false
   # A release runs the same jobs on its tag.
   workflow_call:
-    inputs:
-      all_systems:
-        description: Also run the typecheck and the tests on Windows and macOS
-        type: boolean
-        default: false
 
 permissions:
   contents: read

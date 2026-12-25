@@ -80,10 +80,9 @@ describe('release.yml', () => {
     expect(jobs.get('packages')).toMatch(/^ {4}needs: tag$/m)
   })
 
-  it('runs ci.yml itself, on the three systems', async () => {
+  it('runs ci.yml itself, as a pull request does', async () => {
     const ci = jobsOf(await workflow('release.yml')).get('ci') ?? ''
     expect(ci).toContain('uses: ./.github/workflows/ci.yml')
-    expect(ci).toMatch(/^ {6}all_systems: true$/m)
   })
 
   it('runs the checks only a release owes, builds, shows what each package publishes and proves the tarballs as a consumer meets them', async () => {

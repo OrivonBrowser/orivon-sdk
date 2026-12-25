@@ -6,6 +6,10 @@
   "lang": "js",
   "page": "app/page.jsx",
   "smoke": {
-    "cid": "bafybeieev2zk5qcoofk5tlu55ucgup5apdvuus3jg4ttaey2keaf2carsa"
+    "cid": "bafybeieev2zk5qcoofk5tlu55ucgup5apdvuus3jg4ttaey2keaf2carsa",
+    "otherCids": [
+      "bafybeiggnd62kl3lxibgz7jxcwevjsmewq6nbdgh3w2tkilfecdqtjcbei",
+      "bafybeigslqse4knieqyhjw5ap5fnzgitfug4ujutuupzhkmh2ak2n5urjq"
+    ]
   }
 }

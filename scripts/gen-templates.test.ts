@@ -62,6 +62,12 @@ describe('the JavaScript twin of a framework template', () => {
     expect(JSON.parse(twinFile('web3site-x', 'template.json', meta)?.text ?? '')).toEqual({ name: 'web3site-x-js', kind: 'web3site', framework: 'x', lang: 'js', page: 'src/App.vue', smoke: { cid: 'bafy-js' } })
   })
 
+  it('gives the twin the other CIDs under smoke.jsOtherCids, never the TypeScript project\'s', () => {
+    const smokeOf = (smoke: object): unknown => (JSON.parse(twinFile('web3site-x', 'template.json', JSON.stringify({ kind: 'web3site', lang: 'ts', smoke }))?.text ?? '') as { smoke: unknown }).smoke
+    expect(smokeOf({ cid: 'a', otherCids: ['b'], jsCid: 'c', jsOtherCids: ['d'] })).toEqual({ cid: 'c', otherCids: ['d'] })
+    expect(smokeOf({ cid: 'a', otherCids: ['b'], jsCid: 'c' })).toEqual({ cid: 'c' })
+  })
+
   it('names the JavaScript file in a script of a package.json the template keeps in a folder of its own, and leaves every other key as it is', () => {
     const shell = JSON.stringify({ main: 'main.cjs', scripts: { desktop: 'electron .', 'desktop:build': 'vite build --config vite.desktop.config.ts' }, devDependencies: { electron: '44.9.3', typescript: '5.9.3' } })
     expect(JSON.parse(twinFile('web3site-x', 'desktop/package.json', shell)?.text ?? '')).toEqual({ main: 'main.cjs', scripts: { desktop: 'electron .', 'desktop:build': 'vite build --config vite.desktop.config.js' }, devDependencies: { electron: '44.9.3', typescript: '5.9.3' } })

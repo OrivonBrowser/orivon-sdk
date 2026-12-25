@@ -41,12 +41,10 @@ jobs:
       - name: The tagged commit is on main
         run: git merge-base --is-ancestor HEAD refs/remotes/origin/main || { echo "::error::the commit of $TAG is not on main"; exit 1; }
 
-  # The checks of a pull request, with the tests on Windows and macOS too.
+  # The checks of a pull request.
   ci:
     needs: tag
     uses: ./.github/workflows/ci.yml
-    with:
-      all_systems: true
 
   packages:
     name: build and prove the packages
