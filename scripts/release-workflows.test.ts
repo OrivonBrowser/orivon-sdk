@@ -35,8 +35,6 @@ function jobsOf (text: string): Map<string, string> {
   return found
 }
 
-const TAG = '${{ github.event.release.tag_name || inputs.tag }}'
-
 describe('how each starts', () => {
   it('sync.yml starts only by hand', async () => {
     const text = await workflow('sync.yml')
@@ -44,9 +42,10 @@ describe('how each starts', () => {
     expect(text).not.toMatch(/^ {2}(?:push|pull_request|pull_request_target|schedule|workflow_run|release):/m)
   })
 
-  it('release.yml starts when a GitHub release is published, or by hand with a tag', async () => {
+  it('release.yml starts when a GitHub release is published, or by hand on a tag, and takes no input', async () => {
     const text = await workflow('release.yml')
-    expect(text).toMatch(/^on:\n {2}release:\n {4}types: \[published\]\n {2}workflow_dispatch:\n {4}inputs:\n {6}tag:\n(?: {8}.*\n)*? {8}type: string\n {8}required: true\n\n/m)
+    expect(text).toMatch(/^on:\n {2}release:\n {4}types: \[published\]\n {2}workflow_dispatch:\n\n/m)
+    expect(text).not.toContain('inputs.')
     expect(text).not.toMatch(/^ {2}(?:push|pull_request|pull_request_target|schedule|workflow_run):/m)
   })
 })
@@ -64,11 +63,11 @@ describe.each(['release.yml', 'sync.yml'])('%s', (name) => {
 })
 
 describe('release.yml', () => {
-  it('builds the tag it is given, in every job that checks the repository out', async () => {
+  it('checks out the commit of the tag the run is on, never a ref it is told, in every job', async () => {
     const text = await workflow('release.yml')
-    expect(text).toContain(`TAG: ${TAG}`)
-    for (const [name, job] of jobsOf(text)) if (job.includes('actions/checkout@')) expect(job, name).toContain(`ref: refs/tags/${TAG}`)
-    expect(jobsOf(text).get('ci')).toContain(`ref: refs/tags/${TAG}`)
+    expect(text).toContain('TAG: ${{ github.ref_name }}')
+    expect(text).not.toMatch(/^ +ref:/m)
+    expect(shell(jobsOf(text).get('tag') ?? '')).toContain('test "$GITHUB_REF_TYPE" = tag')
   })
 
   it('goes on only for a tag that names the version of the packages, on a commit of main', async () => {

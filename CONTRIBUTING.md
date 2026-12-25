@@ -120,7 +120,7 @@ A GitHub release publishes the packages: publish one for the tag `v<version>` on
 5. installs the packed tarballs alone, as a consumer meets them (`npm run verify:packed`);
 6. publishes those tarballs with provenance, in a job that runs nothing else. A version such as `1.2.0-rc.1` goes to the `next` dist-tag.
 
-Started by hand with a tag, it does all but the last step: a way to try a tag before its release. A run that failed is run again from its page
+Started by hand on a tag, it does all but the last step: a way to try a tag before its release. A run that failed is run again from its page
 on GitHub (Re-run failed jobs), and passes over what is on npm already.
 
 **No npm token is stored.** npm takes the packages because GitHub vouches for the workflow (npm's trusted publishing): the settings of each of the

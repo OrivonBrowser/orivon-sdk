@@ -2,16 +2,11 @@ name: Release
 
 # A GitHub release published for a tag publishes that tag's six packages to npm, with provenance. The publish job proves to
 # npm which repository and workflow it is, with an OIDC token (npm's trusted publishing), so no npm token is stored anywhere:
-# each package's settings on npm name this repository and this file. Started by hand, it checks a tag and publishes nothing.
+# each package's settings on npm name this repository and this file. Started by hand on a tag, it checks that tag and publishes nothing.
 on:
   release:
     types: [published]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: The release tag to check, such as v0.1.0; it must exist and name the version of the packages
-        type: string
-        required: true
 
 permissions:
   contents: read
@@ -21,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  TAG: ${{ github.ref_name }}
 
 jobs:
   tag:
@@ -31,10 +26,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
           fetch-depth: 0
 
-      # The tag is read as data, never spliced into a script.
+      # Both ways to start it run on the tag itself, so every job checks out that commit and no other. The tag is read as data, never spliced into a script.
+      - name: The run is on a tag
+        run: test "$GITHUB_REF_TYPE" = tag || { echo "::error::$GITHUB_REF is no tag, and a release runs on its tag"; exit 1; }
+
       - name: The tag names the version of every package
         run: |
           version="$(node -p "require('./package.json').version")"
@@ -50,7 +47,6 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       all_systems: true
-      ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
 
   packages:
     name: build and prove the packages
@@ -59,8 +55,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
